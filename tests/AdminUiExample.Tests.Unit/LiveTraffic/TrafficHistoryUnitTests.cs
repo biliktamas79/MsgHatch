@@ -73,33 +73,58 @@ public sealed class TrafficHistoryUnitTests
     }
 
     [Fact]
-    public void TriesPerSecond_SwitchOff_CountsOnlyTheTriesOfMessagesThatAreNotTest()
+    public void Bars_SwitchOff_GivesOnlyThePartThatIsNotTestAndScalesTheLargestBarToTheFullHeight()
     {
         // Arrange
-        var history = new TrafficHistory();
-        history.Add(AWindow(0, interval: 2, outgoing: [new OutgoingTraffic("A", "Email", "Succeeded", false, 4), new OutgoingTraffic("A", "Email", "Suppressed", true, 8)]));
-        history.Add(AWindow(2, interval: 2));
+        var history = TwoWindows(showTest: false);
 
         // Act
-        var rates = history.TriesPerSecond;
+        var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal([2.0, 0.0], rates);
+        Assert.Equal([(580.0, 10.0, 0.0, 60.0, 0.0, 0.0), (590.0, 10.0, 30.0, 30.0, 30.0, 0.0)], Geometry(bars));
     }
 
     [Fact]
-    public void SparklinePoints_TwoWindows_ScalesTheLargestRateToTheTop()
+    public void Bars_SwitchOn_StacksTheTestPartOnTheOtherPart()
+    {
+        // Arrange
+        var history = TwoWindows(showTest: true);
+
+        // Act
+        var bars = history.Bars(width: 600, height: 60);
+
+        // Assert
+        Assert.Equal([(580.0, 10.0, 40.0, 20.0, 0.0, 40.0), (590.0, 10.0, 50.0, 10.0, 50.0, 0.0)], Geometry(bars));
+    }
+
+    [Fact]
+    public void Bars_SwitchOn_GivesATitleWithTheWindowAndBothRates()
+    {
+        // Arrange
+        var history = TwoWindows(showTest: true);
+
+        // Act
+        var bars = history.Bars(width: 600, height: 60);
+
+        // Assert
+        Assert.Equal(
+            ["00:00:00 to 00:00:02 UTC: 2 tries per second, 4 test tries per second", "00:00:02 to 00:00:03 UTC: 1 tries per second, 0 test tries per second"],
+            bars.Select(static bar => bar.Title));
+    }
+
+    [Fact]
+    public void Bars_NoTraffic_KeepsTheScaleOfOneTryPerSecond()
     {
         // Arrange
         var history = new TrafficHistory();
-        history.Add(AWindow(0, outgoing: [new OutgoingTraffic("A", "Email", "Succeeded", false, 4)]));
-        history.Add(AWindow(1, outgoing: [new OutgoingTraffic("A", "Email", "Succeeded", false, 2)]));
+        history.Add(AWindow(0));
 
         // Act
-        var points = history.SparklinePoints(width: 590, height: 50);
+        var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal("0,0 10,25", points);
+        Assert.Equal([(590.0, 10.0, 60.0, 0.0, 60.0, 0.0)], Geometry(bars));
     }
 
     [Fact]
@@ -113,8 +138,20 @@ public sealed class TrafficHistoryUnitTests
         history.Clear();
 
         // Assert
-        Assert.Equal((0, (TrafficStats?)null, string.Empty), (history.Windows.Count, history.Latest, history.SparklinePoints(590, 50)));
+        Assert.Equal((0, (TrafficStats?)null, 0), (history.Windows.Count, history.Latest, history.Bars(600, 60).Count));
     }
+
+    /// <summary>Two windows: 2 tries and 4 test tries per second in 2 seconds, then 1 try per second in 1 second.</summary>
+    private static TrafficHistory TwoWindows(bool showTest)
+    {
+        var history = new TrafficHistory { ShowTest = showTest };
+        history.Add(AWindow(0, interval: 2, outgoing: [new OutgoingTraffic("A", "Email", "Succeeded", false, 4), new OutgoingTraffic("A", "Email", "Suppressed", true, 8)]));
+        history.Add(AWindow(2, interval: 1, outgoing: [new OutgoingTraffic("B", "SignalR", "Succeeded", false, 1)]));
+        return history;
+    }
+
+    private static List<(double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight)> Geometry(IReadOnlyList<TrafficBar> bars) =>
+        [.. bars.Select(static bar => (bar.X, bar.Width, bar.NormalY, bar.NormalHeight, bar.TestY, bar.TestHeight))];
 
     private static TrafficStats AWindow(
         int second, int interval = 1, IReadOnlyList<ReceivedTraffic>? received = null, IReadOnlyList<OutgoingTraffic>? outgoing = null) =>

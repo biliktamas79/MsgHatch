@@ -66,25 +66,38 @@ public sealed class TrafficHistory
                     group.ToDictionary(static row => row.Outcome, row => PerSecond(row.Tries, Latest), StringComparer.Ordinal))),
         ];
 
-    /// <summary>The tries per second of each window that the switch shows, oldest first.</summary>
-    public IReadOnlyList<double> TriesPerSecond => [.. _windows.Select(window => PerSecond(window.Outgoing.Where(Shows).Sum(static row => row.Tries), window))];
-
-    /// <summary>The points of an SVG polyline of <see cref="TriesPerSecond"/>, scaled to the largest rate.</summary>
-    /// <param name="width">The width of the drawing.</param>
+    /// <summary>
+    /// The stacked bars of the tries per second of each window, newest on the right: the tries of the messages that are
+    /// not test at the bottom, and the tries of the test messages on top while <see cref="ShowTest"/> is on. The largest
+    /// bar has the full height.
+    /// </summary>
+    /// <param name="width">The width of the drawing, with room for <see cref="Capacity"/> bars.</param>
     /// <param name="height">The height of the drawing.</param>
-    /// <returns>The points, for example <c>0,40 10,20</c>, or empty with no window.</returns>
-    public string SparklinePoints(double width, double height)
+    /// <returns>One bar for each window, oldest first.</returns>
+    public IReadOnlyList<TrafficBar> Bars(double width, double height)
     {
-        var rates = TriesPerSecond;
-        if (rates.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var top = Math.Max(rates.Max(), 1);
-        var step = width / (Capacity - 1);
-        return string.Join(' ', rates.Select((rate, index) => string.Create(CultureInfo.InvariantCulture, $"{index * step:0.#},{height - (rate / top * height):0.#}")));
+        var rates = _windows.Select(window => (Window: window, Normal: TriesPerSecond(window, test: false), Test: ShowTest ? TriesPerSecond(window, test: true) : 0)).ToArray();
+        var top = Math.Max(rates.Select(static rate => rate.Normal + rate.Test).DefaultIfEmpty().Max(), 1);
+        var slot = width / Capacity;
+        return
+        [
+            .. rates.Select((rate, index) =>
+            {
+                var normalHeight = rate.Normal / top * height;
+                var testHeight = rate.Test / top * height;
+                return new TrafficBar(
+                    (Capacity - rates.Length + index) * slot, slot, height - normalHeight, normalHeight, height - normalHeight - testHeight, testHeight,
+                    TitleOf(rate.Window, rate.Normal, rate.Test));
+            }),
+        ];
     }
+
+    private string TitleOf(TrafficStats window, double normal, double test) =>
+        string.Create(CultureInfo.InvariantCulture, $"{window.WindowStartUtc:HH:mm:ss} to {window.WindowEndUtc:HH:mm:ss} UTC: {normal:0.##} tries per second")
+        + (ShowTest ? string.Create(CultureInfo.InvariantCulture, $", {test:0.##} test tries per second") : string.Empty);
+
+    private static double TriesPerSecond(TrafficStats window, bool test) =>
+        PerSecond(window.Outgoing.Where(row => row.Test == test).Sum(static row => row.Tries), window);
 
     private bool Shows(ReceivedTraffic row) => ShowTest || !row.Test;
 
@@ -92,6 +105,16 @@ public sealed class TrafficHistory
 
     private static double PerSecond(long count, TrafficStats window) => (double)count / window.IntervalSeconds;
 }
+
+/// <summary>One stacked bar of the chart of the page, in the units of the drawing.</summary>
+/// <param name="X">The left edge of the bar.</param>
+/// <param name="Width">The width of the bar.</param>
+/// <param name="NormalY">The top edge of the part of the messages that are not test.</param>
+/// <param name="NormalHeight">The height of the part of the messages that are not test.</param>
+/// <param name="TestY">The top edge of the part of the test messages, which sits on the other part.</param>
+/// <param name="TestHeight">The height of the part of the test messages, or 0 while the switch is off.</param>
+/// <param name="Title">The tooltip of the bar, with the window and the rates.</param>
+public sealed record TrafficBar(double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight, string Title);
 
 /// <summary>One received row of the page.</summary>
 /// <param name="MessageType">The message type.</param>

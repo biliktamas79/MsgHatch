@@ -67,7 +67,7 @@ flowchart TD
     subgraph adminUi["AdminUiExample"]
         page["Live traffic page<br/>server-side hub connection"]
     end
-    browser["Browser<br/>test switch, sparkline"]
+    browser["Browser<br/>test switch, stacked bars"]
 
     counter --> publisher --> groups --> page --> browser
     page -- "Watch" --> access --> groups
