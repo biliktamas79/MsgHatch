@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "ExampleApp and AdminUiExample",
+    "Projects": [
+      {
+        "Path": "examples\\ExampleApp\\ExampleApp.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "examples\\AdminUiExample\\AdminUiExample.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]
