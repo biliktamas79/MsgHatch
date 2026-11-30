@@ -5,7 +5,7 @@ A flexible and extensible .NET library that can generate and handle various mess
 
 MsgHatch turns domain events into messages, and delivers them by email, as real-time UI updates with SignalR, or through a message broker such as RabbitMQ, Amazon SQS, or Kafka with Wolverine, or Amazon SNS directly. A router decides who gets each message on which channel. The optional package `MsgHatch.Subscriptions` is a router with managed subscriptions.
 
-**Status:** in development. The development follows the [roadmap](docs/roadmap.md) of phases. Each phase ends in a tested and working state. Phases 0 to 56 are done. The [design](docs/design.md) holds the requirements, the decisions, and the architecture. The [store guide](docs/stores.md) explains the stores. No package is released yet.
+**Status:** in development. The development follows the [roadmap](docs/roadmap.md) of phases. Each phase ends in a tested and working state. Phases 0 to 56 and phase 58 are done. Phase 58 added the live traffic example, and changed no package, so it came before the release of phase 57. The [design](docs/design.md) holds the requirements, the decisions, and the architecture. The [store guide](docs/stores.md) explains the stores. No package is released yet.
 
 ## Message flow
 The [architecture overview](docs/architecture.md) draws these stages and the flow through the inbox and the outbox.
