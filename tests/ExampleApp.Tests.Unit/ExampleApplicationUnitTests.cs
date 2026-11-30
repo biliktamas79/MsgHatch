@@ -5,8 +5,6 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using ExampleApp.Tests.Unit.TestTypes;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email.DependencyInjection;
@@ -18,6 +16,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
+using static ExampleApp.Tests.Unit.TestTypes.ExampleTokens;
 
 namespace ExampleApp.Tests.Unit;
 
@@ -28,21 +27,9 @@ namespace ExampleApp.Tests.Unit;
 [Collection(SequentialTelemetry.Name)]
 public sealed class ExampleApplicationUnitTests : IDisposable
 {
-    private const string _issuer = "dotnet-user-jwts";
-    private const string _audience = "http://localhost:5080";
-
     /// <summary>The event id of a claim of the outbox dispatch store: the record has the count and the down reason of the claim.</summary>
     private const int _outboxClaimId = 1304;
-    private static readonly byte[] _signingKey = [.. Enumerable.Range(1, 32).Select(static value => (byte)value)];
-    private readonly Dictionary<string, string?> _configuration = TestDatabases.NewSection();
-
-    public ExampleApplicationUnitTests()
-    {
-        _configuration["Authentication:Schemes:Bearer:ValidIssuer"] = _issuer;
-        _configuration["Authentication:Schemes:Bearer:ValidAudiences:0"] = _audience;
-        _configuration["Authentication:Schemes:Bearer:SigningKeys:0:Issuer"] = _issuer;
-        _configuration["Authentication:Schemes:Bearer:SigningKeys:0:Value"] = Convert.ToBase64String(_signingKey);
-    }
+    private readonly Dictionary<string, string?> _configuration = TestDatabases.NewSection().WithBearerSettings();
 
     private string? _templateCopy;
 
@@ -328,16 +315,6 @@ public sealed class ExampleApplicationUnitTests : IDisposable
 
         return _templateCopy;
     }
-
-    /// <summary>A token in the form of <c>dotnet user-jwts create --name {user} --role {role}</c> (D158, D165).</summary>
-    private static string TokenOf(string user, params string[] roles) =>
-        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
-        {
-            Issuer = _issuer,
-            Audience = _audience,
-            Claims = new Dictionary<string, object> { ["sub"] = user, ["unique_name"] = user, ["role"] = roles },
-            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(_signingKey), SecurityAlgorithms.HmacSha256),
-        });
 
     private ServiceProvider BuildPublisher(WaitRecordingTimeProvider time)
     {

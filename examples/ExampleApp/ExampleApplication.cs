@@ -60,7 +60,7 @@ public static class ExampleApplication
             .UseWolverineBroker()
             .ConfigureInboxDispatch(static o => o.EnablePolling = false)
             .ConfigureOutboxDispatch(static o => o.EnablePolling = false);
-        builder.Services.AddTrafficStores();
+        builder.Services.AddTrafficStores().AddTrafficStats();
         builder.Services.AddWolverine(ConfigureWolverine);
         builder.Services.AddHostedService<MsgHatchWorker>();
         builder.Services.AddExampleTelemetry().UseOtlpExporter();
@@ -77,6 +77,8 @@ public static class ExampleApplication
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapHub<NotificationHub>(HubRoute);
+        app.MapHub<TrafficHub>(TrafficNames.HubRoute);
+        app.MapTrafficInterval();
         // ponytail: one policy for all subscription routes, add an administrator policy for the routes with no /me
         app.MapMsgHatchSubscriptions(SubscriptionsPrefix, static o => o.CurrentUser = CurrentUser).RequireAuthorization();
         app.MapMsgHatchDelivery(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);

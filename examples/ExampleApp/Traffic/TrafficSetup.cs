@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
 
@@ -20,6 +21,24 @@ public static class TrafficSetup
         services.TryAddSingleton<TrafficCounter>();
         Wrap<IInboxDispatchStore>(services, static (provider, inner) => new TrafficInboxDispatchStore(inner, provider.GetRequiredService<TrafficCounter>()));
         Wrap<IOutboxDispatchStore>(services, static (provider, inner) => new TrafficOutboxDispatchStore(inner, provider.GetRequiredService<TrafficCounter>()));
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the validated options of the section <c>TrafficStats</c> and the stats publisher, which sends the live
+    /// traffic to <see cref="TrafficHub"/> (D338). The host maps the hub and the interval API.
+    /// </summary>
+    /// <param name="services">The services of the host.</param>
+    /// <returns>The services.</returns>
+    public static IServiceCollection AddTrafficStats(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddOptions<TrafficStatsOptions>().BindConfiguration(TrafficStatsOptions.SectionName).ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TrafficStatsOptions>, TrafficStatsOptionsValidator>());
+        services.TryAddSingleton<TrafficCounter>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<TrafficStatsPublisher>();
+        services.AddHostedService(static provider => provider.GetRequiredService<TrafficStatsPublisher>());
         return services;
     }
 
