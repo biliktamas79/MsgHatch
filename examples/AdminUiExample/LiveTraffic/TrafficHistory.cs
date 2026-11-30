@@ -67,37 +67,60 @@ public sealed class TrafficHistory
         ];
 
     /// <summary>
-    /// The stacked bars of the tries per second of each window, newest on the right: the tries of the messages that are
-    /// not test at the bottom, and the tries of the test messages on top while <see cref="ShowTest"/> is on. The largest
-    /// bar has the full height.
+    /// The stacked bars of the windows on a time axis that ends with the latest window. A bar starts at the start of its
+    /// window, and its width is the interval of the window. Its height is the tries per second, so its area is the tries
+    /// of the window: the tries of the messages that are not test at the bottom, and the tries of the test messages on top
+    /// while <see cref="ShowTest"/> is on. The highest bar has the full height. The axis spans the kept windows, but at
+    /// least <see cref="Capacity"/> times the latest interval, and a window before the start of the axis drops out.
     /// </summary>
-    /// <param name="width">The width of the drawing, with room for <see cref="Capacity"/> bars.</param>
+    /// <param name="width">The width of the drawing.</param>
     /// <param name="height">The height of the drawing.</param>
     /// <returns>One bar for each window, oldest first.</returns>
     public IReadOnlyList<TrafficBar> Bars(double width, double height)
     {
-        var rates = _windows.Select(window => (Window: window, Normal: TriesPerSecond(window, test: false), Test: ShowTest ? TriesPerSecond(window, test: true) : 0)).ToArray();
-        var top = Math.Max(rates.Select(static rate => rate.Normal + rate.Test).DefaultIfEmpty().Max(), 1);
-        var slot = width / Capacity;
+        if (Latest is null)
+        {
+            return [];
+        }
+
+        var spanSeconds = Math.Max(_windows.Sum(static window => window.IntervalSeconds), Capacity * Latest.IntervalSeconds);
+        var spanStartUtc = Latest.WindowEndUtc.AddSeconds(-spanSeconds);
+        var counts = _windows
+            .Where(window => window.WindowEndUtc > spanStartUtc)
+            .Select(window => (Window: window, Normal: TriesOf(window, test: false), Test: ShowTest ? TriesOf(window, test: true) : 0))
+            .ToArray();
+        var top = Math.Max(counts.Select(static count => PerSecond(count.Normal + count.Test, count.Window)).DefaultIfEmpty().Max(), 1);
         return
         [
-            .. rates.Select((rate, index) =>
+            .. counts.Select(count =>
             {
-                var normalHeight = rate.Normal / top * height;
-                var testHeight = rate.Test / top * height;
+                var left = Math.Max((count.Window.WindowStartUtc - spanStartUtc).TotalSeconds, 0);
+                var right = (count.Window.WindowEndUtc - spanStartUtc).TotalSeconds;
+                var normalHeight = PerSecond(count.Normal, count.Window) / top * height;
+                var testHeight = PerSecond(count.Test, count.Window) / top * height;
                 return new TrafficBar(
-                    (Capacity - rates.Length + index) * slot, slot, height - normalHeight, normalHeight, height - normalHeight - testHeight, testHeight,
-                    TitleOf(rate.Window, rate.Normal, rate.Test));
+                    left * width / spanSeconds, (right - left) * width / spanSeconds, height - normalHeight, normalHeight,
+                    height - normalHeight - testHeight, testHeight, count.Window.WindowStartUtc, TooltipOf(count.Window, count.Normal, count.Test));
             }),
         ];
     }
 
-    private string TitleOf(TrafficStats window, double normal, double test) =>
-        string.Create(CultureInfo.InvariantCulture, $"{window.WindowStartUtc:HH:mm:ss} to {window.WindowEndUtc:HH:mm:ss} UTC: {normal:0.##} tries per second")
-        + (ShowTest ? string.Create(CultureInfo.InvariantCulture, $", {test:0.##} test tries per second") : string.Empty);
+    /// <summary>
+    /// The lines of the tooltip of a bar: the window, the tries of the window, and the tries per second. While
+    /// <see cref="ShowTest"/> is on, the lines split the tries into the normal and the test tries.
+    /// </summary>
+    private IReadOnlyList<string> TooltipOf(TrafficStats window, long normal, long test) =>
+    [
+        Invariant($"{window.WindowStartUtc:HH:mm:ss} to {window.WindowEndUtc:HH:mm:ss} UTC ({window.IntervalSeconds} s)"),
+        ShowTest ? Invariant($"Tries: {normal + test} ({normal} normal, {test} test)") : Invariant($"Tries: {normal}"),
+        ShowTest
+            ? Invariant($"Per second: {PerSecond(normal + test, window):0.##} ({PerSecond(normal, window):0.##} normal, {PerSecond(test, window):0.##} test)")
+            : Invariant($"Per second: {PerSecond(normal, window):0.##}"),
+    ];
 
-    private static double TriesPerSecond(TrafficStats window, bool test) =>
-        PerSecond(window.Outgoing.Where(row => row.Test == test).Sum(static row => row.Tries), window);
+    private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
+
+    private static long TriesOf(TrafficStats window, bool test) => window.Outgoing.Where(row => row.Test == test).Sum(static row => row.Tries);
 
     private bool Shows(ReceivedTraffic row) => ShowTest || !row.Test;
 
@@ -113,8 +136,10 @@ public sealed class TrafficHistory
 /// <param name="NormalHeight">The height of the part of the messages that are not test.</param>
 /// <param name="TestY">The top edge of the part of the test messages, which sits on the other part.</param>
 /// <param name="TestHeight">The height of the part of the test messages, or 0 while the switch is off.</param>
-/// <param name="Title">The tooltip of the bar, with the window and the rates.</param>
-public sealed record TrafficBar(double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight, string Title);
+/// <param name="WindowStartUtc">The start of the window of the bar, which identifies the bar.</param>
+/// <param name="Tooltip">The lines of the tooltip: the window, the tries, and the tries per second.</param>
+public sealed record TrafficBar(
+    double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight, DateTime WindowStartUtc, IReadOnlyList<string> Tooltip);
 
 /// <summary>One received row of the page.</summary>
 /// <param name="MessageType">The message type.</param>

@@ -73,7 +73,7 @@ public sealed class TrafficHistoryUnitTests
     }
 
     [Fact]
-    public void Bars_SwitchOff_GivesOnlyThePartThatIsNotTestAndScalesTheLargestBarToTheFullHeight()
+    public void Bars_SwitchOff_GivesTheIntervalAsWidthAndOnlyThePartThatIsNotTest()
     {
         // Arrange
         var history = TwoWindows(showTest: false);
@@ -82,7 +82,7 @@ public sealed class TrafficHistoryUnitTests
         var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal([(580.0, 10.0, 0.0, 60.0, 0.0, 0.0), (590.0, 10.0, 30.0, 30.0, 30.0, 0.0)], Geometry(bars));
+        Assert.Equal([(570.0, 20.0, 0.0, 60.0, 0.0, 0.0), (590.0, 10.0, 30.0, 30.0, 30.0, 0.0)], Geometry(bars));
     }
 
     [Fact]
@@ -95,11 +95,11 @@ public sealed class TrafficHistoryUnitTests
         var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal([(580.0, 10.0, 40.0, 20.0, 0.0, 40.0), (590.0, 10.0, 50.0, 10.0, 50.0, 0.0)], Geometry(bars));
+        Assert.Equal([(570.0, 20.0, 40.0, 20.0, 0.0, 40.0), (590.0, 10.0, 50.0, 10.0, 50.0, 0.0)], Geometry(bars));
     }
 
     [Fact]
-    public void Bars_SwitchOn_GivesATitleWithTheWindowAndBothRates()
+    public void Bars_SwitchOn_GivesATooltipWithTheWindowTheTriesAndTheRatesOfBothParts()
     {
         // Arrange
         var history = TwoWindows(showTest: true);
@@ -109,8 +109,40 @@ public sealed class TrafficHistoryUnitTests
 
         // Assert
         Assert.Equal(
-            ["00:00:00 to 00:00:02 UTC: 2 tries per second, 4 test tries per second", "00:00:02 to 00:00:03 UTC: 1 tries per second, 0 test tries per second"],
-            bars.Select(static bar => bar.Title));
+            [
+                ["00:00:00 to 00:00:02 UTC (2 s)", "Tries: 12 (4 normal, 8 test)", "Per second: 6 (2 normal, 4 test)"],
+                ["00:00:02 to 00:00:03 UTC (1 s)", "Tries: 1 (1 normal, 0 test)", "Per second: 1 (1 normal, 0 test)"],
+            ],
+            bars.Select(static bar => bar.Tooltip));
+    }
+
+    [Fact]
+    public void Bars_SwitchOff_GivesATooltipWithOnlyTheNormalTries()
+    {
+        // Arrange
+        var history = TwoWindows(showTest: false);
+
+        // Act
+        var bars = history.Bars(width: 600, height: 60);
+
+        // Assert
+        Assert.Equal(["00:00:00 to 00:00:02 UTC (2 s)", "Tries: 4", "Per second: 2"], bars[0].Tooltip);
+    }
+
+    [Fact]
+    public void Bars_WindowsBeforeAndAcrossTheStartOfTheAxis_DropOutOrGetCut()
+    {
+        // Arrange
+        var history = new TrafficHistory();
+        history.Add(AWindow(0, interval: 1));
+        history.Add(AWindow(1, interval: 10));
+        history.Add(AWindow(65, interval: 1));
+
+        // Act
+        var bars = history.Bars(width: 600, height: 60);
+
+        // Assert
+        Assert.Equal([(0.0, 50.0, 60.0, 0.0, 60.0, 0.0), (590.0, 10.0, 60.0, 0.0, 60.0, 0.0)], Geometry(bars));
     }
 
     [Fact]

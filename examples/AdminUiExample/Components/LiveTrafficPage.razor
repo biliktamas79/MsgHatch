@@ -63,20 +63,24 @@
             <span><span class="d-inline-block rounded-1 me-1 align-middle" style="width: 10px; height: 10px; background: @TestColor"></span>Test tries per second</span>
         }
     </div>
-    <svg class="w-100 border rounded mb-3" height="80" viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label="Tries per second of the last 60 windows, test tries stacked on top" data-chart>
-        @foreach (var bar in _history.Bars(ChartWidth, ChartHeight))
+    <div class="live-chart border rounded mb-3" role="img" aria-label="Tries per second of the last 60 windows, test tries stacked on top" data-chart>
+        @foreach (var bar in _history.Bars(Percent, Percent))
         {
-            <g data-bar>
-                <title>@bar.Title</title>
-                <rect x="@N(bar.X)" y="0" width="@N(bar.Width)" height="@N(ChartHeight)" fill="transparent" />
-                <rect x="@N(bar.X)" y="@N(bar.NormalY)" width="@N(bar.Width)" height="@N(bar.NormalHeight)" fill="var(--bs-primary)" stroke="var(--bs-body-bg)" stroke-width="2" vector-effect="non-scaling-stroke" />
+            <div @key="bar.WindowStartUtc" class="live-bar" style="left: @N(bar.X)%; width: @N(bar.Width)%" data-bar>
+                <div class="live-part" style="bottom: 0; height: @N(bar.NormalHeight)%; background: var(--bs-primary)"></div>
                 @if (bar.TestHeight > 0)
                 {
-                    <rect x="@N(bar.X)" y="@N(bar.TestY)" width="@N(bar.Width)" height="@N(bar.TestHeight)" fill="@TestColor" stroke="var(--bs-body-bg)" stroke-width="2" vector-effect="non-scaling-stroke" data-test-bar />
+                    <div class="live-part" style="bottom: @N(bar.NormalHeight)%; height: @N(bar.TestHeight)%; background: @TestColor" data-test-bar></div>
                 }
-            </g>
+                <div class="live-tip @(bar.X < Percent / 2 ? "live-tip-start" : "live-tip-end")" data-tooltip>
+                    @foreach (var line in bar.Tooltip)
+                    {
+                        <div>@line</div>
+                    }
+                </div>
+            </div>
         }
-    </svg>
+    </div>
     @if (_history.Latest is { } latest)
     {
         <p class="small text-body-secondary mb-2" data-window>@WindowText(latest)</p>
@@ -224,9 +228,7 @@
 
     private static string Rate(double perSecond) => perSecond.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private const double ChartWidth = 600;
-
-    private const double ChartHeight = 80;
+    private const double Percent = 100;
 
     /// <summary>
     /// The color of the test tries: Bootstrap orange-600, which has no CSS variable. With the primary blue, it passes the
