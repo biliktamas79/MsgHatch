@@ -129,6 +129,8 @@ The page Live traffic of the admin UI shows the messages of one tenant, or of on
 
 2. Start `AdminUiExample` in a second terminal, as step 3 of "Start the admin UI" shows.
 
+   In Visual Studio, the launch profile "ExampleApp with traffic and AdminUiExample" of `MsgHatch.slnLaunch` does steps 1 and 2 with the debugger. It starts `ExampleApp` with its launch profile `Traffic`. The profile "ExampleApp and AdminUiExample" starts `ExampleApp` with no simulator, so the page Live traffic then shows zero.
+
 3. Open `http://localhost:5090/live-traffic`.
 
 These settings of `ExampleApp` change the traffic:
@@ -201,5 +203,5 @@ dotnet test tests/AdminUiExample.Tests.Unit
 | `dotnet user-jwts` gives "Could not find file ... appsettings.Development.json". | The checkout is older than the commit that added this file. | Pull `main`. |
 | `dotnet run` gives an error that the address is in use. | The app already runs in another terminal. | Use the app that runs, or stop it first. |
 | The page Live traffic shows "ExampleApp does not answer". | `ExampleApp` does not run. | Start `ExampleApp`, and reload the page. |
-| The page Live traffic shows no tenant, and no rows. | The simulator is off, and the token has no claim `tenant`. | Start `ExampleApp` with `--launch-profile Traffic`, and reload the page. |
+| The page Live traffic shows no tenant, or only zero. | The simulator is off, for example with the Visual Studio profile "ExampleApp and AdminUiExample". | Start `ExampleApp` with `--launch-profile Traffic`, or with the Visual Studio profile "ExampleApp with traffic and AdminUiExample", and reload the page. |
 | The page Live traffic shows "The hub refused the scope: Forbidden". | The token may not watch the selected scope. | Select a scope of the token, or store another traffic token. |

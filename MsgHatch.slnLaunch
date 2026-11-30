@@ -11,5 +11,19 @@
         "Action": "Start"
       }
     ]
+  },
+  {
+    "Name": "ExampleApp with traffic and AdminUiExample",
+    "Projects": [
+      {
+        "Path": "examples\\ExampleApp\\ExampleApp.csproj",
+        "Action": "Start",
+        "DebugTarget": "Traffic"
+      },
+      {
+        "Path": "examples\\AdminUiExample\\AdminUiExample.csproj",
+        "Action": "Start"
+      }
+    ]
   }
 ]
