@@ -17,7 +17,9 @@ Read the current phase in the roadmap, and the design sections that it refers to
 
 `docs/stores.md` explains the formats, the publish tries, the claims, the tenant field, and the versioning of the file, SQLite, EF Core, and MongoDB stores, a storage for each tenant, and what a store for another storage must do. Read it before you change a store or add one.
 
-`examples/ExampleApp` is the subscription example of section 1.1 of the design as a web app, with its use cases in the folders `Notices`, `PasswordResets`, `Recipients`, `Channels`, and `Startup`. `tests/ExampleApp.Tests.Unit` tests it on SQLite files.
+`examples/ExampleApp` is the subscription example of section 1.1 of the design as a web app, with its use cases in the folders `Notices`, `PasswordResets`, `Recipients`, `Channels`, `Startup`, and `Traffic`. `tests/ExampleApp.Tests.Unit` tests it on SQLite files.
+
+`docs/architecture.md` draws the stages of a message through the inbox and the outbox, and the live traffic of the example, as Mermaid flowcharts. Keep its diagrams in sync with a change of the flow.
 
 ## Projects
 
@@ -98,6 +100,12 @@ The admin UI example `examples/AdminUiExample` calls the subscription, template,
 ```bash
 dotnet test tests/ExampleApp.Tests.Unit
 dotnet test tests/AdminUiExample.Tests.Unit
+```
+
+From phase 58 on, the launch profile `Traffic` starts `ExampleApp` with the traffic simulator, which sends a continuous mix of events to the tenants `north` and `south` (D340). The page Live traffic of `AdminUiExample` shows their traffic (D341). It reads the option `AdminUiExample:TrafficToken`, or else `ApiToken`, from the user secrets. The roles `DeliveryAdmin`, `TenantAdmin` with the claim `tenant`, and `CompanyAdmin` with the claims `tenant` and `company` decide what a token may watch (D339). The stats go only through the SignalR hub `TrafficHub`, never through the inbox, the outbox, or a channel, and a window writes no log record (D338):
+
+```bash
+dotnet run --project examples/ExampleApp --launch-profile Traffic
 ```
 
 From phase 46 on, the SignalR demo `examples/SignalRDemo` needs no setup, no token, and no network (D316). It listens only on `http://localhost:5091`. Its tests run the hub on a test server with SignalR clients:

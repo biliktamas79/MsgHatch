@@ -107,13 +107,74 @@ The emails of the message types A to E use the placeholder engine, so their html
 
 Each row of the template list has the buttons View and Edit. The view page shows the stored text read-only. The edit page shows the editor. Both pages show a preview of the text next to it, or under it on a narrow screen. The preview renders the text with the sample payload that `ExampleSetup` gives each email with `WithTemplateSample` (D254). For example, the preview of the password reset email shows the link `https://example.com/reset`. The edit page renders the preview again 500 ms after the last change of the text. An html part shows its preview in a frame that runs no script.
 
-The menu has the order Channels, Message types, Subscriptions, Templates, Verification, Traffic, Outbox, and Inbox. The page Channels shows the channels of `ExampleApp`, each with its state: the badge Up or Down, the reason of a down state, and the start of the state with the time since then and the duration of the previous state. The column "Up time" shows the part of the last day, the last week, and the last 30 days in which the channel was up. The button Check runs the health check of the channel, and shows the result above the list. The transports of the example give no error, so a check only ends a down state for errors, and never a pause. The button History opens a timeline of the last 30 days, red where the channel was down, with the list of its state changes. The view page of a channel shows the same state, and the message types that register it. The page Message types shows each message type with its channels and its number of subscriptions of each owner level, and each number links to the subscription list with these filters. In the `Development` environment, the History dialog shows the example history of the first start. The channel pages also show the pending messages, the pending test messages, and the oldest due time of each channel. The button Pause asks for a note of at most 500 characters, and pauses the channel. The button Resume of a down channel ends the down state (D297).
+The menu has the order Channels, Message types, Subscriptions, Templates, Verification, Traffic, Live traffic, Outbox, and Inbox. The section "Live traffic" below describes the page Live traffic. The page Channels shows the channels of `ExampleApp`, each with its state: the badge Up or Down, the reason of a down state, and the start of the state with the time since then and the duration of the previous state. The column "Up time" shows the part of the last day, the last week, and the last 30 days in which the channel was up. The button Check runs the health check of the channel, and shows the result above the list. The transports of the example give no error, so a check only ends a down state for errors, and never a pause. The button History opens a timeline of the last 30 days, red where the channel was down, with the list of its state changes. The view page of a channel shows the same state, and the message types that register it. The page Message types shows each message type with its channels and its number of subscriptions of each owner level, and each number links to the subscription list with these filters. In the `Development` environment, the History dialog shows the example history of the first start. The channel pages also show the pending messages, the pending test messages, and the oldest due time of each channel. The button Pause asks for a note of at most 500 characters, and pauses the channel. The button Resume of a down channel ends the down state (D297).
 
 The button Edit of a channel row, of the view page of a channel, and of a message type row opens the edit page of the stored settings (D287). It edits the display name, the description, and the enabled flag, and on a message type also a check box "Send on {channel}" for each of its channels. An empty text field gives the value of the code. A change applies to the next events of `ExampleApp`, and the outbox still sends the messages that it holds. The button Reset deletes the stored settings, so the values of the code apply again. The edit pages need the role `RegistryAdmin`, as the other registry pages.
 
 The page Traffic shows the counts of the inbox and of the outbox, and each count links to its list with the filters of its row. The button "Delete test data" deletes the test messages of all tenants, and the button Purge deletes the finished messages before a time (D298). The pages Outbox and Inbox show the messages with filters, one page of 50 messages at a time, with the buttons Newer and Older. "Retry filtered" and "Cancel filtered" act on the messages of the filters, and are disabled with no filter (D295). The button View opens the page of one message, with its tries, its trace, Retry, and Cancel. The content of a message shows only after a click on "Show content" (D296).
 
 The admin UI reads the token one time, at its start. After a change of the token, restart `AdminUiExample`.
+
+## Live traffic
+
+The page Live traffic of the admin UI shows the messages of one tenant, or of one company of a tenant, while they flow (D337 to D341). The [architecture overview](../../docs/architecture.md) draws the flow.
+
+1. Start `ExampleApp` with the traffic simulator:
+
+   ```bash
+   dotnet run --project examples/ExampleApp --launch-profile Traffic
+   ```
+
+   The launch profile `Traffic` turns on the simulator, and sets the log level `Warning` for `ExampleApp.Channels`, so the console does not show each email. At its first start, the simulator writes the scenario "Acme and Globex" into the tenants `north` and `south`. A company id is unique only inside its tenant, so Acme of `north` and Acme of `south` are two companies. The email client of the app is `LogEmailClient`, so no real email goes out.
+
+2. Start `AdminUiExample` in a second terminal, as step 3 of "Start the admin UI" shows.
+
+3. Open `http://localhost:5090/live-traffic`.
+
+These settings of `ExampleApp` change the traffic:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `TrafficSimulator:Enabled` | `false` | True sends simulated events. The profile `Traffic` sets it. |
+| `TrafficSimulator:EventsPerSecond` | `2` | The simulated events of each second, 0.1 to 100. |
+| `TrafficSimulator:Weights:{type}` | A=5, B=1, C=2, D=2, E=1, F=1 | The weight of each message type in the mix. A weight of 0 leaves the type out. |
+| `TrafficSimulator:Tenants` | `north`, `south` | The tenants of the simulated events. |
+| `TrafficSimulator:TestShare` | `10` | The percent of the events with the flag `Test`, 0 to 100. |
+| `TrafficStats:DefaultIntervalSeconds` | `5` | The interval of a tenant at the start, 1 to 10 seconds. |
+
+A value on the command line changes a setting for one run, for example:
+
+```bash
+dotnet run --project examples/ExampleApp --launch-profile Traffic -- --TrafficSimulator:EventsPerSecond=20 --TrafficSimulator:Weights:A=0
+```
+
+The page has these parts:
+
+- **Tenant and Company.** The selects show the scopes that the token may watch. "All companies" shows the received events and each try of the tenant. A company shows only the tries of the messages to the company and to its users. A message to the whole tenant, and a message to a user with no company, show only with "All companies".
+- **Interval.** The publisher sends a window at the end of each interval, from 1 to 10 seconds. The interval belongs to the tenant, so a change applies to each viewer of the tenant.
+- **Test traffic.** The switch shows or hides the rows of the test messages, with no call to the server. A test message has the default test delivery `Suppress`, so its tries have the outcome `Suppressed`.
+- **The sparkline.** The tries per second of the last 60 windows.
+- **Received and Outgoing.** The processed events per second of each message type, and the tries per second of each message type, channel, and outcome.
+
+The roles of `ExampleApp` decide what a token may watch (D339):
+
+| Role | Claims | Watches | Sets the interval |
+|---|---|---|---|
+| `DeliveryAdmin` | none | Each tenant and each company. | Yes |
+| `TenantAdmin` | `tenant` | All traffic of its tenant, or one company of it. | Of its tenant |
+| `CompanyAdmin` | `tenant`, `company` | Only its company. | No |
+
+The token of step 1 of "Start the admin UI" has the role `DeliveryAdmin`, so it watches each scope. To see the page as a company admin, store a token of a company admin as the traffic token, and restart `AdminUiExample`. The other pages keep the token of step 1:
+
+```bash
+dotnet user-secrets set "AdminUiExample:TrafficToken" $(dotnet user-jwts create --project examples/ExampleApp --name 1 --role CompanyAdmin --claim tenant=north --claim company=100 --output token) --project examples/AdminUiExample
+```
+
+A tenant admin has `--role TenantAdmin --claim tenant=north`. This command removes the traffic token, so the page uses the token of step 1 again:
+
+```bash
+dotnet user-secrets remove "AdminUiExample:TrafficToken" --project examples/AdminUiExample
+```
 
 ## Run the tests
 
@@ -139,3 +200,6 @@ dotnet test tests/AdminUiExample.Tests.Unit
 | `AdminUiExample` stops at its start with an options error about `ApiToken`. | The user secrets of `AdminUiExample` have no token. | Do step 1 of "Start the admin UI". |
 | `dotnet user-jwts` gives "Could not find file ... appsettings.Development.json". | The checkout is older than the commit that added this file. | Pull `main`. |
 | `dotnet run` gives an error that the address is in use. | The app already runs in another terminal. | Use the app that runs, or stop it first. |
+| The page Live traffic shows "ExampleApp does not answer". | `ExampleApp` does not run. | Start `ExampleApp`, and reload the page. |
+| The page Live traffic shows no tenant, and no rows. | The simulator is off, and the token has no claim `tenant`. | Start `ExampleApp` with `--launch-profile Traffic`, and reload the page. |
+| The page Live traffic shows "The hub refused the scope: Forbidden". | The token may not watch the selected scope. | Select a scope of the token, or store another traffic token. |

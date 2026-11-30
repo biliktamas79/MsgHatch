@@ -32,3 +32,49 @@ flowchart TD
 - Each channel has its own outbox loop. The loop claims the due messages, calls the transport, and records each try with its outcome. A failed try gets a retry, and an expired or suppressed message gets its outcome with no call of the transport.
 - The dispatch signal wakes the loops after each write, so a host can turn the poll off (D102).
 - The inbox and the outbox are durable. A message survives a restart, and each try stays on record until a purge.
+
+## The live traffic of the example
+
+`ExampleApp` counts its traffic with two thin wrappers of the dispatch stores, as a logging wrapper does (D337). The messages flow through the wrappers with no change: a wrapper adds one count in memory after the inner store returns no error.
+
+```mermaid
+flowchart TD
+    inboxLoop["Inbox loop"]
+    outboxLoop["Outbox loop of each channel"]
+    inboxWrapper["Inbox traffic wrapper<br/>after CompleteAsync, FailAsync"]
+    outboxWrapper["Outbox traffic wrapper<br/>after RecordTryAsync"]
+    inbox[("Inbox dispatch store")]
+    outbox[("Outbox dispatch store")]
+    counter["Traffic counter<br/>atomic adds in memory"]
+
+    inboxLoop --> inboxWrapper --> inbox
+    outboxLoop --> outboxWrapper --> outbox
+    inboxWrapper -.-> counter
+    outboxWrapper -.-> counter
+```
+
+The stats of the live traffic go to the UI with no inbox, no outbox, no channel, and no subscription (D338). A viewer joins a scope through the traffic hub, and `TrafficAccess` checks the roles and the claims of its token (D339).
+
+```mermaid
+flowchart TD
+    subgraph exampleApp["ExampleApp"]
+        counter["Traffic counter"]
+        publisher["Stats publisher<br/>1 s buckets, interval of each tenant"]
+        groups["TrafficHub groups<br/>a tenant group, a company group"]
+        access["TrafficAccess<br/>roles and claims"]
+        api["Interval API<br/>PUT 1 to 10 s for each tenant"]
+    end
+    subgraph adminUi["AdminUiExample"]
+        page["Live traffic page<br/>server-side hub connection"]
+    end
+    browser["Browser<br/>test switch, sparkline"]
+
+    counter --> publisher --> groups --> page --> browser
+    page -- "Watch" --> access --> groups
+    page -- "PUT interval" --> api --> publisher
+```
+
+- Each second, the publisher takes the counts into a ring of 10 buckets. When the interval of a tenant ends, it sends the window of the tenant to the group of the tenant, and the outgoing rows of each company to the group of that company.
+- The window of a company has only the tries of the messages to the company and to its users. A received event has no company, so only the window of a tenant has the received rows.
+- Each row has the flag `Test`. The switch of the page hides the test rows with no call to the server.
+- The stats are no MsgHatch message. So they never reach the email client, they do not count themselves, and a window writes no log record.
