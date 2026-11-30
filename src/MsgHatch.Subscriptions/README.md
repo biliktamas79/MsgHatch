@@ -30,6 +30,14 @@ A message type of the subscription router gives the scope of an event with `With
 
 The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs). The subscription domain, with its merge rules and examples, is in [`docs/subscription-domain.md`](https://github.com/biliktamas79/MsgHatch/blob/main/docs/subscription-domain.md).
 
+## Store and cache
+
+A store package selects the subscription store with its own setup method, for example `UseSqliteSubscriptionStore` of `MsgHatch.Subscriptions.Data.Sqlite`. A host with its own store implements `ISubscriptionStore`, and selects it with `UseSubscriptionStore<TStore>()`. The store is a singleton tenant service: the store of one tenant key holds only the subscriptions of that tenant, and a constructor parameter of type `TenantKey` gets the key. Each method returns an error for a failure, and does not throw.
+
+A cache package selects the cache backend and turns on the subscription cache, for example `UseHybridSubscriptionCache` of `MsgHatch.Subscriptions.Caching.Hybrid`. A host with its own backend implements `ISubscriptionCacheBackend`, a thread-safe singleton for all tenants, and selects it with `UseSubscriptionCache<TBackend>()`. The options bind from the section `SubscriptionCache` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionCache`.
+
+After a change of the subscription data outside the library, for example a direct database update, the host calls `ISubscriptionCache` of the tenant to clear the cache. A change through the subscription store needs no call. `ISubscriptionCache` is a tenant service, so it never clears the cache of another tenant.
+
 ## Version history
 
 ### 0.8.0 (2026-11-26)
