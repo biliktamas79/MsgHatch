@@ -3,7 +3,9 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
@@ -42,6 +44,33 @@ public sealed class ReadmeUnitTests
         Assert.Equal(16, provider.GetRequiredService<IOptionsMonitor<DispatchOptions>>().Get("Outbox").MaxDegreeOfParallelism);
         Assert.Equal(10, provider.GetRequiredService<IOptionsMonitor<RetryOptions>>().Get("Inbox").MaxTryCount);
         Assert.Equal(TimeSpan.FromMinutes(1), provider.GetRequiredService<IOptions<RegistryOptions>>().Value.RefreshInterval);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_EventOfTheReadme_StoresTheEventInTheInbox()
+    {
+        // Arrange
+        var eventId = new Guid("6f1c2b8e-0d4a-4c3e-9b7a-1e2f3a4b5c6d");
+        var ct = TestContext.Current.CancellationToken;
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch()
+            .AddTestChannel()
+            .UseInMemoryStores()
+            .AddMessage("TestEvent", 2, TestJsonContext.Default.TestEvent, static m => m
+                .WithRouter<TwoRouteTestRouter>()
+                .AsChannel<TestEnvelope, TestEnvelopeComposer>(TestChannel.Id, "TestEnvelope", 1, TestJsonContext.Default.TestEnvelope));
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+        var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+        // Act
+        #region readme:accept
+        var accepted = await notifications.AcceptAsync(new TestEvent("order 1001"), new MessageContext(eventId), ct);
+        #endregion
+
+        // Assert
+        var stored = Assert.IsType<ReceivedMessage<TestEvent>>(Assert.Single(provider.GetRequiredService<InMemoryInboxStore>().GetMessages()));
+        Assert.Equal((eventId, eventId), (accepted.Value, stored.Delivery.Id));
     }
 
     [Fact]

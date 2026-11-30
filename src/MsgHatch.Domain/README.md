@@ -56,6 +56,55 @@ A host with only one role sets `Roles`: a consumer host takes the events into th
 
 The example app of the repository shows a complete host with message types, channels, and stores: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
 
+## Message types
+
+`AddMessage<TEvent>(name, version, json, configure)` registers one domain event as a message type. `name` is the name of the message type, and `version` is the content version of the event. `json` is the JSON type information of the event from a source-generated JSON context, so the package needs no reflection. In `configure`, the message builder sets these parts:
+- `WithRouter<TRouter>()` selects the router, an `IMessageRouter<TEvent>`. The router gives the routes of one event: each recipient with its channel. `UseSubscriptions` of `MsgHatch.Subscriptions` selects the subscription router for each message type with no router of its own.
+- `WithPayload<TPayload, TLoader>(p => ...)` loads the payload of the channels with an `IPayloadLoader<TEvent, TPayload>`. `WithEventPayload(p => ...)` gives the event itself as the payload.
+- In the payload builder, a channel package registers its channel, for example `AsEmail(name)` of `MsgHatch.Channels.Email`, `AsSignalR(name, version, json)` of `MsgHatch.Channels.SignalR`, or `AsBroker(name, version, json)` of `MsgHatch.Channels.Broker`.
+- `WithUpgrade<TOld>(version, json, upgrade)` reads an old content version of the event from the inbox.
+
+## Send an event
+
+A host resolves `INotificationService` in its own DI scope, for example the scope of an HTTP request or of a broker message. It gives each event a `MessageContext`:
+
+[//]: # (snippet: accept)
+```csharp
+var accepted = await notifications.AcceptAsync(new TestEvent("order 1001"), new MessageContext(eventId), ct);
+```
+
+The service has three methods:
+- `AcceptAsync` stores the event in the inbox of the tenant, and gives the inbox id. The inbox processor routes the event later, with retries. The message id of the context is the inbox id, so a second call with the same context stores nothing more.
+- `ProcessAsync` routes and composes the event at once, and stores its outgoing messages in the outbox.
+- `PreviewAsync` composes the outgoing messages as a test message, and stores and sends nothing.
+
+Each method gives an `ErrorOr` value. An event type with no registration gives `Errors.NotFound`. `MessageContext` holds the message id, the tenant, and the flags. A host with no tenants gives no tenant. `MessageFlags.Test` marks a test message. A test message goes through the same steps, and the test delivery of its channel decides what happens to it, by default `Suppress`.
+
+## Tenants
+
+A tenant service, for example a store, a router, or a composer, is a keyed service with a `TenantKey` key, so each tenant gets its own instance. The data of a message keeps its tenant: the context, the received message, and each outgoing message. A user id and a company id are unique only inside one tenant.
+
+By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores<TTenantSource>` of `MsgHatch.Data.Sqlite`. The host then implements `ITenantSource`, which lists the tenants that have their own storage.
+
+## Extension points
+
+A host or a package replaces a part of MsgHatch through one interface and its setup method. The store, channel, and signal packages call these setup methods in their own `Use...` methods.
+
+| Interface | Part | Setup method |
+|---|---|---|
+| `IMessageRouter<TEvent>` | The routes of one event. | `WithRouter`, or `UseRouter` with an `IOpenRouterFactory` for each message type with no router of its own |
+| `IPayloadLoader<TEvent, TPayload>` | The payload of the channels. | `WithPayload` or `UsePayloadLoader` |
+| `IEnvelopeComposer<TEvent, TEnvelope>` | The envelope of one channel. | `AsChannel`, which a channel package calls |
+| `ITransport` | The send of the outgoing messages of one channel. | `UseTransport` |
+| `IInboxStore`, `IOutboxStore` | The messages of one tenant: add, read, count, retry, and cancel. | `UseInboxStore`, `UseOutboxStore` |
+| `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims and the results of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
+| `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
+| `IDispatchSignal` | The wake-up of the dispatch loops in other processes. | `UseDispatchSignal` |
+| `ITenantSource` | The tenants that have their own storage. | `UseStorageForEachTenant`, which a storage package calls |
+| `IExceptionClassifier<TClient>` | The mapping of an exception of a library that the client package does not reference. | `AddExceptionClassifier` |
+
+Each store and each transport returns an `Error` for a failure, and does not throw. A second selection of a store or of the dispatch signal gives a setup error at the start of the host.
+
 ## Options
 
 [//]: # (options: MsgHatchOptions)
