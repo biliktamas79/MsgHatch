@@ -44,11 +44,11 @@ public sealed class AdminUiApplicationUnitTests
         // Assert
         Assert.Equal(
             [
-                "GET http://localhost:5080/api/subscriptions/channels",
-                "DELETE http://localhost:5080/api/subscriptions/00000000-0000-0000-0000-000000000001",
-                "POST http://localhost:5080/api/subscriptions/verification",
-                "GET http://localhost:5080/api/templates",
-                "DELETE http://localhost:5080/api/templates/Requests/en/subject/PlainText",
+                "GET http://127.0.0.1:5080/api/subscriptions/channels",
+                "DELETE http://127.0.0.1:5080/api/subscriptions/00000000-0000-0000-0000-000000000001",
+                "POST http://127.0.0.1:5080/api/subscriptions/verification",
+                "GET http://127.0.0.1:5080/api/templates",
+                "DELETE http://127.0.0.1:5080/api/templates/Requests/en/subject/PlainText",
             ],
             handler.Requests.Select(static request => request.Call));
         Assert.All(handler.Requests, static request => Assert.Equal("Bearer " + _testToken, request.Authorization));
@@ -70,8 +70,8 @@ public sealed class AdminUiApplicationUnitTests
         // Assert
         Assert.Equal(
             [
-                ("GET http://localhost:5080/api/registry/channels", "Bearer " + _testToken),
-                ("GET http://localhost:5080/api/registry/message-types", "Bearer " + _testToken),
+                ("GET http://127.0.0.1:5080/api/registry/channels", "Bearer " + _testToken),
+                ("GET http://127.0.0.1:5080/api/registry/message-types", "Bearer " + _testToken),
             ],
             handler.Requests);
     }
@@ -92,8 +92,8 @@ public sealed class AdminUiApplicationUnitTests
         // Assert
         Assert.Equal(
             [
-                ("GET http://localhost:5080/api/delivery/channels", "Bearer " + _testToken),
-                ("DELETE http://localhost:5080/api/delivery/test-data", "Bearer " + _testToken),
+                ("GET http://127.0.0.1:5080/api/delivery/channels", "Bearer " + _testToken),
+                ("DELETE http://127.0.0.1:5080/api/delivery/test-data", "Bearer " + _testToken),
             ],
             handler.Requests);
     }
