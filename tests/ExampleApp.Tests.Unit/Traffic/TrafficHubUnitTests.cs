@@ -97,6 +97,7 @@ public sealed class TrafficHubUnitTests : IDisposable
         var publisher = example.App.Services.GetRequiredService<TrafficStatsPublisher>();
         publisher.Track(TenantKey.For(North), "200");
         publisher.Track(TenantKey.For(South), "100");
+        publisher.Track(TenantKey.None, company: null);
         await using var companyAdmin = await TrafficHubClient.ConnectAsync(example, _companyAdminOfAcme, Ct);
         await using var operatorClient = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
 
@@ -106,7 +107,7 @@ public sealed class TrafficHubUnitTests : IDisposable
 
         // Assert
         Assert.Equal([("north", false, "100", false)], Flat(companyScopes));
-        Assert.Equal([("north", true, "100,200", true), ("south", true, "100", true)], Flat(operatorScopes));
+        Assert.Equal([("north", true, "100,200", true), ("south", true, "100", true), (null, true, "", true)], Flat(operatorScopes));
     }
 
     [Fact]

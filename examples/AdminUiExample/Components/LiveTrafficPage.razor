@@ -1,0 +1,211 @@
+@attribute [Route(Route)]
+@using System.Globalization
+@using AdminUiExample.LiveTraffic
+@using ExampleApp.Traffic
+@using Microsoft.AspNetCore.SignalR.Client
+@using Microsoft.Extensions.Options
+@using MsgHatch.Domain.Failures
+@implements IAsyncDisposable
+@inject IOptions<AdminUiExampleOptions> Options
+@inject TrafficApi Api
+@* The live traffic of one tenant or of one company (D341): a server-side hub connection with the token of the options, so the browser holds no token. *@
+
+<AdminListPage Title="Live traffic">
+<Filters>
+    <div>
+        <label class="form-label small mb-1" for="msghatch-live-tenant">Tenant</label>
+        <select id="msghatch-live-tenant" class="form-select form-select-sm" value="@ValueOf(_tenant)" @onchange="OnTenantChangedAsync" disabled="@(_scopes.Count == 0)">
+            @foreach (var scope in _scopes)
+            {
+                <option value="@ValueOf(scope.Tenant)">@(scope.Tenant ?? "(no tenant)")</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label small mb-1" for="msghatch-live-company">Company</label>
+        <select id="msghatch-live-company" class="form-select form-select-sm" value="@ValueOf(_company)" @onchange="OnCompanyChangedAsync" disabled="@(CurrentScope is null)">
+            @if (CurrentScope?.CanWatchTenant == true)
+            {
+                <option value="">All companies</option>
+            }
+            @foreach (var company in CurrentScope?.Companies ?? [])
+            {
+                <option value="@company">@company</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label small mb-1" for="msghatch-live-interval">Interval</label>
+        <select id="msghatch-live-interval" class="form-select form-select-sm" value="@_interval" @onchange="OnIntervalChangedAsync" disabled="@(CurrentScope?.CanSetInterval != true)">
+            @for (var seconds = TrafficNames.MinIntervalSeconds; seconds <= TrafficNames.MaxIntervalSeconds; seconds++)
+            {
+                <option value="@seconds">@seconds s</option>
+            }
+        </select>
+    </div>
+    <div class="form-check mb-1">
+        <input id="msghatch-live-test" type="checkbox" class="form-check-input" @bind="_history.ShowTest" />
+        <label class="form-check-label small" for="msghatch-live-test">Test traffic</label>
+    </div>
+    <div class="mb-1">
+        <span class="badge @(_connection?.State == HubConnectionState.Connected ? "text-bg-success" : "text-bg-secondary")" data-connection-state>@(_connection?.State.ToString() ?? "Disconnected")</span>
+    </div>
+</Filters>
+<ChildContent>
+    @if (_error is not null)
+    {
+        <div class="alert alert-danger py-2" role="alert" data-live-error>@_error</div>
+    }
+    <svg class="w-100 border rounded mb-3" height="60" viewBox="0 0 590 60" preserveAspectRatio="none" role="img" aria-label="Tries per second of the last 60 windows" data-sparkline>
+        <polyline fill="none" stroke="var(--bs-primary)" stroke-width="1.5" points="@_history.SparklinePoints(590, 56)" />
+    </svg>
+    @if (_history.Latest is { } latest)
+    {
+        <p class="small text-body-secondary mb-2" data-window>@WindowText(latest)</p>
+    }
+    @if (_company is null)
+    {
+        <h2 class="h5" data-section="received">Received</h2>
+        <AdminList TItem="ReceivedRow" Items="ErrorOr<IReadOnlyList<ReceivedRow>>.ForValue(_history.ReceivedRows)" EmptyText="No received events in the window.">
+            <Head>
+                <tr><th>Message type</th><th>Test</th><th>Processed per second</th><th>Failed tries</th></tr>
+            </Head>
+            <Row Context="row">
+                <tr data-received-row>
+                    <td>@row.MessageType</td>
+                    <td>@(row.Test ? "Yes" : "No")</td>
+                    <td>@Rate(row.ProcessedPerSecond)</td>
+                    <td>@row.FailedTries</td>
+                </tr>
+            </Row>
+        </AdminList>
+    }
+    <h2 class="h5 mt-3" data-section="outgoing">Outgoing</h2>
+    <AdminList TItem="OutgoingRow" Items="ErrorOr<IReadOnlyList<OutgoingRow>>.ForValue(_history.OutgoingRows)" EmptyText="No tries in the window.">
+        <Head>
+            <tr>
+                <th>Message type</th><th>Channel</th><th>Test</th>
+                @foreach (var outcome in _history.Outcomes)
+                {
+                    <th>@outcome per second</th>
+                }
+            </tr>
+        </Head>
+        <Row Context="row">
+            <tr data-outgoing-row>
+                <td>@row.MessageType</td>
+                <td>@row.Channel</td>
+                <td>@(row.Test ? "Yes" : "No")</td>
+                @foreach (var outcome in _history.Outcomes)
+                {
+                    <td>@(row.PerSecond.TryGetValue(outcome, out var rate) ? Rate(rate) : "-")</td>
+                }
+            </tr>
+        </Row>
+    </AdminList>
+</ChildContent>
+</AdminListPage>
+
+@code {
+    /// <summary>The route of the page.</summary>
+    public const string Route = "/live-traffic";
+
+    private readonly TrafficHistory _history = new();
+    private HubConnection? _connection;
+    private IReadOnlyList<TrafficScope> _scopes = [];
+    private string? _tenant;
+    private string? _company;
+    private int _interval;
+    private string? _error;
+
+    private TrafficScope? CurrentScope => _scopes.FirstOrDefault(scope => scope.Tenant == _tenant);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var settings = Options.Value;
+        _connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(settings.ExampleAppAddress!, TrafficNames.HubRoute.TrimStart('/')), options => options.AccessTokenProvider = () => Task.FromResult<string?>(settings.TrafficTokenOrApiToken))
+            .WithAutomaticReconnect()
+            .Build();
+        _connection.On<TrafficStats>(TrafficNames.StatsMethod, window => InvokeAsync(() => ShowWindow(window)));
+        _connection.Reconnected += _ => InvokeAsync(WatchAsync);
+        try
+        {
+            await _connection.StartAsync();
+            _scopes = await _connection.InvokeAsync<IReadOnlyList<TrafficScope>>(TrafficNames.GetScopesMethod);
+            if (_scopes.Count > 0)
+            {
+                _tenant = _scopes[0].Tenant;
+                _company = _scopes[0].CanWatchTenant ? null : _scopes[0].Companies.FirstOrDefault();
+                await WatchAsync();
+            }
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = $"ExampleApp does not answer at {settings.ExampleAppAddress}: {(int?)exception.StatusCode} {exception.HttpRequestError}.";
+        }
+
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_connection is not null)
+        {
+            await _connection.DisposeAsync();
+        }
+    }
+
+    private void ShowWindow(TrafficStats window)
+    {
+        if (window.Tenant == _tenant && window.Company == _company)
+        {
+            _history.Add(window);
+            _interval = window.IntervalSeconds;
+            StateHasChanged();
+        }
+    }
+
+    private async Task WatchAsync()
+    {
+        _history.Clear();
+        var error = await _connection!.InvokeAsync<string?>(TrafficNames.WatchMethod, _tenant, _company);
+        _error = error is null ? null : $"The hub refused the scope: {error}.";
+        _interval = await Api.GetIntervalAsync(_tenant, CancellationToken.None) ?? _interval;
+        StateHasChanged();
+    }
+
+    private async Task OnTenantChangedAsync(ChangeEventArgs change)
+    {
+        _tenant = TenantOf(change.Value);
+        _company = CurrentScope is { CanWatchTenant: false } scope ? scope.Companies.FirstOrDefault() : null;
+        await WatchAsync();
+    }
+
+    private async Task OnCompanyChangedAsync(ChangeEventArgs change)
+    {
+        _company = TenantOf(change.Value);
+        await WatchAsync();
+    }
+
+    private async Task OnIntervalChangedAsync(ChangeEventArgs change)
+    {
+        var seconds = int.Parse((string)change.Value!, CultureInfo.InvariantCulture);
+        _error = await Api.SetIntervalAsync(_tenant, seconds, CancellationToken.None) ? null : "The interval API refused the interval.";
+        _interval = _error is null ? seconds : _interval;
+    }
+
+    private static string ValueOf(string? value) => value ?? string.Empty;
+
+    private static string? TenantOf(object? value) => value is string { Length: > 0 } text ? text : null;
+
+    private static string Rate(double perSecond) => perSecond.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string WindowText(TrafficStats window) =>
+        string.Create(CultureInfo.InvariantCulture, $"Window {window.WindowStartUtc:HH:mm:ss} to {window.WindowEndUtc:HH:mm:ss} UTC, {window.IntervalSeconds} s");
+}

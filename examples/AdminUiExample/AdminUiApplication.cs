@@ -1,4 +1,5 @@
 using AdminUiExample.Components;
+using AdminUiExample.LiveTraffic;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.AdminUI;
@@ -34,6 +35,8 @@ public static class AdminUiApplication
         builder.Services.AddOptions<AdminUiExampleOptions>().BindConfiguration(AdminUiExampleOptions.SectionName).ValidateOnStart();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AdminUiExampleOptions>, AdminUiExampleOptionsValidator>());
         builder.Services.AddTransient<ApiTokenHandler>();
+        builder.Services.AddHttpClient<TrafficApi>(static (services, http) =>
+            http.BaseAddress = services.GetRequiredService<IOptions<AdminUiExampleOptions>>().Value.ExampleAppAddress);
         builder.Services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.None)
             .UseSubscriptionApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
             .UseTemplateApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())

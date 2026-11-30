@@ -13,4 +13,12 @@
     <ProjectReference Include="..\..\src\MsgHatch.Templates.Liquid.AdminUI\MsgHatch.Templates.Liquid.AdminUI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ExampleApp\Traffic\TrafficStats.cs" Link="LiveTraffic\TrafficStats.cs" />
+  </ItemGroup>
+
 </Project>

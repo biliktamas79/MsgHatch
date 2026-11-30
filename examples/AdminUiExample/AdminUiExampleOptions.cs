@@ -16,6 +16,19 @@ public sealed class AdminUiExampleOptions
     /// </summary>
     [Required]
     public string ApiToken { get; set; } = string.Empty;
+
+    /// <summary>The address of <c>ExampleApp</c>, for the traffic hub and the interval API of the live traffic page (D341).</summary>
+    [Required]
+    public Uri? ExampleAppAddress { get; set; }
+
+    /// <summary>
+    /// The token of the live traffic page, for example of a tenant admin or a company admin (D339). With no value, the page
+    /// uses <see cref="ApiToken"/>. Keep it in the user secrets of this project too.
+    /// </summary>
+    public string? TrafficToken { get; set; }
+
+    /// <summary>The token of the live traffic page: <see cref="TrafficToken"/>, or else <see cref="ApiToken"/>.</summary>
+    public string TrafficTokenOrApiToken => string.IsNullOrWhiteSpace(TrafficToken) ? ApiToken : TrafficToken;
 }
 
 /// <summary>The source-generated validator of <see cref="AdminUiExampleOptions"/>.</summary>

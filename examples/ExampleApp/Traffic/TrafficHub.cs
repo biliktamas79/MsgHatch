@@ -35,7 +35,8 @@ public sealed class TrafficHub(TrafficStatsPublisher publisher) : Hub
                     [.. scope.Companies.Where(company => TrafficAccess.CanWatch(caller, scope.Tenant, company))],
                     TrafficAccess.CanSetInterval(caller, scope.Tenant)))
                 .Where(static scope => scope.CanWatchTenant || scope.Companies.Count > 0)
-                .OrderBy(static scope => scope.Tenant, StringComparer.Ordinal),
+                .OrderBy(static scope => scope.Tenant is null)
+                .ThenBy(static scope => scope.Tenant, StringComparer.Ordinal),
         ];
     }
 
