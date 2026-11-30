@@ -60,7 +60,7 @@ public static class ExampleApplication
             .UseWolverineBroker()
             .ConfigureInboxDispatch(static o => o.EnablePolling = false)
             .ConfigureOutboxDispatch(static o => o.EnablePolling = false);
-        builder.Services.AddTrafficStores().AddTrafficStats();
+        builder.Services.AddTrafficStores().AddTrafficStats().AddTrafficSimulator();
         builder.Services.AddWolverine(ConfigureWolverine);
         builder.Services.AddHostedService<MsgHatchWorker>();
         builder.Services.AddExampleTelemetry().UseOtlpExporter();

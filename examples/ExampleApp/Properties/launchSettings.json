@@ -6,6 +6,15 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
+    },
+    "Traffic": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "TrafficSimulator__Enabled": "true",
+        "Logging__LogLevel__ExampleApp.Channels": "Warning"
+      }
     }
   }
 }

@@ -71,6 +71,25 @@ public sealed class TrafficHubUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task Watch_SimulatorEnabled_GetsTheProcessedEventsAndTheTriesOfNorth()
+    {
+        // Arrange
+        _configuration["TrafficSimulator:Enabled"] = "true";
+        _configuration["TrafficSimulator:EventsPerSecond"] = "20";
+        _configuration["TrafficSimulator:TestShare"] = "0";
+        await using var example = await StartAsync();
+        await using var client = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
+
+        // Act
+        var error = await client.WatchAsync("north", company: null, Ct);
+
+        // Assert
+        var window = await client.WaitForWindowAsync(static stats => stats.Received.Count > 0 && stats.Outgoing.Count > 0, Ct);
+        Assert.Equal((null, "north"), (error, window.Tenant));
+        Assert.Contains(window.Outgoing, static row => row.Outcome == "Succeeded" && !row.Test);
+    }
+
+    [Fact]
     public async Task GetScopes_CompanyAdminAndOperator_GiveOnlyTheScopesOfTheirRights()
     {
         // Arrange

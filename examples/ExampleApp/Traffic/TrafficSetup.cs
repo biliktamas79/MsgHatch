@@ -42,6 +42,22 @@ public static class TrafficSetup
         return services;
     }
 
+    /// <summary>
+    /// Registers the validated options of the section <c>TrafficSimulator</c> and the traffic simulator (D340). The
+    /// simulator sends nothing while <see cref="TrafficSimulatorOptions.Enabled"/> is false.
+    /// </summary>
+    /// <param name="services">The services of the host.</param>
+    /// <returns>The services.</returns>
+    public static IServiceCollection AddTrafficSimulator(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddOptions<TrafficSimulatorOptions>().BindConfiguration(TrafficSimulatorOptions.SectionName).ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TrafficSimulatorOptions>, TrafficSimulatorOptionsValidator>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHostedService<TrafficSimulator>();
+        return services;
+    }
+
     private static void Wrap<TService>(IServiceCollection services, Func<IServiceProvider, TService, TService> wrap)
         where TService : class
     {
