@@ -35,7 +35,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 | API clients | `MsgHatch.Api.Client`, `MsgHatch.Subscriptions.Api.Client`, `MsgHatch.Templates.Api.Client` |
 | Admin UIs | `MsgHatch.AdminUI`, `MsgHatch.Subscriptions.AdminUI`, `MsgHatch.Templates.AdminUI`, `MsgHatch.Templates.Liquid.AdminUI` |
 
-Phase 57 has a detailed plan, and waits for the approval of the owner. Phase 58 came before it, because it changed no package. No phase after phase 58 has a plan yet. The section "Later phases" of the roadmap lists the next items.
+Phase 57 has a detailed plan, and waits for the approval of the owner. Phase 58 came before it, because it changed no package. Phase 59, the traffic monitoring in the library, has a detailed plan, and comes before phase 57, so the release 1.0.0 has it. The owner decided its four questions. No phase after phase 59 has a plan yet. The section "Later phases" of the roadmap lists the next items.
 
 ## Commands
 

@@ -4635,12 +4635,12 @@ Done when: the build has no errors and no warnings, all unit tests pass, `pwsh .
 
 Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phase 56, at version 0.10.0:
+Starting point: the commits of phase 59, at version 0.11.0. Phase 59 comes before this phase, so 1.0.0 has the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
 
-1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 42 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.10.0 do not change. From this version on, a breaking change raises the major version."
+1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 42 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.11.0 do not change. From this version on, a breaking change raises the major version."
 2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
    - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
    - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
@@ -4815,6 +4815,84 @@ Checks that the phase did not do:
 - The owner check with a token of a company admin in `TrafficToken`. The hub and API tests cover the rules of each role.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of the current version, and the check of the owner shows the traffic of each scope with no rows of another scope.
+
+After the tag `phase-58`, the owner changed the live traffic in these commits: a launch profile of Visual Studio with traffic (`377527a`), stacked bars with the test traffic in orange (`6495a60`), bars with the width of their interval and a tooltip (`fa598e6`), closed seconds with a backfill, a counter with no allocation for each count, and bars of the interval of the page with a y-axis and a time axis (`8524b7d`, `282a9d9`), and the select of the simulated events of each second for `DeliveryAdmin` (D340). The commits after the tag also add the FusionCache log filter of `ExampleApp` with a section "Logging" in the README of `MsgHatch.Subscriptions.Caching.FusionCache`, and the busy wait of the SQLite stores with `PRAGMA busy_timeout`, version 0.10.1 (D342).
+
+### Phase 59: Traffic monitoring in the library
+
+Goal: the live traffic of the example becomes a feature of the library. A host turns it on with one setup call, maps one SignalR hub, and the core admin UI shows the live traffic of a tenant or of one company, in process or through the API client. The counts, the closed seconds, the backfill, and the bars stay as phase 58 and its later commits built them. No count allocates in the steady state.
+
+Starting point: the commits of phase 58 and the commits after it:
+- `ExampleApp` holds `TrafficCounter`, the two traffic wrappers of the dispatch stores, `TrafficStatsPublisher`, `TrafficHub`, `TrafficAccess`, and the contract `TrafficStats.cs`. `AdminUiExample` holds `LiveTrafficPage` and `TrafficHistory`.
+- The example measured 54 bytes for each idle tenant-second and 619 bytes for each busy tenant-second of history, and 0 bytes for each count.
+- The core registers no hosted service: a host runs `IInboxProcessor.RunAsync` and `IOutboxDispatcher.RunAsync` in its own worker (D101).
+- The core packages never reference `MsgHatch.Subscriptions`, so the core cannot read the company of a user.
+- An admin page resolves only the query interfaces of `TenantKey.None` (D249). `MsgHatch.Api.Client`, `MsgHatch.Api.Contracts`, and `MsgHatch.AdminUI` are AOT-compatible (D237).
+- Section 7 of the design puts "a time series of the traffic" out of scope.
+
+1. The core, in `MsgHatch.Domain`, namespace `MsgHatch.Domain.Traffic` (D343):
+   - `MsgHatchBuilder.UseTrafficMonitoring()` turns the feature on. `TrafficOptions`, with the key `Traffic` under the root of `AddMsgHatch` (D328, D329), has `HistorySeconds`, 60 to 3600 and 600 by default, with a source-generated validator.
+   - The counter of phase 58, internal: 16 buckets by the second modulo 16, a counter for each active key, and a bit test of the flags. Its keys hold no address, no payload, and no rendered text.
+   - The two traffic wrappers, internal. The setup of each dispatch store wraps the store when the feature is on, outside the logging wrapper, so the order of the setup calls does not matter. The async members use the pooling builder.
+   - `ITrafficMonitor.RunAsync(ct)` closes each second two seconds after its start, and keeps the closed seconds of each tenant. A host runs it in its worker, next to the dispatch loops, as the example does.
+   - `ITrafficQueries` (D344): `GetScopesAsync()` gives the tenants and companies that the monitor saw. `WatchAsync(tenant, company, ct)` gives an `IAsyncEnumerable<TrafficSecond>`: first the kept seconds of the scope, then each closed second, until the caller cancels. Each watch has a bounded channel that drops its oldest second when the reader is slow, so a slow reader never holds the monitor. `AddMsgHatch` registers it as a default tenant service with its logging wrapper (D289).
+   - `ITrafficScopeResolver` (D345) gives the company of a `DeliveryTarget`. The default gives the company of a company target, and no company for a user target or a tenant target.
+2. The company of a user, in `MsgHatch.Subscriptions` (D345): `UseSubscriptions()` registers a resolver that reads the company of a user from the recipient directory of the tenant, one time for each user, as the example does.
+3. The hub, in `MsgHatch.AspNetCore` (D346):
+   - `MapMsgHatchTraffic(pattern, configure)` maps `TrafficHub`. The hub has `GetScopes()`, and the streaming method `Watch(tenant, company)`, which streams the seconds of `ITrafficQueries.WatchAsync`. A SignalR stream replaces the groups of the example, so the hub keeps no state of a watcher.
+   - `TrafficHubOptions.CanWatch` is a function of the caller, the tenant, and the company. With no function, each watch fails with `Forbidden`, so a host must state its rules. The error of a stream is a `HubException` with the name of the error type.
+   - The host adds its own authorization to the route, as for the other routes of the package.
+4. The contracts and the client (D347):
+   - `MsgHatch.Api.Contracts` gets `TrafficSecond`, `ReceivedTraffic`, `OutgoingTraffic`, and `TrafficScope`, with their source-generated JSON, and the route of the hub in `src/Shared`.
+   - `MsgHatch.Api.Client` gets `UseTrafficApiClient()`, with the options `BaseAddress`, `HubPath`, and a token provider. It implements `ITrafficQueries` with the SignalR client and its stream, and reconnects with a new watch, so the kept seconds fill the gap of the disconnect.
+5. The page, in `MsgHatch.AdminUI` (D348): `LiveTrafficPage` at `/msghatch/live-traffic` (`DeliveryAdminRoutes.LiveTraffic`), with `TrafficHistory`, the stacked bars, the y-axis, the time axis, the tooltips, the test switch, and the selects of the scope and the interval. It resolves only `ITrafficQueries` of `TenantKey.None`, sets no render mode, uses the CSS classes and the color variables of Bootstrap, and keeps its own styles in the isolated CSS of the package. The orange of the test tries stays the one literal color, with its reason.
+6. The examples (D349): `ExampleApp` keeps `TrafficSimulator`, `TrafficAccess`, and a small hub of the simulator with `GetSimulator` and `SetEventsPerSecond`, because the hub of the library knows no simulator. `AdminUiExample` keeps the select of the simulated events on a small page of its own. `ExampleApp` calls `UseTrafficMonitoring()`, runs the monitor in `MsgHatchWorker`, and maps the hub with `CanWatch = TrafficAccess.CanWatch`. `AdminUiExample` calls `UseTrafficApiClient()` with `TrafficToken`, and shows the page of the admin UI. The traffic code of phase 58 in the examples goes away.
+7. More than one process (D350): the monitor counts the traffic of its own process. A host that runs the inbox and the outbox in different processes (D101) watches each process on its own. The section "Later phases" gets the aggregation of more than one process.
+8. Section 7 of the design loses "a time series of the traffic", because the monitor keeps one in memory. The traffic page of the stores (D298) stays as it is.
+9. Performance (section 4.11): a benchmark of one count in `MsgHatch.Domain.Tests.Performance`, with its time and 0 bytes, and the memory of the history: the bytes of an idle and of a busy tenant-second.
+10. `VersionPrefix` raises the minor to 0.11.0, because the phase adds a feature with no breaking change. Phase 59 comes before phase 57, so 1.0.0 has the feature. The READMEs of `MsgHatch.Domain`, `MsgHatch.Subscriptions`, `MsgHatch.AspNetCore`, `MsgHatch.Api.Contracts`, `MsgHatch.Api.Client`, and `MsgHatch.AdminUI` get the setup, the options, a tested example, and the version entry.
+11. Describe the phase: D343 to D350, a section "Traffic monitoring" in chapter 4 of the design, `docs/architecture.md`, the README of `ExampleApp`, the root `README.md`, and `AGENTS.md`.
+
+Decisions of the owner:
+1. The order with phase 57: decided. The owner: "do it before 1.0". So the phase comes before phase 57, as 0.11.0.
+2. The stream of the hub: decided. A SignalR stream for each watch, so the hub keeps no groups and no watcher state, and the backfill and the live seconds come in one ordered sequence. The owner: "go with the recommendations".
+3. More than one process: decided. One process in this phase, and the aggregation in a later phase, with the closed seconds sent between the processes, for example through a transport of the dispatch signal. The owner: "go with the recommendations".
+4. The default access: decided. No watch until the host sets `CanWatch`. The owner: "ok".
+
+Checks before the code:
+- Whether the .NET SignalR client of version 10 keeps `MsgHatch.Api.Client` free of trim and AOT warnings, with a stream of a source-generated JSON type. If it does not, the client goes into a new package outside the API boundary, for example `MsgHatch.Api.Client.Traffic`.
+- Whether a SignalR stream of `IAsyncEnumerable<T>` with a source-generated JSON type works on the hub of `MsgHatch.AspNetCore`, with the JSON protocol options of the host.
+- Whether the bounded channel with `BoundedChannelFullMode.DropOldest` keeps the count at 0 bytes of allocation for each count, because the counter does not touch it.
+- Whether an isolated CSS file of a Razor class library reaches a host that loads `{Assembly}.styles.css`, as `AdminUiExample` does.
+
+Tests (each new test fails first):
+- `tests/MsgHatch.Domain.Tests.Unit`: the counter (the second of each count, the reset, 0 bytes for each count), the wrappers (the result of the inner store, a count after a success, none after an error, the same behavior with logging off), the monitor (the closed seconds, the backfill, the history limit, the catch-up limit, a slow reader that drops its oldest second, the end of a watch at a cancel), the default scope resolver, and the options.
+- `tests/MsgHatch.Subscriptions.Tests.Unit`: the resolver reads the company of a user one time, and a directory error gives no company and one Warning.
+- `tests/MsgHatch.AspNetCore.Tests.Unit`: the hub on a test server with SignalR clients: the stream with the backfill, `Forbidden` with no `CanWatch` and outside the rules, `ValidationFailed`, and 401 with no token.
+- `tests/MsgHatch.Api.Client.Tests.Unit`: the client against the hub on a test server, a reconnect with a new watch, and the token provider.
+- `tests/MsgHatch.AdminUI.Tests.Unit`: `TrafficHistory` (the grouping, the partial bar, the axes, the tooltips, the test switch), and the page with bUnit and a substitute of `ITrafficQueries`.
+- `tests/ExampleApp.Tests.Unit` and `tests/AdminUiExample.Tests.Unit`: the simulator, the access rules, the wiring of the hub, and the menu. The tests of the moved parts move with them.
+- The README tests of each changed package.
+
+Check for the owner: start both apps with the traffic profile, watch `north`, then Acme of `north`, change the interval, turn the test traffic on and off, and restart `ExampleApp` while the page is open: the page reconnects, and the chart has no gap after the restart except the seconds while no process ran.
+
+Commits:
+1. "Add D343 to D350 of the traffic monitoring to the design"
+2. "Count the traffic of the dispatch stores in the core"
+3. "Close the seconds of the traffic and stream them through ITrafficQueries"
+4. "Read the company of a user for the traffic in MsgHatch.Subscriptions"
+5. "Map the traffic hub in MsgHatch.AspNetCore"
+6. "Add the traffic contracts and the traffic client"
+7. "Add the live traffic page to the core admin UI"
+8. "Move the examples to the traffic monitoring of the library"
+9. "Measure the cost of a count and of the history"
+10. "Describe the traffic monitoring in the READMEs and the design"
+11. "Record the commits and the checked facts of phase 59 in the plan"
+12. "Record phase 59 as done in README and AGENTS.md"
+
+The plan of phase 59 is in its own commit before commit 1, as the plan of phase 57 is. Commit 1 adds D343 to D350 to the design.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of the new version, the benchmark of one count shows 0 bytes, and the check of the owner shows the live traffic of each scope through the admin UI package.
 
 ### Later phases
 
