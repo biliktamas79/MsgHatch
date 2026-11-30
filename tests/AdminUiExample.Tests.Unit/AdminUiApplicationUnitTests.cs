@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using MsgHatch.AdminUI;
 using MsgHatch.Domain.Identity;
@@ -95,6 +96,42 @@ public sealed class AdminUiApplicationUnitTests
                 ("DELETE http://localhost:5080/api/delivery/test-data", "Bearer " + _testToken),
             ],
             handler.Requests);
+    }
+
+    [Fact]
+    public async Task Build_ClientHost_WritesOneLogRecordForEachApiCall()
+    {
+        // Arrange
+        await using var app = Build(new RecordingHandler());
+        await using var scope = app.Services.CreateAsyncScope();
+        var logs = app.Services.GetFakeLogCollector();
+        logs.Clear();
+
+        // Act
+        await CallOneOperationOfEachClientAsync(scope);
+
+        // Assert
+        Assert.Equal(
+            [(1120, LogLevel.Debug), (1132, LogLevel.Debug), (2017, LogLevel.Debug), (2911, LogLevel.Debug), (1800, LogLevel.Debug)],
+            logs.GetSnapshot().Select(static record => (record.Id.Id, record.Level)));
+    }
+
+    [Fact]
+    public async Task Build_ClientHostWithNoApi_WritesOneLogRecordForEachFailedApiCall()
+    {
+        // Arrange
+        await using var app = Build(new RecordingHandler(available: false));
+        await using var scope = app.Services.CreateAsyncScope();
+        var logs = app.Services.GetFakeLogCollector();
+        logs.Clear();
+
+        // Act
+        await CallOneOperationOfEachClientAsync(scope);
+
+        // Assert
+        Assert.Equal(
+            [(1121, LogLevel.Warning), (1133, LogLevel.Warning), (2018, LogLevel.Warning), (2912, LogLevel.Warning), (1801, LogLevel.Warning)],
+            logs.GetSnapshot().Select(static record => (record.Id.Id, record.Level)));
     }
 
     [Fact]
@@ -192,10 +229,20 @@ public sealed class AdminUiApplicationUnitTests
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing", ApplicationName = typeof(AdminUiApplication).Assembly.GetName().Name });
         builder.WebHost.UseTestServer();
-        builder.Logging.ClearProviders();
+        builder.Logging.ClearProviders().AddFakeLogging();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [$"{AdminUiExampleOptions.SectionName}:ApiToken"] = token });
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(http => http.PrimaryHandler = handler));
         return AdminUiApplication.Build(builder);
+    }
+
+    private static async Task CallOneOperationOfEachClientAsync(AsyncServiceScope scope)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Service<ISubscriptionQueries>(scope).GetChannelsAsync(ct);
+        await Service<ISubscriptionCommands>(scope).DeleteAsync(Guid.Parse("00000000-0000-0000-0000-000000000001"), ct);
+        await Service<ITemplateQueries>(scope).GetTemplatesAsync(new TemplateQuery(), ct);
+        await Service<IRegistryQueries>(scope).GetMessageTypesAsync(ct);
+        await Service<IDeliveryQueries>(scope).GetChannelsAsync(ct);
     }
 
     private static TService Service<TService>(AsyncServiceScope scope)
