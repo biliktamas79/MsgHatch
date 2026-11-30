@@ -173,8 +173,9 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
     public async Task ClaimDueAsync_ProviderThatIsNotRelational_GivesNotFoundForTheInboxAndTheOutbox()
     {
         // Arrange
-        var contexts = new PooledDbContextFactory<MsgHatchDbContext>(
-            new DbContextOptionsBuilder<MsgHatchDbContext>().UseInMemoryDatabase("msghatch").Options);
+        var options = new DbContextOptionsBuilder<MsgHatchDbContext>().UseInMemoryDatabase("msghatch");
+        options.IgnoreManyServiceProvidersWarning();
+        var contexts = new PooledDbContextFactory<MsgHatchDbContext>(options.Options);
         var json = new MsgHatchJson(TestContentTypes.ARegistry());
 
         // Act
