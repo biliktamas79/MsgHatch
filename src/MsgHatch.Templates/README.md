@@ -37,6 +37,8 @@ Other stores:
 - `UseTemplateStore<TStore>()` selects a store of the host.
 - `UseTenantTemplateStore<TStore>()` selects a template store for each tenant.
 
+A store of the host implements `ITemplateStore`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
+
 ## Options
 
 [//]: # (options: FileTemplateOptions)
@@ -66,6 +68,16 @@ public sealed partial record OrderShippedEmail(string OrderNumber, decimal Total
 ```
 
 A subject template is then, for example, `Your order {{OrderNumber}} is on its way`.
+
+## Template engines
+
+A channel package registers the template engine of each payload type with `AddTemplateEngine` in the payload builder of a message type, for example through `AsEmail(name)` of `MsgHatch.Channels.Email`. The default engine is the placeholder engine. An engine package gives an `ITemplateEngineFactory`, for example `LiquidTemplates.Engine` of `MsgHatch.Templates.Liquid`, and the host gives it to the channel, for example `AsEmail(name, LiquidTemplates.Engine)`. All registrations of one payload type use the same engine.
+
+`WithTemplateSample(sample)` in the payload builder gives the templates of a payload type and a message type a sample payload, for the preview of a template in an admin UI. Use no real data in a sample, because each operator of the admin UI sees it.
+
+## Management API
+
+The template setup methods register the template management API in the process: `ITemplateQueries` reads the templates and their parts, checks a template, and renders a preview. `ITemplateCommands` saves and deletes the templates. Each is a scoped tenant service with a logging wrapper. The commands check a written text of a declared part with the engine of its payload type. `UseTemplateQueries` and `UseTemplateCommands` select another implementation, for example the HTTP client of `MsgHatch.Templates.Api.Client` with `UseTemplateApiClient`. `MsgHatch.Templates.AspNetCore` maps the HTTP endpoints with `MapMsgHatchTemplates`, and `MsgHatch.Templates.AdminUI` has the admin pages.
 
 ## Version history
 
