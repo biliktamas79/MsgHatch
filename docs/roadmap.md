@@ -4781,6 +4781,39 @@ Commits:
 
 Commit 1 holds the plan of this phase and D337 to D341.
 
+The plan of this phase is in commit 1 (`c770d3a`). Commit 2 holds item 1 (`fff9f6f`), commit 3 items 2 and 3 (`da70819`), commit 4 item 4 (`917e7d1`), commit 5 item 5 (`acec9e8`), and commit 6 item 6 (`a6dabbb`). Two commits of the owner's requests came between commit 1 and commit 2: "Correct the versions of phases 55 and 56 in README" (`1a3e6e2`) and "Draw the message flow in docs/architecture.md" (`86c6d7d`).
+
+Checked facts (2026-11-30), on Windows 11 build 26300 with the .NET SDK 10:
+
+| Fact | Source |
+|---|---|
+| `UseSqliteStores` registers each dispatch store through `UseInboxDispatchStore` and `UseOutboxDispatchStore`, as a singleton descriptor with a factory and no key. Nothing resolves them before `AddTrafficStores`. | `SqliteStoreExtensions`, `MsgHatchBuilder.AddInboxDispatchStore` |
+| The outbox loop records the tries `Suppressed` and `Expired` with `RecordTryAsync` through the path of `NoSendTry`, with no call of the transport. It calls `RecordTryAsync` one more time after an error of the store. | `OutboxChannelWork` |
+| The keyed directory and `ISubscriptionCommands` resolve for `TenantKey.For("north")`, so the simulator writes the scenario into each tenant. | The seed tests of `TrafficSimulatorUnitTests` |
+| The JWT bearer handler of `ExampleApp` gives the claims `role`, `tenant`, and `company` of a token in the form of `dotnet user-jwts create --role ... --claim tenant=north`. `dotnet user-jwts create --help` describes `--claim` in the format `name=value`. | The hub and API tests, `dotnet user-jwts create --help` |
+| The .NET SignalR client sends the token in the header `Authorization`, which the JWT bearer handler of `ExampleApp` reads with no query fallback. The tests send it in the same way through `WebSocketClient.ConfigureRequest`. | `TrafficHubClient`, the run of both apps |
+| A break of each rule makes its new test fail: the count after an error of the outbox store, a complete counted as a failed try, no outbox wrapper, the test flag of a received count, the company filter of a company group, the countdown of a new interval, the company claim of a company admin, the range of the interval API, a log record for each window, the seed of each start, the part of an event, the test share, the order of the parts of the weights, a start with `Enabled` false, all weights at 0, no traffic wrappers in `ExampleApplication.Build`, the scope with no tenant first, 61 windows in the history, the test rows with the switch off, a rate with no interval, the API token in place of the traffic token, and no menu link. | Break runs |
+| A tuple that holds a list compares the list by reference in `Assert.Equal`. So each list gets its own assert. | The first runs of the wrapper and publisher tests |
+| A run of both apps with the profile `Traffic` in the browser pane of the desktop app: the page showed the received and the outgoing rows of `north`, the interval 1 s with a window of 1 s and the sparkline, and the company 100 with only outgoing rows and a test row `Suppressed` while the switch was on. The browser console showed no error. The log of `ExampleApp` showed no warning and no error, only the start events 9010 and 9011. | The browser pane, `dotnet run --launch-profile Traffic` |
+| The three Mermaid blocks of `docs/architecture.md` render with Mermaid 11.4.1, with 11, 7, and 7 nodes. | A check page in the browser pane |
+| The build of the solution has no errors and no warnings. The 49 unit test projects pass 7,174 tests and skip 1, the path limit test of the named pipe signal. `ExampleApp.Tests.Unit` has 156 tests and `AdminUiExample.Tests.Unit` 38. The line coverage is 95.8 %, and the coverage counts only the assemblies `MsgHatch.*`, so the examples do not change it. `pwsh ./pack.ps1` passes with 42 packages of version 0.10.0, because the phase changes no package. | `dotnet build MsgHatch.slnx`, `pwsh ./coverage.ps1`, `pwsh ./pack.ps1` |
+
+The implementation changed the plan in these points:
+- The default interval is the whole number `TrafficStatsOptions.DefaultIntervalSeconds`, not a `TimeSpan`, because an interval has whole seconds.
+- `TrafficStats.cs` also holds `TrafficScope`, `TrafficInterval`, and `TrafficNames` with the routes, the hub methods, the error type `Forbidden`, and the limits 1 and 10, so the page uses the same values.
+- `Watch` gives null, `ValidationFailed`, or `Forbidden`, and adds the watched scope to the publisher, so a scope gets windows before its first traffic. `GetScopes` also adds the scope of the claims of the caller. The hub lists the traffic with no tenant last, so the page starts on a tenant (the browser check).
+- The simulator counts the due events from the time since the last tick, not from the number of ticks. `PeriodicTimer` gives one tick for each wait, so a slow tick or a move of the fake clock by one second still gives the right count. An empty list `Tenants` means `north` and `south`, because the configuration binder adds to a list that a default fills.
+- `PickType`, `SeedTenantsAsync`, and `TickAsync` of the simulator and `TickAsync` of the publisher are public, so a test drives them after a move of the fake clock.
+- The log event 9015 `SimulatedEventFailed` reports an event that the inbox did not accept.
+- The token helper of the web app tests moves to `TestTypes/ExampleTokens`, for `ExampleApplicationUnitTests` and the traffic tests.
+- The test of the email client is the test `Build_FirstStart_SendsTheEmailsOfTheSubscriptionExampleAndOfThePasswordReset`, which waits for the event 9000 of `LogEmailClient`. Another email client fails it, so the phase adds no test of its own.
+- The hub tests got a test of the whole chain: with the simulator on, an operator who watches `north` gets a window with processed events and tries `Succeeded`.
+- The test of the next window after a `PUT` uses 2 seconds, so the test waits less.
+
+Checks that the phase did not do:
+- A test of the page `LiveTrafficPage` with a hub connection. `TrafficHistory`, `TrafficApi`, the options, and the menu have unit tests, and the run in the browser pane covered the page.
+- The owner check with a token of a company admin in `TrafficToken`. The hub and API tests cover the rules of each role.
+
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of the current version, and the check of the owner shows the traffic of each scope with no rows of another scope.
 
 ### Later phases
