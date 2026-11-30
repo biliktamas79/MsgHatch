@@ -4674,6 +4674,115 @@ The plan of phase 57 and D335 are in their own commit before commit 1. After com
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
+### Phase 58: Live traffic example
+
+Goal: `ExampleApp` gets a continuous stream of simulated domain events in more than one tenant, and `AdminUiExample` shows the live traffic of one tenant or of one company. A tenant admin sees all traffic of the tenant. A company admin sees only the traffic of the company. A switch shows or hides the test traffic. The phase changes no library project, so no version goes up.
+
+Starting point: the commits of phase 57, or of phase 56 while phase 57 waits. The phase changes no package, so its order with phase 57 does not matter.
+- `ExampleApp` runs the scenario "Acme and Globex" of `docs/subscription-domain.md` with no tenant. Its only email client is `LogEmailClient`, which writes each email to the log and sends nothing. Its delivery endpoints need the role `DeliveryAdmin` (D165).
+- `AdminUiExample` calls only `ExampleApp`, with the one token of its user secrets.
+- The meter `MsgHatch` counts each message, but it has no tenant tag and no company tag (D133). So the live traffic cannot come from the meter, and the OTel collector cannot split it by tenant either.
+- `IInboxDispatchStore` and `IOutboxDispatchStore` are public singletons with no tenant key. The inbox loop calls `CompleteAsync` or `FailAsync` one time for each try of a received message. The outbox loop calls `RecordTryAsync` one time for each try of an outgoing message, also for the outcomes `Suppressed` and `Expired`, and calls it one more time after an error of the store.
+- `OutgoingMessage` has the tenant, the message type, the channel, the `DeliveryTarget`, and the flags. `ReceivedMessage` has the tenant, the message type, and the flags, but no company.
+
+1. The traffic wrappers, in `examples/ExampleApp/Traffic` (D337):
+   - `TrafficInboxDispatchStore : IInboxDispatchStore` and `TrafficOutboxDispatchStore : IOutboxDispatchStore`. Each member calls the inner store, and returns its result with no change. An exception of the inner store passes through.
+   - After `CompleteAsync` returns no error, the wrapper adds one processed event to `TrafficCounter`: the tenant, the message type, and the test flag. After `FailAsync` returns no error, it adds one failed try of an event.
+   - After `RecordTryAsync` returns no error, the wrapper adds one try: the tenant, the target, the message type, the channel, the outcome, and the test flag. So the second call of the loop after an error of the store counts the try only one time.
+   - `TrafficCounter.Add` only adds 1 to a counter in memory with `Interlocked`. It never blocks, never calls a store, and never throws.
+   - `AddTrafficStores()` replaces the last service descriptor of each interface with a factory that wraps the store of the original descriptor: its factory, its type, or its instance. It throws `InvalidOperationException` when no descriptor exists, so a wrong order of the setup fails at the start. `ExampleApplication.Build` calls it after `AddExampleMsgHatch`.
+   - The logging wrappers of MsgHatch stay inside the traffic wrappers, so the log of each store call does not change.
+2. The traffic stats, in `examples/ExampleApp/Traffic` (D338):
+   - `TrafficStatsPublisher`, a hosted service, moves the counts of each second into a ring of 10 buckets, with `PeriodicTimer` on `TimeProvider`.
+   - Each tenant has its own interval of 1 to 10 seconds, in memory. It starts at `DefaultInterval` of `TrafficStatsOptions`, section `TrafficStats`: 1 to 10 seconds, 5 seconds by default, with a source-generated validator. The API of item 3 changes it at run time. When the interval of a tenant ends, the publisher adds the last buckets of the tenant into one window. It sends the window to the group `SignalRGroups.ForTenant` of the tenant, and the rows of each company to the group `SignalRGroups.ForCompany` of that company, on `TrafficHub`. The groups of the two hubs do not mix.
+   - The company of a row comes from its target. A company target gives that company. A user target gives the company of the user, from `UserProfile.Company` of the recipient directory of the tenant. The publisher reads the company of each user one time, and keeps it in memory. A tenant target and a user with no company give no company, so only the window of the tenant shows them.
+   - The window of a company has no received rows: a received event has no company, and an event for users can concern more than one company.
+   - The publisher also sends an empty window to each tenant and company that it saw since the start, so a page shows zero.
+   - The contract, in `TrafficStats.cs`: `TrafficStats(string? Tenant, string? Company, DateTime WindowStartUtc, DateTime WindowEndUtc, int IntervalSeconds, IReadOnlyList<ReceivedTraffic> Received, IReadOnlyList<OutgoingTraffic> Outgoing)`, `ReceivedTraffic(string MessageType, bool Test, long Processed, long FailedTries)`, and `OutgoingTraffic(string MessageType, string Channel, string Outcome, bool Test, long Tries)`.
+   - A test message gives rows with `Test` true. The publisher always sends them, and the page hides them by default.
+   - The stats go only through `TrafficHub`. They are not MsgHatch messages, so they use no channel, never reach the email client, and do not count themselves.
+   - The owner chose the direct hub over stats as internal MsgHatch messages through the inbox and the outbox. Such messages write rows at each interval for each tenant and company, also with no viewer, so the store load grows with the number of scopes. They also need an expiry, a purge, and a filter on the traffic page. A self-service subscription has no role rule that limits the stats to the admins, and the group of a company holds all its users.
+   - The logs show no window. `TrafficLoggerExtensions` has the log events 9010 to 9019 of the range of `ExampleApp`, as source-generated `[LoggerMessage]` extension methods of `ILogger`: the start of the publisher with its default interval and the start of the simulator with its rate and tenants (`Information`), a change of an interval through the API with the tenant and the seconds (`Information`), and a failed send of a window or a failed company lookup (`Warning`). A window, a count, and a send that succeeds write no log record. The stats never pass a logging wrapper of MsgHatch, and `"Microsoft.AspNetCore": "Warning"` keeps the sends of SignalR out of the logs of both apps.
+3. The hub and the interval API (D339):
+   - Three roles, each from a token of `dotnet user-jwts create --project examples/ExampleApp`:
+     - `DeliveryAdmin`, the operator: each tenant and each company, also the traffic with no tenant.
+     - `TenantAdmin` with the claim `tenant`: all traffic of its tenant, or one company of it.
+     - `CompanyAdmin` with the claims `tenant` and `company`: only its company.
+   - `TrafficAccess.CanWatch(caller, tenant, company)` and `TrafficAccess.CanSetInterval(caller, tenant)` hold these rules, for the hub and the API. A company admin cannot set the interval.
+   - `TrafficHub` at `/hubs/traffic` needs a signed-in caller. `GetScopes()` gives the tenants and companies that the caller may watch, from the ones that the publisher saw, and whether it may set the interval. `Watch(tenant, company)` leaves the previous traffic group of the connection, and joins the group of the scope. A scope outside the rights gives the error type `Forbidden`, and the connection keeps its previous group.
+   - `GET /api/traffic/interval?tenant={tenant}` gives `{"seconds":5}`. `PUT` on the same route with `{"seconds":3}` gives 204. A value outside 1 to 10 gives 400 with the `errorType` `Validation`. A caller with no right gives 403. No `tenant` means the traffic with no tenant, for the operator only.
+4. The traffic simulator, in `examples/ExampleApp/Traffic` (D340):
+   - `TrafficSimulatorOptions`, section `TrafficSimulator`, with a source-generated validator:
+     - `Enabled`: false by default.
+     - `EventsPerSecond`: 0.1 to 100, 2 by default.
+     - `Weights`: a weight for each message type A to F, by default A=5, B=1, C=2, D=2, E=1, F=1. At least one weight is more than 0, and each key is a registered message type.
+     - `Tenants`: at least one valid `TenantId`, by default `north` and `south`.
+     - `TestShare`: 0 to 100 percent of the events with `MessageFlags.Test`, 10 by default.
+   - At its start, the simulator writes the scenario into each tenant of the list that has no user yet, with `ExampleStartup.SeedAsync` and the directory and the subscription commands of that tenant. A company id is unique only inside its tenant (D114), so Acme of `north` and Acme of `south` are two companies.
+   - A tick of 100 ms adds `EventsPerSecond` × 0.1 to a fraction, and accepts the whole events. Each event gets a random tenant, a message type from the weights, and a scope from `ExampleScenario`: one company, or one or two users. The event goes to `INotificationService.AcceptAsync` in its own DI scope (D130).
+   - The simulated events reach the channels of their subscriptions: the log email client, SignalR, and the local Wolverine queue. No real email goes out, and a test locks the email client of `ExampleApp` to `LogEmailClient`. A test event gets the default test delivery `Suppress`, so its tries have the outcome `Suppressed`.
+   - The launch profile `Traffic` of `ExampleApp` sets `TrafficSimulator__Enabled=true`, and the log level `Warning` for `ExampleApp.Channels`. The normal start and the tests get no simulated traffic.
+5. The live page in `AdminUiExample` (D341):
+   - `LiveTrafficPage` at `/live-traffic`, with the menu link "Live traffic" after "Traffic". It uses `AdminListPage` for the same layout as the other pages.
+   - New options: `AdminUiExample:ExampleAppAddress`, required, `http://127.0.0.1:5080/` in `appsettings.json`, and `AdminUiExample:TrafficToken`, optional, with `ApiToken` as the fallback. So the owner can watch as a tenant admin or a company admin, and keep the operator token for the other pages.
+   - The page opens a server-side `HubConnection` with the token in `AccessTokenProvider`. The token stays on the server, so the browser needs no CORS and no token.
+   - A select of the tenant and a select of the company, with "All companies" first, come from `GetScopes()`. Each change calls `Watch`. A company admin gets one fixed company.
+   - A select of the interval, 1 to 10 seconds, calls the `PUT`. It is disabled when `GetScopes()` gives no right to set the interval.
+   - The switch "Test traffic", off by default, shows or hides the rows with `Test` true, with no call to the server.
+   - The table "Received" shows each message type with the processed events per second and the failed tries. Only the window of a tenant has it.
+   - The table "Outgoing" shows each message type and channel, with one column for each outcome of the window, as tries per second.
+   - A sparkline in inline SVG shows the total tries of the last 60 windows. The page uses no chart library.
+   - `TrafficHistory` keeps the last 60 windows, applies the test switch, and computes the rates, so a unit test covers it with no browser.
+   - `AdminUiExample.csproj` links `examples/ExampleApp/Traffic/TrafficStats.cs` with `<Compile Link>`, as the packages link `src/Shared`. No contracts project is necessary.
+6. Describe the phase: D337 to D341 in the design, sections 4.24 and 5.1, the README of `ExampleApp` with a section "Live traffic" and the token commands of the three roles, the command of the profile `Traffic` in `AGENTS.md`, and the root `README.md`.
+
+Checks before the code:
+- Whether `UseSqliteStores` registers the two dispatch stores as descriptors with a factory and no key, and whether another registration resolves them before `AddTrafficStores` runs.
+- Whether `RecordTryAsync` gets the tries of `Suppressed` and `Expired`, which do not call the transport.
+- Whether the directory and `ISubscriptionCommands` resolve for `TenantKey.For("north")` in `ExampleApp`, as in `WolverineExample.Consumer`.
+- Whether the JWT bearer handler of `ExampleApp` gives the role claims of `--role` and the claims `tenant` and `company` of `--claim`.
+- Whether the .NET SignalR client of `AdminUiExample` sends the token in a header that the JWT bearer handler of `ExampleApp` reads with no query fallback.
+
+Tests (each new test fails first):
+- `tests/ExampleApp.Tests.Unit`:
+  - `TrafficOutboxDispatchStoreUnitTests` and `TrafficInboxDispatchStoreUnitTests`: each member gives the result of a substitute store with no change. A success counts one, an error of the inner store counts nothing, and an exception passes through and counts nothing.
+  - `AddTrafficStores`: the resolved stores wrap the SQLite stores. With no store registered, the setup throws `InvalidOperationException`.
+  - `TrafficStatsPublisherUnitTests`, with `FakeTimeProvider` and a substitute of the hub clients:
+    - 5 seconds of counts give one window with their sum, and the next window is empty and still sent.
+    - Each tenant group gets only the rows of its tenant.
+    - The group of Acme of `north` gets the rows of the company target Acme and of the users of Acme. It gets no rows of Globex, of a tenant target, of a user with no company, or of Acme of `south`.
+    - A change of the interval of `north` to 2 seconds ends the next window of `north` after 2 seconds, and does not change `south`.
+    - A test event gives rows with `Test` true.
+  - `TrafficAccessUnitTests`: each of the three roles with its own tenant or company, another tenant, another company, and no role.
+  - The options of the publisher: a `DefaultInterval` of 0 or 11 seconds fails, and the first window of a tenant uses `DefaultInterval`.
+  - The logs of the publisher, with `FakeLogger` at the level `Trace`: three windows with traffic give no log record. A send that throws gives one `Warning` with the event id of a failed send, and the next window goes out.
+  - The options of the simulator: a rate of 0 or 101, all weights at 0, an unknown message type, no tenant, and a test share of 101 each fail.
+  - The pick of the message type from the weights, with the edge values of the random number.
+  - The app on the test server: 1 second at a rate of 5 gives 5 received events, and the scenario is in `north` and in `south`. `Enabled` false gives no event.
+  - The hub with SignalR test clients: a company admin of Acme of `north` gets `Forbidden` for Globex and for `south`, and gets only the rows of Acme. A tenant admin of `north` gets `Forbidden` for `south`. The operator can watch each scope.
+  - The interval API: 0 and 11 give 400 `Validation`. 3 gives 204, and the next window has `IntervalSeconds` 3. A company admin gets 403. No token gives 401.
+  - The email client that `ExampleApplication.Build` registers is `LogEmailClient`.
+- `tests/AdminUiExample.Tests.Unit`:
+  - `TrafficHistory`: it keeps 60 windows and drops the oldest one, hides the test rows while the switch is off, and gives the tries divided by the interval.
+  - The options: no `ExampleAppAddress` fails at the start, and no `TrafficToken` gives `ApiToken`.
+  - The menu has "Live traffic" after "Traffic".
+
+Check for the owner: start both apps with the profile `Traffic`. Watch `north`, then Acme of `north`, then `south`. Turn the test traffic on and off. Set the interval to 1 and to 10 seconds. Then put a token of a company admin into `TrafficToken`: the page shows only its company, and the interval select is disabled.
+
+Commits:
+1. "Plan phase 58: live traffic example"
+2. "Add the traffic wrappers of the dispatch stores to ExampleApp"
+3. "Add the traffic stats publisher, its hub, and the interval API"
+4. "Add the traffic simulator with the tenants north and south"
+5. "Add the live traffic page to AdminUiExample"
+6. "Describe the live traffic example in the READMEs and the design"
+7. "Record the commits and the checked facts of phase 58 in the plan"
+8. "Record phase 58 as done in README and AGENTS.md"
+
+Commit 1 holds the plan of this phase and D337 to D341.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of the current version, and the check of the owner shows the traffic of each scope with no rows of another scope.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
@@ -4687,14 +4796,13 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The edit page offers the builder and the raw editor for one part, so the extension point of D240 changes from one editor for each engine to a choice of editors.
   - The markers are needed only in the text of the template store. An email client can remove them from a sent email, because the builder never reads a sent email.
   - The phase checks the license of each JavaScript library that it uses.
-- A host-context mode of the EF Core stores, next to the current mode with a context of their own. The host maps the MsgHatch tables in its own `DbContext` with a model builder extension, for example `modelBuilder.MapMsgHatch()`, and registers the stores with `UseEntityFrameworkStores<AppDbContext>()`. This is composition, as in the EF Core outbox of MassTransit, not a subclass as in `IdentityDbContext`, because a class has only one base class:
-  - Gain: an add to the inbox can join the transaction of the host, which is the transactional outbox pattern.
-  - Cost: the host owns the migrations, so the migrations of the provider packages (D320) do not apply in this mode.
-  - Cost: the stores are singletons, so they need `IDbContextFactory<AppDbContext>`.
-  - Cost: the phase changes D11, which needs no shared transaction.
-- A dispatch signal with PostgreSQL `LISTEN` and `NOTIFY`, after the PostgreSQL package of phase 49 (D102, D188). Phases 39 and 40 add the signals of MongoDB and RabbitMQ.
 - SMS and push channels.
 - Batched try records: one store call records the tries of several sent messages, for more throughput on one channel.
 - More direct broker clients, one for each SDK, with the same pattern as SNS: `Azure.Messaging.ServiceBus`, `Confluent.Kafka`, and `RabbitMQ.Client`.
 - More framework clients: Rebus, SlimMessageBus, and `MsgHatch.Channels.Broker.MassTransit` on MassTransit 8 (section 6). SlimMessageBus is a light publish abstraction with transport plugins. Its phase first checks that the client uses no outbox of SlimMessageBus.
 - AOT for the other packages (D237): each package outside the API boundary sets `IsAotCompatible` when its dependencies allow it, or the design records why not.
+- An opt-in tenant tag on the metrics, as D133 allows, for the dashboards of a host with few tenants:
+  - An option of the telemetry, off by default, adds the tag `msghatch.tenant` to each instrument that has a message. A message with no tenant gets no tag. The default stays as D133 says, so the option is no breaking change, and the version raises the minor.
+  - The OTel .NET SDK keeps at most 2,000 tag combinations for each metric by default, and merges the rest into one overflow series with no error. The README of the option names this limit, and gives the number of tenants that it allows for the instruments of the host.
+  - The tenant id then goes to the metrics backend of the host. The README tells this before the host turns the option on.
+  - The metrics get no company tag and no user tag. The company is not on the messages, so a tag needs a lookup in the recipient directory for each try. A user id or a company id makes the number of series grow with no limit, and sends customer ids to the backend. A view of one company uses the traffic wrappers of phase 58 and the access rules of the host.
