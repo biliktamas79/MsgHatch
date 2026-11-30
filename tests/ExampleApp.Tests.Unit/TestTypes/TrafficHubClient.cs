@@ -51,6 +51,12 @@ public sealed class TrafficHubClient : IAsyncDisposable
     public Task<IReadOnlyList<TrafficScope>> GetScopesAsync(CancellationToken ct) =>
         Connection.InvokeAsync<IReadOnlyList<TrafficScope>>(TrafficNames.GetScopesMethod, ct);
 
+    public Task<TrafficSimulatorState> GetSimulatorAsync(CancellationToken ct) =>
+        Connection.InvokeAsync<TrafficSimulatorState>(TrafficNames.GetSimulatorMethod, ct);
+
+    public Task<string?> SetEventsPerSecondAsync(double eventsPerSecond, CancellationToken ct) =>
+        Connection.InvokeAsync<string?>(TrafficNames.SetEventsPerSecondMethod, eventsPerSecond, ct);
+
     /// <summary>Waits for the first closed second that matches, at most for the hang guard of the tests.</summary>
     public async Task<TrafficSecond> WaitForSecondAsync(Func<TrafficSecond, bool> matches, CancellationToken ct)
     {

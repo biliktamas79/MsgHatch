@@ -112,6 +112,22 @@ public sealed class TrafficSimulatorUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task TickAsync_EventsPerSecondSetAfterTheStart_AcceptsTheEventsOfTheNewRate()
+    {
+        // Arrange
+        var simulator = Simulator(new TrafficSimulatorOptions { EventsPerSecond = 1, Tenants = ["north"] });
+        await simulator.SeedTenantsAsync(["north"], Ct);
+        simulator.EventsPerSecond = 4;
+        _time.Advance(TimeSpan.FromSeconds(1));
+
+        // Act
+        await simulator.TickAsync(Ct);
+
+        // Assert
+        Assert.Equal(4, await ReceivedAsync(North));
+    }
+
+    [Fact]
     public async Task TickAsync_TestShareOfAllEvents_MarksEachEventAsTest()
     {
         // Arrange

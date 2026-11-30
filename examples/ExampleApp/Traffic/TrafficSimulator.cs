@@ -30,6 +30,20 @@ public sealed class TrafficSimulator(
     private DateTimeOffset _lastTick = time.GetUtcNow();
     private long _dueMilliEvents;
     private long _sent;
+    private double _eventsPerSecond = options.Value.EventsPerSecond;
+
+    /// <summary>True when the options turn the simulator on.</summary>
+    public bool Enabled => options.Value.Enabled;
+
+    /// <summary>
+    /// The simulated events of each second for all tenants. It starts at <see cref="TrafficSimulatorOptions.EventsPerSecond"/>,
+    /// and the next tick uses a new rate. <see cref="TrafficHub"/> checks the rate before it sets it.
+    /// </summary>
+    public double EventsPerSecond
+    {
+        get => Volatile.Read(ref _eventsPerSecond);
+        set => Volatile.Write(ref _eventsPerSecond, value);
+    }
 
     /// <summary>The message types of the simulated events.</summary>
     public static IReadOnlyList<string> MessageTypes { get; } = ["A", "B", "C", "D", "E", "F"];
@@ -91,7 +105,7 @@ public sealed class TrafficSimulator(
     {
         var settings = options.Value;
         var now = time.GetUtcNow();
-        _dueMilliEvents += (long)Math.Round(settings.EventsPerSecond * (now - _lastTick).TotalMilliseconds);
+        _dueMilliEvents += (long)Math.Round(EventsPerSecond * (now - _lastTick).TotalMilliseconds);
         _lastTick = now;
         var count = _dueMilliEvents / 1000;
         _dueMilliEvents %= 1000;

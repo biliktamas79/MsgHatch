@@ -54,7 +54,8 @@ public static class TrafficSetup
         services.AddOptions<TrafficSimulatorOptions>().BindConfiguration(TrafficSimulatorOptions.SectionName).ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TrafficSimulatorOptions>, TrafficSimulatorOptionsValidator>());
         services.TryAddSingleton(TimeProvider.System);
-        services.AddHostedService<TrafficSimulator>();
+        services.AddSingleton<TrafficSimulator>();
+        services.AddHostedService(static provider => provider.GetRequiredService<TrafficSimulator>());
         return services;
     }
 

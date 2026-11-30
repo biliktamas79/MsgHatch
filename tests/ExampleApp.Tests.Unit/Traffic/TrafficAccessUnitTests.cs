@@ -35,6 +35,25 @@ public sealed class TrafficAccessUnitTests
         Assert.Equal((row, expected), (row, allowed));
     }
 
+    public static TheoryData<string, ClaimsPrincipal, bool> SetEventsPerSecondRows => new()
+    {
+        { "operator", Caller(ExampleApplication.DeliveryAdmin), true },
+        { "tenant admin", Caller(TrafficAccess.TenantAdmin, "north"), false },
+        { "company admin", Caller(TrafficAccess.CompanyAdmin, "north", "100"), false },
+        { "no role", Caller(role: null, "north", "100"), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(SetEventsPerSecondRows))]
+    public void CanSetEventsPerSecond_RoleOfTheCaller_GivesTheRight(string row, ClaimsPrincipal caller, bool expected)
+    {
+        // Act
+        var allowed = TrafficAccess.CanSetEventsPerSecond(caller);
+
+        // Assert
+        Assert.Equal((row, expected), (row, allowed));
+    }
+
     private static ClaimsPrincipal Caller(string? role, string? tenant = null, string? company = null)
     {
         List<Claim> claims = [new(ClaimTypes.NameIdentifier, "1")];

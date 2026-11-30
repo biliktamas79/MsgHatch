@@ -42,6 +42,18 @@
             }
         </select>
     </div>
+    @if (_simulator is { Enabled: true, CanSetEventsPerSecond: true } simulator)
+    {
+        <div>
+            <label class="form-label small mb-1" for="msghatch-live-rate">Simulated events</label>
+            <select id="msghatch-live-rate" class="form-select form-select-sm" value="@Rate(simulator.EventsPerSecond)" @onchange="OnEventsPerSecondChangedAsync">
+                @foreach (var rate in RateChoices(simulator.EventsPerSecond))
+                {
+                    <option value="@Rate(rate)">@Rate(rate) / s</option>
+                }
+            </select>
+        </div>
+    }
     <div class="form-check mb-1">
         <input id="msghatch-live-test" type="checkbox" class="form-check-input" @bind="_history.ShowTest" />
         <label class="form-check-label small" for="msghatch-live-test">Test traffic</label>
@@ -156,6 +168,7 @@
     private string? _tenant;
     private string? _company;
     private string? _error;
+    private TrafficSimulatorState? _simulator;
 
     private TrafficScope? CurrentScope => _scopes.FirstOrDefault(scope => scope.Tenant == _tenant);
 
@@ -176,6 +189,7 @@
         try
         {
             await _connection.StartAsync();
+            _simulator = await _connection.InvokeAsync<TrafficSimulatorState>(TrafficNames.GetSimulatorMethod);
             _scopes = await _connection.InvokeAsync<IReadOnlyList<TrafficScope>>(TrafficNames.GetScopesMethod);
             if (_scopes.Count > 0)
             {
@@ -231,6 +245,16 @@
     }
 
     private void OnIntervalChanged(ChangeEventArgs change) => _history.Interval = int.Parse((string)change.Value!, CultureInfo.InvariantCulture);
+
+    private async Task OnEventsPerSecondChangedAsync(ChangeEventArgs change)
+    {
+        var rate = double.Parse((string)change.Value!, CultureInfo.InvariantCulture);
+        var error = await _connection!.InvokeAsync<string?>(TrafficNames.SetEventsPerSecondMethod, rate);
+        _error = error is null ? null : $"The hub refused the rate: {error}.";
+        _simulator = error is null ? _simulator! with { EventsPerSecond = rate } : _simulator;
+    }
+
+    private static IEnumerable<double> RateChoices(double current) => TrafficNames.EventsPerSecondChoices.Append(current).Distinct().Order();
 
     private static string ValueOf(string? value) => value ?? string.Empty;
 

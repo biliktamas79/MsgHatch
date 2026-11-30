@@ -16,8 +16,17 @@ public sealed class TrafficSimulatorOptions : IValidatableObject
     /// <summary>True to send simulated events. False by default, so a normal start and the tests get no simulated traffic.</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>The simulated events of each second, 0.1 to 100.</summary>
-    [Range(0.1, 100.0)]
+    /// <summary>The lowest rate of <see cref="EventsPerSecond"/>.</summary>
+    public const double MinEventsPerSecond = 0.1;
+
+    /// <summary>The highest rate of <see cref="EventsPerSecond"/>.</summary>
+    public const double MaxEventsPerSecond = 100;
+
+    /// <summary>
+    /// The simulated events of each second at the start, 0.1 to 100. The operator changes the rate on the page Live
+    /// traffic.
+    /// </summary>
+    [Range(MinEventsPerSecond, MaxEventsPerSecond)]
     public double EventsPerSecond { get; set; } = 2;
 
     /// <summary>

@@ -5,7 +5,8 @@ namespace ExampleApp.Traffic;
 /// <summary>
 /// The access rules of the live traffic (D339), for the traffic hub. The operator role
 /// <see cref="ExampleApplication.DeliveryAdmin"/> watches each scope. A tenant admin watches its tenant, or one company
-/// of it. A company admin watches only its company.
+/// of it. A company admin watches only its company. Only the operator sets the rate of the simulator, because the rate
+/// applies to all tenants.
 /// </summary>
 public static class TrafficAccess
 {
@@ -32,6 +33,15 @@ public static class TrafficAccess
         return IsOperator(caller)
             || (IsAdminOf(caller, TenantAdmin, tenant))
             || (company is not null && IsAdminOf(caller, CompanyAdmin, tenant) && caller.FindFirstValue(CompanyClaim) == company);
+    }
+
+    /// <summary>Tells whether a caller may set the simulated events of each second.</summary>
+    /// <param name="caller">The signed-in caller.</param>
+    /// <returns>True for the operator.</returns>
+    public static bool CanSetEventsPerSecond(ClaimsPrincipal caller)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        return IsOperator(caller);
     }
 
     private static bool IsOperator(ClaimsPrincipal caller) => caller.IsInRole(ExampleApplication.DeliveryAdmin);

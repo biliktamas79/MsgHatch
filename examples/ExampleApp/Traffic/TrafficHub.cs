@@ -9,11 +9,13 @@ namespace ExampleApp.Traffic;
 /// <summary>
 /// The SignalR hub of the live traffic (D339). A caller joins one scope with <see cref="Watch"/>: a tenant, or one
 /// company of a tenant. The publisher sends each closed second to the group of each watched scope.
-/// <see cref="TrafficAccess"/> checks the roles and the claims of the caller.
+/// <see cref="TrafficAccess"/> checks the roles and the claims of the caller. The operator also sets the rate of the
+/// simulator (D340).
 /// </summary>
 /// <param name="publisher">The stats publisher.</param>
+/// <param name="simulator">The traffic simulator.</param>
 [Authorize]
-public sealed class TrafficHub(TrafficStatsPublisher publisher) : Hub
+public sealed class TrafficHub(TrafficStatsPublisher publisher, TrafficSimulator simulator) : Hub
 {
     private const string _scopeItem = "traffic-scope";
 
@@ -63,6 +65,30 @@ public sealed class TrafficHub(TrafficStatsPublisher publisher) : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, scope.Group);
         Context.Items[_scopeItem] = scope;
         return new TrafficWatch(ErrorType: null, publisher.HistorySeconds, publisher.Watch(scope.Tenant, scope.Company));
+    }
+
+    /// <summary>Gives the state of the simulator, and tells whether the caller may set its rate.</summary>
+    /// <returns>The state of the simulator.</returns>
+    public TrafficSimulatorState GetSimulator() =>
+        new(simulator.Enabled, TrafficAccess.CanSetEventsPerSecond(Context.User!), simulator.EventsPerSecond);
+
+    /// <summary>Sets the simulated events of each second for all tenants.</summary>
+    /// <param name="eventsPerSecond">The rate, 0.1 to 100.</param>
+    /// <returns>Null, or the error type <c>Forbidden</c> or <c>ValidationFailed</c>.</returns>
+    public string? SetEventsPerSecond(double eventsPerSecond)
+    {
+        if (!TrafficAccess.CanSetEventsPerSecond(Context.User!))
+        {
+            return TrafficNames.Forbidden;
+        }
+
+        if (eventsPerSecond is not (>= TrafficSimulatorOptions.MinEventsPerSecond and <= TrafficSimulatorOptions.MaxEventsPerSecond))
+        {
+            return Errors.ValidationFailed.Name;
+        }
+
+        simulator.EventsPerSecond = eventsPerSecond;
+        return null;
     }
 
     /// <inheritdoc/>

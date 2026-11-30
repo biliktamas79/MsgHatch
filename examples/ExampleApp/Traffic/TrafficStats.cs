@@ -42,6 +42,12 @@ public sealed record TrafficScope(string? Tenant, bool CanWatchTenant, IReadOnly
 /// <param name="Seconds">The kept seconds of the scope, oldest first, or empty for an error.</param>
 public sealed record TrafficWatch(string? ErrorType, int HistorySeconds, IReadOnlyList<TrafficSecond> Seconds);
 
+/// <summary>The state of the traffic simulator for the page (D340).</summary>
+/// <param name="Enabled">True when the simulator sends events.</param>
+/// <param name="CanSetEventsPerSecond">True when the caller may set the rate.</param>
+/// <param name="EventsPerSecond">The simulated events of each second.</param>
+public sealed record TrafficSimulatorState(bool Enabled, bool CanSetEventsPerSecond, double EventsPerSecond);
+
 /// <summary>The routes, the hub methods, and the limits of the live traffic.</summary>
 public static class TrafficNames
 {
@@ -56,6 +62,15 @@ public static class TrafficNames
 
     /// <summary>The hub method that joins a scope, and gives a <see cref="TrafficWatch"/>.</summary>
     public const string WatchMethod = "Watch";
+
+    /// <summary>The hub method that gives the <see cref="TrafficSimulatorState"/>.</summary>
+    public const string GetSimulatorMethod = "GetSimulator";
+
+    /// <summary>The hub method that sets the simulated events of each second.</summary>
+    public const string SetEventsPerSecondMethod = "SetEventsPerSecond";
+
+    /// <summary>The rates of the select of the page.</summary>
+    public static IReadOnlyList<double> EventsPerSecondChoices { get; } = [0.5, 1, 2, 5, 10, 20, 50, 100];
 
     /// <summary>The error type of a scope outside the rights of the caller.</summary>
     public const string Forbidden = "Forbidden";

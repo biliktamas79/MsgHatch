@@ -20,6 +20,7 @@ namespace ExampleApp.Tests.Unit.Traffic;
 /// </summary>
 public sealed class TrafficHubUnitTests : IDisposable
 {
+    private const double _startRate = 3;
     private static readonly string _companyAdminOfAcme = TokenWithClaims("1", [TrafficAccess.CompanyAdmin], "north", "100");
     private static readonly string _operator = TokenOf("1", ExampleApplication.DeliveryAdmin);
     private readonly Dictionary<string, string?> _configuration = TestDatabases.NewSection().WithBearerSettings();
@@ -121,6 +122,60 @@ public sealed class TrafficHubUnitTests : IDisposable
         // Assert
         Assert.Equal([("north", false, "100")], Flat(companyScopes));
         Assert.Equal([("north", true, "100,200"), ("south", true, "100"), (null, true, "")], Flat(operatorScopes));
+    }
+
+    [Theory]
+    [InlineData("the minimum", 0.1, null, 0.1)]
+    [InlineData("below the minimum", 0.09, "ValidationFailed", _startRate)]
+    [InlineData("the maximum", 100, null, 100)]
+    [InlineData("above the maximum", 100.5, "ValidationFailed", _startRate)]
+    public async Task SetEventsPerSecond_Operator_SetsOnlyARateOfTheRange(string row, double rate, string? expectedError, double expectedRate)
+    {
+        // Arrange
+        _configuration["TrafficSimulator:EventsPerSecond"] = "3";
+        await using var example = await StartAsync();
+        await using var client = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
+
+        // Act
+        var error = await client.SetEventsPerSecondAsync(rate, Ct);
+
+        // Assert
+        var simulator = example.App.Services.GetRequiredService<TrafficSimulator>();
+        Assert.Equal((row, expectedError, expectedRate), (row, error, simulator.EventsPerSecond));
+    }
+
+    [Fact]
+    public async Task SetEventsPerSecond_CompanyAdmin_GivesForbiddenAndKeepsTheRate()
+    {
+        // Arrange
+        _configuration["TrafficSimulator:EventsPerSecond"] = "3";
+        await using var example = await StartAsync();
+        await using var client = await TrafficHubClient.ConnectAsync(example, _companyAdminOfAcme, Ct);
+
+        // Act
+        var error = await client.SetEventsPerSecondAsync(10, Ct);
+
+        // Assert
+        var simulator = example.App.Services.GetRequiredService<TrafficSimulator>();
+        Assert.Equal((TrafficNames.Forbidden, _startRate), (error, simulator.EventsPerSecond));
+    }
+
+    [Fact]
+    public async Task GetSimulator_OperatorAndCompanyAdmin_GiveTheRateAndTheRightOfEach()
+    {
+        // Arrange
+        _configuration["TrafficSimulator:EventsPerSecond"] = "3";
+        await using var example = await StartAsync();
+        await using var operatorClient = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
+        await using var companyAdmin = await TrafficHubClient.ConnectAsync(example, _companyAdminOfAcme, Ct);
+
+        // Act
+        var ofOperator = await operatorClient.GetSimulatorAsync(Ct);
+        var ofCompanyAdmin = await companyAdmin.GetSimulatorAsync(Ct);
+
+        // Assert
+        Assert.Equal(new TrafficSimulatorState(Enabled: false, CanSetEventsPerSecond: true, _startRate), ofOperator);
+        Assert.Equal(new TrafficSimulatorState(Enabled: false, CanSetEventsPerSecond: false, _startRate), ofCompanyAdmin);
     }
 
     [Fact]
