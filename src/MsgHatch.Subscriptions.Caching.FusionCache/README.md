@@ -50,6 +50,21 @@ services.AddMsgHatch()
 }
 ```
 
+## Logging
+
+FusionCache 2 writes two log records at the level `Information` for each call of the cache, for example `GetOrSetAsync<T> call` and `GetOrSetAsync<T> return`. The subscription router reads the cache for each event that it routes, so these records can fill the log of a busy host. No option of FusionCache changes their level. This log filter of the host keeps only the warnings and the errors of FusionCache, for example a fail-safe activation:
+
+[//]: # (snippet: logging)
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "ZiggyCreatures.Caching.Fusion": "Warning"
+    }
+  }
+}
+```
+
 ## Version history
 
 ### 0.7.1 (2026-11-26)

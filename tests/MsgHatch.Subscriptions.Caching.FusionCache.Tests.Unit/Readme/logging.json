@@ -1,0 +1,7 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "ZiggyCreatures.Caching.Fusion": "Warning"
+    }
+  }
+}

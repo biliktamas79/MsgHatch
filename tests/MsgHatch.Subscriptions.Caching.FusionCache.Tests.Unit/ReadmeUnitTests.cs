@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Subscriptions.Caching;
@@ -6,12 +8,15 @@ using MsgHatch.Subscriptions.Caching.FusionCache.DependencyInjection;
 using MsgHatch.Subscriptions.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
+using ZiggyCreatures.Caching.Fusion;
 
 namespace MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit;
 
 /// <summary>The examples of the README of the package run as tests, and the README check compares them (D311).</summary>
 public sealed class ReadmeUnitTests
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
@@ -37,6 +42,25 @@ public sealed class ReadmeUnitTests
         // Assert
         Assert.NotNull(provider.GetRequiredService<ISubscriptionCache>());
         Assert.Equal(TimeSpan.FromMinutes(1), provider.GetRequiredService<IOptions<SubscriptionCacheOptions>>().Value.Expiration);
+    }
+
+    [Fact]
+    public async Task UseFusionSubscriptionCache_LogSettingsOfTheReadme_HideTheCallRecordsOfFusionCache()
+    {
+        // Arrange
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(ReadmeCheck.ReadSettings("logging.json")).Build();
+        var services = TestHost.CreateServices();
+        services.AddLogging(logging => logging.AddConfiguration(settings.GetSection("Logging")));
+        services.AddMsgHatch().UseInMemoryStores();
+        services.AddMsgHatch().UseSubscriptions().UseInMemorySubscriptionStore().UseFusionSubscriptionCache();
+        await using var provider = services.Build();
+        var cache = provider.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackend.CacheName);
+
+        // Act
+        await cache.TryGetAsync<string>("msghatch:sub:n:A:d", token: Ct);
+
+        // Assert
+        Assert.DoesNotContain(provider.LogRecords(), static record => record.Category?.StartsWith("ZiggyCreatures.Caching.Fusion", StringComparison.Ordinal) == true);
     }
 
     [Fact]
