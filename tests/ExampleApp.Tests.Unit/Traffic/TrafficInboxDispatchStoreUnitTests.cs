@@ -4,6 +4,8 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
+using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
 using static ExampleApp.Tests.Unit.TestTypes.TrafficMessages;
@@ -15,7 +17,8 @@ public sealed class TrafficInboxDispatchStoreUnitTests
 {
     private static readonly DateTime _now = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private readonly IInboxDispatchStore _inner = Substitute.For<IInboxDispatchStore>();
-    private readonly TrafficCounter _counter = new();
+    private static readonly long _second = TestHost.Start.ToUnixTimeSeconds();
+    private readonly TrafficCounter _counter = new(new FakeTimeProvider(TestHost.Start));
 
     [Theory]
     [InlineData(false)]
@@ -32,7 +35,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
 
         // Assert
         Assert.Null(error);
-        Assert.Equal([(new ReceivedKey(TenantKey.For(South), "B", test), 1L, 0L)], Received(_counter.Take()));
+        Assert.Equal([(new ReceivedKey(TenantKey.For(South), "B", test), 1L, 0L)], Received(_counter.Take(_second)));
         await _inner.Received(1).CompleteAsync(message, _now, Ct);
     }
 
@@ -50,7 +53,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
 
         // Assert
         Assert.Same(failed, error);
-        Assert.Empty(Received(_counter.Take()));
+        Assert.Empty(Received(_counter.Take(_second)));
     }
 
     [Fact]
@@ -67,7 +70,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
 
         // Assert
         Assert.Null(error);
-        Assert.Equal([(new ReceivedKey(TenantKey.For(North), "A", false), 0L, 1L)], Received(_counter.Take()));
+        Assert.Equal([(new ReceivedKey(TenantKey.For(North), "A", false), 0L, 1L)], Received(_counter.Take(_second)));
         await _inner.Received(1).FailAsync(message, "boom", _now, next, Ct);
     }
 
@@ -85,7 +88,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
 
         // Assert
         Assert.Same(failed, error);
-        Assert.Empty(Received(_counter.Take()));
+        Assert.Empty(Received(_counter.Take(_second)));
     }
 
     [Fact]
@@ -100,7 +103,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
         var exception = await Record.ExceptionAsync(async () => await store.CompleteAsync(message, _now, Ct));
 
         // Assert
-        Assert.Equal((typeof(InvalidOperationException), 0), (exception?.GetType(), Received(_counter.Take()).Count));
+        Assert.Equal((typeof(InvalidOperationException), 0), (exception?.GetType(), Received(_counter.Take(_second)).Count));
     }
 
     [Fact]
@@ -146,6 +149,6 @@ public sealed class TrafficInboxDispatchStoreUnitTests
         Assert.Equal(4, result.Value);
     }
 
-    private static List<(ReceivedKey Key, long Processed, long FailedTries)> Received(TrafficBucket bucket) =>
-        [.. bucket.Received.Select(static pair => (pair.Key, pair.Value.Processed, pair.Value.FailedTries))];
+    private static List<(ReceivedKey Key, long Processed, long FailedTries)> Received(TrafficSnapshot snapshot) =>
+        [.. snapshot.Received.Select(static count => (count.Key, count.Processed, count.FailedTries))];
 }

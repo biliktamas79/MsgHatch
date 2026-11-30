@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.SignalR;
+using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Subscriptions;
@@ -9,15 +10,16 @@ using MsgHatch.Subscriptions;
 namespace ExampleApp.Traffic;
 
 /// <summary>
-/// Sends the live traffic (D338). Each second it takes the counts of <see cref="TrafficCounter"/> into a ring of the last
-/// 10 seconds. When the interval of a tenant ends, it sends the window of the tenant to the group of the tenant, and the
-/// outgoing rows of each company to the group of that company, on <see cref="TrafficHub"/>. It also sends an empty window
-/// to each tenant and company that it saw since the start, so a page shows zero.
+/// Sends the live traffic second by second (D338). Each second it closes the seconds that no count can reach any more,
+/// keeps them for each tenant for <see cref="TrafficStatsOptions.HistorySeconds"/>, and sends each closed second to the
+/// scopes with a watcher on <see cref="TrafficHub"/>: the whole tenant to the group of the tenant, and the outgoing rows of
+/// a company to the group of that company. A page groups the seconds into bars of its own interval, so no second is
+/// lost and no bar has a gap. <see cref="Watch"/> gives the kept seconds, so a new or reconnected page has its history.
 /// </summary>
 /// <param name="counter">The traffic counter.</param>
 /// <param name="hub">The context of the traffic hub.</param>
 /// <param name="scopes">The DI scopes of the recipient directory.</param>
-/// <param name="options">The settings, with the default interval.</param>
+/// <param name="options">The settings, with the kept history.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 public sealed class TrafficStatsPublisher(
@@ -28,13 +30,22 @@ public sealed class TrafficStatsPublisher(
     TimeProvider time,
     ILogger<TrafficStatsPublisher> logger) : BackgroundService
 {
-    private const int _ringSeconds = TrafficNames.MaxIntervalSeconds;
+    /// <summary>
+    /// The age in seconds at which the publisher closes a second. An add of a second runs during that second, so no add
+    /// of it runs once the second after it ended.
+    /// </summary>
+    public const int CloseDelaySeconds = 2;
+
     private readonly Lock _lock = new();
-    private readonly Queue<TrafficBucket> _ring = new();
-    private readonly Dictionary<TenantKey, TenantWindow> _tenants = [];
+    private readonly Dictionary<TenantKey, TenantHistory> _tenants = [];
+    private readonly Dictionary<(TenantKey Tenant, string? Company), int> _watchers = [];
 
     // ponytail: the company of each user stays in memory for the life of the process; drop the entry when a user changes its company if that matters
     private readonly ConcurrentDictionary<(TenantKey Tenant, string User), string?> _userCompanies = new();
+    private long? _lastClosed;
+
+    /// <summary>The closed seconds that the publisher keeps for each tenant.</summary>
+    public int HistorySeconds => options.Value.HistorySeconds;
 
     /// <summary>Gives the tenants and their companies that the publisher saw or that a caller watched.</summary>
     /// <returns>The tenant of each scope, with its companies.</returns>
@@ -46,74 +57,71 @@ public sealed class TrafficStatsPublisher(
         }
     }
 
-    /// <summary>Adds a tenant, and a company of it, to the scopes that get a window.</summary>
+    /// <summary>Adds a tenant, and a company of it, to the known scopes.</summary>
     /// <param name="tenant">The tenant.</param>
     /// <param name="company">The company, or null.</param>
     public void Track(TenantKey tenant, string? company)
     {
         lock (_lock)
         {
-            var window = WindowOf(tenant);
-            if (company is not null)
+            HistoryOf(tenant).Add(company);
+        }
+    }
+
+    /// <summary>Adds a watcher of a scope, and gives the kept seconds of the scope.</summary>
+    /// <param name="tenant">The tenant.</param>
+    /// <param name="company">The company, or null for the whole tenant.</param>
+    /// <returns>The kept seconds of the scope, oldest first.</returns>
+    public IReadOnlyList<TrafficSecond> Watch(TenantKey tenant, string? company)
+    {
+        lock (_lock)
+        {
+            _watchers[(tenant, company)] = _watchers.GetValueOrDefault((tenant, company)) + 1;
+            var history = HistoryOf(tenant).Add(company);
+            return [.. history.Seconds.Select(second => ScopeSecond(tenant, company, second))];
+        }
+    }
+
+    /// <summary>Removes a watcher of a scope, for example after a change of the scope or a disconnect.</summary>
+    /// <param name="tenant">The tenant.</param>
+    /// <param name="company">The company, or null for the whole tenant.</param>
+    public void Unwatch(TenantKey tenant, string? company)
+    {
+        lock (_lock)
+        {
+            var count = _watchers.GetValueOrDefault((tenant, company));
+            if (count <= 1)
             {
-                window.Companies.Add(company);
+                _watchers.Remove((tenant, company));
+            }
+            else
+            {
+                _watchers[(tenant, company)] = count - 1;
             }
         }
     }
 
-    /// <summary>Gives the interval of a tenant.</summary>
-    /// <param name="tenant">The tenant.</param>
-    /// <returns>The interval in seconds.</returns>
-    public int IntervalOf(TenantKey tenant)
-    {
-        lock (_lock)
-        {
-            return _tenants.TryGetValue(tenant, out var window) ? window.Seconds : options.Value.DefaultIntervalSeconds;
-        }
-    }
-
-    /// <summary>Sets the interval of a tenant. The next window of the tenant ends after the new interval.</summary>
-    /// <param name="tenant">The tenant.</param>
-    /// <param name="seconds">The interval in seconds, 1 to 10.</param>
-    public void SetInterval(TenantKey tenant, int seconds)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(seconds, TrafficNames.MinIntervalSeconds);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(seconds, TrafficNames.MaxIntervalSeconds);
-        lock (_lock)
-        {
-            var window = WindowOf(tenant);
-            window.Seconds = seconds;
-            window.SecondsLeft = seconds;
-        }
-
-        logger.TrafficIntervalChanged(tenant.Tenant?.Value, seconds);
-    }
-
     /// <summary>
-    /// Takes the counts of the last second, and sends each window that ends now. The timer of the service calls it each
-    /// second, and a test calls it after it moves the fake clock.
+    /// Closes each second that no count can reach any more, and sends it to the watched scopes. The timer of the service
+    /// calls it each second, and a test calls it after it moves the fake clock.
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>A task that completes when each window is sent.</returns>
+    /// <returns>A task that completes when each closed second is sent.</returns>
     public async Task TickAsync(CancellationToken ct)
     {
-        var endUtc = time.GetUtcNow().UtcDateTime;
-        List<DueWindow> due;
-        lock (_lock)
+        var lastClosable = time.GetUtcNow().ToUnixTimeSeconds() - CloseDelaySeconds;
+        var oldestInBuckets = lastClosable - (TrafficCounter.BucketCount - CloseDelaySeconds) + 1;
+        for (var second = Math.Max((_lastClosed ?? lastClosable - 1) + 1, oldestInBuckets); second <= lastClosable; second++)
         {
-            due = DueWindows(counter.Take());
-        }
-
-        foreach (var window in due)
-        {
-            await SendAsync(window, endUtc, ct);
+            await CloseAsync(second, counter.Take(second), ct);
+            _lastClosed = second;
         }
     }
 
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.TrafficStatsStarted(options.Value.DefaultIntervalSeconds);
+        logger.TrafficStatsStarted(HistorySeconds);
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), time);
         try
         {
@@ -127,120 +135,88 @@ public sealed class TrafficStatsPublisher(
         }
     }
 
-    private List<DueWindow> DueWindows(TrafficBucket bucket)
+    private async Task CloseAsync(long second, TrafficSnapshot snapshot, CancellationToken ct)
     {
-        _ring.Enqueue(bucket);
-        while (_ring.Count > _ringSeconds)
+        var secondUtc = DateTime.UnixEpoch.AddSeconds(second);
+        var tries = await TriesWithCompanyAsync(snapshot, ct);
+        List<(TenantKey Tenant, string? Company, TenantSecond Second)> sends = [];
+        lock (_lock)
         {
-            _ring.Dequeue();
-        }
-
-        foreach (var tenant in TenantsOf(bucket))
-        {
-            WindowOf(tenant);
-        }
-
-        List<DueWindow> due = [];
-        foreach (var (tenant, window) in _tenants)
-        {
-            if (--window.SecondsLeft > 0)
+            foreach (var tenant in snapshot.Received.Select(static count => count.Key.Tenant).Concat(snapshot.Tries.Select(static count => count.Key.Tenant)).Distinct())
             {
-                continue;
+                HistoryOf(tenant);
             }
 
-            window.SecondsLeft = window.Seconds;
-            due.Add(new DueWindow(tenant, window.Seconds, [.. _ring.TakeLast(window.Seconds)], [.. window.Companies]));
+            foreach (var (tenant, history) in _tenants)
+            {
+                var closed = new TenantSecond(secondUtc, ReceivedOf(snapshot, tenant), [.. tries.Where(row => row.Tenant == tenant).Select(static row => row.Row)]);
+                history.Keep(closed, HistorySeconds);
+                sends.AddRange(_watchers.Keys.Where(scope => scope.Tenant == tenant).Select(scope => (scope.Tenant, scope.Company, closed)));
+            }
         }
 
-        return due;
-    }
-
-    private static IEnumerable<TenantKey> TenantsOf(TrafficBucket bucket) =>
-        bucket.Received.Select(static pair => pair.Key.Tenant).Concat(bucket.Tries.Select(static pair => pair.Key.Tenant)).Distinct();
-
-    private TenantWindow WindowOf(TenantKey tenant)
-    {
-        if (!_tenants.TryGetValue(tenant, out var window))
+        foreach (var (tenant, company, closed) in sends)
         {
-            var seconds = options.Value.DefaultIntervalSeconds;
-            window = new TenantWindow { Seconds = seconds, SecondsLeft = seconds };
-            _tenants.Add(tenant, window);
-        }
-
-        return window;
-    }
-
-    private async Task SendAsync(DueWindow window, DateTime endUtc, CancellationToken ct)
-    {
-        var tenant = window.Tenant.Tenant?.Value;
-        var startUtc = endUtc.AddSeconds(-window.Seconds);
-        var tries = await TriesWithCompanyAsync(window, ct);
-        var tenantStats = new TrafficStats(tenant, Company: null, startUtc, endUtc, window.Seconds, ReceivedOf(window), OutgoingOf(tries));
-        await SendAsync(SignalRGroups.ForTenant(window.Tenant.Tenant), tenantStats, ct);
-        foreach (var company in CompaniesOf(window, tries))
-        {
-            var companyStats = tenantStats with { Company = company, Received = [], Outgoing = OutgoingOf(tries.Where(row => row.Company == company)) };
-            await SendAsync(SignalRGroups.ForCompany(window.Tenant.Tenant, new CompanyId(company)), companyStats, ct);
+            await SendAsync(tenant, company, ScopeSecond(tenant, company, closed), ct);
         }
     }
 
-    private async Task SendAsync(string group, TrafficStats stats, CancellationToken ct)
+    private async Task SendAsync(TenantKey tenant, string? company, TrafficSecond second, CancellationToken ct)
     {
+        var group = company is null ? SignalRGroups.ForTenant(tenant.Tenant) : SignalRGroups.ForCompany(tenant.Tenant, new CompanyId(company));
         try
         {
-            await hub.Clients.Group(group).SendAsync(TrafficNames.StatsMethod, stats, ct);
+            await hub.Clients.Group(group).SendAsync(TrafficNames.SecondMethod, second, ct);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            logger.TrafficWindowSendFailed(stats.Tenant, stats.Company, exception);
+            logger.TrafficSecondSendFailed(second.Tenant, company, exception);
         }
     }
 
-    private SortedSet<string> CompaniesOf(DueWindow window, List<(string? Company, TryKey Key, long Tries)> tries)
+    private TenantHistory HistoryOf(TenantKey tenant)
     {
-        var companies = new SortedSet<string>(window.Companies, StringComparer.Ordinal);
-        foreach (var company in tries.Select(static row => row.Company).OfType<string>())
+        if (!_tenants.TryGetValue(tenant, out var history))
         {
-            companies.Add(company);
+            history = new TenantHistory();
+            _tenants.Add(tenant, history);
         }
 
-        lock (_lock)
-        {
-            WindowOf(window.Tenant).Companies.UnionWith(companies);
-        }
-
-        return companies;
+        return history;
     }
 
-    private static List<ReceivedTraffic> ReceivedOf(DueWindow window) =>
+    private static TrafficSecond ScopeSecond(TenantKey tenant, string? company, TenantSecond second) =>
+        new(tenant.Tenant?.Value, company, second.SecondUtc, company is null ? second.Received : [],
+            OutgoingOf(company is null ? second.Tries : second.Tries.Where(row => row.Company == company)));
+
+    private static ReceivedTraffic[] ReceivedOf(TrafficSnapshot snapshot, TenantKey tenant) =>
     [
-        .. window.Buckets
-            .SelectMany(static bucket => bucket.Received)
-            .Where(pair => pair.Key.Tenant == window.Tenant)
-            .GroupBy(static pair => (pair.Key.MessageType, pair.Key.Test))
+        .. snapshot.Received
+            .Where(count => count.Key.Tenant == tenant)
+            .GroupBy(static count => (count.Key.MessageType, count.Key.Test))
             .Select(static group => new ReceivedTraffic(
-                group.Key.MessageType, group.Key.Test, group.Sum(static pair => pair.Value.Processed), group.Sum(static pair => pair.Value.FailedTries)))
+                group.Key.MessageType, group.Key.Test, group.Sum(static count => count.Processed), group.Sum(static count => count.FailedTries)))
             .OrderBy(static row => row.MessageType, StringComparer.Ordinal).ThenBy(static row => row.Test),
     ];
 
-    private static List<OutgoingTraffic> OutgoingOf(IEnumerable<(string? Company, TryKey Key, long Tries)> tries) =>
+    private static List<OutgoingTraffic> OutgoingOf(IEnumerable<CompanyTries> tries) =>
     [
         .. tries
-            .GroupBy(static row => (row.Key.MessageType, row.Key.Channel, row.Key.Outcome, row.Key.Test))
-            .Select(static group => new OutgoingTraffic(
-                group.Key.MessageType, group.Key.Channel, group.Key.Outcome.ToString(), group.Key.Test, group.Sum(static row => row.Tries)))
+            .GroupBy(static row => (row.MessageType, row.Channel, row.Outcome, row.Test))
+            .Select(static group => new OutgoingTraffic(group.Key.MessageType, group.Key.Channel, group.Key.Outcome.ToString(), group.Key.Test, group.Sum(static row => row.Tries)))
             .OrderBy(static row => row.MessageType, StringComparer.Ordinal)
             .ThenBy(static row => row.Channel, StringComparer.Ordinal)
             .ThenBy(static row => row.Outcome, StringComparer.Ordinal)
             .ThenBy(static row => row.Test),
     ];
 
-    private async Task<List<(string? Company, TryKey Key, long Tries)>> TriesWithCompanyAsync(DueWindow window, CancellationToken ct)
+    private async Task<List<(TenantKey Tenant, CompanyTries Row)>> TriesWithCompanyAsync(TrafficSnapshot snapshot, CancellationToken ct)
     {
-        List<(string? Company, TryKey Key, long Tries)> rows = [];
-        foreach (var (key, count) in window.Buckets.SelectMany(static bucket => bucket.Tries).Where(pair => pair.Key.Tenant == window.Tenant))
+        List<(TenantKey Tenant, CompanyTries Row)> rows = [];
+        foreach (var (key, count) in snapshot.Tries)
         {
-            rows.Add((await CompanyOfAsync(key.Tenant, key.Target, ct), key, count.Value));
+            var company = await CompanyOfAsync(key.Tenant, key.Target, ct);
+            rows.Add((key.Tenant, new CompanyTries(company, key.MessageType, key.Channel, key.Outcome, key.Test, count)));
         }
 
         return rows;
@@ -279,14 +255,42 @@ public sealed class TrafficStatsPublisher(
         return company;
     }
 
-    private sealed class TenantWindow
+    /// <summary>The kept closed seconds of one tenant, and the companies that its traffic or its watchers named.</summary>
+    private sealed class TenantHistory
     {
-        public int Seconds { get; set; }
+        private readonly Queue<TenantSecond> _seconds = new();
 
-        public int SecondsLeft { get; set; }
+        public IEnumerable<TenantSecond> Seconds => _seconds;
 
         public HashSet<string> Companies { get; } = new(StringComparer.Ordinal);
+
+        public TenantHistory Add(string? company)
+        {
+            if (company is not null)
+            {
+                Companies.Add(company);
+            }
+
+            return this;
+        }
+
+        public void Keep(TenantSecond second, int historySeconds)
+        {
+            _seconds.Enqueue(second);
+            while (_seconds.Count > historySeconds)
+            {
+                _seconds.Dequeue();
+            }
+
+            Companies.UnionWith(second.Tries.Select(static row => row.Company).OfType<string>());
+        }
     }
 
-    private sealed record DueWindow(TenantKey Tenant, int Seconds, TrafficBucket[] Buckets, string[] Companies);
+    /// <summary>
+    /// One closed second of a tenant, with the company of each row of tries. The rows are structs in arrays, and an idle
+    /// second holds the shared empty arrays, so a kept second costs little memory.
+    /// </summary>
+    private sealed record TenantSecond(DateTime SecondUtc, ReceivedTraffic[] Received, CompanyTries[] Tries);
+
+    private readonly record struct CompanyTries(string? Company, string MessageType, string Channel, PublishOutcome Outcome, bool Test, long Tries);
 }

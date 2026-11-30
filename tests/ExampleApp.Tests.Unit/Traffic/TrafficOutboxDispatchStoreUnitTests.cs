@@ -6,6 +6,8 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Routing;
+using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
 using static ExampleApp.Tests.Unit.TestTypes.TrafficMessages;
@@ -18,7 +20,8 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     private static readonly DateTime _now = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly ChannelId _channel = new("SignalR");
     private readonly IOutboxDispatchStore _inner = Substitute.For<IOutboxDispatchStore>();
-    private readonly TrafficCounter _counter = new();
+    private static readonly long _second = TestHost.Start.ToUnixTimeSeconds();
+    private readonly TrafficCounter _counter = new(new FakeTimeProvider(TestHost.Start));
 
     [Theory]
     [InlineData(PublishOutcome.Succeeded, false)]
@@ -38,7 +41,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
         // Assert
         var expected = new TryKey(TenantKey.For(North), new DeliveryTarget(DeliveryTargetKind.Company, "100"), "C", "SignalR", outcome, test);
         Assert.Null(error);
-        Assert.Equal([(expected, 1L)], Tries(_counter.Take()));
+        Assert.Equal([(expected, 1L)], Tries(_counter.Take(_second)));
         await _inner.Received(1).RecordTryAsync(message, publishTry, null, Ct);
     }
 
@@ -57,7 +60,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
 
         // Assert
         Assert.Same(failed, error);
-        Assert.Empty(Tries(_counter.Take()));
+        Assert.Empty(Tries(_counter.Take(_second)));
     }
 
     [Fact]
@@ -73,7 +76,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
         var exception = await Record.ExceptionAsync(async () => await store.RecordTryAsync(message, publishTry, null, Ct));
 
         // Assert
-        Assert.Equal((typeof(InvalidOperationException), 0), (exception?.GetType(), Tries(_counter.Take()).Count));
+        Assert.Equal((typeof(InvalidOperationException), 0), (exception?.GetType(), Tries(_counter.Take(_second)).Count));
     }
 
     [Fact]
@@ -212,5 +215,5 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     private static ChannelDown ADown() =>
         new(_channel, ChannelDownReason.Operator, _now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, Note: "pause");
 
-    private static List<(TryKey Key, long Tries)> Tries(TrafficBucket bucket) => [.. bucket.Tries.Select(static pair => (pair.Key, pair.Value.Value))];
+    private static List<(TryKey Key, long Tries)> Tries(TrafficSnapshot snapshot) => [.. snapshot.Tries.Select(static count => (count.Key, count.Tries))];
 }

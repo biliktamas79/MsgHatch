@@ -3,9 +3,9 @@ using System.Security.Claims;
 namespace ExampleApp.Traffic;
 
 /// <summary>
-/// The access rules of the live traffic (D339), for the traffic hub and the interval API. The operator role
+/// The access rules of the live traffic (D339), for the traffic hub. The operator role
 /// <see cref="ExampleApplication.DeliveryAdmin"/> watches each scope. A tenant admin watches its tenant, or one company
-/// of it. A company admin watches only its company, and cannot set the interval.
+/// of it. A company admin watches only its company.
 /// </summary>
 public static class TrafficAccess
 {
@@ -33,23 +33,6 @@ public static class TrafficAccess
             || (IsAdminOf(caller, TenantAdmin, tenant))
             || (company is not null && IsAdminOf(caller, CompanyAdmin, tenant) && caller.FindFirstValue(CompanyClaim) == company);
     }
-
-    /// <summary>Tells whether a caller may set the interval of a tenant.</summary>
-    /// <param name="caller">The signed-in caller.</param>
-    /// <param name="tenant">The tenant, or null for the traffic with no tenant.</param>
-    /// <returns>True for the operator and for the tenant admin of the tenant.</returns>
-    public static bool CanSetInterval(ClaimsPrincipal caller, string? tenant)
-    {
-        ArgumentNullException.ThrowIfNull(caller);
-        return IsOperator(caller) || IsAdminOf(caller, TenantAdmin, tenant);
-    }
-
-    /// <summary>Tells whether a caller may read the interval of a tenant.</summary>
-    /// <param name="caller">The signed-in caller.</param>
-    /// <param name="tenant">The tenant, or null for the traffic with no tenant.</param>
-    /// <returns>True for each caller who may watch a scope of the tenant.</returns>
-    public static bool CanReadInterval(ClaimsPrincipal caller, string? tenant) =>
-        CanSetInterval(caller, tenant) || IsAdminOf(caller, CompanyAdmin, tenant);
 
     private static bool IsOperator(ClaimsPrincipal caller) => caller.IsInRole(ExampleApplication.DeliveryAdmin);
 

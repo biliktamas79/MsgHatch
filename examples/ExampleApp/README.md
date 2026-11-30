@@ -142,7 +142,7 @@ These settings of `ExampleApp` change the traffic:
 | `TrafficSimulator:Weights:{type}` | A=5, B=1, C=2, D=2, E=1, F=1 | The weight of each message type in the mix. A weight of 0 leaves the type out. |
 | `TrafficSimulator:Tenants` | `north`, `south` | The tenants of the simulated events. |
 | `TrafficSimulator:TestShare` | `10` | The percent of the events with the flag `Test`, 0 to 100. |
-| `TrafficStats:DefaultIntervalSeconds` | `5` | The interval of a tenant at the start, 1 to 10 seconds. |
+| `TrafficStats:HistorySeconds` | `600` | The closed seconds that the server keeps for each tenant, 60 to 3600. A page that opens or reconnects gets them at once. 600 seconds fill 60 bars of 10 seconds. |
 
 A value on the command line changes a setting for one run, for example:
 
@@ -153,18 +153,18 @@ dotnet run --project examples/ExampleApp --launch-profile Traffic -- --TrafficSi
 The page has these parts:
 
 - **Tenant and Company.** The selects show the scopes that the token may watch. "All companies" shows the received events and each try of the tenant. A company shows only the tries of the messages to the company and to its users. A message to the whole tenant, and a message to a user with no company, show only with "All companies".
-- **Interval.** The publisher sends a window at the end of each interval, from 1 to 10 seconds. The interval belongs to the tenant, so a change applies to each viewer of the tenant.
+- **Interval.** The server sends each closed second, and the page groups the seconds into bars of 1 to 10 seconds, aligned to the clock. The interval belongs to the page only, so it needs no call to the server, and a change groups the kept seconds again at once, with no gap and no lost count.
 - **Test traffic.** The switch shows or hides the rows of the test messages, with no call to the server. A test message has the default test delivery `Suppress`, so its tries have the outcome `Suppressed`.
-- **The chart.** One stacked bar for each of the last 60 windows, on a time axis with the newest window on the right. The width of a bar is the interval of its window, and its height is the tries per second, so its area is the tries of the window. The blue part is the tries of the messages that are not test. While the switch "Test traffic" is on, the orange part on top is the tries of the test messages. The tooltip of a bar shows its window, its tries, and its tries per second, with the split into normal and test tries while the switch is on. The colors pass the checks for color blindness and contrast in the light and the dark mode.
-- **Received and Outgoing.** The processed events per second of each message type, and the tries per second of each message type, channel, and outcome.
+- **The chart.** One stacked bar for each of the last 60 intervals, on a time axis with the newest bar on the right. The width of a bar is the interval, or the seconds so far of the newest bar, and its height is the tries per second, so its area is the tries of the bar. The y-axis shows the tries per second at round steps. The time axis shows the time at round steps of 5 seconds to 10 minutes, which include each whole minute. The blue part is the tries of the messages that are not test. While the switch "Test traffic" is on, the orange part on top is the tries of the test messages. The tooltip of a bar shows its time, its tries, and its tries per second, with the split into normal and test tries while the switch is on. The colors pass the checks for color blindness and contrast in the light and the dark mode.
+- **Received and Outgoing.** The processed events per second of each message type, and the tries per second of each message type, channel, and outcome, in the newest full bar.
 
 The roles of `ExampleApp` decide what a token may watch (D339):
 
-| Role | Claims | Watches | Sets the interval |
-|---|---|---|---|
-| `DeliveryAdmin` | none | Each tenant and each company. | Yes |
-| `TenantAdmin` | `tenant` | All traffic of its tenant, or one company of it. | Of its tenant |
-| `CompanyAdmin` | `tenant`, `company` | Only its company. | No |
+| Role | Claims | Watches |
+|---|---|---|
+| `DeliveryAdmin` | none | Each tenant and each company. |
+| `TenantAdmin` | `tenant` | All traffic of its tenant, or one company of it. |
+| `CompanyAdmin` | `tenant`, `company` | Only its company. |
 
 The token of step 1 of "Start the admin UI" has the role `DeliveryAdmin`, so it watches each scope. To see the page as a company admin, store a token of a company admin as the traffic token, and restart `AdminUiExample`. The other pages keep the token of step 1:
 

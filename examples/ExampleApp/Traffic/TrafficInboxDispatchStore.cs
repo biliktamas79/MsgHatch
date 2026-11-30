@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -19,6 +20,7 @@ public sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, Traffic
         inner.ClaimDueAsync(maxCount, nowUtc, lease, ct);
 
     /// <inheritdoc/>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
     {
         var error = await inner.CompleteAsync(message, triedAtUtc, ct);
@@ -31,6 +33,7 @@ public sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, Traffic
     }
 
     /// <inheritdoc/>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     [SuppressMessage("Naming", "CA1716", Justification = "Section 4.6 of the design fixes the parameter name error.")]
     public async ValueTask<Error?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct)

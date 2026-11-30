@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -23,6 +24,7 @@ public sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, Traff
         inner.ClaimDueAsync(channel, maxCount, nowUtc, lease, ct);
 
     /// <inheritdoc/>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<Error?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(publishTry);

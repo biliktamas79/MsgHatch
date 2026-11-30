@@ -15,19 +15,14 @@ using static ExampleApp.Tests.Unit.TestTypes.TrafficMessages;
 namespace ExampleApp.Tests.Unit.Traffic;
 
 /// <summary>
-/// The traffic hub of the web app on a test server (D339), with SignalR clients that send the token in the header. The
-/// interval of the stats is 1 s, so a window arrives about one second after the counts.
+/// The traffic hub of the web app on a test server (D339), with SignalR clients that send the token in the header. A
+/// closed second arrives about two seconds after its counts.
 /// </summary>
 public sealed class TrafficHubUnitTests : IDisposable
 {
     private static readonly string _companyAdminOfAcme = TokenWithClaims("1", [TrafficAccess.CompanyAdmin], "north", "100");
     private static readonly string _operator = TokenOf("1", ExampleApplication.DeliveryAdmin);
     private readonly Dictionary<string, string?> _configuration = TestDatabases.NewSection().WithBearerSettings();
-
-    public TrafficHubUnitTests()
-    {
-        _configuration["TrafficStats:DefaultIntervalSeconds"] = "1";
-    }
 
     public void Dispose() => _configuration.Delete();
 
@@ -44,10 +39,10 @@ public sealed class TrafficHubUnitTests : IDisposable
         await using var client = await TrafficHubClient.ConnectAsync(example, _companyAdminOfAcme, Ct);
 
         // Act
-        var error = await client.WatchAsync(tenant, company, Ct);
+        var watch = await client.WatchAsync(tenant, company, Ct);
 
         // Assert
-        Assert.Equal((row, expected), (row, error));
+        Assert.Equal((row, expected), (row, watch.ErrorType));
     }
 
     [Fact]
@@ -56,7 +51,7 @@ public sealed class TrafficHubUnitTests : IDisposable
         // Arrange
         await using var example = await StartAsync();
         await using var client = await TrafficHubClient.ConnectAsync(example, _companyAdminOfAcme, Ct);
-        Assert.Null(await client.WatchAsync("north", "100", Ct));
+        Assert.Null((await client.WatchAsync("north", "100", Ct)).ErrorType);
         var counter = example.App.Services.GetRequiredService<TrafficCounter>();
 
         // Act
@@ -65,9 +60,9 @@ public sealed class TrafficHubUnitTests : IDisposable
         counter.AddTry(AnOutgoingMessage(South, DeliveryTargetKind.Company, "100", type: "F"), PublishOutcome.Succeeded);
 
         // Assert
-        var window = await client.WaitForWindowAsync(static stats => stats.Outgoing.Count > 0, Ct);
-        Assert.Equal(("north", "100"), (window.Tenant, window.Company));
-        Assert.Equal([new OutgoingTraffic("A", "SignalR", "Succeeded", false, 1)], window.Outgoing);
+        var second = await client.WaitForSecondAsync(static second => second.Outgoing.Count > 0, Ct);
+        Assert.Equal(("north", "100"), (second.Tenant, second.Company));
+        Assert.Equal([new OutgoingTraffic("A", "SignalR", "Succeeded", false, 1)], second.Outgoing);
     }
 
     [Fact]
@@ -81,12 +76,30 @@ public sealed class TrafficHubUnitTests : IDisposable
         await using var client = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
 
         // Act
-        var error = await client.WatchAsync("north", company: null, Ct);
+        var watch = await client.WatchAsync("north", company: null, Ct);
 
         // Assert
-        var window = await client.WaitForWindowAsync(static stats => stats.Received.Count > 0 && stats.Outgoing.Count > 0, Ct);
-        Assert.Equal((null, "north"), (error, window.Tenant));
-        Assert.Contains(window.Outgoing, static row => row.Outcome == "Succeeded" && !row.Test);
+        var second = await client.WaitForSecondAsync(static second => second.Received.Count > 0 && second.Outgoing.Count > 0, Ct);
+        Assert.Equal((null, 600, "north"), (watch.ErrorType, watch.HistorySeconds, second.Tenant));
+        Assert.Contains(second.Outgoing, static row => row.Outcome == "Succeeded" && !row.Test);
+    }
+
+    [Fact]
+    public async Task Watch_SecondClientAfterTraffic_GetsTheKeptSecondsWithTheTraffic()
+    {
+        // Arrange
+        await using var example = await StartAsync();
+        await using var first = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
+        await first.WatchAsync("north", company: null, Ct);
+        example.App.Services.GetRequiredService<TrafficCounter>().AddTry(AnOutgoingMessage(North, type: "A"), PublishOutcome.Succeeded);
+        var sent = await first.WaitForSecondAsync(static second => second.Outgoing.Count > 0, Ct);
+        await using var later = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
+
+        // Act
+        var watch = await later.WatchAsync("north", company: null, Ct);
+
+        // Assert
+        Assert.Equal(sent, watch.Seconds.Single(second => second.SecondUtc == sent.SecondUtc), TrafficSecondComparer.Instance);
     }
 
     [Fact]
@@ -106,8 +119,8 @@ public sealed class TrafficHubUnitTests : IDisposable
         var operatorScopes = await operatorClient.GetScopesAsync(Ct);
 
         // Assert
-        Assert.Equal([("north", false, "100", false)], Flat(companyScopes));
-        Assert.Equal([("north", true, "100,200", true), ("south", true, "100", true), (null, true, "", true)], Flat(operatorScopes));
+        Assert.Equal([("north", false, "100")], Flat(companyScopes));
+        Assert.Equal([("north", true, "100,200"), ("south", true, "100"), (null, true, "")], Flat(operatorScopes));
     }
 
     [Fact]
@@ -131,6 +144,18 @@ public sealed class TrafficHubUnitTests : IDisposable
         return example;
     }
 
-    private static List<(string? Tenant, bool CanWatchTenant, string Companies, bool CanSetInterval)> Flat(IReadOnlyList<TrafficScope> scopes) =>
-        [.. scopes.Select(static scope => (scope.Tenant, scope.CanWatchTenant, string.Join(',', scope.Companies), scope.CanSetInterval))];
+    private static List<(string? Tenant, bool CanWatchTenant, string Companies)> Flat(IReadOnlyList<TrafficScope> scopes) =>
+        [.. scopes.Select(static scope => (scope.Tenant, scope.CanWatchTenant, string.Join(',', scope.Companies)))];
+
+    /// <summary>Compares two closed seconds by their values, because a record compares its lists by reference.</summary>
+    private sealed class TrafficSecondComparer : IEqualityComparer<TrafficSecond>
+    {
+        public static TrafficSecondComparer Instance { get; } = new();
+
+        public bool Equals(TrafficSecond? x, TrafficSecond? y) =>
+            x is not null && y is not null && (x.Tenant, x.Company, x.SecondUtc) == (y.Tenant, y.Company, y.SecondUtc)
+            && x.Received.SequenceEqual(y.Received) && x.Outgoing.SequenceEqual(y.Outgoing);
+
+        public int GetHashCode(TrafficSecond obj) => obj.SecondUtc.GetHashCode();
+    }
 }

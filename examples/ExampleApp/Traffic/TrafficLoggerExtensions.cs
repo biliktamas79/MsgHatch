@@ -2,7 +2,7 @@ namespace ExampleApp.Traffic;
 
 /// <summary>
 /// The log events of the live traffic, 9010 to 9019 of the range of the example, as source-generated extension methods
-/// of <see cref="ILogger"/>. A window, a count, and a send that succeeds write no log record (D338).
+/// of <see cref="ILogger"/>. A closed second, a count, and a send that succeeds write no log record (D338).
 /// </summary>
 public static partial class TrafficLoggerExtensions
 {
@@ -12,11 +12,8 @@ public static partial class TrafficLoggerExtensions
     /// <summary>The event id of <see cref="TrafficSimulatorStarted"/>.</summary>
     public const int TrafficSimulatorStartedId = 9011;
 
-    /// <summary>The event id of <see cref="TrafficIntervalChanged"/>.</summary>
-    public const int TrafficIntervalChangedId = 9012;
-
-    /// <summary>The event id of <see cref="TrafficWindowSendFailed"/>.</summary>
-    public const int TrafficWindowSendFailedId = 9013;
+    /// <summary>The event id of <see cref="TrafficSecondSendFailed"/>.</summary>
+    public const int TrafficSecondSendFailedId = 9013;
 
     /// <summary>The event id of <see cref="TrafficCompanyLookupFailed"/>.</summary>
     public const int TrafficCompanyLookupFailedId = 9014;
@@ -26,9 +23,9 @@ public static partial class TrafficLoggerExtensions
 
     /// <summary>The stats publisher started.</summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="defaultIntervalSeconds">The interval of a tenant until the API changes it.</param>
-    [LoggerMessage(TrafficStatsStartedId, LogLevel.Information, "The traffic stats start with a default interval of {DefaultIntervalSeconds} s")]
-    public static partial void TrafficStatsStarted(this ILogger logger, int defaultIntervalSeconds);
+    /// <param name="historySeconds">The closed seconds that the publisher keeps for each tenant.</param>
+    [LoggerMessage(TrafficStatsStartedId, LogLevel.Information, "The traffic stats start, and keep {HistorySeconds} s for each tenant")]
+    public static partial void TrafficStatsStarted(this ILogger logger, int historySeconds);
 
     /// <summary>The traffic simulator started.</summary>
     /// <param name="logger">The logger.</param>
@@ -37,20 +34,13 @@ public static partial class TrafficLoggerExtensions
     [LoggerMessage(TrafficSimulatorStartedId, LogLevel.Information, "The traffic simulator sends {EventsPerSecond} events per second to {Tenants}")]
     public static partial void TrafficSimulatorStarted(this ILogger logger, double eventsPerSecond, string tenants);
 
-    /// <summary>A caller of the interval API changed the interval of a tenant.</summary>
+    /// <summary>The hub did not accept a closed second. The next second goes out at its time.</summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="tenant">The tenant, or null for the traffic with no tenant.</param>
-    /// <param name="seconds">The new interval.</param>
-    [LoggerMessage(TrafficIntervalChangedId, LogLevel.Information, "The traffic interval of {Tenant} is {Seconds} s")]
-    public static partial void TrafficIntervalChanged(this ILogger logger, string? tenant, int seconds);
-
-    /// <summary>The hub did not accept a window. The next window goes out at its time.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="tenant">The tenant of the window.</param>
-    /// <param name="company">The company of the window, or null for the window of the tenant.</param>
+    /// <param name="tenant">The tenant of the second.</param>
+    /// <param name="company">The company of the second, or null for the whole tenant.</param>
     /// <param name="exception">The error of the send.</param>
-    [LoggerMessage(TrafficWindowSendFailedId, LogLevel.Warning, "The traffic window of {Tenant} {Company} did not go out")]
-    public static partial void TrafficWindowSendFailed(this ILogger logger, string? tenant, string? company, Exception exception);
+    [LoggerMessage(TrafficSecondSendFailedId, LogLevel.Warning, "The traffic second of {Tenant} {Company} did not go out")]
+    public static partial void TrafficSecondSendFailed(this ILogger logger, string? tenant, string? company, Exception exception);
 
     /// <summary>The recipient directory gave an error for the company of a user, so the rows of the user appear only in the window of the tenant.</summary>
     /// <param name="logger">The logger.</param>

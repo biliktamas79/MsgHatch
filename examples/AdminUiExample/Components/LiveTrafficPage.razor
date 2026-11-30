@@ -7,8 +7,7 @@
 @using MsgHatch.Domain.Failures
 @implements IAsyncDisposable
 @inject IOptions<AdminUiExampleOptions> Options
-@inject TrafficApi Api
-@* The live traffic of one tenant or of one company (D341): a server-side hub connection with the token of the options, so the browser holds no token. *@
+@* The live traffic of one tenant or of one company (D341): a server-side hub connection with the token of the options, so the browser holds no token. The interval only groups the closed seconds into bars on this page. *@
 
 <AdminListPage Title="Live traffic">
 <Filters>
@@ -36,7 +35,7 @@
     </div>
     <div>
         <label class="form-label small mb-1" for="msghatch-live-interval">Interval</label>
-        <select id="msghatch-live-interval" class="form-select form-select-sm" value="@_interval" @onchange="OnIntervalChangedAsync" disabled="@(CurrentScope?.CanSetInterval != true)">
+        <select id="msghatch-live-interval" class="form-select form-select-sm" value="@_history.Interval" @onchange="OnIntervalChanged">
             @for (var seconds = TrafficNames.MinIntervalSeconds; seconds <= TrafficNames.MaxIntervalSeconds; seconds++)
             {
                 <option value="@seconds">@seconds s</option>
@@ -63,10 +62,22 @@
             <span><span class="d-inline-block rounded-1 me-1 align-middle" style="width: 10px; height: 10px; background: @TestColor"></span>Test tries per second</span>
         }
     </div>
-    <div class="live-chart border rounded mb-3" role="img" aria-label="Tries per second of the last 60 windows, test tries stacked on top" data-chart>
+    @{ var ticks = _history.AxisTicks(Percent); }
+    <div class="live-chart-row mb-3">
+    <div class="live-axis" aria-hidden="true">
+        @foreach (var tick in ticks)
+        {
+            <span class="live-axis-label" style="top: @N(tick.Position)%" data-axis-label>@tick.Label</span>
+        }
+    </div>
+    <div class="live-chart border rounded" role="img" aria-label="Tries per second of the last 60 bars, test tries stacked on top" data-chart>
+        @foreach (var tick in ticks)
+        {
+            <div class="live-grid" style="top: @N(tick.Position)%"></div>
+        }
         @foreach (var bar in _history.Bars(Percent, Percent))
         {
-            <div @key="bar.WindowStartUtc" class="live-bar" style="left: @N(bar.X)%; width: @N(bar.Width)%" data-bar>
+            <div @key="bar.StartSecond" class="live-bar" style="left: @N(bar.X)%; width: @N(bar.Width)%" data-bar>
                 <div class="live-part" style="bottom: 0; height: @N(bar.NormalHeight)%; background: var(--bs-primary)"></div>
                 @if (bar.TestHeight > 0)
                 {
@@ -81,6 +92,13 @@
             </div>
         }
     </div>
+    </div>
+    <div class="live-time-axis" aria-hidden="true">
+        @foreach (var tick in _history.TimeTicks(Percent))
+        {
+            <span class="live-time-label" style="left: @N(tick.Position)%" data-time-label>@tick.Label</span>
+        }
+    </div>
     @if (_history.Latest is { } latest)
     {
         <p class="small text-body-secondary mb-2" data-window>@WindowText(latest)</p>
@@ -88,7 +106,7 @@
     @if (_company is null)
     {
         <h2 class="h5" data-section="received">Received</h2>
-        <AdminList TItem="ReceivedRow" Items="ErrorOr<IReadOnlyList<ReceivedRow>>.ForValue(_history.ReceivedRows)" EmptyText="No received events in the window.">
+        <AdminList TItem="ReceivedRow" Items="ErrorOr<IReadOnlyList<ReceivedRow>>.ForValue(_history.ReceivedRows)" EmptyText="No received events in the bar.">
             <Head>
                 <tr><th>Message type</th><th>Test</th><th>Processed per second</th><th>Failed tries</th></tr>
             </Head>
@@ -103,7 +121,7 @@
         </AdminList>
     }
     <h2 class="h5 mt-3" data-section="outgoing">Outgoing</h2>
-    <AdminList TItem="OutgoingRow" Items="ErrorOr<IReadOnlyList<OutgoingRow>>.ForValue(_history.OutgoingRows)" EmptyText="No tries in the window.">
+    <AdminList TItem="OutgoingRow" Items="ErrorOr<IReadOnlyList<OutgoingRow>>.ForValue(_history.OutgoingRows)" EmptyText="No tries in the bar.">
         <Head>
             <tr>
                 <th>Message type</th><th>Channel</th><th>Test</th>
@@ -137,7 +155,6 @@
     private IReadOnlyList<TrafficScope> _scopes = [];
     private string? _tenant;
     private string? _company;
-    private int _interval;
     private string? _error;
 
     private TrafficScope? CurrentScope => _scopes.FirstOrDefault(scope => scope.Tenant == _tenant);
@@ -154,7 +171,7 @@
             .WithUrl(new Uri(settings.ExampleAppAddress!, TrafficNames.HubRoute.TrimStart('/')), options => options.AccessTokenProvider = () => Task.FromResult<string?>(settings.TrafficTokenOrApiToken))
             .WithAutomaticReconnect()
             .Build();
-        _connection.On<TrafficStats>(TrafficNames.StatsMethod, window => InvokeAsync(() => ShowWindow(window)));
+        _connection.On<TrafficSecond>(TrafficNames.SecondMethod, second => InvokeAsync(() => ShowSecond(second)));
         _connection.Reconnected += _ => InvokeAsync(WatchAsync);
         try
         {
@@ -183,22 +200,20 @@
         }
     }
 
-    private void ShowWindow(TrafficStats window)
+    private void ShowSecond(TrafficSecond second)
     {
-        if (window.Tenant == _tenant && window.Company == _company)
+        if (second.Tenant == _tenant && second.Company == _company)
         {
-            _history.Add(window);
-            _interval = window.IntervalSeconds;
+            _history.Add(second);
             StateHasChanged();
         }
     }
 
     private async Task WatchAsync()
     {
-        _history.Clear();
-        var error = await _connection!.InvokeAsync<string?>(TrafficNames.WatchMethod, _tenant, _company);
-        _error = error is null ? null : $"The hub refused the scope: {error}.";
-        _interval = await Api.GetIntervalAsync(_tenant, CancellationToken.None) ?? _interval;
+        var watch = await _connection!.InvokeAsync<TrafficWatch>(TrafficNames.WatchMethod, _tenant, _company);
+        _error = watch.ErrorType is null ? null : $"The hub refused the scope: {watch.ErrorType}.";
+        _history.Reset(watch.HistorySeconds, watch.Seconds);
         StateHasChanged();
     }
 
@@ -215,12 +230,7 @@
         await WatchAsync();
     }
 
-    private async Task OnIntervalChangedAsync(ChangeEventArgs change)
-    {
-        var seconds = int.Parse((string)change.Value!, CultureInfo.InvariantCulture);
-        _error = await Api.SetIntervalAsync(_tenant, seconds, CancellationToken.None) ? null : "The interval API refused the interval.";
-        _interval = _error is null ? seconds : _interval;
-    }
+    private void OnIntervalChanged(ChangeEventArgs change) => _history.Interval = int.Parse((string)change.Value!, CultureInfo.InvariantCulture);
 
     private static string ValueOf(string? value) => value ?? string.Empty;
 
@@ -238,6 +248,6 @@
 
     private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string WindowText(TrafficStats window) =>
-        string.Create(CultureInfo.InvariantCulture, $"Window {window.WindowStartUtc:HH:mm:ss} to {window.WindowEndUtc:HH:mm:ss} UTC, {window.IntervalSeconds} s");
+    private static string WindowText(TrafficBarData bar) =>
+        string.Create(CultureInfo.InvariantCulture, $"Bar {bar.StartUtc:HH:mm:ss} to {bar.EndUtc:HH:mm:ss} UTC, {bar.Covered} s");
 }

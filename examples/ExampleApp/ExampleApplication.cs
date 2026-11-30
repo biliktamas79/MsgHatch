@@ -78,7 +78,6 @@ public static class ExampleApplication
         app.UseAuthorization();
         app.MapHub<NotificationHub>(HubRoute);
         app.MapHub<TrafficHub>(TrafficNames.HubRoute);
-        app.MapTrafficInterval();
         // ponytail: one policy for all subscription routes, add an administrator policy for the routes with no /me
         app.MapMsgHatchSubscriptions(SubscriptionsPrefix, static o => o.CurrentUser = CurrentUser).RequireAuthorization();
         app.MapMsgHatchDelivery(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);

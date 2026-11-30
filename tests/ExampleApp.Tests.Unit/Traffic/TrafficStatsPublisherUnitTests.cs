@@ -18,14 +18,17 @@ using static ExampleApp.Tests.Unit.TestTypes.TrafficMessages;
 
 namespace ExampleApp.Tests.Unit.Traffic;
 
-/// <summary>The windows of the stats publisher (D338): their sums, their groups, their companies, and their logs.</summary>
+/// <summary>
+/// The closed seconds of the stats publisher (D338): their counts, their groups, their companies, the backfill, and
+/// their logs. A count of the second S goes out with the tick at the start of S + 2.
+/// </summary>
 public sealed class TrafficStatsPublisherUnitTests : IDisposable
 {
     private static readonly string _northGroup = SignalRGroups.ForTenant(North);
     private static readonly string _southGroup = SignalRGroups.ForTenant(South);
     private static readonly string _acmeOfNorth = SignalRGroups.ForCompany(North, new CompanyId("100"));
     private readonly FakeTimeProvider _time = new(TestHost.Start);
-    private readonly TrafficCounter _counter = new();
+    private readonly TrafficCounter _counter;
     private readonly RecordingHub _hub = new();
     private readonly FakeLogger<TrafficStatsPublisher> _logger = new();
     private readonly IRecipientDirectory _directory = Substitute.For<IRecipientDirectory>();
@@ -33,6 +36,7 @@ public sealed class TrafficStatsPublisherUnitTests : IDisposable
 
     public TrafficStatsPublisherUnitTests()
     {
+        _counter = new TrafficCounter(_time);
         var services = new ServiceCollection();
         services.AddKeyedScoped(KeyedService.AnyKey, (_, _) => _directory);
         _services = services.BuildServiceProvider();
@@ -43,74 +47,93 @@ public sealed class TrafficStatsPublisherUnitTests : IDisposable
     public void Dispose() => _services.Dispose();
 
     [Fact]
-    public async Task TickAsync_FiveSecondsOfTries_SendsOneTenantWindowWithTheirSum()
+    public async Task TickAsync_WatchedTenant_SendsEachClosedSecondWithItsOwnCounts()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 5);
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
+        _counter.AddTry(AnOutgoingMessage(), PublishOutcome.Succeeded);
+        _counter.AddTry(AnOutgoingMessage(), PublishOutcome.Succeeded);
+        await TickAsync(publisher);
+        _counter.AddTry(AnOutgoingMessage(), PublishOutcome.Succeeded);
+        await TickAsync(publisher);
 
         // Act
-        await TicksAsync(publisher, seconds: 5, () => _counter.AddTry(AnOutgoingMessage(), PublishOutcome.Succeeded));
+        await TickAsync(publisher);
 
         // Assert
-        var window = Assert.Single(_hub.SentTo(_northGroup));
-        Assert.Equal(("north", (string?)null, Start(0), Start(5), 5), (window.Tenant, window.Company, window.WindowStartUtc, window.WindowEndUtc, window.IntervalSeconds));
-        Assert.Equal([new OutgoingTraffic("A", "SignalR", "Succeeded", false, 5)], window.Outgoing);
+        Assert.Equal([(Second(-1), 0L), (Second(0), 2L), (Second(1), 1L)], TriesOf(_hub.SentTo(_northGroup)));
     }
 
     [Fact]
-    public async Task TickAsync_AnIntervalWithNoCounts_SendsAnEmptyWindow()
+    public async Task TickAsync_NoWatcher_SendsNothing()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 2);
-        await TicksAsync(publisher, seconds: 2, () => _counter.AddProcessed(AReceivedMessage()));
+        var publisher = Publisher();
+        _counter.AddTry(AnOutgoingMessage(), PublishOutcome.Succeeded);
 
         // Act
-        await TicksAsync(publisher, seconds: 2, static () => { });
+        await TicksAsync(publisher, 3);
 
         // Assert
-        var windows = _hub.SentTo(_northGroup);
-        Assert.Equal((2, 0, 0), (windows.Count, windows[1].Received.Count, windows[1].Outgoing.Count));
+        Assert.Empty(_hub.Groups);
     }
 
     [Fact]
-    public async Task TickAsync_ProcessedAndFailedEvents_GivesTheReceivedRowsOfTheTenant()
+    public async Task Watch_AfterTraffic_GivesTheKeptSecondsFromTheFirstTrafficOfTheTenantOldestFirst()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
-        _counter.AddProcessed(AReceivedMessage(type: "B"));
-        _counter.AddProcessed(AReceivedMessage(type: "B"));
-        _counter.AddFailedTry(AReceivedMessage(type: "A", flags: MessageFlags.Test));
+        var publisher = Publisher();
+        _counter.AddTry(AnOutgoingMessage(), PublishOutcome.Succeeded);
+        await TicksAsync(publisher, 3);
 
         // Act
-        await TicksAsync(publisher, seconds: 1, static () => { });
+        var history = publisher.Watch(TenantKey.For(North), company: null);
 
         // Assert
-        Assert.Equal(
-            [new ReceivedTraffic("A", true, 0, 1), new ReceivedTraffic("B", false, 2, 0)],
-            Assert.Single(_hub.SentTo(_northGroup)).Received);
+        Assert.Equal([(Second(0), 1L), (Second(1), 0L)], TriesOf(history));
+    }
+
+    [Fact]
+    public async Task Watch_MoreSecondsThanTheHistory_GivesOnlyTheLastHistorySeconds()
+    {
+        // Arrange
+        var publisher = Publisher(historySeconds: 60);
+        _counter.AddTry(AnOutgoingMessage(), PublishOutcome.Succeeded);
+        await TicksAsync(publisher, 70);
+
+        // Act
+        var history = publisher.Watch(TenantKey.For(North), company: null);
+
+        // Assert
+        Assert.Equal((60, Second(9), Second(68)), (history.Count, history[0].SecondUtc, history[^1].SecondUtc));
     }
 
     [Fact]
     public async Task TickAsync_TwoTenants_SendsEachTenantOnlyItsRows()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
+        publisher.Watch(TenantKey.For(South), company: null);
         _counter.AddTry(AnOutgoingMessage(North, type: "A"), PublishOutcome.Succeeded);
         _counter.AddTry(AnOutgoingMessage(South, type: "B"), PublishOutcome.Succeeded);
 
         // Act
-        await TicksAsync(publisher, seconds: 1, static () => { });
+        await TicksAsync(publisher, 2);
 
         // Assert
-        Assert.Equal(["A"], TypesOf(Assert.Single(_hub.SentTo(_northGroup))));
-        Assert.Equal(["B"], TypesOf(Assert.Single(_hub.SentTo(_southGroup))));
+        Assert.Equal(["A"], TypesOf(_hub.SentTo(_northGroup)[^1]));
+        Assert.Equal(["B"], TypesOf(_hub.SentTo(_southGroup)[^1]));
     }
 
     [Fact]
-    public async Task TickAsync_CompanyGroup_GetsOnlyTheOutgoingRowsOfItsCompany()
+    public async Task TickAsync_WatchedCompany_GetsOnlyTheOutgoingRowsOfItsCompany()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), "100");
+        publisher.Watch(TenantKey.For(North), company: null);
         _counter.AddProcessed(AReceivedMessage(type: "A"));
         _counter.AddTry(AnOutgoingMessage(North, DeliveryTargetKind.Company, "100", type: "A"), PublishOutcome.Succeeded);
         _counter.AddTry(AnOutgoingMessage(North, DeliveryTargetKind.User, "1", type: "B"), PublishOutcome.Succeeded);
@@ -120,141 +143,160 @@ public sealed class TrafficStatsPublisherUnitTests : IDisposable
         _counter.AddTry(AnOutgoingMessage(South, DeliveryTargetKind.Company, "100", type: "F"), PublishOutcome.Succeeded);
 
         // Act
-        await TicksAsync(publisher, seconds: 1, static () => { });
+        await TicksAsync(publisher, 2);
 
         // Assert
-        var acme = Assert.Single(_hub.SentTo(_acmeOfNorth));
+        var acme = _hub.SentTo(_acmeOfNorth)[^1];
         Assert.Equal(("100", 0), (acme.Company, acme.Received.Count));
         Assert.Equal(["A", "B"], TypesOf(acme));
-        Assert.Equal(["A", "B", "C", "D", "E"], TypesOf(Assert.Single(_hub.SentTo(_northGroup))));
+        Assert.Equal(["A", "B", "C", "D", "E"], TypesOf(_hub.SentTo(_northGroup)[^1]));
     }
 
     [Fact]
-    public async Task TickAsync_KnownCompanyWithNoTraffic_GetsAnEmptyWindow()
+    public async Task Unwatch_LastWatcher_StopsTheSendsToTheGroup()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
-        publisher.Track(TenantKey.For(North), "100");
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
+        await TickAsync(publisher);
 
         // Act
-        await TicksAsync(publisher, seconds: 1, static () => { });
+        publisher.Unwatch(TenantKey.For(North), company: null);
+        await TicksAsync(publisher, 2);
 
         // Assert
-        Assert.Empty(Assert.Single(_hub.SentTo(_acmeOfNorth)).Outgoing);
+        Assert.Single(_hub.SentTo(_northGroup));
     }
 
     [Fact]
-    public async Task SetInterval_NorthToTwoSeconds_EndsTheNextWindowOfNorthAfterTwoSecondsAndKeepsSouth()
+    public async Task TickAsync_ThirtySecondsBehind_ClosesOnlyTheSecondsThatTheBucketsStillHold()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 5);
-        publisher.Track(TenantKey.For(North), company: null);
-        publisher.Track(TenantKey.For(South), company: null);
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
+        await TickAsync(publisher);
+        _time.Advance(TimeSpan.FromSeconds(30));
 
         // Act
-        publisher.SetInterval(TenantKey.For(North), 2);
-        await TicksAsync(publisher, seconds: 2, static () => { });
+        await publisher.TickAsync(Ct);
 
         // Assert
-        Assert.Equal([_northGroup], _hub.Groups);
-        var window = _hub.SentTo(_northGroup)[0];
-        Assert.Equal((2, Start(2)), (window.IntervalSeconds, window.WindowEndUtc));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(11)]
-    public void SetInterval_OutsideOneToTenSeconds_ThrowsArgumentOutOfRangeException(int seconds)
-    {
-        // Arrange
-        var publisher = Publisher(defaultSeconds: 5);
-
-        // Act
-        var exception = Record.Exception(() => publisher.SetInterval(TenantKey.For(North), seconds));
-
-        // Assert
-        Assert.IsType<ArgumentOutOfRangeException>(exception);
+        var seconds = _hub.SentTo(_northGroup);
+        Assert.Equal((1 + TrafficCounter.BucketCount - TrafficStatsPublisher.CloseDelaySeconds, Second(16), Second(29)), (seconds.Count, seconds[1].SecondUtc, seconds[^1].SecondUtc));
     }
 
     [Fact]
-    public async Task TickAsync_ThreeWindowsWithTraffic_WritesNoLogRecord()
+    public async Task TickAsync_ProcessedAndFailedEvents_GivesTheReceivedRowsOfTheTenant()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
+        _counter.AddProcessed(AReceivedMessage(type: "B"));
+        _counter.AddProcessed(AReceivedMessage(type: "B"));
+        _counter.AddFailedTry(AReceivedMessage(type: "A", flags: MessageFlags.Test));
 
         // Act
-        await TicksAsync(publisher, seconds: 3, () => _counter.AddTry(AnOutgoingMessage(North, DeliveryTargetKind.User, "1"), PublishOutcome.Succeeded));
+        await TicksAsync(publisher, 2);
 
         // Assert
-        Assert.Equal((6, 0), (_hub.Groups.Count, _logger.Collector.Count));
-    }
-
-    [Fact]
-    public async Task TickAsync_SendThrows_LogsOneWarningAndSendsTheNextWindow()
-    {
-        // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
-        publisher.Track(TenantKey.For(North), company: null);
-        _hub.FailNextSendTo(_northGroup);
-
-        // Act
-        await TicksAsync(publisher, seconds: 2, static () => { });
-
-        // Assert
-        var record = Assert.Single(_logger.Collector.GetSnapshot());
-        Assert.Equal((TrafficLoggerExtensions.TrafficWindowSendFailedId, LogLevel.Warning, 1), (record.Id.Id, record.Level, _hub.SentTo(_northGroup).Count));
-    }
-
-    [Fact]
-    public async Task TickAsync_DirectoryGivesAnError_LogsAWarningAndKeepsTheRowOnlyInTheTenantWindow()
-    {
-        // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
-        _directory.GetUsersAsync(Arg.Any<IReadOnlyList<UserId>>(), Arg.Any<CancellationToken>())
-            .Returns(ErrorOr<IReadOnlyList<UserProfile>>.ForError(new Error(Errors.Unavailable, "directory")));
-        _counter.AddTry(AnOutgoingMessage(North, DeliveryTargetKind.User, "1", type: "B"), PublishOutcome.Succeeded);
-
-        // Act
-        await TicksAsync(publisher, seconds: 1, static () => { });
-
-        // Assert
-        var record = Assert.Single(_logger.Collector.GetSnapshot());
-        Assert.Equal((TrafficLoggerExtensions.TrafficCompanyLookupFailedId, LogLevel.Warning), (record.Id.Id, record.Level));
-        Assert.Equal([_northGroup], _hub.Groups);
+        Assert.Equal([new ReceivedTraffic("A", true, 0, 1), new ReceivedTraffic("B", false, 2, 0)], _hub.SentTo(_northGroup)[^1].Received);
     }
 
     [Fact]
     public async Task TickAsync_TestTry_GivesARowWithTest()
     {
         // Arrange
-        var publisher = Publisher(defaultSeconds: 1);
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
         _counter.AddTry(AnOutgoingMessage(flags: MessageFlags.Test), PublishOutcome.Suppressed);
 
         // Act
-        await TicksAsync(publisher, seconds: 1, static () => { });
+        await TicksAsync(publisher, 2);
 
         // Assert
-        Assert.Equal([new OutgoingTraffic("A", "SignalR", "Suppressed", true, 1)], Assert.Single(_hub.SentTo(_northGroup)).Outgoing);
+        Assert.Equal([new OutgoingTraffic("A", "SignalR", "Suppressed", true, 1)], _hub.SentTo(_northGroup)[^1].Outgoing);
     }
 
-    private TrafficStatsPublisher Publisher(int defaultSeconds) =>
-        new(_counter, _hub.Context, _services.GetRequiredService<IServiceScopeFactory>(),
-            Options.Create(new TrafficStatsOptions { DefaultIntervalSeconds = defaultSeconds }), _time, _logger);
+    [Fact]
+    public async Task TickAsync_ThreeSecondsWithTraffic_WritesNoLogRecord()
+    {
+        // Arrange
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), "100");
+        publisher.Watch(TenantKey.For(North), company: null);
 
-    /// <summary>Runs one tick for each second: first the counts of the second, then the move of the clock, then the tick.</summary>
-    private async Task TicksAsync(TrafficStatsPublisher publisher, int seconds, Action countsOfASecond)
+        // Act
+        foreach (var _ in Enumerable.Range(0, 3))
+        {
+            _counter.AddTry(AnOutgoingMessage(North, DeliveryTargetKind.User, "1"), PublishOutcome.Succeeded);
+            await TickAsync(publisher);
+        }
+
+        // Assert
+        Assert.Equal((6, 0), (_hub.Groups.Count, _logger.Collector.Count));
+    }
+
+    [Fact]
+    public async Task TickAsync_SendThrows_LogsOneWarningAndSendsTheNextSecond()
+    {
+        // Arrange
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
+        _hub.FailNextSendTo(_northGroup);
+
+        // Act
+        await TicksAsync(publisher, 2);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal((TrafficLoggerExtensions.TrafficSecondSendFailedId, LogLevel.Warning, 1), (record.Id.Id, record.Level, _hub.SentTo(_northGroup).Count));
+    }
+
+    [Fact]
+    public async Task TickAsync_DirectoryGivesAnError_LogsAWarningAndKeepsTheRowOnlyInTheTenantSecond()
+    {
+        // Arrange
+        var publisher = Publisher();
+        publisher.Watch(TenantKey.For(North), company: null);
+        _directory.GetUsersAsync(Arg.Any<IReadOnlyList<UserId>>(), Arg.Any<CancellationToken>())
+            .Returns(ErrorOr<IReadOnlyList<UserProfile>>.ForError(new Error(Errors.Unavailable, "directory")));
+        _counter.AddTry(AnOutgoingMessage(North, DeliveryTargetKind.User, "1", type: "B"), PublishOutcome.Succeeded);
+
+        // Act
+        await TicksAsync(publisher, 2);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal((TrafficLoggerExtensions.TrafficCompanyLookupFailedId, LogLevel.Warning), (record.Id.Id, record.Level));
+        Assert.Equal(["B"], TypesOf(_hub.SentTo(_northGroup)[^1]));
+        Assert.Empty(publisher.KnownScopes().Single().Companies);
+    }
+
+    private TrafficStatsPublisher Publisher(int historySeconds = 600) =>
+        new(_counter, _hub.Context, _services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new TrafficStatsOptions { HistorySeconds = historySeconds }), _time, _logger);
+
+    /// <summary>Moves the fake clock by one second, and runs the tick of the publisher.</summary>
+    private async Task TickAsync(TrafficStatsPublisher publisher)
+    {
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await publisher.TickAsync(Ct);
+    }
+
+    private async Task TicksAsync(TrafficStatsPublisher publisher, int seconds)
     {
         foreach (var _ in Enumerable.Range(0, seconds))
         {
-            countsOfASecond();
-            _time.Advance(TimeSpan.FromSeconds(1));
-            await publisher.TickAsync(Ct);
+            await TickAsync(publisher);
         }
     }
 
-    private static DateTime Start(int seconds) => TestHost.Start.UtcDateTime.AddSeconds(seconds);
+    private static DateTime Second(int offset) => TestHost.Start.UtcDateTime.AddSeconds(offset);
 
-    private static IReadOnlyList<string> TypesOf(TrafficStats stats) => [.. stats.Outgoing.Select(static row => row.MessageType)];
+    private static List<(DateTime Second, long Tries)> TriesOf(IEnumerable<TrafficSecond> seconds) =>
+        [.. seconds.Select(static second => (second.SecondUtc, second.Outgoing.Sum(static row => row.Tries)))];
+
+    private static IReadOnlyList<string> TypesOf(TrafficSecond second) => [.. second.Outgoing.Select(static row => row.MessageType)];
 
     private static UserProfile ProfileOf(UserId user) =>
         new(user, user.Value == "4" ? null : new CompanyId("100"), UiLanguage: "en", new Dictionary<ChannelId, string>());

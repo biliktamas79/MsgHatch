@@ -3,189 +3,235 @@ using ExampleApp.Traffic;
 
 namespace AdminUiExample.Tests.Unit.LiveTraffic;
 
-/// <summary>The windows and the rows of the live traffic page (D341).</summary>
+/// <summary>
+/// The closed seconds of the live traffic page and the bars, the axes, and the rows that the page draws from them (D341).
+/// The start of the tests, 2030-01-01 00:00:00 UTC, is a whole minute, so it is a multiple of each interval.
+/// </summary>
 public sealed class TrafficHistoryUnitTests
 {
     private static readonly DateTime _start = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void Add_SixtyOneWindows_KeepsTheLastSixtyAndDropsTheOldest()
+    public void Add_MoreSecondsThanTheCapacity_KeepsTheLastSecondsAndDropsTheOldest()
     {
         // Arrange
         var history = new TrafficHistory();
-        TrafficStats[] windows = [.. Enumerable.Range(0, 61).Select(static second => AWindow(second))];
+        history.Reset(capacity: 60, []);
 
         // Act
-        Array.ForEach(windows, history.Add);
+        Array.ForEach([.. Enumerable.Range(0, 61).Select(static second => ASecond(second))], history.Add);
 
         // Assert
-        Assert.Equal((60, windows[1], windows[60]), (history.Windows.Count, history.Windows[0], history.Latest));
+        Assert.Equal((60, _start.AddSeconds(1)), (history.Seconds.Count, history.Seconds[0].SecondUtc));
     }
 
     [Fact]
-    public void OutgoingRows_SwitchOff_HidesTheTestRowsAndGivesTheTriesPerSecondOfEachOutcome()
+    public void Reset_Backfill_ReplacesTheKeptSeconds()
     {
         // Arrange
         var history = new TrafficHistory();
-        history.Add(AWindow(0, interval: 2, outgoing:
-        [
-            new OutgoingTraffic("A", "Email", "Succeeded", false, 4),
-            new OutgoingTraffic("A", "Email", "TransientError", false, 1),
-            new OutgoingTraffic("B", "SignalR", "Suppressed", true, 6),
-        ]));
+        history.Add(ASecond(0));
+        TrafficSecond[] backfill = [ASecond(10), ASecond(11)];
 
         // Act
-        var rows = history.OutgoingRows;
+        history.Reset(capacity: 600, backfill);
 
         // Assert
-        var row = Assert.Single(rows);
-        Assert.Equal(("A", "Email", false, 2.0, 0.5), (row.MessageType, row.Channel, row.Test, row.PerSecond["Succeeded"], row.PerSecond["TransientError"]));
-        Assert.Equal(["Succeeded", "TransientError"], history.Outcomes);
+        Assert.Equal(backfill, history.Seconds);
     }
 
     [Fact]
-    public void OutgoingRows_SwitchOn_ShowsTheTestRows()
+    public void Bars_IntervalFive_GroupsTheSecondsIntoBarsAlignedToTheClock()
     {
         // Arrange
-        var history = new TrafficHistory { ShowTest = true };
-        history.Add(AWindow(0, outgoing: [new OutgoingTraffic("B", "SignalR", "Suppressed", true, 6)]));
-
-        // Act
-        var rows = history.OutgoingRows;
-
-        // Assert
-        var row = Assert.Single(rows);
-        Assert.Equal(("B", true, 6.0), (row.MessageType, row.Test, row.PerSecond["Suppressed"]));
-    }
-
-    [Fact]
-    public void ReceivedRows_SwitchOff_HidesTheTestRowsAndGivesTheProcessedEventsPerSecond()
-    {
-        // Arrange
-        var history = new TrafficHistory();
-        history.Add(AWindow(0, interval: 5, received: [new ReceivedTraffic("A", false, 10, 1), new ReceivedTraffic("A", true, 5, 0)]));
-
-        // Act
-        var rows = history.ReceivedRows;
-
-        // Assert
-        Assert.Equal([new ReceivedRow("A", false, 2, 1)], rows);
-    }
-
-    [Fact]
-    public void Bars_SwitchOff_GivesTheIntervalAsWidthAndOnlyThePartThatIsNotTest()
-    {
-        // Arrange
-        var history = TwoWindows(showTest: false);
+        var history = TenSeconds(normal: 1);
 
         // Act
         var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal([(570.0, 20.0, 0.0, 60.0, 0.0, 0.0), (590.0, 10.0, 30.0, 30.0, 30.0, 0.0)], Geometry(bars));
+        Assert.Equal([(580.0, 10.0, 0.0, 60.0, 0.0, 0.0), (590.0, 10.0, 0.0, 60.0, 0.0, 0.0)], Geometry(bars));
+    }
+
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(2, 5)]
+    [InlineData(10, 1)]
+    public void Bars_OtherInterval_GroupsTheKeptSecondsAgain(int interval, int expectedBars)
+    {
+        // Arrange
+        var history = TenSeconds(normal: 1);
+
+        // Act
+        history.Interval = interval;
+
+        // Assert
+        Assert.Equal(expectedBars, history.Bars(width: 600, height: 60).Count);
+    }
+
+    [Fact]
+    public void Bars_LatestBarWithTwoSeconds_HasTheWidthAndTheRateOfItsTwoSeconds()
+    {
+        // Arrange
+        var history = new TrafficHistory();
+        Array.ForEach([.. Enumerable.Range(0, 7).Select(static second => ASecond(second, Tries(normal: second < 5 ? 1 : 3)))], history.Add);
+
+        // Act
+        var bars = history.Bars(width: 600, height: 60);
+
+        // Assert
+        Assert.Equal([(580.0, 10.0, 40.0, 20.0, 40.0, 0.0), (590.0, 4.0, 0.0, 60.0, 0.0, 0.0)], Geometry(bars));
     }
 
     [Fact]
     public void Bars_SwitchOn_StacksTheTestPartOnTheOtherPart()
     {
         // Arrange
-        var history = TwoWindows(showTest: true);
+        var history = TenSeconds(normal: 1, test: 2);
+        history.ShowTest = true;
 
         // Act
         var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal([(570.0, 20.0, 40.0, 20.0, 0.0, 40.0), (590.0, 10.0, 50.0, 10.0, 50.0, 0.0)], Geometry(bars));
+        Assert.Equal((40.0, 20.0, 0.0, 40.0), (bars[0].NormalY, bars[0].NormalHeight, bars[0].TestY, bars[0].TestHeight));
     }
 
     [Fact]
-    public void Bars_SwitchOn_GivesATooltipWithTheWindowTheTriesAndTheRatesOfBothParts()
+    public void Bars_SwitchOn_GivesATooltipWithTheTimeTheTriesAndTheRatesOfBothParts()
     {
         // Arrange
-        var history = TwoWindows(showTest: true);
+        var history = TenSeconds(normal: 1, test: 2);
+        history.ShowTest = true;
 
         // Act
         var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal(
-            [
-                ["00:00:00 to 00:00:02 UTC (2 s)", "Tries: 12 (4 normal, 8 test)", "Per second: 6 (2 normal, 4 test)"],
-                ["00:00:02 to 00:00:03 UTC (1 s)", "Tries: 1 (1 normal, 0 test)", "Per second: 1 (1 normal, 0 test)"],
-            ],
-            bars.Select(static bar => bar.Tooltip));
+        Assert.Equal(["00:00:00 to 00:00:05 UTC (5 s)", "Tries: 15 (5 normal, 10 test)", "Per second: 3 (1 normal, 2 test)"], bars[0].Tooltip);
     }
 
     [Fact]
     public void Bars_SwitchOff_GivesATooltipWithOnlyTheNormalTries()
     {
         // Arrange
-        var history = TwoWindows(showTest: false);
+        var history = TenSeconds(normal: 1, test: 2);
 
         // Act
         var bars = history.Bars(width: 600, height: 60);
 
         // Assert
-        Assert.Equal(["00:00:00 to 00:00:02 UTC (2 s)", "Tries: 4", "Per second: 2"], bars[0].Tooltip);
+        Assert.Equal(["00:00:00 to 00:00:05 UTC (5 s)", "Tries: 5", "Per second: 1"], bars[0].Tooltip);
     }
 
     [Fact]
-    public void Bars_WindowsBeforeAndAcrossTheStartOfTheAxis_DropOutOrGetCut()
+    public void Latest_LatestBarNotFull_GivesTheLatestFullBarAndItsRows()
     {
         // Arrange
         var history = new TrafficHistory();
-        history.Add(AWindow(0, interval: 1));
-        history.Add(AWindow(1, interval: 10));
-        history.Add(AWindow(65, interval: 1));
+        Array.ForEach([.. Enumerable.Range(0, 7).Select(static second => ASecond(second, Tries(normal: 2), [new ReceivedTraffic("A", false, 1, 0)]))], history.Add);
 
         // Act
-        var bars = history.Bars(width: 600, height: 60);
+        var latest = history.Latest;
 
         // Assert
-        Assert.Equal([(0.0, 50.0, 60.0, 0.0, 60.0, 0.0), (590.0, 10.0, 60.0, 0.0, 60.0, 0.0)], Geometry(bars));
+        Assert.Equal((_start, 5), (latest!.StartUtc, latest.Covered));
+        Assert.Equal([new ReceivedRow("A", false, 1, 0)], history.ReceivedRows);
+        Assert.Equal(2, Assert.Single(history.OutgoingRows).PerSecond["Succeeded"]);
     }
 
     [Fact]
-    public void Bars_NoTraffic_KeepsTheScaleOfOneTryPerSecond()
+    public void OutgoingRows_SwitchOff_HidesTheTestRows()
     {
         // Arrange
-        var history = new TrafficHistory();
-        history.Add(AWindow(0));
+        var history = TenSeconds(normal: 1, test: 2);
 
         // Act
-        var bars = history.Bars(width: 600, height: 60);
+        var rows = history.OutgoingRows;
 
         // Assert
-        Assert.Equal([(590.0, 10.0, 60.0, 0.0, 60.0, 0.0)], Geometry(bars));
+        Assert.Equal((false, "Succeeded"), (Assert.Single(rows).Test, Assert.Single(history.Outcomes)));
+    }
+
+    [Theory]
+    [InlineData(0, "0,0.5,1")]
+    [InlineData(2, "0,1,2")]
+    [InlineData(6, "0,2,4,6")]
+    [InlineData(7, "0,5,10")]
+    [InlineData(12, "0,5,10,15")]
+    [InlineData(40, "0,20,40")]
+    public void AxisTicks_HighestRate_GivesARoundScaleFromZero(int perSecond, string labels)
+    {
+        // Arrange
+        var history = TenSeconds(normal: perSecond);
+
+        // Act
+        var ticks = history.AxisTicks(height: 60);
+
+        // Assert
+        Assert.Equal((labels, 60.0, 0.0), (string.Join(',', ticks.Select(static tick => tick.Label)), ticks[0].Position, ticks[^1].Position));
     }
 
     [Fact]
-    public void Clear_AfterWindows_RemovesEachWindow()
+    public void TimeTicks_IntervalFive_GivesATickEachThirtySecondsWithTheWholeMinutesInShortForm()
+    {
+        // Arrange
+        var history = TenSeconds(normal: 1);
+
+        // Act
+        var ticks = history.TimeTicks(width: 600);
+
+        // Assert
+        Assert.Equal(
+            "23:55:30,23:56,23:56:30,23:57,23:57:30,23:58,23:58:30,23:59,23:59:30,00:00",
+            string.Join(',', ticks.Select(static tick => tick.Label)));
+        Assert.Equal((40.0, 580.0), (ticks[0].Position, ticks[^1].Position));
+    }
+
+    [Fact]
+    public void TimeTicks_IntervalTen_GivesATickOnEachWholeMinute()
+    {
+        // Arrange
+        var history = TenSeconds(normal: 1);
+        history.Interval = 10;
+
+        // Act
+        var ticks = history.TimeTicks(width: 600);
+
+        // Assert
+        Assert.Equal("23:51,23:52,23:53,23:54,23:55,23:56,23:57,23:58,23:59,00:00", string.Join(',', ticks.Select(static tick => tick.Label)));
+    }
+
+    [Fact]
+    public void Bars_NoSecond_GivesNoBarAndNoTimeTick()
     {
         // Arrange
         var history = new TrafficHistory();
-        history.Add(AWindow(0));
 
         // Act
-        history.Clear();
+        var parts = (history.Bars(600, 60).Count, history.TimeTicks(600).Count, history.Latest);
 
         // Assert
-        Assert.Equal((0, (TrafficStats?)null, 0), (history.Windows.Count, history.Latest, history.Bars(600, 60).Count));
+        Assert.Equal((0, 0, (TrafficBarData?)null), parts);
     }
 
-    /// <summary>Two windows: 2 tries and 4 test tries per second in 2 seconds, then 1 try per second in 1 second.</summary>
-    private static TrafficHistory TwoWindows(bool showTest)
+    /// <summary>The seconds 0 to 9, each with the given tries of messages that are not test and of test messages.</summary>
+    private static TrafficHistory TenSeconds(int normal, int test = 0)
     {
-        var history = new TrafficHistory { ShowTest = showTest };
-        history.Add(AWindow(0, interval: 2, outgoing: [new OutgoingTraffic("A", "Email", "Succeeded", false, 4), new OutgoingTraffic("A", "Email", "Suppressed", true, 8)]));
-        history.Add(AWindow(2, interval: 1, outgoing: [new OutgoingTraffic("B", "SignalR", "Succeeded", false, 1)]));
+        var history = new TrafficHistory();
+        Array.ForEach([.. Enumerable.Range(0, 10).Select(second => ASecond(second, Tries(normal, test)))], history.Add);
         return history;
     }
 
+    private static IReadOnlyList<OutgoingTraffic> Tries(int normal, int test = 0) =>
+    [
+        new OutgoingTraffic("A", "Email", "Succeeded", false, normal),
+        .. test > 0 ? [new OutgoingTraffic("A", "Email", "Suppressed", true, test)] : Array.Empty<OutgoingTraffic>(),
+    ];
+
+    private static TrafficSecond ASecond(int second, IReadOnlyList<OutgoingTraffic>? outgoing = null, IReadOnlyList<ReceivedTraffic>? received = null) =>
+        new("north", Company: null, _start.AddSeconds(second), received ?? [], outgoing ?? []);
+
     private static List<(double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight)> Geometry(IReadOnlyList<TrafficBar> bars) =>
         [.. bars.Select(static bar => (bar.X, bar.Width, bar.NormalY, bar.NormalHeight, bar.TestY, bar.TestHeight))];
-
-    private static TrafficStats AWindow(
-        int second, int interval = 1, IReadOnlyList<ReceivedTraffic>? received = null, IReadOnlyList<OutgoingTraffic>? outgoing = null) =>
-        new("north", Company: null, _start.AddSeconds(second), _start.AddSeconds(second + interval), interval, received ?? [], outgoing ?? []);
 }

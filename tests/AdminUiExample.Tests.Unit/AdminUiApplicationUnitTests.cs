@@ -216,31 +216,6 @@ public sealed class AdminUiApplicationUnitTests
         Assert.Equal([link], active.Select(static match => match.Groups["text"].Value));
     }
 
-    [Theory]
-    [InlineData(null, _testToken)]
-    [InlineData("traffic-token-of-a-company-admin", "traffic-token-of-a-company-admin")]
-    public async Task TrafficApi_GetAndPut_SendTheIntervalCallsWithTheTrafficTokenOrElseTheApiToken(string? trafficToken, string expectedToken)
-    {
-        // Arrange
-        var handler = new RecordingHandler(content: "{\"seconds\":3}");
-        await using var app = Build(handler, trafficToken: trafficToken);
-        var api = app.Services.GetRequiredService<global::AdminUiExample.LiveTraffic.TrafficApi>();
-        var ct = TestContext.Current.CancellationToken;
-
-        // Act
-        var interval = await api.GetIntervalAsync("north", ct);
-        var accepted = await api.SetIntervalAsync("north", 3, ct);
-
-        // Assert
-        Assert.Equal((3, true), (interval, accepted));
-        Assert.Equal(
-            [
-                ("GET http://127.0.0.1:5080/api/traffic/interval?tenant=north", "Bearer " + expectedToken),
-                ("PUT http://127.0.0.1:5080/api/traffic/interval?tenant=north", "Bearer " + expectedToken),
-            ],
-            handler.Requests);
-    }
-
     [Fact]
     public async Task Start_NoApiToken_StopsTheStartWithAnOptionsError()
     {
@@ -251,16 +226,12 @@ public sealed class AdminUiApplicationUnitTests
         await Assert.ThrowsAsync<OptionsValidationException>(() => app.StartAsync(TestContext.Current.CancellationToken));
     }
 
-    private static WebApplication Build(RecordingHandler handler, string? token = _testToken, string? trafficToken = null)
+    private static WebApplication Build(RecordingHandler handler, string? token = _testToken)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing", ApplicationName = typeof(AdminUiApplication).Assembly.GetName().Name });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders().AddFakeLogging();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            [$"{AdminUiExampleOptions.SectionName}:ApiToken"] = token,
-            [$"{AdminUiExampleOptions.SectionName}:TrafficToken"] = trafficToken,
-        });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [$"{AdminUiExampleOptions.SectionName}:ApiToken"] = token });
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(http => http.PrimaryHandler = handler));
         return AdminUiApplication.Build(builder);
     }
@@ -279,7 +250,7 @@ public sealed class AdminUiApplicationUnitTests
         where TService : notnull =>
         scope.ServiceProvider.GetRequiredKeyedService<TService>(TenantKey.None);
 
-    private sealed class RecordingHandler(bool available = true, string content = "[]") : HttpMessageHandler
+    private sealed class RecordingHandler(bool available = true) : HttpMessageHandler
     {
         public List<(string Call, string? Authorization)> Requests { get; } = [];
 
@@ -287,7 +258,7 @@ public sealed class AdminUiApplicationUnitTests
         {
             Requests.Add(($"{request.Method} {request.RequestUri}", request.Headers.Authorization?.ToString()));
             return available
-                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(content, Encoding.UTF8, "application/json") })
+                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]", Encoding.UTF8, "application/json") })
                 : throw new HttpRequestException("No server listens on the port.");
         }
     }

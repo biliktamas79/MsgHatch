@@ -26,7 +26,7 @@ public static class TrafficSetup
 
     /// <summary>
     /// Registers the validated options of the section <c>TrafficStats</c> and the stats publisher, which sends the live
-    /// traffic to <see cref="TrafficHub"/> (D338). The host maps the hub and the interval API.
+    /// traffic to <see cref="TrafficHub"/> (D338). The host maps the hub.
     /// </summary>
     /// <param name="services">The services of the host.</param>
     /// <returns>The services.</returns>

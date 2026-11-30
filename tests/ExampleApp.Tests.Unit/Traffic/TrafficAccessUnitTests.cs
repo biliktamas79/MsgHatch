@@ -24,16 +24,6 @@ public sealed class TrafficAccessUnitTests
         { "no role, with claims", Caller(role: null, "north", "100"), "north", "100", false },
     };
 
-    public static TheoryData<string, ClaimsPrincipal, string?, bool, bool> IntervalRows => new()
-    {
-        { "operator", Caller(ExampleApplication.DeliveryAdmin), "south", true, true },
-        { "tenant admin, its tenant", Caller(TrafficAccess.TenantAdmin, "north"), "north", true, true },
-        { "tenant admin, another tenant", Caller(TrafficAccess.TenantAdmin, "north"), "south", false, false },
-        { "company admin, its tenant", Caller(TrafficAccess.CompanyAdmin, "north", "100"), "north", false, true },
-        { "company admin, another tenant", Caller(TrafficAccess.CompanyAdmin, "north", "100"), "south", false, false },
-        { "no role", Caller(role: null, "north"), "north", false, false },
-    };
-
     [Theory]
     [MemberData(nameof(WatchRows))]
     public void CanWatch_RoleAndClaimsOfTheCaller_GiveTheRight(string row, ClaimsPrincipal caller, string? tenant, string? company, bool expected)
@@ -43,17 +33,6 @@ public sealed class TrafficAccessUnitTests
 
         // Assert
         Assert.Equal((row, expected), (row, allowed));
-    }
-
-    [Theory]
-    [MemberData(nameof(IntervalRows))]
-    public void CanSetIntervalAndCanReadInterval_RoleAndClaimsOfTheCaller_GiveTheRights(string row, ClaimsPrincipal caller, string? tenant, bool set, bool read)
-    {
-        // Act
-        var rights = (TrafficAccess.CanSetInterval(caller, tenant), TrafficAccess.CanReadInterval(caller, tenant));
-
-        // Assert
-        Assert.Equal((row, set, read), (row, rights.Item1, rights.Item2));
     }
 
     private static ClaimsPrincipal Caller(string? role, string? tenant = null, string? company = null)

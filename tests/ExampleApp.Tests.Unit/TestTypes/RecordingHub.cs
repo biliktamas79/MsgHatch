@@ -5,10 +5,10 @@ using NSubstitute;
 
 namespace ExampleApp.Tests.Unit.TestTypes;
 
-/// <summary>A hub context of <see cref="TrafficHub"/> that records each window that the publisher sends to a group.</summary>
+/// <summary>A hub context of <see cref="TrafficHub"/> that records each closed second that the publisher sends to a group.</summary>
 public sealed class RecordingHub
 {
-    private readonly ConcurrentQueue<(string Group, TrafficStats Stats)> _sent = new();
+    private readonly ConcurrentQueue<(string Group, TrafficSecond Second)> _sent = new();
     private readonly HashSet<string> _failingGroups = [];
 
     public RecordingHub()
@@ -21,8 +21,8 @@ public sealed class RecordingHub
 
     public IHubContext<TrafficHub> Context { get; }
 
-    /// <summary>The windows of one group, in the order of the sends.</summary>
-    public IReadOnlyList<TrafficStats> SentTo(string group) => [.. _sent.Where(sent => sent.Group == group).Select(static sent => sent.Stats)];
+    /// <summary>The seconds of one group, in the order of the sends.</summary>
+    public IReadOnlyList<TrafficSecond> SentTo(string group) => [.. _sent.Where(sent => sent.Group == group).Select(static sent => sent.Second)];
 
     /// <summary>The groups of the sends, in their order.</summary>
     public IReadOnlyList<string> Groups => [.. _sent.Select(static sent => sent.Group)];
@@ -39,7 +39,7 @@ public sealed class RecordingHub
                 throw new HubException("send");
             }
 
-            hub._sent.Enqueue((group, (TrafficStats)args[0]!));
+            hub._sent.Enqueue((group, (TrafficSecond)args[0]!));
             return Task.CompletedTask;
         }
     }
