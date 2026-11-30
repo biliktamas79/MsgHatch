@@ -102,7 +102,7 @@ dotnet test tests/ExampleApp.Tests.Unit
 dotnet test tests/AdminUiExample.Tests.Unit
 ```
 
-From phase 58 on, the launch profile `Traffic` starts `ExampleApp` with the traffic simulator, which sends a continuous mix of events to the tenants `north` and `south` (D340). The page Live traffic of `AdminUiExample` shows their traffic (D341). It reads the option `AdminUiExample:TrafficToken`, or else `ApiToken`, from the user secrets. The roles `DeliveryAdmin`, `TenantAdmin` with the claim `tenant`, and `CompanyAdmin` with the claims `tenant` and `company` decide what a token may watch (D339). The stats go only through the SignalR hub `TrafficHub`, never through the inbox, the outbox, or a channel, and a window writes no log record (D338):
+From phase 58 on, the launch profile `Traffic` starts `ExampleApp` with the traffic simulator, which sends a continuous mix of events to the tenants `north` and `south` (D340). The page Live traffic of `AdminUiExample` shows their traffic (D341). It reads the option `AdminUiExample:TrafficToken`, or else `ApiToken`, from the user secrets. The roles `DeliveryAdmin`, `TenantAdmin` with the claim `tenant`, and `CompanyAdmin` with the claims `tenant` and `company` decide what a token may watch (D339). The server keeps the closed seconds of each tenant for `TrafficStats:HistorySeconds`, and the page groups them into bars of its own interval. The stats go only through the SignalR hub `TrafficHub`, never through the inbox, the outbox, or a channel, and a closed second writes no log record (D338):
 
 ```bash
 dotnet run --project examples/ExampleApp --launch-profile Traffic
