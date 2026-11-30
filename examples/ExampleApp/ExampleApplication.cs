@@ -1,4 +1,5 @@
 using ExampleApp.Channels;
+using ExampleApp.Traffic;
 using System.Security.Claims;
 using JasperFx.CodeGeneration;
 using MsgHatch.AspNetCore;
@@ -59,6 +60,7 @@ public static class ExampleApplication
             .UseWolverineBroker()
             .ConfigureInboxDispatch(static o => o.EnablePolling = false)
             .ConfigureOutboxDispatch(static o => o.EnablePolling = false);
+        builder.Services.AddTrafficStores();
         builder.Services.AddWolverine(ConfigureWolverine);
         builder.Services.AddHostedService<MsgHatchWorker>();
         builder.Services.AddExampleTelemetry().UseOtlpExporter();
