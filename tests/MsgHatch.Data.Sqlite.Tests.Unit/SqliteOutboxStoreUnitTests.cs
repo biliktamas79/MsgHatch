@@ -195,6 +195,26 @@ public sealed class SqliteOutboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_AnotherConnectionHoldsTheWriteLockFor30Ms_CompletesWithin140Ms()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        var message = AMessage(T1);
+        using var firstWriter = TestDatabases.HoldWrite(Store.ConnectionString, _firstWriterChange);
+        var started = TimeProvider.System.GetTimestamp();
+        var add = Task.Run(() => TenantStore(T1).AddAsync([message], Ct).AsTask(), Ct);
+        await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, Ct);
+
+        // Act
+        firstWriter.Commit();
+        var error = await add;
+
+        // Assert
+        Assert.Null(error);
+        Assert.InRange(TimeProvider.System.GetElapsedTime(started), TimeSpan.Zero, TimeSpan.FromMilliseconds(140));
+    }
+
+    [Fact]
     public async Task RecordTryAsync_TryNumberThatIsAlreadyRecorded_ChangesNoRowAndKeepsOneJsonArray()
     {
         // Arrange

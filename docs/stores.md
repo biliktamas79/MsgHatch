@@ -325,7 +325,7 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 
 - Each operation opens its own connection. `Microsoft.Data.Sqlite` pools the connections.
 - The first operation in the process sets `PRAGMA journal_mode = WAL`, and creates the tables with `CREATE TABLE IF NOT EXISTS`, one time for each connection string.
-- A busy database waits through the command timeout, the `Default Timeout` of the connection string, 30 seconds by default (checked fact of phase 8). After it, the store gives `Errors.Unavailable`.
+- A busy database waits through the command timeout, the `Default Timeout` of the connection string, 30 seconds by default (checked fact of phase 8). Each open of a connection sets `PRAGMA busy_timeout` to the command timeout, so SQLite waits for the lock with sleeps of 1 to 100 ms, and a writer gets the lock soon after it is free (D342). Without the pragma, `Microsoft.Data.Sqlite` sleeps 150 ms before each new try, and a writer can lose the lock many times in a row. After the command timeout, the store gives `Errors.Unavailable`.
 - The version of the store schema is in `MsgHatchSchema`. The version of each message is in the columns `SchemaVersion` and `ContentVersion`, and the version of a route trace is in `TraceType`.
 - The database file must be on a local disk. The stores do not create the folder of the file. SQLite works only for processes on one machine.
 

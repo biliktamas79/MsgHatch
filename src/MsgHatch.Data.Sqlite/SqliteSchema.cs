@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace MsgHatch.Data.Sqlite;
@@ -56,6 +57,7 @@ internal sealed class SqliteSchema(string create)
         try
         {
             connection.Open();
+            WaitInSqliteWhileBusy(connection);
             CreateOnce(connection, connectionString);
             return connection;
         }
@@ -64,6 +66,18 @@ internal sealed class SqliteSchema(string create)
             connection.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Lets SQLite wait for a busy write lock for the command timeout of the connection string, with sleeps of 1 to 100 ms.
+    /// <c>Microsoft.Data.Sqlite</c> sets no busy timeout, and tries a busy statement again only after a sleep of 150 ms,
+    /// so a writer can lose the lock to the other writers many times in a row.
+    /// </summary>
+    private static void WaitInSqliteWhileBusy(SqliteConnection connection)
+    {
+        var milliseconds = (int)Math.Min(connection.DefaultTimeout * 1000L, int.MaxValue);
+        using var command = connection.Command(string.Create(CultureInfo.InvariantCulture, $"PRAGMA busy_timeout = {milliseconds};"));
+        command.ExecuteNonQuery();
     }
 
     private void CreateOnce(SqliteConnection connection, string connectionString)
