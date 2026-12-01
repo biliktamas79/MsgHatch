@@ -4950,6 +4950,10 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
 - Batched try records: one store call records the tries of several sent messages, for more throughput on one channel.
 - More direct broker clients, one for each SDK, with the same pattern as SNS: `Azure.Messaging.ServiceBus`, `Confluent.Kafka`, and `RabbitMQ.Client`.
 - More framework clients: Rebus, SlimMessageBus, and `MsgHatch.Channels.Broker.MassTransit` on MassTransit 8 (section 6). SlimMessageBus is a light publish abstraction with transport plugins. Its phase first checks that the client uses no outbox of SlimMessageBus.
+- A Redis dispatch signal, for example `MsgHatch.Dispatch.Redis`, with the pattern of the MongoDB, RabbitMQ, and PostgreSQL signals (D190, D303, D305, D334):
+  - The signal sends its wakes through Redis pub/sub. Pub/sub keeps no message, so a process that is not connected loses the wake. The poll stays required (D190), so a lost wake only delays a dispatch until the next poll.
+  - The item adds no Redis store. A store in Redis cannot share the transaction of the host (D331), and by default Redis writes its data to disk only in periodic snapshots.
+  - The client is `StackExchange.Redis`. The phase checks the license of each server that it supports: Redis 7.4 and later is RSALv2 or SSPLv1, Redis 8 also offers AGPLv3, and the fork Valkey is BSD.
 - AOT for the other packages (D237): each package outside the API boundary sets `IsAotCompatible` when its dependencies allow it, or the design records why not.
 - An opt-in tenant tag on the metrics, as D133 allows, for the dashboards of a host with few tenants:
   - An option of the telemetry, off by default, adds the tag `msghatch.tenant` to each instrument that has a message. A message with no tenant gets no tag. The default stays as D133 says, so the option is no breaking change, and the version raises the minor.
