@@ -4,9 +4,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Traffic;
 using MsgHatch.Subscriptions.Caching;
 using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Resolution;
+using MsgHatch.Subscriptions.Traffic;
 using MsgHatch.Subscriptions.Verification;
 
 namespace MsgHatch.Subscriptions.DependencyInjection;
@@ -21,7 +23,9 @@ public static class SubscriptionExtensions
     /// wrapper (D53, D85, D231). A message type with the subscription router needs a scope function from
     /// <see cref="WithScope"/>. With the role <see cref="MsgHatchRoles.Consumer"/>, the host needs a subscription store and a
     /// recipient directory. These three services are the defaults, which <see cref="UseSubscriptionQueries"/>,
-    /// <see cref="UseSubscriptionCommands"/>, and <see cref="UseRoutingVerifier"/> replace, in each order of the calls.
+    /// <see cref="UseSubscriptionCommands"/>, and <see cref="UseRoutingVerifier"/> replace, in each order of the calls. It
+    /// also selects the <see cref="ITrafficScopeResolver"/> that reads the company of a user from the recipient directory,
+    /// for the traffic monitoring of <c>UseTrafficMonitoring</c> (D345).
     /// </summary>
     /// <param name="builder">The builder.</param>
     /// <returns>The builder.</returns>
@@ -29,6 +33,8 @@ public static class SubscriptionExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         SubscriptionSetup.Of(builder.Services).UsesSubscriptions = true;
+        builder.Services.Replace(ServiceDescriptor.Singleton<ITrafficScopeResolver>(static services => new DirectoryTrafficScopeResolver(
+            services.GetRequiredService<IServiceScopeFactory>(), SubscriptionLoggers.For<DirectoryTrafficScopeResolver>(services))));
         return builder
             .UseRouter(SubscriptionRouterFactory.Instance)
             .AddTraceType("Subscription", 1, SubscriptionJson.Default.ResolutionTrace)
