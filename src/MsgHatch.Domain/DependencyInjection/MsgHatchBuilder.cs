@@ -13,6 +13,7 @@ using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Traffic;
 
 namespace MsgHatch.Domain.DependencyInjection;
 
@@ -316,6 +317,26 @@ public sealed class MsgHatchBuilder
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseDeliveryCommands(Func<IServiceProvider, TenantKey, IDeliveryCommands> factory, string? setupMethod = null) =>
         UseTenantService(ServiceLifetime.Scoped, factory, DeliveryCommandsLoggingWrapper.Wrap, setupMethod ?? nameof(UseDeliveryCommands));
+
+    /// <summary>
+    /// Turns on the traffic monitoring (D343): the traffic wrappers of the inbox and the outbox dispatch stores count each
+    /// processed event, each failed try of an event, and each recorded try of an outgoing message, outside the logging
+    /// wrappers, in each order of the setup calls. The options bind from the section <c>Traffic</c> under the root of
+    /// <c>AddMsgHatch</c>, by default <c>MsgHatch:Traffic</c>. A second call adds nothing.
+    /// </summary>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTrafficMonitoring()
+    {
+        if (HasRegistrationOf(typeof(TrafficCounter)))
+        {
+            return this;
+        }
+
+        Services.AddOptions<TrafficOptions>().BindConfiguration(SectionPathOf(TrafficOptions.SectionKey)).ValidateOnStart();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TrafficOptions>, TrafficOptionsValidator>());
+        Services.AddSingleton(static services => new TrafficCounter(services.GetRequiredService<TimeProvider>()));
+        return this;
+    }
 
     /// <summary>
     /// Registers the registry settings store as a singleton, with its logging wrapper (section 4.20). The storage
@@ -641,10 +662,10 @@ public sealed class MsgHatchBuilder
     {
         ArgumentNullException.ThrowIfNull(factory);
         Setup.Select(typeof(IInboxDispatchStore), setupMethod);
-        Services.AddSingleton(services => Loggers.Wrap(
+        Services.AddSingleton(services => TrafficStores.Wrap(services, Loggers.Wrap(
             services, factory(services),
             static (services, inner) => new InboxDispatchStoreLoggingWrapper(
-                inner, Loggers.For<InboxDispatchStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>())));
+                inner, Loggers.For<InboxDispatchStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>()))));
         return this;
     }
 
@@ -664,10 +685,10 @@ public sealed class MsgHatchBuilder
     {
         ArgumentNullException.ThrowIfNull(factory);
         Setup.Select(typeof(IOutboxDispatchStore), setupMethod);
-        Services.AddSingleton(services => Loggers.Wrap(
+        Services.AddSingleton(services => TrafficStores.Wrap(services, Loggers.Wrap(
             services, factory(services),
             static (services, inner) => new OutboxDispatchStoreLoggingWrapper(
-                inner, Loggers.For<OutboxDispatchStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>())));
+                inner, Loggers.For<OutboxDispatchStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>()))));
         return this;
     }
 

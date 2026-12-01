@@ -1,0 +1,124 @@
+using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Management;
+using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+
+namespace MsgHatch.Domain.Tests.Unit.Traffic;
+
+/// <summary>
+/// The traffic wrapper of the outbox dispatch store (D343), which <c>UseTrafficMonitoring</c> adds: each member gives the
+/// result of the inner store with no change, and an exception of the inner store passes through. The counts are in the
+/// tests of the monitor.
+/// </summary>
+public sealed class TrafficOutboxDispatchStoreUnitTests
+{
+    private static readonly ChannelId _channel = new("Test");
+    private static readonly DateTime _now = TestHost.Start.UtcDateTime;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RecordTryAsync_InnerError_ReturnsTheSameError(bool enableLogging)
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable);
+        var inner = Substitute.For<IOutboxDispatchStore>();
+        var message = TestMessages.AnOutgoingMessage();
+        var publishTry = TrafficMessages.ATry(message);
+        inner.RecordTryAsync(message, publishTry, null, Ct).Returns(expected);
+        await using var provider = BuildWith(inner, enableLogging);
+
+        // Act
+        var error = await provider.GetRequiredService<IOutboxDispatchStore>().RecordTryAsync(message, publishTry, null, Ct);
+
+        // Assert
+        Assert.Same(expected, error);
+        _ = inner.Received(1).RecordTryAsync(message, publishTry, null, Ct);
+    }
+
+    [Fact]
+    public async Task RecordTryAsync_InnerThrows_PassesTheExceptionThrough()
+    {
+        // Arrange
+        var inner = Substitute.For<IOutboxDispatchStore>();
+        var expected = new InvalidOperationException("store");
+        var message = TestMessages.AnOutgoingMessage();
+        inner.RecordTryAsync(default!, default!, default, Ct).ThrowsAsyncForAnyArgs(expected);
+        await using var provider = BuildWith(inner, enableLogging: false);
+
+        // Act
+        var error = await Record.ExceptionAsync(async () =>
+            await provider.GetRequiredService<IOutboxDispatchStore>().RecordTryAsync(message, TrafficMessages.ATry(message), null, Ct));
+
+        // Assert
+        Assert.Same(expected, error);
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_InnerResult_ReturnsTheSameResult()
+    {
+        // Arrange
+        var inner = Substitute.For<IOutboxDispatchStore>();
+        var expected = new ClaimResult<OutgoingMessage>([TestMessages.AnOutgoingMessage()], NextDueAtUtc: null);
+        inner.ClaimDueAsync(_channel, 5, _now, TimeSpan.FromSeconds(30), Ct).Returns(expected);
+        await using var provider = BuildWith(inner, enableLogging: false);
+
+        // Act
+        var result = await provider.GetRequiredService<IOutboxDispatchStore>().ClaimDueAsync(_channel, 5, _now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Same(expected, result.Value);
+    }
+
+    [Fact]
+    public async Task ManagementMembers_InnerResults_ReturnTheSameResults()
+    {
+        // Arrange
+        var inner = Substitute.For<IOutboxDispatchStore>();
+        var query = new TrafficQuery();
+        IReadOnlyList<MessageCount> counts = [];
+        IReadOnlyList<ChannelDown> downs = [];
+        IReadOnlyList<ChannelState> states = [];
+        var down = new ChannelDown(_channel, ChannelDownReason.Errors, _now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, Note: null);
+        inner.DeleteTestDataAsync(Ct).Returns(2);
+        inner.CountAsync(query, Ct).Returns(ErrorOr<IReadOnlyList<MessageCount>>.ForValue(counts));
+        inner.PurgeAsync(_now, 10, Ct).Returns(3);
+        inner.GetDownChannelsAsync(Ct).Returns(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue(downs));
+        inner.SetChannelDownAsync(down, Ct).Returns(true);
+        inner.SetChannelUpAsync(_channel, ChannelDownReason.Errors, _now, Ct).Returns(false);
+        inner.GetChannelStatesAsync(_now, Ct).Returns(ErrorOr<IReadOnlyList<ChannelState>>.ForValue(states));
+        inner.TryStartChannelCheckAsync(_channel, _now, _now, Ct).Returns(true);
+        await using var provider = BuildWith(inner, enableLogging: false);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+
+        // Act
+        var results = (
+            (await store.DeleteTestDataAsync(Ct)).Value,
+            (await store.CountAsync(query, Ct)).Value,
+            (await store.PurgeAsync(_now, 10, Ct)).Value,
+            (await store.GetDownChannelsAsync(Ct)).Value,
+            (await store.SetChannelDownAsync(down, Ct)).Value,
+            (await store.SetChannelUpAsync(_channel, ChannelDownReason.Errors, _now, Ct)).Value,
+            (await store.GetChannelStatesAsync(_now, Ct)).Value,
+            (await store.TryStartChannelCheckAsync(_channel, _now, _now, Ct)).Value);
+
+        // Assert
+        Assert.Equal((2, counts, 3, downs, true, false, states, true), results);
+    }
+
+    private static ServiceProvider BuildWith(IOutboxDispatchStore inner, bool enableLogging)
+    {
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseTrafficMonitoring().UseOutboxDispatchStore(_ => inner);
+        return services.Build();
+    }
+}
