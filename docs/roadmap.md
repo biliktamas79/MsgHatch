@@ -4890,6 +4890,63 @@ Checks that the phase did not do:
 - `pwsh ./coverage.ps1 -IncludeIntegration`, because it sends real emails.
 - A test of the removal of an idle key from a reused bucket of the counter. It changes only the memory, and a closed second shows no difference, so the lines stay with no test.
 
+### Phase 60: Fixes of the pre-publish review
+
+Goal: the defects that the pre-publish review of 2026-12-01 found as blockers are fixed before the first publish to nuget.org. A host can no longer read the subscriptions of another tenant through a tenant id of dots, lose a message through a failed rename, stop the outbox of a channel through one exception, route with a changed subscription from a distributed cache, open the routes of the administrators to the end users, or reach an admin page through a navigation in the circuit. A Liquid render has a limit of its output, and the trust in template authors is a documented decision (D357 to D361).
+
+Starting point: the commits of phase 59 at the version 0.11.0, the plan of phases 61 and 62 with the decisions D351 to D356, and the review report `artifacts/review/pre-publish-review.md`, which git ignores. So the decisions of this phase start at D357.
+
+1. Dots in file names (D359): `FileNames.Escape` of `src/Shared` escapes each `.` as `%2E`. `ScopeFolders.FolderOf` takes the rule from it. The READMEs of `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Subscriptions.Data.FileSystem`, `MsgHatch.Subscriptions.Data.Sqlite`, and `MsgHatch.Templates`, and `docs/stores.md`, get the rule.
+2. A failed add of a file store: `MessageFiles.Add` deletes the marker and the temporary file when the rename fails, so the next add stores the message.
+3. The claim loop (section 4.12): `DispatchLoop` catches an exception of a claim round, logs the event 1404 `ClaimRoundFailed`, waits the poll delay, and claims again. Its work queue completes in a `finally` block.
+4. The default JSON of the cached subscriptions (D360): `HybridCacheSubscriptionEntry` gets the converter `NoDefaultJsonOfTheEntry`. The FusionCache backend skips the distributed level. `tests/Shared/SharedDistributedCache.cs` is a distributed cache in memory for both cache test projects.
+5. The `/me` routes (D357): `MapMsgHatchSubscriptions(prefix)` and `MapMsgHatchMySubscriptions(configure, prefix)`, with `MySubscriptionEndpointOptions`. `ExampleApp` maps both groups with its policy of before.
+6. The admin pages (D358): `AdminUIPolicy.Name` in `MsgHatch.AdminUI`, and `[Authorize(Policy = AdminUIPolicy.Name)]` in the `_Imports.razor` of the three page packages. `AdminUiExample` registers the policy, which admits each caller, and routes with `AuthorizeRouteView`.
+7. The output of a Liquid render (D361): a render whose output is longer than 1,000,000 characters gives `Errors.TemplateInvalid`. The README of `MsgHatch.Templates.Liquid` says that a template author is trusted as an operator of the host, and section 7 of the design puts the other limits of memory out of scope.
+8. The version 0.12.0, because items 1, 5, and 6 are breaking changes before 1.0, with an entry in the version history of each of the 13 changed packages.
+
+Tests, each one failed first:
+- `FileSystemSubscriptionStoreUnitTests`: the tenants `..` and `.` find no subscription of another tenant, and the tenant `..` with the user `bob.` stores under `tenants/%2E%2E/B/user/bob%2E`.
+- `SqliteStoreExtensionsUnitTests.Tenants`: the tenants `..` and `acme.` give `msghatch-%2E%2E.db` and `msghatch-acme%2E.db`.
+- `FileSystemInboxStoreUnitTests`: the tenants `acme` and `acme.` with one message id store two messages (it fails before the fix only on Windows), and an add after a failed rename stores the message.
+- `OutboxDispatcherUnitTests.ChannelDown`: a health check that throws one time gives the log event 1404, and the loop claims again after the poll delay.
+- `HybridCacheSubscriptionBackendUnitTests` and `FusionCacheSubscriptionBackendUnitTests`: a second instance on a shared distributed cache reads a miss, not a user opt-out with the default level.
+- `ReadmeUnitTests` of `MsgHatch.Subscriptions.AspNetCore`: with the setup of the README, the `/me` routes have only the default policy, and the other routes have `SubscriptionAdmin`.
+- `AuthorizationUnitTests` of the three page packages: each routable page requires the policy `MsgHatchAdmin`.
+- `LiquidTemplateEngineUnitTests`: a render with an output of 1,000,001 characters gives `TemplateInvalid`, and an output of 1,000,000 characters renders.
+
+Commits, one for each concern, with its tests and its README entries:
+1. Add D357 to D361 of the pre-publish fixes to the design
+2. Escape dots in the file names of ids (D359)
+3. Delete the marker of a failed add of a message file
+4. Keep the claim loop alive after an exception of a claim round
+5. Keep the default JSON out of the subscription caches (D360)
+6. Map the /me routes of the subscriptions as their own group (D357)
+7. Require the admin policy on each admin page (D358)
+8. Limit the output of a Liquid render (D361)
+9. Raise the version to 0.12.0
+10. Record the commits and the checked facts of phase 60 in the plan
+11. Record phase 60 as done in README and AGENTS.md, with its lessons
+
+Checked facts of the phase:
+
+| Fact | Source |
+|---|---|
+| `[Uri]::EscapeDataString('..')` gives `..`, and `Path.GetFullPath` resolves `tenants\..\x.json` to the parent folder and `tenants\acme.\x.json` to `tenants\acme\x.json` on Windows. | PowerShell 7 |
+| The default JSON of HybridCache writes a user opt-out and reads it back with `Level = Default`, `User = null`, and a message type with no name. | A probe with two HybridCache instances on one distributed cache |
+| HybridCache uses no `MemoryDistributedCache` as its second level, so a test of a second level needs another distributed cache. | The same probe, first with `MemoryDistributedCache` |
+| `HybridCache.SetAsync` serializes each value, also with no distributed cache, and caches nothing when the serializer throws. A converter that throws therefore turned off the cache of a host with only memory. | The probe with no second level, and the first run of the cache tests |
+| A Fluid range such as `(1..10000000)` makes each number in memory: `{{ (1..10000000) \| size }}` allocates about 400 MB. | A probe on Fluid.Core 2.41.2 |
+| `WebApplication` adds the authorization middleware by itself when the authorization services exist, so a break run that removes `UseAuthorization` changes nothing. A policy that refuses each caller makes 8 page tests of `AdminUiExample` fail. | The break runs of item 6 |
+| Each new test failed before its fix for the reason of its defect: for example a tenant `..` that read the subscriptions of the tenant `t2`, an add after a failed rename that claimed no message, a claim loop that ended with the exception of the health check, and an output of 1,001,000 characters. | The runs before each fix |
+| The build of the solution has no errors and no warnings, also with `--no-incremental`. The 49 unit test projects pass 7,273 tests and skip 1, the path limit test of the named pipe signal. The line coverage is 95.8 %. `pwsh ./pack.ps1` passes with 42 packages of version 0.12.0. | `dotnet build MsgHatch.slnx --no-incremental`, `pwsh ./coverage.ps1`, and `pwsh ./pack.ps1` in the worktree of the phase |
+
+The implementation changed the plan in this point: the review item H-1 asked for a limit of the memory of a Liquid render. The probe above shows that a limit of the output alone is not enough, because a range, `capture` in a loop, `replace`, `join`, and the width of `format_string` also make large values in memory. The owner chose "Trust boundary only": an output limit, and a documented trust in template authors (D361).
+
+Checks that the phase did not do:
+- `pwsh ./coverage.ps1 -IncludeIntegration`, because it sends real emails.
+- A run of `AdminUiExample` in a browser with `AuthorizeRouteView`. Its page tests cover the first request of each page.
+
 ### Phase 61: Email address lists, display names, sender, and Reply-To
 
 Goal: an email can have several To addresses, Cc and Bcc addresses, and Reply-To addresses, and each address can have a display name. A host sets the sender and the Reply-To of each email registration. A subscription can send one email to a fixed list of addresses (D351 to D356).
@@ -4943,7 +5000,7 @@ Starting point: the commits of the fix phase 60, which another session does. The
    - `docs/subscription-domain.md` gets the recipient kind, the new rules, and the examples R20 to R22, M23 to M27, and T9. The examples add their subscriptions to the scenario, so the shared scenario does not change.
    - The design gets D351 to D356 in the sections 4.4, 4.8, 4.10, and 4.17, and in the table of `DeliveryTargetKind`. Section 4.13 gets the note of D353: before the first publish, a persisted type of the library changes with no new version.
    - `docs/architecture.md` does not change, because the flow does not change.
-7. `VersionPrefix` raises the minor of the version of phase 60, for example from 0.11.1 to 0.12.0, because a new feature and a breaking change before 1.0.0 raise the minor. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the change of `EmailMessage.To` and for the new member of each public enum. The README of `MsgHatch.Channels.Email` shows the sender options and the address lists of the settings, as snippets that a test runs.
+7. `VersionPrefix` raises the minor of the version of phase 60, from 0.12.0 to 0.13.0, because a new feature and a breaking change before 1.0.0 raise the minor. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the change of `EmailMessage.To` and for the new member of each public enum. The README of `MsgHatch.Channels.Email` shows the sender options and the address lists of the settings, as snippets that a test runs.
 8. Phase 62 starts from the commits of this phase (D356). Its texts of the version 0.11.0 become the version of this phase.
 
 Not in this phase:
