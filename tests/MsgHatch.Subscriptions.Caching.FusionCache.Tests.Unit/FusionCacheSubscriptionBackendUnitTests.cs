@@ -1,6 +1,11 @@
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
+using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using ZiggyCreatures.Caching.Fusion;
@@ -65,6 +70,34 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         await ReceivedOneCallAsync(cache, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
     }
 
+    [Fact]
+    public async Task TryGetAsync_EntryOfAnotherInstanceOnADistributedCacheWithAJsonSerializer_GivesAMissAndNotAChangedOwner_D152()
+    {
+        // Arrange
+        var distributed = new SharedDistributedCache();
+        await using var writerServices = FusionCacheServicesOn(distributed);
+        await using var readerServices = FusionCacheServicesOn(distributed);
+        var writer = new FusionCacheSubscriptionBackend(writerServices.GetRequiredService<IFusionCacheProvider>());
+        var reader = new FusionCacheSubscriptionBackend(readerServices.GetRequiredService<IFusionCacheProvider>());
+        var optOut = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut);
+        await writer.SetAsync(_key, [optOut], _tags, TimeSpan.FromMinutes(1), Ct);
+
+        // Act
+        var read = await reader.TryGetAsync(_key, Ct);
+
+        // Assert
+        Assert.Null(read.Value);
+    }
+
+    private static ServiceProvider FusionCacheServicesOn(IDistributedCache distributed)
+    {
+        var services = new ServiceCollection();
+        services.AddFusionCache(FusionCacheSubscriptionBackend.CacheName)
+            .WithSerializer(new ReflectionJsonSerializer())
+            .WithDistributedCache(distributed);
+        return services.BuildServiceProvider();
+    }
+
     private static IFusionCache ACacheThatThrows(Exception exception)
     {
         var cache = Substitute.For<IFusionCache>();
@@ -93,13 +126,15 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         switch (operation)
         {
             case nameof(ISubscriptionCacheBackend.TryGetAsync):
-                await cache.Received(1).TryGetAsync<IReadOnlyList<Subscription>>(_key, null, ct);
+                await cache.Received(1).TryGetAsync<IReadOnlyList<Subscription>>(
+                    _key, Arg.Is<FusionCacheEntryOptions>(options => options.SkipDistributedCacheRead), ct);
                 break;
             case nameof(ISubscriptionCacheBackend.SetAsync):
                 await cache.Received(1).SetAsync(
                     _key,
                     Arg.Is<IReadOnlyList<Subscription>>(subscriptions => subscriptions.Count == 0),
-                    Arg.Is<FusionCacheEntryOptions>(options => options.Duration == TimeSpan.FromMinutes(1)),
+                    Arg.Is<FusionCacheEntryOptions>(options =>
+                        options.Duration == TimeSpan.FromMinutes(1) && options.SkipDistributedCacheWrite && !options.SkipBackplaneNotifications),
                     _tags,
                     ct);
                 break;

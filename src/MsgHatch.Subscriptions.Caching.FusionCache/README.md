@@ -20,7 +20,7 @@ services.AddMsgHatch()
     .UseFusionSubscriptionCache();
 ```
 
-`UseFusionSubscriptionCache` registers a named FusionCache of its own, so the FusionCache instances of the host do not change. Its second argument configures that FusionCache, for example with a distributed cache and a backplane. It binds `SubscriptionCacheOptions` from the section `SubscriptionCache` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionCache`, and a value from code wins over the configuration:
+`UseFusionSubscriptionCache` registers a named FusionCache of its own, so the FusionCache instances of the host do not change. Its second argument configures that FusionCache, for example with a backplane, which sends each invalidation to the other instances. The lists of subscriptions stay in memory and never go to a distributed level of the cache, because a general serializer reads the owner of a subscription back as the default level (D360). It binds `SubscriptionCacheOptions` from the section `SubscriptionCache` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionCache`, and a value from code wins over the configuration:
 
 [//]: # (snippet: setup-code)
 ```csharp
@@ -66,6 +66,10 @@ FusionCache 2 writes two log records at the level `Information` for each call of
 ```
 
 ## Version history
+
+### 0.12.0 (2026-12-01)
+
+- The lists of subscriptions stay out of a distributed level of the named FusionCache (D360), because a general serializer reads the owner of a subscription back as the default level. A backplane still sends the invalidations to the other instances.
 
 ### 0.7.1 (2026-11-26)
 

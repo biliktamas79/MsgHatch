@@ -5,14 +5,18 @@ namespace MsgHatch.Subscriptions.Caching.FusionCache;
 
 /// <summary>
 /// The subscription cache backend on the named FusionCache <see cref="CacheName"/> (section 4.15, D39). FusionCache keeps
-/// each list in memory with no serializer. With a FusionCache backplane, an invalidation also reaches the other
-/// instances. Each exception of FusionCache becomes an <see cref="Error"/>. It is thread-safe.
+/// each list in memory with no serializer. The lists never go to a distributed level of the cache, because a general
+/// serializer reads the owner of a subscription back as the default level (D152). With a FusionCache backplane, an
+/// invalidation also reaches the other instances. Each exception of FusionCache becomes an <see cref="Error"/>. It is
+/// thread-safe.
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
 public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches) : ISubscriptionCacheBackend
 {
     /// <summary>The name of the FusionCache of the subscriptions. The default FusionCache of the host stays apart.</summary>
     public const string CacheName = "MsgHatch.Subscriptions";
+
+    private static readonly FusionCacheEntryOptions _memoryRead = new() { SkipDistributedCacheRead = true };
 
     private readonly IFusionCache _cache = caches.GetCache(CacheName);
 
@@ -21,7 +25,7 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches) 
     {
         try
         {
-            var cached = await _cache.TryGetAsync<IReadOnlyList<Subscription>>(key, null, ct);
+            var cached = await _cache.TryGetAsync<IReadOnlyList<Subscription>>(key, _memoryRead, ct);
             return ErrorOr<IReadOnlyList<Subscription>?>.ForValue(cached.HasValue ? cached.Value : null);
         }
         catch (Exception exception)
@@ -37,7 +41,7 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches) 
     {
         try
         {
-            await _cache.SetAsync(key, subscriptions, new FusionCacheEntryOptions(expiration), tags, ct);
+            await _cache.SetAsync(key, subscriptions, MemoryWrite(expiration), tags, ct);
             return null;
         }
         catch (Exception exception)
@@ -59,6 +63,9 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches) 
             return ErrorOf(exception, ct);
         }
     }
+
+    private static FusionCacheEntryOptions MemoryWrite(TimeSpan expiration) =>
+        new FusionCacheEntryOptions(expiration).SetSkipDistributedCache(true, skipBackplaneNotifications: false);
 
     private static Error ErrorOf(Exception exception, CancellationToken ct) =>
         exception is OperationCanceledException && ct.IsCancellationRequested

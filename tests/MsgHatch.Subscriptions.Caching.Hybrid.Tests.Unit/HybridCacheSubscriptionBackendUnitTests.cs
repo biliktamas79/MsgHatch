@@ -1,5 +1,10 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 using MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
 using NSubstitute;
@@ -63,6 +68,33 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         // Assert
         Assert.Equal(Errors.Unavailable, error?.Type);
         await ReceivedOneCallAsync(cache, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
+    }
+
+    [Fact]
+    public async Task TryGetAsync_EntryOfAnotherInstanceOnADistributedCacheWithNoSerializer_GivesAMissAndNotAChangedOwner_D152()
+    {
+        // Arrange
+        var distributed = new SharedDistributedCache();
+        await using var writerServices = HybridCacheServicesOn(distributed);
+        await using var readerServices = HybridCacheServicesOn(distributed);
+        var writer = new HybridCacheSubscriptionBackend(writerServices.GetRequiredService<HybridCache>());
+        var reader = new HybridCacheSubscriptionBackend(readerServices.GetRequiredService<HybridCache>());
+        var optOut = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut);
+        await writer.SetAsync(_key, [optOut], _tags, TimeSpan.FromMinutes(1), Ct);
+
+        // Act
+        var read = await reader.TryGetAsync(_key, Ct);
+
+        // Assert
+        Assert.Null(read.Value);
+    }
+
+    private static ServiceProvider HybridCacheServicesOn(IDistributedCache distributed)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(distributed);
+        services.AddHybridCache();
+        return services.BuildServiceProvider();
     }
 
     private static HybridCache AHybridCacheThatThrows(Exception exception)
