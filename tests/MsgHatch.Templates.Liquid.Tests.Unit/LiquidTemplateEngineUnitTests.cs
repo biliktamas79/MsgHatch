@@ -96,6 +96,23 @@ public sealed class LiquidTemplateEngineUnitTests(LiquidTemplateTestData testDat
     };
 
     [Theory]
+    [InlineData(999, "999000 characters")]
+    [InlineData(1000, "1000000 characters")]
+    [InlineData(1001, "render 422")]
+    public async Task RenderAsync_LoopOf1000CharactersEachTime_GivesTheRuleOfTheOutputLimit_D361(int times, string expectedOutcome)
+    {
+        // Arrange
+        var html = $"{{% for i in (1..{times}) %}}{new string('x', 1000)}{{% endfor %}}";
+        testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), html);
+
+        // Act
+        var outcome = await OutcomeOfAsync(testData.LineEngine, ARequest(kind: TemplatePartKind.Html), LineOrderEmail.AnOrder("Ann"));
+
+        // Assert
+        Assert.Equal(expectedOutcome, LengthOfALongOutcome(outcome));
+    }
+
+    [Theory]
     [MemberData(nameof(PrepareRows))]
     public async Task PrepareAsync_TextOfAPart_GivesTheRuleOfTheParse(string row, string text, string expectedOutcome)
     {
@@ -240,6 +257,9 @@ public sealed class LiquidTemplateEngineUnitTests(LiquidTemplateTestData testDat
             new TemplateSource(new TemplateKey(Guid.NewGuid().ToString(), 0), text))));
         return store;
     }
+
+    /// <summary>Gives the length of an outcome of more than 100 characters, so a failure does not print a million characters.</summary>
+    private static string LengthOfALongOutcome(string outcome) => outcome.Length > 100 ? $"{outcome.Length} characters" : outcome;
 
     private static async Task<string> OutcomeOfAsync<TPayload>(ITemplateEngine<TPayload> engine, TemplateRequest request, TPayload payload)
     {

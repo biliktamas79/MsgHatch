@@ -19,9 +19,15 @@ The package has no setup method. A registration selects the engine with `LiquidT
 
 The payload type of a Liquid template needs no attribute. A template reads its properties by name, for example `{{ OrderNumber }}`, `{% for line in Lines %}`, and `{% if Total > 100 %}`. An html part encodes each value. The engine has no partials: `render` and `include` are not available.
 
+A render stops after 100,000 steps, or when its output is longer than 1,000,000 characters, with `Errors.TemplateInvalid`. The engine limits no other memory of a render: a template can still make large values in memory, for example with a large range such as `(1..10000000)`, with `capture` or `append` in a loop, or with `replace`. So a template author is trusted as an operator of the host (D361). Give the role that edits templates through the endpoints of `MsgHatch.Templates.AspNetCore`, for example `TemplateAdmin` of the example app, only to such people.
+
 The package has no options.
 
 ## Version history
+
+### 0.12.0 (2026-12-01)
+
+- A render whose output is longer than 1,000,000 characters gives `Errors.TemplateInvalid` (D361). The engine limits no other memory of a render, so a template author is trusted as an operator of the host.
 
 ### 0.7.1 (2026-11-26)
 
