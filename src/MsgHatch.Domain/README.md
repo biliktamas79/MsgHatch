@@ -7,6 +7,7 @@ The core of [MsgHatch](https://github.com/biliktamas79/MsgHatch), a .NET library
 - The store contracts, the in-memory stores, the registries of the channels and the message types, and the dispatch signal in one process.
 - The delivery management API and the registry API (`IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands`).
 - The traces and the metrics of `MsgHatchTelemetry`.
+- The traffic monitoring: the counts of the dispatch stores, the closed seconds of each tenant, and `ITrafficQueries`.
 
 A host adds a channel package (for example `MsgHatch.Channels.Email`), a store package (for example `MsgHatch.Data.Sqlite`), and a router (for example `MsgHatch.Subscriptions`).
 
@@ -86,6 +87,24 @@ A tenant service, for example a store, a router, or a composer, is a keyed servi
 
 By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores<TTenantSource>` of `MsgHatch.Data.Sqlite`. The host then implements `ITenantSource`, which lists the tenants that have their own storage.
 
+## Traffic monitoring
+
+`UseTrafficMonitoring` counts the live traffic of the process with no load on the stores: each processed event, each failed try of an event, and each recorded try of an outgoing message, with the tenant, the message type, the channel, the outcome, and the test flag. A count allocates nothing in the steady state. The core registers no hosted service, so the host runs the monitor in its worker next to the dispatch loops:
+
+[//]: # (snippet: traffic)
+```csharp
+services.AddMsgHatch()
+    .UseInMemoryStores()
+    .UseTrafficMonitoring();
+```
+
+[//]: # (snippet: traffic-run)
+```csharp
+await monitor.RunAsync(stoppingToken);
+```
+
+The monitor closes each second two seconds after its start, and keeps the closed seconds of each tenant for `HistorySeconds`. `ITrafficQueries.GetScopesAsync` gives the tenants and the companies that the monitor saw. `WatchAsync(tenant, company, ct)` gives the kept seconds of a tenant or of one company first, and then each closed second, until a cancel. An error is an item of the stream. The second of a company has the tries of its company targets, and with `MsgHatch.Subscriptions` also the tries of its users. The monitor counts only the traffic of its own process. `MapMsgHatchTraffic` of `MsgHatch.AspNetCore` streams the seconds to a SignalR client, for example the live traffic page of `MsgHatch.AdminUI`.
+
 ## Extension points
 
 A host or a package replaces a part of MsgHatch through one interface and its setup method. The store, channel, and signal packages call these setup methods in their own `Use...` methods.
@@ -102,6 +121,8 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IDispatchSignal` | The wake-up of the dispatch loops in other processes. | `UseDispatchSignal` |
 | `ITenantSource` | The tenants that have their own storage. | `UseStorageForEachTenant`, which a storage package calls |
 | `IExceptionClassifier<TClient>` | The mapping of an exception of a library that the client package does not reference. | `AddExceptionClassifier` |
+| `ITrafficQueries` | The scopes and the closed seconds of the live traffic. | `UseTrafficQueries`, for example the client of a traffic hub |
+| `ITrafficScopeResolver` | The company of the target of a try, for the seconds of a company. | `UseSubscriptions`, or a `Replace` of the singleton after the setup calls |
 
 Each store and each transport returns an `Error` for a failure, and does not throw. A second selection of a store or of the dispatch signal gives a setup error at the start of the host.
 
@@ -160,6 +181,24 @@ The stored registry, of `UseStoredRegistry`, reads its settings again after an i
 |---|---|---|---|
 | `RefreshInterval` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. A write of another process is visible after it. |
 
+The traffic monitoring of `UseTrafficMonitoring` keeps its closed seconds for an interval. Its section is `Traffic` under the root, by default `MsgHatch:Traffic`:
+
+[//]: # (options: TrafficOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `HistorySeconds` | `int` | `600` | 60 to 3600. The closed seconds that the monitor keeps for each tenant. |
+
+[//]: # (snippet: traffic)
+```json
+{
+  "MsgHatch": {
+    "Traffic": {
+      "HistorySeconds": 900
+    }
+  }
+}
+```
+
 [//]: # (snippet: options)
 ```json
 {
@@ -187,6 +226,10 @@ The stored registry, of `UseStoredRegistry`, reads its settings again after an i
 The sections of a channel under the root, for example `Retry:Email`, `ChannelDown:Email`, and `TestDelivery:Email`, by default `MsgHatch:Retry:Email`, `MsgHatch:ChannelDown:Email`, and `MsgHatch:TestDelivery:Email`, bind for each message type that the host registers on that channel.
 
 ## Version history
+
+### 0.11.0 (2026-12-01)
+
+- The traffic monitoring (D343 to D345): `UseTrafficMonitoring` with `TrafficOptions.HistorySeconds`, the traffic wrappers of the dispatch stores, `ITrafficMonitor`, `ITrafficQueries` with `UseTrafficQueries`, `ITrafficScopeResolver`, and `TrafficRules`. `AddMsgHatch` registers the in-process `ITrafficQueries`, which gives `ValidationFailed` with no traffic monitoring.
 
 ### 0.9.0 (2026-11-26)
 

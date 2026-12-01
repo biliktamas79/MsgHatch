@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>The HTTP bodies and JSON contexts of the MsgHatch registry and delivery APIs, and the error metadata of all MsgHatch HTTP APIs.</Description>
+    <Description>The HTTP bodies and JSON contexts of the MsgHatch registry and delivery APIs, the JSON of the traffic hub, and the error metadata of all MsgHatch HTTP APIs.</Description>
     <PackageTags>messaging;api;contracts</PackageTags>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

@@ -91,6 +91,12 @@ dotnet run -c Release --project tests/MsgHatch.Channels.Email.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Subscriptions.Tests.Performance
 ```
 
+From phase 59 on, a probe measures the bytes that the history of the traffic monitor keeps for an idle and for a busy tenant-second. BenchmarkDotNet counts allocated bytes and not kept bytes, so the probe runs apart from it:
+
+```bash
+dotnet run -c Release --project tests/MsgHatch.Domain.Tests.Performance -- --traffic-history
+```
+
 The example app needs no server, no cloud account, and no network. Its SQLite file `msghatch-example.db` is in the working folder of the app, and git ignores it. Its email templates are in the folder `Templates` of its build output (D221), so a write of the template endpoints never changes the files of the repository. A token for the user `"1"` comes from `dotnet user-jwts` (D158). The delivery endpoints need the roles `DeliveryAdmin` and `DeliveryContent` (D165), the registry endpoints need the role `RegistryAdmin` (D170), and the template endpoints need the role `TemplateAdmin` (D225).
 
 The admin UI example `examples/AdminUiExample` calls the subscription, template, registry, and delivery APIs of `ExampleApp` through the HTTP clients, so `ExampleApp` runs first (section 4.24). It reads its token from the option `AdminUiExample:ApiToken` in its user secrets, which git ignores. The token needs the roles `TemplateAdmin`, `RegistryAdmin`, `DeliveryAdmin`, and `DeliveryContent`, and also passes the policy of the subscription routes. A token with no role `RegistryAdmin` gives 403 on the pages Channels and Message types. A token with no role `DeliveryAdmin` gives 403 on the pages Traffic, Outbox, and Inbox, and on the pending counts of the channel pages. A token with no role `DeliveryContent` gives 403 only on the content of a message page. Never write a token into a file of the repository. The host listens only on `http://localhost:5090`.
@@ -102,7 +108,7 @@ dotnet test tests/ExampleApp.Tests.Unit
 dotnet test tests/AdminUiExample.Tests.Unit
 ```
 
-From phase 58 on, the launch profile `Traffic` starts `ExampleApp` with the traffic simulator, which sends a continuous mix of events to the tenants `north` and `south` (D340). The page Live traffic of `AdminUiExample` shows their traffic (D341). It reads the option `AdminUiExample:TrafficToken`, or else `ApiToken`, from the user secrets. A token with the role `DeliveryAdmin` also sets the simulated events of each second on the page. The roles `DeliveryAdmin`, `TenantAdmin` with the claim `tenant`, and `CompanyAdmin` with the claims `tenant` and `company` decide what a token may watch (D339). The server keeps the closed seconds of each tenant for `TrafficStats:HistorySeconds`, and the page groups them into bars of its own interval. The stats go only through the SignalR hub `TrafficHub`, never through the inbox, the outbox, or a channel, and a closed second writes no log record (D338):
+From phase 58 on, the launch profile `Traffic` starts `ExampleApp` with the traffic simulator, which sends a continuous mix of events to the tenants `north` and `south` (D340). From phase 59 on, the library counts the traffic: `ExampleApp` calls `UseTrafficMonitoring`, runs the monitor in `MsgHatchWorker`, and maps the traffic hub of `MsgHatch.AspNetCore` at `/hubs/traffic` (D349). The page Live traffic of `MsgHatch.AdminUI` in `AdminUiExample` shows their traffic through the client of `UseTrafficApiClient` (D348). It reads the option `AdminUiExample:TrafficToken`, or else `ApiToken`, from the user secrets. A token with the role `DeliveryAdmin` also sets the simulated events of each second on the page Simulator of `AdminUiExample`. The roles `DeliveryAdmin`, `TenantAdmin` with the claim `tenant`, and `CompanyAdmin` with the claims `tenant` and `company` decide what a token may watch (D339). The monitor keeps the closed seconds of each tenant for `MsgHatch:Traffic:HistorySeconds`, and the page groups them into bars of its own interval. The seconds go only through the traffic hub, never through the inbox, the outbox, or a channel, and a closed second writes no log record (D343):
 
 ```bash
 dotnet run --project examples/ExampleApp --launch-profile Traffic

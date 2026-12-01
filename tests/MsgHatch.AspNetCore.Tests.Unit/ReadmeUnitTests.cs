@@ -42,4 +42,27 @@ public sealed class ReadmeUnitTests
         Assert.Contains(routes, route => route.RoutePattern.RawText!.StartsWith("/delivery", StringComparison.Ordinal));
         Assert.Contains(routes, route => route.RoutePattern.RawText!.StartsWith("/registry", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task MapMsgHatchTraffic_ReadmeSetup_MapsTheHubWithItsRules()
+    {
+        // Arrange
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddAuthorization();
+        builder.Services.AddSignalR();
+        builder.Services.AddMsgHatch().UseInMemoryStores().UseTrafficMonitoring();
+        await using var app = builder.Build();
+
+        // Act
+        #region readme:traffic
+        app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company) => caller.IsInRole("TrafficAdmin"))
+            .RequireAuthorization();
+        #endregion
+
+        // Assert
+        var hub = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+            .First(route => route.RoutePattern.RawText == "/hubs/traffic");
+        Assert.NotNull(hub.Metadata.GetMetadata<TrafficHubOptions>()?.CanWatch);
+    }
 }

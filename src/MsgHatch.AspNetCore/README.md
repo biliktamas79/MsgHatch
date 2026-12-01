@@ -1,6 +1,6 @@
 # MsgHatch.AspNetCore
 
-The ASP.NET Core HTTP endpoints of the delivery management API and of the registry administration of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The endpoints call `IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands` of `MsgHatch.Domain`.
+The ASP.NET Core HTTP endpoints of the delivery management API and of the registry administration of [MsgHatch](https://github.com/biliktamas79/MsgHatch), and the SignalR hub of its live traffic. The endpoints call `IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands` of `MsgHatch.Domain`, and the hub calls `ITrafficQueries`.
 
 The delivery endpoints can retry, cancel, and pause for the whole outbox, and the error texts of a provider can contain an address. Protect each group with an authorization policy, and the content group with a stricter one.
 
@@ -26,7 +26,23 @@ app.MapMsgHatchRegistry()
 
 `MapMsgHatchDelivery` maps the overview: the traffic, the lists of the inbox and the outbox, the retry, the cancel, the purge, and the pause and the resume of a channel. `MapMsgHatchDeliveryContent` maps the content of a message. Both groups have the default prefix `/delivery`, and a host maps both with the same prefix. `MapMsgHatchRegistry` maps the channels and the message types under `/registry`. The HTTP client of `MsgHatch.Api.Client` calls the same routes. The package has no options.
 
+## Traffic hub
+
+With the traffic monitoring of `UseTrafficMonitoring`, the host maps the traffic hub, and states which caller may watch which tenant or company:
+
+[//]: # (snippet: traffic)
+```csharp
+app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company) => caller.IsInRole("TrafficAdmin"))
+    .RequireAuthorization();
+```
+
+The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. An error is a `HubException` with the name of its error type. The hub keeps no state of a watcher, so a host maps it more than one time with other rules. A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR. The client of `MsgHatch.Api.Client` watches the hub.
+
 ## Version history
+
+### 0.11.0 (2026-12-01)
+
+- The traffic hub (D346): `MapMsgHatchTraffic(pattern, configure)` maps a SignalR hub with `GetScopes` and the streaming method `Watch`, which streams the seconds of `ITrafficQueries` of `MsgHatch.Domain` 0.11.0. `TrafficHubOptions.CanWatch` holds the rules of the host, and with no rules each watch gives `Rejected`.
 
 ### 0.9.0 (2026-11-26)
 

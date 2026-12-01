@@ -1,6 +1,6 @@
 # MsgHatch.Api.Client
 
-The HTTP client of the registry API and of the delivery API of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, and `IDeliveryCommands` of `MsgHatch.Domain` over HTTP, against the endpoints of `MsgHatch.AspNetCore` on another host. An admin UI host uses it with `MsgHatchRoles.None`.
+The HTTP client of the registry API and of the delivery API of [MsgHatch](https://github.com/biliktamas79/MsgHatch), and the client of its traffic hub. The package implements `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, and `IDeliveryCommands` of `MsgHatch.Domain` over HTTP, against the endpoints of `MsgHatch.AspNetCore` on another host, and `ITrafficQueries` over the SignalR traffic hub of that host. An admin UI host uses it with `MsgHatchRoles.None`.
 
 The client runs the rules of each call first, so an input that breaks a rule gives the error of the rule with no HTTP call. A create is not idempotent, so a host does not add a retry handler.
 
@@ -21,6 +21,18 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 Each interface has its own named HTTP client. The host adds its handlers with `configureHttp`, for example a handler that adds a token. Each setup method binds its options from its own section under the root of `AddMsgHatch`, by default `MsgHatch:RegistryApiClient` and `MsgHatch:DeliveryApiClient`, and a value from code wins. An overload takes the base address: `UseRegistryApiClient(new Uri("https://api.example.com/"))`.
 
+## Traffic client
+
+`UseTrafficApiClient` selects the client of the traffic hub of `MapMsgHatchTraffic` for `ITrafficQueries`, for example for the live traffic page of `MsgHatch.AdminUI`:
+
+[//]: # (snippet: traffic)
+```csharp
+services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
+    .UseTrafficApiClient(o => o.AccessTokenProvider = tokens.GetTokenAsync);
+```
+
+The client sends the token of `AccessTokenProvider` in the header `Authorization` of each connection. `GetScopesAsync` uses a connection for one call, and each watch has its own connection. When the connection of a watch ends, the watch gives `Errors.Unavailable` one time, connects again after 1, 2, and 5 seconds and then each 10 seconds, and starts a new watch. It skips each second that it gave before, so the kept seconds of the server fill the gap. A refused watch gives `Errors.Rejected`, and a 401 or a 403 of the connection gives `Rejected` too. The parameter `configureConnection` changes the other options of each connection, for example a header or the transports. The client works with Native AOT, because it reads the hub with the JSON of `MsgHatch.Api.Contracts`.
+
 ## Options
 
 [//]: # (options: RegistryApiClientOptions)
@@ -37,6 +49,13 @@ Each interface has its own named HTTP client. The host adds its handlers with `c
 | `Prefix` | `string` | `/delivery` | Required. The prefix of `MapMsgHatchDelivery` and `MapMsgHatchDeliveryContent` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
 
+[//]: # (options: TrafficApiClientOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the hub. |
+| `HubPath` | `string` | `/hubs/traffic` | Required. The path of `MapMsgHatchTraffic` on the host. |
+| `AccessTokenProvider` | `Func<Task<string?>>?` | none | Only from code. Gives the token of each connection, or null for no token. |
+
 [//]: # (snippet: options)
 ```json
 {
@@ -47,12 +66,19 @@ Each interface has its own named HTTP client. The host adds its handlers with `c
     "DeliveryApiClient": {
       "BaseAddress": "https://api.example.com/",
       "Timeout": "00:01:00"
+    },
+    "TrafficApiClient": {
+      "BaseAddress": "https://api.example.com/"
     }
   }
 }
 ```
 
 ## Version history
+
+### 0.11.0 (2026-12-01)
+
+- The client of the traffic hub (D347): `UseTrafficApiClient` with `TrafficApiClientOptions` of the section `TrafficApiClient`, which implements `ITrafficQueries` of `MsgHatch.Domain` 0.11.0 over `Microsoft.AspNetCore.SignalR.Client`. A watch connects again after the end of its connection, and skips each second that it gave before. The package depends on `Microsoft.AspNetCore.SignalR.Client`.
 
 ### 0.9.0 (2026-11-26)
 

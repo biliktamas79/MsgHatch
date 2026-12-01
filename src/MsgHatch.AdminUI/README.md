@@ -1,8 +1,8 @@
 # MsgHatch.AdminUI
 
-The Blazor admin pages of [MsgHatch](https://github.com/biliktamas79/MsgHatch): the pages of the channels and the message types, with their edit pages, the check, the pause, and the resume of a channel, and the delivery pages of the traffic, the outbox, and the inbox. It also has the shared parts of all MsgHatch admin pages: the list and edit layouts, the pager, the dialogs, and the text of each error type.
+The Blazor admin pages of [MsgHatch](https://github.com/biliktamas79/MsgHatch): the pages of the channels and the message types, with their edit pages, the check, the pause, and the resume of a channel, the delivery pages of the traffic, the outbox, and the inbox, and the live traffic page with its stacked bars of each second. It also has the shared parts of all MsgHatch admin pages: the list and edit layouts, the pager, the dialogs, and the text of each error type.
 
-The pages call `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, and `IDeliveryCommands` of the host, usually the HTTP clients of `MsgHatch.Api.Client`. A page sets no render mode, so the host selects Interactive Server or WebAssembly. The pages use the CSS classes and the color variables of Bootstrap 5, which the host loads, so the host also selects the dark mode.
+The pages call `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, `IDeliveryCommands`, and `ITrafficQueries` of the host, usually the clients of `MsgHatch.Api.Client`. A page sets no render mode, so the host selects Interactive Server or WebAssembly. The pages use the CSS classes and the color variables of Bootstrap 5, which the host loads, so the host also selects the dark mode.
 
 ## Install
 
@@ -21,11 +21,15 @@ services.AddMsgHatchAdminUI();
 
 The host maps the pages with the assembly of the pages as an additional assembly of its router: `MapRazorComponents<App>().AddAdditionalAssemblies(typeof(RegistryAdminRoutes).Assembly)`.
 
-`RegistryAdminRoutes` and `DeliveryAdminRoutes` hold the routes of the pages, for a menu of the host. The host adds the authorization, and loads the bundle of the scoped styles `{assembly}.styles.css`. `AddMessageTypeColumn<TColumn>` adds a column of another package to the message types page. The package has no options.
+The live traffic page at `/msghatch/live-traffic` watches a tenant or one company through `ITrafficQueries`, for example the client of `UseTrafficApiClient`, or the in-process monitor of `UseTrafficMonitoring`. It groups the closed seconds into 60 bars of its interval of 1 to 10 seconds, and its switch "Test traffic" shows or hides the test messages with no call to the server. `RegistryAdminRoutes` and `DeliveryAdminRoutes` hold the routes of the pages, for a menu of the host. The host adds the authorization, and loads the bundle of the scoped styles `{assembly}.styles.css`. `AddMessageTypeColumn<TColumn>` adds a column of another package to the message types page. The package has no options.
 
 The admin UI example of the repository shows a complete host: [`AdminUiApplication.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/AdminUiExample/AdminUiApplication.cs).
 
 ## Version history
+
+### 0.11.0 (2026-12-01)
+
+- The live traffic page `LiveTrafficPage` at `/msghatch/live-traffic` (`DeliveryAdminRoutes.LiveTraffic`) with `TrafficHistory` (D348): the selects of the tenant, the company, and the interval, the switch of the test traffic, the stacked bars with the axes and the tooltips, and the tables of the latest bar. It watches through `ITrafficQueries` of `MsgHatch.Domain` 0.11.0. `AddMsgHatchAdminUI` keeps the page in a trimmed host.
 
 ### 0.7.1 (2026-11-26)
 

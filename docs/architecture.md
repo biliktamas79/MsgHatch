@@ -33,9 +33,9 @@ flowchart TD
 - The dispatch signal wakes the loops after each write, so a host can turn the poll off (D102).
 - The inbox and the outbox are durable. A message survives a restart, and each try stays on record until a purge.
 
-## The live traffic of the example
+## The live traffic
 
-`ExampleApp` counts its traffic with two thin wrappers of the dispatch stores, as a logging wrapper does (D337). The messages flow through the wrappers with no change: a wrapper adds one count in memory after the inner store returns no error.
+`UseTrafficMonitoring` counts the traffic of a process with two thin wrappers of the dispatch stores, as a logging wrapper does (D343). The messages flow through the wrappers with no change: a wrapper adds one count in memory after the inner store returns no error.
 
 ```mermaid
 flowchart TD
@@ -53,30 +53,33 @@ flowchart TD
     outboxWrapper -.-> counter
 ```
 
-The stats of the live traffic go to the UI with no inbox, no outbox, no channel, and no subscription (D338). A viewer joins a scope through the traffic hub, and `TrafficAccess` checks the roles and the claims of its token (D339).
+The closed seconds go to a page with no inbox, no outbox, no channel, and no subscription (D344). A watch streams them from the monitor through the traffic hub, and the rules of the host check the caller (D346). In the example, `TrafficAccess` checks the roles and the claims of the token (D339, D349).
 
 ```mermaid
 flowchart TD
-    subgraph exampleApp["ExampleApp"]
+    subgraph host["Host with the stores, for example ExampleApp"]
         counter["Traffic counter<br/>a bucket for each second"]
-        publisher["Stats publisher<br/>closed seconds, kept history"]
-        groups["TrafficHub groups<br/>a tenant group, a company group"]
-        access["TrafficAccess<br/>roles and claims"]
+        monitor["Traffic monitor<br/>closed seconds, kept history"]
+        resolver["Scope resolver<br/>the company of a target"]
+        hub["Traffic hub<br/>a stream for each watch"]
+        rules["CanWatch<br/>the rules of the host"]
     end
-    subgraph adminUi["AdminUiExample"]
+    subgraph adminUi["Admin host, for example AdminUiExample"]
+        client["Traffic client<br/>a connection for each watch"]
         page["Live traffic page<br/>bars of its own interval"]
     end
     browser["Browser<br/>test switch, stacked bars"]
 
-    counter --> publisher --> groups --> page --> browser
-    page -- "Watch" --> access --> groups
-    publisher -. "backfill" .-> page
+    counter --> monitor --> hub --> client --> page --> browser
+    monitor -.-> resolver
+    hub -- "Watch" --> rules
 ```
 
-- Each count goes into the bucket of its own second. The publisher closes a second two seconds after its start, when no count of it can still arrive, so no count is lost. A count allocates nothing once its key has a counter in its second.
-- The publisher keeps the closed seconds of each tenant for `TrafficStats:HistorySeconds`, 600 by default. It sends each closed second only to the groups of watched scopes: the whole tenant to the group of the tenant, and the outgoing rows of a company to the group of that company.
-- `Watch` gives the kept seconds of the scope, so a page that opens or reconnects has its history at once.
+- Each count goes into the bucket of its own second. The monitor closes a second two seconds after its start, when no count of it can still arrive, so no count is lost. A count allocates nothing once its key has a counter in its second.
+- The monitor keeps the closed seconds of each tenant for `MsgHatch:Traffic:HistorySeconds`, 600 by default. A watch gets the kept seconds of its scope first, so a page that opens or reconnects has its history at once, and then each closed second.
+- The hub streams each watch, so it keeps no state of a watcher. The client connects again after the end of its connection, and skips each second that it gave before.
 - The page groups the seconds into bars of its own interval, aligned to the clock. A change of the interval needs no call to the server and leaves no gap.
 - The seconds of a company have only the tries of the messages to the company and to its users. A received event has no company, so only the seconds of a tenant have the received rows.
 - Each row has the flag `Test`. The switch of the page hides the test rows with no call to the server.
-- The stats are no MsgHatch message. So they never reach the email client, they do not count themselves, and a closed second writes no log record.
+- The closed seconds are no MsgHatch message. So they never reach a channel, they do not count themselves, and a closed second writes no log record.
+- The monitor counts only its own process (D350).

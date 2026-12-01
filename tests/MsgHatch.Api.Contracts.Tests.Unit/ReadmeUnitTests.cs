@@ -1,8 +1,10 @@
+using System.Text.Json;
+using MsgHatch.Domain.Traffic;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Api.Contracts.Tests.Unit;
 
-/// <summary>The README check compares the README of the project with its test sources (D311). It has no code block and no options.</summary>
+/// <summary>The examples of the README of the package run as tests, and the README check compares them (D311). It has no options.</summary>
 public sealed class ReadmeUnitTests
 {
     [Fact]
@@ -10,4 +12,19 @@ public sealed class ReadmeUnitTests
 
     [Fact]
     public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables();
+
+    [Fact]
+    public void Serialize_ReadmeTraffic_WritesTheSecondWithCamelCaseNames()
+    {
+        // Arrange
+        var second = new TrafficSecond("north", Company: null, new DateTime(2030, 1, 1, 0, 0, 5, DateTimeKind.Utc), [], []);
+
+        // Act
+        #region readme:traffic
+        var json = JsonSerializer.Serialize(second, TrafficHubJson.Default.TrafficSecond);
+        #endregion
+
+        // Assert
+        Assert.StartsWith("""{"tenant":"north","company":null,"secondUtc":"2030-01-01T00:00:05Z""", json, StringComparison.Ordinal);
+    }
 }

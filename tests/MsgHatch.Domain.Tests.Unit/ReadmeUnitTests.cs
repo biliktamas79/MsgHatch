@@ -8,6 +8,7 @@ using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Traffic;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Domain.Tests.Unit;
@@ -22,7 +23,32 @@ public sealed class ReadmeUnitTests
     public void Readme_OptionsTables_NameEachOption() =>
         ReadmeCheck.AssertOptionsTables(
             typeof(MsgHatchOptions), typeof(DispatchOptions), typeof(RetryOptions), typeof(ChannelDownOptions),
-            typeof(TestDeliveryOptions), typeof(RegistryOptions));
+            typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions));
+
+    [Fact]
+    public async Task UseTrafficMonitoring_ExampleOfTheReadme_BindsTheHistoryAndRunsTheMonitorUntilTheStop()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("traffic.json"));
+        #region readme:traffic
+        services.AddMsgHatch()
+            .UseInMemoryStores()
+            .UseTrafficMonitoring();
+        #endregion
+        await using var provider = services.Build();
+        var monitor = provider.GetRequiredService<ITrafficMonitor>();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var stoppingToken = stop.Token;
+        await stop.CancelAsync();
+
+        // Act
+        #region readme:traffic-run
+        await monitor.RunAsync(stoppingToken);
+        #endregion
+
+        // Assert
+        Assert.Equal(900, provider.GetRequiredService<IOptions<TrafficOptions>>().Value.HistorySeconds);
+    }
 
     [Fact]
     public async Task AddMsgHatch_SettingsOfTheReadme_BindsEachOption()

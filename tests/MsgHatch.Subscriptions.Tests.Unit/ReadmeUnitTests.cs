@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Traffic;
 using MsgHatch.Subscriptions.DependencyInjection;
 using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
@@ -42,10 +44,32 @@ public sealed class ReadmeUnitTests
         Assert.Empty(subscriptions.Value);
     }
 
+    [Fact]
+    public async Task UseSubscriptions_ReadmeTraffic_ReadsTheCompanyOfAUserFromTheDirectory()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseInMemorySubscriptionStore();
+
+        // Act
+        #region readme:traffic
+        services.AddMsgHatch()
+            .UseTrafficMonitoring()
+            .UseSubscriptions()
+            .UseRecipientDirectory<ShopRecipients>();
+        #endregion
+        await using var provider = services.Build();
+
+        // Assert
+        var company = await provider.GetRequiredService<ITrafficScopeResolver>()
+            .CompanyOfAsync(TenantKey.None, new DeliveryTarget(DeliveryTargetKind.User, "1"), Ct);
+        Assert.Equal("100", company);
+    }
+
     private sealed class ShopRecipients : IRecipientDirectory
     {
         public ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForValue([]));
+            ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Select(static user => TestSubscriptions.AUser(user.Value, company: "100"))]));
 
         public ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
             ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForValue([]));

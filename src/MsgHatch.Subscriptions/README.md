@@ -38,7 +38,25 @@ A cache package selects the cache backend and turns on the subscription cache, f
 
 After a change of the subscription data outside the library, for example a direct database update, the host calls `ISubscriptionCache` of the tenant to clear the cache. A change through the subscription store needs no call. `ISubscriptionCache` is a tenant service, so it never clears the cache of another tenant.
 
+## Traffic monitoring
+
+With the traffic monitoring of `MsgHatch.Domain`, `UseSubscriptions` also selects the company of a user for the seconds of a company, in each order of the setup calls:
+
+[//]: # (snippet: traffic)
+```csharp
+services.AddMsgHatch()
+    .UseTrafficMonitoring()
+    .UseSubscriptions()
+    .UseRecipientDirectory<ShopRecipients>();
+```
+
+The monitor then reads `UserProfile.Company` of a user from the recipient directory of the tenant, one time for each user, and keeps it in memory for the life of the process. A company target gives its own id. A directory error gives no company and one Warning with the event id 1138, and the next closed second asks again. A host with no directory gives no company for a user.
+
 ## Version history
+
+### 0.11.0 (2026-12-01)
+
+- With `UseTrafficMonitoring` of `MsgHatch.Domain` 0.11.0, `UseSubscriptions` selects an `ITrafficScopeResolver` that reads the company of a user from the recipient directory, one time for each user, so the seconds of a company have the tries of its users (D345). A directory error gives no company and one Warning with the event id 1138.
 
 ### 0.8.0 (2026-11-26)
 

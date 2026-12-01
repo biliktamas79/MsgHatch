@@ -6,6 +6,9 @@
     "DeliveryApiClient": {
       "BaseAddress": "https://api.example.com/",
       "Timeout": "00:01:00"
+    },
+    "TrafficApiClient": {
+      "BaseAddress": "https://api.example.com/"
     }
   }
 }
