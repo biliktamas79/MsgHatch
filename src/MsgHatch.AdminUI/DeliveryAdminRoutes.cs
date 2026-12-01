@@ -18,6 +18,9 @@ public static class DeliveryAdminRoutes
     /// <summary>The address of the traffic page (D298).</summary>
     public const string Traffic = "/msghatch/traffic";
 
+    /// <summary>The address of the live traffic page (D348).</summary>
+    public const string LiveTraffic = "/msghatch/live-traffic";
+
     internal const string OutgoingMessageTemplate = Outbox + "/{Id:guid}";
 
     internal const string ReceivedMessageTemplate = Inbox + "/{Id:guid}";
