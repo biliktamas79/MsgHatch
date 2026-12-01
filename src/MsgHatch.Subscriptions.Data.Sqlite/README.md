@@ -39,6 +39,10 @@ The options are `SqliteStoreOptions` of `MsgHatch.Data.Sqlite`:
 
 ## Version history
 
+### 0.12.0 (2026-12-01)
+
+- Breaking: `UseSqliteTenantSubscriptionStore` puts each `.` of a tenant id into `{tenant}` as `%2E` (D359), as `MsgHatch.Data.Sqlite` 0.12.0 does. Rename the file of such a tenant before the update.
+
 ### 0.10.1 (2026-11-30)
 
 - The store waits for a busy database as `MsgHatch.Data.Sqlite` 0.10.1 does: in SQLite, with sleeps of 1 to 100 ms, for the command timeout of the connection string. The API, the options, and the timeout do not change.

@@ -53,6 +53,38 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
             (Path.GetRelativePath(Store.RootPath, Assert.Single(SubscriptionFiles())), Assert.Single(found.Value)));
     }
 
+    [Theory]
+    [InlineData("..")]
+    [InlineData(".")]
+    public async Task QueryAsync_TenantIdThatNamesAFolderOfDots_FindsNoSubscriptionOfAnotherTenant(string tenantId)
+    {
+        // Arrange
+        await StoreOf(T2).AddAsync(Scenario.S6, Ct);
+        var dotsStore = StoreOf(TenantKey.For(new TenantId(tenantId)));
+
+        // Act
+        var found = await dotsStore.QueryAsync(new SubscriptionQuery(), Ct);
+
+        // Assert
+        Assert.Empty(found.Value);
+    }
+
+    [Fact]
+    public async Task AddAsync_TenantAndUserIdsWithDots_StoresTheFileUnderNamesWithEscapedDots()
+    {
+        // Arrange
+        var subscription = Scenario.S6 with { Owner = SubscriptionOwner.ForUser(new UserId("bob.")) };
+        var dotsStore = StoreOf(TenantKey.For(new TenantId("..")));
+
+        // Act
+        await dotsStore.AddAsync(subscription, Ct);
+
+        // Assert
+        Assert.Equal(
+            Path.Combine("subscriptions", "tenants", "%2E%2E", "B", "user", "bob%2E", $"{subscription.Id:D}.json"),
+            Path.GetRelativePath(Store.RootPath, Assert.Single(SubscriptionFiles())));
+    }
+
     [Fact]
     public async Task UpdateAsync_AnotherOwner_MovesTheFileToTheFolderOfTheNewOwner()
     {

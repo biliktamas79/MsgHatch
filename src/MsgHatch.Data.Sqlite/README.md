@@ -74,6 +74,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.12.0 (2026-12-01)
+
+- Breaking: `UseSqliteTenantStores` puts each `.` of a tenant id into `{tenant}` as `%2E` (D359). So the tenant `acme.com` gives `msghatch-acme%2Ecom.db`, not `msghatch-acme.com.db`. Rename the file of such a tenant before the update.
+
 ### 0.10.1 (2026-11-30)
 
 - A write that finds the database busy waits in SQLite, with sleeps of 1 to 100 ms, for the command timeout of the connection string (`Default Timeout`, 30 seconds by default). Before, `Microsoft.Data.Sqlite` tried again only after sleeps of 150 ms, so a writer could lose the lock to the other writers many times in a row, for example for 2.5 seconds at 20 events each second. The API, the options, and the timeout do not change.

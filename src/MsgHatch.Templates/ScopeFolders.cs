@@ -24,7 +24,7 @@ public static partial class ScopeFolders
     public static string? FolderOf(string scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return scope.Length == 0 ? null : FileNames.Escape(scope).Replace(".", "%2E", StringComparison.Ordinal);
+        return scope.Length == 0 ? null : FileNames.Escape(scope);
     }
 
     /// <summary>Gives the folder of a scope as a part of the name of an embedded resource.</summary>

@@ -46,6 +46,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.12.0 (2026-12-01)
+
+- Breaking: an id in a file or folder name has each `.` as `%2E` (D359). So the tenant `..` cannot name the parent folder, and Windows cannot remove the final dot of a tenant such as `acme.`. A stored file of an id with a dot keeps its old name, so move it before the update.
+
 ### 0.8.0 (2026-11-26)
 
 - Breaking: the constant `FileStoreOptions.SectionName` is removed. `FileStoreOptions.SectionKey` is `FileStores`, the key of the section under the root of `AddMsgHatch`, by default `MsgHatch:FileStores`. The section follows the root of `AddMsgHatch`, which the parameter `configSectionPath` of `MsgHatch.Domain` 0.8.0 sets. A host with the default root changes no setting.

@@ -81,6 +81,10 @@ The template setup methods register the template management API in the process: 
 
 ## Version history
 
+### 0.12.0 (2026-12-01)
+
+- The scope folders take the escape of `.` as `%2E` from the shared escape of file names (D359). The folder names do not change.
+
 ### 0.8.0 (2026-11-26)
 
 - Breaking: the constant `FileTemplateOptions.SectionName` is removed. `FileTemplateOptions.SectionKey` is `FileTemplates`, the key of the section under the root of `AddMsgHatch`, by default `MsgHatch:FileTemplates`. The section follows the root of `AddMsgHatch`, which the parameter `configSectionPath` of `MsgHatch.Domain` 0.8.0 sets. A host with the default root changes no setting.

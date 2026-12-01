@@ -117,6 +117,19 @@ public sealed partial class SqliteStoreExtensionsUnitTests
     }
 
     [Fact]
+    public async Task UseSqliteTenantStores_TenantIdsWithDots_GiveFileNamesWithEscapedDots()
+    {
+        // Arrange
+        await using var provider = BuildForEachTenant("..", "acme.");
+
+        // Act
+        await provider.GetRequiredService<IInboxDispatchStore>().ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal(["msghatch-%2E%2E.db", "msghatch-acme%2E.db", "msghatch.db"], _folder.FileNames);
+    }
+
+    [Fact]
     public async Task UseSqliteTenantStores_NoConnectionStrings_FailsTheValidationOnBothProperties()
     {
         // Arrange

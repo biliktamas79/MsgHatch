@@ -157,6 +157,21 @@ public sealed class FileSystemInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_SameIdForATenantAndForThatTenantWithAFinalDot_StoresBothMessages()
+    {
+        // Arrange
+        var acme = TenantKey.For(new TenantId("acme"));
+        var acmeWithADot = TenantKey.For(new TenantId("acme.")); // Windows removes a final dot from a folder name
+        var stored = await AddAsync(AMessage(acme));
+
+        // Act
+        await TenantStore(acmeWithADot).AddAsync(AMessage(acmeWithADot, id: stored.Delivery.Id), Ct);
+
+        // Assert
+        Assert.Equal(2, StoreFolders.MessageFiles(Store.RootPath, "inbox").Count());
+    }
+
+    [Fact]
     public async Task ClaimDueAsync_FileNameWithNoValidTimePrefix_SkipsThatFileAndClaimsTheOtherMessage()
     {
         // Arrange
