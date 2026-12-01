@@ -4631,49 +4631,6 @@ The implementation changed the plan in these points:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 0.10.0, and the PostgreSQL integration tests pass.
 
-### Phase 57: Release 1.0.0
-
-Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
-
-Starting point: the commits of phase 59, at version 0.11.0. Phase 59 comes before this phase, so 1.0.0 has the traffic monitoring:
-- `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
-- The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
-- nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
-
-1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 42 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.11.0 do not change. From this version on, a breaking change raises the major version."
-2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
-   - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
-   - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
-   - Each 1.x version reads the data that an earlier 1.x version wrote (`docs/stores.md`). A schema change comes with a migration in the provider packages.
-   - A removed or renamed configuration key, HTTP route, or member of an HTTP body is a breaking change.
-3. Section 5.6 of the design gets the release steps:
-   - Before the tag: the CI run of the commit passes, and each integration project of `AGENTS.md` passes on the local servers and accounts of the owner.
-   - The owner pushes the tag `v1.0.0`, and approves the job `publish`.
-   - Fallback: when nuget.org refuses a new package id with 403, the owner creates a scoped API key with the scope "Push new packages and package versions", the glob `MsgHatch.*`, and an expiry of 1 day, and pushes the packages of the artifact `packages` of the run. `--skip-duplicate` makes a push after a partial push safe.
-   - After the publish, the owner checks the page of each package on nuget.org: the README, the icon, the dependencies, and the symbols.
-   - The step of the prefix reservation goes away, because nuget.org reserved the prefix.
-4. After the publish, `PackageValidationBaselineVersion` becomes 1.0.0 in `Directory.Build.props`, and the example of section 5.6 becomes 1.0.0. A new library project sets an empty baseline in its project file until its first publish, and `AGENTS.md` gets this rule.
-5. Describe the phase: the root `README.md` with the install from nuget.org, and `AGENTS.md`.
-
-Checks before the code:
-- Whether the package validation with a baseline reports a new interface member that has a default implementation. If it does, the rule of item 2 does not work.
-- What `dotnet pack` does with a baseline version for a package that is not on nuget.org yet, so that item 4 has the right rule for a new package.
-- Whether a pack with a baseline reads nuget.org at each run, and what it does with no network.
-- Whether the Microsoft documentation now says if trusted publishing can push a new package id.
-
-Tests: the phase changes no library code, so it adds no test. The README tests and `pack.ps1` cover the version entries and the packages. For item 4, a public member removed in a local copy makes `pack.ps1` fail with a compatibility error. That change is not committed.
-
-Commits:
-1. "Set the first stable version 1.0.0"
-2. "Describe the compatibility promise and the release steps of 1.0.0"
-3. "Record the commits and the checked facts of phase 57 in the plan"
-4. "Record phase 57 as done in README and AGENTS.md"
-5. "Compare each pack with the published 1.0.0"
-
-The plan of phase 57 and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-57` goes on commit 5.
-
-Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
-
 ### Phase 58: Live traffic example
 
 Goal: `ExampleApp` gets a continuous stream of simulated domain events in more than one tenant, and `AdminUiExample` shows the live traffic of one tenant or of one company. A tenant admin sees all traffic of the tenant. A company admin sees only the traffic of the company. A switch shows or hides the test traffic. The phase changes no library project, so no version goes up.
@@ -4932,6 +4889,144 @@ Checks that the phase did not do:
 - The check of the owner with both apps and the profile `Traffic`, also the restart of `ExampleApp` while the page is open. The owner runs both apps in the main checkout, and the hub, client, and page tests cover each part.
 - `pwsh ./coverage.ps1 -IncludeIntegration`, because it sends real emails.
 - A test of the removal of an idle key from a reused bucket of the counter. It changes only the memory, and a closed second shows no difference, so the lines stay with no test.
+
+### Phase 61: Email address lists, display names, sender, and Reply-To
+
+Goal: an email can have several To addresses, Cc and Bcc addresses, and Reply-To addresses, and each address can have a display name. A host sets the sender and the Reply-To of each email registration. A subscription can send one email to a fixed list of addresses (D351 to D356).
+
+Starting point: the commits of the fix phase 60, which another session does. The facts below are from phase 59, at the version 0.11.0, so the phase checks them again after phase 60. The owner asked for this phase after a review of the Transcend Messenger service. That service sends emails with several To addresses, a Bcc list for some companies, a sender name for each message type, and a Reply-To for each company.
+- `EmailMessage(To, Subject, HtmlBody, TextBody, From, Cc, Bcc)` has one `To` string and no Reply-To. Its envelope has the version 1, with the sample `OutgoingEmailMessage.v1.json`.
+- `EmailComposer` sets only `To`, `Subject`, and the bodies. It checks only that the route address is not blank.
+- The SES and the Resend clients send `From`, or else the sender of their options, one `To` address, `Cc`, and `Bcc`. No client sends a Reply-To. The SES client encodes only the sender name of its options.
+- `EmailChannelSettings` has `Language` and `Format`. The subscription editor of the admin UI edits the settings as JSON text (D229), so a new member of the settings needs no new field on the edit page.
+- The subscription router gets each address from the directory. `RecipientKind` has `ScopeUsers`, `Company`, and `NamedUsers`. `DeliveryTargetKind` has `User`, `Company`, and `Tenant`.
+- The 4 subscription stores keep the recipient kind as text, and map each kind to `SubscriptionRecipients` in a switch.
+- The delivery filters of `MsgHatch.AspNetCore` and `MsgHatch.AdminUI` accept a `Tenant` target only with an empty id, and each other kind only with an id.
+- A probe of the plan with the SDK 11.0.100 showed how `MailAddress.TryCreate` reads addresses. It accepts `Ödön Űr <odon@pelda.hu>`, `Smith, John <john@acme.example>`, and `<john@acme.example>`, and it refuses `not an address` and a text after `>`. It accepts `a@acme.example, b@acme.example` as one address with the display name `a@acme.example,`. It also accepts the domain `példa.hu`, which SES refuses.
+
+1. The domain (`MsgHatch.Domain`, D351, D352):
+   - `DeliveryTargetKind.Addresses` at the end of the enum. `DeterministicId` writes the byte `l` for it.
+   - `IAddressListSettings` with `To`, `Cc`, and `Bcc` as nullable lists of strings.
+   - The core traffic scope resolver gives no company for an address target.
+   - The delivery filters of `MsgHatch.AspNetCore` and `MsgHatch.AdminUI` accept an address target with an id or with an empty id.
+2. The email envelope (`MsgHatch.Channels.Email`, D353):
+   - `EmailMessage.To` becomes `IReadOnlyList<string>`, and `ReplyTo` is a new nullable list at the end of the record.
+   - The envelope keeps the version 1, with no upgrade, because no package is on nuget.org yet (D353). The sample `OutgoingEmailMessage.v1.json` gets a `to` list and a `replyTo` list.
+   - `EmailTransport` redirects a test message to the one address `redirectTo`, removes `Cc` and `Bcc`, and keeps `ReplyTo`.
+3. The email settings, the sender options, and the composer (D351, D354, D355):
+   - `EmailChannelSettings` gets the nullable lists `To`, `Cc`, `Bcc`, and `ReplyTo` at the end, and implements `IAddressListSettings`. The settings keep the version 1, because each new member is nullable (section 4.13).
+   - `EmailSenderOptions` with `From` and `ReplyTo`, its source-generated validator, its configuration sections, and the optional `sender` action of both `AsEmail` overloads.
+   - `EmailChannelSettingsValidator` checks each address with the rules of D355. It refuses a duplicate address in the lists, and more than 50 addresses in `To`, `Cc`, and `Bcc` together.
+   - `EmailComposer` sets `To` to the route address, when the route has one, and then to the `To` list of the settings. A route with no `To` address fails with `Errors.ValidationFailed`, as before. `Cc` and `Bcc` come from the settings. `ReplyTo` comes from the settings, or else from the options. `From` comes from the options.
+   - The composer checks each address of an email with the rules of D355. So a bad address from the directory fails only its route.
+4. The email clients:
+   - SES: `ToAddresses` gets the list, and `ReplyToAddresses` gets `ReplyTo`. A display name with letters outside 7-bit ASCII gets the encoded-word form of `EncodedWords`. A domain with letters outside 7-bit ASCII gets Punycode through `IdnMapping`.
+   - Resend: `to` gets the list, and the request gets `reply_to`.
+   - The integration tests of both clients send one email with two To addresses, a display name with accents, a Cc address, a Bcc address, and a Reply-To address.
+5. The subscriptions (`MsgHatch.Subscriptions`, D351, D352):
+   - `RecipientKind.Addresses` at the end of the enum, and `SubscriptionRecipients.Addresses`.
+   - New rules of a change (section 2.3 of `docs/subscription-domain.md`):
+     - The recipients `Addresses` are only for the default and the company levels.
+     - Their settings implement `IAddressListSettings`, with at least one `To` address.
+     - A subscription with other recipients has no `To`, `Cc`, or `Bcc` list.
+     - The rule 13 already keeps a subscription for addresses from being mandatory.
+   - The resolution gives one route for each subscription for addresses that applies. A company subscription applies to each event that concerns its company (D90), and a default subscription applies to each event. The route has:
+     - The target `Addresses`, with the id of the owner company, or with an empty id for a default subscription.
+     - No address.
+     - The language of the settings, or else the default language of the owner company, or else `MsgHatchOptions.DefaultLanguage`.
+     - The template scope of the owner company, or no scope for a default subscription.
+   - The resolution trace gets `TargetSource.Addresses` and `AddressSource.ChannelSettings` at the end of their enums.
+   - The traffic scope resolver of the directory gives the company of the id of an address target.
+   - The 4 subscription stores map the new kind. Their schemas do not change, because they keep the kind as text and the lists in the settings JSON.
+   - The contracts, the HTTP endpoints, the HTTP client, and the subscription editor of the admin UI accept the kind `Addresses`. The editor shows a short text that the lists are in the settings JSON.
+6. The documents:
+   - `docs/subscription-domain.md` gets the recipient kind, the new rules, and the examples R20 to R22, M23 to M27, and T9. The examples add their subscriptions to the scenario, so the shared scenario does not change.
+   - The design gets D351 to D356 in the sections 4.4, 4.8, 4.10, and 4.17, and in the table of `DeliveryTargetKind`. Section 4.13 gets the note of D353: before the first publish, a persisted type of the library changes with no new version.
+   - `docs/architecture.md` does not change, because the flow does not change.
+7. `VersionPrefix` raises the minor of the version of phase 60, for example from 0.11.1 to 0.12.0, because a new feature and a breaking change before 1.0.0 raise the minor. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the change of `EmailMessage.To` and for the new member of each public enum. The README of `MsgHatch.Channels.Email` shows the sender options and the address lists of the settings, as snippets that a test runs.
+8. Phase 62 starts from the commits of this phase (D356). Its texts of the version 0.11.0 become the version of this phase.
+
+Not in this phase:
+- `From` in the settings of a subscription (D354).
+- Fields for the address lists on the subscription edit page. The JSON editor shows them.
+- The SMTP client of the section "Later phases".
+
+Checks before the code:
+- The limit of SES on the recipients of one email in `To`, `Cc`, and `Bcc` together. Also whether SES accepts `Name <address>` in each of the four lists.
+- Whether Resend accepts `Name <address>` and a display name with accents in `to`, `cc`, `bcc`, and `reply_to`, and its limit of addresses.
+- The probe of `MailAddress.TryCreate` again, in a `net10.0` test project. Its rows become the first rows of the validator test.
+- How the composer gets the content type of its registration, so that it reads its named sender options.
+- Whether the routing verification (D85) and the preview need a change for an address route. A preview stores and sends nothing, so it shows the lists of the settings.
+
+Tests:
+- The changed sample `OutgoingEmailMessage.v1.json` reads with a `to` list of two addresses and a `replyTo` list.
+- The validator, with one row for each rule of D355: a plain address, a name with accents, a quoted name with a comma, the list `a@x, b@y`, a name with `@`, a duplicate with other letter case, 51 addresses, and an empty list.
+- The composer: the route address and the `To` list of the settings in their order, no route address and no list, `Cc` and `Bcc` from the settings, `ReplyTo` from the settings and from the options, `From` from the options of its registration, and a bad directory address that fails only its route.
+- The sender options: the section of all registrations, the section of one registration, the `sender` action that wins over both, and a bad `From`.
+- The transport: a redirect keeps `ReplyTo`, removes `Cc` and `Bcc`, and sends to one `To` address.
+- The SES request: the `To` list, `ReplyToAddresses`, an encoded display name, and a Punycode domain. The Resend request: the `to` list and `reply_to`.
+- `DeterministicId`: an address target gives an id that differs from the id of a company target and of a tenant target with the same id.
+- The subscriptions: the examples R20 to R22, M23 to M27, and T9. The store contract bases write and read the new kind. The contracts and the HTTP client map the new kind. The editor saves a subscription for addresses.
+- The delivery filters accept an address target with an id and with an empty id.
+- Each new test fails first.
+
+Commits:
+1. "Plan phase 61: email address lists, display names, sender, and Reply-To"
+2. "Add the address target and the address list settings"
+3. "Send several To addresses and a Reply-To in an email"
+4. "Check named email addresses, and add the sender options"
+5. "Add subscriptions for a list of email addresses"
+6. "Accept the address target and recipients in the APIs and the admin UIs"
+7. "Describe the email address lists in the design and the subscription domain"
+8. "Record the commits and the checked facts of phase 61 in the plan"
+9. "Record phase 61 as done in README and AGENTS.md"
+
+Commit 1 holds the plan of this phase and the decisions D351 to D356. Commit 2 holds the version of item 7. Commit 9 holds item 8.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of the version of item 7, and the SES and Resend integration tests pass on the machine of the owner.
+
+### Phase 62: Release 1.0.0
+
+Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
+
+Starting point: the commits of phase 61, and of each phase that the owner adds before the publish (D356). The plan of this phase had the number 57. The owner moved it to 62 after the fix phase 60 and phase 61, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+- `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
+- The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
+- nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
+
+1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 42 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.11.0 do not change. From this version on, a breaking change raises the major version."
+2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
+   - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
+   - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
+   - Each 1.x version reads the data that an earlier 1.x version wrote (`docs/stores.md`). A schema change comes with a migration in the provider packages.
+   - A removed or renamed configuration key, HTTP route, or member of an HTTP body is a breaking change.
+3. Section 5.6 of the design gets the release steps:
+   - Before the tag: the CI run of the commit passes, and each integration project of `AGENTS.md` passes on the local servers and accounts of the owner.
+   - The owner pushes the tag `v1.0.0`, and approves the job `publish`.
+   - Fallback: when nuget.org refuses a new package id with 403, the owner creates a scoped API key with the scope "Push new packages and package versions", the glob `MsgHatch.*`, and an expiry of 1 day, and pushes the packages of the artifact `packages` of the run. `--skip-duplicate` makes a push after a partial push safe.
+   - After the publish, the owner checks the page of each package on nuget.org: the README, the icon, the dependencies, and the symbols.
+   - The step of the prefix reservation goes away, because nuget.org reserved the prefix.
+4. After the publish, `PackageValidationBaselineVersion` becomes 1.0.0 in `Directory.Build.props`, and the example of section 5.6 becomes 1.0.0. A new library project sets an empty baseline in its project file until its first publish, and `AGENTS.md` gets this rule.
+5. Describe the phase: the root `README.md` with the install from nuget.org, and `AGENTS.md`.
+
+Checks before the code:
+- Whether the package validation with a baseline reports a new interface member that has a default implementation. If it does, the rule of item 2 does not work.
+- What `dotnet pack` does with a baseline version for a package that is not on nuget.org yet, so that item 4 has the right rule for a new package.
+- Whether a pack with a baseline reads nuget.org at each run, and what it does with no network.
+- Whether the Microsoft documentation now says if trusted publishing can push a new package id.
+
+Tests: the phase changes no library code, so it adds no test. The README tests and `pack.ps1` cover the version entries and the packages. For item 4, a public member removed in a local copy makes `pack.ps1` fail with a compatibility error. That change is not committed.
+
+Commits:
+1. "Set the first stable version 1.0.0"
+2. "Describe the compatibility promise and the release steps of 1.0.0"
+3. "Record the commits and the checked facts of phase 62 in the plan"
+4. "Record phase 62 as done in README and AGENTS.md"
+5. "Compare each pack with the published 1.0.0"
+
+The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-62` goes on commit 5.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
 ### Later phases
 
