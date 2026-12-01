@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>The HTTP client of the MsgHatch registry and delivery APIs: IRegistryQueries, IRegistryCommands, IDeliveryQueries, and IDeliveryCommands over HTTP.</Description>
+    <Description>The HTTP client of the MsgHatch registry and delivery APIs: IRegistryQueries, IRegistryCommands, IDeliveryQueries, and IDeliveryCommands over HTTP, and ITrafficQueries over the SignalR traffic hub.</Description>
     <PackageTags>messaging;api;http-client</PackageTags>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,6 +21,7 @@
     <Compile Include="..\Shared\DeliveryApiRoutes.cs" Link="Shared\DeliveryApiRoutes.cs" />
     <Compile Include="..\Shared\RegistryApiRoutes.cs" Link="Shared\RegistryApiRoutes.cs" />
     <Compile Include="..\Shared\ApiResults.cs" Link="Shared\ApiResults.cs" />
+    <Compile Include="..\Shared\TrafficHubNames.cs" Link="Shared\TrafficHubNames.cs" />
   </ItemGroup>
 
 </Project>

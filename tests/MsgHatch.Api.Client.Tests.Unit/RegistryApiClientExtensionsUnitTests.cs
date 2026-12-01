@@ -159,7 +159,7 @@ public sealed class RegistryApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ("DeliveryApiClientExtensions, DeliveryApiClientOptions, DeliveryApiClientOptionsValidator, RegistryApiClientExtensions, RegistryApiClientOptions, RegistryApiClientOptionsValidator", ""),
+            ("DeliveryApiClientExtensions, DeliveryApiClientOptions, DeliveryApiClientOptionsValidator, RegistryApiClientExtensions, RegistryApiClientOptions, RegistryApiClientOptionsValidator, TrafficApiClientExtensions, TrafficApiClientOptions, TrafficApiClientOptionsValidator", ""),
             (string.Join(", ", types.Select(static type => type.Name).Order(StringComparer.Ordinal)), string.Join(", ", httpTypes)));
     }
 

@@ -1,0 +1,176 @@
+using System.Net;
+using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Http.Connections.Client;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Api.Client.DependencyInjection;
+using MsgHatch.Api.Contracts;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Traffic;
+
+namespace MsgHatch.Api.Client;
+
+/// <summary>
+/// The traffic queries over the traffic hub (D347). <see cref="GetScopesAsync"/> uses a connection for one call. Each
+/// watch has its own connection and stream. When the connection ends, the watch gives <see cref="Errors.Unavailable"/> one
+/// time, connects again after 1, 2, and 5 seconds and then each 10 seconds, and starts a new watch. It skips each second
+/// that it gave before, so the kept seconds of the server fill the gap of the disconnect.
+/// </summary>
+internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<HttpConnectionOptions>? configureConnection, TimeProvider time)
+    : ITrafficQueries
+{
+    private const string _hubExceptionPrefix = "HubException: ";
+
+    private static readonly TimeSpan[] _retryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
+
+    private static readonly ErrorType[] _knownTypes =
+    [
+        Errors.ValidationFailed, Errors.Rejected, Errors.NotFound, Errors.Conflict, Errors.Expired, Errors.SerializationFailed,
+        Errors.TemplateInvalid, Errors.UnsupportedVersion, Errors.RateLimited, Errors.OperationCancelled, Errors.Uninitialized,
+        Errors.Exception, Errors.Unavailable,
+    ];
+
+    public async ValueTask<ErrorOr<IReadOnlyList<TrafficScope>>> GetScopesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await using var connection = Connect();
+            await connection.StartAsync(ct);
+            return ErrorOr<IReadOnlyList<TrafficScope>>.ForValue(
+                await connection.InvokeAsync<IReadOnlyList<TrafficScope>>(TrafficHubNames.GetScopes, ct));
+        }
+        catch (Exception exception)
+        {
+            return ErrorOf(exception, ct);
+        }
+    }
+
+    public async IAsyncEnumerable<ErrorOr<TrafficSecond>> WatchAsync(
+        string? tenant, string? company, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (TrafficRules.CheckScope(tenant, company) is { } invalid)
+        {
+            yield return invalid;
+            yield break;
+        }
+
+        DateTime? lastGiven = null;
+        var failedConnects = 0;
+        var outageGiven = false;
+        while (true)
+        {
+            await using var connection = Connect();
+            var failure = await StartAsync(connection, ct);
+            if (failure is null)
+            {
+                await using var seconds = connection.StreamAsync<TrafficSecond>(TrafficHubNames.Watch, tenant, company, ct).GetAsyncEnumerator(ct);
+                (TrafficSecond? Second, Error? Error) next;
+                while ((next = await NextAsync(seconds, ct)).Second is { } second)
+                {
+                    (failedConnects, outageGiven) = (0, false);
+                    if (lastGiven is null || second.SecondUtc > lastGiven)
+                    {
+                        lastGiven = second.SecondUtc;
+                        yield return second;
+                    }
+                }
+
+                failure = next.Error;
+            }
+
+            if (ct.IsCancellationRequested)
+            {
+                yield break;
+            }
+
+            if (failure is { Type.IsTransient: false })
+            {
+                yield return failure;
+                yield break;
+            }
+
+            if (!outageGiven)
+            {
+                outageGiven = true;
+                yield return failure ?? new Error(Errors.Unavailable, "The traffic hub ended the watch.");
+            }
+
+            if (!await WaitToConnectAgainAsync(failedConnects++, ct))
+            {
+                yield break;
+            }
+        }
+    }
+
+    private HubConnection Connect() =>
+        new HubConnectionBuilder()
+            .WithUrl(
+                new Uri(RegistryApiClientExtensions.WithTrailingSlash(options.BaseAddress!), options.HubPath.TrimStart('/')),
+                connection =>
+                {
+                    connection.AccessTokenProvider = options.AccessTokenProvider;
+                    configureConnection?.Invoke(connection);
+                })
+            .AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default))
+            .Build();
+
+    private static async ValueTask<Error?> StartAsync(HubConnection connection, CancellationToken ct)
+    {
+        try
+        {
+            await connection.StartAsync(ct);
+            return null;
+        }
+        catch (Exception exception)
+        {
+            return ErrorOf(exception, ct);
+        }
+    }
+
+    /// <summary>Reads the next second, or gives the error that ended the stream, or neither at the end of the stream.</summary>
+    private static async ValueTask<(TrafficSecond? Second, Error? Error)> NextAsync(IAsyncEnumerator<TrafficSecond> seconds, CancellationToken ct)
+    {
+        try
+        {
+            return await seconds.MoveNextAsync() ? (seconds.Current, null) : (null, null);
+        }
+        catch (Exception exception)
+        {
+            return (null, ErrorOf(exception, ct));
+        }
+    }
+
+    private async ValueTask<bool> WaitToConnectAgainAsync(int failedConnects, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(_retryDelays[Math.Min(failedConnects, _retryDelays.Length - 1)], time, ct);
+            return true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Gives the error of a failed call (D233): the type of the name in a hub error, <see cref="Errors.Rejected"/> for 401
+    /// and 403, <see cref="Errors.OperationCancelled"/> for a cancel, and <see cref="Errors.Unavailable"/> for each other
+    /// failure of the connection.
+    /// </summary>
+    private static Error ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    {
+        OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
+        HubException hub when TypeOfHubError(hub.Message) is { } type => new Error(type),
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => new Error(Errors.Rejected, exception.Message),
+        _ => new Error(Errors.Unavailable, exception.Message),
+    };
+
+    /// <summary>The hub sends the name of the error type after <c>HubException: </c> of its message.</summary>
+    private static ErrorType? TypeOfHubError(string message)
+    {
+        var start = message.LastIndexOf(_hubExceptionPrefix, StringComparison.Ordinal);
+        return start < 0 ? null : Array.Find(_knownTypes, type => message.AsSpan(start + _hubExceptionPrefix.Length).SequenceEqual(type.Name));
+    }
+}

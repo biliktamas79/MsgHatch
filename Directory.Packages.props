@@ -77,8 +77,11 @@
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.*" />
   </ItemGroup>
 
-  <ItemGroup Label="WolverineExample.UserSimulator">
+  <ItemGroup Label="MsgHatch.Api.Client">
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.*" />
+  </ItemGroup>
+
+  <ItemGroup Label="WolverineExample.UserSimulator">
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.*" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.*" />
   </ItemGroup>

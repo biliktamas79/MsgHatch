@@ -122,6 +122,16 @@ public sealed class TrafficHubHost : IAsyncDisposable
         }
     }
 
+    /// <summary>A handler of the test server, for a client of the hub.</summary>
+    public HttpMessageHandler CreateHandler() => _app.GetTestServer().CreateHandler();
+
+    /// <summary>Stops the server, which closes each connection of the hub.</summary>
+    public Task StopAsync() => _app.StopAsync(Ct);
+
+    /// <summary>The bearer token of a caller: the role, and optionally the tenant and the company, separated by <c>:</c>.</summary>
+    public static string TokenOf(string role, string? tenant = null, string? company = null) =>
+        string.Join(':', new[] { role, tenant, company }.OfType<string>());
+
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync();
@@ -146,7 +156,10 @@ public sealed class TrafficHubHost : IAsyncDisposable
         }
     }
 
-    /// <summary>Signs in a caller with the role, the tenant, and the company of its headers. A caller with no role is not signed in.</summary>
+    /// <summary>
+    /// Signs in a caller with the role, the tenant, and the company of its headers, or of its bearer token of
+    /// <see cref="TokenOf"/>. A caller with no role is not signed in.
+    /// </summary>
     private sealed class HeaderHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
@@ -154,7 +167,7 @@ public sealed class TrafficHubHost : IAsyncDisposable
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
-            var role = Request.Headers[_roleHeader].ToString();
+            var (role, tenant, company) = CallerOf(Request.Headers);
             if (role.Length == 0)
             {
                 return Task.FromResult(AuthenticateResult.NoResult());
@@ -163,11 +176,26 @@ public sealed class TrafficHubHost : IAsyncDisposable
             Claim[] claims =
             [
                 new(ClaimTypes.Role, role),
-                .. new[] { _tenantHeader, _companyHeader }
-                    .Where(header => Request.Headers.ContainsKey(header))
-                    .Select(header => new Claim(header, Request.Headers[header].ToString())),
+                .. new[] { (_tenantHeader, tenant), (_companyHeader, company) }
+                    .Where(static claim => claim.Item2 is not null)
+                    .Select(static claim => new Claim(claim.Item1, claim.Item2!)),
             ];
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName)), SchemeName)));
+        }
+
+        private static (string Role, string? Tenant, string? Company) CallerOf(Microsoft.AspNetCore.Http.IHeaderDictionary headers)
+        {
+            var authorization = headers.Authorization.ToString();
+            if (authorization.StartsWith("Bearer ", StringComparison.Ordinal))
+            {
+                var parts = authorization["Bearer ".Length..].Split(':');
+                return (parts[0], parts.ElementAtOrDefault(1), parts.ElementAtOrDefault(2));
+            }
+
+            return (
+                headers[_roleHeader].ToString(),
+                headers.TryGetValue(_tenantHeader, out var tenant) ? tenant.ToString() : null,
+                headers.TryGetValue(_companyHeader, out var company) ? company.ToString() : null);
         }
     }
 }

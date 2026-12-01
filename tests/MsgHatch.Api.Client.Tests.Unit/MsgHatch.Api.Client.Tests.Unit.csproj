@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\src\MsgHatch.Api.Client\MsgHatch.Api.Client.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.AspNetCore\MsgHatch.AspNetCore.csproj" />
     <ProjectReference Include="..\MsgHatch.Domain.Tests.Unit\MsgHatch.Domain.Tests.Unit.csproj" />
+    <ProjectReference Include="..\MsgHatch.AspNetCore.Tests.Unit\MsgHatch.AspNetCore.Tests.Unit.csproj" />
   </ItemGroup>
 
   <ItemGroup>
