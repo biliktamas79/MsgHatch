@@ -4951,7 +4951,7 @@ Checks that the phase did not do:
 
 Goal: an email can have several To addresses, Cc and Bcc addresses, and Reply-To addresses, and each address can have a display name. A host sets the sender and the Reply-To of each email registration. A subscription can send one email to a fixed list of addresses (D351 to D356).
 
-Starting point: the commits of the fix phase 60, which another session does. The facts below are from phase 59, at the version 0.11.0, so the phase checks them again after phase 60. The owner asked for this phase after a review of the Transcend Messenger service. That service sends emails with several To addresses, a Bcc list for some companies, a sender name for each message type, and a Reply-To for each company.
+Starting point: the commits of the fix phase 60, at the version 0.12.0. The facts below are from phase 59, at the version 0.11.0, so the phase checks them again after phase 60. The owner asked for this phase after a review of the Transcend Messenger service. That service sends emails with several To addresses, a Bcc list for some companies, a sender name for each message type, and a Reply-To for each company.
 - `EmailMessage(To, Subject, HtmlBody, TextBody, From, Cc, Bcc)` has one `To` string and no Reply-To. Its envelope has the version 1, with the sample `OutgoingEmailMessage.v1.json`.
 - `EmailComposer` sets only `To`, `Subject`, and the bodies. It checks only that the route address is not blank.
 - The SES and the Resend clients send `From`, or else the sender of their options, one `To` address, `Cc`, and `Bcc`. No client sends a Reply-To. The SES client encodes only the sender name of its options.
@@ -5001,7 +5001,7 @@ Starting point: the commits of the fix phase 60, which another session does. The
    - The design gets D351 to D356 in the sections 4.4, 4.8, 4.10, and 4.17, and in the table of `DeliveryTargetKind`. Section 4.13 gets the note of D353: before the first publish, a persisted type of the library changes with no new version.
    - `docs/architecture.md` does not change, because the flow does not change.
 7. `VersionPrefix` raises the minor of the version of phase 60, from 0.12.0 to 0.13.0, because a new feature and a breaking change before 1.0.0 raise the minor. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the change of `EmailMessage.To` and for the new member of each public enum. The README of `MsgHatch.Channels.Email` shows the sender options and the address lists of the settings, as snippets that a test runs.
-8. Phase 62 starts from the commits of this phase (D356). Its texts of the version 0.11.0 become the version of this phase.
+8. The texts of the version 0.11.0 in the release phase 63 become the version of this phase (D356, D366).
 
 Not in this phase:
 - `From` in the settings of a subscription (D354).
@@ -5042,11 +5042,89 @@ Commit 1 holds the plan of this phase and the decisions D351 to D356. Commit 2 h
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of the version of item 7, and the SES and Resend integration tests pass on the machine of the owner.
 
-### Phase 62: Release 1.0.0
+### Phase 62: Partials of the Liquid engine
+
+Goal: a Liquid template renders shared partials from the template store with `render` and `include`, for example one email layout for all message types. A tenant and a company can override a partial, and a partial has its own languages (D362 to D366).
+
+Starting point: the commits of phase 61. The owner asked for this phase after a review of the Transcend Messenger service, whose 8 emails share one layout of 152 lines. Without partials, each Liquid body repeats that layout.
+- `MsgHatch.Templates.Liquid` references `Fluid.Core` `2.*`, and the restore takes 2.41.2. nuget.org lists the stable versions 3.0.0 and 3.0.1 (checked 2026-12-01 through the NuGet flat container API).
+- The engine shares one `TemplateOptions` for each payload type, with no file provider. `LiquidTemplateCheck` gives an issue for each `render` and `include` tag, and a render of such a tag gives `Errors.TemplateInvalid` (D208).
+- The Fluid documentation (through Context7) describes Fluid 3 in this way:
+  - `include`, `render`, and `from` read a partial through the asynchronous `ITemplateFileProvider`, which gets the path, the `TemplateContext`, and a cancellation token.
+  - The provider gives a `TemplateSourceInfo` with a last write time, a stream, and a cache key, or null for a missing partial. A missing partial gives a `FileNotFoundException`.
+  - Fluid resolves a partial one time for each render, and appends `DefaultFileExtension` (`.liquid`) when a path misses.
+  - `TemplateOptions` is immutable, and comes from `TemplateOptionsBuilder`, which also has `WithMaxRecursion` with the default 100.
+  - The default comparer of model names is `OrdinalIgnoreCase`, but D209 needs names that are case-sensitive.
+- Only the email F of `ExampleApp` uses the Liquid engine.
+
+1. Fluid 3 (D362):
+   - `Directory.Packages.props` gets `Fluid.Core` `3.*`.
+   - `LiquidOptions` builds the options with `TemplateOptionsBuilder`. They have the member types of the payload (D209), the comparer `StringComparer.Ordinal` for names, the `Undefined` callback (D207), 100,000 steps (D210), strict filters (D211), the output limit of 1,000,000 characters (D361), the time zone UTC, and the file provider of item 2. `DefaultFileExtension` is empty, so Fluid appends nothing to the name of a partial.
+   - `LiquidTemplateCheck`, `LiquidTemplateCache`, and `LiquidTemplate` change only where the API of Fluid 3 needs it.
+   - The checked facts of D207, D210, D211, D226, and D361 run again on Fluid 3, as tests: the unknown name, the null property, the step limit, the unknown filter, the `{% liquid %}` tag, the line and the column of a parse error, and the output limit.
+2. The partials (D363, D364):
+   - `MsgHatch.Templates` gets the reserved message type `Partials`. A message registration with that name fails at startup.
+   - The file provider of the engine reads the lookup of the render from the `TemplateContext`: the language, the scope, the kind, and the template selector of the tenant. It refuses a name that is not a valid part name. It finds the partial with `TemplateSelector`, and gives the template key of the partial as the cache key.
+   - A missing partial, a partial with a parse error, and a chain of partials deeper than the limit of Fluid give `Errors.TemplateInvalid` at render.
+   - `LiquidTemplateCheck` accepts `render` and `include` with a literal valid name, and gives an issue for each other name.
+   - The render of a draft (D255) also reads the partials, so the preview of a body shows its layout.
+3. The management of the partials (D365):
+   - `TemplateManager` and `TemplateLookupRules` accept the type `Partials` with each valid part name.
+   - A save of a partial checks its text with the check of the Liquid engine. A host with no Liquid registration gets `Errors.NotFound` for a save of a partial.
+   - The HTTP endpoints and the HTTP client of the templates need no new route.
+4. The example app: the email F of `ExampleApp` gets its frame from the partials `Partials.en.layout.html` and `Partials.hu.layout.html`.
+5. The documents:
+   - The design gets D362 to D366 in section 4.10, and section 4.11 gets the allocation of a Liquid render on Fluid 3.
+   - The README of `MsgHatch.Templates.Liquid` shows a layout partial, as a snippet that a test runs.
+   - The item "Partials of the Liquid engine" leaves the section "Later phases". A new later item adds pages for partials to the template admin UI.
+6. `VersionPrefix` raises the minor of the version of phase 61, because partials are a new feature, and the reserved name `Partials` and the move to Fluid 3 are breaking changes before 1.0.0. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the reserved name and for Fluid 3.
+7. The texts of the version 0.11.0 in the release phase 63 become the version of this phase (D366).
+
+Not in this phase:
+- Pages for partials in the template admin UI (D365).
+- A layout tag (D364).
+- Partials in the placeholder engine, which has no tags.
+
+Checks before the code:
+- The API changes of Fluid 3.0.1 against 2.41.2, for each Fluid type that the engine uses: `TemplateOptions`, `MemberAccessStrategy`, `AstVisitor`, `RenderStatement`, `IncludeStatement`, `FluidParser`, `FilterCollection`, and `NullEncoder`.
+- Whether the payload is visible in a partial of `render` and of `include`, and whether a parameter of `render` passes a captured text.
+- Whether Fluid caches a parsed partial by the cache key only, or also by the last write time. The version of a template key is the last write time in ticks in the file store, and 0 in the embedded store.
+- Where the `TemplateContext` of Fluid 3 keeps a value for the file provider, for example `AmbientValues`.
+- How the output limit of D361 works on Fluid 3, for example through `WithMaxOutputSize`, and whether it counts the text of a partial and a captured text.
+- The license and the target frameworks of Fluid.Core 3 and of its dependencies.
+- The allocation of a Liquid render on Fluid 3 (section 4.11).
+
+Tests:
+- The rows of the checked facts of item 1, on Fluid 3.
+- A body with `{% render 'layout' %}` renders the layout of its language, of the company folder, and of the store of the tenant, with the fallback of D123.
+- A partial in a text part reads the `.txt` partial.
+- A missing partial, a partial with a parse error, a partial that renders itself, and a partial with an endless loop give `Errors.TemplateInvalid`.
+- A partial that is saved with a new version renders its new text at the next render.
+- The check: a literal valid name gives no issue. A name with `/` or `.`, and a name from a variable, give an issue.
+- The layout with `capture` and `raw` encodes the text of the body one time.
+- The manager: a save of a partial with a parse error gives `Errors.TemplateInvalid`, and a valid partial is saved. A message registration with the name `Partials` fails at startup.
+- The preview of a draft body shows its layout.
+- Each new test fails first.
+
+Commits:
+1. "Plan phase 62: partials of the Liquid engine"
+2. "Move the Liquid engine to Fluid 3"
+3. "Read Liquid partials from the template store"
+4. "Save and check partials through the template API"
+5. "Use a layout partial in the Liquid email of the example app"
+6. "Describe the Liquid partials in the design and the README"
+7. "Record the commits and the checked facts of phase 62 in the plan"
+8. "Record phase 62 as done in README and AGENTS.md"
+
+Commit 1 holds the plan of this phase and the decisions D362 to D366. Commit 2 holds the version of item 6. Commit 8 holds item 7.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 6.
+
+### Phase 63: Release 1.0.0
 
 Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phase 61, and of each phase that the owner adds before the publish (D356). The plan of this phase had the number 57. The owner moved it to 62 after the fix phase 60 and phase 61, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+Starting point: the commits of phase 62, and of each phase that the owner adds before the publish (D356, D366). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, and phase 62, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
@@ -5077,11 +5155,11 @@ Tests: the phase changes no library code, so it adds no test. The README tests a
 Commits:
 1. "Set the first stable version 1.0.0"
 2. "Describe the compatibility promise and the release steps of 1.0.0"
-3. "Record the commits and the checked facts of phase 62 in the plan"
-4. "Record phase 62 as done in README and AGENTS.md"
+3. "Record the commits and the checked facts of phase 63 in the plan"
+4. "Record phase 63 as done in README and AGENTS.md"
 5. "Compare each pack with the published 1.0.0"
 
-The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-62` goes on commit 5.
+The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-63` goes on commit 5.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
@@ -5089,7 +5167,7 @@ Done when: the build has no errors and no warnings, all unit tests pass, `pwsh .
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
 - A template store in a database, for example SQLite, EF Core, or MongoDB, with `ITemplateWriter` (D218), so that a written template survives a deployment that replaces the template folder.
-- Partials of the Liquid engine (D208): `render` and `include` read a partial from the template store, with the lookups of the tenant, the company, and the language, through the asynchronous `ITemplateFileProvider` of the first stable Fluid 3.
+- Pages for the partials of the Liquid engine in the template admin UI (D365): a list of the partials of a store, and the editor for a new or a saved partial, with a field for its name.
 - A general block builder for HTML email templates, as an editor package that knows no engine (D240), for example `MsgHatch.Templates.Builder.AdminUI`:
   - Layout blocks (section, columns, text, button, image, and spacer) and data blocks (variable, repeat, and condition). The builder writes email HTML with tables and inline styles.
   - Each engine package gives a syntax adapter that writes and reads its data blocks: Liquid with `{{ Name }}`, `{% for %}`, and `{% if %}`, and the placeholder engine with `{{Name}}` only. The placeholder engine has no repeat and no condition, so the builder hides those blocks for it.

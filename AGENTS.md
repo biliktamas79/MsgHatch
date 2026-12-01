@@ -8,7 +8,7 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D361), architecture, and conventions.
+- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D366), architecture, and conventions.
 - `docs/roadmap.md` is the single source for the order of the phases, and for the items, tests, and commits of each phase.
 
 Read the current phase in the roadmap, and the design sections that it refers to, before you write code.
@@ -35,7 +35,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 | API clients | `MsgHatch.Api.Client`, `MsgHatch.Subscriptions.Api.Client`, `MsgHatch.Templates.Api.Client` |
 | Admin UIs | `MsgHatch.AdminUI`, `MsgHatch.Subscriptions.AdminUI`, `MsgHatch.Templates.AdminUI`, `MsgHatch.Templates.Liquid.AdminUI` |
 
-Phase 62, the release 1.0.0, has a detailed plan, and waits for the approval of the owner. Its plan had the number 57, so no phase has the number 57, and the texts of phases 58 and 59 call it phase 57. Phases 58 and 59 came before it: phase 58 changed no package, and phase 59 added the traffic monitoring, so the release 1.0.0 has it. Phase 60, the fixes of the pre-publish review, is done. Phase 61, the email address lists, has a detailed plan that the owner approved. Both come before phase 62 (D356), and the owner can add more phases before the publish. The section "Later phases" of the roadmap lists the next items.
+Phase 63, the release 1.0.0, has a detailed plan, and waits for the approval of the owner. Its plan had the number 57, so no phase has the number 57, and the texts of phases 58 and 59 call it phase 57. Phases 58 and 59 came before it: phase 58 changed no package, and phase 59 added the traffic monitoring, so the release 1.0.0 has it. Phase 60, the fixes of the pre-publish review, is done. Phase 61, the email address lists, has a detailed plan that the owner approved. Phase 62, the partials of the Liquid engine, has a detailed plan that the owner approved. Phases 61 and 62 come before phase 63 (D356, D366), and the owner can add more phases before the publish. The section "Later phases" of the roadmap lists the next items.
 
 ## Commands
 
