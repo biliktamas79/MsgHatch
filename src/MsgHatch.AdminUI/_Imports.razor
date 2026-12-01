@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.Extensions.DependencyInjection
 @using MsgHatch.Domain.Delivery
@@ -6,3 +7,4 @@
 @using MsgHatch.Domain.Identity
 @using MsgHatch.Domain.Management
 @using MsgHatch.Domain.Routing
+@attribute [Authorize(Policy = AdminUIPolicy.Name)]

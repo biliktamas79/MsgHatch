@@ -19,9 +19,13 @@ The host selects the API client, for example `UseTemplateApiClient` of `MsgHatch
 services.AddMsgHatchTemplatesAdminUI();
 ```
 
-The host maps the pages with the assembly of `TemplateAdminRoutes` as an additional assembly of its router, as `MsgHatch.AdminUI` describes. `AddTemplateEditor<TEditor>(engine)` registers the editor of one engine, for example `AddLiquidTemplateEditor` of `MsgHatch.Templates.Liquid.AdminUI`. An editor derives from `TemplateEditorBase`. The package has no options.
+The host maps the pages with the assembly of `TemplateAdminRoutes` as an additional assembly of its router, and registers the policy `AdminUIPolicy.Name` of each page, as `MsgHatch.AdminUI` describes. `AddTemplateEditor<TEditor>(engine)` registers the editor of one engine, for example `AddLiquidTemplateEditor` of `MsgHatch.Templates.Liquid.AdminUI`. An editor derives from `TemplateEditorBase`. The package has no options.
 
 ## Version history
+
+### 0.12.0 (2026-12-01)
+
+- Breaking: each page has `[Authorize(Policy = AdminUIPolicy.Name)]` of `MsgHatch.AdminUI` (D358). The host registers the policy, and its router uses `AuthorizeRouteView`.
 
 ### 0.7.1 (2026-11-26)
 

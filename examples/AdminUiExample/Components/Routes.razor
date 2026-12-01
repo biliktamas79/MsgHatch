@@ -1,5 +1,5 @@
 <Router AppAssembly="typeof(Routes).Assembly" AdditionalAssemblies="AdminUiApplication.AdminAssemblies">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
     </Found>
 </Router>

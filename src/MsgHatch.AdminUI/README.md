@@ -21,11 +21,17 @@ services.AddMsgHatchAdminUI();
 
 The host maps the pages with the assembly of the pages as an additional assembly of its router: `MapRazorComponents<App>().AddAdditionalAssemblies(typeof(RegistryAdminRoutes).Assembly)`.
 
+Each page of the MsgHatch admin UI packages requires the authorization policy `AdminUIPolicy.Name`, `MsgHatchAdmin` (D358). The host registers it, for example with `AddAuthorization(o => o.AddPolicy(AdminUIPolicy.Name, p => p.RequireRole("MsgHatchAdmin")))`, and calls `AddCascadingAuthenticationState`. Its router uses `AuthorizeRouteView`, not `RouteView`, so the policy also applies to each navigation in the circuit, and not only to the first request of a page.
+
 The live traffic page at `/msghatch/live-traffic` watches a tenant or one company through `ITrafficQueries`, for example the client of `UseTrafficApiClient`, or the in-process monitor of `UseTrafficMonitoring`. It groups the closed seconds into 60 bars of its interval of 1 to 10 seconds, and its switch "Test traffic" shows or hides the test messages with no call to the server. `RegistryAdminRoutes` and `DeliveryAdminRoutes` hold the routes of the pages, for a menu of the host. The host adds the authorization, and loads the bundle of the scoped styles `{assembly}.styles.css`. `AddMessageTypeColumn<TColumn>` adds a column of another package to the message types page. The package has no options.
 
 The admin UI example of the repository shows a complete host: [`AdminUiApplication.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/AdminUiExample/AdminUiApplication.cs).
 
 ## Version history
+
+### 0.12.0 (2026-12-01)
+
+- Breaking: each page has `[Authorize(Policy = AdminUIPolicy.Name)]`, with the policy name `MsgHatchAdmin` (D358). The host registers the policy, and its router uses `AuthorizeRouteView`, so the check also runs on each navigation in the circuit. Before, the pages had no authorization, so a user of a page with a weaker policy could navigate to them in the circuit.
 
 ### 0.11.0 (2026-12-01)
 

@@ -46,8 +46,12 @@ public static class AdminUiApplication
             traffic.AccessTokenProvider = () => Task.FromResult<string?>(example.Value.TrafficTokenOrApiToken));
         builder.Services.AddMsgHatchAdminUI().AddMsgHatchSubscriptionsAdminUI().AddMsgHatchTemplatesAdminUI().AddLiquidTemplateEditor();
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+        // ponytail: the example has no sign-in and listens only on localhost, so its policy admits each caller; a real host requires its admin role
+        builder.Services.AddAuthorization(static options => options.AddPolicy(AdminUIPolicy.Name, static policy => policy.RequireAssertion(static _ => true)));
+        builder.Services.AddCascadingAuthenticationState();
 
         var app = builder.Build();
+        app.UseAuthorization();
         app.UseAntiforgery();
         app.MapStaticAssets();
         app.MapRazorComponents<App>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(AdminAssemblies);

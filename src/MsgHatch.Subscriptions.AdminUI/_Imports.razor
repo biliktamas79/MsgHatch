@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.Extensions.DependencyInjection
 @using MsgHatch.AdminUI
@@ -8,3 +9,4 @@
 @using MsgHatch.Subscriptions
 @using MsgHatch.Subscriptions.Management
 @using MsgHatch.Subscriptions.Verification
+@attribute [Authorize(Policy = AdminUIPolicy.Name)]
