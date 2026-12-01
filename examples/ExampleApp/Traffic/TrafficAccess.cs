@@ -3,7 +3,8 @@ using System.Security.Claims;
 namespace ExampleApp.Traffic;
 
 /// <summary>
-/// The access rules of the live traffic (D339), for the traffic hub. The operator role
+/// The access rules of the live traffic (D339), for <c>CanWatch</c> of the traffic hub of the library (D349), and for the
+/// hub of the simulator. The operator role
 /// <see cref="ExampleApplication.DeliveryAdmin"/> watches each scope. A tenant admin watches its tenant, or one company
 /// of it. A company admin watches only its company. Only the operator sets the rate of the simulator, because the rate
 /// applies to all tenants.

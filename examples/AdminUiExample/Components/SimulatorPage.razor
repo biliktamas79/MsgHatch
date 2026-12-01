@@ -1,0 +1,92 @@
+@attribute [Route(Route)]
+@using System.Globalization
+@using ExampleApp.Traffic
+@using Microsoft.AspNetCore.SignalR.Client
+@using Microsoft.Extensions.Options
+@implements IAsyncDisposable
+@inject IOptions<AdminUiExampleOptions> Options
+@* The rate of the traffic simulator of ExampleApp (D340, D349): a server-side connection to its hub with the token of the options, so the browser holds no token. *@
+
+<AdminListPage Title="Simulator">
+<Filters>
+    @if (_state is { Enabled: true, CanSetEventsPerSecond: true } state)
+    {
+        <div>
+            <label class="form-label small mb-1" for="example-simulator-rate">Simulated events</label>
+            <select id="example-simulator-rate" class="form-select form-select-sm" value="@Rate(state.EventsPerSecond)" @onchange="OnEventsPerSecondChangedAsync">
+                @foreach (var rate in RateChoices(state.EventsPerSecond))
+                {
+                    <option value="@Rate(rate)">@Rate(rate) / s</option>
+                }
+            </select>
+        </div>
+    }
+</Filters>
+<ChildContent>
+    @if (_error is not null)
+    {
+        <div class="alert alert-danger py-2" role="alert" data-simulator-error>@_error</div>
+    }
+    else if (_state is { Enabled: false })
+    {
+        <p data-simulator-state>The simulator is off. Start ExampleApp with the launch profile Traffic.</p>
+    }
+    else if (_state is { CanSetEventsPerSecond: false })
+    {
+        <p data-simulator-state>The token has no role DeliveryAdmin, so it cannot set the rate of the simulator.</p>
+    }
+</ChildContent>
+</AdminListPage>
+
+@code {
+    /// <summary>The route of the page.</summary>
+    public const string Route = "/simulator";
+
+    private HubConnection? _connection;
+    private TrafficSimulatorState? _state;
+    private string? _error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var settings = Options.Value;
+        _connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(settings.ExampleAppAddress!, TrafficSimulatorNames.HubRoute.TrimStart('/')), options => options.AccessTokenProvider = () => Task.FromResult<string?>(settings.TrafficTokenOrApiToken))
+            .Build();
+        try
+        {
+            await _connection.StartAsync();
+            _state = await _connection.InvokeAsync<TrafficSimulatorState>(TrafficSimulatorNames.GetSimulatorMethod);
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = $"ExampleApp does not answer at {settings.ExampleAppAddress}: {(int?)exception.StatusCode} {exception.HttpRequestError}.";
+        }
+
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_connection is not null)
+        {
+            await _connection.DisposeAsync();
+        }
+    }
+
+    private async Task OnEventsPerSecondChangedAsync(ChangeEventArgs change)
+    {
+        var rate = double.Parse((string)change.Value!, CultureInfo.InvariantCulture);
+        var error = await _connection!.InvokeAsync<string?>(TrafficSimulatorNames.SetEventsPerSecondMethod, rate);
+        _error = error is null ? null : $"The hub refused the rate: {error}.";
+        _state = error is null ? _state! with { EventsPerSecond = rate } : _state;
+    }
+
+    private static IEnumerable<double> RateChoices(double current) => TrafficSimulatorNames.EventsPerSecondChoices.Append(current).Distinct().Order();
+
+    private static string Rate(double perSecond) => perSecond.ToString("0.##", CultureInfo.InvariantCulture);
+}

@@ -17,7 +17,8 @@ namespace ExampleApp;
 /// <summary>
 /// The web app of the example, in one process with both roles (D101, D102): the event consumer, the publishers of email,
 /// SignalR, and the broker, the subscription endpoints, the delivery endpoints, the registry endpoints, the template
-/// endpoints, and the SignalR hub.
+/// endpoints, the SignalR hub of the notifications, the traffic hub of the library (D349), and the hub of the traffic
+/// simulator.
 /// </summary>
 public static class ExampleApplication
 {
@@ -58,9 +59,10 @@ public static class ExampleApplication
             .UseEmailClient<LogEmailClient>()
             .UseSignalR<NotificationHub>()
             .UseWolverineBroker()
+            .UseTrafficMonitoring()
             .ConfigureInboxDispatch(static o => o.EnablePolling = false)
             .ConfigureOutboxDispatch(static o => o.EnablePolling = false);
-        builder.Services.AddTrafficStores().AddTrafficStats().AddTrafficSimulator();
+        builder.Services.AddTrafficSimulator();
         builder.Services.AddWolverine(ConfigureWolverine);
         builder.Services.AddHostedService<MsgHatchWorker>();
         builder.Services.AddExampleTelemetry().UseOtlpExporter();
@@ -77,7 +79,8 @@ public static class ExampleApplication
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapHub<NotificationHub>(HubRoute);
-        app.MapHub<TrafficHub>(TrafficNames.HubRoute);
+        app.MapMsgHatchTraffic(configure: static o => o.CanWatch = TrafficAccess.CanWatch).RequireAuthorization();
+        app.MapHub<TrafficSimulatorHub>(TrafficSimulatorNames.HubRoute);
         // ponytail: one policy for all subscription routes, add an administrator policy for the routes with no /me
         app.MapMsgHatchSubscriptions(SubscriptionsPrefix, static o => o.CurrentUser = CurrentUser).RequireAuthorization();
         app.MapMsgHatchDelivery(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);

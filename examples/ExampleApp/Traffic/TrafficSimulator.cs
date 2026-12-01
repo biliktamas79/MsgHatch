@@ -37,7 +37,7 @@ public sealed class TrafficSimulator(
 
     /// <summary>
     /// The simulated events of each second for all tenants. It starts at <see cref="TrafficSimulatorOptions.EventsPerSecond"/>,
-    /// and the next tick uses a new rate. <see cref="TrafficHub"/> checks the rate before it sets it.
+    /// and the next tick uses a new rate. <see cref="TrafficSimulatorHub"/> checks the rate before it sets it.
     /// </summary>
     public double EventsPerSecond
     {

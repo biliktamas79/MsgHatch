@@ -10,7 +10,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
-using static ExampleApp.Tests.Unit.TestTypes.TrafficMessages;
+using static ExampleApp.Tests.Unit.TestTypes.TrafficTenants;
 
 namespace ExampleApp.Tests.Unit.Traffic;
 

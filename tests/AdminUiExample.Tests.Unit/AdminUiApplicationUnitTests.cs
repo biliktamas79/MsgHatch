@@ -11,8 +11,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using MsgHatch.AdminUI;
+using MsgHatch.Api.Client;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Domain.Traffic;
 using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Verification;
 using MsgHatch.Templates;
@@ -181,7 +183,7 @@ public sealed class AdminUiApplicationUnitTests
 
         // Assert
         Assert.Equal(
-            ["Channels", "Message types", "Subscriptions", "Templates", "Verification", "Traffic", "Live traffic", "Outbox", "Inbox"],
+            ["Channels", "Message types", "Subscriptions", "Templates", "Verification", "Traffic", "Live traffic", "Simulator", "Outbox", "Inbox"],
             links.Select(static match => match.Groups["text"].Value));
     }
 
@@ -196,7 +198,8 @@ public sealed class AdminUiApplicationUnitTests
     [InlineData("/msghatch/message-types", "Message types")]
     [InlineData("/msghatch/message-types/A/edit", "Message types")]
     [InlineData("/msghatch/traffic", "Traffic")]
-    [InlineData("/live-traffic", "Live traffic")]
+    [InlineData("/msghatch/live-traffic", "Live traffic")]
+    [InlineData("/simulator", "Simulator")]
     [InlineData("/msghatch/outbox", "Outbox")]
     [InlineData("/msghatch/outbox/00000000-0000-0000-0000-000000000001", "Outbox")]
     [InlineData("/msghatch/inbox", "Inbox")]
@@ -216,6 +219,22 @@ public sealed class AdminUiApplicationUnitTests
         Assert.Equal([link], active.Select(static match => match.Groups["text"].Value));
     }
 
+    [Theory]
+    [InlineData(null, _testToken)]
+    [InlineData("traffic-token", "traffic-token")]
+    public async Task Build_ClientHost_SelectsTheTrafficClientWithTheAddressAndTheTokenOfTheOptions(string? trafficToken, string expectedToken)
+    {
+        // Arrange
+        await using var app = Build(new RecordingHandler(), trafficToken: trafficToken);
+
+        // Act
+        var options = app.Services.GetRequiredService<IOptions<TrafficApiClientOptions>>().Value;
+
+        // Assert
+        Assert.Equal(("http://127.0.0.1:5080/", "/hubs/traffic", expectedToken), (options.BaseAddress?.AbsoluteUri, options.HubPath, await options.AccessTokenProvider!()));
+        Assert.NotNull(app.Services.GetRequiredService<ITrafficQueries>());
+    }
+
     [Fact]
     public async Task Start_NoApiToken_StopsTheStartWithAnOptionsError()
     {
@@ -226,12 +245,16 @@ public sealed class AdminUiApplicationUnitTests
         await Assert.ThrowsAsync<OptionsValidationException>(() => app.StartAsync(TestContext.Current.CancellationToken));
     }
 
-    private static WebApplication Build(RecordingHandler handler, string? token = _testToken)
+    private static WebApplication Build(RecordingHandler handler, string? token = _testToken, string? trafficToken = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing", ApplicationName = typeof(AdminUiApplication).Assembly.GetName().Name });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders().AddFakeLogging();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [$"{AdminUiExampleOptions.SectionName}:ApiToken"] = token });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{AdminUiExampleOptions.SectionName}:ApiToken"] = token,
+            [$"{AdminUiExampleOptions.SectionName}:TrafficToken"] = trafficToken,
+        });
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(http => http.PrimaryHandler = handler));
         return AdminUiApplication.Build(builder);
     }

@@ -1,31 +1,16 @@
 namespace ExampleApp.Traffic;
 
 /// <summary>
-/// The log events of the live traffic, 9010 to 9019 of the range of the example, as source-generated extension methods
-/// of <see cref="ILogger"/>. A closed second, a count, and a send that succeeds write no log record (D338).
+/// The log events of the traffic simulator, 9010 to 9019 of the range of the example, as source-generated extension
+/// methods of <see cref="ILogger"/>. The library logs the traffic monitoring with its own events (D343).
 /// </summary>
 public static partial class TrafficLoggerExtensions
 {
-    /// <summary>The event id of <see cref="TrafficStatsStarted"/>.</summary>
-    public const int TrafficStatsStartedId = 9010;
-
     /// <summary>The event id of <see cref="TrafficSimulatorStarted"/>.</summary>
     public const int TrafficSimulatorStartedId = 9011;
 
-    /// <summary>The event id of <see cref="TrafficSecondSendFailed"/>.</summary>
-    public const int TrafficSecondSendFailedId = 9013;
-
-    /// <summary>The event id of <see cref="TrafficCompanyLookupFailed"/>.</summary>
-    public const int TrafficCompanyLookupFailedId = 9014;
-
     /// <summary>The event id of <see cref="SimulatedEventFailed"/>.</summary>
     public const int SimulatedEventFailedId = 9015;
-
-    /// <summary>The stats publisher started.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="historySeconds">The closed seconds that the publisher keeps for each tenant.</param>
-    [LoggerMessage(TrafficStatsStartedId, LogLevel.Information, "The traffic stats start, and keep {HistorySeconds} s for each tenant")]
-    public static partial void TrafficStatsStarted(this ILogger logger, int historySeconds);
 
     /// <summary>The traffic simulator started.</summary>
     /// <param name="logger">The logger.</param>
@@ -33,21 +18,6 @@ public static partial class TrafficLoggerExtensions
     /// <param name="tenants">The tenants of the simulated events.</param>
     [LoggerMessage(TrafficSimulatorStartedId, LogLevel.Information, "The traffic simulator sends {EventsPerSecond} events per second to {Tenants}")]
     public static partial void TrafficSimulatorStarted(this ILogger logger, double eventsPerSecond, string tenants);
-
-    /// <summary>The hub did not accept a closed second. The next second goes out at its time.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="tenant">The tenant of the second.</param>
-    /// <param name="company">The company of the second, or null for the whole tenant.</param>
-    /// <param name="exception">The error of the send.</param>
-    [LoggerMessage(TrafficSecondSendFailedId, LogLevel.Warning, "The traffic second of {Tenant} {Company} did not go out")]
-    public static partial void TrafficSecondSendFailed(this ILogger logger, string? tenant, string? company, Exception exception);
-
-    /// <summary>The recipient directory gave an error for the company of a user, so the rows of the user appear only in the window of the tenant.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="tenant">The tenant.</param>
-    /// <param name="errorType">The name of the error type.</param>
-    [LoggerMessage(TrafficCompanyLookupFailedId, LogLevel.Warning, "The traffic stats could not read the company of a user of {Tenant}: {ErrorType}")]
-    public static partial void TrafficCompanyLookupFailed(this ILogger logger, string? tenant, string errorType);
 
     /// <summary>The inbox did not accept a simulated event.</summary>
     /// <param name="logger">The logger.</param>

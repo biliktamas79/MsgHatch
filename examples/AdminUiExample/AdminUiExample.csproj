@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\ExampleApp\Traffic\TrafficStats.cs" Link="LiveTraffic\TrafficStats.cs" />
+    <Compile Include="..\ExampleApp\Traffic\TrafficSimulatorContract.cs" Link="Simulator\TrafficSimulatorContract.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,34 +1,35 @@
 using System.Net.WebSockets;
-using System.Threading.Channels;
 using ExampleApp.Traffic;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Traffic;
 
 namespace ExampleApp.Tests.Unit.TestTypes;
 
 /// <summary>
-/// A SignalR client of the traffic hub on the test server, with the token in the header <c>Authorization</c>, as the .NET
-/// client of <c>AdminUiExample</c> sends it. It keeps each closed second that it gets.
+/// A SignalR client of the traffic hub or of the hub of the simulator on the test server, with the token in the header
+/// <c>Authorization</c>, as the .NET client of <c>AdminUiExample</c> sends it.
 /// </summary>
 public sealed class TrafficHubClient : IAsyncDisposable
 {
-    private readonly Channel<TrafficSecond> _seconds = Channel.CreateUnbounded<TrafficSecond>();
+    /// <summary>The route of the traffic hub of the library, which <c>ExampleApp</c> maps with its default.</summary>
+    public const string TrafficHubRoute = "/hubs/traffic";
 
     private TrafficHubClient(HubConnection connection)
     {
         Connection = connection;
-        connection.On<TrafficSecond>(TrafficNames.SecondMethod, second => _seconds.Writer.TryWrite(second));
     }
 
     public HubConnection Connection { get; }
 
-    public static async Task<TrafficHubClient> ConnectAsync(ExampleWebApp example, string token, CancellationToken ct)
+    public static async Task<TrafficHubClient> ConnectAsync(ExampleWebApp example, string token, CancellationToken ct, string route = TrafficHubRoute)
     {
         var server = example.App.GetTestServer();
         var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress, TrafficNames.HubRoute), options =>
+            .WithUrl(new Uri(server.BaseAddress, route), options =>
             {
                 options.Transports = HttpTransportType.WebSockets;
                 options.SkipNegotiation = true;
@@ -45,33 +46,41 @@ public sealed class TrafficHubClient : IAsyncDisposable
         return client;
     }
 
-    public Task<TrafficWatch> WatchAsync(string? tenant, string? company, CancellationToken ct) =>
-        Connection.InvokeAsync<TrafficWatch>(TrafficNames.WatchMethod, tenant, company, ct);
-
-    public Task<IReadOnlyList<TrafficScope>> GetScopesAsync(CancellationToken ct) =>
-        Connection.InvokeAsync<IReadOnlyList<TrafficScope>>(TrafficNames.GetScopesMethod, ct);
-
-    public Task<TrafficSimulatorState> GetSimulatorAsync(CancellationToken ct) =>
-        Connection.InvokeAsync<TrafficSimulatorState>(TrafficNames.GetSimulatorMethod, ct);
-
-    public Task<string?> SetEventsPerSecondAsync(double eventsPerSecond, CancellationToken ct) =>
-        Connection.InvokeAsync<string?>(TrafficNames.SetEventsPerSecondMethod, eventsPerSecond, ct);
-
-    /// <summary>Waits for the first closed second that matches, at most for the hang guard of the tests.</summary>
-    public async Task<TrafficSecond> WaitForSecondAsync(Func<TrafficSecond, bool> matches, CancellationToken ct)
+    /// <summary>
+    /// Watches a scope, and gives the first second that matches, or the error type of the hub, at most for the hang guard
+    /// of the tests.
+    /// </summary>
+    public async Task<(TrafficSecond? Second, string? ErrorType)> FirstSecondAsync(
+        string? tenant, string? company, Func<TrafficSecond, bool> matches, CancellationToken ct)
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, hang.Token);
-        await foreach (var second in _seconds.Reader.ReadAllAsync(linked.Token))
+        try
         {
-            if (matches(second))
+            await foreach (var second in Connection.StreamAsync<TrafficSecond>("Watch", tenant, company, linked.Token))
             {
-                return second;
+                if (matches(second))
+                {
+                    return (second, null);
+                }
             }
         }
+        catch (HubException exception)
+        {
+            return (null, exception.Message[(exception.Message.LastIndexOf("HubException: ", StringComparison.Ordinal) + "HubException: ".Length)..]);
+        }
 
-        throw new InvalidOperationException("The hub closed the stream of seconds.");
+        throw new InvalidOperationException("The hub ended the stream with no second.");
     }
+
+    public Task<IReadOnlyList<TrafficScope>> GetScopesAsync(CancellationToken ct) =>
+        Connection.InvokeAsync<IReadOnlyList<TrafficScope>>("GetScopes", ct);
+
+    public Task<TrafficSimulatorState> GetSimulatorAsync(CancellationToken ct) =>
+        Connection.InvokeAsync<TrafficSimulatorState>(TrafficSimulatorNames.GetSimulatorMethod, ct);
+
+    public Task<string?> SetEventsPerSecondAsync(double eventsPerSecond, CancellationToken ct) =>
+        Connection.InvokeAsync<string?>(TrafficSimulatorNames.SetEventsPerSecondMethod, eventsPerSecond, ct);
 
     public ValueTask DisposeAsync() => Connection.DisposeAsync();
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.AdminUI;
 using MsgHatch.AdminUI.DependencyInjection;
+using MsgHatch.Api.Client;
 using MsgHatch.Api.Client.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Subscriptions.AdminUI;
@@ -17,7 +18,8 @@ namespace AdminUiExample;
 
 /// <summary>
 /// The Interactive Server host of the admin UIs (D239). It has no message type and no store: it calls the subscription,
-/// template, registry, and delivery APIs of <c>ExampleApp</c> through the HTTP clients, for all reads and writes (D235).
+/// template, registry, and delivery APIs of <c>ExampleApp</c> through the HTTP clients, for all reads and writes (D235),
+/// and watches the live traffic through the client of the traffic hub, with the token of its options (D349).
 /// </summary>
 public static class AdminUiApplication
 {
@@ -38,7 +40,10 @@ public static class AdminUiApplication
             .UseSubscriptionApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
             .UseTemplateApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
             .UseRegistryApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
-            .UseDeliveryApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>());
+            .UseDeliveryApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
+            .UseTrafficApiClient();
+        builder.Services.AddOptions<TrafficApiClientOptions>().Configure<IOptions<AdminUiExampleOptions>>(static (traffic, example) =>
+            traffic.AccessTokenProvider = () => Task.FromResult<string?>(example.Value.TrafficTokenOrApiToken));
         builder.Services.AddMsgHatchAdminUI().AddMsgHatchSubscriptionsAdminUI().AddMsgHatchTemplatesAdminUI().AddLiquidTemplateEditor();
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
