@@ -82,7 +82,8 @@ public static class ExampleApplication
         app.MapMsgHatchTraffic(configure: static o => o.CanWatch = TrafficAccess.CanWatch).RequireAuthorization();
         app.MapHub<TrafficSimulatorHub>(TrafficSimulatorNames.HubRoute);
         // ponytail: one policy for all subscription routes, add an administrator policy for the routes with no /me
-        app.MapMsgHatchSubscriptions(SubscriptionsPrefix, static o => o.CurrentUser = CurrentUser).RequireAuthorization();
+        app.MapMsgHatchSubscriptions(SubscriptionsPrefix).RequireAuthorization();
+        app.MapMsgHatchMySubscriptions(static o => o.CurrentUser = CurrentUser, SubscriptionsPrefix).RequireAuthorization();
         app.MapMsgHatchDelivery(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);
         app.MapMsgHatchDeliveryContent(DeliveryPrefix).RequireAuthorization(DeliveryContent);
         app.MapMsgHatchRegistry(RegistryPrefix).RequireAuthorization(RegistryAdmin);

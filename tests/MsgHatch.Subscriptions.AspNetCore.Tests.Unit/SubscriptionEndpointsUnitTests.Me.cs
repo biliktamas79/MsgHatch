@@ -48,10 +48,10 @@ public sealed partial class SubscriptionEndpointsUnitTests
     }
 
     [Fact]
-    public async Task MapMsgHatchSubscriptions_CurrentTenantWithNoCurrentUser_Throws()
+    public async Task MapMsgHatchMySubscriptions_CurrentTenantWithNoCurrentUser_Throws()
     {
         // Arrange
-        static void TenantOnly(SubscriptionEndpointOptions options) => options.CurrentTenant = static _ => EndpointHost.T2;
+        static void TenantOnly(MySubscriptionEndpointOptions options) => options.CurrentTenant = static _ => EndpointHost.T2;
 
         // Act
         var start = EndpointHost.StartAsync(TenantOnly);

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
@@ -18,7 +19,7 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(SubscriptionEndpointOptions));
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(MySubscriptionEndpointOptions));
 
     [Fact]
     public async Task MapMsgHatchSubscriptions_ReadmeSetup_MapsNoMeRoute()
@@ -39,22 +40,35 @@ public sealed class ReadmeUnitTests
     }
 
     [Fact]
-    public async Task MapMsgHatchSubscriptions_CurrentUserOfTheReadme_MapsTheMeRoutes()
+    public async Task MapMsgHatchMySubscriptions_SetupOfTheReadme_GivesTheAdministratorPolicyOnlyToTheAdministratorRoutes_D357()
     {
         // Arrange
         await using var app = await BuildAppAsync();
 
         // Act
         #region readme:setup-me
-        app.MapMsgHatchSubscriptions("/subscriptions", o =>
+        app.MapMsgHatchSubscriptions()
+            .RequireAuthorization("SubscriptionAdmin");
+        app.MapMsgHatchMySubscriptions(o =>
         {
             o.CurrentUser = user => user.FindFirstValue("sub") is { } id ? UserId.Create(id).Value : null;
-        });
+        }).RequireAuthorization();
         #endregion
 
         // Assert
-        Assert.Contains(RoutePatterns(app), IsMeRoute);
+        var policies = PoliciesOfTheMeAndTheOtherRoutes(app);
+        Assert.Equal(("default", "SubscriptionAdmin"), (policies[true], policies[false]));
     }
+
+    private static Dictionary<bool, string> PoliciesOfTheMeAndTheOtherRoutes(WebApplication app) =>
+        ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+            .GroupBy(route => IsMeRoute(route.RoutePattern.RawText!))
+            .ToDictionary(
+                group => group.Key,
+                group => string.Join(
+                    ",",
+                    group.SelectMany(route => route.Metadata.GetOrderedMetadata<IAuthorizeData>())
+                        .Select(static data => data.Policy ?? "default").Distinct().Order(StringComparer.Ordinal)));
 
     private static Task<WebApplication> BuildAppAsync()
     {

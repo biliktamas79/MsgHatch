@@ -60,7 +60,7 @@ public sealed class EndpointHost : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<EndpointHost> StartAsync(Action<SubscriptionEndpointOptions>? configure = null)
+    public static async Task<EndpointHost> StartAsync(Action<MySubscriptionEndpointOptions>? configureMe = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -75,13 +75,18 @@ public sealed class EndpointHost : IAsyncDisposable
         builder.Services.AddKeyedSingleton(TenantKey.For(T2), t2Verifier);
         var app = builder.Build();
         app.Use(SignInFromHeaders);
-        app.MapMsgHatchSubscriptions(configure: configure);
+        app.MapMsgHatchSubscriptions();
+        if (configureMe is not null)
+        {
+            app.MapMsgHatchMySubscriptions(configureMe);
+        }
+
         await app.StartAsync(Ct);
         return new EndpointHost(app, manager, t2Manager, verifier, t2Verifier);
     }
 
     /// <summary>The <c>/me</c> options of the tests: the user and the tenant of the claims that the headers give.</summary>
-    public static void WithSignedInUser(SubscriptionEndpointOptions options)
+    public static void WithSignedInUser(MySubscriptionEndpointOptions options)
     {
         options.CurrentUser = static user => user.FindFirst(UserHeader)?.Value is { } id ? new UserId(id) : null;
         options.CurrentTenant = static user => user.FindFirst(TenantHeader)?.Value is { } tenant ? new TenantId(tenant) : null;
