@@ -235,3 +235,13 @@ Load the skill `writing-tests` (the test guide `.claude/skills/writing-tests/SKI
 - The README check reads the regions and the `Readme` files of the unit and the integration test project of a package together, and runs in the unit test project.
 - Tests use only the public API and the DI setup methods. Do not add `InternalsVisibleTo`.
 - Each new test fails first.
+
+## Lessons
+
+These lessons of phase 59 apply to each test, each break run, and each commit:
+
+- Run the tests in their own step, and read the counts of passed and failed tests and the exit code before a commit. A pipe gives the exit code of its last command, so a commit after `dotnet test ... | grep ...` can commit a failed test.
+- After a break run, restore each file with a copy that gives it a new time, for example `cp` of bash or a `touch` after the copy, and compare it with the backup. PowerShell `Copy-Item` keeps the old time, so an incremental build skips the file and keeps the broken code.
+- Probe a behavior of a runtime, a framework, or a library with a small test or program before a design or a test depends on it, and record the result as a checked fact. A Debug build makes the state machine of an async method a class, so an allocation test of an async method compares a call that counts with a call that counts nothing, and a Release benchmark measures the whole call.
+- A test that reads a stream or waits for an asynchronous event links the token of the test runner with the time limit `TestHost.HangGuard`, so a break fails the test and does not hang the run.
+- A bUnit test waits for each render after an event or a background update with `WaitForAssertion`, also after a synchronous `Change`, because under the load of the whole test project the render can come after the next line.
