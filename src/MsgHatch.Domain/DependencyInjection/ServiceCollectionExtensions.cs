@@ -10,6 +10,7 @@ using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Telemetry;
+using MsgHatch.Domain.Traffic;
 
 namespace MsgHatch.Domain.DependencyInjection;
 
@@ -26,7 +27,8 @@ public static class ServiceCollectionExtensions
     /// <see cref="MsgHatchBuilder.UseRegistryQueries"/> (D268, D269), the in-process <see cref="IRegistryCommands"/> as the
     /// default of <see cref="MsgHatchBuilder.UseRegistryCommands"/> (D283), the in-process <see cref="IDeliveryQueries"/> and
     /// <see cref="IDeliveryCommands"/> as the defaults of <see cref="MsgHatchBuilder.UseDeliveryQueries"/> and
-    /// <see cref="MsgHatchBuilder.UseDeliveryCommands"/> (D289), and <see cref="TimeProvider.System"/>
+    /// <see cref="MsgHatchBuilder.UseDeliveryCommands"/> (D289), the in-process <see cref="ITrafficQueries"/> as the default of
+    /// <see cref="MsgHatchBuilder.UseTrafficQueries"/> (D344), and <see cref="TimeProvider.System"/>
     /// if the host has registered no <see cref="TimeProvider"/>. The options bind from the root of the configuration
     /// sections of MsgHatch in the <c>IConfiguration</c> of the host, by default the section <c>MsgHatch</c> (D328). Each
     /// other section of MsgHatch is under this root. Only the first call binds the options and sets the root, and a later
@@ -89,7 +91,11 @@ public static class ServiceCollectionExtensions
             .AddDefaultTenantService<IDeliveryQueries>(
                 ServiceLifetime.Scoped, static (tenantServices, key) => DeliveryManager.Create(tenantServices, key), DeliveryQueriesLoggingWrapper.Wrap)
             .AddDefaultTenantService<IDeliveryCommands>(
-                ServiceLifetime.Scoped, static (tenantServices, key) => DeliveryManager.Create(tenantServices, key), DeliveryCommandsLoggingWrapper.Wrap);
+                ServiceLifetime.Scoped, static (tenantServices, key) => DeliveryManager.Create(tenantServices, key), DeliveryCommandsLoggingWrapper.Wrap)
+            .AddDefaultTenantService<ITrafficQueries>(
+                ServiceLifetime.Singleton,
+                static (tenantServices, _) => tenantServices.GetService<TrafficMonitor>() ?? (ITrafficQueries)TrafficMonitoringOff.Instance,
+                TrafficQueriesLoggingWrapper.Wrap);
     }
 
     private static void AddCoreOptions(IServiceCollection services, MsgHatchSetup setup)

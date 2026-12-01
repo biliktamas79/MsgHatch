@@ -1,0 +1,37 @@
+using Microsoft.Extensions.Logging;
+
+namespace MsgHatch.Domain.Traffic;
+
+/// <summary>
+/// The log events of the traffic monitoring, with the event ids 3400 to 3499 (section 4.16, D343). A closed second and a
+/// count write no record.
+/// </summary>
+internal static partial class Log
+{
+    [LoggerMessage(
+        EventId = 3400, Level = LogLevel.Information,
+        Message = "Traffic monitor started, and keeps {HistorySeconds} s for each tenant")]
+    public static partial void TrafficMonitorStarted(this ILogger logger, int historySeconds);
+
+    [LoggerMessage(
+        EventId = 3401, Level = LogLevel.Debug,
+        Message = "Traffic {Operation} of tenant {Tenant} gave the count {Count} in {ElapsedMs} ms")]
+    public static partial void ReadSucceeded(this ILogger logger, string operation, string? tenant, int count, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 3402,
+        Message = "Traffic {Operation} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void OperationFailed(
+        this ILogger logger, LogLevel level, string operation, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 3403, Level = LogLevel.Debug,
+        Message = "Traffic watch of tenant {Tenant} and company {Company} started")]
+    public static partial void WatchStarted(this ILogger logger, string? tenant, string? company);
+
+    [LoggerMessage(
+        EventId = 3404, Level = LogLevel.Debug,
+        Message = "Traffic watch of tenant {Tenant} and company {Company} ended after {Seconds} seconds in {ElapsedMs} ms")]
+    public static partial void WatchEnded(this ILogger logger, string? tenant, string? company, int seconds, double elapsedMs);
+}

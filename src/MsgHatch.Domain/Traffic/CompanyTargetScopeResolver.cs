@@ -1,0 +1,14 @@
+using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Routing;
+
+namespace MsgHatch.Domain.Traffic;
+
+/// <summary>
+/// The default company of a try (D345): the id of a company target, and no company for a user target or a tenant target,
+/// because the core does not know the company of a user.
+/// </summary>
+internal sealed class CompanyTargetScopeResolver : ITrafficScopeResolver
+{
+    public ValueTask<string?> CompanyOfAsync(TenantKey tenant, DeliveryTarget target, CancellationToken ct) =>
+        ValueTask.FromResult(target.Kind == DeliveryTargetKind.Company ? target.Id : null);
+}

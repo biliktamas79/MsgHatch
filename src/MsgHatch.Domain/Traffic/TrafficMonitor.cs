@@ -1,0 +1,257 @@
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+
+namespace MsgHatch.Domain.Traffic;
+
+/// <summary>
+/// The live traffic of the process, second by second (D343, D344). Each tick closes the seconds that no count can reach
+/// any more, keeps them for each tenant for <see cref="TrafficOptions.HistorySeconds"/>, and writes each closed second to
+/// the bounded channel of each watch of its tenant. A watch first gets the kept seconds of its scope, so a new or
+/// reconnected chart has its history, and a slow watch drops its oldest second, so it never holds the monitor.
+/// </summary>
+internal sealed class TrafficMonitor(
+    TrafficCounter counter,
+    ITrafficScopeResolver resolver,
+    IOptions<TrafficOptions> options,
+    TimeProvider time,
+    ILogger<TrafficMonitor> logger) : ITrafficMonitor, ITrafficQueries
+{
+    /// <summary>
+    /// The age in seconds at which the monitor closes a second. A count of a second runs during that second, so no count
+    /// of it runs once the second after it ended.
+    /// </summary>
+    public const int CloseDelaySeconds = 2;
+
+    /// <summary>The closed seconds that a watch holds for a slow reader before it drops its oldest second.</summary>
+    public const int WatchBufferSeconds = 60;
+
+    private readonly Lock _lock = new();
+    private readonly Dictionary<TenantKey, TenantHistory> _tenants = [];
+    private readonly List<Watcher> _watchers = [];
+    private long? _lastClosed;
+
+    public async ValueTask RunAsync(CancellationToken ct)
+    {
+        logger.TrafficMonitorStarted(options.Value.HistorySeconds);
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await CloseDueSecondsAsync(ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+    }
+
+    public ValueTask<ErrorOr<IReadOnlyList<TrafficScope>>> GetScopesAsync(CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<TrafficScope> scopes =
+            [
+                .. _tenants
+                    .OrderBy(static pair => pair.Key.Tenant is null)
+                    .ThenBy(static pair => pair.Key.Tenant?.Value, StringComparer.Ordinal)
+                    .Select(static pair => new TrafficScope(
+                        pair.Key.Tenant?.Value, CanWatchTenant: true, [.. pair.Value.Companies.Order(StringComparer.Ordinal)])),
+            ];
+            return ValueTask.FromResult<ErrorOr<IReadOnlyList<TrafficScope>>>(ErrorOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
+        }
+    }
+
+    public async IAsyncEnumerable<ErrorOr<TrafficSecond>> WatchAsync(
+        string? tenant, string? company, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (TrafficRules.CheckScope(tenant, company) is { } error)
+        {
+            yield return error;
+            yield break;
+        }
+
+        var watcher = new Watcher(TenantKey.For(tenant is null ? null : new TenantId(tenant)), company);
+        List<TrafficSecond> backfill;
+        lock (_lock)
+        {
+            var history = HistoryOf(watcher.Tenant).Add(company);
+            backfill = [.. history.Seconds.Select(second => ScopeSecond(watcher.Tenant, company, second))];
+            _watchers.Add(watcher);
+        }
+
+        try
+        {
+            foreach (var second in backfill)
+            {
+                yield return second;
+            }
+
+            while (await NextOrNullAtCancelAsync(watcher.Seconds.Reader, ct) is { } next)
+            {
+                yield return next;
+            }
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                _watchers.Remove(watcher);
+            }
+        }
+    }
+
+    private static async ValueTask<TrafficSecond?> NextOrNullAtCancelAsync(ChannelReader<TrafficSecond> reader, CancellationToken ct)
+    {
+        try
+        {
+            return await reader.ReadAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Closes each second that no count can reach any more. After a stall, it closes only the seconds that the buckets
+    /// still hold.
+    /// </summary>
+    // ponytail: after a stall of more than 14 s, a reused bucket holds the counts of two seconds; a stall that long is a failure of the host
+    private async Task CloseDueSecondsAsync(CancellationToken ct)
+    {
+        var lastClosable = time.GetUtcNow().ToUnixTimeSeconds() - CloseDelaySeconds;
+        var oldestInBuckets = lastClosable - (TrafficCounter.BucketCount - CloseDelaySeconds) + 1;
+        for (var second = Math.Max((_lastClosed ?? lastClosable - 1) + 1, oldestInBuckets); second <= lastClosable; second++)
+        {
+            await CloseAsync(second, counter.Take(second), ct);
+            _lastClosed = second;
+        }
+    }
+
+    private async Task CloseAsync(long second, TrafficSnapshot snapshot, CancellationToken ct)
+    {
+        var secondUtc = DateTime.UnixEpoch.AddSeconds(second);
+        var tries = await TriesWithCompanyAsync(snapshot, ct);
+        lock (_lock)
+        {
+            foreach (var tenant in snapshot.Received.Select(static count => count.Key.Tenant).Concat(tries.Select(static row => row.Tenant)))
+            {
+                HistoryOf(tenant);
+            }
+
+            foreach (var (tenant, history) in _tenants)
+            {
+                var closed = new TenantSecond(secondUtc, ReceivedOf(snapshot, tenant), [.. tries.Where(row => row.Tenant == tenant).Select(static row => row.Row)]);
+                history.Keep(closed, options.Value.HistorySeconds);
+                foreach (var watcher in _watchers.Where(watcher => watcher.Tenant == tenant))
+                {
+                    watcher.Seconds.Writer.TryWrite(ScopeSecond(tenant, watcher.Company, closed));
+                }
+            }
+        }
+    }
+
+    private TenantHistory HistoryOf(TenantKey tenant)
+    {
+        if (!_tenants.TryGetValue(tenant, out var history))
+        {
+            history = new TenantHistory();
+            _tenants.Add(tenant, history);
+        }
+
+        return history;
+    }
+
+    private async Task<List<(TenantKey Tenant, CompanyTries Row)>> TriesWithCompanyAsync(TrafficSnapshot snapshot, CancellationToken ct)
+    {
+        List<(TenantKey Tenant, CompanyTries Row)> rows = [];
+        foreach (var (key, count) in snapshot.Tries)
+        {
+            var company = await resolver.CompanyOfAsync(key.Tenant, key.Target, ct);
+            rows.Add((key.Tenant, new CompanyTries(company, key.MessageType, key.Channel, key.Outcome, key.Test, count)));
+        }
+
+        return rows;
+    }
+
+    private static TrafficSecond ScopeSecond(TenantKey tenant, string? company, TenantSecond second) =>
+        new(tenant.Tenant?.Value, company, second.SecondUtc, company is null ? second.Received : [],
+            OutgoingOf(company is null ? second.Tries : second.Tries.Where(row => row.Company == company)));
+
+    private static ReceivedTraffic[] ReceivedOf(TrafficSnapshot snapshot, TenantKey tenant) =>
+    [
+        .. snapshot.Received
+            .Where(count => count.Key.Tenant == tenant)
+            .GroupBy(static count => (count.Key.MessageType, count.Key.Test))
+            .Select(static group => new ReceivedTraffic(
+                group.Key.MessageType, group.Key.Test, group.Sum(static count => count.Processed), group.Sum(static count => count.FailedTries)))
+            .OrderBy(static row => row.MessageType, StringComparer.Ordinal).ThenBy(static row => row.Test),
+    ];
+
+    private static OutgoingTraffic[] OutgoingOf(IEnumerable<CompanyTries> tries) =>
+    [
+        .. tries
+            .GroupBy(static row => (row.MessageType, row.Channel, row.Outcome, row.Test))
+            .Select(static group => new OutgoingTraffic(group.Key.MessageType, group.Key.Channel, group.Key.Outcome, group.Key.Test, group.Sum(static row => row.Tries)))
+            .OrderBy(static row => row.MessageType, StringComparer.Ordinal)
+            .ThenBy(static row => row.Channel, StringComparer.Ordinal)
+            .ThenBy(static row => row.Outcome)
+            .ThenBy(static row => row.Test),
+    ];
+
+    /// <summary>One watch: its scope, and the closed seconds that its reader did not read yet.</summary>
+    private sealed class Watcher(TenantKey tenant, string? company)
+    {
+        public TenantKey Tenant { get; } = tenant;
+
+        public string? Company { get; } = company;
+
+        public Channel<TrafficSecond> Seconds { get; } = Channel.CreateBounded<TrafficSecond>(
+            new BoundedChannelOptions(WatchBufferSeconds) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+    }
+
+    /// <summary>The kept closed seconds of one tenant, and the companies that its traffic or its watches named.</summary>
+    private sealed class TenantHistory
+    {
+        private readonly Queue<TenantSecond> _seconds = new();
+
+        public IEnumerable<TenantSecond> Seconds => _seconds;
+
+        public HashSet<string> Companies { get; } = new(StringComparer.Ordinal);
+
+        public TenantHistory Add(string? company)
+        {
+            if (company is not null)
+            {
+                Companies.Add(company);
+            }
+
+            return this;
+        }
+
+        public void Keep(TenantSecond second, int historySeconds)
+        {
+            _seconds.Enqueue(second);
+            while (_seconds.Count > historySeconds)
+            {
+                _seconds.Dequeue();
+            }
+
+            Companies.UnionWith(second.Tries.Select(static row => row.Company).OfType<string>());
+        }
+    }
+
+    /// <summary>
+    /// One closed second of a tenant, with the company of each row of tries. The rows are structs in arrays, and an idle
+    /// second holds the shared empty arrays, so a kept second costs little memory.
+    /// </summary>
+    private sealed record TenantSecond(DateTime SecondUtc, ReceivedTraffic[] Received, CompanyTries[] Tries);
+
+    private readonly record struct CompanyTries(string? Company, string MessageType, string Channel, PublishOutcome Outcome, bool Test, long Tries);
+}

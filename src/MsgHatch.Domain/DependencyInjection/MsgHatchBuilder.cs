@@ -321,7 +321,9 @@ public sealed class MsgHatchBuilder
     /// <summary>
     /// Turns on the traffic monitoring (D343): the traffic wrappers of the inbox and the outbox dispatch stores count each
     /// processed event, each failed try of an event, and each recorded try of an outgoing message, outside the logging
-    /// wrappers, in each order of the setup calls. The options bind from the section <c>Traffic</c> under the root of
+    /// wrappers, in each order of the setup calls. It registers <see cref="ITrafficMonitor"/>, which the host runs in its
+    /// worker, the default <see cref="ITrafficScopeResolver"/> when the host has none (D345), and the monitor as the
+    /// in-process <see cref="ITrafficQueries"/> (D344). The options bind from the section <c>Traffic</c> under the root of
     /// <c>AddMsgHatch</c>, by default <c>MsgHatch:Traffic</c>. A second call adds nothing.
     /// </summary>
     /// <returns>This builder.</returns>
@@ -335,8 +337,25 @@ public sealed class MsgHatchBuilder
         Services.AddOptions<TrafficOptions>().BindConfiguration(SectionPathOf(TrafficOptions.SectionKey)).ValidateOnStart();
         Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TrafficOptions>, TrafficOptionsValidator>());
         Services.AddSingleton(static services => new TrafficCounter(services.GetRequiredService<TimeProvider>()));
+        Services.TryAddSingleton<ITrafficScopeResolver>(static _ => new CompanyTargetScopeResolver());
+        Services.AddSingleton(static services => new TrafficMonitor(
+            services.GetRequiredService<TrafficCounter>(), services.GetRequiredService<ITrafficScopeResolver>(),
+            services.GetRequiredService<IOptions<TrafficOptions>>(), services.GetRequiredService<TimeProvider>(),
+            Loggers.For<TrafficMonitor>(services)));
+        Services.AddSingleton<ITrafficMonitor>(static services => services.GetRequiredService<TrafficMonitor>());
         return this;
     }
+
+    /// <summary>
+    /// Selects the implementation of <see cref="ITrafficQueries"/>, for example the client of a traffic hub, in place of the
+    /// in-process default of <c>AddMsgHatch</c>, as a singleton tenant service with its logging wrapper (D231, D344). The
+    /// order of the calls does not matter. A second selection gives a setup error.
+    /// </summary>
+    /// <param name="factory">The factory of the queries of one tenant key. Its service provider gives the tenant services of that key.</param>
+    /// <param name="setupMethod">The setup method of a package that calls this method, so that a second selection names it (D62).</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTrafficQueries(Func<IServiceProvider, TenantKey, ITrafficQueries> factory, string? setupMethod = null) =>
+        UseTenantService(ServiceLifetime.Singleton, factory, TrafficQueriesLoggingWrapper.Wrap, setupMethod ?? nameof(UseTrafficQueries));
 
     /// <summary>
     /// Registers the registry settings store as a singleton, with its logging wrapper (section 4.20). The storage
