@@ -49,6 +49,7 @@ services.AddMsgHatch()
 ### 0.12.0 (2026-12-01)
 
 - Breaking: an id in a file or folder name has each `.` as `%2E` (D359). So the tenant `..` cannot name the parent folder, and Windows cannot remove the final dot of a tenant such as `acme.`. A stored file of an id with a dot keeps its old name, so move it before the update.
+- A failed rename of a new message file also deletes the marker of the message, so the next add stores the message. Before, the next add reported success and stored nothing.
 
 ### 0.8.0 (2026-11-26)
 

@@ -157,6 +157,24 @@ public sealed class FileSystemInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_AgainAfterTheRenameOfTheFirstAddFailed_StoresTheMessage()
+    {
+        // Arrange
+        var message = AMessage(T1, id: Guid.Parse("00000000-0000-0000-0000-0000000000d2"));
+        var blockedName = Path.Combine(
+            Store.RootPath, "inbox", "pending", "20300101000000000_0000000000_00000000-0000-0000-0000-0000000000d2_t1.json");
+        Directory.CreateDirectory(blockedName); // a folder with the name of the new file makes the rename fail
+        await TenantStore(T1).AddAsync(message, Ct);
+        Directory.Delete(blockedName);
+
+        // Act
+        await TenantStore(T1).AddAsync(message, Ct);
+
+        // Assert
+        Assert.Equal(message.Delivery.Id, Assert.Single((await ClaimAsync()).Value.Messages).Delivery.Id);
+    }
+
+    [Fact]
     public async Task AddAsync_SameIdForATenantAndForThatTenantWithAFinalDot_StoresBothMessages()
     {
         // Arrange

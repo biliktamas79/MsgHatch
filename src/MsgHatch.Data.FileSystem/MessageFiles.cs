@@ -29,7 +29,8 @@ internal sealed class MessageFiles
     /// <summary>
     /// Adds a message file to the folder of its status, for a new message <c>pending</c>, when its key has no marker
     /// yet. The file goes to a temporary file first. Then the marker is created with <see cref="FileMode.CreateNew"/>,
-    /// and a rename gives the file its name.
+    /// and a rename gives the file its name. A rename that fails deletes the marker again, so the next add can store
+    /// the message.
     /// </summary>
     /// <returns>False when the key is already stored.</returns>
     // ponytail: a crash between the marker and the rename loses the message, use a database store when a crash must not lose one
@@ -43,8 +44,22 @@ internal sealed class MessageFiles
             return false;
         }
 
-        File.Move(temporary, path);
+        MoveOrForget(temporary, path, marker);
         return true;
+    }
+
+    private static void MoveOrForget(string temporary, string path, string marker)
+    {
+        try
+        {
+            File.Move(temporary, path);
+        }
+        catch
+        {
+            File.Delete(marker);
+            File.Delete(temporary);
+            throw;
+        }
     }
 
     /// <summary>
