@@ -184,7 +184,7 @@ A file name is `{dueAtUtc:yyyyMMddHHmmssfff}_{sequence:D10}_{key}.json`:
 - `dueAtUtc` is the next try time. In `claimed`, it is the end of the lease.
 - `sequence` counts the files that one store instance adds with the same time prefix. So a sort by name keeps the add order of the messages with the same due time (D144).
 - The key of an outgoing message is its id. The key of a received message is its id and the name of its tenant.
-- The name of a tenant or another id in a name is escaped with `Uri.EscapeDataString`. Then each capital letter A to Z becomes `^` and the small letter, because Windows and macOS ignore the case of a name, but an id is case-sensitive.
+- The name of a tenant or another id in a name is escaped with `Uri.EscapeDataString`. Then each capital letter A to Z becomes `^` and the small letter, because Windows and macOS ignore the case of a name, but an id is case-sensitive. Each `.` becomes `%2E`, so that no id names the folder `.` or `..`, and Windows cannot remove a final dot (D359).
 
 The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the design shows a whole outgoing message file with one failed try.
 
@@ -338,7 +338,7 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 | `TenantConnectionString` | `Data Source=data/msghatch-{tenant}.db` | Required. It must contain `{tenant}`. |
 | `SystemConnectionString` | `Data Source=data/msghatch.db` | Required. It must not contain `{tenant}`. |
 
-- The store puts the tenant id into `{tenant}` with the escape of the file stores (D172): `Uri.EscapeDataString`, and then each capital letter A to Z as `^` and the small letter. So the tenant `a|b` gives `msghatch-a%7^cb.db`, and the tenants `Acme` and `acme` give `msghatch-^acme.db` and `msghatch-acme.db`.
+- The store puts the tenant id into `{tenant}` with the escape of the file stores (D172): `Uri.EscapeDataString`, then each capital letter A to Z as `^` and the small letter, and each `.` as `%2E` (D359). So the tenant `a|b` gives `msghatch-a%7^cb.db`, the tenants `Acme` and `acme` give `msghatch-^acme.db` and `msghatch-acme.db`, and the tenant `acme.com` gives `msghatch-acme%2Ecom.db`.
 - `SqliteInboxStore` and `SqliteOutboxStore` are keyed singletons with `KeyedService.AnyKey`, one instance for each key, on the file of that key. The tenant store of a key is `For(key)` of that instance.
 - The system file holds the messages with no tenant, the state rows of the channels, and the registry settings of `SqliteRegistrySettingsStore`.
 - Each file has the full schema of section 3.1, and the store creates it at the first operation on the file. So the first claim makes the file of each tenant of the tenant source.
