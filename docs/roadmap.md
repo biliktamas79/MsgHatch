@@ -4946,6 +4946,12 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The edit page offers the builder and the raw editor for one part, so the extension point of D240 changes from one editor for each engine to a choice of editors.
   - The markers are needed only in the text of the template store. An email client can remove them from a sent email, because the builder never reads a sent email.
   - The phase checks the license of each JavaScript library that it uses.
+- An SMTP email client, for example `MsgHatch.Channels.Email.Smtp`, with the pattern of the SES and Resend clients:
+  - The client implements `IEmailClient` on MailKit, with one `UseSmtp` setup method (D60). It returns an `Error` for each failure, and does not throw. A 5xx reply of the server is a permanent error. A 4xx reply, a timeout, and a lost connection are transient errors.
+  - The options are the host, the port, the TLS mode, the user name, the password, and the sender. As in the SES client, the sender of the options applies when `EmailMessage.From` is null.
+  - An optional callback of the host gives an OAuth2 access token for SMTP AUTH. Office 365 needs it, because Exchange Online turns off Basic authentication for SMTP AUTH by default for existing tenants at the end of December 2026. The package references no identity library, so the host gets the token, for example with `Azure.Identity`.
+  - One client reaches each provider that speaks SMTP: Office 365, the SMTP endpoint of Amazon SES, a relay of the host, and other email services.
+  - The integration tests send to an SMTP catcher that Testcontainers starts, for example Mailpit, and read each received email through the HTTP API of the catcher. They need no account and no secret. The phase checks the license of MailKit and of the image.
 - SMS and push channels.
 - Batched try records: one store call records the tries of several sent messages, for more throughput on one channel.
 - More direct broker clients, one for each SDK, with the same pattern as SNS: `Azure.Messaging.ServiceBus`, `Confluent.Kafka`, and `RabbitMQ.Client`.
