@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
@@ -37,14 +38,14 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
                 new OutboxChannelWork(
                     transport, store, upgrades, options, downOptions.Get(transport.Channel.Name),
                     testDelivery.Get(transport.Channel.Name), retryOptions, time, metrics, logger),
-                options, signal, time, metrics)),
+                options, signal, time, metrics, logger)),
         ]);
     }
 
     private static DispatchLoop<OutgoingMessage> ObservedLoop(
-        OutboxChannelWork work, DispatchOptions options, IDispatchSignal signal, TimeProvider time, MsgHatchMetrics metrics)
+        OutboxChannelWork work, DispatchOptions options, IDispatchSignal signal, TimeProvider time, MsgHatchMetrics metrics, ILogger logger)
     {
-        var loop = new DispatchLoop<OutgoingMessage>(work, options, signal, time);
+        var loop = new DispatchLoop<OutgoingMessage>(work, options, signal, time, logger);
         metrics.ObserveQueue(work.Channel.Name, () => loop.QueueLength);
         metrics.ObserveChannel(work.Channel, () => work.LastClaimWasDown);
         return loop;

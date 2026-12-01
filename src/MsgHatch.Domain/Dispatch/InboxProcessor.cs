@@ -19,10 +19,11 @@ internal sealed class InboxProcessor(DispatchLoop<ReceivedMessage> loop) : IInbo
         var handlers = services.GetRequiredService<MsgHatchSetup>().Messages
             .DistinctBy(static message => message.Type)
             .ToFrozenDictionary(static message => message.Type);
+        var logger = Loggers.For<InboxProcessor>(services);
         var work = new InboxWork(
             services.GetRequiredService<IInboxDispatchStore>(), services.GetRequiredService<IServiceScopeFactory>(), handlers, options,
-            services.GetRequiredService<IOptionsMonitor<RetryOptions>>(), time, Loggers.For<InboxProcessor>(services));
-        var loop = new DispatchLoop<ReceivedMessage>(work, options, services.GetRequiredService<IDispatchSignal>(), time);
+            services.GetRequiredService<IOptionsMonitor<RetryOptions>>(), time, logger);
+        var loop = new DispatchLoop<ReceivedMessage>(work, options, services.GetRequiredService<IDispatchSignal>(), time, logger);
         services.GetRequiredService<MsgHatchMetrics>().ObserveQueue(DispatchTopic.Inbox.Name, () => loop.QueueLength);
         return new InboxProcessor(loop);
     }

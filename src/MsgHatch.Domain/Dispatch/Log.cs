@@ -29,4 +29,9 @@ internal static partial class Log
         EventId = 1403, Level = LogLevel.Information,
         Message = "Channel {Channel} is up again after a health check, after {DownSeconds} seconds down")]
     public static partial void ChannelUp(this ILogger logger, string channel, double downSeconds);
+
+    [LoggerMessage(
+        EventId = 1404, Level = LogLevel.Error,
+        Message = "A claim round of the dispatch loop of {Topic} failed with an exception, and the loop tries again after {DelaySeconds} seconds")]
+    public static partial void ClaimRoundFailed(this ILogger logger, string topic, double delaySeconds, Exception exception);
 }

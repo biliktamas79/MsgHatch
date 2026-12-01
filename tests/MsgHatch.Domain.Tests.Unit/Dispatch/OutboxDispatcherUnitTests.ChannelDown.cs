@@ -225,6 +225,29 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     [Fact]
+    public async Task RunAsync_HealthCheckThatThrows_LogsTheExceptionAndClaimsAgainAfterThePollDelay()
+    {
+        // Arrange
+        _doubles.ClaimsGive(TestChannel.Id, ClaimDown(ADownState(_doubles.Now.AddSeconds(30))));
+        _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct)
+            .ReturnsForAnyArgs(_ => ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        var transport = TestTransports.For(TestChannel.Id);
+        transport.CheckHealthAsync(Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromException<Error?>(new InvalidOperationException()), ValueTask.FromResult<Error?>(null));
+        await using var provider = BuildWithTheDownOptions(transport);
+        await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
+        await _doubles.NextClaimAsync();
+        _doubles.Time.Advance(await _doubles.Time.NextWaitAsync());
+
+        // Act
+        _doubles.Time.Advance(await _doubles.Time.NextWaitAsync());
+
+        // Assert
+        await _doubles.NextClaimAsync();
+        Assert.Equal(LogLevel.Error, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1404).Level);
+    }
+
+    [Fact]
     public async Task RunAsync_CheckThatAnotherInstanceRuns_DoesNotCheckTheHealth()
     {
         // Arrange

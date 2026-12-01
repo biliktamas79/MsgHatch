@@ -227,6 +227,10 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 
 ## Version history
 
+### 0.12.0 (2026-12-01)
+
+- A claim round of a dispatch loop that throws, for example in the health check of a transport of the host, no longer stops the loop. The loop logs the event 1404 at the level Error, waits the poll delay, and claims again. The work queue completes at each end of the claim loop, so its workers end with it.
+
 ### 0.11.0 (2026-12-01)
 
 - The traffic monitoring (D343 to D345): `UseTrafficMonitoring` with `TrafficOptions.HistorySeconds`, the traffic wrappers of the dispatch stores, `ITrafficMonitor`, `ITrafficQueries` with `UseTrafficQueries`, `ITrafficScopeResolver`, and `TrafficRules`. `AddMsgHatch` registers the in-process `ITrafficQueries`, which gives `ValidationFailed` with no traffic monitoring.

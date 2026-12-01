@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Time;
 
@@ -7,10 +8,12 @@ namespace MsgHatch.Domain.Dispatch;
 /// <summary>
 /// One dispatch loop (section 4.9): a claim loop writes the claimed messages into a bounded work queue, and the send
 /// workers read it. The claim loop waits for the earliest of a signal of its topic, the next due time, a time that a
-/// worker gives to it, and the poll delay (D102, D103).
+/// worker gives to it, and the poll delay (D102, D103). A claim round that throws, for example a health check of a
+/// transport of the host, is logged, and the loop tries again after the poll delay (section 4.12).
 /// </summary>
 /// <typeparam name="T">The message type.</typeparam>
-internal sealed class DispatchLoop<T>(IDispatchWork<T> work, DispatchOptions options, IDispatchSignal signal, TimeProvider time)
+internal sealed class DispatchLoop<T>(
+    IDispatchWork<T> work, DispatchOptions options, IDispatchSignal signal, TimeProvider time, ILogger logger)
     where T : class
 {
     private readonly Lock _gate = new();
@@ -34,8 +37,15 @@ internal sealed class DispatchLoop<T>(IDispatchWork<T> work, DispatchOptions opt
         var queue = Channel.CreateBounded<T>(new BoundedChannelOptions(options.QueueCapacity) { SingleWriter = true });
         _queue = queue;
         Task[] workers = [.. Enumerable.Range(0, options.MaxDegreeOfParallelism).Select(_ => WorkAsync(queue.Reader, ct))];
-        await ClaimUntilCancelledAsync(queue, ct);
-        queue.Writer.TryComplete();
+        try
+        {
+            await ClaimUntilCancelledAsync(queue, ct);
+        }
+        finally
+        {
+            queue.Writer.TryComplete();
+        }
+
         await Task.WhenAll(workers);
     }
 
@@ -75,11 +85,25 @@ internal sealed class DispatchLoop<T>(IDispatchWork<T> work, DispatchOptions opt
                     continue;
                 }
 
-                pollDelay = await ClaimOneRoundAsync(queue.Writer, free, pollDelay, ct);
+                pollDelay = await ClaimOneRoundSafelyAsync(queue.Writer, free, pollDelay, ct);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+        }
+    }
+
+    private async ValueTask<TimeSpan> ClaimOneRoundSafelyAsync(ChannelWriter<T> writer, int free, TimeSpan pollDelay, CancellationToken ct)
+    {
+        try
+        {
+            return await ClaimOneRoundAsync(writer, free, pollDelay, ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger.ClaimRoundFailed(work.Topic.Name, pollDelay.TotalSeconds, exception);
+            await Task.Delay(pollDelay, time, ct);
+            return Longer(pollDelay);
         }
     }
 
