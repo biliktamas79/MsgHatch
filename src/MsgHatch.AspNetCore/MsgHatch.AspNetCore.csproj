@@ -18,6 +18,7 @@
     <Compile Include="..\Shared\ErrorProblems.cs" Link="Shared\ErrorProblems.cs" />
     <Compile Include="..\Shared\DeliveryApiRoutes.cs" Link="Shared\DeliveryApiRoutes.cs" />
     <Compile Include="..\Shared\RegistryApiRoutes.cs" Link="Shared\RegistryApiRoutes.cs" />
+    <Compile Include="..\Shared\TrafficHubNames.cs" Link="Shared\TrafficHubNames.cs" />
   </ItemGroup>
 
 </Project>
