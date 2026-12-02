@@ -5115,7 +5115,7 @@ Starting point: the commits of phase 61. The owner asked for this phase after a 
    - The README of `MsgHatch.Templates.Liquid` shows a layout partial, as a snippet that a test runs.
    - The item "Partials of the Liquid engine" leaves the section "Later phases". A new later item adds pages for partials to the template admin UI.
 6. `VersionPrefix` raises the minor of the version of phase 61, because partials are a new feature, and the reserved name `Partials` and the move to Fluid 3 are breaking changes before 1.0.0. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the reserved name and for Fluid 3.
-7. The texts of the version 0.11.0 in the release phase 66 become the version of this phase (D366).
+7. The texts of the version 0.13.0 of phase 61 in the release phase 66 become the version of this phase (D366).
 
 Not in this phase:
 - Pages for partials in the template admin UI (D365).
