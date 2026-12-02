@@ -13,19 +13,24 @@ public static class SubscriptionEndpoints
     /// channels, the message types, and the list, read, create, update, and delete of the subscriptions (D231). It also maps
     /// <c>POST {prefix}/verification</c> of <see cref="Verification.IRoutingVerifier"/> (D163). Each route takes the optional
     /// query parameter <c>tenantId</c>, and uses the services of <see cref="TenantKey.For"/> that tenant, or of
-    /// <see cref="TenantKey.None"/>. The routes accept each company id and user id, so they are for administrators. The
+    /// <see cref="TenantKey.None"/>, when <see cref="SubscriptionEndpointOptions.CanAccess"/> allows it (D369). The routes
+    /// accept each company id and user id, so they are for administrators. The
     /// library adds no authorization, so the consumer adds it on the returned group, for example with
     /// <c>.RequireAuthorization("SubscriptionAdmin")</c>. <see cref="MapMsgHatchMySubscriptions"/> maps the routes of the
     /// end users as a separate group (D357).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
+    /// <param name="configure">The options of this group. With no <see cref="SubscriptionEndpointOptions.CanAccess"/>, a <c>tenantId</c> gives 403.</param>
     /// <returns>The route group.</returns>
-    public static RouteGroupBuilder MapMsgHatchSubscriptions(this IEndpointRouteBuilder routes, string prefix = "/subscriptions")
+    public static RouteGroupBuilder MapMsgHatchSubscriptions(
+        this IEndpointRouteBuilder routes, string prefix = "/subscriptions", Action<SubscriptionEndpointOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(prefix);
-        var group = routes.MapGroup(prefix);
+        var options = new SubscriptionEndpointOptions();
+        configure?.Invoke(options);
+        var group = routes.MapGroup(prefix).WithMetadata(options);
         new SubscriptionRoutes(signedInUser: null, signedInTenant: null).MapTo(group);
         SubscriptionRoutes.MapVerificationTo(group);
         return group;

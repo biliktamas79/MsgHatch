@@ -20,12 +20,31 @@ app.MapMsgHatchTemplates()
     .RequireAuthorization("TemplateAdmin");
 ```
 
-The default prefix is `/templates`, and `MapMsgHatchTemplates("/admin/templates")` sets another one. The HTTP client of `MsgHatch.Templates.Api.Client` calls the same routes. The package has no options.
+The default prefix is `/templates`, and `MapMsgHatchTemplates("/admin/templates")` sets another one. The HTTP client of `MsgHatch.Templates.Api.Client` calls the same routes.
+
+## Tenants
+
+A route uses the template store of the tenant of the query value `tenantId` only when the host allows it (D369). `MapMsgHatchTemplates` takes options with `CanAccess`, a function of the caller, the tenant or null, and a cancellation token:
+
+[//]: # (snippet: tenants)
+```csharp
+app.MapMsgHatchTemplates(configure: o => o.CanAccess = (caller, tenant, ct) =>
+        ValueTask.FromResult(tenant is not { } id || caller.HasClaim("tenant", id.Value)))
+    .RequireAuthorization("TemplateAdmin");
+```
+
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid gives 400 before the function. The options are code only, with no configuration section:
+
+[//]: # (options: TemplateEndpointOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `CanAccess` | `Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>?` | none | Gives true when the caller may use the data of the tenant, or of no tenant for null. With no function, a `tenantId` gives 403. |
 
 ## Version history
 
 ### 0.15.0 (2026-12-02)
 
+- Breaking: a route with the query value `tenantId` gives 403 `Rejected` when the host gives no `CanAccess` (D369). `MapMsgHatchTemplates` takes the last parameter `configure` with `TemplateEndpointOptions.CanAccess`, a function of the caller, the tenant or null, and a cancellation token, and a request with no `tenantId` runs as before, so a host with no tenants changes nothing. With a function, each request asks it, also a request with no tenant, and a refusal gives 403. A `tenantId` that is not valid gives 400 before the function.
 - The problem details of a server error have one fixed `detail`: for `Unavailable`, `Exception`, and `SerializationFailed`, and for each error with an exception (D367). The message of such an error can have the text of an exception, for example a file path or a value of a key. Each other error keeps its message as the detail.
 
 ### 0.9.0 (2026-11-26)

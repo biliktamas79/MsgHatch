@@ -135,7 +135,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     public async Task Post_TenantId_GivesALocationWithTheTenantId()
     {
         // Arrange
-        await using var host = await EndpointHost.StartAsync();
+        await using var host = await EndpointHost.StartAsync(configure: EndpointHost.AllowEachTenant);
         host.T2Manager.CreateAsync(default!, Ct).ReturnsForAnyArgs(EndpointHost.Success(Scenario.S6));
 
         // Act

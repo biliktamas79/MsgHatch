@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -13,10 +14,13 @@ namespace MsgHatch.Templates.AspNetCore.Tests.Unit.TestTypes;
 /// A web application on a <see cref="TestServer"/> with the template endpoints, and a manager substitute for
 /// <see cref="TenantKey.None"/> and for the tenant <c>t2</c>. Each substitute gives the entry of a save with the version
 /// 7, the text <c>Order of {{Name}}</c> with the version 5 for a read, two entries for a list, no error for a delete, one part
-/// with two engines, and two issues for a check.
+/// with two engines, and two issues for a check. Each request has the caller <see cref="CallerName"/>, and with no
+/// options a <c>tenantId</c> gives 403 (D369).
 /// </summary>
 public sealed class TemplateEndpointHost : IAsyncDisposable
 {
+    public const string CallerName = "editor";
+
     public static readonly TenantId T2 = new("t2");
 
     private readonly WebApplication _app;
@@ -39,7 +43,10 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<TemplateEndpointHost> StartAsync()
+    /// <summary>The access rule of a host that lets each caller use each tenant.</summary>
+    public static void AllowEachTenant(TemplateEndpointOptions options) => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true);
+
+    public static async Task<TemplateEndpointHost> StartAsync(Action<TemplateEndpointOptions>? configure = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -48,7 +55,12 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
         AddBoth(builder.Services, TenantKey.None, manager);
         AddBoth(builder.Services, TenantKey.For(T2), t2Manager);
         var app = builder.Build();
-        app.MapMsgHatchTemplates();
+        app.Use(static (context, next) =>
+        {
+            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, CallerName)], "Test"));
+            return next(context);
+        });
+        app.MapMsgHatchTemplates(configure: configure);
         await app.StartAsync(Ct);
         return new TemplateEndpointHost(app, manager, t2Manager);
     }

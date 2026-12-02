@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -17,7 +18,8 @@ namespace MsgHatch.AspNetCore;
 /// <summary>
 /// The routes of the two route groups of the delivery management (section 4.19). Each route takes the optional query
 /// parameter <c>tenantId</c> and calls <see cref="IDeliveryQueries"/> or <see cref="IDeliveryCommands"/> of that tenant key
-/// (D289), except the pause, resume, purge, and test data routes: they act on all tenants, so a <c>tenantId</c> gives 400.
+/// (D289), when <see cref="DeliveryEndpointOptions.CanAccess"/> of its group allows it (D369), except the pause, resume,
+/// purge, and test data routes: they act on all tenants, so a <c>tenantId</c> gives 400, and they ask no rule.
 /// Each route writes its errors as problem details with the status of <see cref="ErrorProblems"/> and the member
 /// <c>errorType</c> (D233, D291).
 /// </summary>
@@ -155,11 +157,14 @@ internal static class DeliveryRoutes
     private static async Task<IResult> RunAsync<TService>(HttpContext context, Func<TService, Task<IResult>> action)
         where TService : notnull
     {
-        var tenant = TenantOf(context.Request.Query[DeliveryApiRoutes.Query.TenantId]);
-        return tenant.IsError
-            ? Problem(tenant.Error!)
-            : await action(context.RequestServices.GetRequiredKeyedService<TService>(TenantKey.For(tenant.Value)));
+        var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
+        return key.IsError
+            ? Problem(key.Error!)
+            : await action(context.RequestServices.GetRequiredKeyedService<TService>(key.Value));
     }
+
+    private static Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>? CanAccessOf(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<DeliveryEndpointOptions>()?.CanAccess;
 
     /// <summary>Runs a route that acts on all tenants, so it uses the commands of <see cref="TenantKey.None"/>, and a <c>tenantId</c> gives 400.</summary>
     private static Task<IResult> RunGlobalAsync(HttpContext context, Func<IDeliveryCommands, Task<IResult>> action) =>

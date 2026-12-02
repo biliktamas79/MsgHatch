@@ -218,7 +218,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     public async Task Route_TenantId_UsesOnlyTheManagerOfThatTenant(string row, string method, string path, string? body, string call)
     {
         // Arrange
-        await using var host = await EndpointHost.StartAsync();
+        await using var host = await EndpointHost.StartAsync(configure: EndpointHost.AllowEachTenant);
 
         // Act
         await host.SendAsync(new HttpMethod(method), path + "?tenantId=t2", body);

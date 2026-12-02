@@ -57,8 +57,8 @@ public sealed class HttpRegistryHost : IRegistryQueriesTestHost<IRegistryQueries
         builder.Services.RemoveAll<IStartupValidator>();
         var server = builder.Build();
         server.MapMsgHatchRegistry();
-        server.MapMsgHatchDelivery();
-        server.MapMsgHatchDeliveryContent();
+        server.MapMsgHatchDelivery(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
+        server.MapMsgHatchDeliveryContent(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
         await server.StartAsync(TestContext.Current.CancellationToken);
         var services = TestHost.CreateServices();
         selectClient(

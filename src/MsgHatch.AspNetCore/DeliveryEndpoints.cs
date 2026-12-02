@@ -18,18 +18,20 @@ public static class DeliveryEndpoints
     /// channels with their pause and resume, the traffic, the pages of the inbox and the outbox, the detail of an outgoing
     /// message, the retry and the cancel of the messages of a query, the purge, and the delete of the test data with
     /// <c>DELETE {prefix}/test-data</c> (D291). Each route takes the optional query parameter <c>tenantId</c>, and uses the
-    /// queries or the commands of <see cref="TenantKey.For"/> that tenant, or of <see cref="TenantKey.None"/>. The pause,
-    /// resume, purge, and test data routes act on all tenants, so a <c>tenantId</c> gives 400. An error gives the problem
-    /// details of D233, with the member <c>errorType</c>.
+    /// queries or the commands of <see cref="TenantKey.For"/> that tenant, or of <see cref="TenantKey.None"/>, when
+    /// <see cref="DeliveryEndpointOptions.CanAccess"/> allows it (D369). The pause, resume, purge, and test data routes act on
+    /// all tenants, so a <c>tenantId</c> gives 400. An error gives the problem details of D233, with the member <c>errorType</c>.
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
+    /// <param name="configure">The options of this group. With no <see cref="DeliveryEndpointOptions.CanAccess"/>, a <c>tenantId</c> gives 403.</param>
     /// <returns>The route group.</returns>
-    public static RouteGroupBuilder MapMsgHatchDelivery(this IEndpointRouteBuilder routes, string prefix = "/delivery")
+    public static RouteGroupBuilder MapMsgHatchDelivery(
+        this IEndpointRouteBuilder routes, string prefix = "/delivery", Action<DeliveryEndpointOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(prefix);
-        var group = routes.MapGroup(prefix);
+        var group = GroupWithOptions(routes, prefix, configure);
         DeliveryRoutes.MapOverviewTo(group);
         return group;
     }
@@ -37,17 +39,27 @@ public static class DeliveryEndpoints
     /// <summary>
     /// Maps the content routes of <see cref="IDeliveryQueries"/>: <c>GET {prefix}/inbox/{id}/content</c> gives the
     /// received message with its event, and <c>GET {prefix}/outbox/{id}/content</c> the outgoing message with its
-    /// envelope, written with <c>MsgHatchJson</c> (D109). Each route takes the optional query parameter <c>tenantId</c>.
+    /// envelope, written with <c>MsgHatchJson</c> (D109). Each route takes the optional query parameter <c>tenantId</c>, which
+    /// <see cref="DeliveryEndpointOptions.CanAccess"/> of this group must allow (D369).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
+    /// <param name="configure">The options of this group. With no <see cref="DeliveryEndpointOptions.CanAccess"/>, a <c>tenantId</c> gives 403.</param>
     /// <returns>The route group.</returns>
-    public static RouteGroupBuilder MapMsgHatchDeliveryContent(this IEndpointRouteBuilder routes, string prefix = "/delivery")
+    public static RouteGroupBuilder MapMsgHatchDeliveryContent(
+        this IEndpointRouteBuilder routes, string prefix = "/delivery", Action<DeliveryEndpointOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(prefix);
-        var group = routes.MapGroup(prefix);
+        var group = GroupWithOptions(routes, prefix, configure);
         DeliveryRoutes.MapContentTo(group);
         return group;
+    }
+
+    private static RouteGroupBuilder GroupWithOptions(IEndpointRouteBuilder routes, string prefix, Action<DeliveryEndpointOptions>? configure)
+    {
+        var options = new DeliveryEndpointOptions();
+        configure?.Invoke(options);
+        return routes.MapGroup(prefix).WithMetadata(options);
     }
 }

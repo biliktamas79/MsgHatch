@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Builder;
@@ -14,7 +15,8 @@ namespace MsgHatch.Templates.AspNetCore;
 
 /// <summary>
 /// The routes of the template administration (section 4.22). An endpoint checks only the values that need a type: the
-/// message type, the kind, and the tenant id. The queries and the commands validate the language, the part, and the company id (D222, D231).
+/// message type, the kind, and the tenant id, which <see cref="TemplateEndpointOptions.CanAccess"/> must allow (D369). The
+/// queries and the commands validate the language, the part, and the company id (D222, D231).
 /// </summary>
 internal static class TemplateRoutes
 {
@@ -136,11 +138,14 @@ internal static class TemplateRoutes
     private static async Task<IResult> RunAsync<TService>(HttpContext context, Func<TService, Task<IResult>> action)
         where TService : notnull
     {
-        var tenant = Optional(context.Request.Query["tenantId"], TenantId.Create);
-        return tenant.IsError
-            ? Problem(tenant.Error)
-            : await action(context.RequestServices.GetRequiredKeyedService<TService>(TenantKey.For(tenant.Value)));
+        var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
+        return key.IsError
+            ? Problem(key.Error)
+            : await action(context.RequestServices.GetRequiredKeyedService<TService>(key.Value));
     }
+
+    private static Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>? CanAccessOf(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<TemplateEndpointOptions>()?.CanAccess;
 
     private static ErrorOr<T?> Optional<T>(string? value, Func<string, ErrorOr<T>> parse)
         where T : struct

@@ -60,7 +60,12 @@ public sealed class EndpointHost : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<EndpointHost> StartAsync(Action<MySubscriptionEndpointOptions>? configureMe = null)
+    /// <summary>The access rule of a host that lets each caller use each tenant (D369).</summary>
+    public static void AllowEachTenant(SubscriptionEndpointOptions options) => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true);
+
+    /// <summary>Starts the host. With no <paramref name="configure"/>, the administrator routes have no access rule, so a <c>tenantId</c> gives 403.</summary>
+    public static async Task<EndpointHost> StartAsync(
+        Action<MySubscriptionEndpointOptions>? configureMe = null, Action<SubscriptionEndpointOptions>? configure = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -75,7 +80,7 @@ public sealed class EndpointHost : IAsyncDisposable
         builder.Services.AddKeyedSingleton(TenantKey.For(T2), t2Verifier);
         var app = builder.Build();
         app.Use(SignInFromHeaders);
-        app.MapMsgHatchSubscriptions();
+        app.MapMsgHatchSubscriptions(configure: configure);
         if (configureMe is not null)
         {
             app.MapMsgHatchMySubscriptions(configureMe);

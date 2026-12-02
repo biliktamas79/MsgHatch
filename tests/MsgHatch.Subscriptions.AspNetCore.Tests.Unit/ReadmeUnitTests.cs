@@ -19,7 +19,10 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(MySubscriptionEndpointOptions));
+    public void Readme_OptionsTables_NameEachOption() =>
+        ReadmeCheck.AssertOptionsTables(typeof(SubscriptionEndpointOptions), typeof(MySubscriptionEndpointOptions));
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task MapMsgHatchSubscriptions_ReadmeSetup_MapsNoMeRoute()
@@ -58,6 +61,29 @@ public sealed class ReadmeUnitTests
         // Assert
         var policies = PoliciesOfTheMeAndTheOtherRoutes(app);
         Assert.Equal(("default", "SubscriptionAdmin"), (policies[true], policies[false]));
+    }
+
+    [Fact]
+    public async Task MapMsgHatchSubscriptions_ReadmeTenants_GivesTheRuleOfTheSnippetToTheRoutesOfTheGroup_D369()
+    {
+        // Arrange
+        await using var app = await BuildAppAsync();
+
+        // Act
+        #region readme:tenants
+        app.MapMsgHatchSubscriptions(configure: o => o.CanAccess = (caller, tenant, ct) =>
+                ValueTask.FromResult(tenant is not { } id || caller.HasClaim("tenant", id.Value)))
+            .RequireAuthorization("SubscriptionAdmin");
+        #endregion
+
+        // Assert
+        var canAccess = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+            .First(route => route.RoutePattern.RawText!.StartsWith("/subscriptions", StringComparison.Ordinal))
+            .Metadata.GetMetadata<SubscriptionEndpointOptions>()!.CanAccess!;
+        var caller = new ClaimsPrincipal(new ClaimsIdentity([new Claim("tenant", "t2")], "Test"));
+        Assert.Equal(
+            (true, false, true),
+            (await canAccess(caller, new TenantId("t2"), Ct), await canAccess(caller, new TenantId("t3"), Ct), await canAccess(caller, null, Ct)));
     }
 
     private static Dictionary<bool, string> PoliciesOfTheMeAndTheOtherRoutes(WebApplication app) =>

@@ -14,7 +14,7 @@ using NSubstitute.Extensions;
 namespace MsgHatch.Templates.AspNetCore.Tests.Unit;
 
 /// <summary>The template endpoints (section 4.22, D224) on a <c>TestServer</c> with a substitute of both template interfaces for each key.</summary>
-public sealed class TemplateEndpointsUnitTests : IAsyncLifetime
+public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
 {
     private const string _path = "/templates/OrderShipped/hu/subject/PlainText";
 
@@ -26,7 +26,7 @@ public sealed class TemplateEndpointsUnitTests : IAsyncLifetime
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync() => _host = await TemplateEndpointHost.StartAsync();
+    public async ValueTask InitializeAsync() => _host = await TemplateEndpointHost.StartAsync(TemplateEndpointHost.AllowEachTenant);
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 

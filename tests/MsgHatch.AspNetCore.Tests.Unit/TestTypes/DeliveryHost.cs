@@ -21,13 +21,15 @@ namespace MsgHatch.AspNetCore.Tests.Unit.TestTypes;
 /// A web application on a <see cref="TestServer"/> with the delivery endpoints, the content types of the test types,
 /// and substitutes of the queries and the commands for <see cref="TenantKey.None"/> and for the tenant <c>t2</c>. The overview group needs the
 /// role <see cref="AdminRole"/>, and the content group the role <see cref="ContentRole"/>. The header
-/// <see cref="RolesHeader"/> gives the roles of the caller.
+/// <see cref="RolesHeader"/> gives the roles of the caller, whose name is <see cref="CallerName"/>. Each group has the
+/// options of its own function, so with no function a <c>tenantId</c> gives 403 (D369).
 /// </summary>
 public sealed class DeliveryHost : IAsyncDisposable
 {
     public const string RolesHeader = "X-Test-Roles";
     public const string AdminRole = "DeliveryAdmin";
     public const string ContentRole = "DeliveryContent";
+    public const string CallerName = "operator";
 
     public static readonly TenantId T2 = new("t2");
 
@@ -70,7 +72,14 @@ public sealed class DeliveryHost : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<DeliveryHost> StartAsync(bool overview = true, bool content = true)
+    /// <summary>The access rule of a host that lets each caller use each tenant.</summary>
+    public static void AllowEachTenant(DeliveryEndpointOptions options) => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true);
+
+    public static async Task<DeliveryHost> StartAsync(
+        bool overview = true,
+        bool content = true,
+        Action<DeliveryEndpointOptions>? configureOverview = null,
+        Action<DeliveryEndpointOptions>? configureContent = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -91,7 +100,7 @@ public sealed class DeliveryHost : IAsyncDisposable
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
-        MapGroups(app, overview, content);
+        MapGroups(app, overview ? configureOverview ?? NoOptions : null, content ? configureContent ?? NoOptions : null);
         await app.StartAsync(Ct);
         return new DeliveryHost(app, queries, commands, t2Queries, t2Commands);
     }
@@ -110,16 +119,20 @@ public sealed class DeliveryHost : IAsyncDisposable
         await _app.DisposeAsync();
     }
 
-    private static void MapGroups(WebApplication app, bool overview, bool content)
+    private static void NoOptions(DeliveryEndpointOptions options)
     {
-        if (overview)
+    }
+
+    private static void MapGroups(WebApplication app, Action<DeliveryEndpointOptions>? overview, Action<DeliveryEndpointOptions>? content)
+    {
+        if (overview is not null)
         {
-            app.MapMsgHatchDelivery().RequireAuthorization(AdminRole);
+            app.MapMsgHatchDelivery(configure: overview).RequireAuthorization(AdminRole);
         }
 
-        if (content)
+        if (content is not null)
         {
-            app.MapMsgHatchDeliveryContent().RequireAuthorization(ContentRole);
+            app.MapMsgHatchDeliveryContent(configure: content).RequireAuthorization(ContentRole);
         }
     }
 
@@ -132,7 +145,7 @@ public sealed class DeliveryHost : IAsyncDisposable
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             var roles = Request.Headers[RolesHeader].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries);
-            var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, "operator"), .. roles.Select(static role => new Claim(ClaimTypes.Role, role))], SchemeName);
+            var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, CallerName), .. roles.Select(static role => new Claim(ClaimTypes.Role, role))], SchemeName);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
         }
     }

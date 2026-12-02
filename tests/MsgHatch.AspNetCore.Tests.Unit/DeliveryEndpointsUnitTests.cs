@@ -26,7 +26,8 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync() => _host = await DeliveryHost.StartAsync();
+    public async ValueTask InitializeAsync() =>
+        _host = await DeliveryHost.StartAsync(configureOverview: DeliveryHost.AllowEachTenant, configureContent: DeliveryHost.AllowEachTenant);
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 

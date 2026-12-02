@@ -24,7 +24,25 @@ app.MapMsgHatchRegistry()
     .RequireAuthorization("RegistryAdmin");
 ```
 
-`MapMsgHatchDelivery` maps the overview: the traffic, the lists of the inbox and the outbox, the retry, the cancel, the purge, and the pause and the resume of a channel. `MapMsgHatchDeliveryContent` maps the content of a message. Both groups have the default prefix `/delivery`, and a host maps both with the same prefix. `MapMsgHatchRegistry` maps the channels and the message types under `/registry`. The HTTP client of `MsgHatch.Api.Client` calls the same routes. The package has no options.
+`MapMsgHatchDelivery` maps the overview: the traffic, the lists of the inbox and the outbox, the retry, the cancel, the purge, and the pause and the resume of a channel. `MapMsgHatchDeliveryContent` maps the content of a message. Both groups have the default prefix `/delivery`, and a host maps both with the same prefix. `MapMsgHatchRegistry` maps the channels and the message types under `/registry`. The HTTP client of `MsgHatch.Api.Client` calls the same routes.
+
+## Tenants
+
+A delivery route uses the data of the tenant of the query value `tenantId` only when the host allows it (D369). `MapMsgHatchDelivery` and `MapMsgHatchDeliveryContent` take options with `CanAccess`, a function of the caller, the tenant or null, and a cancellation token:
+
+[//]: # (snippet: tenants)
+```csharp
+app.MapMsgHatchDelivery(configure: o => o.CanAccess = (caller, tenant, ct) =>
+        ValueTask.FromResult(tenant is not { } id || caller.HasClaim("tenant", id.Value)))
+    .RequireAuthorization("DeliveryAdmin");
+```
+
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid gives 400 before the function. Each group asks only its own `CanAccess`, so the content group needs its own function. The pause, resume, purge, and test data routes act on all tenants, so they ask nothing. The options are code only, with no configuration section:
+
+[//]: # (options: DeliveryEndpointOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `CanAccess` | `Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>?` | none | Gives true when the caller may use the data of the tenant, or of no tenant for null. With no function, a `tenantId` gives 403. |
 
 ## Traffic hub
 
@@ -42,6 +60,7 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 
 ### 0.15.0 (2026-12-02)
 
+- Breaking: a delivery route with the query value `tenantId` gives 403 `Rejected` when the host gives no `CanAccess` (D369). `MapMsgHatchDelivery` and `MapMsgHatchDeliveryContent` take the last parameter `configure` with `DeliveryEndpointOptions.CanAccess`, a function of the caller, the tenant or null, and a cancellation token. Each group asks only its own function, and a request with no `tenantId` runs as before, so a host with no tenants changes nothing. With a function, each request asks it, also a request with no tenant, and a refusal gives 403. A `tenantId` that is not valid gives 400 before the function. The pause, resume, purge, and test data routes ask nothing.
 - The problem details of a server error have one fixed `detail`: for `Unavailable`, `Exception`, and `SerializationFailed`, and for each error with an exception (D367). The message of such an error can have the text of an exception, for example a file path or a value of a key. Each other error keeps its message as the detail.
 
 ### 0.13.0 (2026-12-02)

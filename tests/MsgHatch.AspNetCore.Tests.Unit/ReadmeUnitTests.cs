@@ -1,9 +1,11 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.AspNetCore.Tests.Unit;
@@ -15,7 +17,9 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables();
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(DeliveryEndpointOptions));
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task MapMsgHatchDelivery_ReadmeSetup_MapsTheEndpointsOfTheThreeGroups()
@@ -41,6 +45,33 @@ public sealed class ReadmeUnitTests
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>();
         Assert.Contains(routes, route => route.RoutePattern.RawText!.StartsWith("/delivery", StringComparison.Ordinal));
         Assert.Contains(routes, route => route.RoutePattern.RawText!.StartsWith("/registry", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task MapMsgHatchDelivery_ReadmeTenants_GivesTheRuleOfTheSnippetToTheRoutesOfTheGroup_D369()
+    {
+        // Arrange
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddAuthorization();
+        builder.Services.AddMsgHatch().UseInMemoryStores();
+        await using var app = builder.Build();
+
+        // Act
+        #region readme:tenants
+        app.MapMsgHatchDelivery(configure: o => o.CanAccess = (caller, tenant, ct) =>
+                ValueTask.FromResult(tenant is not { } id || caller.HasClaim("tenant", id.Value)))
+            .RequireAuthorization("DeliveryAdmin");
+        #endregion
+
+        // Assert
+        var canAccess = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+            .First(route => route.RoutePattern.RawText!.StartsWith("/delivery", StringComparison.Ordinal))
+            .Metadata.GetMetadata<DeliveryEndpointOptions>()!.CanAccess!;
+        var caller = new ClaimsPrincipal(new ClaimsIdentity([new Claim("tenant", "t2")], "Test"));
+        Assert.Equal(
+            (true, false, true),
+            (await canAccess(caller, new TenantId("t2"), Ct), await canAccess(caller, new TenantId("t3"), Ct), await canAccess(caller, null, Ct)));
     }
 
     [Fact]

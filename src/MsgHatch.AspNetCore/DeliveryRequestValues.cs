@@ -23,8 +23,6 @@ internal static class DeliveryRequestValues
     public static ErrorOr<MessageCursor> CursorOf(string text) =>
         DeliveryApiRoutes.TryParseCursor(text, out var cursor) ? cursor : Invalid("The cursor is not {CreatedAtUtc}_{Id}.");
 
-    public static ErrorOr<TenantId?> TenantOf(StringValues values) => Optional(values, static text => TenantId.Create(text));
-
     public static ErrorOr<ChannelId> ChannelOf(string name) => NameOf(name, static valid => new ChannelId(valid));
 
     public static ErrorOr<TrafficQuery> TrafficQueryOf(IQueryCollection query)

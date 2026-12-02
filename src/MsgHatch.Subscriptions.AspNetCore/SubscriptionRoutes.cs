@@ -18,7 +18,8 @@ namespace MsgHatch.Subscriptions.AspNetCore;
 
 /// <summary>
 /// The routes of one route group (section 4.17). With no signed-in user function, the routes serve each owner and take
-/// the tenant from the query parameter <c>tenantId</c>. With it, they are the <c>/me</c> routes of the signed-in user (D154).
+/// the tenant from the query parameter <c>tenantId</c>, when <see cref="SubscriptionEndpointOptions.CanAccess"/> allows it
+/// (D369). With it, they are the <c>/me</c> routes of the signed-in user, which take the tenant from their own options (D154).
 /// </summary>
 internal sealed class SubscriptionRoutes(
     Func<ClaimsPrincipal, UserId?>? signedInUser, Func<ClaimsPrincipal, TenantId?>? signedInTenant)
@@ -46,15 +47,19 @@ internal sealed class SubscriptionRoutes(
             return UnsupportedMediaType();
         }
 
-        var tenant = RequestValues.Optional(context.Request.Query["tenantId"], TenantId.Create);
-        var request = RequestValues.VerificationRequestOf(await ReadAsync(context, _json.RoutingVerificationBody));
-        var error = tenant.Error ?? request.Error;
-        if (error is not null)
+        var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
+        if (key.IsError)
         {
-            return Problem(error);
+            return Problem(key.Error);
         }
 
-        var verifier = context.RequestServices.GetRequiredKeyedService<IRoutingVerifier>(TenantKey.For(tenant.Value));
+        var request = RequestValues.VerificationRequestOf(await ReadAsync(context, _json.RoutingVerificationBody));
+        if (request.IsError)
+        {
+            return Problem(request.Error);
+        }
+
+        var verifier = context.RequestServices.GetRequiredKeyedService<IRoutingVerifier>(key.Value);
         var registry = context.RequestServices.GetRequiredService<IContentTypeRegistry>();
         return Json(
             await verifier.VerifyAsync(request.Value, context.RequestAborted),
@@ -159,16 +164,19 @@ internal sealed class SubscriptionRoutes(
         var registry = context.RequestServices.GetRequiredService<IContentTypeRegistry>();
         if (signedInUser is null)
         {
-            var tenant = RequestValues.Optional(context.Request.Query["tenantId"], TenantId.Create);
-            return tenant.IsError
-                ? Problem(tenant.Error)
-                : await action(new Caller(context.RequestServices, TenantKey.For(tenant.Value), registry, SignedInUser: null, tenant.Value));
+            var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
+            return key.IsError
+                ? Problem(key.Error)
+                : await action(new Caller(context.RequestServices, key.Value, registry, SignedInUser: null, key.Value.Tenant));
         }
 
         return signedInUser(context.User) is { } user
             ? await action(new Caller(context.RequestServices, TenantKey.For(signedInTenant?.Invoke(context.User)), registry, user, QueryTenant: null))
             : TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden);
     }
+
+    private static Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>? CanAccessOf(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<SubscriptionEndpointOptions>()?.CanAccess;
 
     private static async Task<ErrorOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
         where T : class

@@ -93,7 +93,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     public async Task Verify_TenantId_UsesOnlyTheVerifierOfThatTenantKey(string row, string? query, string usedVerifier)
     {
         // Arrange
-        await using var host = await EndpointHost.StartAsync();
+        await using var host = await EndpointHost.StartAsync(configure: EndpointHost.AllowEachTenant);
 
         // Act
         await host.SendAsync(HttpMethod.Post, "/subscriptions/verification" + query, _verificationBody);
