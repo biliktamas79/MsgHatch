@@ -5078,8 +5078,8 @@ The implementation changed the plan in these points:
 - The integration tests of both clients send the other addresses to the recipient of the settings with a label after `+`, so they need no new setting. The Resend tests send 4 emails, and `AGENTS.md` says so.
 
 Checks that the phase did not do:
-- The SES and Resend integration tests, and `pwsh ./coverage.ps1 -IncludeIntegration`, because they send real emails. The owner runs them.
-- The EF Core and MongoDB integration projects, because the worktree has no settings of a server, and Testcontainers can pull images. The MongoDB store maps the new kind with the line of the other stores, and only its integration project tests it.
+- `pwsh ./coverage.ps1 -IncludeIntegration`, because it sends real emails. After the build, the owner asked for the SES and Resend integration tests, and each project passed its 5 tests. So both providers accept two `To` addresses, a display name with accents, `Cc`, `Bcc`, and `ReplyTo`.
+- The PostgreSQL and MySQL parts of the EF Core integration projects. After the build, the owner asked for the SQL Server and MongoDB integration projects, with copies of the settings of the main checkout. The 7 projects passed 1,533 tests, failed none, and skipped none, with the new store tests of the address subscriptions on SQL Server and MongoDB.
 - A run of `AdminUiExample` in a browser with the subscription editor. The page tests cover the editor.
 
 ### Phase 62: Partials of the Liquid engine
