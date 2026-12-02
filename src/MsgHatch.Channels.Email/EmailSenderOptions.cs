@@ -30,12 +30,12 @@ public sealed class EmailSenderOptions : IValidatableObject
     {
         if (From is not null && !EmailAddresses.IsValid(From))
         {
-            yield return new ValidationResult("From is not an address or Name <address>, or its name has @.", [nameof(From)]);
+            yield return new ValidationResult("From is not an address or Name <address> in the form of D355.", [nameof(From)]);
         }
 
         if (ReplyTo is not null && !EmailAddresses.IsValid(ReplyTo))
         {
-            yield return new ValidationResult("ReplyTo is not an address or Name <address>, or its name has @.", [nameof(ReplyTo)]);
+            yield return new ValidationResult("ReplyTo is not an address or Name <address> in the form of D355.", [nameof(ReplyTo)]);
         }
     }
 }

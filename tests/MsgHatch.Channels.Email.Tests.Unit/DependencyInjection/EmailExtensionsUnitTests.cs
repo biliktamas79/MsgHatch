@@ -511,6 +511,7 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
     [Theory]
     [InlineData("MsgHatch:EmailSender:From", "a@acme.example, b@acme.example", "From")]
     [InlineData("MsgHatch:EmailSender:OrderEmail:ReplyTo", "not an address", "ReplyTo")]
+    [InlineData("MsgHatch:EmailSender:From", "Shop, Example <noreply@example.com>", "From")]
     public async Task Validate_SenderAddressThatIsNotValid_FailsTheValidationOfThatProperty_D355(string key, string value, string property)
     {
         // Arrange

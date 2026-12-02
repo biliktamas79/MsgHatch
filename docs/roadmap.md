@@ -5068,6 +5068,7 @@ The implementation changed the plan in these points:
 - `EmailChannelSettings` compares its lists by value, and its JSON has no member for a null list.
 - A subscription with other recipients has no address in `To`, `Cc`, or `Bcc`, so an empty list is allowed. The new rules of a change are the rules 2.3.14 and 2.3.15 of `docs/subscription-domain.md`.
 - The composer applies the duplicate rule of D355 to the whole email, so a route address that is also in the `To` list fails its route.
+- After the build, the owner chose to refuse a display name with a comma or a semicolon and no double quotes, and the README of `MsgHatch.Channels.Email` shows the right syntax (D355).
 - The SES client also writes the `From` of an email in the form of SES, because the sender options can have a display name with accents. An ASCII display name with a domain outside ASCII gets quotes.
 - The examples M23 to M27 are in commit 6, not in commit 5, because the HTTP client runs the same contract base, and its contracts accept the kind `Addresses` only in commit 6. Commit 5 tests the new rules in `SubscriptionDraftRulesUnitTests`.
 - The examples add the subscriptions #13 and #14 to the scenario, and the form `a:100` or `a:default` names an address target.

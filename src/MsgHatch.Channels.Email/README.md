@@ -37,7 +37,19 @@ var settings = new EmailChannelSettings(
     ReplyTo: ["Support <support@example.com>"]);
 ```
 
-Each address is the address only, or `Name <address>` (D355). The settings validator and the composer refuse an address that `MailAddress` cannot read, and a display name with `@`, because `MailAddress` reads the text `a@x, b@y` as one address with the name `a@x,`. No address is two times in `To`, `Cc`, and `Bcc`, with no regard to case, and these lists have at most 50 addresses together. A bad address from the directory fails only the email of its route. The text of an address stays as it is in the stored email, and a client changes it when its provider needs another form.
+Each address is one text: the address only, or `Name <address>` (D355). Put a display name with a comma or a semicolon in double quotes, because a provider reads a comma with no quotes as the end of an address. Give each address as its own item of the list:
+
+| Text | Valid | Why |
+|---|---|---|
+| `john@acme.example` | yes | The address only. |
+| `John Smith <john@acme.example>` | yes | A display name with no comma. |
+| `Ödön Űr <odon@example.com>` | yes | A display name with accents. A client encodes it when its provider needs that. |
+| `"Smith, John" <john@acme.example>` | yes | A display name with a comma, in double quotes. In JSON, the quotes need a backslash: `"\"Smith, John\" <john@acme.example>"`. |
+| `Smith, John <john@acme.example>` | no | A comma with no quotes. A provider can read it as the two addresses `Smith` and `John <john@acme.example>`. |
+| `a@acme.example, b@acme.example` | no | Two addresses in one text. Give them as two items. |
+| `john@acme <john@acme.example>` | no | A display name with `@`. |
+
+The settings validator and the composer refuse an address that `MailAddress` cannot read, a display name with `@`, because `MailAddress` reads the text `a@x, b@y` as one address with the name `a@x,`, and a display name with a comma or a semicolon and no quotes. No address is two times in `To`, `Cc`, and `Bcc`, with no regard to case, and these lists have at most 50 addresses together. A bad address from the directory fails only the email of its route. The text of an address stays as it is in the stored email, and a client changes it when its provider needs another form.
 
 The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
 
@@ -85,7 +97,7 @@ The settings of a subscription have no `From`, so a person with the right to wri
 - The redirect of a test message sends to the one redirect address with no copies, and keeps the Reply-To addresses.
 - Breaking: `EmailChannelSettings` has the nullable lists `To`, `Cc`, `Bcc`, and `ReplyTo` at the end, and implements `IAddressListSettings` (D351). The settings keep the version 1. Two settings are equal when their lists are equal in the same order. The composer sends to the address of the route and then to `To`, with `Cc`, `Bcc`, and `ReplyTo`.
 - `EmailSenderOptions` with `From` and `ReplyTo` for each email registration, with the sections `EmailSender` and `EmailSender:{name}` (D354). Breaking: both `AsEmail` overloads have the new optional parameter `sender`, and the constructor of `EmailComposer` has the new optional parameter `sender`. A caller compiled against 0.12.0 must compile again, and its source does not change.
-- The settings validator and the composer check each address with the rules of D355. A bad address from the directory fails only its route.
+- The settings validator and the composer check each address with the rules of D355: a display name has no `@`, and a display name with a comma or a semicolon is in double quotes. A bad address from the directory fails only its route.
 
 ### 0.7.1 (2026-11-26)
 
