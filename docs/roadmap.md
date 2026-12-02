@@ -5273,6 +5273,27 @@ Commits, one for each concern, with its tests and its README entries:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 7. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new contract tests of the inbox on the local containers.
 
+The plan of this phase is in its own commit (`91843c4`). Commit 2 holds item 1 (`6be0ee9`), commit 3 item 2 (`6325571`), commit 4 item 3 (`6cc0246`), commit 5 item 4 (`d2217fb`), commit 6 item 5 with `ContainsAsync` (`c45e025`), commit 7 item 6 (`5653b92`), and commit 8 items 7 and 8 (`83815b2`).
+
+Checked facts (2026-12-02), on Windows 11 build 26300 with the .NET SDK 10.0.404:
+
+| Fact | Source |
+|---|---|
+| `RouteGroupBuilder.WithMetadata(options)` puts the options into the metadata of each route of the group, also when the host adds `.RequireAuthorization(...)` to the returned group after the map call. | The `CanAccess` tests of the three `.AspNetCore` packages, whose hosts add a policy after the map call |
+| On Windows, `Directory.EnumerateFiles` with `*_{key}.json` finds the file of the tenant whose name is the key: the two new contract tests of the file store failed before the fix, and the SQLite store passed them. The run on Linux is the GitHub workflow on `ubuntu-latest`. | The first run of the contract tests of item 6 |
+| NSubstitute replaces a default member of an interface: a substitute of `ITenantSource` gives the configured result of `ContainsAsync`, and gets no call of `GetTenantsAsync`. | The route tests of D370 |
+| Each new test failed before its change or in a break run: the 4 rows of the server detail in each of the three `.AspNetCore` packages; the 3 tests of a host exception and the test of a transport that throws (D368); the digits of the BSON error; the `CanAccess` tests of the three packages before the rule, and the test of a `tenantId` that is not valid in each package in a break run that asks the rule before the parse; the README checks of the snippet `tenants` and of the options table of each package in a break run of the README; the 2 route tests of D370 in each package; the 2 inbox contract tests on the file store; the 2 wrapper tests of `ContainsAsync` and their tenant id in the events 1503 and 1504; and 2 tests of the default `ContainsAsync` in a break run that ignores the case and the error of the list. | The test runs |
+| The build of the solution has no errors and no warnings. `pwsh ./coverage.ps1` ran 49 unit test projects with 7542 tests, 0 failed, and a line coverage of 95.8 %. `pwsh ./pack.ps1` passed with 42 packages of the version 0.15.0. | The runs, each with the exit code 0 |
+| The integration projects on the local containers: MongoDB 357, EF Core 896, EF Core SQL Server 705, EF Core PostgreSQL 726, and EF Core MySQL 412 tests, with 0 failed. | The runs, each with the exit code 0 |
+
+The implementation changed the plan in these points:
+- After the plan, the owner asked for `ITenantSource.ContainsAsync` ("Add ContainsAsync"). Its default reads the whole list, so each source of a host still compiles, and a source that reads a database overrides it with a lookup of one tenant. The routes ask it, and read no list. The logging wrapper forwards it, and logs the tenant id with the events 1503 and 1504 ("The new TenantLookedUp and TenantLookupFailed should log the tenantId so diagnosing issues gets easier by the logs"). D370 records the change.
+- `ErrorProblems.cs` now needs ASP.NET Core, so `tests/MsgHatch.Api.Contracts.Tests.Unit`, which compiles it, gets the framework reference `Microsoft.AspNetCore.App`.
+- The registry routes of `MsgHatch.AspNetCore` also use the one `Problem(Error)`, so their error test asserts the title and the error type, as the delivery test does. The contract tests of the delivery compare the error type of a store error, because the HTTP client now gets the fixed detail of D367.
+- The test hosts of the three packages and the HTTP hosts of the three client test projects give an allowing `CanAccess`, because a `tenantId` with no rule gives 403.
+- `TenantRequests` reads a repeated `tenantId` as one text with commas, as the subscription and the template routes did. Before, the delivery routes took the first value. `DeliveryRequestValues.TenantOf` went away.
+- The owner then asked for a source of the tenants that no host implements, and approved the plan of phase 67 with D391 to D396.
+
 ### Phase 64: API freeze before 1.0.0
 
 Goal: each finding of the pre-publish review that changes the public API, the HTTP contract, or the stored format after 1.0.0 is settled before the release, so that 1.0.0 freezes a shape that the owner chose (D372 to D381, D385 to D389). The phase adds only the features that a finding needs, for example `ChannelId.Create`, and the typed email address of D389, which the owner asked for after the build of phase 61.
