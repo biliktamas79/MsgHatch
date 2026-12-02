@@ -17,7 +17,34 @@ The package has no setup method. A registration selects the engine with `LiquidT
 .WithPayload<OrderEmail, OrderEmailLoader>(p => p.AsEmail("OrderEmail", LiquidTemplates.Engine))
 ```
 
-The payload type of a Liquid template needs no attribute. A template reads its properties by name, for example `{{ OrderNumber }}`, `{% for line in Lines %}`, and `{% if Total > 100 %}`. An html part encodes each value. A template renders a partial of the template store with `render` and a name in quotes, for example `{% render 'footer' %}`: an html part reads `Partials.{language}.footer.html`, and a text part `Partials.{language}.footer.txt`. The engine has no `include` tag (D390).
+The payload type of a Liquid template needs no attribute. A template reads its properties by name, for example `{{ OrderNumber }}`, `{% for line in Lines %}`, and `{% if Total > 100 %}`. An html part encodes each value.
+
+## Partials
+
+A template renders a partial of the template store with `render` and a name in quotes, for example `{% render 'footer' %}` (D363, D364). A partial is a template of the message type `Partials` of `MsgHatch.Templates`. Its part is the name of the partial, and its kind is the kind of the part that renders it. So an html body reads `Partials.{language}.footer.html`, and a text body reads `Partials.{language}.footer.txt`. The template selector finds a partial with the same fallback as a part: the store of the tenant and the shared store, the company folder of the request, and the default language. So a company can change only its layout. The name of a partial is ASCII letters, digits, and `_`, and starts with a letter.
+
+The engine has no layout tag and no `include` tag (D390). A layout is a partial that a body renders with its captured text. The layout `Partials.en.layout.html`:
+
+[//]: # (snippet: layout)
+```liquid
+<html>
+<body>
+{{ content | raw }}
+<p>Contoso, 1 Main Street</p>
+</body>
+</html>
+```
+
+The html body that renders it:
+
+[//]: # (snippet: body)
+```liquid
+{% capture content %}<p>Hello {{ Name }}, your order is on its way.</p>{% endcapture %}{% render 'layout', content: content %}
+```
+
+`render` has its own scope, so the body gives the captured text as the parameter `content`. The partial still reads the payload, for example `{{ Name }}`. The body encodes its values when it captures them, so the layout writes the text with `raw`, and each value is encoded one time.
+
+A missing partial, a partial that does not parse, and partials that render partials deeper than 100 levels give `Errors.TemplateInvalid` at render. A failed read of a template store gives the error of the store. The steps and the output of the partials count against the limits of the part that renders them. A partial reaches each message type that renders it, so a bad partial breaks more emails than a bad template of one message type. The template commands check a saved partial with this engine.
 
 A render stops after 100,000 steps, or when its output or a captured text is longer than 1,000,000 characters, with `Errors.TemplateInvalid`. The engine limits no other memory of a render: a template can still make large values in memory, for example with a large range such as `(1..10000000)`, with `capture` or `append` in a loop, or with `replace`. So a template author is trusted as an operator of the host (D361). Give the role that edits templates through the endpoints of `MsgHatch.Templates.AspNetCore`, for example `TemplateAdmin` of the example app, only to such people.
 
