@@ -5001,7 +5001,7 @@ Starting point: the commits of the fix phase 60, at the version 0.12.0. The fact
    - The design gets D351 to D356 in the sections 4.4, 4.8, 4.10, and 4.17, and in the table of `DeliveryTargetKind`. Section 4.13 gets the note of D353: before the first publish, a persisted type of the library changes with no new version.
    - `docs/architecture.md` does not change, because the flow does not change.
 7. `VersionPrefix` raises the minor of the version of phase 60, from 0.12.0 to 0.13.0, because a new feature and a breaking change before 1.0.0 raise the minor. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the change of `EmailMessage.To` and for the new member of each public enum. The README of `MsgHatch.Channels.Email` shows the sender options and the address lists of the settings, as snippets that a test runs.
-8. The texts of the version 0.11.0 in the release phase 63 become the version of this phase (D356, D366).
+8. The texts of the version 0.11.0 in the release phase 64 become the version of this phase (D356, D366).
 
 Not in this phase:
 - `From` in the settings of a subscription (D354).
@@ -5078,7 +5078,7 @@ Starting point: the commits of phase 61. The owner asked for this phase after a 
    - The README of `MsgHatch.Templates.Liquid` shows a layout partial, as a snippet that a test runs.
    - The item "Partials of the Liquid engine" leaves the section "Later phases". A new later item adds pages for partials to the template admin UI.
 6. `VersionPrefix` raises the minor of the version of phase 61, because partials are a new feature, and the reserved name `Partials` and the move to Fluid 3 are breaking changes before 1.0.0. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the reserved name and for Fluid 3.
-7. The texts of the version 0.11.0 in the release phase 63 become the version of this phase (D366).
+7. The texts of the version 0.11.0 in the release phase 64 become the version of this phase (D366).
 
 Not in this phase:
 - Pages for partials in the template admin UI (D365).
@@ -5120,11 +5120,77 @@ Commit 1 holds the plan of this phase and the decisions D362 to D366. Commit 2 h
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 6.
 
-### Phase 63: Release 1.0.0
+### Phase 63: Urgent fixes of the pre-publish review
+
+Goal: the urgent findings of the pre-publish review of 2026-12-01 that phase 60 did not fix are fixed before the first publish. The text of an exception no longer goes to a caller of an HTTP API or into a stored try. A caller uses the data of a tenant through the query value `tenantId` only when the host allows it, and an unknown tenant makes no service. A message of the file inbox with no tenant no longer finds the file of a tenant (D367 to D370).
+
+Starting point: the commits of phase 62, the partials of the Liquid engine with the decisions D362 to D366, on `main` as `7071ab4`. So the decisions of this phase start at D367, and the release 1.0.0 moves to phase 64 (D371). Section 3 of the review report `artifacts/review/pre-publish-review.md`, which git ignores, lists these findings below the 7 blockers: C-7, H-2, A-13, and F-5 (the text of an error), C-8, H-3, and B-3 (the access to a tenant), and D-3 (a match across tenants). The facts below are from the commit `a5cf900` of phase 60, at the version 0.12.0:
+- Three copies of `Problem(Error)` write `error.Message` as the `detail`: `ApiProblems.cs:17` of `MsgHatch.AspNetCore`, `SubscriptionRoutes.cs:193`, and `TemplateRoutes.cs:203`. The stores put `exception.Message` into the message of an error, for example `FileFailures.cs:39`, `SqliteFailures.cs:41`, `StoreContexts.cs:56` and `72`, `MongoDbStorage.cs:124`, and `FileSystemTemplateStore.cs:218`. So a detail can have a full file path with the company id, or a text of the database server with the value of a key.
+- The traffic hub sends only the name of the error type (`TrafficHub.cs:83`). The SES, SNS, and Resend clients write only `{provider}: {name of the exception type}` as the message, and keep the exception in `Error.Exception`.
+- `Boundary.cs:25`, `OutboxChannelWork.cs:207`, and `DispatchLoop.cs:147` copy `exception.Message` of host code into `Errors.Exception`. The inbox stores that text as `LastError` (`InboxWork.cs:96`), and logs no exception. The outbox stores it as `PublishTry.ErrorMessage`, and logs the event 1400 with the exception. An administrator with the role of the delivery reads both texts, also with no role for the content (D165).
+- `BsonDocuments.cs:137` writes the JSON number of the payload into the text of a `FormatException`, and the store wrappers log that text.
+- Four places resolve a keyed service with the tenant of the query value `tenantId`: `DeliveryRoutes.cs:161`, `Caller.cs:22` and `24` through `SubscriptionRoutes.cs:165`, `SubscriptionRoutes.cs:57`, and `TemplateRoutes.cs:143`. No hook asks the host. Microsoft DI keeps the `AnyKey` singletons of each key until the container ends, and a SQLite tenant store makes a database file for each new tenant.
+- Only the setup of a storage for each tenant registers `ITenantSource` (`MsgHatchBuilder.cs:467` to `503`).
+- `MessageFiles.Find` searches `*_{key}.json` (`MessageFiles.cs:114`). A file name is `{time of 17 characters}_{sequence of 10 digits}_{key}.json`, and the key of a message of a tenant is `{id}_{tenant}`. So the key `{id}` of a message with no tenant also matches each file of the tenant whose escaped id is that id. The keys of the outbox have no tenant.
+- No file in `examples/` sends `tenantId`, because an admin page uses only `TenantKey.None` (D235).
+
+1. The problem details of a server error (D367): `src/Shared/ErrorProblems.cs` holds the one `Problem(Error)` of the three `.AspNetCore` packages. `ApiProblems.cs` and the copies in `SubscriptionRoutes` and `TemplateRoutes` go away. The `detail` of `Unavailable`, `Exception`, and `SerializationFailed`, and of each error with an `Exception`, is one fixed text. Each other error keeps its message as the detail. Section 4.12 of the design gets the rule.
+2. The text of an exception of host code (D368): `Boundary`, a thrown try of `OutboxChannelWork`, and a claim of `DispatchLoop` give `Errors.Exception` with the name of the exception type as the message, and keep the exception in `Error.Exception`. For such an error of the pipeline, `InboxWork` logs the event 1401 `ReceivedMessageFailed` with the exception, as the outbox logs the event 1400. So `LastError` and `PublishTry.ErrorMessage` keep only the name of the type.
+3. A payload value in a BSON error (F-5): the `FormatException` of a JSON number with more digits than a BSON decimal has no number in its text.
+4. The access to a tenant (D369):
+   - Three options classes, each with the property `CanAccess` of the type `Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>?`: `SubscriptionEndpointOptions` for `MapMsgHatchSubscriptions`, `TemplateEndpointOptions` for `MapMsgHatchTemplates`, and `DeliveryEndpointOptions` for `MapMsgHatchDelivery` and `MapMsgHatchDeliveryContent`. Each map method gets the last parameter `Action<...>? configure = null`, and adds the options to the metadata of its group, as `MapMsgHatchTraffic` does (D346).
+   - `src/Shared/TenantRequests.cs`, which the three packages compile, reads `tenantId`, asks `CanAccess`, and does the check of item 5 before each keyed resolve. With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`. A `tenantId` that is not valid gives 400 `ValidationFailed` before the function.
+   - The delivery routes that act on all tenants take no `tenantId` (D291), so they ask no `CanAccess`, and the policy of the group decides. The `/me` routes take the tenant from `CurrentTenant` (D357), so they ask nothing.
+   - The READMEs of the three packages show `CanAccess` in the setup, and have the options table of the new class. Sections 4.17, 4.19, and 4.22 of the design get the rule.
+5. Known tenants (D370): when the host registers `ITenantSource`, a `tenantId` that is not in its list gives 404 `NotFound` before the keyed resolve. So it makes no service and no file. An error of the source gives its error with the detail of item 1. The summary of `ITenantSource` names the management routes as callers.
+6. The key of a message file (D-3): `MessageFiles.Find` keeps its search pattern, and takes only a file whose name has exactly the key after the time and the sequence. So the inbox and the outbox of the file store find only the file of their key. `docs/stores.md` gets the rule.
+7. `VersionPrefix` raises the minor of the version of phase 62, because item 4 is a new feature and a breaking change before 1.0.0. When phases 61 and 62 each raise the minor, the version is 0.15.0. The README of each changed package gets an entry for that version: `MsgHatch.Domain`, `MsgHatch.AspNetCore`, `MsgHatch.Subscriptions.AspNetCore`, `MsgHatch.Templates.AspNetCore`, `MsgHatch.Data.MongoDb`, and `MsgHatch.Data.FileSystem`. The entries of the three `.AspNetCore` packages start with "Breaking:" for a `tenantId` with no `CanAccess`.
+8. Phase 64, the release 1.0.0, starts from the commits of this phase (D371). The texts of the version of phase 62 in phase 64 become the version of this phase.
+
+Not in this phase:
+- The text of a store error in `LastError` and in the records of the logging wrappers. Only an administrator of the delivery reads `LastError`, and the operator needs the cause in the log.
+- A list of the tenants for one shared storage. There, `CanAccess` limits the tenant ids.
+- `CanWatch` of the traffic hub as an asynchronous function with a token (G-10 in section 4 of the review).
+- The other growth of services and cache entries from ids (B-2, B-5, A-14, F-8, G-2, C-13, and H-7).
+- A change of `ExampleApp` and `AdminUiExample`, because they send no `tenantId`.
+
+Probes before the code depends on them:
+- `RouteGroupBuilder.WithMetadata(options)` puts the options into the metadata of each route of the group, also when the host adds a convention to the returned group, for example `.RequireAuthorization(...)`.
+- `Directory.EnumerateFiles` with `*_{key}.json` finds the file of the tenant `{key}` on Windows and on Linux. The first run of the contract test of item 6 shows it.
+
+Tests, each one failed first:
+- `DeliveryEndpointsUnitTests.Errors`, `SubscriptionEndpointsUnitTests`, and `TemplateEndpointsUnitTests`: a theory with one row for each error of the doubled service: `Unavailable`, `Exception`, and `Conflict` with an exception, and `SerializationFailed` with no exception. The `detail` does not have the message of the error, and the member `errorType` has its code. A second test: `NotFound` with no exception keeps its message as the detail.
+- `InboxProcessorUnitTests`: a router that throws gives the log event 1401 with the same exception, and a `LastError` with no text of the exception. A store whose claim throws gives `Errors.Exception` from `RunOnceAsync`, with the same exception in `Error.Exception` and no text of it in the message.
+- `OutboxDispatcherUnitTests`: a transport that throws gives a try whose `ErrorMessage` has no text of the exception.
+- `MongoDbInboxStoreUnitTests`: a number of 35 digits gives `SerializationFailed` with no digits of the number in its message.
+- `SubscriptionEndpointsUnitTests.TenantAccess`, `TemplateEndpointsUnitTests.TenantAccess`, and `DeliveryEndpointsUnitTests.TenantAccess`, each with these cases:
+  - No `CanAccess`: a `tenantId` gives 403 `Rejected`, and the doubled service of the tenant gets no call.
+  - A `CanAccess` that refuses gives 403 `Rejected`, for a tenant and for no tenant. A `CanAccess` that allows gives 200. The function gets the caller, and the tenant or null.
+  - A `tenantId` that is not valid gives 400, and the function gets no call.
+  - With an `ITenantSource` that lists only `t2`: the tenant `t2` gives 200. The tenant `t3` gives 404 `NotFound`, and an `AnyKey` factory that counts its calls gets no call for `t3`. A source that fails with `Unavailable` gives 503.
+- `SubscriptionEndpointsUnitTests.TenantAccess` also: the verification route with a `tenantId` and no `CanAccess` gives 403. `DeliveryEndpointsUnitTests.TenantAccess` also: with a `CanAccess` on the overview group only, a content request with a `tenantId` gives 403, and a pause of a channel with a `CanAccess` that refuses each caller gives 204.
+- `InboxStoreTestsBase`: a get of the store with no tenant, with an id whose text is the name of a tenant, gives null. A complete of a message with no tenant and that id leaves the message of the tenant in the status `Pending`. Only the file store fails before the fix. The SQLite subclass runs in the unit tests, and the EF Core and MongoDB subclasses run in the integration projects.
+- `ReadmeUnitTests` of the three `.AspNetCore` packages: the setup snippet with `CanAccess`, and the options table of the new class.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 63 with D367 to D371 of the urgent review fixes"
+2. "Give one fixed detail for a server error" (D367)
+3. "Keep the text of a host exception out of the stored tries" (D368)
+4. "Remove the payload value from the BSON number error"
+5. "Ask the host before a management route uses a tenant" (D369)
+6. "Reject an unknown tenant before a keyed resolve" (D370)
+7. "Compare the whole key of a message file"
+8. "Raise the version to 0.15.0"
+9. "Record the commits and the checked facts of phase 63 in the plan"
+10. "Record phase 63 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 7. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new contract tests of the inbox on the local containers.
+
+### Phase 64: Release 1.0.0
 
 Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phase 62, and of each phase that the owner adds before the publish (D356, D366). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, and phase 62, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+Starting point: the commits of phase 63, and of each phase that the owner adds before the publish (D356, D366, D371). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, and the fix phase 63, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
@@ -5155,11 +5221,11 @@ Tests: the phase changes no library code, so it adds no test. The README tests a
 Commits:
 1. "Set the first stable version 1.0.0"
 2. "Describe the compatibility promise and the release steps of 1.0.0"
-3. "Record the commits and the checked facts of phase 63 in the plan"
-4. "Record phase 63 as done in README and AGENTS.md"
+3. "Record the commits and the checked facts of phase 64 in the plan"
+4. "Record phase 64 as done in README and AGENTS.md"
 5. "Compare each pack with the published 1.0.0"
 
-The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-63` goes on commit 5.
+The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-64` goes on commit 5.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
