@@ -1,1 +1,1 @@
-<p>Open this link to reset your password: <a href="{{ResetLink}}">{{ResetLink}}</a></p>
+{% capture content %}<p>Open this link to reset your password: <a href="{{ResetLink}}">{{ResetLink}}</a></p>{% endcapture %}{% render 'layout', content: content %}

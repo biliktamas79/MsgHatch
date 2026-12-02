@@ -52,6 +52,7 @@ The app listens on `http://localhost:5080`.
 - **The message type A** registers the channels Email and SignalR. The scenario registers only Email for A, so its example M10 is not true in this app. With SignalR on A, the admin UI can make a UI notification of A for a company, for example Acme.
 - **To start again from the scenario,** stop the app. Then delete the files `msghatch-example.db*` in `examples/ExampleApp`.
 - **The email templates** are in the folder `Templates` of the build output (D221). A write through the template endpoints changes only the build output, never the files of the repository. A build does not replace a changed template, because it copies only the newer files. To get back the templates of the repository, stop the app. Then delete the folder `examples/ExampleApp/bin/Debug/net10.0/Templates`. The next build or run copies the templates again.
+- **The password reset email F** uses the Liquid engine. Its html body captures its text, and renders the layout partial `Partials.en.layout.html` or `Partials.hu.layout.html` with it (D363, D364). A change of a layout partial changes each html body that renders it.
 
 To call an endpoint, put a new token into the header. This example lists the subscriptions of the signed-in user:
 

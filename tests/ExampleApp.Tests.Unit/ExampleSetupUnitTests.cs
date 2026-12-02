@@ -223,6 +223,28 @@ public sealed class ExampleSetupUnitTests : IDisposable
         Assert.Equal(("Email:FEmail", true), (preview.Registration, preview.Text.Contains("href=\"https://example.com/reset\"", StringComparison.Ordinal)));
     }
 
+    [Theory]
+    [InlineData("en", "<html lang=\"en\">")]
+    [InlineData("hu", "<html lang=\"hu\">")]
+    public async Task AddExampleMessages_PreviewOfThePasswordResetEmail_ShowsTheLayoutPartialOfTheLanguage_D363(string language, string expectedStart)
+    {
+        // Arrange
+        await using var provider = BuildConsumer();
+        await using var scope = provider.CreateAsyncScope();
+        var queries = scope.ServiceProvider.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None);
+        var lookup = new TemplateLookup(new MessageType("F"), language, Scope: null, "body", TemplatePartKind.Html);
+        var stored = await queries.GetTemplateAsync(lookup, TestContext.Current.CancellationToken);
+
+        // Act
+        var previews = await queries.PreviewTemplateAsync(lookup, stored.Value.Text, TestContext.Current.CancellationToken);
+
+        // Assert
+        var preview = Assert.Single(previews.Value);
+        Assert.Equal(
+            (language, true, true),
+            (language, preview.Text.StartsWith(expectedStart, StringComparison.Ordinal), preview.Text.Contains("href=\"https://example.com/reset\"", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task AddExampleMessages_EachEmailPart_HasASample()
     {
