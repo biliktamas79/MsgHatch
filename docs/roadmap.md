@@ -5369,6 +5369,7 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
     - H-9: the template routes have a request size limit of 8 MB.
     - H-14: the contracts use one set of JSON options with `RespectNullableAnnotations`. An enum value as an integer gives 400, and `ToCount` checks `Enum.IsDefined`.
     - H-18: the options of each API client reject an `http://` base address, except a loopback address.
+    - A repeated query value `tenantId` gives 400 `ValidationFailed` in `src/Shared/TenantRequests.cs`, before `CanAccess`. Phase 63 reads it as one text with commas, and before phase 63 the delivery routes took the first value. A test in each of the three `.AspNetCore` packages sends `?tenantId=t2&tenantId=t3`, and gets 400 with no call of `CanAccess`. The owner: "handle repeated tenantIds as bad request".
 14. The stored formats (D385). Before the first publish, a stored format changes with no new version (D353, section 4.13):
     - D-4: a file store gives `ValidationFailed` for an id whose file name is longer than 255 characters.
     - D-13: the file stores escape the names of the channels and the message types with `FileNames.Escape`. `FindForDeliveryAsync` of the file subscription store filters by the message type.
