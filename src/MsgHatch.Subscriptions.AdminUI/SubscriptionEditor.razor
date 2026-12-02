@@ -359,6 +359,10 @@
         RecipientKind.NamedUsers =>
             "Each named user gets the message. A company subscription sends only to the named users of that company. "
             + "No lower level overrides it.",
+        RecipientKind.Addresses =>
+            "One message goes to the address lists of the settings JSON, for example \"to\", \"cc\", \"bcc\", and \"replyTo\" "
+            + "of the email settings, with at least one \"to\" address. A company subscription sends for each event of the company, "
+            + "and a default subscription for each event. No lower level overrides it.",
         _ =>
             "Each user that the owner covers gets the message: all users of the event for the default level, the users "
             + "of the company for the company level, or the user. For an event of a company, a channel with group delivery, "

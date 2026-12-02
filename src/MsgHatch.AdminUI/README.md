@@ -29,6 +29,10 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- The outbox filter accepts the target kind `Addresses` with a target id or with an empty one (D352).
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: each page has `[Authorize(Policy = AdminUIPolicy.Name)]`, with the policy name `MsgHatchAdmin` (D358). The host registers the policy, and its router uses `AuthorizeRouteView`, so the check also runs on each navigation in the circuit. Before, the pages had no authorization, so a user of a page with a weaker policy could navigate to them in the circuit.

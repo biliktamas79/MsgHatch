@@ -40,6 +40,10 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- The delivery routes accept the target kind `Addresses` with a target id or with an empty one (D352).
+
 ### 0.11.0 (2026-12-01)
 
 - The traffic hub (D346): `MapMsgHatchTraffic(pattern, configure)` maps a SignalR hub with `GetScopes` and the streaming method `Watch`, which streams the seconds of `ITrafficQueries` of `MsgHatch.Domain` 0.11.0. `TrafficHubOptions.CanWatch` holds the rules of the host, and with no rules each watch gives `Rejected`.

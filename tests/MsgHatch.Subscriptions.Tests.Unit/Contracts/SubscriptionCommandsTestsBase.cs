@@ -15,7 +15,7 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Contracts;
 
 /// <summary>
 /// The use cases of <see cref="ISubscriptionCommands"/>: the validation rules 2.3, the conflict rules 2.4, and the
-/// examples M10 to M22 of <c>docs/subscription-domain.md</c>, on the in-memory store with the shared scenario and a
+/// examples M10 to M27 of <c>docs/subscription-domain.md</c>, on the in-memory store with the shared scenario and a
 /// directory substitute (section 4.17, D231). Each implementation gets them with one subclass that only builds it.
 /// </summary>
 /// <typeparam name="T">The implementation.</typeparam>
@@ -299,6 +299,45 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
 
         // Assert
         Assert.Equal("", deliveries);
+    }
+
+    [Fact]
+    public async Task CreateAsync_SubscriptionForTheAddressesOfAcme_ResolutionOfBForUser2AddsTheAddressRoute_M23()
+    {
+        // Arrange
+        Assert.True((await Commands.CreateAsync(AddressesOfAcme(), Ct)).IsSuccess);
+
+        // Act
+        var deliveries = await ResolveAsync("B", "users 2");
+
+        // Assert
+        Assert.Equal("a:100 / Email / hu / Company; c:100 / Email / hu / Company", deliveries);
+    }
+
+    [Fact]
+    public async Task CreateAsync_SecondSubscriptionForTheAddressesOfAcme_GivesConflictAndChangesNothing_M23()
+    {
+        // Arrange
+        await Commands.CreateAsync(AddressesOfAcme(), Ct);
+
+        // Act
+        var second = await Commands.CreateAsync(AddressesOfAcme(), Ct);
+
+        // Assert
+        Assert.Equal((409, 13), (second.Error?.Type.Code, await StoredCountAsync()));
+    }
+
+    [Fact]
+    public async Task CreateAsync_UserSubscriptionWithAReplyTo_StoresTheReplyTo_M27()
+    {
+        // Arrange
+        var draft = Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(ReplyTo: ["Support <support@acme.example>"]));
+
+        // Act
+        var created = await Commands.CreateAsync(draft, Ct);
+
+        // Assert
+        Assert.Equal(draft.Settings, (await Store.GetAsync(created.Value.Id, Ct)).Value?.Settings);
     }
 
     [Theory]

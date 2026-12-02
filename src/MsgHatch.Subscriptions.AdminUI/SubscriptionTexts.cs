@@ -16,6 +16,7 @@ internal static class SubscriptionTexts
     {
         RecipientKind.Company => "Company",
         RecipientKind.NamedUsers => $"{recipients.Users.Count} named users",
+        RecipientKind.Addresses => "Addresses",
         _ => "Scope users",
     };
 

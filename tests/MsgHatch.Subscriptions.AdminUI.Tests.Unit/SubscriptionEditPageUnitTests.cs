@@ -57,6 +57,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
     [InlineData(RecipientKind.ScopeUsers, "Each user that the owner covers gets the message")]
     [InlineData(RecipientKind.Company, "One message goes to the address of the company")]
     [InlineData(RecipientKind.NamedUsers, "Each named user gets the message")]
+    [InlineData(RecipientKind.Addresses, "One message goes to the address lists of the settings JSON")]
     public void Render_RecipientKind_ShowsTheHelpOfTheKind(RecipientKind recipients, string start)
     {
         // Act

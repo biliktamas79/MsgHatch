@@ -86,6 +86,7 @@ internal sealed record SubscriptionForm
     private ErrorOr<SubscriptionRecipients> RecipientsOf() => Recipients switch
     {
         RecipientKind.Company => SubscriptionRecipients.Company,
+        RecipientKind.Addresses => SubscriptionRecipients.Addresses,
         RecipientKind.NamedUsers => UsersOf(Users).ThenIfSuccess(static users => ErrorOr<SubscriptionRecipients>.ForValue(SubscriptionRecipients.ForUsers(users))),
         _ => SubscriptionRecipients.ScopeUsers,
     };

@@ -44,6 +44,10 @@ The options of `MapMsgHatchMySubscriptions` are code only, with no configuration
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- The subscription routes read the recipient kind `Addresses` with no users (D351). The address lists stay in the settings JSON.
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: `MapMsgHatchSubscriptions(prefix)` maps only the administrator routes, and has no parameter `configure`. `MapMsgHatchMySubscriptions(configure, prefix)` maps the `/me` routes as a separate route group, so the policy of the administrator routes never reaches them (D357). Before, the `/me` group was a child of the returned group, so a host could not give the end users only the `/me` routes. `SubscriptionEndpointOptions` is now `MySubscriptionEndpointOptions`, and `CurrentUser` is required. The paths do not change.

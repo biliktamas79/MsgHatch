@@ -94,8 +94,8 @@ internal sealed class DeliveryFilters
 
         return kind.Length == 0 ? Invalid("A target needs a kind.")
             : !Enum.TryParse<DeliveryTargetKind>(kind, out var valid) || !Enum.IsDefined(valid) ? Invalid($"The target kind {kind} is not known.")
-            : (valid == DeliveryTargetKind.Tenant) == (id.Length == 0) ? new DeliveryTarget(valid, id)
-            : Invalid("A tenant target has no id, and each other target needs one.");
+            : valid == DeliveryTargetKind.Addresses || (valid == DeliveryTargetKind.Tenant) == (id.Length == 0) ? new DeliveryTarget(valid, id)
+            : Invalid("A tenant target has no id, an address target has one or none (D352), and each other target needs one.");
     }
 
     private static ErrorOr<DeliveryStatus> StatusOf(string text) =>

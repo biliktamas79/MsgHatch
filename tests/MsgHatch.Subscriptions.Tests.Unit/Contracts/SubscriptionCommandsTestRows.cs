@@ -26,6 +26,12 @@ public static class SubscriptionCommandsTestRows
     public static SubscriptionRecipients NamedUsers(params string[] users) =>
         SubscriptionRecipients.ForUsers([.. users.Select(static user => new UserId(user))]);
 
+    /// <summary>The draft of example M23: Acme, B, Email, for the addresses of the settings of #13.</summary>
+    public static SubscriptionDraft AddressesOfAcme() =>
+        Draft(AcmeOwner, "B", EmailChannel.Id, Scenario.S13.Settings, recipients: SubscriptionRecipients.Addresses);
+
+    private static EmailChannelSettings ToOrders() => new(To: ["orders@acme.example"]);
+
     public static TheoryData<string, SubscriptionDraft> ValidationRows => new()
     {
         { "2.3.1: a company owner with no company", Draft(SubscriptionOwner.ForCompany(default), "A", EmailChannel.Id, new EmailChannelSettings()) },
@@ -52,6 +58,28 @@ public static class SubscriptionCommandsTestRows
         {
             "2.3.13: a mandatory subscription for named users",
             Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsers("2"), mandatory: true)
+        },
+        { "M24 2.3.10: a user subscription for addresses", Draft(User("1"), "A", EmailChannel.Id, ToOrders(), recipients: SubscriptionRecipients.Addresses) },
+        {
+            "M24 2.3.14: a subscription for addresses with no To address",
+            Draft(AcmeOwner, "B", EmailChannel.Id, new EmailChannelSettings(Bcc: ["archive@acme.example"]), recipients: SubscriptionRecipients.Addresses)
+        },
+        {
+            "M24 2.3.14: a subscription for addresses with settings that have no address lists",
+            Draft(AcmeOwner, "C", SignalRChannel.Id, new SignalRChannelSettings(), recipients: SubscriptionRecipients.Addresses)
+        },
+        {
+            "M24 2.3.13: a mandatory subscription for addresses",
+            Draft(AcmeOwner, "B", EmailChannel.Id, ToOrders(), recipients: SubscriptionRecipients.Addresses, mandatory: true)
+        },
+        { "M25 2.3.15: a subscription for the scope users with a To address", Draft(User("1"), "A", EmailChannel.Id, ToOrders()) },
+        {
+            "M25 2.3.15: a subscription for named users with a Bcc address",
+            Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(Bcc: ["archive@acme.example"]), recipients: NamedUsers("2"))
+        },
+        {
+            "M26 2.3.7: the To text a@x, b@y, which is one address with @ in its name",
+            Draft(AcmeOwner, "B", EmailChannel.Id, new EmailChannelSettings(To: ["a@acme.example, b@acme.example"]), recipients: SubscriptionRecipients.Addresses)
         },
     };
 

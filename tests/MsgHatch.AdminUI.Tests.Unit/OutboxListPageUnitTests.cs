@@ -251,6 +251,37 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void ChangeTargetKind_AddressesWithNoId_ReadsTheFirstPageWithTheAddressTargetOfTheDefaultLevel_D352()
+    {
+        // Arrange
+        var cut = Render<OutboxListPage>();
+
+        // Act
+        cut.Find("#msghatch-outbox-target-kind").Change("Addresses");
+
+        // Assert
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(
+            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Addresses, "")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void InputTargetId_AddressTargetWithAnId_ReadsTheFirstPageWithThatTarget_D352()
+    {
+        // Arrange
+        var cut = Render<OutboxListPage>();
+        cut.Find("#msghatch-outbox-target-kind").Change("Addresses");
+        DeliveryQueries.ClearReceivedCalls();
+
+        // Act
+        cut.Find("#msghatch-outbox-target-id").Input("100");
+        Time.Advance(TimeSpan.FromMilliseconds(500));
+
+        // Assert
+        cut.WaitForAssertion(() => DeliveryQueries.Received(1).GetOutgoingMessagesAsync(
+            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Addresses, "100")), Arg.Any<CancellationToken>()));
+    }
+
+    [Fact]
     public void InputTargetId_TenantTargetWithAnId_ShowsValidationFailedAndReadsNothing()
     {
         // Arrange

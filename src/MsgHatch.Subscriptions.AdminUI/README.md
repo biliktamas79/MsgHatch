@@ -23,6 +23,10 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- The subscription editor saves the recipient kind `Addresses`, and shows that the address lists are in the settings JSON (D351). The list shows the text `Addresses` for it.
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: each page has `[Authorize(Policy = AdminUIPolicy.Name)]` of `MsgHatch.AdminUI` (D358). The host registers the policy, and its router uses `AuthorizeRouteView`.

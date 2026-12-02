@@ -58,17 +58,18 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     }
 
     [Fact]
-    public void Render_CompanyAndNamedUsersRecipients_ShowsTheTextOfEachKind()
+    public void Render_CompanyNamedUsersAndAddressesRecipients_ShowsTheTextOfEachKind()
     {
         // Arrange
         GivenSubscriptions(Subscription(recipients: SubscriptionRecipients.Company),
-            Subscription(recipients: SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]), id: Guid.Empty));
+            Subscription(recipients: SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]), id: Guid.Empty),
+            Subscription(recipients: SubscriptionRecipients.Addresses, id: Guid.Parse("00000000-0000-0000-0000-000000000003")));
 
         // Act
         var cut = Render<SubscriptionListPage>();
 
         // Assert
-        Assert.Equal(["Company", "2 named users"], cut.FindAll("tr[data-row]").Select(static row => row.Children[4].TextContent));
+        Assert.Equal(["Company", "2 named users", "Addresses"], cut.FindAll("tr[data-row]").Select(static row => row.Children[4].TextContent));
         Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
@@ -339,6 +340,25 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         Commands.Received(1).CreateAsync(expected, Arg.Any<CancellationToken>());
         Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
         Assert.Equal((0, "http://localhost/"), (cut.FindAll(".modal").Count, Navigation.Uri));
+    }
+
+    [Fact]
+    public void ClickCreate_AddressesInTheDialog_CreatesTheDraftOfASubscriptionForAddresses_D351()
+    {
+        // Arrange
+        GivenSubscriptions();
+        Commands.CreateAsync(Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()).Returns(Ok(Subscription()));
+        var cut = Render<SubscriptionListPage>();
+        cut.Find("[data-action=new]").Click();
+        cut.Find("#msghatch-edit-settings").Change("""{"number":"1"}""");
+        cut.Find("#msghatch-edit-recipients").Change("Addresses");
+
+        // Act
+        cut.Find(".modal [data-action=save]").Click();
+
+        // Assert
+        var expected = new SubscriptionDraft(SubscriptionOwner.Default, Requests, SubscriptionKind.Channel, Fax, new FaxSettings("1"), SubscriptionRecipients.Addresses);
+        Commands.Received(1).CreateAsync(expected, Arg.Any<CancellationToken>());
     }
 
     [Fact]

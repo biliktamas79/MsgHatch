@@ -39,6 +39,12 @@ public sealed partial class SubscriptionEndpointsUnitTests
                 new EmailChannelSettings(), SubscriptionRecipients.Company)
         },
         {
+            "company subscription for addresses, with the lists in the settings",
+            """{"level":"Company","companyId":"100","messageType":"B","kind":"Channel","channel":"Email","settings":{"to":["orders@acme.example","Acme Sales <sales@acme.example>"],"bcc":["archive@acme.example"]},"recipients":{"kind":"Addresses"}}""",
+            new(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, Scenario.S13.Settings,
+                SubscriptionRecipients.Addresses)
+        },
+        {
             "default opt-out for all channels, with the scope users",
             """{"level":"Default","messageType":"B","kind":"OptOut","recipients":{"kind":"ScopeUsers","users":[]}}""",
             new(SubscriptionOwner.Default, new MessageType("B"), SubscriptionKind.OptOut, null, null, SubscriptionRecipients.ScopeUsers)
@@ -88,6 +94,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "settings as a number", """{"level":"Default","messageType":"B","kind":"Channel","channel":"Email","settings":5}""" },
         { "users for the company", """{"level":"Company","companyId":"100","messageType":"B","kind":"Channel","channel":"Email","settings":{},"recipients":{"kind":"Company","users":["2"]}}""" },
         { "users for the scope users", """{"level":"Default","messageType":"B","kind":"OptOut","recipients":{"kind":"ScopeUsers","users":["2"]}}""" },
+        { "users for the addresses", """{"level":"Company","companyId":"100","messageType":"B","kind":"Channel","channel":"Email","settings":{"to":["orders@acme.example"]},"recipients":{"kind":"Addresses","users":["2"]}}""" },
         { "empty named user", """{"level":"Company","companyId":"100","messageType":"D","kind":"Channel","channel":"Email","settings":{},"recipients":{"kind":"NamedUsers","users":[""]}}""" },
         { "recipient kind as an undefined number", """{"level":"Default","messageType":"B","kind":"OptOut","recipients":{"kind":9}}""" },
     };

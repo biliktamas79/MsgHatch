@@ -12,6 +12,10 @@ dotnet add package MsgHatch.Subscriptions.Api.Contracts
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- `SubscriptionRecipientsBody` reads the recipient kind `Addresses` with no users (D351). The address lists stay in the settings JSON.
+
 ### 0.7.1 (2026-11-26)
 
 - The package has the MsgHatch icon. The code and the API do not change.

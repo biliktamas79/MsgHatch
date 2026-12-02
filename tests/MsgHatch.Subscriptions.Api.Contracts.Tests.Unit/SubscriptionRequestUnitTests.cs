@@ -20,6 +20,7 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
             new SubscriptionDraft(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("D"), SubscriptionKind.Channel, EmailChannel.Id, new EmailChannelSettings(), SubscriptionRecipients.ForUsers([new UserId("2"), new UserId("3")]), Mandatory: true)
         },
         { "a company subscription for the company", new SubscriptionDraft(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, new EmailChannelSettings(), SubscriptionRecipients.Company) },
+        { "a company subscription for addresses, with the lists", new SubscriptionDraft(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, Scenario.S13.Settings, SubscriptionRecipients.Addresses) },
     };
 
     [Theory]

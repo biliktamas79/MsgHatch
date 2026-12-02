@@ -124,8 +124,9 @@ public sealed record SubscriptionRecipientsBody(RecipientKind Kind, IReadOnlyLis
         {
             RecipientKind.ScopeUsers when users.Count == 0 => SubscriptionRecipients.ScopeUsers,
             RecipientKind.Company when users.Count == 0 => SubscriptionRecipients.Company,
+            RecipientKind.Addresses when users.Count == 0 => SubscriptionRecipients.Addresses,
             RecipientKind.NamedUsers => NamedUsersOf(users),
-            _ => WireValues.Invalid("The recipients are ScopeUsers or Company with no users, or NamedUsers."),
+            _ => WireValues.Invalid("The recipients are ScopeUsers, Company, or Addresses with no users, or NamedUsers."),
         };
     }
 

@@ -93,6 +93,20 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
             new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Tenant, "")), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("/delivery/outbox?targetKind=Addresses", "")]
+    [InlineData("/delivery/outbox?targetKind=Addresses&targetId=", "")]
+    [InlineData("/delivery/outbox?targetKind=Addresses&targetId=100", "100")]
+    public async Task GetOutgoingMessages_AddressTargetWithOrWithNoId_GivesTheQueryOfThatTarget_D352(string path, string id)
+    {
+        // Act
+        await _host.Client.GetAsync(new Uri(path, UriKind.Relative), Ct);
+
+        // Assert
+        await _host.Queries.Received(1).GetOutgoingMessagesAsync(
+            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Addresses, id)), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task GetReceivedMessages_EachQueryParameter_GivesTheMatchingQuery()
     {

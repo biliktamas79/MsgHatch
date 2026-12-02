@@ -125,8 +125,9 @@ internal static class DeliveryRequestValues
         (kind, id) switch
         {
             (DeliveryTargetKind.Tenant, null or "") => new DeliveryTarget(kind, ""),
+            (DeliveryTargetKind.Addresses, _) => new DeliveryTarget(kind, id ?? ""),
             (not DeliveryTargetKind.Tenant, { Length: > 0 }) => new DeliveryTarget(kind, id),
-            _ => Invalid("A tenant target has no targetId, and each other target needs one."),
+            _ => Invalid("A tenant target has no targetId, an address target has one or none (D352), and each other target needs one."),
         };
 
     private static ErrorOr<T?> Optional<T>(StringValues values, Func<string, ErrorOr<T>> parse)
