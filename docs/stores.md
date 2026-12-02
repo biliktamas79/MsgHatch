@@ -184,6 +184,7 @@ A file name is `{dueAtUtc:yyyyMMddHHmmssfff}_{sequence:D10}_{key}.json`:
 - `dueAtUtc` is the next try time. In `claimed`, it is the end of the lease.
 - `sequence` counts the files that one store instance adds with the same time prefix. So a sort by name keeps the add order of the messages with the same due time (D144).
 - The key of an outgoing message is its id. The key of a received message is its id and the name of its tenant.
+- A store finds the file of a key with the search pattern `*_{key}.json`, and takes only a file whose name has exactly the key after the time and the sequence. The pattern alone also finds the file of a tenant whose name is the id of a received message with no tenant, because the key of that file ends with `_{id}`.
 - The name of a tenant or another id in a name is escaped with `Uri.EscapeDataString`. Then each capital letter A to Z becomes `^` and the small letter, because Windows and macOS ignore the case of a name, but an id is case-sensitive. Each `.` becomes `%2E`, so that no id names the folder `.` or `..`, and Windows cannot remove a final dot (D359).
 
 The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the design shows a whole outgoing message file with one failed try.

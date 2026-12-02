@@ -18,6 +18,9 @@ internal sealed class MessageFiles
     private const string _claimed = "claimed";
     private const string _timeFormat = "yyyyMMddHHmmssfff";
     private const string _jsonPattern = "*.json";
+
+    /// <summary>The length of <c>{dueAtUtc:yyyyMMddHHmmssfff}_{sequence:D10}_</c>, the part of a file name before its key.</summary>
+    private const int _keyStart = 29;
     private static readonly string[] _dueFolders = [_pending, _claimed];
     private static readonly string[] _statusFolders = [_pending, _claimed, "done", "failed", "cancelled"];
 
@@ -109,9 +112,19 @@ internal sealed class MessageFiles
     public static DateTime? NextDueAtUtc(IReadOnlyList<string> folders) =>
         DueFolderFiles(folders).Select(static file => (DateTime?)file.DueAtUtc).Min();
 
-    /// <summary>Finds the file of a key in the status folders of one folder.</summary>
+    /// <summary>
+    /// Finds the file of a key in the status folders of one folder. The search pattern also finds each file whose key ends
+    /// with <c>_{key}</c>, for example the file of a tenant whose name is the id of a message with no tenant, so only a file
+    /// with exactly the key after the time and the sequence counts.
+    /// </summary>
     public static string? Find(string folder, string key) =>
-        _statusFolders.SelectMany(status => FilesOf(Path.Combine(folder, status), $"*_{key}.json")).FirstOrDefault();
+        _statusFolders.SelectMany(status => FilesOf(Path.Combine(folder, status), $"*_{key}.json")).FirstOrDefault(path => HasKey(path, key));
+
+    private static bool HasKey(string path, string key)
+    {
+        var name = Path.GetFileName(path.AsSpan());
+        return name.Length > _keyStart && name[_keyStart..].Equals($"{key}.json", StringComparison.Ordinal);
+    }
 
     /// <summary>The key part of a file name: the id, and for a tenant also the name of the tenant.</summary>
     public static string KeyOf(Guid id, TenantId? tenant) =>

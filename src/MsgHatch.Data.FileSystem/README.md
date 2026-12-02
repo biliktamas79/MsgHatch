@@ -46,6 +46,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.15.0 (2026-12-02)
+
+- Fix: a get, a complete, a fail, a retry, or a cancel of an inbox message with no tenant could find the file of a tenant whose name is the id of that message. The store now takes only a file whose name has exactly the key after the time and the sequence.
+
 ### 0.13.0 (2026-12-02)
 
 - Fix: on Windows, a change of the state of a channel, a claim, or a read of the channel states could give `Errors.Unavailable` with a sharing violation. The call read the newest state file while the rename of a parallel change still held that file. The store now opens a state file with a share of delete, so the read succeeds.

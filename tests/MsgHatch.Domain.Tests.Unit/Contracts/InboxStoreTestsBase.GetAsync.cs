@@ -1,3 +1,5 @@
+using MsgHatch.Domain.Identity;
+
 namespace MsgHatch.Domain.Tests.Unit.Contracts;
 
 public abstract partial class InboxStoreTestsBase<TStore>
@@ -41,6 +43,20 @@ public abstract partial class InboxStoreTestsBase<TStore>
 
         // Assert
         Assert.Equal(ofT1, stored.Value);
+    }
+
+    [Fact]
+    public async Task GetAsync_NoTenantAndAnIdWhoseTextIsTheNameOfATenant_GivesNull()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        await AddAsync(AMessage(TenantKey.For(new TenantId(id.ToString("D")))));
+
+        // Act
+        var stored = await TenantStore(TenantKey.None).GetAsync(id, Ct);
+
+        // Assert
+        Assert.Equal((false, null), (stored.IsError, stored.Value));
     }
 
     [Fact]

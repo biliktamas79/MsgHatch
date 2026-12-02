@@ -108,6 +108,20 @@ public abstract partial class InboxStoreTestsBase<TStore>
     }
 
     [Fact]
+    public async Task CompleteAsync_NoTenantAndAnIdWhoseTextIsTheNameOfATenant_LeavesTheMessageOfTheTenantPending()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var ofTheTenant = await AddAsync(AMessage(TenantKey.For(new TenantId(id.ToString("D")))));
+
+        // Act
+        await Store.CompleteAsync(AMessage(id: id), Now, Ct);
+
+        // Assert
+        Assert.Equal(DeliveryStatus.Pending, (await StoredAsync(ofTheTenant)).Delivery.Status);
+    }
+
+    [Fact]
     public async Task CompleteAsync_MessageThatIsNotStored_ReturnsNotFound()
     {
         // Act
