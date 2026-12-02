@@ -60,4 +60,34 @@ public sealed class PayloadBuilder<TEvent, TPayload>
         _message.AsChannel<TEnvelope, TComposer>(channel, name, version, json, retry, configure);
         return this;
     }
+
+    /// <summary>
+    /// Registers the message type on one channel with a composer factory, for example for a composer that gets the
+    /// named options of its content type <c>{Channel}:{name}</c>.
+    /// </summary>
+    /// <typeparam name="TEnvelope">The type of the channel envelope.</typeparam>
+    /// <param name="channel">The channel.</param>
+    /// <param name="name">The name of the registration. It contains only ASCII letters, digits, and <c>_</c>, and starts with a letter.</param>
+    /// <param name="version">The current content version of the envelope.</param>
+    /// <param name="json">The JSON type information of the envelope.</param>
+    /// <param name="composer">
+    /// The factory of the composer of one tenant key. Its service provider gives the tenant services of that key, also the
+    /// payload loader of this payload type.
+    /// </param>
+    /// <param name="retry">The default retry options of the channel, or null for the library defaults.</param>
+    /// <param name="configure">The configuration of the old versions and the retry options of this registration.</param>
+    /// <returns>This builder.</returns>
+    public PayloadBuilder<TEvent, TPayload> AsChannel<TEnvelope>(
+        ChannelId channel,
+        string name,
+        int version,
+        JsonTypeInfo<TEnvelope> json,
+        Func<IServiceProvider, TenantKey, IEnvelopeComposer<TEvent, TEnvelope>> composer,
+        Action<RetryOptions>? retry = null,
+        Action<ChannelBuilder<TEnvelope>>? configure = null)
+        where TEnvelope : class
+    {
+        _message.AsChannel(channel, name, version, json, composer, retry, configure);
+        return this;
+    }
 }

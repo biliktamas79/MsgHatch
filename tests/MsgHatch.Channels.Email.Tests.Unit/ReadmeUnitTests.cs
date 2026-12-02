@@ -1,10 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Channels.Email.DependencyInjection;
+using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
+using MsgHatch.Templates.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
+using OrderLoader = MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestOrderLoader;
+using TestHost = MsgHatch.Domain.Tests.Unit.TestTypes.TestHost;
 
 namespace MsgHatch.Channels.Email.Tests.Unit;
 
@@ -15,7 +20,7 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables();
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(EmailSenderOptions));
 
     [Fact]
     public async Task UseEmailClient_ClientOfTheHost_ResolvesTheEmailClient()
@@ -33,6 +38,62 @@ public sealed class ReadmeUnitTests
 
         // Assert
         Assert.IsType<SmtpEmailClient>(provider.GetRequiredService<IEmailClient>());
+    }
+
+    [Fact]
+    public void EmailChannelSettings_AddressListsOfTheReadme_PassTheValidator()
+    {
+        // Arrange
+        #region readme:settings
+        var settings = new EmailChannelSettings(
+            Language: "hu",
+            To: ["Ödön Űr <odon@example.com>", "orders@example.com"],
+            Bcc: ["archive@example.com"],
+            ReplyTo: ["Support <support@example.com>"]);
+        #endregion
+
+        // Act
+        var error = new EmailChannelSettingsValidator().Validate(settings, ChannelFeatures.Languages | ChannelFeatures.RichText);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task AsEmail_SenderSectionsOfTheReadme_GiveTheSenderOfTheRegistration()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("sender-options.json"));
+        services.AddMsgHatchWithStores().UseTestTemplates()
+            .AddTestEvent(static m => m.WithPayload<OrderEmail, OrderLoader>(static p => p.AsEmail("OrderEmail")));
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>().Get("Email:OrderEmail");
+
+        // Assert
+        Assert.Equal(("Orders <orders@example.com>", "Support <support@example.com>"), (options.From, options.ReplyTo));
+    }
+
+    [Fact]
+    public async Task AsEmail_SenderActionOfTheReadme_WinsOverTheSections()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("sender-options.json"));
+        services.AddMsgHatchWithStores().UseTestTemplates().AddTestEvent(static message =>
+        {
+            #region readme:sender
+            message.WithPayload<OrderEmail, OrderLoader>(static p => p
+                .AsEmail("OrderEmail", sender: static o => o.From = "Order Desk <desk@example.com>"));
+            #endregion
+        });
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>().Get("Email:OrderEmail");
+
+        // Assert
+        Assert.Equal(("Order Desk <desk@example.com>", "Support <support@example.com>"), (options.From, options.ReplyTo));
     }
 
     private sealed class SmtpEmailClient : IEmailClient

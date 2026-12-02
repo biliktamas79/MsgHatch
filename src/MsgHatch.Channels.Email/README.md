@@ -20,15 +20,61 @@ services.AddMsgHatch()
     .UseEmailClient<SmtpEmailClient>();
 ```
 
-`UseEmailClient` also selects the email transport, with a logging wrapper for the client and the transport. The package has no options of its own. The retries, the down state, and the test delivery of the channel `Email` come from the options of `MsgHatch.Domain`.
+`UseEmailClient` also selects the email transport, with a logging wrapper for the client and the transport. The retries, the down state, and the test delivery of the channel `Email` come from the options of `MsgHatch.Domain`.
 
 ## Register a message type on the email channel
 
 In the payload builder of a message type, `AsEmail(name)` registers the email of one payload type. The content type is `Email:{name}`, and the name selects the template. The default engine is the placeholder engine of `MsgHatch.Templates`, so the payload type has the attribute `[PlaceholderPayload]`, and the generator of the package writes its placeholder writer. `AsEmail(name, engine)` selects another engine, for example `LiquidTemplates.Engine` of `MsgHatch.Templates.Liquid`.
 
-The settings of a route on the email channel are `EmailChannelSettings`: the language of the email, and the format `Html` or `Text`.
+The settings of a route on the email channel are `EmailChannelSettings`: the language of the email, the format `Html` or `PlainText`, and the address lists `To`, `Cc`, `Bcc`, and `ReplyTo` (D351). An email goes to the address of the route, and then to each address of `To`. A route with no address and no `To` address fails. `ReplyTo` of the settings wins over `ReplyTo` of the sender options:
+
+[//]: # (snippet: settings)
+```csharp
+var settings = new EmailChannelSettings(
+    Language: "hu",
+    To: ["Ödön Űr <odon@example.com>", "orders@example.com"],
+    Bcc: ["archive@example.com"],
+    ReplyTo: ["Support <support@example.com>"]);
+```
+
+Each address is the address only, or `Name <address>` (D355). The settings validator and the composer refuse an address that `MailAddress` cannot read, and a display name with `@`, because `MailAddress` reads the text `a@x, b@y` as one address with the name `a@x,`. No address is two times in `To`, `Cc`, and `Bcc`, with no regard to case, and these lists have at most 50 addresses together. A bad address from the directory fails only the email of its route. The text of an address stays as it is in the stored email, and a client changes it when its provider needs another form.
 
 The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
+
+## Sender options
+
+The sender and the Reply-To of the emails of one registration are `EmailSenderOptions`, named options with the content type of the registration as the name, for example `Email:OrderEmail` (D354). They bind the section `EmailSender` under the root of `AddMsgHatch` for each email registration, and then the section `EmailSender:{name}` for the registration of that name, by default `MsgHatch:EmailSender` and `MsgHatch:EmailSender:{name}`. With no `From`, the email client sends from its own sender:
+
+[//]: # (options: EmailSenderOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `From` | `string?` | the sender of the email client | The address only, or `Name <address>`, with no `@` in the name. |
+| `ReplyTo` | `string?` | none | One address in the form of `From`. It is one address, because the configuration binder joins the lists of two sections. |
+
+[//]: # (snippet: sender-options)
+```json
+{
+  "MsgHatch": {
+    "EmailSender": {
+      "From": "Example Shop <noreply@example.com>",
+      "OrderEmail": {
+        "From": "Orders <orders@example.com>",
+        "ReplyTo": "Support <support@example.com>"
+      }
+    }
+  }
+}
+```
+
+The optional action `sender` of `AsEmail` wins over both sections:
+
+[//]: # (snippet: sender)
+```csharp
+message.WithPayload<OrderEmail, OrderLoader>(static p => p
+    .AsEmail("OrderEmail", sender: static o => o.From = "Order Desk <desk@example.com>"));
+```
+
+The settings of a subscription have no `From`, so a person with the right to write subscriptions cannot send as another address of the domain.
 
 ## Version history
 
@@ -37,6 +83,9 @@ The example app of the repository shows a complete registration: [`ExampleSetup.
 - Breaking: `EmailMessage.To` is the list of the recipient addresses, `IReadOnlyList<string>`, not one string (D353). A host that builds an `EmailMessage` gives `[address]`. The envelope keeps the content version 1 with no upgrade, so an email that an earlier version stored in the outbox does not read: send or delete the pending emails before the update.
 - `EmailMessage.ReplyTo`, a nullable list of the addresses of a reply, at the end of the record. Each address of an email is the address only, or `Name <address>` (D355).
 - The redirect of a test message sends to the one redirect address with no copies, and keeps the Reply-To addresses.
+- Breaking: `EmailChannelSettings` has the nullable lists `To`, `Cc`, `Bcc`, and `ReplyTo` at the end, and implements `IAddressListSettings` (D351). The settings keep the version 1. Two settings are equal when their lists are equal in the same order. The composer sends to the address of the route and then to `To`, with `Cc`, `Bcc`, and `ReplyTo`.
+- `EmailSenderOptions` with `From` and `ReplyTo` for each email registration, with the sections `EmailSender` and `EmailSender:{name}` (D354). Breaking: both `AsEmail` overloads have the new optional parameter `sender`, and the constructor of `EmailComposer` has the new optional parameter `sender`. A caller compiled against 0.12.0 must compile again, and its source does not change.
+- The settings validator and the composer check each address with the rules of D355. A bad address from the directory fails only its route.
 
 ### 0.7.1 (2026-11-26)
 

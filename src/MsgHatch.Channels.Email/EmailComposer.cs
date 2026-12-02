@@ -11,14 +11,19 @@ namespace MsgHatch.Channels.Email;
 /// <summary>
 /// The composer of an email registration (section 4.8, step 4, D215). It loads the payloads of all routes with one
 /// call, prepares the parts <c>subject</c>, <c>body</c> (html), and <c>body</c> (text) one time for each language and
-/// template scope, and renders one email for each route, to the address of the route. The text body is optional. A
-/// composer is a tenant service (D126), so it gets the loader and the engine of its key.
+/// template scope, and renders one email for each route. The text body is optional. An email goes to the address of the
+/// route and then to the <c>To</c> list of the settings, with the <c>Cc</c> and <c>Bcc</c> lists of the settings, the
+/// <c>ReplyTo</c> of the settings or else of the sender options, and the <c>From</c> of the sender options (D351, D354). A
+/// route with an address that breaks a rule of D355 fails alone. A composer is a tenant service (D126), so it gets the
+/// loader and the engine of its key.
 /// </summary>
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 /// <typeparam name="TPayload">The type of the template payload.</typeparam>
 /// <param name="loader">The payload loader of the registration.</param>
 /// <param name="engine">The template engine of the payload type.</param>
-public sealed class EmailComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TPayload> loader, ITemplateEngine<TPayload> engine)
+/// <param name="sender">The sender options of the registration, or null for no sender and no Reply-To of the options.</param>
+public sealed class EmailComposer<TEvent, TPayload>(
+    IPayloadLoader<TEvent, TPayload> loader, ITemplateEngine<TPayload> engine, EmailSenderOptions? sender = null)
     : IEnvelopeComposer<TEvent, EmailMessage>
 {
     private const string _subjectPart = EmailChannel.SubjectPart;
@@ -97,11 +102,12 @@ public sealed class EmailComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TPayl
     private static TemplateRequest TextBodyLike(TemplateLookup html) =>
         new(html.Type, html.Language, html.Scope, _bodyPart, TemplatePartKind.PlainText, Optional: true);
 
-    private static async ValueTask<ErrorOr<EmailMessage>> RenderAsync(EmailTemplate template, MessageRoute route, TPayload payload, CancellationToken ct)
+    private async ValueTask<ErrorOr<EmailMessage>> RenderAsync(EmailTemplate template, MessageRoute route, TPayload payload, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(route.Address))
+        var addresses = AddressesOf(route);
+        if (addresses.IsError)
         {
-            return new Error(Errors.ValidationFailed, "The route has no address.");
+            return addresses.Error;
         }
 
         if (payload is null)
@@ -131,8 +137,28 @@ public sealed class EmailComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TPayl
 
         return html.Value is null && text.Value is null
             ? new Error(Errors.TemplateInvalid, "The template gives no body for the format of the route.")
-            : new EmailMessage([route.Address], subject.Value, html.Value, text.Value);
+            : new EmailMessage(
+                addresses.Value.To, subject.Value, html.Value, text.Value, sender?.From, addresses.Value.Cc, addresses.Value.Bcc,
+                addresses.Value.ReplyTo);
     }
+
+    private ErrorOr<EmailAddressLists> AddressesOf(MessageRoute route)
+    {
+        var settings = route.Settings as EmailChannelSettings;
+        IReadOnlyList<string> to = string.IsNullOrWhiteSpace(route.Address) ? [.. settings?.To ?? []] : [route.Address, .. settings?.To ?? []];
+        if (to.Count == 0)
+        {
+            return new Error(Errors.ValidationFailed, "The route has no address, and its settings have no To address.");
+        }
+
+        var lists = new EmailAddressLists(
+            to, NullIfEmpty(settings?.Cc), NullIfEmpty(settings?.Bcc), NullIfEmpty(settings?.ReplyTo) ?? ReplyToOfTheSender());
+        return EmailAddresses.Check(lists.To, lists.Cc, lists.Bcc, lists.ReplyTo) is { } invalid ? invalid : lists;
+    }
+
+    private string[]? ReplyToOfTheSender() => sender?.ReplyTo is { } replyTo ? [replyTo] : null;
+
+    private static IReadOnlyList<string>? NullIfEmpty(IReadOnlyList<string>? addresses) => addresses is { Count: > 0 } ? addresses : null;
 
     private static async ValueTask<ErrorOr<string?>> RenderPartAsync(
         ITemplate<TPayload>? template, TPayload payload, CultureInfo culture, CancellationToken ct)
@@ -157,6 +183,10 @@ public sealed class EmailComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TPayl
             return null;
         }
     }
+
+    /// <summary>The address lists of the email of one route.</summary>
+    private readonly record struct EmailAddressLists(
+        IReadOnlyList<string> To, IReadOnlyList<string>? Cc, IReadOnlyList<string>? Bcc, IReadOnlyList<string>? ReplyTo);
 
     /// <summary>The prepared parts of the emails of one group of routes, and the culture of their language.</summary>
     private readonly record struct EmailTemplate(

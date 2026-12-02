@@ -58,7 +58,10 @@ public sealed class ComposerDoubles
         : request.Kind == TemplatePartKind.Html ? $"<p>{payload.Name}</p>"
         : $"Text {payload.Name}";
 
-    public EmailComposer<TestEvent, TestPayload> Composer() => new(Loader, Engine);
+    /// <summary>The sender options of the composer, or null for none.</summary>
+    public EmailSenderOptions? Sender { get; set; }
+
+    public EmailComposer<TestEvent, TestPayload> Composer() => new(Loader, Engine, Sender);
 
     public ValueTask<ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>>> ComposeAsync(params MessageRoute[] routes) =>
         Composer().ComposeAsync(TestMessages.AReceivedMessage(new TestEvent("1001")), routes, TestContext.Current.CancellationToken);

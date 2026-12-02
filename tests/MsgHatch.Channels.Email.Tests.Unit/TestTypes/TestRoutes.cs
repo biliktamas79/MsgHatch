@@ -11,8 +11,9 @@ public static class TestRoutes
         string? address = "client1@example.com",
         string? templateScope = null,
         RouteTrace? trace = null,
-        EmailFormat format = EmailFormat.Html) =>
+        EmailFormat format = EmailFormat.Html,
+        EmailChannelSettings? settings = null) =>
         new(
-            new DeliveryTarget(DeliveryTargetKind.User, userId), EmailChannel.Id, new EmailChannelSettings(Format: format),
+            new DeliveryTarget(DeliveryTargetKind.User, userId), EmailChannel.Id, settings ?? new EmailChannelSettings(Format: format),
             language, address, templateScope, trace);
 }

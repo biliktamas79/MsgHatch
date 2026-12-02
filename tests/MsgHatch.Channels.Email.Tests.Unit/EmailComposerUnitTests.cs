@@ -143,6 +143,140 @@ public sealed class EmailComposerUnitTests
     }
 
     [Fact]
+    public async Task ComposeAsync_RouteAddressAndToListOfTheSettings_SendsToTheRouteAddressAndThenToTheListInItsOrder_D351()
+    {
+        // Arrange
+        const string routeAddress = "client1@example.com";
+        var settings = new EmailChannelSettings(To: ["Ödön Űr <odon@example.com>", "second@example.com"]);
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: routeAddress, settings: settings));
+
+        // Assert
+        Assert.Equal([routeAddress, .. settings.To!], Assert.Single(result.Value).Value.To);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_NoRouteAddressAndAToList_SendsToTheListOnly_D351()
+    {
+        // Arrange
+        var settings = new EmailChannelSettings(To: ["first@example.com", "second@example.com"]);
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: null, settings: settings));
+
+        // Assert
+        Assert.Equal(settings.To!, Assert.Single(result.Value).Value.To);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_NoRouteAddressAndAnEmptyToList_FailsThatRouteWithValidationFailed()
+    {
+        // Arrange
+        var settings = new EmailChannelSettings(To: []); // no address at all
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: null, settings: settings));
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, Assert.Single(result.Value).Error?.Type);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_CcAndBccOfTheSettings_SendsTheCopiesOfTheSettings()
+    {
+        // Arrange
+        var settings = new EmailChannelSettings(Cc: ["cc1@example.com", "cc2@example.com"], Bcc: ["bcc1@example.com", "bcc2@example.com"]);
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1", settings: settings));
+
+        // Assert
+        var email = Assert.Single(result.Value).Value;
+        Assert.Equal((settings.Cc, settings.Bcc), (email.Cc, email.Bcc));
+    }
+
+    [Fact]
+    public async Task ComposeAsync_ReplyToOfTheSettingsAndOfTheSenderOptions_SendsTheReplyToOfTheSettings_D354()
+    {
+        // Arrange
+        _doubles.Sender = new EmailSenderOptions { ReplyTo = "options@example.com" };
+        var settings = new EmailChannelSettings(ReplyTo: ["acme@example.com", "Acme Help <help@example.com>"]);
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1", settings: settings));
+
+        // Assert
+        Assert.Equal(settings.ReplyTo!, Assert.Single(result.Value).Value.ReplyTo!);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_NoReplyToInTheSettings_SendsTheReplyToOfTheSenderOptions_D354()
+    {
+        // Arrange
+        const string replyTo = "Support <support@example.com>";
+        _doubles.Sender = new EmailSenderOptions { ReplyTo = replyTo };
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
+
+        // Assert
+        Assert.Equal([replyTo], Assert.Single(result.Value).Value.ReplyTo!);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_SenderOptionsWithAFrom_SendsFromThatAddress_D354()
+    {
+        // Arrange
+        const string from = "Példa Kft. <noreply@example.com>";
+        _doubles.Sender = new EmailSenderOptions { From = from };
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
+
+        // Assert
+        Assert.Equal(from, Assert.Single(result.Value).Value.From);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_NoSenderOptions_SendsNoFromAndNoReplyTo()
+    {
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
+
+        // Assert
+        var email = Assert.Single(result.Value).Value;
+        Assert.Equal(((string?)null, (IReadOnlyList<string>?)null), (email.From, email.ReplyTo));
+    }
+
+    [Fact]
+    public async Task ComposeAsync_BadAddressOfTheDirectoryForOneRoute_FailsOnlyThatRouteWithValidationFailed_D355()
+    {
+        // Arrange
+        MessageRoute[] routes = [AnEmailRoute("u1"), AnEmailRoute("u2", address: "a@acme.example, b@acme.example"), AnEmailRoute("u3", address: "client3@example.com")];
+
+        // Act
+        var result = await _doubles.ComposeAsync(routes);
+
+        // Assert
+        Assert.Equal([0, 400, 0], result.Value.Select(CodeOf));
+        Assert.DoesNotContain(_doubles.Renders, static render => render.Payload.Name == "u2");
+    }
+
+    [Fact]
+    public async Task ComposeAsync_RouteAddressThatIsAlsoInTheToList_FailsThatRouteWithValidationFailed_D355()
+    {
+        // Arrange
+        var settings = new EmailChannelSettings(To: ["CLIENT1@example.com"]); // the route address in other letter case
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: "client1@example.com", settings: settings));
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, Assert.Single(result.Value).Error?.Type);
+    }
+
+    [Fact]
     public async Task ComposeAsync_LoaderError_IsTheOuterError()
     {
         // Arrange

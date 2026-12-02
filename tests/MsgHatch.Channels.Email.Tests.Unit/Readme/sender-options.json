@@ -1,0 +1,11 @@
+{
+  "MsgHatch": {
+    "EmailSender": {
+      "From": "Example Shop <noreply@example.com>",
+      "OrderEmail": {
+        "From": "Orders <orders@example.com>",
+        "ReplyTo": "Support <support@example.com>"
+      }
+    }
+  }
+}

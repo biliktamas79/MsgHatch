@@ -18,6 +18,34 @@ public sealed class EmailChannelSettingsValidatorUnitTests
         { "the settings of another channel", new OtherChannelSettings(), _emailFeatures, 400 },
     };
 
+    public static TheoryData<string, EmailChannelSettings, int?> AddressRows => new()
+    {
+        { "a plain address", WithTo("client1@example.com"), null },
+        { "a name with accents", WithTo("Ödön Űr <odon@pelda.hu>"), null },
+        { "a quoted name with a comma", WithTo("\"Smith, John\" <john@acme.example>"), null },
+        { "a name with a comma and no quotes", WithTo("Smith, John <john@acme.example>"), null },
+        { "an address in angle brackets only", WithTo("<john@acme.example>"), null },
+        { "a domain with accents", WithTo("odon@példa.hu"), null },
+        { "not an address", WithTo("not an address"), 400 },
+        { "a text after >", WithTo("John <john@acme.example> x"), 400 },
+        { "the list a@x, b@y in one text", WithTo("a@acme.example, b@acme.example"), 400 },
+        { "a name with @", WithTo("john@acme <john@acme.example>"), 400 },
+        { "an empty text", WithTo(""), 400 },
+        { "a text of white space", WithTo("   "), 400 },
+        { "a second To address that is not valid", WithTo("client1@example.com", "not an address"), 400 },
+        { "an empty To list", WithTo(), null },
+        { "two different To addresses", WithTo("client1@example.com", "Client 2 <client2@example.com>"), null },
+        { "a duplicate with other letter case", new EmailChannelSettings(To: ["john@acme.example"], Cc: ["John <JOHN@acme.example>"]), 400 },
+        { "a duplicate in Bcc", new EmailChannelSettings(To: ["john@acme.example"], Bcc: ["john@acme.example"]), 400 },
+        { "a Cc address that is not valid", new EmailChannelSettings(Cc: ["not an address"]), 400 },
+        { "a Bcc address that is not valid", new EmailChannelSettings(Bcc: ["not an address"]), 400 },
+        { "a Reply-To address that is not valid", new EmailChannelSettings(ReplyTo: ["not an address"]), 400 },
+        { "a Reply-To address that is also a To address", new EmailChannelSettings(To: ["john@acme.example"], ReplyTo: ["john@acme.example"]), null },
+        { "49 addresses", WithRecipients(49), null },
+        { "50 addresses", WithRecipients(50), null },
+        { "51 addresses", WithRecipients(51), 400 },
+    };
+
     [Fact]
     public void Channel_Validator_IsForTheEmailChannel()
     {
@@ -32,6 +60,20 @@ public sealed class EmailChannelSettingsValidatorUnitTests
     }
 
     [Theory]
+    [MemberData(nameof(AddressRows))]
+    public void Validate_AddressLists_GivesTheErrorCodeOfTheRule_D355(string row, EmailChannelSettings settings, int? expectedCode)
+    {
+        // Arrange
+        var validator = new EmailChannelSettingsValidator();
+
+        // Act
+        var error = validator.Validate(settings, _emailFeatures);
+
+        // Assert
+        Assert.Equal((row, expectedCode), (row, error?.Type.Code));
+    }
+
+    [Theory]
     [MemberData(nameof(SettingsRows))]
     public void Validate_Settings_GivesTheErrorCodeOfTheRule(string row, ChannelSettings settings, ChannelFeatures features, int? expectedCode)
     {
@@ -43,5 +85,14 @@ public sealed class EmailChannelSettingsValidatorUnitTests
 
         // Assert
         Assert.Equal((row, expectedCode), (row, error?.Type.Code));
+    }
+
+    private static EmailChannelSettings WithTo(params string[] to) => new(To: to);
+
+    /// <summary>Settings with <paramref name="count"/> different addresses, divided between To, Cc, and Bcc.</summary>
+    private static EmailChannelSettings WithRecipients(int count)
+    {
+        string[] addresses = [.. Enumerable.Range(1, count).Select(static number => $"client{number}@example.com")];
+        return new(To: addresses[..(count / 3)], Cc: addresses[(count / 3)..(2 * count / 3)], Bcc: addresses[(2 * count / 3)..]);
     }
 }

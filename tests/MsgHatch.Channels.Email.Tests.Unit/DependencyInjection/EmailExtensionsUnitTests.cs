@@ -7,12 +7,14 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
+using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Templates;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using NSubstitute;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
+using OptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
 
 namespace MsgHatch.Channels.Email.Tests.Unit.DependencyInjection;
 
@@ -53,6 +55,31 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
         { "a shared store", static builder => builder.UseTestTemplates() },
         { "a tenant store", static builder => builder.UseTenantTemplateStore<KeyCapturingTemplateStore>() },
         { "a shared and a tenant store", static builder => builder.UseTestTemplates().UseTenantTemplateStore<KeyCapturingTemplateStore>() },
+    };
+
+    public static TheoryData<string, Dictionary<string, string?>, Action<EmailSenderOptions>?, string?, string?> SenderRows => new()
+    {
+        { "no section", [], null, null, null },
+        {
+            "the section of all registrations",
+            new() { ["MsgHatch:EmailSender:From"] = "All <all@example.com>", ["MsgHatch:EmailSender:ReplyTo"] = "reply-all@example.com" },
+            null, "All <all@example.com>", "reply-all@example.com"
+        },
+        {
+            "the section of the registration over the section of all registrations",
+            new() { ["MsgHatch:EmailSender:From"] = "all@example.com", ["MsgHatch:EmailSender:ReplyTo"] = "reply-all@example.com", ["MsgHatch:EmailSender:OrderEmail:From"] = "Orders <orders@example.com>" },
+            null, "Orders <orders@example.com>", "reply-all@example.com"
+        },
+        {
+            "the section of another registration",
+            new() { ["MsgHatch:EmailSender:From"] = "all@example.com", ["MsgHatch:EmailSender:OtherEmail:From"] = "other@example.com" },
+            null, "all@example.com", null
+        },
+        {
+            "the sender action over both sections",
+            new() { ["MsgHatch:EmailSender:From"] = "all@example.com", ["MsgHatch:EmailSender:OrderEmail:From"] = "orders@example.com", ["MsgHatch:EmailSender:OrderEmail:ReplyTo"] = "reply-orders@example.com" },
+            static o => o.From = "Code <code@example.com>", "Code <code@example.com>", "reply-orders@example.com"
+        },
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -461,6 +488,70 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
 
         // Assert
         Assert.Equal(expectedCode, result.Error?.Type.Code);
+    }
+
+    [Theory]
+    [MemberData(nameof(SenderRows))]
+    public async Task AsEmail_SenderSectionsAndAction_GiveTheSenderOptionsOfTheRegistration_D354(
+        string row, Dictionary<string, string?> configuration, Action<EmailSenderOptions>? sender, string? expectedFrom, string? expectedReplyTo)
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: configuration);
+        services.AddMsgHatchWithStores().UseTestTemplates()
+            .AddTestEvent(m => m.WithPayload<OrderEmail, TestOrderLoader>(p => p.AsEmail("OrderEmail", sender: sender)));
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>().Get("Email:OrderEmail");
+
+        // Assert
+        Assert.Equal((row, expectedFrom, expectedReplyTo), (row, options.From, options.ReplyTo));
+    }
+
+    [Theory]
+    [InlineData("MsgHatch:EmailSender:From", "a@acme.example, b@acme.example", "From")]
+    [InlineData("MsgHatch:EmailSender:OrderEmail:ReplyTo", "not an address", "ReplyTo")]
+    public async Task Validate_SenderAddressThatIsNotValid_FailsTheValidationOfThatProperty_D355(string key, string value, string property)
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { [key] = value }); // not an address of D355
+        services.AddMsgHatchWithStores().UseTestTemplates()
+            .AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderEmail")));
+        await using var provider = services.Build();
+        var options = provider.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>();
+
+        // Act
+        var exception = Record.Exception(() => options.Get("Email:OrderEmail"));
+
+        // Assert
+        var failure = Assert.IsType<OptionsValidationException>(exception);
+        Assert.Equal("Email:OrderEmail", failure.OptionsName);
+        Assert.Equal([property], OptionsFailures.FailedProperties(ValidateOptionsResult.Fail(failure.Failures)));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_SenderSectionOfTheRegistration_ComposesEachEmailFromThatSender_D354()
+    {
+        // Arrange
+        const string from = "Orders <orders@example.com>";
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["MsgHatch:EmailSender:OrderShippedEmail:From"] = from,
+            ["MsgHatch:EmailSender:OtherEmail:From"] = "other@example.com",
+        });
+        services.AddMsgHatchWithStores().UseTestTemplates()
+            .AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderShippedEmail")), name: "OrderShipped");
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await scope.ServiceProvider.GetRequiredService<INotificationService>()
+            .ProcessAsync(new TestEvent("1001"), new MessageContext(Guid.NewGuid(), Tenant: null, MessageFlags.None), Ct);
+
+        // Assert
+        Assert.Equal(
+            [from, from],
+            provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static message => ((OutgoingMessage<EmailMessage>)message).Envelope.From));
     }
 
     private static void TwoOrderEmails(

@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Pipeline;
 using MsgHatch.Templates;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Templates.Placeholders;
@@ -41,21 +44,27 @@ public static class EmailExtensions
     /// <summary>
     /// Registers the message type on the email channel for one payload type, with
     /// <see cref="EmailComposer{TEvent, TPayload}"/> and the placeholder engine (section 4.7). The composer gets the
-    /// payload loader of <c>WithPayload</c> (D136). The content type is <c>Email:{name}</c>. The envelope is the library
-    /// type <see cref="EmailMessage"/>, so the registration needs no version and no JSON type information (D17).
+    /// payload loader of <c>WithPayload</c> (D136), and the sender options of the registration (D354). The content type is
+    /// <c>Email:{name}</c>. The envelope is the library type <see cref="EmailMessage"/>, so the registration needs no
+    /// version and no JSON type information (D17).
     /// </summary>
     /// <typeparam name="TEvent">The type of the domain event.</typeparam>
     /// <typeparam name="TPayload">The payload type, with the placeholder writer of the source generator.</typeparam>
     /// <param name="payload">The builder of the payload type.</param>
     /// <param name="name">The name of the registration.</param>
     /// <param name="configure">The configuration of the retry options of this registration.</param>
+    /// <param name="sender">
+    /// The change of the sender options of this registration. A value from this action wins over the sections
+    /// <c>EmailSender</c> and <c>EmailSender:{name}</c> under the root of <c>AddMsgHatch</c>.
+    /// </param>
     /// <returns>The builder of the payload type.</returns>
     public static PayloadBuilder<TEvent, TPayload> AsEmail<TEvent, TPayload>(
-        this PayloadBuilder<TEvent, TPayload> payload, string name, Action<ChannelBuilder<EmailMessage>>? configure = null)
+        this PayloadBuilder<TEvent, TPayload> payload, string name, Action<ChannelBuilder<EmailMessage>>? configure = null,
+        Action<EmailSenderOptions>? sender = null)
         where TPayload : IPlaceholderPayload<TPayload>
     {
         ArgumentNullException.ThrowIfNull(payload);
-        return Register(payload, name, PlaceholderTemplates.EngineName, PlaceholderTemplates.Engine<TPayload>, configure);
+        return Register(payload, name, PlaceholderTemplates.EngineName, PlaceholderTemplates.Engine<TPayload>, configure, sender);
     }
 
     /// <summary>
@@ -69,13 +78,17 @@ public static class EmailExtensions
     /// <param name="name">The name of the registration.</param>
     /// <param name="engine">The factory of the engine of one tenant key.</param>
     /// <param name="configure">The configuration of the retry options of this registration.</param>
+    /// <param name="sender">
+    /// The change of the sender options of this registration. A value from this action wins over the sections
+    /// <c>EmailSender</c> and <c>EmailSender:{name}</c> under the root of <c>AddMsgHatch</c>.
+    /// </param>
     /// <returns>The builder of the payload type.</returns>
     public static PayloadBuilder<TEvent, TPayload> AsEmail<TEvent, TPayload>(
         this PayloadBuilder<TEvent, TPayload> payload, string name, ITemplateEngineFactory engine,
-        Action<ChannelBuilder<EmailMessage>>? configure = null)
+        Action<ChannelBuilder<EmailMessage>>? configure = null, Action<EmailSenderOptions>? sender = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        return Register(payload, name, engine.Name, engine.Create<TPayload>, configure);
+        return Register(payload, name, engine.Name, engine.Create<TPayload>, configure, sender);
     }
 
     private static MsgHatchBuilder AddEmailChannel(MsgHatchBuilder builder) =>
@@ -83,11 +96,31 @@ public static class EmailExtensions
 
     private static PayloadBuilder<TEvent, TPayload> Register<TEvent, TPayload>(
         PayloadBuilder<TEvent, TPayload> payload, string name, string engineName, Func<IServiceProvider, TenantKey, ITemplateEngine<TPayload>> engine,
-        Action<ChannelBuilder<EmailMessage>>? configure)
+        Action<ChannelBuilder<EmailMessage>>? configure, Action<EmailSenderOptions>? sender)
     {
         ArgumentNullException.ThrowIfNull(payload);
+        var contentType = $"{EmailChannel.Id.Name}:{name}";
         AddEmailChannel(payload.Parent);
-        return payload.AddTemplateEngine($"{EmailChannel.Id.Name}:{name}", engineName, EmailChannel.TemplateParts, engine).AsChannel<EmailMessage, EmailComposer<TEvent, TPayload>>(
-            EmailChannel.Id, name, 1, EmailJson.Default.EmailMessage, configure: configure);
+        AddSenderOptions(payload.Parent, contentType, name, sender);
+        return payload.AddTemplateEngine(contentType, engineName, EmailChannel.TemplateParts, engine).AsChannel(
+            EmailChannel.Id, name, 1, EmailJson.Default.EmailMessage,
+            (tenantServices, _) => new EmailComposer<TEvent, TPayload>(
+                tenantServices.GetRequiredService<IPayloadLoader<TEvent, TPayload>>(), tenantServices.GetRequiredService<ITemplateEngine<TPayload>>(),
+                tenantServices.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>().Get(contentType)),
+            configure: configure);
+    }
+
+    private static void AddSenderOptions(MsgHatchBuilder builder, string contentType, string name, Action<EmailSenderOptions>? sender)
+    {
+        var options = builder.Services.AddOptions<EmailSenderOptions>(contentType)
+            .BindConfiguration(builder.SectionPathOf(EmailSenderOptions.SectionKey))
+            .BindConfiguration($"{builder.SectionPathOf(EmailSenderOptions.SectionKey)}:{name}");
+        if (sender is not null)
+        {
+            options.Configure(sender);
+        }
+
+        options.ValidateOnStart();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailSenderOptions>, EmailSenderOptionsValidator>());
     }
 }
