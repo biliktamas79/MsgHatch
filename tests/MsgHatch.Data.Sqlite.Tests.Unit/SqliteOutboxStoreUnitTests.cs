@@ -199,19 +199,13 @@ public sealed class SqliteOutboxStoreUnitTests()
     {
         // Arrange
         await AddAsync(AMessage(T1));
-        var message = AMessage(T1);
-        using var firstWriter = TestDatabases.HoldWrite(Store.ConnectionString, _firstWriterChange);
-        var started = TimeProvider.System.GetTimestamp();
-        var add = Task.Run(() => TenantStore(T1).AddAsync([message], Ct).AsTask(), Ct);
-        await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, Ct);
 
         // Act
-        firstWriter.Commit();
-        var error = await add;
+        var adds = await AddsBehindAWriteLockOf30MsAsync(runs: 5);
 
         // Assert
-        Assert.Null(error);
-        Assert.InRange(TimeProvider.System.GetElapsedTime(started), TimeSpan.Zero, TimeSpan.FromMilliseconds(140));
+        Assert.Equal([null, null, null, null, null], adds.Select(static add => add.Error));
+        Assert.InRange(adds.Min(static add => add.Elapsed), TimeSpan.Zero, TimeSpan.FromMilliseconds(140));
     }
 
     [Fact]
@@ -354,4 +348,34 @@ public sealed class SqliteOutboxStoreUnitTests()
 
     private string?[] RowOf(OutgoingMessage message) =>
         Assert.Single(TestDatabases.Rows(Store.ConnectionString, $"SELECT * FROM MsgHatchOutbox WHERE Id = '{message.Delivery.Id:D}'"));
+
+    /// <summary>
+    /// Adds one message at a time while another connection holds the write lock for 30 ms after the start of the add, and gives
+    /// the result and the time of each add from its start. With no busy timeout (D342), <c>Microsoft.Data.Sqlite</c> sleeps
+    /// 150 ms before its next try, so no add is shorter than that. A load of the machine only makes an add longer, so the
+    /// shortest add shows the wait of SQLite.
+    /// </summary>
+    private async Task<IReadOnlyList<(Error? Error, TimeSpan Elapsed)>> AddsBehindAWriteLockOf30MsAsync(int runs)
+    {
+        List<(Error?, TimeSpan)> adds = [];
+        for (var run = 0; run < runs; run++)
+        {
+            var message = AMessage(T1);
+            using var firstWriter = TestDatabases.HoldWrite(Store.ConnectionString, _firstWriterChange);
+            var addStarted = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var add = Task.Run(
+                async () =>
+                {
+                    addStarted.SetResult(TimeProvider.System.GetTimestamp());
+                    return await TenantStore(T1).AddAsync([message], Ct);
+                },
+                Ct);
+            var started = await addStarted.Task;
+            await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, Ct);
+            firstWriter.Commit();
+            adds.Add((await add, TimeProvider.System.GetElapsedTime(started)));
+        }
+
+        return adds;
+    }
 }
