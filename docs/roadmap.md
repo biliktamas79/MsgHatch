@@ -5211,7 +5211,7 @@ After the build, the owner asked whether the new major 3 of Fluid is stable enou
 
 Goal: the urgent findings of the pre-publish review of 2026-12-01 that phase 60 did not fix are fixed before the first publish. The text of an exception no longer goes to a caller of an HTTP API or into a stored try. A caller uses the data of a tenant through the query value `tenantId` only when the host allows it, and an unknown tenant makes no service. A message of the file inbox with no tenant no longer finds the file of a tenant (D367 to D370).
 
-Starting point: the commits of phase 62, the partials of the Liquid engine with the decisions D362 to D366, on `main` as `7071ab4`. So the decisions of this phase start at D367, and the release 1.0.0 moves to phase 64 (D371). Section 3 of the review report `artifacts/review/pre-publish-review.md`, which git ignores, lists these findings below the 7 blockers: C-7, H-2, A-13, and F-5 (the text of an error), C-8, H-3, and B-3 (the access to a tenant), and D-3 (a match across tenants). The facts below are from the commit `a5cf900` of phase 60, at the version 0.12.0:
+Starting point: the commits of phase 62, the partials of the Liquid engine with the decisions D362 to D366 and D390, at the version 0.14.0, on `main` with the tag `phase-62`. The plan of phase 62 was on `main` as `7071ab4`. So the decisions of this phase start at D367, and the release 1.0.0 moves to phase 64 (D371). Section 3 of the review report `artifacts/review/pre-publish-review.md`, which git ignores, lists these findings below the 7 blockers: C-7, H-2, A-13, and F-5 (the text of an error), C-8, H-3, and B-3 (the access to a tenant), and D-3 (a match across tenants). The facts below are from the commit `a5cf900` of phase 60, at the version 0.12.0:
 - Three copies of `Problem(Error)` write `error.Message` as the `detail`: `ApiProblems.cs:17` of `MsgHatch.AspNetCore`, `SubscriptionRoutes.cs:193`, and `TemplateRoutes.cs:203`. The stores put `exception.Message` into the message of an error, for example `FileFailures.cs:39`, `SqliteFailures.cs:41`, `StoreContexts.cs:56` and `72`, `MongoDbStorage.cs:124`, and `FileSystemTemplateStore.cs:218`. So a detail can have a full file path with the company id, or a text of the database server with the value of a key.
 - The traffic hub sends only the name of the error type (`TrafficHub.cs:83`). The SES, SNS, and Resend clients write only `{provider}: {name of the exception type}` as the message, and keep the exception in `Error.Exception`.
 - `Boundary.cs:25`, `OutboxChannelWork.cs:207`, and `DispatchLoop.cs:147` copy `exception.Message` of host code into `Errors.Exception`. The inbox stores that text as `LastError` (`InboxWork.cs:96`), and logs no exception. The outbox stores it as `PublishTry.ErrorMessage`, and logs the event 1400 with the exception. An administrator with the role of the delivery reads both texts, also with no role for the content (D165).
@@ -5231,7 +5231,7 @@ Starting point: the commits of phase 62, the partials of the Liquid engine with 
    - The READMEs of the three packages show `CanAccess` in the setup, and have the options table of the new class. Sections 4.17, 4.19, and 4.22 of the design get the rule.
 5. Known tenants (D370): when the host registers `ITenantSource`, a `tenantId` that is not in its list gives 404 `NotFound` before the keyed resolve. So it makes no service and no file. An error of the source gives its error with the detail of item 1. The summary of `ITenantSource` names the management routes as callers.
 6. The key of a message file (D-3): `MessageFiles.Find` keeps its search pattern, and takes only a file whose name has exactly the key after the time and the sequence. So the inbox and the outbox of the file store find only the file of their key. `docs/stores.md` gets the rule.
-7. `VersionPrefix` raises the minor of the version of phase 62, because item 4 is a new feature and a breaking change before 1.0.0. When phases 61 and 62 each raise the minor, the version is 0.15.0. The README of each changed package gets an entry for that version: `MsgHatch.Domain`, `MsgHatch.AspNetCore`, `MsgHatch.Subscriptions.AspNetCore`, `MsgHatch.Templates.AspNetCore`, `MsgHatch.Data.MongoDb`, and `MsgHatch.Data.FileSystem`. The entries of the three `.AspNetCore` packages start with "Breaking:" for a `tenantId` with no `CanAccess`.
+7. `VersionPrefix` raises the minor of the version of phase 62, because item 4 is a new feature and a breaking change before 1.0.0. Phase 62 has the version 0.14.0, so the version is 0.15.0. The README of each changed package gets an entry for that version: `MsgHatch.Domain`, `MsgHatch.AspNetCore`, `MsgHatch.Subscriptions.AspNetCore`, `MsgHatch.Templates.AspNetCore`, `MsgHatch.Data.MongoDb`, and `MsgHatch.Data.FileSystem`. The entries of the three `.AspNetCore` packages start with "Breaking:" for a `tenantId` with no `CanAccess`.
 8. The texts of the version of phase 62 in the release phase 66 become the version of this phase (D371, D382).
 
 Not in this phase:
@@ -5365,9 +5365,9 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
     - G-6: the HTTP client generator goes into its own analyzer assembly, and `MsgHatch.Templates` packs only the placeholder generator.
     - G-11: the traffic hub reads its options from DI, so it also works with Azure SignalR Service.
     - H-4: `UseTenantFileTemplates(rootPath)` gives each tenant a template folder under the root, with the escape of `FileNames`.
-    - H-11: the Liquid engine registers only the members of the types of the assembly of the payload, and of the assemblies that the host adds.
+    - H-11: the Liquid engine registers only the members of the types of the assembly of the payload, and of the assemblies that the host adds. Fluid 3 has no registration of a type, so since phase 62 the member access strategy of the engine holds the member types (D209).
 16. The cached subscriptions in a distributed cache (D387): the HybridCache and FusionCache backends write the lists as UTF-8 JSON bytes of a source-generated context, and each cache key carries the version of that format. `NoDefaultJsonOfTheEntry` and the skip of the distributed level of D360 go away.
-17. The limits of a Liquid render (H-1, D386): a value of `assign` or `capture` that is longer than the output limit of D361 gives `Errors.TemplateInvalid`, and the engine passes the token of the render to Fluid.
+17. The limits of a Liquid render (H-1, D386): a value of `assign` or `capture` that is longer than the output limit of D361 gives `Errors.TemplateInvalid`, and the engine passes the token of the render to Fluid. Phase 62 already limits each captured text through `WithMaxOutputSize` of Fluid 3, and sets `TemplateContext.CancellationToken` to the token of the render, so this item adds the limit of a value of `assign`.
 18. A typed email address (D389):
     - `MsgHatch.Channels.Email` gets the public record `EmailAddress(string Address, string? Name)` with `Create(string)`, which gives `ErrorOr<EmailAddress>` with the rules of D355 and of D389. `ToString` gives the text of D389.
     - A JSON converter on the type writes and reads that text. The sample `OutgoingEmailMessage.v1.json` does not change, and the envelope keeps the version 1.
@@ -5383,7 +5383,7 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
 
 Not in this phase:
 - The performance items, the gaps of cancellation and disposal, and the Low items of the admin UIs. They change no public API, and phase 65 fixes them before the release (D382).
-- A limit of the memory of a Liquid render, for example of a large range. A template author stays trusted as an operator (D361, D386).
+- A limit of the memory of a Liquid render, for example of a large range. A template author stays trusted as an operator (D361, D386). Fluid 3 has the option `WithMaxCollectionSize`, a limit of the items that a template operation makes, which phase 62 does not set.
 - A typed email address in the options and in the profiles of the directory, and a startup check of `TestDeliveryOptions.RedirectTo` for email (D389).
 
 Decisions for the owner before the plan starts:
@@ -5399,7 +5399,7 @@ Checks before the code:
 - Whether `[OptionsValidator]` works on an internal partial class with `ValidateOnStart`.
 - Whether the names of the domain types of the delivery queries already end with `Utc`, so that item 8 changes only the contracts.
 - Whether `CanAccess` of phase 63 has the order caller, tenant, token, so that `CanWatch` of item 7 has the same order.
-- Whether Fluid 3 of phase 62 limits a value of `assign` or `capture`, and takes a cancellation token.
+- Whether Fluid 3 limits a value of `assign`, for example through `WithAssigned`. Phase 62 checked that `WithMaxOutputSize` limits each captured text, also when the template does not write it, and the engine of phase 62 sets `TemplateContext.CancellationToken`.
 - Whether HybridCache and FusionCache pass a `byte[]` through with no serializer of the host.
 - Whether the HTTP client generator can move to its own analyzer assembly with no change of a generated public type (G-6).
 - Whether .NET uses a rooted pipe name on Linux as the path of its socket (F-15).
