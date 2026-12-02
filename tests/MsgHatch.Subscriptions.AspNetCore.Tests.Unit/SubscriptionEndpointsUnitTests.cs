@@ -20,6 +20,8 @@ public sealed partial class SubscriptionEndpointsUnitTests
 {
     private const string _anId = "0197f0c0-0000-7000-8000-000000000001";
 
+    private const string _storeText = @"The file C:\data\subscriptions\tenants\acme\subscriptions.json is locked.";
+
     private const string _validDraft = """{"level":"Default","messageType":"B","kind":"OptOut","revision":1}""";
 
     private static readonly SubscriptionDraft _draftOfTheValidBody = new(SubscriptionOwner.Default, new MessageType("B"), SubscriptionKind.OptOut, null, null);
@@ -50,6 +52,14 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "message types: empty user id", "/subscriptions/message-types?userId=" },
         { "channels: empty tenant id", "/subscriptions/channels?tenantId=" },
         { "read: tenant id with a control character", $"/subscriptions/{_anId}?tenantId=%01" },
+    };
+
+    public static TheoryData<string, Error> ServerErrorRows => new()
+    {
+        { "Unavailable", new Error(Errors.Unavailable, _storeText) },
+        { "Exception", new Error(Errors.Exception, _storeText) },
+        { "Conflict with an exception", new Error(Errors.Conflict, _storeText, new IOException(_storeText)) },
+        { "SerializationFailed with no exception", new Error(Errors.SerializationFailed, _storeText) },
     };
 
     public static TheoryData<string, ErrorType, int> ErrorRows => new()
@@ -243,8 +253,40 @@ public sealed partial class SubscriptionEndpointsUnitTests
         var response = await host.GetAsync($"/subscriptions/{_anId}");
 
         // Assert
-        Assert.Equal((status, row, "The test failure.", ErrorTypeBody.From(error)), await EndpointHost.ProblemWithErrorTypeOf(response));
+        var problem = await EndpointHost.ProblemWithErrorTypeOf(response);
+        Assert.Equal((status, row, ErrorTypeBody.From(error)), (problem.Status, problem.Title, problem.ErrorType));
         await host.Manager.Received(1).GetSubscriptionAsync(Guid.Parse(_anId), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [MemberData(nameof(ServerErrorRows))]
+    public async Task GetSubscription_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Error error)
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<Subscription>.ForError(error)));
+
+        // Act
+        var problem = await EndpointHost.ProblemWithErrorTypeOf(await host.GetAsync($"/subscriptions/{_anId}"));
+
+        // Assert
+        Assert.Equal((row, ErrorTypeBody.From(error.Type)), (row, problem.ErrorType));
+        Assert.DoesNotContain(_storeText, Assert.IsType<string>(problem.Detail), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetSubscription_NotFoundWithNoException_GivesItsMessageAsTheDetail_D367()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        var error = new Error(Errors.NotFound, "The subscription is not stored.");
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<Subscription>.ForError(error)));
+
+        // Act
+        var problem = await EndpointHost.ProblemWithErrorTypeOf(await host.GetAsync($"/subscriptions/{_anId}"));
+
+        // Assert
+        Assert.Equal((404, error.Message), (problem.Status, problem.Detail));
     }
 
     private static string CallsOf(ISubscriptionManagement manager) =>

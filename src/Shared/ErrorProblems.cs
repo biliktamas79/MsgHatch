@@ -1,14 +1,20 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using MsgHatch.Api.Contracts;
 using MsgHatch.Domain.Failures;
 
 namespace MsgHatch;
 
 /// <summary>
-/// The HTTP status of each error type (D233). The <c>.AspNetCore</c> package of each management API compiles this file, and
-/// the client packages compile <c>ErrorProblems.Responses.cs</c>, so each package has only the half that it calls. So no
+/// The problem details of each error (D233, D367). The <c>.AspNetCore</c> package of each management API compiles this file,
+/// and the client packages compile <c>ErrorProblems.Responses.cs</c>, so each package has only the half that it calls. So no
 /// public type has an HTTP status, and the domain gets no ASP.NET Core reference.
 /// </summary>
 internal static partial class ErrorProblems
 {
+    private const string _serverErrorDetail = "The request failed on the server. The log of the server has the cause.";
+
     /// <summary>Gives the status of a type: 400, 403, 404, 409, 410, 422, 429, or 503, and 500 for each other type.</summary>
     public static int StatusCodeOf(ErrorType type) =>
         type == Errors.ValidationFailed ? 400
@@ -20,4 +26,25 @@ internal static partial class ErrorProblems
         : type == Errors.RateLimited ? 429
         : type == Errors.Unavailable ? 503
         : 500;
+
+    /// <summary>
+    /// Writes an error as problem details: the status of <see cref="StatusCodeOf"/>, the error name as the title, and the
+    /// member <c>errorType</c>. A server error gives one fixed detail, and each other error gives its message (D367).
+    /// </summary>
+    public static ProblemHttpResult Problem(Error error) =>
+        TypedResults.Problem(
+            detail: IsServerError(error) ? _serverErrorDetail : error.Message,
+            statusCode: StatusCodeOf(error.Type),
+            title: error.Type.Name,
+            extensions: new Dictionary<string, object?> { ["errorType"] = ErrorTypeJsonOf(error.Type) });
+
+    /// <summary>An error whose message can have the text of an exception, for example a file path or a text of a database server.</summary>
+    private static bool IsServerError(Error error) =>
+        error.Exception is not null
+        || error.Type == Errors.Unavailable
+        || error.Type == Errors.Exception
+        || error.Type == Errors.SerializationFailed;
+
+    private static JsonElement ErrorTypeJsonOf(ErrorType type) =>
+        JsonSerializer.SerializeToElement(ErrorTypeBody.From(type), ApiErrorJson.Default.ErrorTypeBody);
 }

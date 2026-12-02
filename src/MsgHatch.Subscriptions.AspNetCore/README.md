@@ -44,6 +44,10 @@ The options of `MapMsgHatchMySubscriptions` are code only, with no configuration
 
 ## Version history
 
+### 0.15.0 (2026-12-02)
+
+- The problem details of a server error have one fixed `detail`: for `Unavailable`, `Exception`, and `SerializationFailed`, and for each error with an exception (D367). The message of such an error can have the text of an exception, for example a file path or a value of a key. Each other error keeps its message as the detail.
+
 ### 0.13.0 (2026-12-02)
 
 - The subscription routes read the recipient kind `Addresses` with no users (D351). The address lists stay in the settings JSON.

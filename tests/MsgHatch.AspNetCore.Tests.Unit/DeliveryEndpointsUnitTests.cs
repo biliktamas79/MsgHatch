@@ -18,6 +18,8 @@ namespace MsgHatch.AspNetCore.Tests.Unit;
 /// <summary>The delivery endpoints (section 4.19) on a <c>TestServer</c> with substitutes of <see cref="IDeliveryQueries"/> and <see cref="IDeliveryCommands"/>.</summary>
 public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 {
+    private const string _storeText = @"The file C:\data\inbox\tenants\acme\pending\1.json is locked.";
+
     private static readonly Guid _id = new("7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31");
     private static readonly DateTime _time = new(2030, 1, 1, 10, 0, 0, DateTimeKind.Utc);
     private DeliveryHost _host = null!;
@@ -315,6 +317,9 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
     }
 
     private static async Task<int?> ErrorCodeOf(HttpResponseMessage response) => (await ProblemOf(response)).ErrorCode;
+
+    private static (string Status, string? Title, int? ErrorCode) StatusTitleAndCodeOf((string Status, string? Title, string? Detail, int? ErrorCode) problem) =>
+        (problem.Status, problem.Title, problem.ErrorCode);
 
     private static HttpRequestMessage RequestOf(string method, string path, string? body) =>
         new(new HttpMethod(method), new Uri(path, UriKind.Relative))

@@ -2,14 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using MsgHatch.Api.Contracts;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.Api.Contracts;
 using MsgHatch.Templates.Management;
+using static MsgHatch.ErrorProblems;
 
 namespace MsgHatch.Templates.AspNetCore;
 
@@ -198,13 +197,4 @@ internal static class TemplateRoutes
     private static IResult Json<T, TResponse>(ErrorOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
         result.IsError ? Problem(result.Error) : TypedResults.Json(toResponse(result.Value), typeInfo);
 
-    private static ProblemHttpResult Problem(Error error) =>
-        TypedResults.Problem(
-            detail: error.Message,
-            statusCode: ErrorProblems.StatusCodeOf(error.Type),
-            title: error.Type.Name,
-            extensions: new Dictionary<string, object?> { ["errorType"] = ErrorTypeJsonOf(error.Type) });
-
-    private static JsonElement ErrorTypeJsonOf(ErrorType type) =>
-        JsonSerializer.SerializeToElement(ErrorTypeBody.From(type), ApiErrorJson.Default.ErrorTypeBody);
 }

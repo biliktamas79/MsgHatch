@@ -77,9 +77,17 @@ public sealed partial class DeliveryEndpointsUnitTests
         { 503, HttpStatusCode.ServiceUnavailable },
     };
 
+    public static TheoryData<string, Error> ServerErrorRows => new()
+    {
+        { "Unavailable", new Error(Errors.Unavailable, _storeText) },
+        { "Exception", new Error(Errors.Exception, _storeText) },
+        { "Conflict with an exception", new Error(Errors.Conflict, _storeText, new IOException(_storeText)) },
+        { "SerializationFailed with no exception", new Error(Errors.SerializationFailed, _storeText) },
+    };
+
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public async Task Routes_QueryOrCommandError_GiveTheStatusOfErrorProblemsWithTheDetailAndTheErrorType(int errorCode, HttpStatusCode expected)
+    public async Task Routes_QueryOrCommandError_GiveTheStatusOfErrorProblemsWithTheTitleAndTheErrorType(int errorCode, HttpStatusCode expected)
     {
         // Arrange
         var error = new Error(Errors.Find(errorCode)!, "The store failed.");
@@ -87,13 +95,13 @@ public sealed partial class DeliveryEndpointsUnitTests
         _host.Queries.GetOutgoingContentAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageContent>.ForError(error)));
         _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
         _host.Commands.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<DeletedMessages>.ForError(error)));
-        (string, string?, string?, int?) problem = ($"{expected}", error.Type.Name, error.Message, error.Type.Code);
+        (string, string?, int?) problem = ($"{expected}", error.Type.Name, error.Type.Code);
 
         // Act
-        var detail = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}", body: null), Ct));
-        var content = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}/content", body: null), Ct));
-        var resume = await ProblemOf(await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", body: null), Ct));
-        var testData = await ProblemOf(await _host.Client.SendAsync(RequestOf("DELETE", "/delivery/test-data", body: null), Ct));
+        var detail = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}", body: null), Ct)));
+        var content = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}/content", body: null), Ct)));
+        var resume = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", body: null), Ct)));
+        var testData = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("DELETE", "/delivery/test-data", body: null), Ct)));
 
         // Assert
         Assert.Equal((problem, problem, problem, problem), (detail, content, resume, testData));
@@ -101,6 +109,35 @@ public sealed partial class DeliveryEndpointsUnitTests
         await _host.Queries.Received(1).GetOutgoingContentAsync(_id, Arg.Any<CancellationToken>());
         await _host.Commands.Received(1).ResumeChannelAsync(TestChannel.Id, Arg.Any<CancellationToken>());
         await _host.Commands.Received(1).DeleteTestDataAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [MemberData(nameof(ServerErrorRows))]
+    public async Task GetOutgoingMessage_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Error error)
+    {
+        // Arrange
+        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<OutgoingMessageDetail>.ForError(error)));
+
+        // Act
+        var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}", body: null), Ct));
+
+        // Assert
+        Assert.Equal((row, (int?)error.Type.Code), (row, problem.ErrorCode));
+        Assert.DoesNotContain(_storeText, Assert.IsType<string>(problem.Detail), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetOutgoingMessage_NotFoundWithNoException_GivesItsMessageAsTheDetail_D367()
+    {
+        // Arrange
+        var error = new Error(Errors.NotFound, "The outgoing message is not stored.");
+        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<OutgoingMessageDetail>.ForError(error)));
+
+        // Act
+        var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}", body: null), Ct));
+
+        // Assert
+        Assert.Equal((error.Message, (int?)Errors.NotFound.Code), (problem.Detail, problem.ErrorCode));
     }
 
     [Fact]

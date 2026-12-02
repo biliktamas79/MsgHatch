@@ -9,7 +9,7 @@ using MsgHatch.Api.Contracts;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
-using static MsgHatch.AspNetCore.ApiProblems;
+using static MsgHatch.ErrorProblems;
 using static MsgHatch.AspNetCore.DeliveryRequestValues;
 
 namespace MsgHatch.AspNetCore;

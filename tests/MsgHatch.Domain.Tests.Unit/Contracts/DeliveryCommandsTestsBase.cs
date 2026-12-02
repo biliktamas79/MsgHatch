@@ -349,7 +349,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         };
 
         // Assert
-        Assert.Equal((row, _storeError), (row, error));
+        Assert.Equal((row, (ErrorType?)_storeError.Type), (row, error?.Type));
     }
 
     /// <summary>Starts the host of the implementation on the substitutes of the test.</summary>

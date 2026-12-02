@@ -18,6 +18,8 @@ public sealed class TemplateEndpointsUnitTests : IAsyncLifetime
 {
     private const string _path = "/templates/OrderShipped/hu/subject/PlainText";
 
+    private const string _storeText = @"The file C:\data\templates\companies\acme\OrderShipped.hu.subject.txt is locked.";
+
     private static readonly TemplateLookup _lookup = new(new MessageType("OrderShipped"), "hu", Scope: null, "subject", TemplatePartKind.PlainText);
 
     private TemplateEndpointHost _host = null!;
@@ -63,6 +65,14 @@ public sealed class TemplateEndpointsUnitTests : IAsyncLifetime
         { "no text", """{"version":0}""" },
         { "a null text", """{"text":null,"version":0}""" },
         { "a version as a string", """{"text":"Rendelés","version":"1"}""" },
+    };
+
+    public static TheoryData<string, Error> ServerErrorRows => new()
+    {
+        { "Unavailable", new Error(Errors.Unavailable, _storeText) },
+        { "Exception", new Error(Errors.Exception, _storeText) },
+        { "Conflict with an exception", new Error(Errors.Conflict, _storeText, new IOException(_storeText)) },
+        { "SerializationFailed with no exception", new Error(Errors.SerializationFailed, _storeText) },
     };
 
     public static TheoryData<int, HttpStatusCode> ErrorRows => new()
@@ -344,7 +354,7 @@ public sealed class TemplateEndpointsUnitTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public async Task PutTemplate_ManagerError_GivesItsStatusWithAProblemDetailsOfTheErrorNameMessageAndErrorType(int errorCode, HttpStatusCode expected)
+    public async Task PutTemplate_ManagerError_GivesItsStatusWithAProblemDetailsOfTheErrorNameAndErrorType(int errorCode, HttpStatusCode expected)
     {
         // Arrange
         const string text = "Rendelés";
@@ -357,9 +367,38 @@ public sealed class TemplateEndpointsUnitTests : IAsyncLifetime
         // Assert
         var problem = await ProblemOf(response);
         Assert.Equal(
-            (expected, error.Type.Name, error.Message, ErrorTypeBody.From(error.Type)),
-            (response.StatusCode, problem.Title, problem.Detail, problem.ErrorType));
+            (expected, error.Type.Name, ErrorTypeBody.From(error.Type)),
+            (response.StatusCode, problem.Title, problem.ErrorType));
         await _host.Manager.Received(1).SaveTemplateAsync(_lookup, text, 0, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [MemberData(nameof(ServerErrorRows))]
+    public async Task GetTemplate_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Error error)
+    {
+        // Arrange
+        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource>.ForError(error)));
+
+        // Act
+        var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct));
+
+        // Assert
+        Assert.Equal((row, ErrorTypeBody.From(error.Type)), (row, problem.ErrorType));
+        Assert.DoesNotContain(_storeText, Assert.IsType<string>(problem.Detail), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetTemplate_NotFoundWithNoException_GivesItsMessageAsTheDetail_D367()
+    {
+        // Arrange
+        var error = new Error(Errors.NotFound, "The template is not stored.");
+        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource>.ForError(error)));
+
+        // Act
+        var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct));
+
+        // Assert
+        Assert.Equal((error.Message, ErrorTypeBody.From(Errors.NotFound)), (problem.Detail, problem.ErrorType));
     }
 
     [Theory]

@@ -193,20 +193,21 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public async Task Routes_WriterOrQueryError_GiveTheProblemBodyWithTheDetailAndTheErrorType(int errorCode, HttpStatusCode expected)
+    public async Task Routes_WriterOrQueryError_GiveTheProblemBodyWithTheTitleAndTheErrorType(int errorCode, HttpStatusCode expected)
     {
         // Arrange
         var error = new Error(ErrorTypeOf(errorCode), "The writer failed.");
         _host.Writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForError(error)));
         _host.Writer.Configure().SaveMessageTypeAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageTypeEntry>.ForError(error)));
         _host.Writer.ResetChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        (string, string?, string?, int?) problem = ($"{expected}", error.Type.Name, error.Message, error.Type.Code);
+        (string, string?, int?) problem = ($"{expected}", error.Type.Name, error.Type.Code);
 
         // Act
-        var channels = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", "/registry/channels", body: null), Ct));
-        var types = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", "/registry/message-types", body: null), Ct));
-        var save = await ProblemOf(await _host.Client.SendAsync(RequestOf("PUT", "/registry/message-types/TestEvent", """{"enabled":true,"revision":0}"""), Ct));
-        var reset = await ProblemOf(await _host.Client.SendAsync(RequestOf("DELETE", "/registry/channels/Test", body: null), Ct));
+        var channels = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", "/registry/channels", body: null), Ct)));
+        var types = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", "/registry/message-types", body: null), Ct)));
+        var save = StatusTitleAndCodeOf(await ProblemOf(
+            await _host.Client.SendAsync(RequestOf("PUT", "/registry/message-types/TestEvent", """{"enabled":true,"revision":0}"""), Ct)));
+        var reset = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("DELETE", "/registry/channels/Test", body: null), Ct)));
 
         // Assert
         Assert.Equal((problem, problem, problem, problem), (channels, types, save, reset));
@@ -361,6 +362,9 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
             root.TryGetProperty("detail", out var detail) ? detail.GetString() : null,
             root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.ErrorTypeBody)?.Code : null);
     }
+
+    private static (string Status, string? Title, int? ErrorCode) StatusTitleAndCodeOf((string Status, string? Title, string? Detail, int? ErrorCode) problem) =>
+        (problem.Status, problem.Title, problem.ErrorCode);
 
     private static HttpRequestMessage RequestOf(string method, string path, string? body) =>
         new(new HttpMethod(method), path) { Content = body is null ? null : new StringContent(body, Encoding.UTF8, "application/json") };

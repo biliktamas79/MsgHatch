@@ -8,7 +8,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Routing;
-using static MsgHatch.AspNetCore.ApiProblems;
+using static MsgHatch.ErrorProblems;
 using static MsgHatch.AspNetCore.DeliveryRequestValues;
 
 namespace MsgHatch.AspNetCore;
