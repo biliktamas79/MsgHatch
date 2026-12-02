@@ -65,7 +65,9 @@ public sealed class EndpointHost : IAsyncDisposable
 
     /// <summary>Starts the host. With no <paramref name="configure"/>, the administrator routes have no access rule, so a <c>tenantId</c> gives 403.</summary>
     public static async Task<EndpointHost> StartAsync(
-        Action<MySubscriptionEndpointOptions>? configureMe = null, Action<SubscriptionEndpointOptions>? configure = null)
+        Action<MySubscriptionEndpointOptions>? configureMe = null,
+        Action<SubscriptionEndpointOptions>? configure = null,
+        Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -78,6 +80,7 @@ public sealed class EndpointHost : IAsyncDisposable
         var t2Verifier = Substitute.For<IRoutingVerifier>();
         builder.Services.AddKeyedSingleton(TenantKey.None, verifier);
         builder.Services.AddKeyedSingleton(TenantKey.For(T2), t2Verifier);
+        services?.Invoke(builder.Services);
         var app = builder.Build();
         app.Use(SignInFromHeaders);
         app.MapMsgHatchSubscriptions(configure: configure);

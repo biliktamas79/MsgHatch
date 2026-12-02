@@ -85,7 +85,7 @@ Each method gives an `ErrorOr` value. An event type with no registration gives `
 
 A tenant service, for example a store, a router, or a composer, is a keyed service with a `TenantKey` key, so each tenant gets its own instance. The data of a message keeps its tenant: the context, the received message, and each outgoing message. A user id and a company id are unique only inside one tenant.
 
-By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores<TTenantSource>` of `MsgHatch.Data.Sqlite`. The host then implements `ITenantSource`, which lists the tenants that have their own storage.
+By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores<TTenantSource>` of `MsgHatch.Data.Sqlite`. The host then implements `ITenantSource`, which lists the tenants that have their own storage. The management routes of the `.AspNetCore` packages ask its `ContainsAsync` for one tenant. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
 
 ## Traffic monitoring
 
@@ -230,6 +230,7 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 ### 0.15.0 (2026-12-02)
 
 - An `Errors.Exception` from an exception of host code has the name of the exception type as its message, and keeps the exception in `Error.Exception` (D368). This applies to a router or a loader of the pipeline, a transport or an upgrade function that throws, and a claim that throws. So `LastError` of the inbox and `PublishTry.ErrorMessage` keep no text of the exception, for example no email address. The inbox logs the event 1401 with the exception, as the outbox logs the event 1400.
+- `ITenantSource.ContainsAsync` tells whether the source has one tenant (D370). The management routes of the `.AspNetCore` packages call it for each request with the query value `tenantId`, and refuse a tenant that it does not find. Its default reads the whole list of `GetTenantsAsync`, so each source still compiles, and a source that reads a store overrides it with a lookup of one tenant. The logging wrapper forwards it, and logs the tenant id with the events 1503 and 1504.
 
 ### 0.13.0 (2026-12-02)
 

@@ -1,13 +1,16 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Persistence;
 
 namespace MsgHatch;
 
 /// <summary>
-/// The tenant of a request of a management route (D369): the query value <c>tenantId</c>, which the access rule of the host
-/// must allow before a keyed resolve. The <c>.AspNetCore</c> packages of the management APIs compile this file.
+/// The tenant of a request of a management route (D369, D370): the query value <c>tenantId</c>, which the access rule of the
+/// host must allow, and the <see cref="ITenantSource"/> of the host must have, before a keyed resolve. So an unknown tenant
+/// makes no keyed singleton and no file. The <c>.AspNetCore</c> packages of the management APIs compile this file.
 /// </summary>
 internal static class TenantRequests
 {
@@ -15,11 +18,14 @@ internal static class TenantRequests
 
     private static readonly Error _noRule = new(Errors.Rejected, "The host has no access rule, so the routes take no tenantId.");
     private static readonly Error _refused = new(Errors.Rejected, "The access rule of the host does not allow this tenant.");
+    private static readonly Error _unknown = new(Errors.NotFound, "The tenant source of the host does not have this tenant.");
 
     /// <summary>
     /// Gives the tenant key of a request. A <c>tenantId</c> that is not valid gives <see cref="Errors.ValidationFailed"/>
     /// before the rule. With no rule, a <c>tenantId</c> gives <see cref="Errors.Rejected"/>. With a rule, each request asks
-    /// it, also a request with no tenant, and a refusal gives <see cref="Errors.Rejected"/>.
+    /// it, also a request with no tenant, and a refusal gives <see cref="Errors.Rejected"/>. A tenant that
+    /// <see cref="ITenantSource.ContainsAsync"/> of the host does not find gives <see cref="Errors.NotFound"/>, and an error of
+    /// the source gives that error.
     /// </summary>
     public static async ValueTask<ErrorOr<TenantKey>> KeyOfAsync(
         HttpContext context, Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>? canAccess)
@@ -35,7 +41,25 @@ internal static class TenantRequests
             return tenant.Value is null ? TenantKey.None : _noRule;
         }
 
-        return await canAccess(context.User, tenant.Value, context.RequestAborted) ? TenantKey.For(tenant.Value) : _refused;
+        if (!await canAccess(context.User, tenant.Value, context.RequestAborted))
+        {
+            return _refused;
+        }
+
+        return tenant.Value is { } id ? await KnownKeyAsync(context, id) : TenantKey.None;
+    }
+
+    private static async ValueTask<ErrorOr<TenantKey>> KnownKeyAsync(HttpContext context, TenantId tenant)
+    {
+        if (context.RequestServices.GetService<ITenantSource>() is not { } source)
+        {
+            return TenantKey.For(tenant);
+        }
+
+        var known = await source.ContainsAsync(tenant, context.RequestAborted);
+        return known.IsError ? known.Error!
+            : known.Value ? TenantKey.For(tenant)
+            : _unknown;
     }
 
     private static ErrorOr<TenantId?> TenantOf(string? text)

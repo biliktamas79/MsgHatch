@@ -1,8 +1,10 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.AspNetCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 
@@ -11,6 +13,12 @@ namespace MsgHatch.AspNetCore.Tests.Unit;
 /// <summary>The access rule of the host before a route uses the data of a tenant (D369).</summary>
 public sealed partial class DeliveryEndpointsUnitTests
 {
+    public static TheoryData<string, string, HttpStatusCode> SourceTenantRows => new()
+    {
+        { "a tenant of the source", "t2", HttpStatusCode.OK },
+        { "a tenant that the source does not list", "t3", HttpStatusCode.NotFound },
+    };
+
     public static TheoryData<string, string> RefusedTenantRows => new()
     {
         { "a tenant", "/delivery/channels?tenantId=t2" },
@@ -110,6 +118,66 @@ public sealed partial class DeliveryEndpointsUnitTests
         Assert.Equal(
             (HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), host.T2Calls.Count()));
+    }
+
+    [Theory]
+    [MemberData(nameof(SourceTenantRows))]
+    public async Task GetChannels_TenantSourceOfTheHost_GivesTheStatusOfTheRowAndMakesNoServiceForAnUnknownTenant_D370(
+        string row, string tenant, HttpStatusCode expected)
+    {
+        // Arrange
+        var madeFor = new List<object?>();
+        var source = ASourceWithOnly(DeliveryHost.T2);
+        await using var host = await DeliveryHost.StartAsync(configureOverview: DeliveryHost.AllowEachTenant, services: services =>
+        {
+            services.AddSingleton(source);
+            services.AddKeyedSingleton<IDeliveryQueries>(KeyedService.AnyKey, (_, key) =>
+            {
+                madeFor.Add(key);
+                return Substitute.For<IDeliveryQueries>();
+            });
+        });
+        host.T2Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
+
+        // Act
+        var response = await host.Client.GetAsync(new Uri($"/delivery/channels?tenantId={tenant}", UriKind.Relative), Ct);
+
+        // Assert
+        Assert.Equal((row, expected, 0), (row, response.StatusCode, madeFor.Count));
+        await source.Received(1).ContainsAsync(new TenantId(tenant), Arg.Any<CancellationToken>());
+        await source.DidNotReceiveWithAnyArgs().GetTenantsAsync(Ct);
+    }
+
+    [Fact]
+    public async Task GetChannels_TenantSourceThatFails_Gives503AndCallsNoService_D370()
+    {
+        // Arrange
+        await using var host = await DeliveryHost.StartAsync(
+            configureOverview: DeliveryHost.AllowEachTenant,
+            services: static services => services.AddSingleton(ASourceThatFails(new Error(Errors.Unavailable, "The tenant database is down."))));
+
+        // Act
+        var response = await host.Client.GetAsync(new Uri("/delivery/channels?tenantId=t2", UriKind.Relative), Ct);
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.ServiceUnavailable, (int?)Errors.Unavailable.Code, 0),
+            (response.StatusCode, await ErrorCodeOf(response), host.T2Calls.Count()));
+    }
+
+    private static ITenantSource ASourceWithOnly(TenantId tenant)
+    {
+        var source = Substitute.For<ITenantSource>();
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
+        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        return source;
+    }
+
+    private static ITenantSource ASourceThatFails(Error error)
+    {
+        var source = Substitute.For<ITenantSource>();
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(error)));
+        return source;
     }
 
     [Fact]

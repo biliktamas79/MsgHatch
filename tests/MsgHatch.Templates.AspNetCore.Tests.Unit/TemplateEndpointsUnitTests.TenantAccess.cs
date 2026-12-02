@@ -1,6 +1,9 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Persistence;
+using MsgHatch.Templates.Management;
 using MsgHatch.Templates.AspNetCore.Tests.Unit.TestTypes;
 using NSubstitute;
 
@@ -9,6 +12,12 @@ namespace MsgHatch.Templates.AspNetCore.Tests.Unit;
 /// <summary>The access rule of the host before a route uses the data of a tenant (D369).</summary>
 public sealed partial class TemplateEndpointsUnitTests
 {
+    public static TheoryData<string, string, HttpStatusCode> SourceTenantRows => new()
+    {
+        { "a tenant of the source", "t2", HttpStatusCode.OK },
+        { "a tenant that the source does not list", "t3", HttpStatusCode.NotFound },
+    };
+
     public static TheoryData<string, string> RefusedTenantRows => new()
     {
         { "a tenant", "/templates?tenantId=t2" },
@@ -71,6 +80,65 @@ public sealed partial class TemplateEndpointsUnitTests
         // Assert
         Assert.Equal((row, HttpStatusCode.OK), (row, response.StatusCode));
         Assert.Equal([expected], asked);
+    }
+
+    [Theory]
+    [MemberData(nameof(SourceTenantRows))]
+    public async Task GetTemplates_TenantSourceOfTheHost_GivesTheStatusOfTheRowAndMakesNoServiceForAnUnknownTenant_D370(
+        string row, string tenant, HttpStatusCode expected)
+    {
+        // Arrange
+        var madeFor = new List<object?>();
+        var source = ASourceWithOnly(TemplateEndpointHost.T2);
+        await using var host = await TemplateEndpointHost.StartAsync(TemplateEndpointHost.AllowEachTenant, services =>
+        {
+            services.AddSingleton(source);
+            services.AddKeyedSingleton<ITemplateQueries>(KeyedService.AnyKey, (_, key) =>
+            {
+                madeFor.Add(key);
+                return Substitute.For<ITemplateQueries>();
+            });
+        });
+
+        // Act
+        var response = await host.Client.SendAsync(RequestOf("GET", $"/templates?tenantId={tenant}", null), Ct);
+
+        // Assert
+        Assert.Equal((row, expected, 0), (row, response.StatusCode, madeFor.Count));
+        await source.Received(1).ContainsAsync(new TenantId(tenant), Arg.Any<CancellationToken>());
+        await source.DidNotReceiveWithAnyArgs().GetTenantsAsync(Ct);
+    }
+
+    [Fact]
+    public async Task GetTemplates_TenantSourceThatFails_Gives503AndCallsNoManager_D370()
+    {
+        // Arrange
+        await using var host = await TemplateEndpointHost.StartAsync(
+            TemplateEndpointHost.AllowEachTenant,
+            static services => services.AddSingleton(ASourceThatFails(new Error(Errors.Unavailable, "The tenant database is down."))));
+
+        // Act
+        var response = await host.Client.SendAsync(RequestOf("GET", "/templates?tenantId=t2", null), Ct);
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.ServiceUnavailable, (int?)Errors.Unavailable.Code, 0),
+            (response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, host.T2Manager.ReceivedCalls().Count()));
+    }
+
+    private static ITenantSource ASourceWithOnly(TenantId tenant)
+    {
+        var source = Substitute.For<ITenantSource>();
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
+        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        return source;
+    }
+
+    private static ITenantSource ASourceThatFails(Error error)
+    {
+        var source = Substitute.For<ITenantSource>();
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(error)));
+        return source;
     }
 
     [Fact]

@@ -46,7 +46,7 @@ services.AddMsgHatch()
 
 ## One database file for each tenant
 
-`UseSqliteTenantStores<TTenantSource>` keeps the messages of each tenant in a file of its own. The tenant source gives the tenants that the dispatch loops ask. The system file keeps the messages with no tenant, the down states of the channels, and the registry settings.
+`UseSqliteTenantStores<TTenantSource>` keeps the messages of each tenant in a file of its own. The tenant source of the host gives the tenants that the dispatch loops ask. The management routes ask its `ContainsAsync` for one tenant, so a source that reads a database overrides it with a query of one tenant. The system file keeps the messages with no tenant, the down states of the channels, and the registry settings.
 
 [//]: # (snippet: tenants)
 ```csharp

@@ -46,7 +46,8 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
     /// <summary>The access rule of a host that lets each caller use each tenant.</summary>
     public static void AllowEachTenant(TemplateEndpointOptions options) => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true);
 
-    public static async Task<TemplateEndpointHost> StartAsync(Action<TemplateEndpointOptions>? configure = null)
+    public static async Task<TemplateEndpointHost> StartAsync(
+        Action<TemplateEndpointOptions>? configure = null, Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -54,6 +55,7 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
         var t2Manager = AManager();
         AddBoth(builder.Services, TenantKey.None, manager);
         AddBoth(builder.Services, TenantKey.For(T2), t2Manager);
+        services?.Invoke(builder.Services);
         var app = builder.Build();
         app.Use(static (context, next) =>
         {

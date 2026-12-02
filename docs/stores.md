@@ -122,7 +122,7 @@ The outbox dispatch store keeps the state of each channel as insert-only `Channe
 
 A host can keep one storage for each tenant, for example one SQLite file for each tenant (D125). The setup methods of one shared storage do not change.
 
-- The consumer implements `ITenantSource`. `GetTenantsAsync` gives each tenant that has its own storage. A tenant that the source does not give gets no claim, so the source must give each tenant that has messages.
+- The consumer implements `ITenantSource`. `GetTenantsAsync` gives each tenant that has its own storage, in the order of the turns of the claims. A tenant that the source does not give gets no claim, and a management route with that `tenantId` gives 404 (D370), so the source must give each tenant that has messages. A management route asks `ContainsAsync` for one tenant. Its default reads the whole list, so a source that reads a store overrides it with a query of one tenant.
 - The storage package registers one store instance for each key, on the storage of that key. The key `TenantKey.None` uses the system storage: the messages with no tenant, the state rows of the channels, and the registry settings.
 - The package calls `UseStorageForEachTenant<TTenantSource>` with four functions: the inbox tenant store, the inbox dispatch store, the outbox tenant store, and the outbox dispatch store of one key. The core then registers the dispatch composites `TenantInboxDispatchStore` and `TenantOutboxDispatchStore`. A tenant store needs no composite, because it uses only the storage of its key.
 

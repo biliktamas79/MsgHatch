@@ -21,4 +21,15 @@ internal static partial class Log
         Message = "Claim of the store of the tenant {TenantId} for {Channel} failed, and the claim skips it: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void TenantClaimFailed(
         this ILogger logger, LogLevel level, string tenantId, string? channel, int errorCode, string errorName, string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 1503, Level = LogLevel.Debug,
+        Message = "Tenant source ContainsAsync gave {Found} for the tenant {TenantId} in {ElapsedMs} ms")]
+    public static partial void TenantLookedUp(this ILogger logger, string tenantId, bool found, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 1504,
+        Message = "Tenant source ContainsAsync failed for the tenant {TenantId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void TenantLookupFailed(
+        this ILogger logger, LogLevel level, string tenantId, double elapsedMs, int errorCode, string errorName, string? errorMessage);
 }

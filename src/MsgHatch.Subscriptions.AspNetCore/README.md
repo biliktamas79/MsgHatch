@@ -43,7 +43,7 @@ app.MapMsgHatchSubscriptions(configure: o => o.CanAccess = (caller, tenant, ct) 
     .RequireAuthorization("SubscriptionAdmin");
 ```
 
-With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid gives 400 before the function. The `/me` routes take the tenant from `CurrentTenant`, so they ask nothing.
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid gives 400 before the function. The `/me` routes take the tenant from `CurrentTenant`, so they ask nothing. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file.
 
 ## Options
 
@@ -66,6 +66,7 @@ The options of both map methods are code only, with no configuration section:
 
 - Breaking: an administrator route with the query value `tenantId` gives 403 `Rejected` when the host gives no `CanAccess` (D369). `MapMsgHatchSubscriptions` takes the last parameter `configure` with `SubscriptionEndpointOptions.CanAccess`, a function of the caller, the tenant or null, and a cancellation token, and a request with no `tenantId` runs as before, so a host with no tenants changes nothing. With a function, each request asks it, also a request with no tenant, and a refusal gives 403. A `tenantId` that is not valid gives 400 before the function. The `/me` routes ask nothing.
 - The problem details of a server error have one fixed `detail`: for `Unavailable`, `Exception`, and `SerializationFailed`, and for each error with an exception (D367). The message of such an error can have the text of an exception, for example a file path or a value of a key. Each other error keeps its message as the detail.
+- When the host registers `ITenantSource`, a route asks its `ContainsAsync` for the query value `tenantId` before it resolves a keyed service (D370). A tenant that the source does not find gives 404 `NotFound`, so it makes no service and no file. An error of the source gives that error.
 
 ### 0.13.0 (2026-12-02)
 

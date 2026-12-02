@@ -1,5 +1,8 @@
 using MsgHatch.Domain.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Subscriptions.AspNetCore.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Management;
 using NSubstitute;
@@ -10,6 +13,12 @@ namespace MsgHatch.Subscriptions.AspNetCore.Tests.Unit;
 public sealed partial class SubscriptionEndpointsUnitTests
 {
     private const string _caller = "admin1";
+
+    public static TheoryData<string, string, int> SourceTenantRows => new()
+    {
+        { "a tenant of the source", "t2", 200 },
+        { "a tenant that the source does not list", "t3", 404 },
+    };
 
     public static TheoryData<string, string> RefusedTenantRows => new()
     {
@@ -91,6 +100,64 @@ public sealed partial class SubscriptionEndpointsUnitTests
 
         // Assert
         Assert.Equal(((400, "ValidationFailed"), 0, 0), (problem, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
+    }
+
+    [Theory]
+    [MemberData(nameof(SourceTenantRows))]
+    public async Task GetChannels_TenantSourceOfTheHost_GivesTheStatusOfTheRowAndMakesNoServiceForAnUnknownTenant_D370(
+        string row, string tenant, int expected)
+    {
+        // Arrange
+        var madeFor = new List<object?>();
+        var source = ASourceWithOnly(EndpointHost.T2);
+        await using var host = await EndpointHost.StartAsync(configure: EndpointHost.AllowEachTenant, services: services =>
+        {
+            services.AddSingleton(source);
+            services.AddKeyedSingleton<ISubscriptionQueries>(KeyedService.AnyKey, (_, key) =>
+            {
+                madeFor.Add(key);
+                return Substitute.For<ISubscriptionQueries>();
+            });
+        });
+        host.T2Manager.GetChannelsAsync(Ct).ReturnsForAnyArgs(EndpointHost.Success<IReadOnlyList<ChannelDescriptor>>([]));
+
+        // Act
+        var response = await host.GetAsync($"/subscriptions/channels?tenantId={tenant}");
+
+        // Assert
+        Assert.Equal((row, expected, 0), (row, (int)response.StatusCode, madeFor.Count));
+        await source.Received(1).ContainsAsync(new TenantId(tenant), Arg.Any<CancellationToken>());
+        await source.DidNotReceiveWithAnyArgs().GetTenantsAsync(Ct);
+    }
+
+    [Fact]
+    public async Task GetChannels_TenantSourceThatFails_Gives503AndCallsNoManager_D370()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync(
+            configure: EndpointHost.AllowEachTenant,
+            services: static services => services.AddSingleton(ASourceThatFails(new Error(Errors.Unavailable, "The tenant database is down."))));
+
+        // Act
+        var problem = await EndpointHost.ProblemOf(await host.GetAsync("/subscriptions/channels?tenantId=t2"));
+
+        // Assert
+        Assert.Equal(((503, "Unavailable"), 0), (problem, host.T2Manager.ReceivedCalls().Count()));
+    }
+
+    private static ITenantSource ASourceWithOnly(TenantId tenant)
+    {
+        var source = Substitute.For<ITenantSource>();
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
+        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        return source;
+    }
+
+    private static ITenantSource ASourceThatFails(Error error)
+    {
+        var source = Substitute.For<ITenantSource>();
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(error)));
+        return source;
     }
 
     [Fact]

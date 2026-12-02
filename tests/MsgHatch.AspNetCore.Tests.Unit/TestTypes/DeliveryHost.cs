@@ -79,7 +79,8 @@ public sealed class DeliveryHost : IAsyncDisposable
         bool overview = true,
         bool content = true,
         Action<DeliveryEndpointOptions>? configureOverview = null,
-        Action<DeliveryEndpointOptions>? configureContent = null)
+        Action<DeliveryEndpointOptions>? configureContent = null,
+        Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -91,6 +92,7 @@ public sealed class DeliveryHost : IAsyncDisposable
         builder.Services.AddKeyedSingleton(TenantKey.None, commands);
         builder.Services.AddKeyedSingleton(TenantKey.For(T2), t2Queries);
         builder.Services.AddKeyedSingleton(TenantKey.For(T2), t2Commands);
+        services?.Invoke(builder.Services);
         builder.Services.AddAuthentication(RolesHandler.SchemeName).AddScheme<AuthenticationSchemeOptions, RolesHandler>(RolesHandler.SchemeName, null);
         builder.Services.AddAuthorization(static options =>
         {

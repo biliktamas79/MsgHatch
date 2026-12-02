@@ -84,6 +84,45 @@ public sealed class TenantSourceLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task ContainsAsync_InnerWithItsOwnLookup_ReturnsItsResultReadsNoListAndLogsTheTenantId_D370()
+    {
+        // Arrange
+        var tenant = new TenantId("t1");
+        var inner = Substitute.For<ITenantSource>();
+        inner.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        await using var provider = BuildWith(inner);
+
+        // Act
+        var result = await provider.GetRequiredService<ITenantSource>().ContainsAsync(tenant, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (true, LogLevel.Debug, 1503, "t1", "True"),
+            (result.Value, record.Level, record.Id.Id, record.GetStructuredStateValue("TenantId"), record.GetStructuredStateValue("Found")));
+        await inner.Received(1).ContainsAsync(tenant, Ct);
+        await inner.DidNotReceiveWithAnyArgs().GetTenantsAsync(Ct);
+    }
+
+    [Fact]
+    public async Task ContainsAsync_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventIdAndTheTenantId_D370()
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable);
+        var inner = Substitute.For<ITenantSource>();
+        inner.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(expected)));
+        await using var provider = BuildWith(inner);
+
+        // Act
+        var result = await provider.GetRequiredService<ITenantSource>().ContainsAsync(new TenantId("t1"), Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((expected, LogLevel.Warning, 1504, "t1"), (result.Error, record.Level, record.Id.Id, record.GetStructuredStateValue("TenantId")));
+        await inner.Received(1).ContainsAsync(new TenantId("t1"), Ct);
+    }
+
+    [Fact]
     public async Task UseStorageForEachTenant_EnableLoggingFalse_RegistersNoLoggingWrapper()
     {
         // Arrange
