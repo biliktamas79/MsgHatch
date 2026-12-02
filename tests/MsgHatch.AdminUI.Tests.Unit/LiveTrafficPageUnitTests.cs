@@ -127,7 +127,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         // Arrange
         var cut = Render<LiveTrafficPage>();
         Array.ForEach([.. Enumerable.Range(0, 10).Select(static second => ASecond(second, outgoing: [Tries(1)]))], WatchOf("north", null).Send);
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-bar]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(["00:00:00 to 00:00:05 UTC (5 s)", "00:00:05 to 00:00:10 UTC (5 s)"], TimesOfTheBars(cut)));
 
         // Act
         cut.Find("#msghatch-live-interval").Change("1");
@@ -158,6 +158,9 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
 
     private static OutgoingTraffic Tries(long tries, bool test = false) =>
         new("A", "Email", test ? PublishOutcome.Suppressed : PublishOutcome.Succeeded, test, tries);
+
+    private static IEnumerable<string> TimesOfTheBars(IRenderedComponent<LiveTrafficPage> cut) =>
+        cut.FindAll("[data-tooltip] > div:first-child").Select(static line => line.TextContent);
 
     private static string CellsOf(AngleSharp.Dom.IElement row) =>
         string.Join(' ', row.QuerySelectorAll("td").Select(static cell => cell.TextContent.Trim()));
