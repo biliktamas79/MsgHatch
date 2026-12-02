@@ -1,0 +1,67 @@
+using System.Text;
+using Fluid;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Templates;
+
+namespace MsgHatch.Templates.Liquid;
+
+/// <summary>
+/// The partials of one prepared template (D363, D364): the template selector of the tenant key, and the language, the
+/// template scope, and the kind of the part of the request. The options of each payload type share one file provider,
+/// which reads these from the context of the render, so <c>{% render 'layout' %}</c> in an html body reads
+/// <c>Partials.{language}.layout.html</c> with the fallback of D123. The cache key of a partial for Fluid is its
+/// <see cref="TemplateKey"/>, so Fluid parses each version one time, and two stores never share a parsed partial.
+/// </summary>
+/// <param name="selector">The template selector of the tenant key.</param>
+/// <param name="language">The language of the request.</param>
+/// <param name="scope">The template scope of the request.</param>
+/// <param name="kind">The kind of the part that renders the partials.</param>
+internal sealed class LiquidPartials(TemplateSelector selector, string language, string? scope, TemplatePartKind kind)
+{
+    private const string _partialsKey = "MsgHatch.Partials";
+    private const string _storeErrorKey = "MsgHatch.PartialsStoreError";
+
+    /// <summary>Gets the file provider of the options of each payload type.</summary>
+    public static ITemplateFileProvider Provider { get; } = new FileProvider();
+
+    /// <summary>Gives a render these partials.</summary>
+    public void AddTo(TemplateContext context) => context.AmbientValues[_partialsKey] = this;
+
+    /// <summary>Gets the error of a template store that a partial lookup of the render got, so a render gives it in place of <c>Errors.TemplateInvalid</c>.</summary>
+    public static Error? StoreErrorOf(TemplateContext context) => context.AmbientValues.GetValueOrDefault(_storeErrorKey) as Error;
+
+    private async ValueTask<TemplateSourceInfo> FindAsync(string name, TemplateContext context, CancellationToken ct)
+    {
+        if (!TemplatePartials.IsValidName(name))
+        {
+            throw new FluidException("The template renders a partial whose name is not a name of ASCII letters, digits, and _ that starts with a letter.");
+        }
+
+        var match = await selector.FindAsync(new TemplateRequest(TemplatePartials.Type, language, scope, name, kind), ct);
+        if (match.IsError)
+        {
+            KeepStoreError(match.Error, context);
+            throw new FluidException($"The template renders a partial that no template store has in the language {language} or the default language.");
+        }
+
+        var source = match.Value.Source;
+        return new TemplateSourceInfo(
+            DateTimeOffset.UnixEpoch,
+            _ => ValueTask.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(source.Text), writable: false)),
+            $"{source.Key.Id}|{source.Key.Version}");
+    }
+
+    private static void KeepStoreError(Error error, TemplateContext context)
+    {
+        if (error.Type != Errors.NotFound)
+        {
+            context.AmbientValues[_storeErrorKey] = error;
+        }
+    }
+
+    private sealed class FileProvider : ITemplateFileProvider
+    {
+        public async ValueTask<TemplateSourceInfo?> GetFileInfoAsync(string subpath, TemplateContext context, CancellationToken cancellationToken) =>
+            await ((LiquidPartials)context.AmbientValues[_partialsKey]).FindAsync(subpath, context, cancellationToken);
+    }
+}

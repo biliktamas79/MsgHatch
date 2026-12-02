@@ -7,10 +7,12 @@ using MsgHatch.Templates;
 namespace MsgHatch.Templates.Liquid;
 
 /// <summary>
-/// The check of a Liquid text (D219, D241): a parse with no cache entry, and a walk of the parsed tree that finds a filter
-/// that the filter collection does not have (D211), and a <c>render</c> or <c>include</c> tag (D208). A check has no
-/// payload, so an unknown name stays an error of the render (D207). A parse error has the line and the column of Fluid
-/// (D243). The check gives one issue for the first problem that it finds.
+/// The check of a Liquid text (D219, D241): a parse with no cache entry, which refuses an <c>include</c> tag (D390), and a
+/// walk of the parsed tree that finds a filter that the filter collection does not have (D211), and a <c>render</c> tag
+/// whose partial name is not a valid name (D364), with no store read. Fluid parses the name of a <c>render</c> tag only
+/// as a text in quotes. A check has no payload, so an unknown name and a missing partial stay errors of the render
+/// (D207). A parse error has the line and the column of Fluid (D243). The check gives one issue for the first problem
+/// that it finds.
 /// </summary>
 /// <param name="filters">The filters of the options of the payload type.</param>
 internal sealed partial class LiquidTemplateCheck(FilterCollection filters) : AstVisitor
@@ -50,14 +52,12 @@ internal sealed partial class LiquidTemplateCheck(FilterCollection filters) : As
 
     protected override Statement VisitRenderStatement(RenderStatement renderStatement)
     {
-        _fault ??= "has a render tag, and the engine reads no partial";
-        return base.VisitRenderStatement(renderStatement);
-    }
+        if (!TemplatePartials.IsValidName(renderStatement.Path))
+        {
+            _fault ??= $"has the partial name {renderStatement.Path}, which is not a name of ASCII letters, digits, and _ that starts with a letter";
+        }
 
-    protected override Statement VisitIncludeStatement(IncludeStatement includeStatement)
-    {
-        _fault ??= "has an include tag, and the engine reads no partial";
-        return base.VisitIncludeStatement(includeStatement);
+        return base.VisitRenderStatement(renderStatement);
     }
 
     private static TemplateIssue ParseIssueOf(string message)

@@ -399,6 +399,25 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
     }
 
     [Fact]
+    public async Task Validate_RegistrationOfTheMessageTypePartials_ThrowsOptionsValidationException_D363()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatchWithStores().UseTestTemplates()
+            .AddMessage("Partials", 1, TestJsonContext.Default.OtherTestEvent, static m => m // the reserved message type of the partials
+                .WithRouter<TwoEmailRoutesRouter<OtherTestEvent>>()
+                .WithPayload<OrderEmail, OtherOrderLoader>(static p => p.AsEmail("OrderEmail")));
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        var failure = Assert.IsType<OptionsValidationException>(exception);
+        Assert.Single(failure.Failures, static message => message.StartsWith("The registration Email:OrderEmail has the message type Partials", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task UseEmailClient_ClientFactory_RegistersTheTransportOfTheEmailChannelThatSendsThroughTheClient()
     {
         // Arrange

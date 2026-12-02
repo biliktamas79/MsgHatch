@@ -6,7 +6,8 @@ namespace MsgHatch.Templates.Liquid;
 
 /// <summary>
 /// The Liquid engine (D203, D216, section 4.10). It selects the template of one part with the fallback of D123 and the
-/// company folders of D199, and parses it one time for each <see cref="TemplateKey"/> (D210).
+/// company folders of D199, and parses it one time for each <see cref="TemplateKey"/> (D210). A render reads the partials
+/// with the same selector, in the language and the template scope of the request, also the render of a draft (D363).
 /// </summary>
 /// <typeparam name="TPayload">The payload type, the model of the template (D209).</typeparam>
 /// <param name="selector">The template selector of the tenant key.</param>
@@ -24,7 +25,8 @@ internal sealed class LiquidTemplateEngine<TPayload>(TemplateSelector selector, 
         var template = LiquidTemplateCache.GetOrParse(source.Value.Source);
         return template.IsError
             ? template.Error
-            : ErrorOr<ITemplate<TPayload>>.ForValue(new LiquidTemplate<TPayload>(template.Value, source.Value.Lookup, time));
+            : ErrorOr<ITemplate<TPayload>>.ForValue(new LiquidTemplate<TPayload>(
+                template.Value, source.Value.Lookup, time, new LiquidPartials(selector, request.Language, request.Scope, request.Kind)));
     }
 
     public ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct) =>
@@ -35,6 +37,7 @@ internal sealed class LiquidTemplateEngine<TPayload>(TemplateSelector selector, 
         var template = LiquidTemplateCache.Parse(LiquidTemplateCheck.DraftOf(lookup, text));
         return template.IsError
             ? template.Error
-            : await new LiquidTemplate<TPayload>(template.Value, lookup, time).RenderAsync(payload, CultureInfo.GetCultureInfo(lookup.Language), ct);
+            : await new LiquidTemplate<TPayload>(template.Value, lookup, time, new LiquidPartials(selector, lookup.Language, lookup.Scope, lookup.Kind))
+                .RenderAsync(payload, CultureInfo.GetCultureInfo(lookup.Language), ct);
     }
 }

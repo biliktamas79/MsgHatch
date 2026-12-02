@@ -7,9 +7,9 @@ namespace MsgHatch.Templates.Liquid;
 /// <summary>
 /// The Fluid options of one payload type, built one time (D209, D210, D362): a limit of 100,000 steps, a limit of
 /// 1,000,000 characters of the output (D361), the time zone UTC, names that are case-sensitive, an unknown name and an
-/// unknown filter as a <see cref="FluidException"/> (D207, D211), and the members of the member types of the payload
-/// only. A member type is each class, record, or struct that the public properties of the payload reach, also as the
-/// element type of a collection.
+/// unknown filter as a <see cref="FluidException"/> (D207, D211), the members of the member types of the payload only,
+/// and the partials of the template store with no file extension after their names (D363). A member type is each class,
+/// record, or struct that the public properties of the payload reach, also as the element type of a collection.
 /// A type of the .NET runtime is not a member type, so a template cannot read its members.
 /// </summary>
 /// <typeparam name="TPayload">The payload type.</typeparam>
@@ -30,6 +30,8 @@ internal static class LiquidOptions<TPayload>
             .WithModelNamesComparer(StringComparer.Ordinal)
             .WithUndefined(static (name, _) => throw new FluidException($"The template has the unknown name {name}."))
             .WithMemberAccessStrategy(() => access)
+            .WithFileProvider(LiquidPartials.Provider)
+            .WithDefaultFileExtension(string.Empty)
             .Build();
     }
 

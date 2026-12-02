@@ -75,11 +75,17 @@ A channel package registers the template engine of each payload type with `AddTe
 
 `WithTemplateSample(sample)` in the payload builder gives the templates of a payload type and a message type a sample payload, for the preview of a template in an admin UI. Use no real data in a sample, because each operator of the admin UI sees it.
 
+An engine with partials, for example the Liquid engine, reads each partial as a template of the reserved message type `TemplatePartials.Type`, `Partials`. The part is the name of the partial, and the kind is the kind of the part that renders it, so a layout of html bodies is the file `Partials.en.layout.html`. The template selector finds a partial with the same fallback as a part: the store of the tenant and the shared store, the company folder, and the default language. A registration of a template engine for a message type with the name `Partials` fails at startup.
+
 ## Management API
 
 The template setup methods register the template management API in the process: `ITemplateQueries` reads the templates and their parts, checks a template, and renders a preview. `ITemplateCommands` saves and deletes the templates. Each is a scoped tenant service with a logging wrapper. The commands check a written text of a declared part with the engine of its payload type. `UseTemplateQueries` and `UseTemplateCommands` select another implementation, for example the HTTP client of `MsgHatch.Templates.Api.Client` with `UseTemplateApiClient`. `MsgHatch.Templates.AspNetCore` maps the HTTP endpoints with `MapMsgHatchTemplates`, and `MsgHatch.Templates.AdminUI` has the admin pages.
 
 ## Version history
+
+### 0.14.0 (2026-12-02)
+
+- Breaking: the message type `Partials` is reserved for the partials of the template engines (D363). A registration of a template engine for a message type with this name fails at startup. `TemplatePartials` gives the type and the rule of the name of a partial.
 
 ### 0.12.0 (2026-12-01)
 

@@ -43,8 +43,8 @@ internal sealed class TemplateSetupCheck;
 
 /// <summary>
 /// The startup validation of the template setup (section 4.7): one selection of the shared template store, one of the
-/// template store of each tenant, one engine factory for each payload type, one sample for each payload type of a message
-/// type (D62, D254), and with the role
+/// template store of each tenant, one engine factory for each payload type, no registration of the reserved message type
+/// <c>Partials</c> (D363), one sample for each payload type of a message type (D62, D254), and with the role
 /// <see cref="MsgHatchRoles.Consumer"/>, a template store for each registration of a template engine.
 /// </summary>
 internal sealed class TemplateSetupValidator(IServiceProvider services, TemplateSetup setup) : IValidateOptions<TemplateSetupCheck>
@@ -57,6 +57,7 @@ internal sealed class TemplateSetupValidator(IServiceProvider services, Template
             .. DuplicateSelections(setup.SharedStoreSelections, "the shared ITemplateStore"),
             .. DuplicateSelections(setup.TenantStoreSelections, "the ITemplateStore of each tenant"),
             .. TwoEnginesForOnePayloadType(),
+            .. RegistrationsOfThePartials(),
             .. TwoSamplesForOnePayloadType(),
             .. roles.HasFlag(MsgHatchRoles.Consumer) ? RegistrationsWithNoTemplateStore() : [],
         ];
@@ -72,6 +73,12 @@ internal sealed class TemplateSetupValidator(IServiceProvider services, Template
             .Where(static payload => payload.Select(static selection => selection.Engine).Distinct().Skip(1).Any())
             .Select(static payload =>
                 $"{string.Join(" and ", payload.Select(static selection => selection.Registration))} select two template engines for the payload type {payload.Key.Name}. Give each registration of one payload type the same engine factory.");
+
+    private IEnumerable<string> RegistrationsOfThePartials() =>
+        setup.EngineSelections
+            .Where(static selection => selection.Type == TemplatePartials.Type)
+            .Select(static selection =>
+                $"The registration {selection.Registration} has the message type {TemplatePartials.Type.Name}, which the template store reserves for the partials of the template engines. Give the message type another name.");
 
     private IEnumerable<string> TwoSamplesForOnePayloadType() =>
         setup.Samples

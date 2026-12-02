@@ -17,11 +17,11 @@ namespace MsgHatch.Templates.Liquid.Tests.Unit;
 
 /// <summary>
 /// The Liquid engine: the use cases of the engine contract, and the rules that only this engine has: the parse at
-/// prepare, the unknown names (D207), the partials (D208), the model (D209), the render (D210), the unknown filters
-/// (D211), the cache of the parsed templates, and the lookups of D123 and D199 for one part (D214). The engine class is
+/// prepare, the unknown names (D207), the model (D209), the render (D210), the unknown filters (D211), the cache of the
+/// parsed templates, the lookups of D123 and D199 for one part (D214), and the partials (D363, D364). The engine class is
 /// internal, so the test data builds it with <c>AsEmail</c> and <c>LiquidTemplates.Engine</c>.
 /// </summary>
-public sealed class LiquidTemplateEngineUnitTests(LiquidTemplateTestData testData)
+public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData testData)
     : TemplateEngineTestsBase<ITemplateEngine<OrderEmail>>(testData.Engine, testData), IClassFixture<LiquidTemplateTestData>
 {
     public static TheoryData<string, string, string> PrepareRows => new()
@@ -53,12 +53,14 @@ public sealed class LiquidTemplateEngineUnitTests(LiquidTemplateTestData testDat
         { "a loop of 99,990 steps", "{% for i in (1..99990) %}{% endfor %}", "" },
         { "a loop of 200,000 steps", "{% for i in (1..200000) %}{% endfor %}", "render 422" },
         { "a render tag", "{% render 'Footer' %}", "render 422" },
-        { "an include tag", "{% include 'Footer' %}", "render 422" },
+        { "an include tag", "{% include 'Footer' %}", "prepare 422" },
+        { "an include tag with with", "{% include 'Footer' with Name %}", "prepare 422" },
+        { "an include tag in a branch that does not run", "{% if Note %}{% include 'Footer' with Name %}{% endif %}", "prepare 422" },
         { "an echo in a liquid tag", "{% liquid echo Name %}", "prepare 422" },
         { "an unknown filter in a liquid tag", "{% liquid echo Name | upcse %}", "prepare 422" },
         { "a render tag in a liquid tag", "{% liquid render 'Footer' %}", "prepare 422" },
-        { "an empty liquid tag, which drops the text after it", "a{% liquid %}b", "prepare 422" },
-        { "a liquid tag before an output, which drops the text after it", "a{% liquid echo Name %}{{ Name }}b", "prepare 422" },
+        { "an empty liquid tag", "a{% liquid %}b", "prepare 422" },
+        { "a liquid tag before an output", "a{% liquid echo Name %}{{ Name }}b", "prepare 422" },
         { "a liquid tag with a dash and no space", "a{%-liquid%}b", "prepare 422" },
         { "a liquid tag in a raw tag, which the check of the text also finds", "{% raw %}{% liquid %}{% endraw %}", "prepare 422" },
     };
@@ -77,11 +79,21 @@ public sealed class LiquidTemplateEngineUnitTests(LiquidTemplateTestData testDat
         { "an unknown filter in an echo tag", "{% echo Name | upcse %}", 422 },
         { "a known filter", "{{ Name | upcase }}", null },
         { "the filter format_date", "{{ ShippedAt | format_date: 'G' }}", null },
-        { "a render tag", "{% render 'Footer' %}", 422 },
+        { "a render tag with a valid name, which the store need not have", "{% render 'Footer' %}", null },
+        { "a render tag with a captured text", "{% capture c %}{{ Name }}{% endcapture %}{% render 'layout', content: c %}", null },
+        { "a render tag with a dot in the name", "{% render 'Footer.html' %}", 422 },
+        { "a render tag with a slash in the name", "{% render 'shared/Footer' %}", 422 },
+        { "a render tag with a name that starts with a digit", "{% render '1Footer' %}", 422 },
+        { "a render tag with an empty name", "{% render '' %}", 422 },
+        { "a render tag with a name from a variable", "{% assign n = 'Footer' %}{% render n %}", 422 },
+        { "a render tag with a bad name in a branch that does not run", "{% if Note %}{% render 'a.b' %}{% endif %}", 422 },
         { "an include tag", "{% include 'Footer' %}", 422 },
+        { "an include tag with with", "{% include 'Footer' with Name %}", 422 },
+        { "an include tag with for", "{% include 'Footer' for Lines %}", 422 },
+        { "an include tag with a name from a variable", "{% assign n = 'Footer' %}{% include n with Name %}", 422 },
         { "an unknown name, found at render", "{{ Nmae }}", null },
         { "an echo in a liquid tag", "{% liquid echo Name %}", 422 },
-        { "an empty liquid tag, which drops the text after it", "a{% liquid %}b", 422 },
+        { "an empty liquid tag", "a{% liquid %}b", 422 },
         { "an unknown filter in a liquid tag", "{% liquid echo Name | upcse %}", 422 },
         { "a render tag in a liquid tag", "{% liquid render 'Footer' %}", 422 },
         { "a variable with the name liquid", "{% assign liquid = Name %}{{ liquid }}", null },

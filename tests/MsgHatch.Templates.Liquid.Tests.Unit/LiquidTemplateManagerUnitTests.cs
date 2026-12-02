@@ -21,7 +21,9 @@ public sealed class LiquidTemplateManagerUnitTests : IDisposable
 
     [Theory]
     [InlineData("<p>{{ Name | upcse }}</p>", 422)]
-    [InlineData("<p>{% render 'Footer' %}</p>", 422)]
+    [InlineData("<p>{% render 'Footer' %}</p>", null)]
+    [InlineData("<p>{% render 'Footer.html' %}</p>", 422)]
+    [InlineData("<p>{% include 'Footer' with Name %}</p>", 422)]
     [InlineData("<p>{{ Name ", 422)]
     [InlineData("<p>{{ Name | upcase }}</p>", null)]
     public async Task SaveTemplateAsync_LiquidHtmlBody_GivesTheRuleOfTheCheckAndWritesOnlyAValidText(string html, int? expectedCode)
@@ -62,6 +64,28 @@ public sealed class LiquidTemplateManagerUnitTests : IDisposable
         // Assert
         var issue = issues.Value.Count > 0 ? issues.Value[0] : null;
         Assert.Equal((row, expectedIssues, expectedLine, expectedColumn), (row, issues.Value.Count, issue?.Line, issue?.Column));
+    }
+
+    [Fact]
+    public async Task PreviewTemplateAsync_DraftBodyThatRendersALayout_ShowsTheLayoutOfTheStore_D363()
+    {
+        // Arrange
+        Directory.CreateDirectory(_root);
+        await File.WriteAllTextAsync(Path.Combine(_root, "Partials.en.layout.html"), "<main>{{ content | raw }}</main>", Ct);
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.DefaultLanguage = "en").UseFileTemplates(_root)
+            .AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderEmail", LiquidTemplates.Engine)
+                .WithTemplateSample(new OrderEmail("<b>Ann</b>", 1, 2m, new DateTime(2030, 1, 2, 0, 0, 0, DateTimeKind.Utc)))));
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+        var lookup = new TemplateLookup(new MessageType("TestEvent"), "en", Scope: null, "body", TemplatePartKind.Html);
+        const string draft = "{% capture content %}<p>{{ Name }}</p>{% endcapture %}{% render 'layout', content: content %}";
+
+        // Act
+        var previews = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().PreviewTemplateAsync(lookup, draft, Ct);
+
+        // Assert
+        Assert.Equal(["<main><p>&lt;b&gt;Ann&lt;/b&gt;</p></main>"], previews.Value.Select(static preview => preview.Text));
     }
 
     [Fact]
