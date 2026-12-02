@@ -5001,7 +5001,7 @@ Starting point: the commits of the fix phase 60, at the version 0.12.0. The fact
    - The design gets D351 to D356 in the sections 4.4, 4.8, 4.10, and 4.17, and in the table of `DeliveryTargetKind`. Section 4.13 gets the note of D353: before the first publish, a persisted type of the library changes with no new version.
    - `docs/architecture.md` does not change, because the flow does not change.
 7. `VersionPrefix` raises the minor of the version of phase 60, from 0.12.0 to 0.13.0, because a new feature and a breaking change before 1.0.0 raise the minor. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the change of `EmailMessage.To` and for the new member of each public enum. The README of `MsgHatch.Channels.Email` shows the sender options and the address lists of the settings, as snippets that a test runs.
-8. The texts of the version 0.11.0 in the release phase 64 become the version of this phase (D356, D366).
+8. The texts of the version 0.11.0 in the release phase 66 become the version of this phase (D356, D366).
 
 Not in this phase:
 - `From` in the settings of a subscription (D354).
@@ -5078,7 +5078,7 @@ Starting point: the commits of phase 61. The owner asked for this phase after a 
    - The README of `MsgHatch.Templates.Liquid` shows a layout partial, as a snippet that a test runs.
    - The item "Partials of the Liquid engine" leaves the section "Later phases". A new later item adds pages for partials to the template admin UI.
 6. `VersionPrefix` raises the minor of the version of phase 61, because partials are a new feature, and the reserved name `Partials` and the move to Fluid 3 are breaking changes before 1.0.0. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the reserved name and for Fluid 3.
-7. The texts of the version 0.11.0 in the release phase 64 become the version of this phase (D366).
+7. The texts of the version 0.11.0 in the release phase 66 become the version of this phase (D366).
 
 Not in this phase:
 - Pages for partials in the template admin UI (D365).
@@ -5145,7 +5145,7 @@ Starting point: the commits of phase 62, the partials of the Liquid engine with 
 5. Known tenants (D370): when the host registers `ITenantSource`, a `tenantId` that is not in its list gives 404 `NotFound` before the keyed resolve. So it makes no service and no file. An error of the source gives its error with the detail of item 1. The summary of `ITenantSource` names the management routes as callers.
 6. The key of a message file (D-3): `MessageFiles.Find` keeps its search pattern, and takes only a file whose name has exactly the key after the time and the sequence. So the inbox and the outbox of the file store find only the file of their key. `docs/stores.md` gets the rule.
 7. `VersionPrefix` raises the minor of the version of phase 62, because item 4 is a new feature and a breaking change before 1.0.0. When phases 61 and 62 each raise the minor, the version is 0.15.0. The README of each changed package gets an entry for that version: `MsgHatch.Domain`, `MsgHatch.AspNetCore`, `MsgHatch.Subscriptions.AspNetCore`, `MsgHatch.Templates.AspNetCore`, `MsgHatch.Data.MongoDb`, and `MsgHatch.Data.FileSystem`. The entries of the three `.AspNetCore` packages start with "Breaking:" for a `tenantId` with no `CanAccess`.
-8. Phase 64, the release 1.0.0, starts from the commits of this phase (D371). The texts of the version of phase 62 in phase 64 become the version of this phase.
+8. The texts of the version of phase 62 in the release phase 66 become the version of this phase (D371, D382).
 
 Not in this phase:
 - The text of a store error in `LastError` and in the records of the logging wrappers. Only an administrator of the delivery reads `LastError`, and the operator needs the cause in the log.
@@ -5186,11 +5186,238 @@ Commits, one for each concern, with its tests and its README entries:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 7. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new contract tests of the inbox on the local containers.
 
-### Phase 64: Release 1.0.0
+### Phase 64: API freeze before 1.0.0
+
+Goal: each finding of the pre-publish review that changes the public API, the HTTP contract, or the stored format after 1.0.0 is settled before the release, so that 1.0.0 freezes a shape that the owner chose (D372 to D381). The phase adds no feature.
+
+Starting point: the commits of phase 63, the urgent fixes of the pre-publish review with the decisions D367 to D371. When phases 61 to 63 each raise the minor, the version is 0.15.0. The plan of phase 63 leaves the item G-10 of `CanWatch` to this phase. The release 1.0.0 moves from phase 64 to phase 66, after this phase and the fixes of phase 65 (item 11, D382). Section 4 of the review report `artifacts/review/pre-publish-review.md`, which git ignores, lists the items. The facts below are from the commit `a5cf900` of phase 60, at the version 0.12.0. Phases 61 to 63 change some of these files, so the checks before the code read them again:
+- Each subscription data package calls internal members of its base data package through `InternalsVisibleTo` (D148), but its NuGet dependency on the base package is `>= x.y.z`. A probe on SDK 10.0.404 and 11.0.100 showed that a target after the internal NuGet target `_GetProjectReferenceVersions`, which sets the metadata `ProjectVersion` of `_ProjectReferencesWithVersions` to `[%(ProjectVersion)]`, makes `dotnet pack` write the exact range `[1.2.3]`.
+- `IInboxDispatchStore.CompleteAsync` and `FailAsync` take the claimed `ReceivedMessage`, and 5 stores implement them with no check of the claim: in memory, files, SQLite, EF Core, and MongoDB. The EF Core store has the column `ClaimToken`, and does not read it there.
+- The 3 records of `TemplateBodies.cs` carry the version of a template as `long`, the write time in ticks, about 6.4 × 10^17, which is more than 2^53.
+- SQLite, EF Core, and MongoDB store `MessageFlags` as its text, and find the test messages with the text `Test`. The file store keeps the test messages in their own folder.
+- The SQLite stores write the rows of `MsgHatchSchema` and `MsgHatchSubscriptionSchema`, and never read them. The state rows and the registry files of the file store have no version.
+- `SubscriptionQuery` has no limit and no cursor, so `GetSubscriptionsAsync`, the HTTP route, the client, the list page, and `SubscriptionCountColumn` read each subscription that matches. `RoutingVerificationRules` has no limit of test users or languages.
+- `TrafficHubOptions.CanWatch` is `Func<ClaimsPrincipal, string?, string?, bool>`.
+- The delivery requests use the names `CreatedFrom`, `CreatedTo`, `DueBefore`, and `FinishedBefore`, and the query names `createdFrom`, `createdTo`, and `dueBefore`, with no `Utc`. `TrafficBarData` has `StartUtc` and `EndUtc`.
+- 24 options validators and 14 composers, transports, settings validators, dispatch signals, and tenant dispatch stores are public, but only the setup methods build them. 42 Razor components of the admin UIs are not sealed.
+- The workflow `build.yml` runs each action by a tag, for example `actions/checkout@v7` and `NuGet/login@v1`, and the job `publish` has `id-token: write`.
+
+1. Exact versions of coupled packages (D372):
+   - A project reference with the metadata `ExactVersion="true"` packs as the exact range `[$(Version)]`, through one target in `Directory.Build.props`.
+   - The metadata goes on the references of the 7 pairs whose base package gives internals to the subscription package: `Data.FileSystem`, `Data.Sqlite`, `Data.EFCore`, its 3 provider packages, and `Data.MongoDb`.
+   - `pack.ps1` fails when one of these 7 dependencies is not an exact range, or when another dependency on a MsgHatch package is one.
+2. The claim of an inbox message (D373):
+   - `CompleteAsync` and `FailAsync` change a message only when its stored lease end equals the lease end of the claimed message. Otherwise they change nothing and give `Errors.Conflict`.
+   - `InboxWork` reads `Conflict` as a lost lease: it logs one Information record with a new event id, and records nothing.
+   - Each of the 5 stores gets the check, and `InboxStoreTestsBase` gets the use cases. `docs/stores.md` describes the rule for a store of another storage.
+3. The version of a template on the wire (D374): the `Version` of the 3 records of `TemplateBodies.cs` is a JSON string, through `[JsonNumberHandling(WriteAsString | AllowReadingFromString)]`. The C# type stays `long`, so the client, the admin UI, and the stores do not change.
+4. The flags in the stores (D375):
+   - The stores keep the text of `MessageFlags`.
+   - A test fails when `MessageFlags` gets a member other than `None` and `Test`, and its message names D375.
+   - D375 says that a new flag needs a migration of each store before it ships.
+5. The version of the stored format (D376):
+   - The SQLite stores read the highest version of their schema table at the first use, and give `Errors.UnsupportedVersion` for a version that is newer than the code.
+   - The state rows and the registry files of the file store get `schemaVersion`. A newer version gives `UnsupportedVersion`, and a file with no version is version 1.
+6. Pages of the subscriptions (D377):
+   - `SubscriptionQuery` gets `Limit`, by default 100 and at most 500, and the cursor `After`, the id of the last subscription of the page before. The order is the id.
+   - `GetSubscriptionsAsync` gives a `SubscriptionPage` with the subscriptions and the cursor of the next page, as `MessagePage` of the delivery API does.
+   - `ISubscriptionQueries` gets `CountSubscriptionsAsync(query)`, which `SubscriptionCountColumn` uses.
+   - Each subscription store, the wrappers, the HTTP route with `limit` and `after`, the client, and the list page follow.
+   - `RoutingVerificationRules` accepts at most 100 test users and 20 languages.
+7. The traffic access rule (D378, G-10): `CanWatch` becomes `Func<ClaimsPrincipal, string?, string?, CancellationToken, ValueTask<bool>>`, and the hub awaits it, as the management routes await `CanAccess` (D369). `TrafficAccess` of `ExampleApp` follows.
+8. The names of the API (D379):
+   - The delivery requests and their query names end with `Utc`: `CreatedFromUtc`, `CreatedToUtc`, `DueBeforeUtc`, `FinishedBeforeUtc`, `createdFromUtc`, `createdToUtc`, and `dueBeforeUtc`.
+   - `TrafficBarData` gets `FromUtc` and `ToUtc`, and each public type of `TrafficHistory.cs` gets its own file.
+   - `ScriptMsgHatchMigrationsAsync` becomes the synchronous `ScriptMsgHatchMigrations`, and `MigrateMsgHatchAsync` returns `ValueTask`.
+   - `ChannelState.ChangeAsync` gets `CancellationToken ct`.
+9. The public surface (D380):
+   - A type is public only when a host or another MsgHatch package uses it.
+   - The options validators, the tenant dispatch stores, and the dispatch signals become internal. Each composer, transport, and settings validator becomes internal unless the inventory of the checks finds a user of it in another package.
+   - The 42 Razor components get `sealed`, and the 4 required parameters `DeleteDialog.Confirmed`, `AdminDialog.Title`, `AdminListPage.Title`, and `AdminList.Row` get `[EditorRequired]`.
+   - The tests of these types move to the public setup methods, with no `InternalsVisibleTo`.
+10. The release pipeline (D381): each action of `build.yml` runs by its full commit SHA, with its version as a comment, for example `actions/checkout@<sha> # v7`.
+11. The release 1.0.0 becomes phase 66, after this phase and phase 65 (D382). The texts of the version of phase 63 in phase 66 become the version of this phase.
+12. `VersionPrefix` raises the minor of the version of phase 63, because items 2, 3, 6, 7, 8, and 9 change the public API or its contract before 1.0.0. When phases 61 to 63 each raise the minor, the version is 0.16.0. The README of each changed package gets an entry for that version, which starts with "Breaking:".
+
+Not in this phase:
+- The performance items, the gaps of cancellation and disposal, and the Low items of the admin UIs. They change no public API, and phase 65 fixes them before the release (D382).
+- A serializer of `Subscription` for a distributed cache (D360).
+- A hardened Liquid engine (D361).
+
+Decisions for the owner before the plan starts:
+- The lowest version of each dependency in a package (X-1 of the review). D317 makes `dotnet pack` write the resolved version, for example `Microsoft.Extensions.*` `10.0.15`, as the lowest version. The choice is to keep D317, or to pack the lowest version of each major.
+- A preview on nuget.org before 1.0.0, for example the version of phase 65, so that a host can find a problem of the API while a fix is still a minor version.
+- Item 6 is the largest item. It can be its own phase before the release. The phases after it then move by one number.
+
+Checks before the code:
+- Whether `_ProjectReferencesWithVersions` keeps the metadata of the `ProjectReference`, so that the target changes only the references with `ExactVersion="true"`.
+- Whether `[JsonNumberHandling]` on a parameter of a positional record works with the source-generated contexts of the contracts and with the generated HTTP client.
+- Which field of each inbox store keeps the lease end of a claim: the file name in `claimed`, a column of SQLite and EF Core, and a field of MongoDB.
+- Which public types of item 9 another MsgHatch package, an example, or a README uses.
+- Whether `[OptionsValidator]` works on an internal partial class with `ValidateOnStart`.
+- Whether the names of the domain types of the delivery queries already end with `Utc`, so that item 8 changes only the contracts.
+- Whether `CanAccess` of phase 63 has the order caller, tenant, token, so that `CanWatch` of item 7 has the same order.
+
+Tests:
+- `pack.ps1` fails for a coupled dependency with no exact range, and for an exact range on a package that is not coupled.
+- The inbox store contract: a complete or a fail after a second claim gives `Conflict`, and leaves the message of the second claim unchanged. `InboxWork` logs a lost lease, and records no try.
+- The JSON of a template entry has the version as a string, and a save request with a string or a number reads the same version.
+- The guard test of the members of `MessageFlags`.
+- A SQLite schema row and a file state row with a newer version give `UnsupportedVersion`.
+- The subscription pages: the limit below, at, and above its range, the cursor, the order by id, the count, and the HTTP query names. The verification rules at 100 and 101 test users and at 20 and 21 languages.
+- A `CanWatch` that awaits gives the same access as before.
+- The README checks of each renamed member.
+- Each type of item 9 is internal or sealed, through one reflection test in each package.
+- Each new test fails first.
+
+Commits:
+1. "Plan phases 64 and 65, and move the release 1.0.0 to phase 66"
+2. "Pack exact versions of the coupled data packages"
+3. "Check the claim in the complete and the fail of an inbox message"
+4. "Send the version of a template as a JSON string"
+5. "Guard the members of MessageFlags in the stores"
+6. "Read the version of the stored format of the SQLite and file stores"
+7. "Give the subscriptions in pages"
+8. "Await the traffic access rule"
+9. "Name the UTC times of the API with Utc"
+10. "Make the types internal that only the setup methods build, and seal the admin components"
+11. "Pin the actions of the workflow to commit SHAs"
+12. "Raise the version to 0.16.0"
+13. "Record the commits and the checked facts of phase 64 in the plan"
+14. "Record phase 64 as done in README and AGENTS.md"
+
+Commit 1 holds the plans of this phase and of phase 65, the decisions D372 to D384, and item 11 with the texts of phases 61 to 63, `AGENTS.md`, and `README.md` that name the release phase. Each code commit has its tests and its README entries for the version of item 12.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 12.
+
+### Phase 65: Quality fixes of the pre-publish review
+
+Goal: the performance items, the gaps of cancellation and disposal, and the Low items of the admin UIs of the pre-publish review are fixed before the release 1.0.0 (D382 to D384). The phase keeps the public API that phase 64 freezes: it removes and changes no public member, and it adds no public type.
+
+Starting point: the commits of phase 64, the API freeze. When phases 61 to 64 each raise the minor, the version is 0.16.0. After phase 64, the dispatch signals are internal, and the Razor components of the admin UIs are sealed (D380). Section 6 of the review report `artifacts/review/pre-publish-review.md`, which git ignores, lists the gaps of performance, cancellation, and disposal. Its section 7 lists the items of the admin UIs. The facts below are from the commit `91843c4`, which has the code of phase 60 at the version 0.12.0. Phases 61 to 64 change some of these files, so the checks before the code read them again:
+- C-6: `ResolutionRun.cs:247-282` loops over each subscription of the run for each user and channel, and the company check of `ResolutionRun.cs:157` searches a list. The review counted about 3 × 10^8 calls of the predicate for each event with 10,000 users in a scope. The cache reads of the users go one after another through the public `ISubscriptionCacheBackend.TryGetAsync` (`SubscriptionStoreCachingWrapper.cs:98` and `128-132`).
+- E-2: `EntityFrameworkOutboxStore.cs:281-293` saves each row of a batch add alone, and clears the change tracker only after the commit. So each save detects the changes of each row before it.
+- A-17: `InMemoryOutboxStore.cs:279-306` scans each message for a claim and for the next due time, also the finished messages.
+- I-4: `Latest`, `Bars`, `AxisTicks`, and `TimeTicks` of `TrafficHistory` each call `Groups()`, so one render of `LiveTrafficPage` calls it 7 + R times, with R the rows of `LiveTrafficPage.razor:129`. Each received second renders the page (`LiveTrafficPage.razor:210` and `232`), also each kept second of the backfill, at most 3,600 (`HistorySeconds`).
+- I-5: `LiquidSegments.cs:58-69` loops over each html span for each text span, and `LiquidTemplateEditor.razor:6-9` finds the issues 3 times in each render. The package has its own tokenizer, `LiquidTokenizer`, and no reference to Fluid, so the move to Fluid 3 of phase 62 does not change it.
+- D-15: `SqliteInboxStore`, `SqliteOutboxStore`, `SqliteRegistrySettingsStore`, and `SqliteSubscriptionStore` take `ct` and never use it. A busy database makes a call wait up to the busy timeout (`SqliteSchema.cs:76-81`).
+- The admin pages pass `CancellationToken.None` 60 times: 38 times in `MsgHatch.AdminUI`, 12 times in `MsgHatch.Subscriptions.AdminUI`, and 10 times in `MsgHatch.Templates.AdminUI`. Of the routed pages, only `LiveTrafficPage` is disposable, and the pages share no base class. `LiveTrafficPage.razor:168-193` starts a watch after `GetScopesAsync`, also when the page closed during that call (I-2). No page reads `RendererInfo`, so a prerender runs each load a second time (I-9).
+- A-5 and A-6: `OutboxChannelWork.cs:182` reads each `Errors.OperationCancelled` of a send as a stop of the host, with no check of `ct`. `RecordAsync` (`OutboxChannelWork.cs:238-242`) records the try of a finished send with the stop token of `IOutboxDispatcher.RunAsync`. No option holds a grace time, and `DispatchOptions` is public.
+- F-13: the MongoDB, PostgreSQL, and RabbitMQ signals cancel their loops in `Dispose`, and do not wait for them (`MongoDbDispatchSignal.cs:97`, `PostgreSqlDispatchSignal.cs:90`, and `RabbitMqDispatchSignal.cs:62`). `UseDispatchSignal` registers each signal as a singleton of `IDispatchSignal` (`MsgHatchBuilder.cs:553-558`), so the container disposes it.
+- F-12: `PipeWriter.Dispose` sets `_client` to null while the write loop reads it (`PipeWriter.cs:45-50` and `73-80`).
+- The Low items of the admin UIs:
+  - I-10: the README of `MsgHatch.AdminUI` says that the host selects the render mode, but not that the mode applies to the whole app. The other 3 admin READMEs say nothing.
+  - I-11: `LiveTrafficPage` reads the scopes only at its first render, so a tenant that comes later never shows.
+  - I-12: `TrafficHistory.Interval` accepts 0, and a render divides by it (`TrafficHistory.cs:33` and `179`).
+  - I-13: Purge, Cancel, and Retry of `TrafficPage`, `OutgoingMessagePage`, and `ReceivedMessagePage` have no busy state.
+  - I-14: `HighlightedTextArea.razor:74-78` imports its module with no catch, so a failed import ends the circuit.
+  - I-15: `LiquidTemplateEditor.razor.css:2` and `12` use `--bs-purple` and `--bs-teal`, with a contrast of about 2.1:1 to 2.4:1 (D266).
+  - I-18: `RoutingVerificationPage.razor` uses no `AdminEditPage` and no `AdminActions` (D261, D264).
+  - I-19: `SubscriptionTexts.cs:27-49`, `DeliveryFilters.cs:120-130`, and `TemplateRouteValues.cs:26-36` check a name with a catch of `ArgumentException`, because `IdentityNames.IsValid` of `MsgHatch.Domain` is internal.
+  - I-20: `SubscriptionEditor.razor:319-324` has two summaries above one method.
+  - I-21: `ChannelEditPage`, `MessageTypeEditPage`, `SubscriptionEditPage`, and `TemplateEditPage` have no `NavigationLock`.
+
+1. The resolution of the subscriptions (C-6): a run indexes its subscriptions by owner one time, so each user and channel reads only the rows of its owners. The company check uses a `HashSet`. The cache reads stay one after another, because a batch read needs a new member of the public `ISubscriptionCacheBackend`.
+2. The batch add of the EF Core outbox (E-2): the store detaches each row after its save, so each save detects the changes of one row.
+3. The in-memory outbox (A-17): the store keeps the pending messages of each channel in an index in the claim order of D144. A claim reads only the index, and a finished try and a purge remove the message from it.
+4. The live traffic page (I-4): `TrafficHistory` computes its groups one time for each change of its seconds or its interval, and each member reads that snapshot. The page renders at most one time each second, and one time after the backfill. The public members of `TrafficHistory` do not change.
+5. The Liquid editor (I-5): `LiquidSegments` merges the text spans and the html spans in one pass, and tokenizes a text one time. The editor finds the issues of a text one time, and keeps them until the text changes.
+6. The SQLite stores (D-15): each method of the 4 stores checks the token before it opens a connection, and passes the token to each asynchronous call of `Microsoft.Data.Sqlite`.
+7. The try of a finished send (A-5, A-6, D383):
+   - An `Errors.OperationCancelled` of a send counts as a stop of the host only when the stop token is cancelled. Otherwise the send gives a transient try.
+   - The try of a finished send records with its own token, which cancels 5 seconds after the stop token. When the record fails, the message goes again after its lease, as before.
+8. The disposal of the dispatch signals (F-13, F-12):
+   - The MongoDB, PostgreSQL, and RabbitMQ signals implement `IAsyncDisposable`. `DisposeAsync` cancels the loops, and waits until they end.
+   - `Dispose` stays for a container that disposes synchronously, and only cancels.
+   - The write loop of `PipeWriter` owns its client, and disposes it in a `finally` block.
+   - The text of D190 in the design gets the rule for a signal of another technology.
+9. The life of an admin page (D384):
+   - Each page and dialog that calls an API owns one `CancellationTokenSource`. It passes the token to each call in place of `CancellationToken.None`, and cancels it in `Dispose`.
+   - A call that the close of the page cancels changes no state of the page, and shows no error. `LiveTrafficPage` starts no watch after its close (I-2).
+   - A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call (I-9).
+10. The Low items of the admin UIs:
+    - I-10: the READMEs of the 4 admin UI packages say that the host sets the interactive render mode for the whole app, for example on `Routes`. A page sets no render mode (D239), so with a render mode for each page only, the buttons of a page do nothing.
+    - I-11: while the list of the scopes is empty, `LiveTrafficPage` reads it again each 5 seconds through `TimeProvider`.
+    - I-12: `TrafficHistory.Interval` keeps a value below 1 as 1, with the `field` keyword of C# 14.
+    - I-13: Purge, Cancel, and Retry of the 3 delivery pages are disabled while their call runs.
+    - I-14: `HighlightedTextArea` catches a failed import of its module, and works with no sync of the scroll.
+    - I-15: the Liquid editor uses the variables `*-text-emphasis` of Bootstrap, which have enough contrast in the light and the dark mode (D266).
+    - I-18: `RoutingVerificationPage` uses `AdminEditPage` and `AdminActions`.
+    - I-19: `IdentityNames` moves to `src/Shared`. `MsgHatch.Domain` and the 3 admin packages compile it, so the pages check a name with no catch of an exception.
+    - I-20: the first summary moves to `CreateConflictText`.
+    - I-21: the 4 edit pages have a `NavigationLock`, which asks before a navigation that loses a changed draft.
+11. The texts of the version of phase 64 in the release phase 66 become the version of this phase.
+12. `VersionPrefix` raises the patch of the version of phase 64, because the phase has only fixes. When phases 61 to 64 each raise the minor, the version is 0.16.1. The README of each changed package gets an entry for that version.
+
+Not in this phase:
+- A batch read of the subscription cache (C-6). It needs a new member of the public `ISubscriptionCacheBackend`, which a later minor version can add with a default implementation.
+- A setting of the grace time of D383. It adds a member to the public `DispatchOptions`, which a later minor version can do.
+- The public `Create` of `ChannelId` and `MessageType` (B-8), which a later minor version can add.
+- The Medium items of the admin UIs: I-3, I-6, and I-8.
+- The items that phase 63 leaves out, for example the growth of services and cache entries from ids (B-2, B-5, A-14, F-8, G-2, C-13, and H-7).
+
+Decisions for the owner before the plan starts:
+- 24 Medium findings of section 7 of the review have no phase: A-2, A-4, A-7, A-8, A-9, B-4, C-3, C-4, C-5, D-4, D-5, D-6, E-1, F-1, F-2, G-1, G-3, G-4, G-5, H-4, H-6, I-3, I-6, and I-8. Some of them change a behavior that a host sees, for example A-4 and C-3, so after 1.0.0 they can need 2.0.0. The owner can add them to this phase, give them a phase before the release, or list them in "Later phases".
+- The grace time of D383 is 5 seconds. The default shutdown time of a .NET host is 30 seconds.
+
+Checks before the code:
+- Whether the batch add of the EF Core outbox runs on the context of the host (D331). If it does, the store detaches only its own rows.
+- What the HTTP clients and the in-process queries give for a cancelled token: an `OperationCanceledException`, or `Errors.OperationCancelled`.
+- Whether `Microsoft.Data.Sqlite` stops a busy wait when the token is cancelled. If it does not, the README of the SQLite stores says that a stop can wait up to the busy timeout.
+- Whether bUnit sets `RendererInfo` for a static render, and whether its navigation manager runs a `NavigationLock`.
+- Whether `src/Shared/IdentityNames.cs` builds in the admin packages with no conflict, as `ErrorProblems.cs` and the route paths do.
+
+Tests:
+- C-6, E-2, and A-17: the existing tests pass with no change. A benchmark or a probe measures each item before and after, and section 4.11 of the design records the results. The router benchmark gets a scope with 10,000 users.
+- I-4: a bUnit test gives the page a backfill of 600 seconds, and the page renders at most 2 times. I-5: the existing tests of the editor pass, and a probe with a text of 2,000 lines measures one keystroke before and after.
+- D-15: each of the 4 SQLite stores with a cancelled token gives the cancelled result, and writes nothing.
+- `OutboxDispatcherUnitTests`: a stop after a finished send still records the try. A store that does not answer for more than 5 seconds of the fake clock gets a cancelled record. A transport that gives `OperationCancelled` with no stop gives a transient try.
+- The RabbitMQ and PostgreSQL signals: the TCP listener of the test process sees the closed connection when `DisposeAsync` returns. The MongoDB signal gets the same test in its integration project. A dispose of `PipeWriter` during a write gives no exception.
+- bUnit tests of the admin pages:
+  - A page that closes during a load gives a cancelled token to its doubled query, and shows no error.
+  - A static render makes no API call.
+  - `LiveTrafficPage` that closes during `GetScopesAsync` starts no watch.
+  - An empty list of scopes is read again after 5 seconds of the fake clock.
+  - An `Interval` of 0 renders the bars.
+  - A second click during a running purge makes no second call.
+  - A failed import keeps the text area working.
+  - `RoutingVerificationPage` has its buttons in `AdminActions`.
+  - A navigation with a changed draft stops at the `NavigationLock`.
+- The README checks of the changed packages.
+- Each new test fails first.
+
+Commits:
+1. "Index the subscriptions of a resolution run by owner"
+2. "Detach each row of a batch add of the EF Core outbox"
+3. "Keep an index of the pending messages of the in-memory outbox"
+4. "Render the live traffic from one snapshot at most once a second"
+5. "Merge the segments of the Liquid editor in one pass"
+6. "Pass the token to the SQLite stores"
+7. "Record the try of a finished send after a stop"
+8. "Wait for the loops of a disposed dispatch signal"
+9. "Cancel the calls of an admin page when it closes"
+10. "Load the admin pages only in an interactive render"
+11. "Keep the live traffic page working with no scopes and a zero interval"
+12. "Run one action of a delivery page at a time"
+13. "Keep the text area of the editors working when its script fails"
+14. "Use colors with enough contrast in the Liquid editor"
+15. "Use the layout components on the routing verification page"
+16. "Check the names of the admin pages with the rule of the domain"
+17. "Ask before a navigation loses a changed draft"
+18. "Describe the render mode of the admin pages, and fix a doc comment"
+19. "Raise the version to 0.16.1"
+20. "Record the commits and the checked facts of phase 65 in the plan"
+21. "Record phase 65 as done in README and AGENTS.md"
+
+Commit 1 of phase 64 holds the plan of this phase and D382 to D384. Each code commit has its tests and its README entries for the version of item 12.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 12. When the owner allows the run, the MongoDB and PostgreSQL integration projects pass the tests of the disposal of the signals.
+
+### Phase 66: Release 1.0.0
 
 Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phase 63, and of each phase that the owner adds before the publish (D356, D366, D371). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, and the fix phase 63, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+Starting point: the commits of phase 65, and of each phase that the owner adds before the publish (D356, D366, D371, D382). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
@@ -5221,11 +5448,11 @@ Tests: the phase changes no library code, so it adds no test. The README tests a
 Commits:
 1. "Set the first stable version 1.0.0"
 2. "Describe the compatibility promise and the release steps of 1.0.0"
-3. "Record the commits and the checked facts of phase 64 in the plan"
-4. "Record phase 64 as done in README and AGENTS.md"
+3. "Record the commits and the checked facts of phase 66 in the plan"
+4. "Record phase 66 as done in README and AGENTS.md"
 5. "Compare each pack with the published 1.0.0"
 
-The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-64` goes on commit 5.
+The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-66` goes on commit 5.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
