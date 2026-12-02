@@ -5085,7 +5085,7 @@ Checks that the phase did not do:
 
 ### Phase 62: Partials of the Liquid engine
 
-Goal: a Liquid template renders shared partials from the template store with `render` and `include`, for example one email layout for all message types. A tenant and a company can override a partial, and a partial has its own languages (D362 to D366).
+Goal: a Liquid template renders shared partials from the template store with `render`, for example one email layout for all message types. A tenant and a company can override a partial, and a partial has its own languages (D362 to D366, D390).
 
 Starting point: the commits of phase 61. The owner asked for this phase after a review of the Transcend Messenger service, whose 8 emails share one layout of 152 lines. Without partials, each Liquid body repeats that layout.
 - `MsgHatch.Templates.Liquid` references `Fluid.Core` `2.*`, and the restore takes 2.41.2. nuget.org lists the stable versions 3.0.0 and 3.0.1 (checked 2026-12-01 through the NuGet flat container API).
@@ -5107,7 +5107,8 @@ Starting point: the commits of phase 61. The owner asked for this phase after a 
    - `MsgHatch.Templates` gets the reserved message type `Partials`. A message registration with that name fails at startup.
    - The file provider of the engine reads the lookup of the render from the `TemplateContext`: the language, the scope, the kind, and the template selector of the tenant. It refuses a name that is not a valid part name. It finds the partial with `TemplateSelector`, and gives the template key of the partial as the cache key.
    - A missing partial, a partial with a parse error, and a chain of partials deeper than the limit of Fluid give `Errors.TemplateInvalid` at render.
-   - `LiquidTemplateCheck` accepts `render` and `include` with a literal valid name, and gives an issue for each other name.
+   - `LiquidTemplateCheck` accepts `render` with a literal valid name, and gives an issue for each other name.
+   - A text with an `include` tag gives an issue at the check, and `Errors.TemplateInvalid` at prepare and in the render of a draft, as a `{% liquid %}` tag does (D390).
    - The render of a draft (D255) also reads the partials, so the preview of a body shows its layout.
 3. The management of the partials (D365):
    - `TemplateManager` and `TemplateLookupRules` accept the type `Partials` with each valid part name.
@@ -5115,8 +5116,8 @@ Starting point: the commits of phase 61. The owner asked for this phase after a 
    - The HTTP endpoints and the HTTP client of the templates need no new route.
 4. The example app: the email F of `ExampleApp` gets its frame from the partials `Partials.en.layout.html` and `Partials.hu.layout.html`.
 5. The documents:
-   - The design gets D362 to D366 in section 4.10, and section 4.11 gets the allocation of a Liquid render on Fluid 3.
-   - The README of `MsgHatch.Templates.Liquid` shows a layout partial, as a snippet that a test runs.
+   - The design gets D362 to D366 and D390 in section 4.10, and section 4.11 gets the allocation of a Liquid render on Fluid 3.
+   - The README of `MsgHatch.Templates.Liquid` shows a layout partial, as a snippet that a test runs, and says that the engine has no `include` (D390).
    - The item "Partials of the Liquid engine" leaves the section "Later phases". A new later item adds pages for partials to the template admin UI.
 6. `VersionPrefix` raises the minor of the version of phase 61, because partials are a new feature, and the reserved name `Partials` and the move to Fluid 3 are breaking changes before 1.0.0. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the reserved name and for Fluid 3.
 7. The texts of the version 0.13.0 of phase 61 in the release phase 66 become the version of this phase (D366).
@@ -5124,6 +5125,7 @@ Starting point: the commits of phase 61. The owner asked for this phase after a 
 Not in this phase:
 - Pages for partials in the template admin UI (D365).
 - A layout tag (D364).
+- The tag `include` (D390).
 - Partials in the placeholder engine, which has no tags.
 
 Checks before the code:
@@ -5142,6 +5144,7 @@ Tests:
 - A missing partial, a partial with a parse error, a partial that renders itself, and a partial with an endless loop give `Errors.TemplateInvalid`.
 - A partial that is saved with a new version renders its new text at the next render.
 - The check: a literal valid name gives no issue. A name with `/` or `.`, and a name from a variable, give an issue.
+- An `include` tag, also with `with` or `for`, gives an issue at the check and `Errors.TemplateInvalid` at prepare (D390).
 - The layout with `capture` and `raw` encodes the text of the body one time.
 - The manager: a save of a partial with a parse error gives `Errors.TemplateInvalid`, and a valid partial is saved. A message registration with the name `Partials` fails at startup.
 - The preview of a draft body shows its layout.
@@ -5158,6 +5161,8 @@ Commits:
 8. "Record phase 62 as done in README and AGENTS.md"
 
 Commit 1 holds the plan of this phase and the decisions D362 to D366. Commit 2 holds the version of item 6. Commit 8 holds item 7.
+
+After commit 2, the commit "Plan only render for the Liquid partials with D390" holds D390, the change of D364, and the change of the items and the tests of this phase. The checks of the plan showed that `include` cannot render under D207 on Fluid 3.0.1, and the owner chose `render` only.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 6.
 
