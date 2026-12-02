@@ -119,6 +119,21 @@ public sealed class DeterministicIdUnitTests
         Assert.Equal(3, ids.Distinct().Count());
     }
 
+    [Theory]
+    [InlineData(DeliveryTargetKind.Company, "100")]
+    [InlineData(DeliveryTargetKind.Tenant, "")]
+    public void Create_AddressTargetAndOtherKindWithTheSameId_GiveDifferentValues_D352(DeliveryTargetKind other, string id)
+    {
+        // Arrange
+        var otherId = DeterministicId.Create(_messageId, new TenantId("t1"), new DeliveryTarget(other, id), _email);
+
+        // Act
+        var addresses = DeterministicId.Create(_messageId, new TenantId("t1"), new DeliveryTarget(DeliveryTargetKind.Addresses, id), _email);
+
+        // Assert
+        Assert.NotEqual(otherId, addresses);
+    }
+
     [Fact]
     public void Create_LongTargetId_GivesTheSameValueEachTime()
     {

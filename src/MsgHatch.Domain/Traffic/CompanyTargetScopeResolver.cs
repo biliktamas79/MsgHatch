@@ -4,8 +4,9 @@ using MsgHatch.Domain.Routing;
 namespace MsgHatch.Domain.Traffic;
 
 /// <summary>
-/// The default company of a try (D345): the id of a company target, and no company for a user target or a tenant target,
-/// because the core does not know the company of a user.
+/// The default company of a try (D345): the id of a company target, and no company for a user target, a tenant target, or
+/// an address target, because the core does not know the company of a user, and a router of the host can give an address
+/// target another id (D352).
 /// </summary>
 internal sealed class CompanyTargetScopeResolver : ITrafficScopeResolver
 {

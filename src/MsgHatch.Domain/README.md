@@ -227,6 +227,12 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- Breaking: `DeliveryTargetKind` has the new member `Addresses` at the end (D352). It is the target of the fixed address lists of the channel settings, and its id names the lists. A switch on the kind needs one more case. `DeterministicId` writes the byte `l` for it, so an address target and a company target with the same id give different ids.
+- `IAddressListSettings` with the nullable lists `To`, `Cc`, and `Bcc` (D351). A router reads the address lists of the channel settings through it, with no reference to the channel package.
+- The default `ITrafficScopeResolver` of `UseTrafficMonitoring` gives no company for an address target, because a router of the host can give it another id.
+
 ### 0.12.0 (2026-12-01)
 
 - A claim round of a dispatch loop that throws, for example in the health check of a transport of the host, no longer stops the loop. The loop logs the event 1404 at the level Error, waits the poll delay, and claims again. The work queue completes at each end of the claim loop, so its workers end with it.

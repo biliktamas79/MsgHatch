@@ -72,6 +72,7 @@ public static class DeterministicId
     {
         DeliveryTargetKind.User => (byte)'u',
         DeliveryTargetKind.Tenant => (byte)'a',
+        DeliveryTargetKind.Addresses => (byte)'l',
         _ => (byte)'c',
     };
 
