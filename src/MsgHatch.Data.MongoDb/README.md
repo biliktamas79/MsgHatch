@@ -57,6 +57,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.15.0 (2026-12-02)
+
+- Fix: a JSON number with more digits than a BSON decimal gives `Errors.SerializationFailed` with no digits of the number in its message, so the log records of the store wrappers have no payload value.
+
 ### 0.8.0 (2026-11-26)
 
 - Breaking: the constant `MongoDbStoreOptions.SectionName` is removed. `MongoDbStoreOptions.SectionKey` is `MongoDb`, the key of the section under the root of `AddMsgHatch`, by default `MsgHatch:MongoDb`. The section follows the root of `AddMsgHatch`, which the parameter `configSectionPath` of `MsgHatch.Domain` 0.8.0 sets. A host with the default root changes no setting.

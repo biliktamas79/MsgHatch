@@ -114,6 +114,22 @@ public sealed partial class MongoDbInboxStoreUnitTests
         Assert.Empty(_database.InsertsOf(_inbox));
     }
 
+    [Fact]
+    public async Task AddAsync_NumberOfMoreThan34Digits_GivesAnErrorMessageWithNoDigitsOfTheNumber()
+    {
+        // Arrange
+        const string number = "98765432109876543210987654321098765";
+        using var raw = JsonDocument.Parse(number);
+        var message = ANumbersMessage(raw.RootElement);
+
+        // Act
+        var error = await NumbersStore().For(_t1).AddAsync(message, Ct);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.DoesNotContain(number, Assert.IsType<string>(error?.Message), StringComparison.Ordinal);
+    }
+
     [Theory]
     [MemberData(nameof(BsonToJsonRows))]
     public async Task GetAsync_BsonValueOfTheStoredEvent_GivesItsJsonText(string row, string stored, string expected)
