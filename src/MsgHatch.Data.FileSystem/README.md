@@ -46,6 +46,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- Fix: on Windows, a change of the state of a channel, a claim, or a read of the channel states could give `Errors.Unavailable` with a sharing violation. The call read the newest state file while the rename of a parallel change still held that file. The store now opens a state file with a share of delete, so the read succeeds.
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: an id in a file or folder name has each `.` as `%2E` (D359). So the tenant `..` cannot name the parent folder, and Windows cannot remove the final dot of a tenant such as `acme.`. A stored file of an id with a dot keeps its old name, so move it before the update.

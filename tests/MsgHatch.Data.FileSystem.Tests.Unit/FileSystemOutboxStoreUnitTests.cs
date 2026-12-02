@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Win32.SafeHandles;
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
@@ -157,6 +158,21 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task SetChannelUpAsync_LatestStateFileThatARenameStillHoldsWithDeleteAccess_AddsTheUpRow()
+    {
+        // Arrange
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows renames a file through a handle with delete access.");
+        await Store.SetChannelDownAsync(ADownOfAPerson(), Ct);
+        using var renaming = HoldTheFirstStateFileWithDeleteAccess();
+
+        // Act
+        var added = await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
+
+        // Assert
+        Assert.Equal(((ErrorType?)null, true), (added.Error?.Type, added.Value));
+    }
+
+    [Fact]
     public async Task GetAsync_FileThatIsNotJson_ReturnsSerializationFailed()
     {
         // Arrange
@@ -266,6 +282,15 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
     private FileStream HoldTheFirstStateFileOpen() =>
         new(Path.Combine(Store.RootPath, "outbox", "Test", _firstStateFile), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    /// <summary>
+    /// Holds the first state file as a rename of Windows holds the file that it just named: with delete access, and shared
+    /// with the readers. The handle deletes the file when the test ends.
+    /// </summary>
+    private SafeFileHandle HoldTheFirstStateFileWithDeleteAccess() =>
+        File.OpenHandle(
+            Path.Combine(Store.RootPath, "outbox", "Test", _firstStateFile), FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete, FileOptions.DeleteOnClose);
 
     private static string NewerVersionOf(OutgoingMessage message) =>
         Encoding.UTF8.GetString(new MsgHatchJson(TestContentTypes.ARegistry()).Serialize(message).Value)

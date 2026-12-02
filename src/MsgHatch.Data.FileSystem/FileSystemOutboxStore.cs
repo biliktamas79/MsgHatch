@@ -364,9 +364,16 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             : [];
     }
 
-    private static ChannelState ReadStateFile(string path) =>
-        JsonSerializer.Deserialize(File.ReadAllBytes(path), FileStoreJsonContext.Default.ChannelState)
-        ?? throw new JsonException($"The state file {path} holds null.");
+    /// <summary>
+    /// Reads a state file with a share of delete. Windows renames a file through a handle with delete access, so a reader
+    /// that does not share delete fails on the file that a parallel <see cref="TryAddState"/> just named.
+    /// </summary>
+    private static ChannelState ReadStateFile(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        return JsonSerializer.Deserialize(stream, FileStoreJsonContext.Default.ChannelState)
+            ?? throw new JsonException($"The state file {path} holds null.");
+    }
 
     private static OutgoingMessage Leased(OutgoingMessage message, DateTime leaseUntilUtc) =>
         message with { Delivery = message.Delivery with { NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc } };

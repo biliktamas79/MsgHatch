@@ -3699,7 +3699,7 @@ Packages (D308):
 
 The GitHub workflow `.github/workflows/build.yml` (D309):
 - On each push of a branch and each pull request, its job `build` installs the SDK of `global.json` on a Linux runner, runs `pwsh ./coverage.ps1` and `pwsh ./pack.ps1 -VersionSuffix ci.<run number>`, and keeps the packages as the artifact `packages`. It runs no integration test.
-- The job `build` runs on `ubuntu-latest` (D313). 3 unit tests of `MsgHatch.Templates.Tests.Unit` are skipped there, and run on a Windows machine of a developer: 2 tests check that a reader that holds a template file open blocks a save and a delete, which is a file lock of Windows, and 1 test denies the listing of a folder with a Windows access rule.
+- The job `build` runs on `ubuntu-latest` (D313). 4 unit tests are skipped there, and run on a Windows machine of a developer: 2 tests of `MsgHatch.Templates.Tests.Unit` check that a reader that holds a template file open blocks a save and a delete, which is a file lock of Windows, 1 test of `MsgHatch.Templates.Tests.Unit` denies the listing of a folder with a Windows access rule, and 1 test of `MsgHatch.Data.FileSystem.Tests.Unit` holds a state file with delete access, as a rename of Windows holds it.
 - On a tag `v<version>`, it checks that the tag is `v` and the `VersionPrefix`, and packs with no suffix. Then its job `publish` in the environment `nuget` gets a temporary API key through trusted publishing: `NuGet/login` sends the OIDC token of GitHub and the nuget.org user name of the secret `NUGET_USER`. `dotnet nuget push` sends the packages and the symbol packages of the same folder, and `--skip-duplicate` makes a second run safe.
 - A tag `phase-N` starts no run.
 
