@@ -9,7 +9,8 @@ namespace MsgHatch.Templates.Management;
 /// <summary>
 /// The template manager of one tenant key (D222). It runs the rules of <see cref="TemplateLookupRules"/> first, then the
 /// check of the language, and then the checks that need the store or the engines (D234). It checks the text of a save with
-/// the engine of each payload type whose registration of the message type declares the part (D219, D220).
+/// the engine of each payload type whose registration of the message type declares the part (D219, D220), and the text of
+/// a partial with the Liquid engine (D365). A partial has no preview of its own, because no registration renders it alone.
 /// </summary>
 /// <param name="store">The template store of the key, or null when none is registered.</param>
 /// <param name="setup">The registrations of the template engines.</param>
@@ -17,6 +18,8 @@ namespace MsgHatch.Templates.Management;
 internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup, IServiceProvider tenantServices)
     : ITemplateQueries, ITemplateCommands
 {
+    private const string _partialsEngineName = "liquid";
+
     public static TemplateManager For(IServiceProvider tenantServices, TenantKey key)
     {
         var services = tenantServices.GetRequiredService<IServiceProvider>();
@@ -163,7 +166,7 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
 
     private async ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> IssuesOfAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
-        var readers = RegistrationsThatRead(lookup);
+        var readers = lookup.Type == TemplatePartials.Type ? RegistrationsThatReadPartials() : RegistrationsThatRead(lookup);
         if (readers.IsError)
         {
             return readers.Error;
@@ -203,6 +206,18 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
 
         EngineSelection[] readers = [.. registrations.Where(selection => selection.Parts.Contains(new TemplatePart(lookup.Part, lookup.Kind)))];
         return readers.Length > 0 ? readers : Invalid($"No registration of {lookup.Type.Name} reads the {lookup.Kind} part {lookup.Part}.");
+    }
+
+    /// <summary>
+    /// Gives the first registration of the Liquid engine, the one engine with partials (D365). Its check of a text is the
+    /// same for each payload type, because a check has no payload.
+    /// </summary>
+    private ErrorOr<EngineSelection[]> RegistrationsThatReadPartials()
+    {
+        EngineSelection[] readers = [.. setup.EngineSelections.Where(static selection => selection.EngineName == _partialsEngineName).Take(1)];
+        return readers.Length > 0
+            ? readers
+            : new Error(Errors.NotFound, $"No registration renders the {TemplatePartials.Type.Name}, because no registration uses the Liquid engine.");
     }
 
     private static Error? LookupError(TemplateLookup lookup) => TemplateLookupRules.Check(lookup) ?? LanguageError(lookup.Language);

@@ -79,13 +79,14 @@ An engine with partials, for example the Liquid engine, reads each partial as a 
 
 ## Management API
 
-The template setup methods register the template management API in the process: `ITemplateQueries` reads the templates and their parts, checks a template, and renders a preview. `ITemplateCommands` saves and deletes the templates. Each is a scoped tenant service with a logging wrapper. The commands check a written text of a declared part with the engine of its payload type. `UseTemplateQueries` and `UseTemplateCommands` select another implementation, for example the HTTP client of `MsgHatch.Templates.Api.Client` with `UseTemplateApiClient`. `MsgHatch.Templates.AspNetCore` maps the HTTP endpoints with `MapMsgHatchTemplates`, and `MsgHatch.Templates.AdminUI` has the admin pages.
+The template setup methods register the template management API in the process: `ITemplateQueries` reads the templates and their parts, checks a template, and renders a preview. `ITemplateCommands` saves and deletes the templates. Each is a scoped tenant service with a logging wrapper. The commands check a written text of a declared part with the engine of its payload type. A partial of `TemplatePartials.Type` has a free name, so the parts of a message type do not list it. The commands check a partial with the Liquid engine, and a host with no Liquid registration gets `Errors.NotFound` for it. A partial has no preview of its own, because no registration renders it alone. `UseTemplateQueries` and `UseTemplateCommands` select another implementation, for example the HTTP client of `MsgHatch.Templates.Api.Client` with `UseTemplateApiClient`. `MsgHatch.Templates.AspNetCore` maps the HTTP endpoints with `MapMsgHatchTemplates`, and `MsgHatch.Templates.AdminUI` has the admin pages.
 
 ## Version history
 
 ### 0.14.0 (2026-12-02)
 
 - Breaking: the message type `Partials` is reserved for the partials of the template engines (D363). A registration of a template engine for a message type with this name fails at startup. `TemplatePartials` gives the type and the rule of the name of a partial.
+- The template queries and commands accept the message type `Partials` with each valid part name (D365). A save or a check of a partial uses the check of the Liquid engine, and a host with no Liquid registration gets `Errors.NotFound`.
 
 ### 0.12.0 (2026-12-01)
 

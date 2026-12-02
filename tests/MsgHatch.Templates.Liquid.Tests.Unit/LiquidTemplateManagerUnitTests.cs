@@ -4,6 +4,7 @@ using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.DependencyInjection;
+using MsgHatch.Templates.Liquid.Tests.Unit.TestTypes;
 using MsgHatch.Templates.Management;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
@@ -64,6 +65,48 @@ public sealed class LiquidTemplateManagerUnitTests : IDisposable
         // Assert
         var issue = issues.Value.Count > 0 ? issues.Value[0] : null;
         Assert.Equal((row, expectedIssues, expectedLine, expectedColumn), (row, issues.Value.Count, issue?.Line, issue?.Column));
+    }
+
+    [Theory]
+    [InlineData("a layout with a captured body", "<main>{{ content | raw }}</main>", null)]
+    [InlineData("a parse error", "<main>{{ content </main>", 422)]
+    [InlineData("an unknown filter", "<main>{{ content | upcse }}</main>", 422)]
+    [InlineData("a partial name with a dot", "<main>{% render 'footer.html' %}</main>", 422)]
+    public async Task SaveTemplateAsync_Partial_GivesTheRuleOfTheCheckOfTheLiquidEngineAndWritesOnlyAValidText_D365(string row, string html, int? expectedCode)
+    {
+        // Arrange
+        await using var provider = ALiquidHost();
+        await using var scope = provider.CreateAsyncScope();
+        var partial = new TemplateLookup(TemplatePartials.Type, "en", Scope: null, "layout", TemplatePartKind.Html);
+
+        // Act
+        var result = await scope.ServiceProvider.GetRequiredService<ITemplateCommands>().SaveTemplateAsync(partial, html, 0, Ct);
+
+        // Assert
+        Assert.Equal(
+            (row, expectedCode, expectedCode is null),
+            (row, result.Error?.Type.Code, File.Exists(Path.Combine(_root, "Partials.en.layout.html"))));
+    }
+
+    [Fact]
+    public async Task CheckTemplateAsync_PartialInAHostWithTwoLiquidPayloadTypes_GivesOneIssue_D365()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.DefaultLanguage = "en").UseFileTemplates(_root)
+            .AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderEmail", LiquidTemplates.Engine)))
+            .AddMessage("OtherTestEvent", 1, TestJsonContext.Default.OtherTestEvent, static m => m
+                .WithRouter<TwoEmailRoutesRouter<OtherTestEvent>>()
+                .WithPayload<LineOrderEmail, LineOrderLoader<OtherTestEvent>>(static p => p.AsEmail("LineOrder", LiquidTemplates.Engine)));
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+        var partial = new TemplateLookup(TemplatePartials.Type, "en", Scope: null, "layout", TemplatePartKind.Html);
+
+        // Act
+        var issues = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().CheckTemplateAsync(partial, "<main>{{ content | upcse }}</main>", Ct);
+
+        // Assert
+        Assert.Single(issues.Value);
     }
 
     [Fact]

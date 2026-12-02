@@ -119,6 +119,20 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         Assert.Equal(404, result.Error?.Type.Code);
     }
 
+    [Fact]
+    public async Task SaveTemplateAsync_PartialWithNoRegistrationOfTheLiquidEngine_GivesNotFoundAndWritesNoFile_D365()
+    {
+        // Arrange
+        await using var host = await AHostAsync();
+        var partial = new TemplateLookup(TemplatePartials.Type, "en", Scope: null, _type.Name, TemplatePartKind.Html);
+
+        // Act
+        var result = await host.Service(TenantKey.None).SaveTemplateAsync(partial, "<main>{{ content }}</main>", 0, Ct);
+
+        // Assert
+        Assert.Equal((404, false), (result.Error?.Type.Code, File.Exists(Path.Combine(folder.Root, $"Partials.en.{_type.Name}.html"))));
+    }
+
     [Theory]
     [MemberData(nameof(TemplateManagementTestRows.InvalidLookupRows), MemberType = typeof(TemplateManagementTestRows))]
     public async Task SaveAndDeleteTemplateAsync_InvalidLookup_GiveValidationFailedAndCallNoStore(string row, string language, string? scope, string part)
