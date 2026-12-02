@@ -37,7 +37,8 @@ internal static partial class LiquidTemplateCache
                 ? ErrorOr<IFluidTemplate>.ForValue(template)
                 : new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} is not valid Liquid: {error}");
 
-    // Fluid 2.41.1 parses "a{% liquid %}b" with no error and drops all text after the tag, also with AllowLiquidTag.
+    // Fluid 2.41.1 parsed "a{% liquid %}b" with no error and dropped all text after the tag, also with AllowLiquidTag.
+    // Fluid 3.0.1 renders "ab", and gives a parse error for a liquid tag with content. The engine refuses each liquid tag (D362).
     [GeneratedRegex(@"\{%-?\s*liquid\b")]
     private static partial Regex LiquidTag();
 }

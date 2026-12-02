@@ -10,8 +10,8 @@ namespace MsgHatch.Templates.Liquid;
 /// <summary>
 /// One prepared template of the Liquid engine: one part (D210). A render has the payload as its model (D209), the
 /// culture of the route, the time zone UTC, the <c>now</c> of the <see cref="TimeProvider"/>, its own limit of steps,
-/// and a limit of 1,000,000 characters of its output (D361). An <see cref="TemplatePartKind.Html"/> part encodes each
-/// value, and a plain text part encodes nothing.
+/// and the limit of its output (D361) of <see cref="LiquidOptions{TPayload}"/>. An <see cref="TemplatePartKind.Html"/>
+/// part encodes each value, and a plain text part encodes nothing.
 /// </summary>
 /// <typeparam name="TPayload">The payload type.</typeparam>
 /// <param name="template">The parsed text.</param>
@@ -19,7 +19,6 @@ namespace MsgHatch.Templates.Liquid;
 /// <param name="time">The clock of the value <c>now</c>.</param>
 internal sealed class LiquidTemplate<TPayload>(IFluidTemplate template, TemplateLookup lookup, TimeProvider time) : ITemplate<TPayload>
 {
-    private const int _maxOutputLength = 1_000_000;
     private static readonly HtmlEncoder _html = HtmlEncoder.Create(UnicodeRanges.All);
 
     public TemplateLookup Lookup => lookup;
@@ -28,11 +27,9 @@ internal sealed class LiquidTemplate<TPayload>(IFluidTemplate template, Template
     {
         ArgumentNullException.ThrowIfNull(payload);
         var context = new TemplateContext(payload, LiquidOptions<TPayload>.Options) { CultureInfo = culture, Now = time.GetUtcNow };
-        using var output = new LimitedOutput(_maxOutputLength);
         try
         {
-            await template.RenderAsync(output, lookup.Kind == TemplatePartKind.Html ? _html : NullEncoder.Default, context);
-            return output.ToString();
+            return await template.RenderAsync(context, lookup.Kind == TemplatePartKind.Html ? _html : NullEncoder.Default);
         }
         catch (Exception exception) when (IsTemplateError(exception))
         {

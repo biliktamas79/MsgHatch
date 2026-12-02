@@ -113,6 +113,22 @@ public sealed class LiquidTemplateEngineUnitTests(LiquidTemplateTestData testDat
     }
 
     [Theory]
+    [InlineData(1000, "")]
+    [InlineData(1001, "render 422")]
+    public async Task RenderAsync_CaptureOf1000CharactersEachTimeThatIsNotWritten_GivesTheRuleOfTheOutputLimit_D361(int times, string expectedOutcome)
+    {
+        // Arrange
+        var html = $"{{% capture c %}}{{% for i in (1..{times}) %}}{new string('x', 1000)}{{% endfor %}}{{% endcapture %}}";
+        testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), html);
+
+        // Act
+        var outcome = await OutcomeOfAsync(testData.LineEngine, ARequest(kind: TemplatePartKind.Html), LineOrderEmail.AnOrder("Ann"));
+
+        // Assert
+        Assert.Equal(expectedOutcome, outcome);
+    }
+
+    [Theory]
     [MemberData(nameof(PrepareRows))]
     public async Task PrepareAsync_TextOfAPart_GivesTheRuleOfTheParse(string row, string text, string expectedOutcome)
     {

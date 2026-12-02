@@ -70,8 +70,8 @@ internal sealed partial class LiquidTemplateCheck(FilterCollection filters) : As
 
     private static int NumberOf(Group group) => int.Parse(group.Value, NumberStyles.None, CultureInfo.InvariantCulture);
 
-    // Fluid 2.41.1 gives a parse error only as text, with " at (line:column)" at the end of its first line: the grammar
-    // gives a ParseError with a position, but an unknown tag throws Fluid.ParseException with no position.
+    // FluidParser.TryParse of Fluid 3.0.1 gives a parse error only as text, with " at (line:column)" at the end of its
+    // first line.
     [GeneratedRegex(@" at \((?<line>[0-9]{1,9}):(?<column>[0-9]{1,9})\)(?:\r?\n|$)")]
     private static partial Regex FluidPosition();
 }

@@ -1,12 +1,14 @@
+using System.Collections.Frozen;
 using System.Reflection;
 using Fluid;
 
 namespace MsgHatch.Templates.Liquid;
 
 /// <summary>
-/// The Fluid options of one payload type, built one time (D209, D210): a limit of 100,000 steps, the time zone UTC, an
-/// unknown name and an unknown filter as a <see cref="FluidException"/> (D207, D211), and the member types of the
-/// payload. A member type is each class, record, or struct that the public properties of the payload reach, also as the
+/// The Fluid options of one payload type, built one time (D209, D210, D362): a limit of 100,000 steps, a limit of
+/// 1,000,000 characters of the output (D361), the time zone UTC, names that are case-sensitive, an unknown name and an
+/// unknown filter as a <see cref="FluidException"/> (D207, D211), and the members of the member types of the payload
+/// only. A member type is each class, record, or struct that the public properties of the payload reach, also as the
 /// element type of a collection.
 /// A type of the .NET runtime is not a member type, so a template cannot read its members.
 /// </summary>
@@ -17,21 +19,18 @@ internal static class LiquidOptions<TPayload>
 
     private static TemplateOptions Create()
     {
-        var options = new TemplateOptions
-        {
-            MaxSteps = 100_000,
-            StrictFilters = true,
-            TimeZone = TimeZoneInfo.Utc,
-            Undefined = static name => throw new FluidException($"The template has the unknown name {name}."),
-        };
         var memberTypes = new HashSet<Type>();
         AddMemberTypes(typeof(TPayload), memberTypes);
-        foreach (var type in memberTypes)
-        {
-            options.MemberAccessStrategy.Register(type);
-        }
-
-        return options;
+        var access = new MemberTypeAccess(memberTypes.ToFrozenSet());
+        return new TemplateOptionsBuilder()
+            .WithMaxSteps(100_000)
+            .WithMaxOutputSize(1_000_000)
+            .WithStrictFilters(true)
+            .WithTimeZone(TimeZoneInfo.Utc)
+            .WithModelNamesComparer(StringComparer.Ordinal)
+            .WithUndefined(static (name, _) => throw new FluidException($"The template has the unknown name {name}."))
+            .WithMemberAccessStrategy(() => access)
+            .Build();
     }
 
     private static void AddMemberTypes(Type type, HashSet<Type> memberTypes)
@@ -59,4 +58,19 @@ internal static class LiquidOptions<TPayload>
         (type.IsClass || (type.IsValueType && !type.IsPrimitive && !type.IsEnum))
         && type.Namespace is not "System"
         && type.Namespace?.StartsWith("System.", StringComparison.Ordinal) != true;
+
+    /// <summary>
+    /// The member access of the payload (D209). Fluid 3 reads each public member of each type by default, so this
+    /// strategy gives the members of a member type only, and the members of each other type are unknown names.
+    /// </summary>
+    /// <param name="memberTypes">The member types of the payload.</param>
+    private sealed class MemberTypeAccess(FrozenSet<Type> memberTypes) : MemberAccessStrategy
+    {
+        private readonly DefaultMemberAccessStrategy _members = new();
+
+        public override MemberAccessor? GetAccessor(Type type, string name, StringComparer stringComparer) =>
+            memberTypes.Contains(type) ? _members.GetAccessor(type, name, stringComparer) : null;
+
+        public override void Register(Type type, string name, MemberAccessor accessor) => _members.Register(type, name, accessor);
+    }
 }
