@@ -5070,6 +5070,7 @@ The implementation changed the plan in these points:
 - A subscription with other recipients has no address in `To`, `Cc`, or `Bcc`, so an empty list is allowed. The new rules of a change are the rules 2.3.14 and 2.3.15 of `docs/subscription-domain.md`.
 - The composer applies the duplicate rule of D355 to the whole email, so a route address that is also in the `To` list fails its route.
 - After the build, the owner chose to refuse a display name with a comma or a semicolon and no double quotes, and the README of `MsgHatch.Channels.Email` shows the right syntax (D355).
+- After the build, the owner asked for the plan of a typed email address after two probes. Phase 64 got item 18 and D389.
 - After the build, the owner asked for the fix of the file store test here. `MsgHatch.Data.FileSystem` 0.13.0 reads a state file with a share of delete, so a read next to the rename of a parallel change succeeds.
 - The SES client also writes the `From` of an email in the form of SES, because the sender options can have a display name with accents. An ASCII display name with a domain outside ASCII gets quotes.
 - The examples M23 to M27 are in commit 6, not in commit 5, because the HTTP client runs the same contract base, and its contracts accept the kind `Addresses` only in commit 6. Commit 5 tests the new rules in `SubscriptionDraftRulesUnitTests`.
@@ -5228,9 +5229,9 @@ Done when: the build has no errors and no warnings, all unit tests pass, `pwsh .
 
 ### Phase 64: API freeze before 1.0.0
 
-Goal: each finding of the pre-publish review that changes the public API, the HTTP contract, or the stored format after 1.0.0 is settled before the release, so that 1.0.0 freezes a shape that the owner chose (D372 to D381, D385 to D388). The phase adds only the features that a finding needs, for example `ChannelId.Create`.
+Goal: each finding of the pre-publish review that changes the public API, the HTTP contract, or the stored format after 1.0.0 is settled before the release, so that 1.0.0 freezes a shape that the owner chose (D372 to D381, D385 to D389). The phase adds only the features that a finding needs, for example `ChannelId.Create`, and the typed email address of D389, which the owner asked for after the build of phase 61.
 
-Starting point: the commits of phase 63, the urgent fixes of the pre-publish review with the decisions D367 to D371. When phases 61 to 63 each raise the minor, the version is 0.15.0. The plan of phase 63 leaves the item G-10 of `CanWatch` to this phase. The release 1.0.0 moves from phase 64 to phase 66, after this phase and the fixes of phase 65 (item 18, D382). Section 4 of the review report `artifacts/review/pre-publish-review.md`, which git ignores, lists the items. Items 11 to 17 hold the other findings of its section 7 that change a public member or type, the HTTP contract, the stored format, or a contract between processes, or reject an input that the code accepts today (D385). Their locations are from the review of the commit `66a0ebd`. The facts below are from the commit `a5cf900` of phase 60, at the version 0.12.0. Phases 61 to 63 change some of these files, so the checks before the code read them again:
+Starting point: the commits of phase 63, the urgent fixes of the pre-publish review with the decisions D367 to D371. When phases 61 to 63 each raise the minor, the version is 0.15.0. The plan of phase 63 leaves the item G-10 of `CanWatch` to this phase. The release 1.0.0 moves from phase 64 to phase 66, after this phase and the fixes of phase 65 (item 19, D382). Section 4 of the review report `artifacts/review/pre-publish-review.md`, which git ignores, lists the items. Items 11 to 17 hold the other findings of its section 7 that change a public member or type, the HTTP contract, the stored format, or a contract between processes, or reject an input that the code accepts today (D385). Their locations are from the review of the commit `66a0ebd`. The facts below are from the commit `a5cf900` of phase 60, at the version 0.12.0. Phases 61 to 63 change some of these files, so the checks before the code read them again:
 - Each subscription data package calls internal members of its base data package through `InternalsVisibleTo` (D148), but its NuGet dependency on the base package is `>= x.y.z`. A probe on SDK 10.0.404 and 11.0.100 showed that a target after the internal NuGet target `_GetProjectReferenceVersions`, which sets the metadata `ProjectVersion` of `_ProjectReferencesWithVersions` to `[%(ProjectVersion)]`, makes `dotnet pack` write the exact range `[1.2.3]`.
 - `IInboxDispatchStore.CompleteAsync` and `FailAsync` take the claimed `ReceivedMessage`, and 5 stores implement them with no check of the claim: in memory, files, SQLite, EF Core, and MongoDB. The EF Core store has the column `ClaimToken`, and does not read it there.
 - The 3 records of `TemplateBodies.cs` carry the version of a template as `long`, the write time in ticks, about 6.4 × 10^17, which is more than 2^53.
@@ -5241,6 +5242,12 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
 - The delivery requests use the names `CreatedFrom`, `CreatedTo`, `DueBefore`, and `FinishedBefore`, and the query names `createdFrom`, `createdTo`, and `dueBefore`, with no `Utc`. `TrafficBarData` has `StartUtc` and `EndUtc`.
 - 24 options validators and 14 composers, transports, settings validators, dispatch signals, and tenant dispatch stores are public, but only the setup methods build them. 42 Razor components of the admin UIs are not sealed.
 - The workflow `build.yml` runs each action by a tag, for example `actions/checkout@v7` and `NuGet/login@v1`, and the job `publish` has `id-token: write`.
+- Item 18 has these checked facts of two probes of 2026-12-02 on SDK 10.0.404, at the code of phase 61, with `Microsoft.Extensions.Configuration.Binder` 10.0.0:
+  - With `EnableConfigurationBindingGenerator`, a property of a record with a `TypeConverter` binds no string. `"Shop <shop@example.com>"`, a list of strings, and a text that is not an address each give null or an empty list, with no exception and no diagnostic. The generated code skips a section that has a value and no children, and binds the type only from `From:Address` and `From:Name`. `IParsable<T>` binds in neither binder. With no generator, the reflection binder uses the `TypeConverter`, and a text that is not an address throws `InvalidOperationException`.
+  - The object form merges two sections field by field: the name `Shop` of the base section and the address `orders@example.com` of the named section give `Shop <orders@example.com>`.
+  - A source-generated `JsonSerializerContext` uses a `[JsonConverter]` of the type, with no warning of the trim and AOT analyzers. It reads the address strings of `OutgoingEmailMessage.v1.json`, and writes them as strings again. A text that is not an address gives the `JsonException` of the converter. A null item of a list reaches the list as null, and the converter gets no call.
+  - `MailAddress.ToString` puts each display name in double quotes, also a name with no special character. `MailAddress` reads `"Ann \"The\" Smith" <q@example.com>` with the name `Ann \"The\" Smith`, so it keeps the backslashes.
+  - 13 files of `src/`, 5 files of `examples/`, and about 44 files of 15 test projects use `EmailMessage` or `EmailChannelSettings`.
 
 1. Exact versions of coupled packages (D372):
    - A project reference with the metadata `ExactVersion="true"` packs as the exact range `[$(Version)]`, through one target in `Directory.Build.props`.
@@ -5315,12 +5322,23 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
     - H-11: the Liquid engine registers only the members of the types of the assembly of the payload, and of the assemblies that the host adds.
 16. The cached subscriptions in a distributed cache (D387): the HybridCache and FusionCache backends write the lists as UTF-8 JSON bytes of a source-generated context, and each cache key carries the version of that format. `NoDefaultJsonOfTheEntry` and the skip of the distributed level of D360 go away.
 17. The limits of a Liquid render (H-1, D386): a value of `assign` or `capture` that is longer than the output limit of D361 gives `Errors.TemplateInvalid`, and the engine passes the token of the render to Fluid.
-18. The release 1.0.0 becomes phase 66, after this phase and phase 65 (D382). The texts of the version of phase 63 in phase 66 become the version of this phase.
-19. `VersionPrefix` raises the minor of the version of phase 63, because items 2, 3, 6 to 9, and 11 to 17 change the public API or its contract before 1.0.0. When phases 61 to 63 each raise the minor, the version is 0.16.0. The README of each changed package gets an entry for that version, which starts with "Breaking:".
+18. A typed email address (D389):
+    - `MsgHatch.Channels.Email` gets the public record `EmailAddress(string Address, string? Name)` with `Create(string)`, which gives `ErrorOr<EmailAddress>` with the rules of D355 and of D389. `ToString` gives the text of D389.
+    - A JSON converter on the type writes and reads that text. The sample `OutgoingEmailMessage.v1.json` does not change, and the envelope keeps the version 1.
+    - `EmailMessage.From`, `To`, `Cc`, `Bcc`, and `ReplyTo`, and `EmailChannelSettings.To`, `Cc`, `Bcc`, and `ReplyTo` hold `EmailAddress` values. `EmailChannelSettings` implements `IAddressListSettings` explicitly with the text of each address, so `MsgHatch.Domain` and `MsgHatch.Subscriptions` do not change.
+    - The options stay strings. The composer reads `EmailSenderOptions.From` and `ReplyTo`, and the address of a route, with `Create`. So a sender text that is not an address still fails the startup validation, and a bad address from the directory still fails only its route.
+    - The email transport reads `TestDeliveryOptions.RedirectTo` with `Create`. A text that is not an address gives `Errors.ValidationFailed` for the send.
+    - The settings validator refuses a null item of a list, because the converter gets no call for it.
+    - The SES client encodes the name and the address of each value with no new parse, and the Resend client sends the text of each value.
+    - `EmailAddresses` keeps the rules of the lists: at most 50 addresses, and no address two times, with no regard to case.
+    - The examples, the README of `MsgHatch.Channels.Email` with its table of the syntax, and the READMEs of the SES and Resend packages follow. D355 and section 4.10 of the design point to D389 for the type.
+19. The release 1.0.0 becomes phase 66, after this phase and phase 65 (D382). The texts of the version of phase 63 in phase 66 become the version of this phase.
+20. `VersionPrefix` raises the minor of the version of phase 63, because items 2, 3, 6 to 9, and 11 to 18 change the public API or its contract before 1.0.0. When phases 61 to 63 each raise the minor, the version is 0.16.0. The README of each changed package gets an entry for that version, which starts with "Breaking:".
 
 Not in this phase:
 - The performance items, the gaps of cancellation and disposal, and the Low items of the admin UIs. They change no public API, and phase 65 fixes them before the release (D382).
 - A limit of the memory of a Liquid render, for example of a large range. A template author stays trusted as an operator (D361, D386).
+- A typed email address in the options and in the profiles of the directory, and a startup check of `TestDeliveryOptions.RedirectTo` for email (D389).
 
 Decisions for the owner before the plan starts:
 - The lowest version of each dependency in a package (X-1 of the review). D317 makes `dotnet pack` write the resolved version, for example `Microsoft.Extensions.*` `10.0.15`, as the lowest version. The choice is to keep D317, or to pack the lowest version of each major.
@@ -5369,6 +5387,13 @@ Tests:
   - A template cannot read a member of a type outside the allowed assemblies.
 - Item 16: a user opt-out makes a round trip through `SharedDistributedCache` in both backends, and a key of another format version is a miss.
 - Item 17: an `assign` longer than the limit gives `TemplateInvalid`, and a cancelled token stops a render.
+- Item 18:
+  - `EmailAddress.Create`: one row for each rule of D355, and a name with `"` and with `\`, each with its error code.
+  - `ToString`: an address only, a plain name, a name with accents, and a name with each character of D389 that needs quotes. `Create` of each text gives the same value.
+  - The JSON type information of the email reads `OutgoingEmailMessage.v1.json`, and writes the same strings. A text that is not an address throws `JsonException`.
+  - The settings validator refuses a null item of each list.
+  - The redirect of a test message with a `RedirectTo` that is not an address gives `ValidationFailed`.
+  - The SES client writes an encoded name from a value with accents.
 - Each new test fails first.
 
 Commits:
@@ -5390,13 +5415,14 @@ Commits:
 16. "Settle the contracts of the stores and the setup"
 17. "Keep the cached subscriptions in a distributed cache"
 18. "Limit the values of a Liquid render"
-19. "Raise the version to 0.16.0"
-20. "Record the commits and the checked facts of phase 64 in the plan"
-21. "Record phase 64 as done in README and AGENTS.md"
+19. "Give the email addresses a type"
+20. "Raise the version to 0.16.0"
+21. "Record the commits and the checked facts of phase 64 in the plan"
+22. "Record phase 64 as done in README and AGENTS.md"
 
-Commit 1 holds the plans of this phase and of phase 65, the decisions D372 to D384, and item 18 with the texts of phases 61 to 63, `AGENTS.md`, and `README.md` that name the release phase. The plan of items 11 to 17 and D385 to D388 is in its own commit after commit 1. Each code commit has its tests and its README entries for the version of item 19.
+Commit 1 holds the plans of this phase and of phase 65, the decisions D372 to D384, and item 19 with the texts of phases 61 to 63, `AGENTS.md`, and `README.md` that name the release phase. The plan of items 11 to 17 and D385 to D388 is in its own commit after commit 1. The plan of item 18 and D389 came after the build of phase 61, in its own commit. Each code commit has its tests and its README entries for the version of item 20.
 
-Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 19.
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 20.
 
 ### Phase 65: Quality fixes of the pre-publish review
 
