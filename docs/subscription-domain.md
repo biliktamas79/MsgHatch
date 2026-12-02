@@ -27,13 +27,14 @@ This document describes the subscription domain of the package `MsgHatch.Subscri
   - **Scope users.** The users of the event that the owner covers: all users of the event for a default subscription, the users of the company for a company subscription, and the owner user for a user subscription.
   - **Company.** The company that the event concerns: its SignalR group, or its own address. Only the default and the company levels can have these recipients.
   - **Named users.** A list of 1 to 100 users. Only the default and the company levels can have these recipients. A company subscription names only users of that company.
+  - **Addresses.** The fixed address lists of the channel settings, for example `To`, `Cc`, and `Bcc` of the email settings (design D351). Only the default and the company levels can have these recipients. The directory gives no address for them.
 - A subscription has one of two kinds:
   - **Channel.** It names one channel and has the typed settings of that channel, for example the language and the format of an email.
   - **Opt-out.** It has no settings. It means "not subscribed" at its level, for one channel or for all channels. An opt-out is always for the scope users.
 - One owner can have several subscriptions for one message type: one for each channel and recipient kind.
 - A subscription is overridable or fixed:
   - **Overridable.** A subscription for the scope users that is not mandatory. A lower level overrides it for each channel (design D72).
-  - **Fixed.** A mandatory subscription, or a subscription for the company or for named users. No lower level overrides it (design D88, D89). Only a default or company subscription for the scope users can be mandatory.
+  - **Fixed.** A mandatory subscription, or a subscription for the company, for named users, or for addresses. No lower level overrides it (design D88, D89, D351). Only a default or company subscription for the scope users can be mandatory.
 
 ### 1.3 Channels
 
@@ -41,7 +42,7 @@ Each channel describes itself with a descriptor (design D77):
 
 | Channel | Name | Languages | Rich text | Raw data | Group delivery | Settings |
 |---|---|---|---|---|---|---|
-| `Email` | Email | yes | yes | no | no | `EmailChannelSettings(Language, Format)` |
+| `Email` | Email | yes | yes | no | no | `EmailChannelSettings(Language, Format, To, Cc, Bcc, ReplyTo)` |
 | `SignalR` | UI notification | yes | no | yes | yes | `SignalRChannelSettings(Language)` |
 | `Broker` | Broker message | no | no | yes | yes | `BrokerChannelSettings(Headers)` |
 
@@ -73,11 +74,13 @@ For one message type and a company scope:
 1. For each channel with group delivery, the same order for the company: a mandatory default subscription, a mandatory subscription of the company, a subscription of the company, and then a default subscription. The target is the company.
 2. For each user of the company: the user resolution above, with only the channels without group delivery. So no user gets the message of a group channel two times.
 
-Fixed subscriptions for the company and for named users (design D89, D90), for each company that the event concerns:
+Fixed subscriptions for the company, for named users, and for addresses (design D89, D90, D351), for each company that the event concerns:
 1. Each default subscription and each subscription of that company for the company gives one message to the company.
 2. Each subscription of that company for named users gives one message to each named user who belongs to that company. A named user of another company is skipped, so that the data of one company does not reach another company.
 3. Each default subscription for named users gives one message to each named user.
 4. A fixed subscription gives one message for each event, also when several users of the scope belong to the company.
+5. Each subscription of that company for addresses gives one message to the address lists of its settings. The target is `Addresses`, with the id of the company (design D352).
+6. Each default subscription for addresses gives one message for each event, also an event with no known user. The target is `Addresses`, with an empty id.
 
 Merge (design D91). For one target and one channel, the resolution gives one message:
 1. A fixed subscription applies before an overridable one.
@@ -92,9 +95,9 @@ Common rules:
 
 ### 2.2 Language, address, and template scope
 
-- **Language.** The language of the channel settings, `ILanguageSettings.Language` (design D145). If it is null: the UI language of the user, or the default language of the company for a company target. If that is also missing: `MsgHatchOptions.DefaultLanguage`.
-- **Address.** For a user target, the address of the user for the channel, from the directory. For a company target on a channel without group delivery, the address of the company for the channel. When the profile has no address for the channel, the route of that target has no address. The email composer then fails the message to that target with `Errors.ValidationFailed`. The other targets of the event still get their messages.
-- **Template scope.** The company of the target user, or the target company. A company can therefore have its own email templates.
+- **Language.** The language of the channel settings, `ILanguageSettings.Language` (design D145). If it is null: the UI language of the user, or the default language of the company for a company target or for the address target of a company subscription. If that is also missing: `MsgHatchOptions.DefaultLanguage`.
+- **Address.** For a user target, the address of the user for the channel, from the directory. For a company target on a channel without group delivery, the address of the company for the channel. When the profile has no address for the channel, the route of that target has no address. The email composer then fails the message to that target with `Errors.ValidationFailed`. The other targets of the event still get their messages. An address target has no address: the email composer sends to the lists of the settings.
+- **Template scope.** The company of the target user, the target company, or the owner company of an address target. A company can therefore have its own email templates. An address target of a default subscription has no template scope.
 
 ### 2.3 Validation of a change
 
@@ -112,6 +115,10 @@ A create or an update returns `Errors.ValidationFailed`, and changes nothing, wh
 11. The named users are empty, have a duplicate, or have more than 100 users. Or the directory does not know a named user. Or a named user of a company subscription belongs to another company.
 12. An opt-out has recipients other than the scope users, or is mandatory.
 13. A mandatory subscription is a user subscription, or has recipients other than the scope users.
+14. A subscription for addresses has settings that do not implement `IAddressListSettings`, or no `To` address.
+15. A subscription with other recipients has an address in `To`, `Cc`, or `Bcc`, because each user of the subscription would get a copy. `ReplyTo` is allowed for each recipient kind.
+
+Rule 10 keeps the recipients `Addresses` from the user level, and rule 13 keeps a subscription for addresses from being mandatory. The settings validator of the email channel (rule 7) checks each address with the rules of design D355.
 
 ### 2.4 Conflicts
 
@@ -126,9 +133,9 @@ A create or an update returns `Errors.Conflict`, and changes nothing, when:
 
 Each delivery has a resolution trace that tells where each decision comes from (design D92):
 - **Applied.** The subscription that gave the delivery: its id, its owner with the level, its recipient kind, and its mandatory flag. The channel and the channel settings come from it, whole.
-- **Target.** `ScopeUser`, `CompanyGroup` (the SignalR group of a company scope), `Company` (a subscription for the company), or `NamedUser`.
+- **Target.** `ScopeUser`, `CompanyGroup` (the SignalR group of a company scope), `Company` (a subscription for the company), `NamedUser`, or `Addresses` (a subscription for addresses).
 - **Language.** `ChannelSettings` (the settings of the applied subscription), `UserUiLanguage`, `CompanyDefaultLanguage`, or `LibraryDefault`.
-- **Address.** `None` (the profile has no address for the channel, for example for SignalR), `UserProfile`, or `CompanyProfile`.
+- **Address.** `None` (the profile has no address for the channel, for example for SignalR), `UserProfile`, `CompanyProfile`, or `ChannelSettings` (the address lists of the settings of a subscription for addresses).
 - **Skipped.** Each other subscription for the same target and channel, from the default level down, with the rule that removed it:
   - `Overridden`: a more specific level has a subscription or an opt-out for the channel (rule 2.1).
   - `Locked`: a mandatory subscription of a higher level applies to the channel.
@@ -144,10 +151,10 @@ An opt-out that applies gives an opt-out decision instead of a delivery: the tar
 | A2 List message types | An administrator, a company administrator, or a user | Optional message type, company, user | Each message type with a scope function, with its channels and its applied subscriptions: for each channel, the subscription or the opt-out that applies, each with the level that it comes from | `NotFound` for an unknown user | M2 to M6, M19 |
 | A3 List subscriptions | An administrator | Optional message type, company, user, level | The stored subscriptions that match all filters | none | M7 to M9 |
 | A4 Read a subscription | An administrator | Subscription id | The subscription | `NotFound` | M18 |
-| A5 Create a subscription | An administrator, a company administrator, or a user for the own user level | A draft: owner, message type, kind, channel, settings, recipients, mandatory flag | The new subscription, with revision 1 | `ValidationFailed`, `Conflict` | M10 to M15, M20 to M22 |
+| A5 Create a subscription | An administrator, a company administrator, or a user for the own user level | A draft: owner, message type, kind, channel, settings, recipients, mandatory flag | The new subscription, with revision 1 | `ValidationFailed`, `Conflict` | M10 to M15, M20 to M27 |
 | A6 Update a subscription | The same actors as A5 | Subscription id, expected revision, draft | The changed subscription, with the next revision | `ValidationFailed`, `Conflict`, `NotFound` | M16, M17 |
 | A7 Delete a subscription | The same actors as A5 | Subscription id | none | none. An unknown id succeeds. | M18 |
-| A8 Resolve the deliveries of an event | The subscription router | Message type, scope | The effective subscriptions: target, channel, settings, language, address, template scope, and resolution trace. The opt-out decisions. | none. The email composer fails a delivery with no address. | R1 to R19, P1 to P7, T1 to T8 |
+| A8 Resolve the deliveries of an event | The subscription router | Message type, scope | The effective subscriptions: target, channel, settings, language, address, template scope, and resolution trace. The opt-out decisions. | none. The email composer fails a delivery with no address. | R1 to R22, P1 to P7, T1 to T9 |
 | A9 Verify the routing | A test job or an administrator | Test users, languages, optional message type | One report row for each message type, test case, test user, language, and channel | none. A failed check is a row, not an error. | X1 to X7 |
 | A10 Delete the test data | A test job | none | The numbers of deleted inbox and outbox messages | none | Design section 4.18 |
 
@@ -205,7 +212,7 @@ The fixed subscriptions are #3 (mandatory), #10 (for the company), and #11 (for 
 
 ## 5. Examples
 
-In the expected results, a delivery has the form `target / channel / language / level`. `u:1` is the user `"1"`, and `c:100` is the company `"100"`. The level is the level of the subscription that applied.
+In the expected results, a delivery has the form `target / channel / language / level`. `u:1` is the user `"1"`, and `c:100` is the company `"100"`. `a:100` is the address target of the company `"100"`, and `a:default` is the address target of a default subscription, with an empty id. The level is the level of the subscription that applied.
 
 ### 5.1 Identity
 
@@ -230,7 +237,12 @@ In the expected results, a delivery has the form `target / channel / language / 
 
 ### 5.3 Resolution
 
-Each example uses the scenario of section 4.
+Each example uses the scenario of section 4. The examples R20 to R22, M23, and T9 add these subscriptions for addresses to it. They are not in section 4, so the other examples do not change:
+
+| Label | Level | Owner | Type | Kind | Channel | Settings | Recipients | Mandatory |
+|---|---|---|---|---|---|---|---|---|
+| #13 | Company | Acme | B | Channel | Email | no language, `Html`, `To` `orders@acme.example` and `Acme Sales <sales@acme.example>`, `Bcc` `archive@acme.example` | addresses | no |
+| #14 | Default | none | A | Channel | Email | `de`, `Html`, `To` `audit@example.com` | addresses | no |
 
 | No. | Type | Scope | Expected deliveries | Rule |
 |---|---|---|---|---|
@@ -253,6 +265,9 @@ Each example uses the scenario of section 4.
 | R17 | B | users 1, 2 | `u:1 / Email / en / User`, `c:100 / Email / hu / Company` | Two users of Acme in one event give one email to the company, not two (design D90). |
 | R18 | D | users 1, with #11 changed to name user 3 | none | User 3 belongs to Globex, so the resolution skips the named user. Acme data does not reach Globex. |
 | R19 | A, tenant `"t2"` | users 1 | none | The services of the tenant `"t2"` are other instances. Its directory has its own user `"1"`, with the UI language `de`, and its subscription store is empty. The default #1 is in the store of `TenantKey.None`, so it does not apply to an event of `"t2"` (design D116, D126). This example runs through the subscription router, because the resolver has no tenant. |
+| R20 | B | users 1, and #13 | `u:1 / Email / en / User`, `c:100 / Email / hu / Company`, `a:100 / Email / hu / Company` | The event concerns Acme, so #13 sends one email to its lists, in the default language of Acme. The route has no address and the template scope of Acme. |
+| R21 | B | users 3, and #13 | `u:3 / Email / en / Default` | The event concerns only Globex, so the lists of Acme get nothing. |
+| R22 | A | users 99, and #14 | `a:default / Email / de / Default` | A default subscription for addresses sends for each event, also with no known user, in the language of its settings. The route has no template scope. |
 
 ### 5.4 Pipeline
 
@@ -296,6 +311,11 @@ Each example uses the scenario of section 4, `ISubscriptionQueries`, and `ISubsc
 | M20 | A5 | Three rows: user 1, C, opt-out for the channel `SignalR`. User 1, C, channel `SignalR`, language `hu`. User 1, C, opt-out for all channels. | `Errors.Conflict` for the first two rows, because the default #3 is mandatory for `SignalR` (rule 2.4.5). The third row succeeds. After it, R5 still gives `u:1 / SignalR / en / Default`, because the mandatory channel stays. |
 | M21 | A5 | Four rows: user 1, A, channel `Email`, recipients company. Company Acme, D, channel `Email`, named user 3. Company Acme, A, opt-out for all channels, recipients company. User 1, A, channel `Email`, mandatory. | `Errors.ValidationFailed` for each row (rules 2.3.10, 2.3.11, 2.3.12, and 2.3.13) |
 | M22 | A5 | User 2, E, opt-out for the channel `Email` | A new subscription. After it, R8 gives no delivery, because the user opt-out overrides the company subscription #5 for `Email`. |
+| M23 | A5 | Company Acme, B, channel `Email`, recipients addresses, the settings of #13. Then the same draft again. | A new subscription. Then `Errors.Conflict` (rule 2.4.1). After the first one, R4 also gives `a:100 / Email / hu / Company`. |
+| M24 | A5 | Four rows: user 1, A, channel `Email`, recipients addresses, a `To` address. Company Acme, B, channel `Email`, recipients addresses, only a `Bcc` address. Company Acme, C, channel `SignalR`, recipients addresses. Company Acme, B, channel `Email`, recipients addresses, a `To` address, mandatory. | `Errors.ValidationFailed` for each row (rules 2.3.10, 2.3.14, 2.3.14, and 2.3.13) |
+| M25 | A5 | Two rows: user 1, A, channel `Email`, recipients scope users, a `To` address. Company Acme, D, channel `Email`, named user 2, a `Bcc` address. | `Errors.ValidationFailed` for each row (rule 2.3.15) |
+| M26 | A5 | Company Acme, B, channel `Email`, recipients addresses, the `To` text `a@acme.example, b@acme.example` | `Errors.ValidationFailed` (rule 2.3.7), because `MailAddress` reads the text as one address with `@` in its name (design D355) |
+| M27 | A5 | User 1, A, channel `Email`, `ReplyTo` `Support <support@acme.example>` | A new subscription with the `ReplyTo` list, because `ReplyTo` is allowed for each recipient kind |
 
 ### 5.6 Store
 
@@ -356,3 +376,4 @@ Each example asserts the whole trace of one delivery, or one opt-out decision (s
 | T6 | R11 | `c:100 / SignalR / hu / Default` | Applied: #3 (Default), mandatory. Target `CompanyGroup`. Language `CompanyDefaultLanguage`. Address `None`. Skipped: none. |
 | T7 | R4 | No delivery to `u:2` on `Email` | An opt-out decision: target `u:2`, channel `Email`, opt-out #4 (Acme). Skipped: #2 (Default) `Overridden`. |
 | T8 | The scenario, and a user 1 subscription for C, `SignalR`, `hu`, written straight into the store, so the check of rule 2.4.5 did not run. Event C, users 1. | `u:1 / SignalR / en / Default` | Applied: #3 (Default), mandatory. Target `ScopeUser`. Language `UserUiLanguage`. Address `None`. Skipped: the user 1 subscription `Locked`. |
+| T9 | R20 | `a:100 / Email / hu / Company` | Applied: #13 (Acme), recipients addresses. Target `Addresses`. Language `CompanyDefaultLanguage`. Address `ChannelSettings`. Skipped: none. |

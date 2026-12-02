@@ -732,7 +732,7 @@ User ids, company ids, and tenant ids (D73, D114):
 Routing (`MsgHatch.Domain.Routing`, D95):
 
 ```csharp
-public enum DeliveryTargetKind { User, Company, Tenant }
+public enum DeliveryTargetKind { User, Company, Tenant, Addresses }
 
 public readonly record struct DeliveryTarget(DeliveryTargetKind Kind, string Id);
 
@@ -741,6 +741,13 @@ public abstract record ChannelSettings;
 public interface ILanguageSettings
 {
     string? Language { get; }
+}
+
+public interface IAddressListSettings
+{
+    IReadOnlyList<string>? To { get; }
+    IReadOnlyList<string>? Cc { get; }
+    IReadOnlyList<string>? Bcc { get; }
 }
 
 [Flags]
@@ -773,10 +780,11 @@ public sealed record MessageTypeDescriptor(
 ```
 
 Route rules (D95, D98):
-- A route is one delivery target on one channel. A delivery target is a user, a company, or all users of the tenant of the message. Its `Id` is the text of the `UserId` or of the `CompanyId`, or empty for a tenant target (D315).
+- A route is one delivery target on one channel. A delivery target is a user, a company, all users of the tenant of the message, or the address lists of the channel settings. Its `Id` is the text of the `UserId` or of the `CompanyId`, empty for a tenant target (D315), or the name of the lists for an address target, which can be empty (D352). The subscription router gives an address target the id of the owner company, or an empty id for a default subscription. `DeterministicId` writes the byte `u` for a user, `c` for a company, `a` for a tenant, and `l` for an address target.
+- Channel settings with address lists implement `IAddressListSettings` (D351), so a router reads the lists with no reference to the channel package, as it reads the language through `ILanguageSettings`.
 - The settings have the settings type of the channel (D77).
 - The language is a culture name that `CultureInfo.GetCultureInfo` knows. The composers use it for the template and for the formats.
-- The address is the channel address of the target, or null. The composer of a channel that needs an address, for example email, fails a route with no address (section 4.8).
+- The address is the channel address of the target, or null. An address target has no address, because its addresses are in the settings. The composer of a channel that needs an address, for example email, fails a route with no address and no `To` address in its settings (section 4.8).
 - The template scope is the key of a template override, or null for the templates with no scope.
 - The trace tells why the router gave the route. It holds no address and no payload value, so the logs can contain it (D37). A route with no trace is valid.
 - `MessageTypeDescriptor` describes one registered message type, with its event type and its channels. `IMessageRegistry` gives them, and the `ChannelDescriptor` of each channel (section 4.6).
@@ -799,12 +807,13 @@ public readonly record struct SubscriptionOwner
 
 public enum SubscriptionKind { Channel, OptOut }
 
-public enum RecipientKind { ScopeUsers, Company, NamedUsers }
+public enum RecipientKind { ScopeUsers, Company, NamedUsers, Addresses }
 
 public sealed record SubscriptionRecipients(RecipientKind Kind, IReadOnlyList<UserId> Users)
 {
     public static SubscriptionRecipients ScopeUsers { get; }
     public static SubscriptionRecipients Company { get; }
+    public static SubscriptionRecipients Addresses { get; }
     public static SubscriptionRecipients ForUsers(IReadOnlyList<UserId> users);
 }
 
@@ -837,9 +846,9 @@ public readonly struct NotificationScope
     public static NotificationScope ForCompany(CompanyId company);
 }
 
-public enum TargetSource { ScopeUser, CompanyGroup, Company, NamedUser }
+public enum TargetSource { ScopeUser, CompanyGroup, Company, NamedUser, Addresses }
 public enum LanguageSource { ChannelSettings, UserUiLanguage, CompanyDefaultLanguage, LibraryDefault }
-public enum AddressSource { None, UserProfile, CompanyProfile }
+public enum AddressSource { None, UserProfile, CompanyProfile, ChannelSettings }
 public enum SkipReason { Overridden, Locked, Merged }
 
 public readonly record struct SubscriptionSource(
@@ -1052,16 +1061,26 @@ public static class EmailChannel
 
 public enum EmailFormat { Html, PlainText }
 
-public sealed record EmailChannelSettings(string? Language = null, EmailFormat Format = EmailFormat.Html)
-    : ChannelSettings, ILanguageSettings;
+public sealed record EmailChannelSettings(
+    string? Language = null, EmailFormat Format = EmailFormat.Html, IReadOnlyList<string>? To = null,
+    IReadOnlyList<string>? Cc = null, IReadOnlyList<string>? Bcc = null, IReadOnlyList<string>? ReplyTo = null)
+    : ChannelSettings, ILanguageSettings, IAddressListSettings;
 
 public sealed record EmailMessage(
-    string To, string Subject, string? HtmlBody, string? TextBody = null,
-    string? From = null, IReadOnlyList<string>? Cc = null, IReadOnlyList<string>? Bcc = null);
+    IReadOnlyList<string> To, string Subject, string? HtmlBody, string? TextBody = null,
+    string? From = null, IReadOnlyList<string>? Cc = null, IReadOnlyList<string>? Bcc = null,
+    IReadOnlyList<string>? ReplyTo = null);
+
+public sealed class EmailSenderOptions
+{
+    public const string SectionKey = "EmailSender";
+    public string? From { get; set; }
+    public string? ReplyTo { get; set; }
+}
 
 ```
 
-An `EmailMessage` has at least one body. The format `PlainText` sends only the text body. The `EmailMessage` is the channel envelope of each email, with no copy of the payload (D17).
+An `EmailMessage` has at least one body and at least one `To` address. The format `PlainText` sends only the text body. The `EmailMessage` is the channel envelope of each email, with no copy of the payload (D17). Each address is a string: the address only, or `Name <address>` (D355). `EmailChannelSettings` compares its lists by value, so a subscription read back from a store is equal to the stored one, and its JSON has no member for a list that is null, so the JSON of settings with no lists does not change. `EmailSenderOptions` are named options with the content type of the registration as the name (D354), section 4.10.
 
 SignalR (`MsgHatch.Channels.SignalR`) and the broker (`MsgHatch.Channels.Broker`):
 
@@ -1917,12 +1936,12 @@ Setup methods of the other implementation packages (D60):
 
 A transport registration makes the host a publisher of its channel. The outbox dispatcher of a host sends exactly the channels whose transport the host registered (D101).
 
-Message channel registrations of the channel packages. Each one is an extension method of `PayloadBuilder<TEvent, TPayload>`, so a call gives no type argument, and C# infers the event type and the payload type (D136). Each one calls `AddChannelType` for its channel, and then `PayloadBuilder.AsChannel` with the library composer of its channel. `AsChannel` registers the composer as a tenant service. The composer gets the payload loader of the payload registration through DI. No channel registration names a loader type:
+Message channel registrations of the channel packages. Each one is an extension method of `PayloadBuilder<TEvent, TPayload>`, so a call gives no type argument, and C# infers the event type and the payload type (D136). Each one calls `AddChannelType` for its channel, and then `PayloadBuilder.AsChannel` with the library composer of its channel. `AsChannel` registers the composer as a tenant service. `AsEmail` uses the overload of `AsChannel` with a composer factory, so its composer gets the `EmailSenderOptions` of its content type (D354). The composer gets the payload loader of the payload registration through DI. No channel registration names a loader type:
 
 | Method | Package | Effect |
 |---|---|---|
-| `PayloadBuilder<TEvent, TPayload>.AsEmail(name, configure?)` | Channels.Email | Registers email with `EmailComposer<TEvent, TPayload>` and the placeholder engine. Requires `TPayload : IPlaceholderPayload<TPayload>`. The channel envelope is the library type `EmailMessage`, so the registration needs no version and no JSON type information (D17). |
-| `PayloadBuilder<TEvent, TPayload>.AsEmail(name, ITemplateEngineFactory engine, configure?)` | Channels.Email | Registers email with another engine (D216), for example `LiquidTemplates.Engine` or a test substitute. The email registrations of one payload type share one engine. Two registrations of one payload type with two engine factories fail the startup validation, and the error names both registrations (D62). |
+| `PayloadBuilder<TEvent, TPayload>.AsEmail(name, configure?, sender?)` | Channels.Email | Registers email with `EmailComposer<TEvent, TPayload>` and the placeholder engine. The optional `sender` changes the sender options of the registration (D354). Requires `TPayload : IPlaceholderPayload<TPayload>`. The channel envelope is the library type `EmailMessage`, so the registration needs no version and no JSON type information (D17). |
+| `PayloadBuilder<TEvent, TPayload>.AsEmail(name, ITemplateEngineFactory engine, configure?, sender?)` | Channels.Email | Registers email with another engine (D216), for example `LiquidTemplates.Engine` or a test substitute. The email registrations of one payload type share one engine. Two registrations of one payload type with two engine factories fail the startup validation, and the error names both registrations (D62). |
 | `PayloadBuilder<TEvent, TPayload>.AsSignalR(name, version, JsonTypeInfo<SignalREnvelope<TPayload>>, configure?)` | Channels.SignalR | Registers a SignalR message. The channel envelope is `SignalREnvelope<TPayload>`. |
 | `PayloadBuilder<TEvent, TPayload>.AsBroker(name, version, JsonTypeInfo<BrokerEnvelope<TPayload>>, configure?)` | Channels.Broker | Registers a broker message. The channel envelope is `BrokerEnvelope<TPayload>`. |
 
@@ -1977,7 +1996,7 @@ Processing of one domain event:
    - A second route for the same target and channel gives `Errors.Conflict`, because its outgoing message id is the id of the first route (step 5).
 4. **Compose.** The pipeline splits the routes by channel, in the order of the router (D280). For each channel registration of `TEvent`, the pipeline calls `IEnvelopeComposer<TEvent, TEnvelope>.ComposeAsync` one time, with all routes of that channel (D96). When all routes are on one channel, no route failed, and the router gave an array, the composer gets that array with no copy. The library composers do these steps:
    - Each library composer first calls `IPayloadLoader<TEvent, TPayload>.LoadAsync` one time, with all routes of its channel. A loader error is the outer error of the composer.
-   - The email composer groups the routes by language and template scope with `RouteGrouping.ByLanguageAndScope`. It calls `ITemplateEngine.PrepareAsync` one time for each group and part (`subject`, the html `body`, and the text `body`), and `ITemplate.RenderAsync` for each part of each route, with the culture of the language (D215). It takes `To` from the address, and fails a route with no address with `Errors.ValidationFailed`. The format `PlainText` sends only the text part.
+   - The email composer groups the routes by language and template scope with `RouteGrouping.ByLanguageAndScope`. It calls `ITemplateEngine.PrepareAsync` one time for each group and part (`subject`, the html `body`, and the text `body`), and `ITemplate.RenderAsync` for each part of each route, with the culture of the language (D215). It takes `To` from the address of the route and then from the `To` list of the settings, `Cc` and `Bcc` from the settings, `ReplyTo` from the settings or else from the sender options, and `From` from the sender options of its registration (D351, D354). It fails a route with no `To` address, or with an address that breaks a rule of D355, with `Errors.ValidationFailed`, so a bad address of the directory fails only its route. The format `PlainText` sends only the text part.
    - The SignalR composer puts the payload into a `SignalREnvelope<TPayload>`. The transport takes the target from the outgoing message, and the method name is the message type name.
    - The broker composer puts the payload as it is, and the headers of the channel settings, into a `BrokerEnvelope<TPayload>`.
 5. **Outgoing messages.** The pipeline builds an `OutgoingMessage<TEnvelope>` for each envelope:
@@ -1998,7 +2017,7 @@ Publishing of one claimed outgoing message:
 2. If the message is expired, the dispatcher records a try with the outcome `Expired`, and does not send.
 3. If the message has `MessageFlags.Test`, the dispatcher reads the `TestDeliveryOptions` of the channel (D83):
    - `Suppress`, the default: it records a try with the outcome `Suppressed`, and does not send.
-   - `Redirect`: it sends with `RedirectTo` as the `redirectTo` argument. Each transport applies it to its own envelope: the email transport replaces `To` and removes `Cc` and `Bcc`, the SignalR transport sends to the SignalR group `RedirectTo`, and the broker transport adds the header `msghatch-redirect`.
+   - `Redirect`: it sends with `RedirectTo` as the `redirectTo` argument. Each transport applies it to its own envelope: the email transport sends to the one address `RedirectTo`, removes `Cc` and `Bcc`, and keeps `ReplyTo` (D353), the SignalR transport sends to the SignalR group `RedirectTo`, and the broker transport adds the header `msghatch-redirect`.
    - `Deliver`: it sends as for a normal message. A broker message gets the header `msghatch-test: true`, so that a receiver can see the test flag.
 4. The dispatcher finds the channel registration of the content type of the message, and upgrades an old envelope version with its registered function (section 4.13). It checks the version before the CLR type (D25). A version with no upgrade, for example a version that is newer than the code, gives a try with the transient `Errors.UnsupportedVersion`, and no send. A content type with no registration on the host is sent as it is stored. Then the dispatcher reads the start time from `TimeProvider` and calls `SendAsync` of the `ITransport` of the channel (D129).
 5. It reads the finish time from `TimeProvider` and builds a `PublishTry` with the next try number:
@@ -2116,6 +2135,12 @@ A fourth method renders a text that is not stored, for example the draft of an e
 Sample payloads (D254). `WithTemplateSample(sample)` on the payload builder stores one sample payload for the template registrations of a payload type and a message type, for example `p.AsEmail("FEmail", LiquidTemplates.Engine).WithTemplateSample(new PasswordResetEmail("https://example.com/reset"))`. A second sample of one payload type and one message type gives a setup error (D62). The template queries render a preview with the sample (D256), so a sample holds no real data.
 
 The email layer (D215) asks for the parts `subject` (`PlainText`, required), `body` (`Html`, required), and `body` (`PlainText`, optional). A missing text part gives no text body. Each part falls back on its own (D214), so a company can change only its subject, and a part with no translation takes the default language. `AsEmail(name)` selects the placeholder engine, and `AsEmail(name, ITemplateEngineFactory)` another engine (D216).
+
+Addresses of an email (D351, D354, D355). Each address is a string: the address only, or `Name <address>`. The library keeps the text as it is in the settings and in the stored email:
+- **Recipients.** An email goes to the address of the route, and then to each address of `EmailChannelSettings.To`, with `Cc` and `Bcc` of the settings. A subscription for addresses gives a route with no address, so its email goes only to its lists (section 4.17).
+- **Sender and Reply-To.** `From` comes only from `EmailSenderOptions`, never from the settings of a subscription, so a person who can write subscriptions cannot send as another address of the domain. The options bind `{root}:EmailSender` for each email registration, then `{root}:EmailSender:{name}` for one registration, and the optional `sender` action of `AsEmail` wins over both. `ReplyTo` of the settings wins over `ReplyTo` of the options. The options have one `ReplyTo` address, because the configuration binder appends the list of a second section to the list of the first section. With no `From`, the email client sends from its own sender.
+- **Rules.** The settings validator and the composer check each address with `MailAddress.TryCreate`, and refuse a display name with `@`, because `MailAddress` reads the list `a@x, b@y` as one address with the name `a@x,`. Two addresses of `To`, `Cc`, and `Bcc` are the same when their address parts are equal with no regard to case, and an email has at most 50 addresses in these lists together, the limit of SES. An error names no address.
+- **Clients.** The SES client writes a display name with letters outside 7-bit ASCII in the encoded-word syntax of RFC 2047, and a domain with such letters in Punycode, because SES accepts only 7-bit ASCII. A local part with such letters stays as it is, and SES refuses the email. The Resend client sends the text as it is.
 
 The first engine is `PlaceholderTemplateEngine<TPayload> where TPayload : IPlaceholderPayload<TPayload>` (D45):
 - **Template store.** `ITemplateStore.FindAsync(TemplateLookup lookup, CancellationToken ct)` returns `ValueTask<ErrorOr<TemplateSource?>>`. A null value means that no template matches. This is not an error.
@@ -2302,6 +2327,8 @@ A change that breaks one of these rules is a breaking change (D25):
 3. The store reads an old record as the old closed type from the registry. The library then upgrades it, and does not write the upgraded record back.
 4. Delete the old type and its upgrade only when no stored record has the old version.
 
+Before the first publish to nuget.org, a persisted type of the library changes with no new version (D353). For example, `EmailMessage.To` became a list with the version 1, and its golden sample changed with it, because no host stores an email of an earlier version in production. From the first publish on, each change obeys the rules above.
+
 A record with a version that is newer than the code knows gives `Errors.UnsupportedVersion`. This error is transient, so a newer instance processes the record during a rolling deployment.
 
 A person can edit a stored record in the tools of its storage. The edit must obey the same rules. An invalid edit fails at read time with `Errors.SerializationFailed`.
@@ -2443,7 +2470,7 @@ Routing procedure. `SubscriptionRouter<TEvent>.RouteAsync` does these steps. The
 1. **Scope.** It calls the scope function of the message type. It gets a `NotificationScope`, and removes duplicate user ids.
 2. **Directory.** For a user scope, it calls `IRecipientDirectory.GetUsersAsync` one time. For a company scope, it calls `GetCompanyAsync`, and calls `GetCompanyUsersAsync` only when a channel of the message type has no group delivery.
 3. **Subscriptions.** It calls `ISubscriptionStore.FindForDeliveryAsync` one time, with the message type, the companies of the users or the scope company, and the users.
-4. **Resolution.** First, it loads the profiles that the fixed subscriptions need: `GetCompanyAsync` for each company of a user scope that has a subscription for the company, and `GetUsersAsync` one time for the named users that step 2 did not load. Then `SubscriptionResolver` resolves the subscriptions (D72, D74, D75, D88 to D91). It sorts arrays and uses slices, with no LINQ:
+4. **Resolution.** First, it loads the profiles that the fixed subscriptions need: `GetCompanyAsync` for each company of a user scope that has a subscription for the company or a subscription of its own for addresses, and `GetUsersAsync` one time for the named users that step 2 did not load. Then `SubscriptionResolver` resolves the subscriptions (D72, D74, D75, D88 to D91). It sorts arrays and uses slices, with no LINQ:
    - **Overridable part, for one user and one channel.** A mandatory default subscription for the channel applies. Otherwise a mandatory subscription of the company of the user for the channel applies. Otherwise the most specific level with a subscription for the scope users for that channel applies: the user, then the company of the user, then the default. An opt-out for that channel or for all channels counts as a subscription for that channel, and gives no delivery.
    - **Company scope and a channel with `GroupDelivery`.** The same order for the company: a mandatory default subscription, a mandatory subscription of the company, a subscription of the company, and then a default subscription. It gives one effective subscription with the company as the target.
    - **Company scope and a channel without `GroupDelivery`.** The overridable part for each user of the company, with only the channels without `GroupDelivery`. So no user gets the message of a group channel two times.
@@ -2451,12 +2478,14 @@ Routing procedure. `SubscriptionRouter<TEvent>.RouteAsync` does these steps. The
      - Each default subscription and each subscription of that company for the company gives one delivery with the company as the target.
      - Each subscription of that company for named users gives one delivery to each named user whose company in the directory is that company. The resolution skips a named user of another company, so that the data of one company does not reach another company.
      - Each default subscription for named users gives one delivery to each named user.
+     - Each subscription of that company for addresses gives one delivery with the target `Addresses` and the id of the company (D351, D352).
+     - Each default subscription for addresses gives one delivery with the target `Addresses` and an empty id, for each event, also an event with no known user.
      - A fixed subscription gives one delivery for each event, also when several users of the scope belong to its company.
    - **Merge (D91).** For one target and one channel, the resolver keeps one effective subscription. A fixed subscription applies before an overridable one. Between two fixed subscriptions, the higher level applies. On the same level, a subscription for named users or for the company applies before a mandatory one for the scope users.
    - A subscription for a channel that the message type has not registered is skipped.
-   - The language is the language of the channel settings, `ILanguageSettings.Language` (D145). If it is null, the language is the UI language of the user, or the default language of the company for a company target. If that is also missing, it is `MsgHatchOptions.DefaultLanguage`.
-   - The address comes from `UserProfile.Addresses` for a user target, and from `CompanyProfile.Addresses` for a company target on a channel without `GroupDelivery`. When the profile has no address for the channel, the route has no address, and the address source is `None`. The email composer then fails that message (section 4.8).
-   - The template scope is the text of the company of the target user, or of the target company (D80).
+   - The language is the language of the channel settings, `ILanguageSettings.Language` (D145). If it is null, the language is the UI language of the user, or the default language of the company for a company target or for the address target of a company subscription. If that is also missing, it is `MsgHatchOptions.DefaultLanguage`.
+   - The address comes from `UserProfile.Addresses` for a user target, and from `CompanyProfile.Addresses` for a company target on a channel without `GroupDelivery`. When the profile has no address for the channel, the route has no address, and the address source is `None`. The email composer then fails that message (section 4.8). An address target has no address, and the address source is `ChannelSettings`, because the composer reads the lists of the settings.
+   - The template scope is the text of the company of the target user, of the target company, or of the owner company of an address target (D80). An address target of a default subscription has no template scope.
    - The resolver records a `ResolutionTrace` for each effective subscription, and an `OptOutDecision` for each opt-out that applies (section 4.4, D92).
 5. **Routes.** It returns the effective subscriptions as the routes, each with its `ResolutionTrace` as the route trace (D98). It logs each opt-out decision at the Debug level, because an opt-out gives no route.
 
@@ -2481,7 +2510,7 @@ Actions:
 - `UpdateAsync(id, expectedRevision, draft)` validates the draft, and replaces the kind, the channel, the settings, the named users, and `Mandatory`. The owner, the message type, and the recipient kind cannot change. The revision increases by 1, and `LastModifiedAtUtc` is the time from `TimeProvider` (D79).
 - `DeleteAsync(id)` deletes one subscription.
 
-Validation (D234). `CreateAsync` and `UpdateAsync` validate the draft first, and check the conflicts only for a valid draft. So an invalid draft never gives `Errors.Conflict`. They return `Errors.ValidationFailed`, and make no store change, in the cases below. First, the public `SubscriptionDraftRules.Check(draft)` runs the rules that need no state: the owner matches its level, an opt-out has no settings, is for the scope users, and is not mandatory, a channel subscription has a channel and settings, a user subscription is for the scope users, a mandatory subscription is a default or company subscription for the scope users, and the named users are 1 to 100 different users. Then the checks that need the registry, the directory, the store, or the culture data run in the order of the list. So an input that breaks a rule and another check gives the error of the rule, and each implementation, also an HTTP client, gives the same first error. `UpdateAsync` runs the rules before it reads the stored subscription. A null draft or query gives an `ArgumentNullException`. The cases:
+Validation (D234). `CreateAsync` and `UpdateAsync` validate the draft first, and check the conflicts only for a valid draft. So an invalid draft never gives `Errors.Conflict`. They return `Errors.ValidationFailed`, and make no store change, in the cases below. First, the public `SubscriptionDraftRules.Check(draft)` runs the rules that need no state: the owner matches its level, an opt-out has no settings, is for the scope users, and is not mandatory, a channel subscription has a channel and settings, a user subscription is for the scope users, a mandatory subscription is a default or company subscription for the scope users, the named users are 1 to 100 different users, a subscription for addresses has settings with at least one `To` address, and a subscription with other recipients has no address in `To`, `Cc`, or `Bcc`. Then the checks that need the registry, the directory, the store, or the culture data run in the order of the list. So an input that breaks a rule and another check gives the error of the rule, and each implementation, also an HTTP client, gives the same first error. `UpdateAsync` runs the rules before it reads the stored subscription. A null draft or query gives an `ArgumentNullException`. The cases:
 - The owner does not match its level (section 4.4).
 - The message type is not registered, or has no scope function, so the subscription router does not route it.
 - A subscription names a channel that the message type has not registered. Or a subscription of the kind `Channel` has no channel or no settings.
@@ -2495,6 +2524,8 @@ Validation (D234). `CreateAsync` and `UpdateAsync` validate the draft first, and
 - The named users are empty, have a duplicate, or have more than 100 users. Or the directory does not know a named user. Or a named user of a company subscription belongs to another company. The manager calls `IRecipientDirectory.GetUsersAsync` one time for the named users.
 - An opt-out has recipients other than the scope users, or is mandatory.
 - A mandatory subscription is a user subscription, or has recipients other than the scope users.
+- A subscription for addresses has settings that do not implement `IAddressListSettings`, or no `To` address (D351).
+- A subscription with other recipients has an address in `To`, `Cc`, or `Bcc`, because each user of the subscription would get a copy. `ReplyTo` is allowed for each recipient kind.
 
 Conflicts. `CreateAsync` and `UpdateAsync` return `Errors.Conflict` in these cases:
 - The owner already has a subscription for the same message type, channel, and recipient kind. An opt-out for one channel counts as a subscription for that channel.
@@ -2683,7 +2714,7 @@ HTTP endpoints (D54, D109). `MsgHatch.AspNetCore` maps two route groups, so that
 | Content | GET | `{prefix}/outbox/{id}/content` | none | 200 with the outgoing message and its envelope |
 
 - `ids` can repeat in a query string. Each route takes the optional query parameter `tenantId`. It selects the `IDeliveryQueries` or the `IDeliveryCommands` of `TenantKey.For(tenantId)`, or of `TenantKey.None` with no parameter (D126, D289). The pause, resume, purge, and test data routes act on all tenants, so they take no `tenantId`, and a `tenantId` gives 400. A cursor is the text `{CreatedAtUtc}_{Id}`, with the time in the ISO 8601 format of D57.
-- A target filter of the outbox has a `targetKind`. A tenant target has no `targetId` or an empty one, and each other target has a `targetId` (D315). Each other form, for example a `targetId` with no `targetKind`, gives 400.
+- A target filter of the outbox has a `targetKind`. A tenant target has no `targetId` or an empty one (D315), an address target has a `targetId` or none (D352), and each other target has a `targetId`. Each other form, for example a `targetId` with no `targetKind`, gives 400.
 - The internal source `src/Shared/DeliveryApiRoutes.cs` holds the route paths, the names of the query values, and the text and the parse of a cursor (D291). `MsgHatch.AspNetCore` and `MsgHatch.Api.Client` compile it, so the routes and the client use one format.
 - The bodies and their JSON context `DeliveryEndpointJson` are in `MsgHatch.Api.Contracts`, with public `From` methods and mappings back to the domain types (D228, D291). A name or a tenant that is not valid in a response body gives `Errors.SerializationFailed`. The JSON uses camelCase names and enum values as strings. A content route writes the JSON text of `MessageContent`, and the detail writes the JSON text of the trace as a JSON value.
 - Each route writes its errors with `ErrorProblems` (D233, D291): the status of `ErrorProblems.StatusCodeOf`, the error name as the title, the message as `detail`, and the member `errorType`. So `Errors.ValidationFailed` gives 400, `Errors.NotFound` gives 404, and `Errors.Unavailable` gives 503. Before phase 36, each other error type gave 500 with no `errorType`. A body that is not valid JSON, a query value that is not valid, and a `tenantId` of a global route give 400 with the error type `ValidationFailed`.
