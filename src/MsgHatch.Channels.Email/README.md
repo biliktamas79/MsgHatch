@@ -51,6 +51,8 @@ Each address is one text: the address only, or `Name <address>` (D355). Put a di
 
 The settings validator and the composer refuse an address that `MailAddress` cannot read, a display name with `@`, because `MailAddress` reads the text `a@x, b@y` as one address with the name `a@x,`, and a display name with a comma or a semicolon and no quotes. No address is two times in `To`, `Cc`, and `Bcc`, with no regard to case, and these lists have at most 50 addresses together. A bad address from the directory fails only the email of its route. The text of an address stays as it is in the stored email, and a client changes it when its provider needs another form.
 
+The `ValidationFailed` error of a bad address names its list, its position, and the rule that it breaks, for example `Address 2 of Cc is the same as address 1 of To, with no regard to case.` The error of the composer also names the source of the addresses: the address of the route with its target, for example `user u1`, or the email settings of the route. No error names an address, because the logging wrappers log the message of an error, and an address must not reach a log.
+
 The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
 
 ## Sender options
@@ -98,6 +100,7 @@ The settings of a subscription have no `From`, so a person with the right to wri
 - Breaking: `EmailChannelSettings` has the nullable lists `To`, `Cc`, `Bcc`, and `ReplyTo` at the end, and implements `IAddressListSettings` (D351). The settings keep the version 1. Two settings are equal when their lists are equal in the same order. The composer sends to the address of the route and then to `To`, with `Cc`, `Bcc`, and `ReplyTo`.
 - `EmailSenderOptions` with `From` and `ReplyTo` for each email registration, with the sections `EmailSender` and `EmailSender:{name}` (D354). Breaking: both `AsEmail` overloads have the new optional parameter `sender`, and the constructor of `EmailComposer` has the new optional parameter `sender`. A caller compiled against 0.12.0 must compile again, and its source does not change.
 - The settings validator and the composer check each address with the rules of D355: a display name has no `@`, and a display name with a comma or a semicolon is in double quotes. A bad address from the directory fails only its route.
+- The error of a bad address names its list, its position, and its rule, and the composer adds the source of the addresses and the target of the route. No error names an address.
 
 ### 0.7.1 (2026-11-26)
 

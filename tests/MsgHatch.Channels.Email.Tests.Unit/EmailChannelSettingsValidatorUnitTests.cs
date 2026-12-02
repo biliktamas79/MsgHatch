@@ -51,6 +51,17 @@ public sealed class EmailChannelSettingsValidatorUnitTests
         { "51 addresses", WithRecipients(51), 400 },
     };
 
+    public static TheoryData<string, EmailChannelSettings, string> BadAddressRows => new()
+    {
+        { "an empty text", WithTo("client1@example.com", ""), "Address 2 of To is empty." },
+        { "not an address", new EmailChannelSettings(Cc: ["client1@example.com", "client2(at)example.com"]), "Address 2 of Cc is not an address or Name <address>." },
+        { "a name with @", new EmailChannelSettings(Bcc: ["john@acme <john@acme.example>"]), "Address 1 of Bcc has an at sign in its display name." },
+        { "a name with a comma and no quotes", WithTo("Smith, John <john@acme.example>"), "Address 1 of To has a comma or a semicolon in its display name with no double quotes around the name." },
+        { "a duplicate", new EmailChannelSettings(To: ["john@acme.example"], Bcc: ["client1@example.com", "John <JOHN@acme.example>"]), "Address 2 of Bcc is the same as address 1 of To, with no regard to case." },
+        { "a Reply-To address that is not valid", new EmailChannelSettings(ReplyTo: ["help@acme.example", "help(at)acme.example"]), "Address 2 of ReplyTo is not an address or Name <address>." },
+        { "51 addresses", WithRecipients(51), "An email has 51 addresses in To, Cc, and Bcc together: 17 in To, 17 in Cc, and 17 in Bcc. The limit is 50." },
+    };
+
     [Fact]
     public void Channel_Validator_IsForTheEmailChannel()
     {
@@ -79,6 +90,20 @@ public sealed class EmailChannelSettingsValidatorUnitTests
     }
 
     [Theory]
+    [MemberData(nameof(BadAddressRows))]
+    public void Validate_BadAddress_NamesItsListPositionAndRuleAndNoAddress_D355(string row, EmailChannelSettings settings, string expectedMessage)
+    {
+        // Arrange
+        var validator = new EmailChannelSettingsValidator();
+
+        // Act
+        var error = validator.Validate(settings, _emailFeatures);
+
+        // Assert
+        Assert.Equal((row, 400, expectedMessage, false), (row, error?.Type.Code, error?.Message, NamesAnAddressOf(settings, error?.Message)));
+    }
+
+    [Theory]
     [MemberData(nameof(SettingsRows))]
     public void Validate_Settings_GivesTheErrorCodeOfTheRule(string row, ChannelSettings settings, ChannelFeatures features, int? expectedCode)
     {
@@ -93,6 +118,13 @@ public sealed class EmailChannelSettingsValidatorUnitTests
     }
 
     private static EmailChannelSettings WithTo(params string[] to) => new(To: to);
+
+    private static bool NamesAnAddressOf(EmailChannelSettings settings, string? message) =>
+        message is not null
+        && (message.Contains('@', StringComparison.Ordinal)
+            || ((IEnumerable<IReadOnlyList<string>?>)[settings.To, settings.Cc, settings.Bcc, settings.ReplyTo])
+                .SelectMany(static list => list ?? [])
+                .Any(text => text.Length > 0 && message.Contains(text, StringComparison.Ordinal)));
 
     /// <summary>Settings with <paramref name="count"/> different addresses, divided between To, Cc, and Bcc.</summary>
     private static EmailChannelSettings WithRecipients(int count)

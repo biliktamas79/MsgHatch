@@ -276,6 +276,50 @@ public sealed class EmailComposerUnitTests
         Assert.Equal(Errors.ValidationFailed, Assert.Single(result.Value).Error?.Type);
     }
 
+    public static TheoryData<string, DeliveryTarget, string?, EmailChannelSettings, string> BadAddressSourceRows => new()
+    {
+        {
+            "a bad address of the directory", new DeliveryTarget(DeliveryTargetKind.User, "u1"), "a@acme.example, b@acme.example", new EmailChannelSettings(),
+            "Address 1 of To has an at sign in its display name. Address 1 of To is the address of user u1, and the other addresses come from the email settings of the route."
+        },
+        {
+            "a bad address of the settings with no route address", new DeliveryTarget(DeliveryTargetKind.User, "u1"), null, BadSecondTo(),
+            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to user u1."
+        },
+        {
+            "a bad address of the directory for a company", new DeliveryTarget(DeliveryTargetKind.Company, "c1"), "client1@example.com", BadSecondTo(),
+            "Address 3 of To is not an address or Name <address>. Address 1 of To is the address of company c1, and the other addresses come from the email settings of the route."
+        },
+        {
+            "a tenant target", new DeliveryTarget(DeliveryTargetKind.Tenant, ""), null, BadSecondTo(),
+            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to the tenant."
+        },
+        {
+            "an address target with a name", new DeliveryTarget(DeliveryTargetKind.Addresses, "Sales"), null, BadSecondTo(),
+            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to the address lists Sales."
+        },
+        {
+            "an address target with no name", new DeliveryTarget(DeliveryTargetKind.Addresses, ""), null, BadSecondTo(),
+            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to the address lists."
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadAddressSourceRows))]
+    public async Task ComposeAsync_BadAddress_NamesItsSourceAndTheTargetAndNoAddress_D355(
+        string row, DeliveryTarget target, string? address, EmailChannelSettings settings, string expectedMessage)
+    {
+        // Arrange
+        var route = AnEmailRoute("u1", address: address, settings: settings) with { Target = target };
+
+        // Act
+        var result = await _doubles.ComposeAsync(route);
+
+        // Assert
+        var error = Assert.Single(result.Value).Error;
+        Assert.Equal((row, 400, expectedMessage, false), (row, error?.Type.Code, error?.Message, error?.Message?.Contains('@', StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task ComposeAsync_LoaderError_IsTheOuterError()
     {
@@ -454,4 +498,6 @@ public sealed class EmailComposerUnitTests
         request.Part == "body" && request.Kind == TemplatePartKind.PlainText ? new Error(Errors.NotFound) : _doubles.TheTemplate(request);
 
     private static int CodeOf(ErrorOr<EmailMessage> email) => email.IsError ? email.Error.Type.Code : 0;
+
+    private static EmailChannelSettings BadSecondTo() => new(To: ["client2@example.com", "client3(at)example.com"]);
 }

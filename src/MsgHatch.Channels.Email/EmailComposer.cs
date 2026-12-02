@@ -153,8 +153,24 @@ public sealed class EmailComposer<TEvent, TPayload>(
 
         var lists = new EmailAddressLists(
             to, NullIfEmpty(settings?.Cc), NullIfEmpty(settings?.Bcc), NullIfEmpty(settings?.ReplyTo) ?? ReplyToOfTheSender());
-        return EmailAddresses.Check(lists.To, lists.Cc, lists.Bcc, lists.ReplyTo) is { } invalid ? invalid : lists;
+        return EmailAddresses.Check(lists.To, lists.Cc, lists.Bcc, lists.ReplyTo) is { } invalid
+            ? invalid with { Message = $"{invalid.Message} {SourceOfTheAddresses(route)}" }
+            : lists;
     }
+
+    private static string SourceOfTheAddresses(MessageRoute route) =>
+        string.IsNullOrWhiteSpace(route.Address)
+            ? $"The addresses come from the email settings of the route to {TargetOf(route.Target)}."
+            : $"Address 1 of To is the address of {TargetOf(route.Target)}, and the other addresses come from the email settings of the route.";
+
+    private static string TargetOf(DeliveryTarget target) => target.Kind switch
+    {
+        DeliveryTargetKind.User => $"user {target.Id}",
+        DeliveryTargetKind.Company => $"company {target.Id}",
+        DeliveryTargetKind.Tenant => "the tenant",
+        _ when target.Id.Length == 0 => "the address lists",
+        _ => $"the address lists {target.Id}",
+    };
 
     private string[]? ReplyToOfTheSender() => sender?.ReplyTo is { } replyTo ? [replyTo] : null;
 
