@@ -23,12 +23,13 @@
   "traceParent": null,
   "trace": null,
   "envelope": {
-    "to": "client1@example.com",
+    "to": ["client1@example.com", "Ödön Űr <odon@example.com>"],
     "subject": "Ödön Űr rendelése: 1001",
     "htmlBody": "<p>Kedves Ödön &amp; \"Űr\"</p>",
     "textBody": "Kedves Ödön",
     "from": null,
     "cc": ["copy@example.com", "second@example.com"],
-    "bcc": null
+    "bcc": null,
+    "replyTo": ["\"Support, Acme\" <support@example.com>"]
   }
 }

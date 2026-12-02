@@ -25,7 +25,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith(senderName: "MsgHatch");
-        var email = new EmailMessage(SesAccount.Settings.Recipient!, "MsgHatch test: Árvíztűrő tükörfúrógép", "<p>Ödön Űr</p>", "Ödön Űr");
+        var email = new EmailMessage([SesAccount.Settings.Recipient!], "MsgHatch test: Árvíztűrő tükörfúrógép", "<p>Ödön Űr</p>", "Ödön Űr");
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -40,7 +40,24 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith(senderName: "Példa Kft. Árvíztűrő");
-        var email = new EmailMessage(SesAccount.Settings.Recipient!, "MsgHatch test: sender name", "<p>Sender name</p>");
+        var email = new EmailMessage([SesAccount.Settings.Recipient!], "MsgHatch test: sender name", "<p>Sender name</p>");
+
+        // Act
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+
+        // Assert
+        Assert.Null(result.Error);
+        Assert.NotEmpty(result.Value.ProviderMessageId!);
+    }
+
+    [Fact(Skip = SesAccount.NotConfigured, SkipUnless = nameof(SesAccount.IsConfigured), SkipType = typeof(SesAccount))]
+    public async Task SendAsync_AddressListsAndADisplayNameWithAccents_ReturnsTheMessageIdOfSes_D355()
+    {
+        // Arrange
+        await using var provider = HostWith();
+        var email = new EmailMessage(
+            [SesAccount.Settings.Recipient!, $"Ödön Űr <{Labeled("to2")}>"], "MsgHatch test: address lists", "<p>Address lists</p>",
+            Cc: [Labeled("cc")], Bcc: [Labeled("bcc")], ReplyTo: [$"Válasz Kft. <{Labeled("reply")}>"]);
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -55,7 +72,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith();
-        var email = new EmailMessage(SesAccount.Settings.Recipient!, "MsgHatch test: sender outside ASCII", "<p>Refused</p>", From: $"példa@{SesAccount.SenderDomain}");
+        var email = new EmailMessage([SesAccount.Settings.Recipient!], "MsgHatch test: sender outside ASCII", "<p>Refused</p>", From: $"példa@{SesAccount.SenderDomain}");
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -75,6 +92,14 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
 
         // Assert
         Assert.Null(error);
+    }
+
+    /// <summary>The recipient with a label after <c>+</c>, which the mailbox simulator and most inboxes accept as the same mailbox.</summary>
+    private static string Labeled(string label)
+    {
+        var recipient = SesAccount.Settings.Recipient!;
+        var at = recipient.IndexOf('@', StringComparison.Ordinal);
+        return $"{recipient[..at]}+{label}{recipient[at..]}";
     }
 
     private static ServiceProvider HostWith(string? senderName = null)

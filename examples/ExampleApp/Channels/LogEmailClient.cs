@@ -15,7 +15,7 @@ public sealed class LogEmailClient(ILogger<LogEmailClient> logger) : IEmailClien
     public ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
-        logger.EmailSent(messageId, message.To, message.Subject, message.TextBody ?? message.HtmlBody);
+        logger.EmailSent(messageId, string.Join(", ", message.To), message.Subject, message.TextBody ?? message.HtmlBody);
         return ValueTask.FromResult(ErrorOr<PublishReceipt>.ForValue(new PublishReceipt($"log-{messageId}")));
     }
 

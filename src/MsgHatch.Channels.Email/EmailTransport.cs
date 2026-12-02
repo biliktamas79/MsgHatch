@@ -6,7 +6,8 @@ namespace MsgHatch.Channels.Email;
 
 /// <summary>
 /// The transport of the email channel (D129). It sends the <see cref="EmailMessage"/> of each outgoing message through
-/// <see cref="IEmailClient"/>. A redirect address replaces the recipient, and removes the copies (section 4.8).
+/// <see cref="IEmailClient"/>. A redirect address replaces the recipients, and removes the copies. It keeps the
+/// Reply-To addresses (section 4.8, D353).
 /// </summary>
 /// <param name="client">The email client.</param>
 public sealed class EmailTransport(IEmailClient client) : ITransport
@@ -30,5 +31,5 @@ public sealed class EmailTransport(IEmailClient client) : ITransport
     /// <inheritdoc />
     public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => client.CheckHealthAsync(ct);
 
-    private static EmailMessage Redirected(EmailMessage email, string redirectTo) => email with { To = redirectTo, Cc = null, Bcc = null };
+    private static EmailMessage Redirected(EmailMessage email, string redirectTo) => email with { To = [redirectTo], Cc = null, Bcc = null };
 }

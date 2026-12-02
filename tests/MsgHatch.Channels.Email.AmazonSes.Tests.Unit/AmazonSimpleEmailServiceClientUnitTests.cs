@@ -97,21 +97,35 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "an address with < and >", "Example <noreply@example.com>", "Other", "Example <noreply@example.com>" },
     };
 
+    public static TheoryData<string, string, string> AddressFormRows => new()
+    {
+        { "an address only", "client1@example.com", "client1@example.com" },
+        { "an ASCII name with a comma", "\"Smith, John\" <john@example.com>", "\"Smith, John\" <john@example.com>" },
+        { "a name with accents", "Ödön Űr <odon@example.com>", "=?UTF-8?B?w5Zkw7ZuIMWwcg==?= <odon@example.com>" },
+        { "a domain with accents", "odon@példa.hu", "odon@xn--plda-bpa.hu" },
+        { "a name and a domain with accents", "Ödön Űr <odon@példa.hu>", "=?UTF-8?B?w5Zkw7ZuIMWwcg==?= <odon@xn--plda-bpa.hu>" },
+        { "an ASCII name with a comma and a domain with accents", "\"Smith, John\" <john@példa.hu>", "\"Smith, John\" <john@xn--plda-bpa.hu>" },
+        { "a text with accents that is not an address", "nem cím ő", "nem cím ő" },
+    };
+
     [Fact]
     public async Task SendAsync_Email_SendsOneRequestWithTheAddressesTheSubjectAndTheBodiesInUtf8()
     {
         // Arrange
         Driver.Accepts("ses-1");
-        var email = TestMessages.AnEmail(subject: "Ödön Űr rendelése", cc: ["cc1@example.com", "cc2@example.com"], bcc: ["bcc1@example.com", "bcc2@example.com"]);
+        var email = TestMessages.AnEmail(
+            to: ["client1@example.com", "client2@example.com"], subject: "Ödön Űr rendelése", cc: ["cc1@example.com", "cc2@example.com"],
+            bcc: ["bcc1@example.com", "bcc2@example.com"], replyTo: ["support@example.com", "help@example.com"]);
 
         // Act
         await Client.SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
         var request = SentRequest();
-        Assert.Equal([email.To], request.Destination.ToAddresses);
+        Assert.Equal(email.To, request.Destination.ToAddresses);
         Assert.Equal(email.Cc, request.Destination.CcAddresses);
         Assert.Equal(email.Bcc, request.Destination.BccAddresses);
+        Assert.Equal(email.ReplyTo, request.ReplyToAddresses);
         Assert.Equal(
             (email.Subject, "UTF-8", email.HtmlBody, "UTF-8", email.TextBody, "UTF-8"),
             (request.Content.Simple.Subject.Data, request.Content.Simple.Subject.Charset, request.Content.Simple.Body.Html.Data,
@@ -174,6 +188,41 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
 
         // Assert
         Assert.Equal(email.From, SentRequest().FromEmailAddress);
+    }
+
+    [Theory]
+    [MemberData(nameof(AddressFormRows))]
+    public async Task SendAsync_AddressInEachField_SendsItInTheFormThatSesAccepts_D355(string row, string address, string expected)
+    {
+        // Arrange
+        Driver.Accepts("ses-1");
+        var email = TestMessages.AnEmail(to: [address], cc: [address], bcc: [address], replyTo: [address], from: address);
+
+        // Act
+        await Client.SendAsync(Guid.NewGuid(), email, Ct);
+
+        // Assert
+        var request = SentRequest();
+        Assert.Equal(
+            (row, expected, expected, expected, expected, expected),
+            (row, request.FromEmailAddress, Assert.Single(request.Destination.ToAddresses), Assert.Single(request.Destination.CcAddresses),
+             Assert.Single(request.Destination.BccAddresses), Assert.Single(request.ReplyToAddresses)));
+    }
+
+    [Fact]
+    public async Task SendAsync_EmailWithNoCopiesAndNoReplyTo_SendsNoListForThem()
+    {
+        // Arrange
+        Driver.Accepts("ses-1");
+
+        // Act
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var request = SentRequest();
+        Assert.Equal(
+            ((List<string>?)null, (List<string>?)null, (List<string>?)null),
+            (request.Destination.CcAddresses, request.Destination.BccAddresses, request.ReplyToAddresses));
     }
 
     [Theory]

@@ -112,8 +112,8 @@ public sealed class ResendEmailClient(
     }
 
     private ResendEmail BodyOf(Guid messageId, EmailMessage message) => new(
-        message.From ?? options.Value.SenderAddress, [message.To], message.Subject, message.HtmlBody, message.TextBody,
-        ArrayOf(message.Cc), ArrayOf(message.Bcc), [new ResendTag(MessageIdTag, messageId.ToString())]);
+        message.From ?? options.Value.SenderAddress, [.. message.To], message.Subject, message.HtmlBody, message.TextBody,
+        ArrayOf(message.Cc), ArrayOf(message.Bcc), ArrayOf(message.ReplyTo), [new ResendTag(MessageIdTag, messageId.ToString())]);
 
     private static string[]? ArrayOf(IReadOnlyList<string>? addresses) => addresses is null ? null : [.. addresses];
 

@@ -25,9 +25,11 @@ public sealed class MsgHatchJsonUnitTests
         // Assert
         var email = Assert.IsType<OutgoingMessage<EmailMessage>>(message.Value).Envelope;
         Assert.Equal(
-            ("client1@example.com", "Ödön Űr rendelése: 1001", "<p>Kedves Ödön &amp; \"Űr\"</p>", "Kedves Ödön", (string?)null, (IReadOnlyList<string>?)null),
-            (email.To, email.Subject, email.HtmlBody, email.TextBody, email.From, email.Bcc));
+            ("Ödön Űr rendelése: 1001", "<p>Kedves Ödön &amp; \"Űr\"</p>", "Kedves Ödön", (string?)null, (IReadOnlyList<string>?)null),
+            (email.Subject, email.HtmlBody, email.TextBody, email.From, email.Bcc));
+        Assert.Equal(["client1@example.com", "Ödön Űr <odon@example.com>"], email.To);
         Assert.Equal(["copy@example.com", "second@example.com"], email.Cc!);
+        Assert.Equal(["\"Support, Acme\" <support@example.com>"], email.ReplyTo!);
     }
 
     private static byte[] Sample(string fileName)

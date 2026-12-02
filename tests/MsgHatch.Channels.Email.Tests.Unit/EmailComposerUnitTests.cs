@@ -106,10 +106,10 @@ public sealed class EmailComposerUnitTests
         // Assert
         Assert.Equal(
             [
-                new EmailMessage(firstAddress, "Subject u1", "<p>u1</p>", "Text u1"),
-                new EmailMessage(secondAddress, "Subject u2", "<p>u2</p>", "Text u2"),
+                EmailValue.Of(new EmailMessage([firstAddress], "Subject u1", "<p>u1</p>", "Text u1")),
+                EmailValue.Of(new EmailMessage([secondAddress], "Subject u2", "<p>u2</p>", "Text u2")),
             ],
-            result.Value.Select(static email => email.Value));
+            result.Value.Select(static email => EmailValue.Of(email.Value)));
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(route);
 
         // Assert
-        Assert.Equal(new EmailMessage("client1@example.com", "Subject u1", null, "Text u1"), Assert.Single(result.Value).Value);
+        Assert.Equal(EmailValue.Of(new EmailMessage(["client1@example.com"], "Subject u1", null, "Text u1")), EmailValue.Of(Assert.Single(result.Value).Value));
         Assert.DoesNotContain(_doubles.Renders, static render => render.Request.Kind == TemplatePartKind.Html);
     }
 
@@ -250,7 +250,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
 
         // Assert
-        Assert.Equal(new EmailMessage("client1@example.com", "Subject u1", "<p>u1</p>", null), Assert.Single(result.Value).Value);
+        Assert.Equal(EmailValue.Of(new EmailMessage(["client1@example.com"], "Subject u1", "<p>u1</p>", null)), EmailValue.Of(Assert.Single(result.Value).Value));
     }
 
     [Fact]

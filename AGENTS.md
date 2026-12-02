@@ -71,7 +71,7 @@ From phase 4 on, the SES integration tests need an Amazon SES account. Put its s
 dotnet test tests/MsgHatch.Channels.Email.AmazonSes.Tests.Integration
 ```
 
-The Resend integration tests need a Resend API key. Put it into `tests/MsgHatch.Channels.Email.Resend.Tests.Integration/appsettings.Local.json`, which git ignores. Each run sends 3 emails to the Resend test address `delivered@resend.dev`. With no key, each test is skipped:
+The Resend integration tests need a Resend API key. Put it into `tests/MsgHatch.Channels.Email.Resend.Tests.Integration/appsettings.Local.json`, which git ignores. Each run sends 4 emails to the Resend test address `delivered@resend.dev`, one of them with labels after `+`. With no key, each test is skipped:
 
 ```bash
 dotnet test tests/MsgHatch.Channels.Email.Resend.Tests.Integration

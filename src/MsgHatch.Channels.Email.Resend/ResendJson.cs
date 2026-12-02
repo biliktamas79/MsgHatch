@@ -4,7 +4,7 @@ namespace MsgHatch.Channels.Email.Resend;
 
 /// <summary>The body of the request that sends one email.</summary>
 internal sealed record ResendEmail(
-    string From, string[] To, string Subject, string? Html, string? Text, string[]? Cc, string[]? Bcc, ResendTag[] Tags);
+    string From, string[] To, string Subject, string? Html, string? Text, string[]? Cc, string[]? Bcc, string[]? ReplyTo, ResendTag[] Tags);
 
 /// <summary>A tag of an email. The name and the value hold only ASCII letters, digits, <c>_</c>, and <c>-</c>.</summary>
 internal sealed record ResendTag(string Name, string Value);

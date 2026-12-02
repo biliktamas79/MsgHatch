@@ -103,16 +103,19 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var id = Guid.NewGuid();
         string[] cc = ["cc1@example.com", "cc2@example.com"];
         string[] bcc = ["bcc1@example.com", "bcc2@example.com"];
-        var email = TestMessages.AnEmail(subject: "Ödön Űr rendelése", cc: cc, bcc: bcc);
+        string[] to = ["client1@example.com", "Ödön Űr <odon@example.com>"];
+        string[] replyTo = ["support@example.com", "Help <help@example.com>"];
+        var email = TestMessages.AnEmail(to: to, subject: "Ödön Űr rendelése", cc: cc, bcc: bcc, replyTo: replyTo);
         var expected = new JsonObject
         {
             ["from"] = "Example <noreply@example.com>",
-            ["to"] = new JsonArray(email.To),
+            ["to"] = JsonArrayOf(to),
             ["subject"] = email.Subject,
             ["html"] = email.HtmlBody,
             ["text"] = email.TextBody,
-            ["cc"] = new JsonArray([.. cc.Select(static address => JsonValue.Create(address))]),
-            ["bcc"] = new JsonArray([.. bcc.Select(static address => JsonValue.Create(address))]),
+            ["cc"] = JsonArrayOf(cc),
+            ["bcc"] = JsonArrayOf(bcc),
+            ["reply_to"] = JsonArrayOf(replyTo),
             ["tags"] = new JsonArray(new JsonObject { ["name"] = "msghatch-id", ["value"] = id.ToString() }),
         };
 
@@ -135,7 +138,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var expected = new JsonObject
         {
             ["from"] = "Example <noreply@example.com>",
-            ["to"] = new JsonArray(email.To),
+            ["to"] = JsonArrayOf(email.To),
             ["subject"] = email.Subject,
             ["text"] = email.TextBody,
             ["tags"] = new JsonArray(new JsonObject { ["name"] = "msghatch-id", ["value"] = id.ToString() }),
@@ -385,4 +388,6 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
 
     private static ResendOptions AnOptions(string senderEmail = "noreply@example.com", string? senderName = "Example") =>
         new() { ApiKey = _apiKey, SenderEmail = senderEmail, SenderName = senderName };
+
+    private static JsonArray JsonArrayOf(IEnumerable<string> addresses) => new([.. addresses.Select(static address => JsonValue.Create(address))]);
 }

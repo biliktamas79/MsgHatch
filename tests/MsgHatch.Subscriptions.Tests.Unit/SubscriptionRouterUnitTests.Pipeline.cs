@@ -143,7 +143,7 @@ public sealed partial class SubscriptionRouterUnitTests
         var source = $"{Scenario.Label(trace.Applied.Id)} {trace.Language}";
         return message.Content switch
         {
-            EmailMessage email => $"{target} / {message.Channel.Name} / {email.To} / {email.Subject} / {BodyKind(email)} / {source}",
+            EmailMessage email => $"{target} / {message.Channel.Name} / {string.Join(", ", email.To)} / {email.Subject} / {BodyKind(email)} / {source}",
             SignalREnvelope<Notice> or BrokerEnvelope<Notice> => $"{target} / {message.Channel.Name} / {message.Type.Name} / {source}",
             _ => $"{target} / {message.Channel.Name} / unknown content",
         };

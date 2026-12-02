@@ -41,10 +41,10 @@ public sealed class OutboxDispatcherUnitTests
         // Assert
         Assert.Equal(
             [
-                new EmailMessage("client1@example.com", "Order 3 for u1", "<p>Total: 1234.5</p>", "Total: 1234.5"),
-                new EmailMessage("client2@example.com", "u2 rendelése: 3", "<p>Összeg: 1234,5</p>", null),
+                EmailValue.Of(new EmailMessage(["client1@example.com"], "Order 3 for u1", "<p>Total: 1234.5</p>", "Total: 1234.5")),
+                EmailValue.Of(new EmailMessage(["client2@example.com"], "u2 rendelése: 3", "<p>Összeg: 1234,5</p>", null)),
             ],
-            client.ReceivedCalls().Select(static call => (EmailMessage)call.GetArguments()[1]!).OrderBy(static email => email.To, StringComparer.Ordinal));
+            client.ReceivedCalls().Select(static call => EmailValue.Of((EmailMessage)call.GetArguments()[1]!)).OrderBy(static email => email.To, StringComparer.Ordinal));
     }
 
     private static async Task ProcessAsync(IServiceProvider provider, MessageContext context)

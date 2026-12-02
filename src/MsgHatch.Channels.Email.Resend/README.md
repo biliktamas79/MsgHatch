@@ -49,6 +49,10 @@ The example has no `ApiKey`, because the key comes from a secret store, for exam
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- The client sends each address of the list `EmailMessage.To` in `to`, and the addresses of `EmailMessage.ReplyTo` in `reply_to` (D353). Resend accepts at most 50 addresses in `to`.
+
 ### 0.8.0 (2026-11-26)
 
 - Breaking: the constant `ResendOptions.SectionName` is removed. `ResendOptions.SectionKey` is `Resend`, the key of the section under the root of `AddMsgHatch`, by default `MsgHatch:Resend`. The section follows the root of `AddMsgHatch`, which the parameter `configSectionPath` of `MsgHatch.Domain` 0.8.0 sets. A host with the default root changes no setting.

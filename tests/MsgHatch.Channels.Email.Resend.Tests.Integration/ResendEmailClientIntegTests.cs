@@ -21,7 +21,7 @@ public sealed class ResendEmailClientIntegTests
     {
         // Arrange
         await using var provider = HostWith();
-        var email = new EmailMessage(ResendAccount.Settings.Recipient!, "MsgHatch test: Árvíztűrő tükörfúrógép", "<p>Ödön Űr</p>", "Ödön Űr");
+        var email = new EmailMessage([ResendAccount.Settings.Recipient!], "MsgHatch test: Árvíztűrő tükörfúrógép", "<p>Ödön Űr</p>", "Ödön Űr");
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -36,7 +36,7 @@ public sealed class ResendEmailClientIntegTests
     {
         // Arrange
         await using var provider = HostWith(senderName: "Példa Kft. Árvíztűrő");
-        var email = new EmailMessage(ResendAccount.Settings.Recipient!, "MsgHatch test: sender name", "<p>Sender name</p>");
+        var email = new EmailMessage([ResendAccount.Settings.Recipient!], "MsgHatch test: sender name", "<p>Sender name</p>");
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -53,7 +53,7 @@ public sealed class ResendEmailClientIntegTests
         await using var provider = HostWith();
         var client = provider.GetRequiredService<IEmailClient>();
         var id = Guid.NewGuid();
-        var email = new EmailMessage(ResendAccount.Settings.Recipient!, "MsgHatch test: idempotency", "<p>Sent one time</p>");
+        var email = new EmailMessage([ResendAccount.Settings.Recipient!], "MsgHatch test: idempotency", "<p>Sent one time</p>");
         var first = await client.SendAsync(id, email, Ct);
 
         // Act
@@ -62,6 +62,23 @@ public sealed class ResendEmailClientIntegTests
         // Assert
         Assert.Null(first.Error);
         Assert.Equal(first.Value.ProviderMessageId, second.Value.ProviderMessageId);
+    }
+
+    [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
+    public async Task SendAsync_AddressListsAndADisplayNameWithAccents_ReturnsTheIdOfResend_D355()
+    {
+        // Arrange
+        await using var provider = HostWith();
+        var email = new EmailMessage(
+            [ResendAccount.Settings.Recipient!, $"Ödön Űr <{Labeled("to2")}>"], "MsgHatch test: address lists", "<p>Address lists</p>",
+            Cc: [Labeled("cc")], Bcc: [Labeled("bcc")], ReplyTo: [$"Válasz Kft. <{Labeled("reply")}>"]);
+
+        // Act
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+
+        // Assert
+        Assert.Null(result.Error);
+        Assert.NotEmpty(result.Value.ProviderMessageId!);
     }
 
     [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
@@ -75,6 +92,14 @@ public sealed class ResendEmailClientIntegTests
 
         // Assert
         Assert.Null(error);
+    }
+
+    /// <summary>The recipient with a label after <c>+</c>, which the Resend test address and most inboxes accept as the same mailbox.</summary>
+    private static string Labeled(string label)
+    {
+        var recipient = ResendAccount.Settings.Recipient!;
+        var at = recipient.IndexOf('@', StringComparison.Ordinal);
+        return $"{recipient[..at]}+{label}{recipient[at..]}";
     }
 
     private static ServiceProvider HostWith(string? senderName = null)

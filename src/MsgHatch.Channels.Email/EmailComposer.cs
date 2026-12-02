@@ -131,7 +131,7 @@ public sealed class EmailComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TPayl
 
         return html.Value is null && text.Value is null
             ? new Error(Errors.TemplateInvalid, "The template gives no body for the format of the route.")
-            : new EmailMessage(route.Address, subject.Value, html.Value, text.Value);
+            : new EmailMessage([route.Address], subject.Value, html.Value, text.Value);
     }
 
     private static async ValueTask<ErrorOr<string?>> RenderPartAsync(

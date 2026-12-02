@@ -32,6 +32,12 @@ The example app of the repository shows a complete registration: [`ExampleSetup.
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- Breaking: `EmailMessage.To` is the list of the recipient addresses, `IReadOnlyList<string>`, not one string (D353). A host that builds an `EmailMessage` gives `[address]`. The envelope keeps the content version 1 with no upgrade, so an email that an earlier version stored in the outbox does not read: send or delete the pending emails before the update.
+- `EmailMessage.ReplyTo`, a nullable list of the addresses of a reply, at the end of the record. Each address of an email is the address only, or `Name <address>` (D355).
+- The redirect of a test message sends to the one redirect address with no copies, and keeps the Reply-To addresses.
+
 ### 0.7.1 (2026-11-26)
 
 - The package has the MsgHatch icon. The code and the API do not change.

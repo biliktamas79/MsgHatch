@@ -48,7 +48,16 @@ services.AddMsgHatch()
 }
 ```
 
+## Addresses
+
+Each address of an email is the address only, or `Name <address>`. SES accepts only 7-bit ASCII, so the client writes a display name with other letters in the encoded-word syntax of RFC 2047, and a domain with other letters in Punycode. A local part with other letters stays as it is, and SES refuses the email. SES accepts at most 50 addresses in To, Cc, and Bcc together.
+
 ## Version history
+
+### 0.13.0 (2026-12-02)
+
+- The client sends each address of the list `EmailMessage.To`, and the addresses of `EmailMessage.ReplyTo` as `ReplyToAddresses` (D353).
+- Each address of an email, and the sender address of the email, can be `Name <address>`. A display name with letters outside 7-bit ASCII goes to SES in the encoded-word syntax of RFC 2047, and a domain with such letters in Punycode (D355). Before, only the sender name of the options was encoded.
 
 ### 0.8.0 (2026-11-26)
 

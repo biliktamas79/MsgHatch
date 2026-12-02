@@ -20,11 +20,13 @@ public static class TestMessages
             domainEvent);
 
     public static EmailMessage AnEmail(
-        string to = "client1@example.com",
+        IReadOnlyList<string>? to = null,
         string subject = "Order 1001 shipped",
         IReadOnlyList<string>? cc = null,
-        IReadOnlyList<string>? bcc = null) =>
-        new(to, subject, "<p>Order 1001</p>", "Order 1001", From: null, cc, bcc);
+        IReadOnlyList<string>? bcc = null,
+        IReadOnlyList<string>? replyTo = null,
+        string? from = null) =>
+        new(to ?? ["client1@example.com"], subject, "<p>Order 1001</p>", "Order 1001", from, cc, bcc, replyTo);
 
     public static OutgoingMessage<EmailMessage> AnOutgoingEmail(
         EmailMessage? email = null, Guid? id = null, TenantId? tenant = null, MessageFlags flags = MessageFlags.None) =>

@@ -219,7 +219,7 @@ public sealed class DomainEventReceiverUnitTests : IAsyncLifetime
 
     private static string Describe(OutgoingMessage message) => message.Content switch
     {
-        EmailMessage email => $"{message.Tenant?.Value} Email {email.To} {email.Subject}",
+        EmailMessage email => $"{message.Tenant?.Value} Email {string.Join(", ", email.To)} {email.Subject}",
         SignalREnvelope<Notification> signalR =>
             $"{message.Tenant?.Value} SignalR {TargetOf(message.Target)} {message.Type.Name}: {signalR.Payload.Text}",
         _ => $"{message.Tenant?.Value} {message.Channel.Name} {message.ContentType}",

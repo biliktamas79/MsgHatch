@@ -74,8 +74,12 @@ public sealed class AmazonSimpleEmailServiceClient(
 
     private SendEmailRequest RequestOf(Guid messageId, EmailMessage message) => new()
     {
-        FromEmailAddress = message.From ?? options.Value.SenderAddress,
-        Destination = new Destination { ToAddresses = [message.To], CcAddresses = ListOf(message.Cc), BccAddresses = ListOf(message.Bcc) },
+        FromEmailAddress = message.From is { } from ? SesAddresses.Of(from) : options.Value.SenderAddress,
+        Destination = new Destination
+        {
+            ToAddresses = SesAddresses.Of(message.To), CcAddresses = SesAddresses.Of(message.Cc), BccAddresses = SesAddresses.Of(message.Bcc),
+        },
+        ReplyToAddresses = SesAddresses.Of(message.ReplyTo),
         Content = new EmailContent
         {
             Simple = new Message
@@ -86,8 +90,6 @@ public sealed class AmazonSimpleEmailServiceClient(
         },
         EmailTags = [new MessageTag { Name = MessageIdTag, Value = messageId.ToString() }],
     };
-
-    private static List<string>? ListOf(IReadOnlyList<string>? addresses) => addresses is null ? null : [.. addresses];
 
     private static Content? Utf8ContentOf(string? text) => text is null ? null : new Content { Data = text, Charset = _utf8 };
 

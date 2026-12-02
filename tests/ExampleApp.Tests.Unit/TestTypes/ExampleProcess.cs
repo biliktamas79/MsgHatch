@@ -68,7 +68,7 @@ public static class ExampleProcess
 
     private static string Describe(OutgoingMessage message) => message.Content switch
     {
-        EmailMessage email => $"{message.Tenant?.Value ?? "-"} email {email.To} {(email.HtmlBody is null ? "text" : "html")} {email.Subject}",
+        EmailMessage email => $"{message.Tenant?.Value ?? "-"} email {string.Join(", ", email.To)} {(email.HtmlBody is null ? "text" : "html")} {email.Subject}",
         _ => $"{message.Tenant?.Value ?? "-"} {message.Channel.Name} {(message.Target.Kind == DeliveryTargetKind.User ? "u" : "c")}:{message.Target.Id} "
             + $"{((ResolutionTrace)message.Trace!).Language} {message.Type.Name}",
     };

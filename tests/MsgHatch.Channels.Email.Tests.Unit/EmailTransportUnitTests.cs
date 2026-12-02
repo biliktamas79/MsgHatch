@@ -39,18 +39,23 @@ public sealed class EmailTransportUnitTests : TransportTestsBase<EmailTransport>
     }
 
     [Fact]
-    public async Task SendAsync_RedirectTo_ReplacesTheRecipientAndRemovesTheCopies()
+    public async Task SendAsync_RedirectTo_SendsToTheOneRedirectAddressWithNoCopiesAndKeepsTheReplyTo_D353()
     {
         // Arrange
         const string redirectTo = "tester@example.com";
-        var email = TestMessages.AnEmail(to: "client1@example.com", cc: ["cc1@example.com", "cc2@example.com"], bcc: ["bcc1@example.com", "bcc2@example.com"]);
+        var email = TestMessages.AnEmail(
+            to: ["client1@example.com", "Kovács Ödön <odon@example.com>"], cc: ["cc1@example.com", "cc2@example.com"],
+            bcc: ["bcc1@example.com", "bcc2@example.com"], replyTo: ["support@example.com", "Help <help@example.com>"]);
 
         // Act
         await Transport.SendAsync(TestMessages.AnOutgoingEmail(email), redirectTo, Ct);
 
         // Assert
         var sent = (EmailMessage)_client.ReceivedCalls().Single().GetArguments()[1]!;
-        Assert.Equal(email with { To = redirectTo, Cc = null, Bcc = null }, sent);
+        Assert.Equal([redirectTo], sent.To);
+        Assert.Equal(
+            (email.Subject, email.HtmlBody, email.TextBody, (IReadOnlyList<string>?)null, (IReadOnlyList<string>?)null, email.ReplyTo),
+            (sent.Subject, sent.HtmlBody, sent.TextBody, sent.Cc, sent.Bcc, sent.ReplyTo));
     }
 
     [Fact]

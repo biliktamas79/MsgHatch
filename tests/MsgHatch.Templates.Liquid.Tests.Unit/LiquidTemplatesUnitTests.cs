@@ -115,11 +115,11 @@ public sealed class LiquidTemplatesUnitTests
         Assert.Equal(2, result.Value.Stored);
         Assert.Equal(
             [
-                new EmailMessage(
-                    "client1@example.com", "Order of u1", "<ul><li>Pump x2</li><li>Valve x1</li></ul><p>Leave it at the door</p>", "2 lines"),
-                new EmailMessage("client2@example.com", "u2 rendelése", "<ul><li>Pump: 2 db</li><li>Valve: 1 db</li></ul>", null),
+                EmailValue.Of(new EmailMessage(
+                    ["client1@example.com"], "Order of u1", "<ul><li>Pump x2</li><li>Valve x1</li></ul><p>Leave it at the door</p>", "2 lines")),
+                EmailValue.Of(new EmailMessage(["client2@example.com"], "u2 rendelése", "<ul><li>Pump: 2 db</li><li>Valve: 1 db</li></ul>", null)),
             ],
-            provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static message => ((OutgoingMessage<EmailMessage>)message).Envelope));
+            provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static message => EmailValue.Of(((OutgoingMessage<EmailMessage>)message).Envelope)));
     }
 
     private static void LiquidOrderEmail(MessageBuilder<TestEvent> message) =>
