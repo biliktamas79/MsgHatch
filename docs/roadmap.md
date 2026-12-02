@@ -5695,11 +5695,95 @@ Commit 1 of phase 64 holds the plan of items 1 to 10 and D382 to D384. The plan 
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 22. When the owner allows the run, the MongoDB and PostgreSQL integration projects pass the tests of the disposal of the signals.
 
+### Phase 67: Tenant registry
+
+Goal: a host with tenants needs no tenant source of its own. MsgHatch keeps the tenants as data in each store package, which an administrator changes through an HTTP API and an admin page, or reads a fixed list of tenants from the configuration. The checks of the management routes (D370) and the storage for each tenant use that list (D391 to D396).
+
+Starting point: the commits of phase 65, at the version 0.16.1. After the plan of phase 63 had `ITenantSource.ContainsAsync` (D370), the owner wrote: "We shouldn't rely on each host to implement it", and then "A and B, plan the new phase before the 1.0 release". A is a tenant registry in the stores, and B is a configured list. This phase comes after phase 65 and before the release phase 66 (D396). The facts below are from the working tree of phase 63, at the version 0.15.0:
+- `ITenantSource` has `GetTenantsAsync`, whose order is the order of the turns of the dispatch composites (`TenantDispatch.cs`), and `ContainsAsync`, whose default reads the whole list (D370). The host implements it. Only `UseStorageForEachTenant<TTenantSource>` and its factory overload select it (`MsgHatchBuilder.cs:461` to `514`), and a second selection of one service type fails at startup (D62).
+- Only `UseSqliteTenantStores<TTenantSource>` of `MsgHatch.Data.Sqlite` keeps a storage for each tenant. The file, EF Core, and MongoDB stores keep all tenants in one storage with a tenant field, so they select no source. `src/Shared/TenantRequests.cs` checks a `tenantId` against the source only when the host registers one.
+- The registry settings are the model of this phase. `IRegistrySettingsStore` is a singleton of the whole system (D114), with one implementation in each store package, a save with the revision rule of D79, and the contract base `RegistrySettingsStoreTestsBase<T>`. `IRegistryQueries` and `IRegistryCommands` have the routes of `MapMsgHatchRegistry`, the client of `UseRegistryApiClient`, and the pages Channels and Message types of `MsgHatch.AdminUI`. The events of the registry administration have the ids 2900 to 2918.
+- The stored messages give no list of the tenants: a purge deletes the finished messages (D128), and a new tenant has no message yet. So this phase reads no tenant from the messages, the subscriptions, or the SQLite files.
+- The EF Core tables come from one migration for each provider, which the EF Core tools make with the generator of the integration project (`docs/stores.md` section 4.9). The tool `dotnet-ef` is a download.
+
+1. The selection of the tenant source (D393): `MsgHatchBuilder.UseTenantSource<TTenantSource>()` and its factory overload select a source of the host. `UseConfiguredTenants()` and `UseStoredTenants()` select a source of the library. Each method selects `ITenantSource` (D62), so a second selection fails at startup with the names of both methods. `UseStorageForEachTenant` gets an overload with no tenant source, which takes the selected source, and the startup validation names the three methods when no source is selected. `UseSqliteTenantStores()` gets the same overload. The overloads with a type parameter stay, and select the source of the host as before. Each selected source gets the logging wrapper of D370.
+2. The configured list (D392): `UseConfiguredTenants()` binds `ConfiguredTenantOptions` from the section `Tenants` under the root of `AddMsgHatch`, by default `MsgHatch:Tenants`, with the list `Ids` (D328, D329). The source-generated validator refuses an id that `TenantId.Create` refuses, and an id that is in the list two times with the ordinal comparison. An empty list is valid. `GetTenantsAsync` gives the ids in the order of the configuration. `ContainsAsync` reads a set that the source makes again when the options change, so a reload of the configuration needs no restart.
+3. The tenant registry store (D391): `ITenantRegistryStore` in `MsgHatch.Domain.Persistence`, a singleton of the whole system, as `IRegistrySettingsStore` is (D114):
+   - `GetTenantsAsync` gives each `TenantEntry` in the ordinal order of the id.
+   - `GetTenantAsync(TenantId)` gives one entry, or null, with a lookup by the key in the storage.
+   - `SaveTenantAsync(TenantEntry)` writes with the revision rule of D79, and `DeleteTenantAsync(TenantId)` deletes, also an unknown tenant.
+   - `TenantEntry(TenantId Tenant, string? DisplayName, string? Description, int Revision, DateTime LastModifiedAtUtc)`, and the public static `TenantEntryRules` with the lengths of D171.
+   - A logging wrapper with the events from 2919 on, in the range of the registry administration.
+   - Each `Use{Technology}Stores` registers its store, and `UseSqliteTenantStores` registers it on the system file.
+4. The stored tenant source (D391): `UseStoredTenants()` selects an internal source on `ITenantRegistryStore`. `GetTenantsAsync` reads the ids of the store, so the turns keep the ordinal order of the ids. `ContainsAsync` calls `GetTenantAsync`, so the store runs one lookup by the key in its storage for each request, and no cache delays a new tenant. A host with `UseStoredTenants` and no tenant registry store fails at startup.
+5. The stores of the tenants, with the patterns of phases 64 and 65 (D376, D-5, D-13):
+   - In memory: a dictionary under a lock.
+   - File: `{RootPath}/registry/tenants/{escaped id}.json` with `schemaVersion`, written through a temporary file and a rename, and named with `FileNames.Escape` (D359).
+   - SQLite: the table `MsgHatchTenantEntry` of the core schema, made with `CREATE TABLE IF NOT EXISTS`. The new table changes no schema version, because an older instance reads no tenant table (D391).
+   - EF Core: the entity `TenantEntryRow` and the table `TenantEntry`, `MsgHatchTenantEntry` on MySQL (D326), with the key `Tenant` of at most 256 characters and the collation of the options, and the migration `AddTenantEntry` of each provider from the EF Core tools.
+   - MongoDB: the collection `MsgHatchTenantEntry`, with the tenant id as `_id`, so a lookup uses the index of `_id`.
+   - `docs/stores.md` gets section 1.12 with the rules of the store, and sections 2 to 5 get the file, the table, and the collection.
+6. The management API of the tenants (D394):
+   - `ITenantQueries`: `GetTenantsAsync(TenantQuery)` gives a `TenantPage` with `Limit`, by default 100 and at most 500, and the cursor `After`, the id of the last tenant of the page before, as D377 does for the subscriptions. `GetTenantAsync(TenantId)` gives one entry or `NotFound`.
+   - `ITenantCommands`: `SaveTenantAsync(TenantEntry)` and `DeleteTenantAsync(TenantId)`.
+   - The in-process implementation runs `TenantEntryRules` first. With no tenant registry store, each call gives `NotFound`, as the registry commands with no writer do.
+   - The list belongs to the whole system, so the commands of a tenant key give `Rejected`, as the registry commands do after B-9 of phase 64.
+7. The HTTP routes (D394): `MapMsgHatchTenants(prefix = "/tenants")` in `MsgHatch.AspNetCore` maps `GET /tenants` with `limit` and `after`, and `GET`, `PUT`, and `DELETE` of `/tenants/{tenant}`. The routes act on the list of all tenants, so they take no `tenantId` and ask no `CanAccess` (D369), and the policy of the group decides. The bodies and their JSON context are in `MsgHatch.Api.Contracts`, and the route paths are the internal source `src/Shared/TenantApiRoutes.cs`.
+8. The client (D394): `UseTenantApiClient` in `MsgHatch.Api.Client`, with `TenantApiClientOptions` (`BaseAddress`, `Prefix` `/tenants`, and `Timeout`), the shared setup source of H-15 of phase 65, an internal interface with `[HttpApi]`, and adapters that run `TenantEntryRules` first.
+9. The admin UI (D394): the list page Tenants with `AdminListPage` and the pages of the cursor, and the edit page of a tenant with `AdminEditPage`, in `MsgHatch.AdminUI` at `/msghatch/tenants`, with a delete in `DeleteDialog`. The pages follow the rules of phases 64 and 65: sealed components, `[EditorRequired]`, the life of a page of D384, and `NavigationLock` of I-21.
+10. The delete of a tenant (D395): a delete removes the entry only. The messages, the subscriptions, and the templates of the tenant stay in their storage. With a storage for each tenant, the claims no longer ask the storage of a deleted tenant, so its pending messages wait until the tenant is added again. The delete dialog tells this.
+11. The examples: `ExampleApp` calls `UseStoredTenants()`, adds the tenants `north` and `south` of the traffic simulator at startup when they are missing, and maps `MapMsgHatchTenants` with the policy `TenantRegistryAdmin`. `AdminUiExample` calls `UseTenantApiClient`, and its token needs the role `TenantRegistryAdmin` for the page Tenants. `examples/ExampleApp/README.md` and `start-admin-ui.ps1` name the role.
+12. The design gets section 4.26 "Tenant registry", and sections 4.15, 4.16, and 4.24 get the wrapper, the events, and the pages. Each package README gets the setup and the options table of its change.
+13. `VersionPrefix` raises the minor of the version of phase 65, because this phase adds a feature. When phases 64 and 65 have the versions of their plans, the version is 0.17.0. The README of each changed package gets an entry: `MsgHatch.Domain`, `MsgHatch.AspNetCore`, `MsgHatch.Api.Contracts`, `MsgHatch.Api.Client`, `MsgHatch.AdminUI`, `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.EFCore.SqlServer`, `MsgHatch.Data.EFCore.PostgreSql`, `MsgHatch.Data.EFCore.MySql`, and `MsgHatch.Data.MongoDb`.
+14. The texts of the version in the release phase 66 become the version of this phase (D396).
+
+Not in this phase:
+- A list of the tenants from the stored messages, the subscriptions, or the SQLite files, because a purge removes a tenant and a new tenant has no data.
+- A cache of the stored tenants. Each lookup reads the store, as the owner asked. A host that needs a cache implements its own source.
+- A disabled state of a tenant, or a delete that waits for the pending messages of the tenant.
+- An import of the configured list into the registry.
+- A storage for each tenant in the file, EF Core, and MongoDB packages.
+
+Probes before the code depends on them:
+- The EF Core tools make the migration `AddTenantEntry` of each provider with `StoreMigrationsCodeGenerator`, and the test of no pending model change of each provider package passes. When `dotnet-ef` is missing, its download needs the owner's yes.
+- An instance of version 0.16.1 opens a SQLite file that has the table `MsgHatchTenantEntry`, with the version check of D376.
+- `IOptionsMonitor<ConfiguredTenantOptions>` gives the new list after a change of a JSON configuration file that reloads.
+- A MongoDB `Find` with a filter on `_id` uses the index `_id_` (explain).
+
+Tests, each one failed first:
+- `TenantRegistryStoreTestsBase<TStore>`: a new entry gets the revision 1, an update needs the revision before, a wrong revision and a new entry that exists give `Conflict`, a delete of an unknown tenant succeeds, a new entry after a delete starts at the revision 1 again, the list has the ordinal order of the ids, an id with an accented letter and an id with the characters that a file name escapes round-trip, two ids that differ only in case are two entries, and the lookup of an unknown id gives null. The subclasses of the memory, file, and SQLite stores and of EF Core on SQLite run in the unit tests. The subclasses of EF Core on SQL Server, PostgreSQL, and MySQL, also with the JSON column type, and of MongoDB run in the integration projects.
+- `ConfiguredTenantSourceUnitTests`: the order of the configuration, `ContainsAsync` for an id that differs only in case, and the new list after a reload. `ConfiguredTenantOptionsValidatorUnitTests`: an id that is not valid, a duplicate id, and an empty list.
+- `StoredTenantSourceUnitTests`: `ContainsAsync` calls `GetTenantAsync` and never `GetTenantsAsync`, the ordinal order of the list, and an error of the store.
+- `MsgHatchBuilderUnitTests`: two selections of a tenant source fail at startup with both names, `UseStorageForEachTenant` with no source fails, `UseStoredTenants` with no store fails, and each selected source has the logging wrapper.
+- `TenantQueriesTestsBase<T>` and `TenantCommandsTestsBase<T>`, with the in-process and the HTTP subclasses: the pages with `Limit` and `After`, the limit 500, `Rejected` for a tenant key, `NotFound` with no store, and the rules before the store and before an HTTP call.
+- `TenantEndpointsUnitTests`, the tests of the contracts, the client setup, the bUnit tests of the two pages with a conflict and a delete, and the README tests of each changed package.
+- The D370 routes with `UseStoredTenants` on the SQLite tenant stores: a tenant of the registry gives 200, and an unknown tenant gives 404 and makes no file.
+- `ExampleApp.Tests.Unit`: the tenants `north` and `south` exist after startup. `AdminUiExample.Tests.Unit`: the page Tenants.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 67 with D391 to D396 of the tenant registry"
+2. "Select the tenant source apart from the storage" (D393)
+3. "Read the tenants from the configuration" (D392)
+4. "Add the tenant registry store and the stored tenant source" (D391, the store in memory)
+5. "Store the tenants in the file store"
+6. "Store the tenants in SQLite"
+7. "Store the tenants in the EF Core stores with a migration for each provider"
+8. "Store the tenants in MongoDB"
+9. "Add the tenant queries and commands" (D394)
+10. "Map the tenant routes and add their client"
+11. "Add the tenant pages of the admin UI" (D395)
+12. "Keep the tenants of the example app in the registry"
+13. "Raise the version to 0.17.0"
+14. "Record the commits and the checked facts of phase 67 in the plan"
+15. "Record phase 67 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 13. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new contract tests on the local containers, and the owner sees the page Tenants in `AdminUiExample`.
+
 ### Phase 66: Release 1.0.0
 
 Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phase 65, and of each phase that the owner adds before the publish (D356, D366, D371, D382). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+Starting point: the commits of phase 65 and of phase 67, and of each phase that the owner adds before the publish (D356, D366, D371, D382, D396). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
