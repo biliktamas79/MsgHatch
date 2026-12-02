@@ -14,4 +14,7 @@ public enum TargetSource
 
     /// <summary>A named user of a subscription for named users.</summary>
     NamedUser,
+
+    /// <summary>The address lists of a subscription for addresses (D351).</summary>
+    Addresses,
 }

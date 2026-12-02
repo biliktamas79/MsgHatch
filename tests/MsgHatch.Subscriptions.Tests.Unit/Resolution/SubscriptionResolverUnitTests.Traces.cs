@@ -7,7 +7,7 @@ using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Subscriptions.Tests.Unit.Resolution;
 
-/// <summary>The resolution trace examples T1 to T8 of <c>docs/subscription-domain.md</c>. Each row asserts the whole trace.</summary>
+/// <summary>The resolution trace examples T1 to T9 of <c>docs/subscription-domain.md</c>. Each row asserts the whole trace.</summary>
 public sealed partial class SubscriptionResolverUnitTests
 {
     private static readonly IReadOnlyList<Subscription> _t1Subscriptions =
@@ -41,6 +41,7 @@ public sealed partial class SubscriptionResolverUnitTests
             "T8", "C", "users 1", "u:1 / SignalR",
             "#3 (Default) ScopeUsers mandatory | ScopeUser | UserUiLanguage | None | skipped: #24 (User 1) ScopeUsers Locked"
         },
+        { "T9", "B", "users 1", "a:100 / Email", "#13 (Company 100) Addresses | Addresses | CompanyDefaultLanguage | ChannelSettings | skipped: " },
     };
 
     [Theory]
@@ -91,6 +92,7 @@ public sealed partial class SubscriptionResolverUnitTests
     {
         "T1" => _t1Subscriptions,
         "T8" => Scenario.SubscriptionsOf(type, [.. Scenario.Subscriptions, _t8User1]),
+        "T9" => Scenario.SubscriptionsOf(type, [.. Scenario.Subscriptions, Scenario.S13]),
         _ => Scenario.SubscriptionsOf(type),
     };
 

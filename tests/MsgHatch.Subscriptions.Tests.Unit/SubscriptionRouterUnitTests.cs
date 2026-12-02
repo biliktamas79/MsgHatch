@@ -131,6 +131,20 @@ public sealed partial class SubscriptionRouterUnitTests
         Assert.Equal((type, string.Join(" ", expected)), (type, string.Join(" ", ScenarioDoubles.Calls(_directories[TenantKey.None]))));
     }
 
+    [Fact]
+    public async Task ProcessAsync_SubscriptionForAddressesOfTheCompanyOfAScopeUser_LoadsThatCompanyForItsDefaultLanguage_D351()
+    {
+        // Arrange
+        var forAddresses = Scenario.S13 with { Id = Scenario.LabelId(41), Type = new MessageType("A") };
+        await using var provider = BuildScenarioHost(store: _ => ScenarioDoubles.AStore([.. Scenario.Subscriptions, forAddresses]));
+
+        // Act
+        await ProcessScenarioEventAsync(provider, "A", users: ["1"], company: null);
+
+        // Assert
+        Assert.Equal("GetUsersAsync(u:1) GetCompanyAsync(c:100)", string.Join(" ", ScenarioDoubles.Calls(_directories[TenantKey.None])));
+    }
+
     [Theory]
     [MemberData(nameof(FixedProfileRows))]
     public async Task ProcessAsync_UserScope_LoadsOnlyTheProfilesOfTheFixedSubscriptionsThatApply(string type, string[] expected)

@@ -1,5 +1,6 @@
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Routing;
 
 namespace MsgHatch.Subscriptions.Management;
 
@@ -45,7 +46,14 @@ public static class SubscriptionDraftRules
             ? Invalid("A mandatory subscription is a default or company subscription for the scope users.")
         : recipients.Kind == RecipientKind.NamedUsers && !HasOneToHundredDifferentUsers(recipients.Users)
             ? Invalid("Named users are 1 to 100 different users.")
+        : recipients.Kind == RecipientKind.Addresses && draft.Settings is not IAddressListSettings { To.Count: > 0 }
+            ? Invalid("A subscription for addresses has settings with address lists and at least one To address.")
+        : recipients.Kind != RecipientKind.Addresses && HasAnAddress(draft.Settings as IAddressListSettings)
+            ? Invalid("Only a subscription for addresses has To, Cc, or Bcc addresses.")
         : null;
+
+    private static bool HasAnAddress(IAddressListSettings? lists) =>
+        lists is { To.Count: > 0 } or { Cc.Count: > 0 } or { Bcc.Count: > 0 };
 
     private static bool HasOneToHundredDifferentUsers(IReadOnlyList<UserId> users) =>
         users.Count is > 0 and <= _maxNamedUsers && users.Distinct().Count() == users.Count;

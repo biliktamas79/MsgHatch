@@ -30,6 +30,8 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         { "a user with no company", new DeliveryTarget(DeliveryTargetKind.User, "2"), null },
         { "an unknown user", new DeliveryTarget(DeliveryTargetKind.User, "3"), null },
         { "a tenant target", new DeliveryTarget(DeliveryTargetKind.Tenant, "north"), null },
+        { "an address target of a company", new DeliveryTarget(DeliveryTargetKind.Addresses, "200"), "200" },
+        { "an address target of the default level", new DeliveryTarget(DeliveryTargetKind.Addresses, ""), null },
     };
 
     [Theory]

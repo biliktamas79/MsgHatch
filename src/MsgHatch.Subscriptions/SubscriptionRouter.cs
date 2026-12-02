@@ -129,9 +129,7 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
     {
         foreach (var subscription in subscriptions)
         {
-            if (subscription.Recipients.Kind == RecipientKind.Company
-                && IsDeliveredOn(subscription, channels)
-                && (subscription.Owner.Level == SubscriptionLevel.Default || subscription.Owner.Company == company))
+            if (IsDeliveredOn(subscription, channels) && NeedsTheProfileOf(company, subscription))
             {
                 return true;
             }
@@ -139,6 +137,14 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
 
         return false;
     }
+
+    /// <summary>A subscription for the company needs the address and the language of the company, and a subscription for addresses of the company its default language.</summary>
+    private static bool NeedsTheProfileOf(CompanyId company, Subscription subscription) => subscription.Recipients.Kind switch
+    {
+        RecipientKind.Company => subscription.Owner.Level == SubscriptionLevel.Default || subscription.Owner.Company == company,
+        RecipientKind.Addresses => subscription.Owner.Company == company,
+        _ => false,
+    };
 
     private static UserId[] NamedUsersToLoad(
         IReadOnlyList<Subscription> subscriptions, List<ChannelDescriptor> channels, List<CompanyId> companies, LoadedProfiles profiles)

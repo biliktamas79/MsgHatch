@@ -53,6 +53,19 @@ public static class Scenario
 
     public static readonly IReadOnlyList<Subscription> Subscriptions = [S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12];
 
+    /// <summary>
+    /// The subscription for the addresses of Acme, which the examples R20, R21, and T9 add to the scenario. It is not in
+    /// <see cref="Subscriptions"/>, so the shared scenario does not change.
+    /// </summary>
+    public static readonly Subscription S13 =
+        Of(13, SubscriptionOwner.ForCompany(Acme), "B", EmailChannel.Id,
+            new EmailChannelSettings(To: ["orders@acme.example", "Acme Sales <sales@acme.example>"], Bcc: ["archive@acme.example"]))
+            with { Recipients = SubscriptionRecipients.Addresses };
+
+    /// <summary>The default subscription for addresses, which the example R22 adds to the scenario.</summary>
+    public static readonly Subscription S14 =
+        Default(14, "A", EmailChannel.Id, new EmailChannelSettings("de", To: ["audit@example.com"])) with { Recipients = SubscriptionRecipients.Addresses };
+
     /// <summary>The registered channels of each message type A to E.</summary>
     public static IReadOnlyList<ChannelDescriptor> ChannelsOf(string type) => type switch
     {
@@ -72,10 +85,19 @@ public static class Scenario
             ? NotificationScope.ForCompany(new CompanyId(scope["company ".Length..]))
             : NotificationScope.ForUsers(scope["users ".Length..].Split(','));
 
-    /// <summary>Gives a delivery in the form of the examples: <c>u:1 / Email / en / Default</c>.</summary>
+    /// <summary>
+    /// Gives a delivery in the form of the examples: <c>u:1 / Email / en / Default</c>. An address target is <c>a:100</c>, or
+    /// <c>a:default</c> for its empty id.
+    /// </summary>
     public static string Describe(MessageRoute route) =>
-        $"{(route.Target.Kind == DeliveryTargetKind.User ? "u" : "c")}:{route.Target.Id} / {route.Channel.Name} / {route.Language} / "
-        + ((ResolutionTrace)route.Trace!).Applied.Owner.Level;
+        $"{Describe(route.Target)} / {route.Channel.Name} / {route.Language} / " + ((ResolutionTrace)route.Trace!).Applied.Owner.Level;
+
+    private static string Describe(DeliveryTarget target) => target.Kind switch
+    {
+        DeliveryTargetKind.User => $"u:{target.Id}",
+        DeliveryTargetKind.Addresses => $"a:{(target.Id.Length == 0 ? "default" : target.Id)}",
+        _ => $"c:{target.Id}",
+    };
 
     /// <summary>Gives the label of a subscription of this scenario, or of a subscription with a <see cref="LabelId"/> id.</summary>
     public static string Label(Guid id) => $"#{id.ToByteArray()[15]}";

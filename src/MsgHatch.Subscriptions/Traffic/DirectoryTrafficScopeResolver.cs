@@ -9,8 +9,9 @@ using MsgHatch.Domain.Traffic;
 namespace MsgHatch.Subscriptions.Traffic;
 
 /// <summary>
-/// The company of a try for the traffic monitoring (D345): the id of a company target, and the company of a user target
-/// from <see cref="UserProfile.Company"/> of the recipient directory of the tenant. It reads each user one time, so the
+/// The company of a try for the traffic monitoring (D345): the id of a company target, the id of an address target, which
+/// the subscription router gives the id of the owner company or an empty id (D352), and the company of a user target from
+/// <see cref="UserProfile.Company"/> of the recipient directory of the tenant. It reads each user one time, so the
 /// directory gets one call for each user in the life of the process. A directory error gives no company and one
 /// Warning, and the next closed second asks again.
 /// </summary>
@@ -22,6 +23,7 @@ internal sealed class DirectoryTrafficScopeResolver(IServiceScopeFactory scopes,
     public async ValueTask<string?> CompanyOfAsync(TenantKey tenant, DeliveryTarget target, CancellationToken ct) => target.Kind switch
     {
         DeliveryTargetKind.Company => target.Id,
+        DeliveryTargetKind.Addresses => target.Id.Length == 0 ? null : target.Id,
         DeliveryTargetKind.User => await UserCompanyAsync(tenant, target.Id, ct),
         _ => null,
     };

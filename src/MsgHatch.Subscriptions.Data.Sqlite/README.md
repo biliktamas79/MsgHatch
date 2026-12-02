@@ -39,6 +39,10 @@ The options are `SqliteStoreOptions` of `MsgHatch.Data.Sqlite`:
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- The store reads and writes the recipient kind `Addresses` of `MsgHatch.Subscriptions` 0.13.0 (D351). The kind stays text, and the address lists stay in the settings JSON, so the stored format does not change.
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: `UseSqliteTenantSubscriptionStore` puts each `.` of a tenant id into `{tenant}` as `%2E` (D359), as `MsgHatch.Data.Sqlite` 0.12.0 does. Rename the file of such a tenant before the update.

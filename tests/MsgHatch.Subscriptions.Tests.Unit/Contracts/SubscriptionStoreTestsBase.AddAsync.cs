@@ -101,6 +101,33 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
     }
 
     [Fact]
+    public async Task AddAsync_SubscriptionsForAddresses_GetAsyncGivesThemUnchangedWithTheirLists_D351()
+    {
+        // Arrange
+        await Store.AddAsync(Scenario.S13, Ct);
+        await Store.AddAsync(Scenario.S14, Ct);
+
+        // Act
+        Subscription?[] stored = [(await Store.GetAsync(Scenario.S13.Id, Ct)).Value, (await Store.GetAsync(Scenario.S14.Id, Ct)).Value];
+
+        // Assert
+        Assert.Equal([Scenario.S13, Scenario.S14], stored);
+    }
+
+    [Fact]
+    public async Task AddAsync_SubscriptionForAddressesAndForTheCompanyOfOneOwnerOnOneChannel_BothSucceed_D352()
+    {
+        // Arrange
+        await Store.AddAsync(Scenario.S10, Ct);
+
+        // Act
+        var error = await Store.AddAsync(Scenario.S13, Ct);
+
+        // Assert
+        Assert.Null(error);
+    }
+
+    [Fact]
     public async Task AddAsync_MandatoryDefaultSubscription_GetAsyncGivesItUnchanged()
     {
         // Arrange

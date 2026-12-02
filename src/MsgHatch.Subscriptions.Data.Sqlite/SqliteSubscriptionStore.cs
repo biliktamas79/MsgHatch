@@ -271,6 +271,7 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         RecipientKind.NamedUsers => SubscriptionRecipients.ForUsers(
             [.. JsonSerializer.Deserialize(namedUsers!, IdsJson.Default.IReadOnlyListString)!.Select(static user => new UserId(user))]),
         RecipientKind.Company => SubscriptionRecipients.Company,
+        RecipientKind.Addresses => SubscriptionRecipients.Addresses,
         _ => SubscriptionRecipients.ScopeUsers,
     };
 

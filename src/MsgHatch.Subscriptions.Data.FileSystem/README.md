@@ -37,6 +37,10 @@ The options are `FileStoreOptions` of `MsgHatch.Data.FileSystem`:
 
 ## Version history
 
+### 0.13.0 (2026-12-02)
+
+- The store reads and writes the recipient kind `Addresses` of `MsgHatch.Subscriptions` 0.13.0 (D351). The kind stays text, and the address lists stay in the settings JSON, so the stored format does not change.
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: an id in a folder name has each `.` as `%2E` (D359). So the tenant `..` cannot read the subscriptions of the other tenants, and the users `bob.` and `bob` never share a folder on Windows. Move the folder of an id with a dot before the update.

@@ -11,4 +11,7 @@ public enum AddressSource
 
     /// <summary>The profile of the target company.</summary>
     CompanyProfile,
+
+    /// <summary>The address lists of the channel settings of a subscription for addresses, so the route has no address (D351).</summary>
+    ChannelSettings,
 }

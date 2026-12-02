@@ -6,7 +6,7 @@ using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Subscriptions.Tests.Unit.Resolution;
 
-/// <summary>The resolution examples R1 to R18 of <c>docs/subscription-domain.md</c>, on the shared scenario.</summary>
+/// <summary>The resolution examples R1 to R18 and R20 to R22 of <c>docs/subscription-domain.md</c>, on the shared scenario.</summary>
 public sealed partial class SubscriptionResolverUnitTests
 {
     private const string _defaultLanguage = "en";
@@ -31,6 +31,62 @@ public sealed partial class SubscriptionResolverUnitTests
         { "R16", "B", "company 100", ["u:1 / Email / en / User", "c:100 / Email / hu / Company"] },
         { "R17", "B", "users 1,2", ["u:1 / Email / en / User", "c:100 / Email / hu / Company"] },
     };
+
+    public static TheoryData<string, string, string, string[]> AddressResolutionRows => new()
+    {
+        { "R20", "B", "users 1", ["u:1 / Email / en / User", "c:100 / Email / hu / Company", "a:100 / Email / hu / Company"] },
+        { "R21", "B", "users 3", ["u:3 / Email / en / Default"] },
+        { "R22", "A", "users 99", ["a:default / Email / de / Default"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(AddressResolutionRows))]
+    public void Resolve_ScenarioWithTheSubscriptionsForAddresses_GivesTheDeliveriesOfTheExample(string example, string type, string scope, string[] expected)
+    {
+        // Arrange
+        var subscriptions = Scenario.SubscriptionsOf(type, [.. Scenario.Subscriptions, Scenario.S13, Scenario.S14]);
+
+        // Act
+        var resolution = Resolve(type, scope, subscriptions);
+
+        // Assert
+        Assert.Equal((example, Sorted(expected)), (example, Sorted(resolution.Deliveries.Select(Scenario.Describe))));
+    }
+
+    [Theory]
+    [InlineData("B", "users 1", "100", "100")]
+    [InlineData("A", "users 99", "", null)]
+    public void Resolve_SubscriptionForAddresses_GivesARouteWithNoAddressWithItsSettingsAndTheTemplateScopeOfTheOwner_D352(
+        string type, string scope, string targetId, string? templateScope)
+    {
+        // Arrange
+        var subscriptions = Scenario.SubscriptionsOf(type, [.. Scenario.Subscriptions, Scenario.S13, Scenario.S14]);
+        var applied = type == "B" ? Scenario.S13 : Scenario.S14;
+
+        // Act
+        var resolution = Resolve(type, scope, subscriptions);
+
+        // Assert
+        var route = Assert.Single(resolution.Deliveries, static route => route.Target.Kind == DeliveryTargetKind.Addresses);
+        Assert.Equal(
+            (targetId, (string?)null, templateScope, true),
+            (route.Target.Id, route.Address, route.TemplateScope, ReferenceEquals(applied.Settings, route.Settings)));
+    }
+
+    [Fact]
+    public void Resolve_SubscriptionForAddressesOfACompanyWithNoProfile_GivesTheDefaultLanguage()
+    {
+        // Arrange
+        var subscriptions = Scenario.SubscriptionsOf("B", [Scenario.S13]);
+
+        // Act
+        var resolution = SubscriptionResolver.Resolve(
+            Scenario.ChannelsOf("B"), Scenario.ScopeOf("users 1"), subscriptions, Scenario.Users, [], "fr");
+
+        // Assert
+        var route = Assert.Single(resolution.Deliveries);
+        Assert.Equal(("a:100 / Email / fr / Company", LanguageSource.LibraryDefault), (Scenario.Describe(route), ((ResolutionTrace)route.Trace!).Language));
+    }
 
     [Theory]
     [MemberData(nameof(ResolutionRows))]

@@ -321,6 +321,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
         RecipientKind.NamedUsers => SubscriptionRecipients.ForUsers(
             [.. JsonSerializer.Deserialize(namedUsers ?? "null", IdsJson.Default.IReadOnlyListString)!.Select(static user => new UserId(user))]),
         RecipientKind.Company => SubscriptionRecipients.Company,
+        RecipientKind.Addresses => SubscriptionRecipients.Addresses,
         _ => SubscriptionRecipients.ScopeUsers,
     };
 

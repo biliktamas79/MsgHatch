@@ -270,6 +270,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     {
         RecipientKind.NamedUsers => SubscriptionRecipients.ForUsers([.. namedUsers.AsBsonArray.Select(static user => new UserId(user.AsString))]),
         RecipientKind.Company => SubscriptionRecipients.Company,
+        RecipientKind.Addresses => SubscriptionRecipients.Addresses,
         _ => SubscriptionRecipients.ScopeUsers,
     };
 

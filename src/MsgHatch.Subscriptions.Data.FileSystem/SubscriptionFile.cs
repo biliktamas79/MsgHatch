@@ -108,6 +108,7 @@ internal sealed record SubscriptionFileRecipients(RecipientKind Kind, IReadOnlyL
     {
         RecipientKind.NamedUsers => SubscriptionRecipients.ForUsers([.. Users.Select(static user => new UserId(user))]),
         RecipientKind.Company => SubscriptionRecipients.Company,
+        RecipientKind.Addresses => SubscriptionRecipients.Addresses,
         _ => SubscriptionRecipients.ScopeUsers,
     };
 }

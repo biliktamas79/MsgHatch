@@ -81,6 +81,7 @@ internal sealed class ResolutionRun
         }
 
         AddDefaultNamedUsersPart();
+        AddDefaultAddressesPart();
         return Merge();
     }
 
@@ -216,6 +217,21 @@ internal sealed class ResolutionRun
             else if (subscription.Recipients.Kind == RecipientKind.NamedUsers && IsOwnedBy(subscription, company))
             {
                 AddNamedUsers(subscription, channel, company);
+            }
+            else if (subscription.Recipients.Kind == RecipientKind.Addresses && IsOwnedBy(subscription, company))
+            {
+                Add(AddressTarget(company.Value), channel, user: null, company, new Candidate(subscription, TargetSource.Addresses, Skipped: null));
+            }
+        }
+    }
+
+    private void AddDefaultAddressesPart()
+    {
+        foreach (var subscription in _subscriptions)
+        {
+            if (subscription is { Kind: SubscriptionKind.Channel, Owner.Level: SubscriptionLevel.Default, Recipients.Kind: RecipientKind.Addresses })
+            {
+                Add(AddressTarget(string.Empty), ChannelOf(subscription), user: null, company: null, new Candidate(subscription, TargetSource.Addresses, Skipped: null));
             }
         }
     }
@@ -472,6 +488,11 @@ internal sealed class ResolutionRun
 
     private (string? Address, AddressSource Source) AddressOf(Pair pair)
     {
+        if (pair.Target.Kind == DeliveryTargetKind.Addresses)
+        {
+            return (null, AddressSource.ChannelSettings);
+        }
+
         if (pair.User is not null)
         {
             return pair.User.Addresses.TryGetValue(pair.Channel.Id, out var userAddress)
@@ -532,6 +553,8 @@ internal sealed class ResolutionRun
     private static DeliveryTarget UserTarget(UserId user) => new(DeliveryTargetKind.User, user.Value);
 
     private static DeliveryTarget CompanyTarget(CompanyId company) => new(DeliveryTargetKind.Company, company.Value);
+
+    private static DeliveryTarget AddressTarget(string ownerCompany) => new(DeliveryTargetKind.Addresses, ownerCompany);
 
     private static SubscriptionSource SourceOf(Subscription subscription) =>
         new(subscription.Id, subscription.Owner, subscription.Recipients.Kind, subscription.Mandatory);

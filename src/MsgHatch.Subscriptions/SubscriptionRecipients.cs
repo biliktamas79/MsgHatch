@@ -3,8 +3,8 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Subscriptions;
 
 /// <summary>
-/// The recipients of a subscription (D89). For <see cref="RecipientKind.ScopeUsers"/> and
-/// <see cref="RecipientKind.Company"/>, <see cref="Users"/> is empty. Two values are equal when their kinds are equal and
+/// The recipients of a subscription (D89, D351). For <see cref="RecipientKind.ScopeUsers"/>, <see cref="RecipientKind.Company"/>,
+/// and <see cref="RecipientKind.Addresses"/>, <see cref="Users"/> is empty. Two values are equal when their kinds are equal and
 /// their users are equal in the same order, so that a subscription read back from a store is equal to the stored one.
 /// </summary>
 /// <param name="Kind">The kind of the recipients.</param>
@@ -16,6 +16,9 @@ public sealed record SubscriptionRecipients(RecipientKind Kind, IReadOnlyList<Us
 
     /// <summary>The company that the event concerns.</summary>
     public static SubscriptionRecipients Company { get; } = new(RecipientKind.Company, []);
+
+    /// <summary>The fixed address lists of the channel settings.</summary>
+    public static SubscriptionRecipients Addresses { get; } = new(RecipientKind.Addresses, []);
 
     /// <summary>Gives named users, in their order.</summary>
     /// <param name="users">The users. The value keeps a copy of the list.</param>

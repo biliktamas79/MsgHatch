@@ -50,9 +50,21 @@ services.AddMsgHatch()
     .UseRecipientDirectory<ShopRecipients>();
 ```
 
-The monitor then reads `UserProfile.Company` of a user from the recipient directory of the tenant, one time for each user, and keeps it in memory for the life of the process. A company target gives its own id. A directory error gives no company and one Warning with the event id 1138, and the next closed second asks again. A host with no directory gives no company for a user.
+The monitor then reads `UserProfile.Company` of a user from the recipient directory of the tenant, one time for each user, and keeps it in memory for the life of the process. A company target gives its own id, and an address target gives its id, which is the owner company, or no company for a default subscription. A directory error gives no company and one Warning with the event id 1138, and the next closed second asks again. A host with no directory gives no company for a user.
+
+## Subscriptions for addresses
+
+A default or company subscription with the recipients `SubscriptionRecipients.Addresses` sends one message to the fixed address lists of its settings, with no address from the directory (D351). Its settings implement `IAddressListSettings` of `MsgHatch.Domain`, for example `EmailChannelSettings`, with at least one `To` address. A subscription with other recipients has no address in `To`, `Cc`, or `Bcc`, because each user would get a copy. A company subscription sends for each event that concerns the company, and a default subscription for each event. The route has the target `Addresses` with the id of the owner company, or an empty id for a default subscription, no address, and the template scope of the owner company (D352). `docs/subscription-domain.md` of the repository has the rules and the examples.
 
 ## Version history
+
+### 0.13.0 (2026-12-02)
+
+- Breaking: `RecipientKind` has the new member `Addresses` at the end, with `SubscriptionRecipients.Addresses` (D351). A switch on the kind needs one more case.
+- Breaking: `TargetSource` has the new member `Addresses`, and `AddressSource` the new member `ChannelSettings`, at the end, for the resolution trace of a subscription for addresses.
+- A subscription for addresses of the default or the company level sends one message to the address lists of its settings, with the target `Addresses` and no address (D352). The language comes from the settings, or else from the default language of the owner company, or else from `MsgHatchOptions.DefaultLanguage`. The router loads the profile of the owner company for it.
+- The rules 2.3.14 and 2.3.15 of a change: a subscription for addresses has settings with at least one `To` address, and a subscription with other recipients has no address in `To`, `Cc`, or `Bcc`. `SubscriptionDraftRules` checks them, so a client gives the same error with no HTTP call.
+- The traffic scope resolver of `UseSubscriptions` gives the id of an address target as the company, or no company for an empty id.
 
 ### 0.11.0 (2026-12-01)
 
