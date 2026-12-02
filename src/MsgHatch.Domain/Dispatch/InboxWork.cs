@@ -15,7 +15,8 @@ namespace MsgHatch.Domain.Dispatch;
 /// <summary>
 /// The work of the inbox loop: it claims the received messages, and runs the steps 2 to 6 for each one in its own DI
 /// scope, with the tenant of the message (section 4.8, D126, D130). It is the outer boundary of the consumer code of
-/// the pipeline, so an exception of a router or a loader fails the message with <see cref="Errors.Exception"/>.
+/// the pipeline, so an exception of a router or a loader fails the message with <see cref="Errors.Exception"/>, and the
+/// log event 1401 has the exception (D368).
 /// </summary>
 internal sealed class InboxWork(
     IInboxDispatchStore store, IServiceScopeFactory scopes, FrozenDictionary<MessageType, IMessageHandler> handlers,
@@ -40,7 +41,13 @@ internal sealed class InboxWork(
         try
         {
             var processed = await RunPipelineAsync(message, ct);
-            return IsStoppedByTheHost(processed, ct) ? ItemResult.None : await RecordAsync(message, processed.Error, ct);
+            if (IsStoppedByTheHost(processed, ct))
+            {
+                return ItemResult.None;
+            }
+
+            LogWhenThrown(message, processed.Error);
+            return await RecordAsync(message, processed.Error, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -48,12 +55,23 @@ internal sealed class InboxWork(
         }
         catch (Exception exception)
         {
-            logger.ReceivedMessageFailed(
-                message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags, Errors.Exception.Code,
-                Errors.Exception.Name, exception);
+            LogException(message, exception);
             return ItemResult.None;
         }
     }
+
+    private void LogWhenThrown(ReceivedMessage message, Error? error)
+    {
+        if (error is { Exception: { } exception } && error.Type == Errors.Exception)
+        {
+            LogException(message, exception);
+        }
+    }
+
+    private void LogException(ReceivedMessage message, Exception exception) =>
+        logger.ReceivedMessageFailed(
+            message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags, Errors.Exception.Code,
+            Errors.Exception.Name, exception);
 
     private async ValueTask<ErrorOr<NotificationResult>> RunPipelineAsync(ReceivedMessage message, CancellationToken ct)
     {

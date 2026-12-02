@@ -227,6 +227,10 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 
 ## Version history
 
+### 0.15.0 (2026-12-02)
+
+- An `Errors.Exception` from an exception of host code has the name of the exception type as its message, and keeps the exception in `Error.Exception` (D368). This applies to a router or a loader of the pipeline, a transport or an upgrade function that throws, and a claim that throws. So `LastError` of the inbox and `PublishTry.ErrorMessage` keep no text of the exception, for example no email address. The inbox logs the event 1401 with the exception, as the outbox logs the event 1400.
+
 ### 0.13.0 (2026-12-02)
 
 - Breaking: `DeliveryTargetKind` has the new member `Addresses` at the end (D352). It is the target of the fixed address lists of the channel settings, and its id names the lists. A switch on the kind needs one more case. `DeterministicId` writes the byte `l` for it, so an address target and a company target with the same id give different ids.

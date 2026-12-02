@@ -2,7 +2,8 @@ namespace MsgHatch.Domain.Failures;
 
 /// <summary>
 /// The outer boundary of a public entry point (section 4.12): it turns a cancellation into
-/// <see cref="Errors.OperationCancelled"/>, and an unexpected exception of consumer code into <see cref="Errors.Exception"/>.
+/// <see cref="Errors.OperationCancelled"/>, and an unexpected exception of consumer code into <see cref="Errors.Exception"/>
+/// with the name of the exception type as its message (D368).
 /// </summary>
 internal static class Boundary
 {
@@ -22,7 +23,13 @@ internal static class Boundary
         }
         catch (Exception exception)
         {
-            return new Error(Errors.Exception, exception.Message, exception);
+            return ErrorOf(exception);
         }
     }
+
+    /// <summary>
+    /// The error of an exception of host code (D368). The text of the exception can have a payload value, for example an
+    /// email address, and the stored tries keep the message, so the message is only the name of the exception type.
+    /// </summary>
+    public static Error ErrorOf(Exception exception) => new(Errors.Exception, exception.GetType().Name, exception);
 }

@@ -258,10 +258,10 @@ public sealed class InboxProcessorUnitTests
     }
 
     [Fact]
-    public async Task ProcessPendingAsync_RouterThatThrows_FailsTheMessageWithExceptionAndANextTryTime()
+    public async Task ProcessPendingAsync_RouterThatThrows_FailsTheMessageWithTheNameOfTheExceptionTypeAndANextTryTime_D368()
     {
         // Arrange
-        _router.RouteAsync(default!, Ct).ThrowsForAnyArgs(new InvalidOperationException("defective router"));
+        _router.RouteAsync(default!, Ct).ThrowsForAnyArgs(new InvalidOperationException($"defective router for {_address}"));
         await using var provider = Build();
         var message = await AddAsync(provider, AMessage());
 
@@ -270,8 +270,44 @@ public sealed class InboxProcessorUnitTests
 
         // Assert
         var delivery = Stored(provider, message).Delivery;
-        Assert.Equal((DeliveryStatus.Pending, "Exception: defective router"), (delivery.Status, delivery.LastError));
+        Assert.Equal((DeliveryStatus.Pending, "Exception: InvalidOperationException"), (delivery.Status, delivery.LastError));
         _ = _router.Received(1).RouteAsync(Arg.Is<ReceivedMessage<TestEvent>>(m => m.Delivery.Id == message.Delivery.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_RouterThatThrows_LogsTheEvent1401WithTheException_D368()
+    {
+        // Arrange
+        var thrown = new InvalidOperationException($"defective router for {_address}");
+        _router.RouteAsync(default!, Ct).ThrowsForAnyArgs(thrown);
+        await using var provider = Build();
+        await AddAsync(provider, AMessage());
+
+        // Act
+        await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1401);
+        Assert.Equal((LogLevel.Error, "500", thrown), (record.Level, record.GetStructuredStateValue("ErrorCode"), record.Exception));
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_ClaimThatThrows_GivesExceptionWithTheExceptionAndTheNameOfItsType_D368()
+    {
+        // Arrange
+        var thrown = new InvalidOperationException("The file /data/inbox/tenants/acme/pending is locked.");
+        var store = Substitute.For<IInboxDispatchStore>();
+        store.ClaimDueAsync(default, default, default, Ct).ThrowsAsyncForAnyArgs(thrown);
+        await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
+
+        // Act
+        var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        Assert.Equal(
+            ((ErrorType?)Errors.Exception, thrown, nameof(InvalidOperationException)),
+            (summary.Error?.Type, summary.Error?.Exception, summary.Error?.Message));
+        await store.Received(1).ClaimDueAsync(10, Arg.Any<DateTime>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

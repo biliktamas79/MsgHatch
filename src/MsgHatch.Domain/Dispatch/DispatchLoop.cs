@@ -144,7 +144,7 @@ internal sealed class DispatchLoop<T>(
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return new Error(Errors.Exception, exception.Message, exception);
+            return Boundary.ErrorOf(exception);
         }
     }
 

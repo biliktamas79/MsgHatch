@@ -204,7 +204,7 @@ internal sealed class OutboxChannelWork(
     {
         LogException(message, exception);
         var thrown = TryOf(
-            message, tryNumber, startedAtUtc, time.GetUtcNowDateTime(), new Error(Errors.Exception, exception.Message, exception));
+            message, tryNumber, startedAtUtc, time.GetUtcNowDateTime(), Boundary.ErrorOf(exception));
         return await RecordAsync(message, thrown, NextTryAtUtc(message, thrown), ct);
     }
 

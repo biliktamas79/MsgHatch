@@ -331,6 +331,22 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     [Fact]
+    public async Task DispatchPendingAsync_TransportThatThrows_RecordsATryWithTheNameOfTheExceptionTypeAsItsMessage_D368()
+    {
+        // Arrange
+        var message = AMessage();
+        _doubles.ClaimsGive(TestChannel.Id, Claim(message));
+        await using var provider = _doubles.Build(transports: AThrowingTransport());
+
+        // Act
+        await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
+
+        // Assert
+        var record = await _doubles.NextRecordAsync();
+        Assert.Equal((message.Delivery.Id, nameof(InvalidOperationException)), (record.Try.OutgoingMessageId, record.Try.ErrorMessage));
+    }
+
+    [Fact]
     public async Task DispatchPendingAsync_TransportThatThrowsOnTheLastTry_RecordsNoNextTryTimeAndFailsTheMessage()
     {
         // Arrange
@@ -381,7 +397,7 @@ public sealed partial class OutboxDispatcherUnitTests
     private static ITransport AThrowingTransport()
     {
         var transport = TestTransports.For(TestChannel.Id);
-        transport.SendAsync(default!, default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("defective transport"));
+        transport.SendAsync(default!, default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("defective transport for client1@example.com"));
         return transport;
     }
 
