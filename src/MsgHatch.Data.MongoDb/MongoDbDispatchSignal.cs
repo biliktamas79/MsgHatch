@@ -24,7 +24,7 @@ namespace MsgHatch.Data.MongoDb;
 /// notifications before one insert become one document for each topic.
 /// </para>
 /// </summary>
-public sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable
+internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable
 {
     /// <summary>The name of the collection of the notifications (D304).</summary>
     public const string SignalCollectionName = "msghatch_signals";

@@ -18,7 +18,7 @@ namespace MsgHatch.Channels.Broker;
 /// </summary>
 /// <param name="client">The broker client.</param>
 /// <param name="registry">The content type registry, which gives the JSON options of each envelope (D299).</param>
-public sealed class BrokerTransport(IBrokerClient client, IContentTypeRegistry registry) : ITransport
+internal sealed class BrokerTransport(IBrokerClient client, IContentTypeRegistry registry) : ITransport
 {
     /// <inheritdoc />
     public ChannelId Channel => BrokerChannel.Id;

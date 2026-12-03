@@ -45,6 +45,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 ### 0.16.0 (2026-12-02)
 
 - The client sends the `version` of a save as a JSON string, and reads a string or a number (D374). The API does not change.
+- Breaking: `TemplateApiClientOptionsValidator` is internal, because only the setup methods build it (D380). The setup validates the options at the start, as before.
 
 ### 0.9.0 (2026-11-26)
 

@@ -21,6 +21,7 @@
 @code {
     /// <summary>The title of the page.</summary>
     [Parameter]
+    [EditorRequired]
     public string Title { get; set; } = string.Empty;
 
     /// <summary>The links next to the title, for example to other pages of the admin UI.</summary>

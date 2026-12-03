@@ -1,11 +1,17 @@
 using System.Globalization;
+using Microsoft.Extensions.Options;
 using MsgHatch.Subscriptions.Caching;
+using MsgHatch.Subscriptions.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
+using NSubstitute;
 
 namespace MsgHatch.Subscriptions.Tests.Unit.Caching;
 
 public sealed class SubscriptionCacheOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<SubscriptionCacheOptions> _validator =
+        OptionsFailures.ValidatorOf<SubscriptionCacheOptions>(static builder => builder.UseSubscriptionCache(static _ => Substitute.For<ISubscriptionCacheBackend>()));
+
     private const string _expiration = nameof(SubscriptionCacheOptions.Expiration);
     private const string _keyPrefix = nameof(SubscriptionCacheOptions.KeyPrefix);
 
@@ -42,7 +48,7 @@ public sealed class SubscriptionCacheOptionsValidatorUnitTests
         var options = new SubscriptionCacheOptions { Expiration = TimeSpan.Parse(value, CultureInfo.InvariantCulture) };
 
         // Act
-        var result = new SubscriptionCacheOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -57,7 +63,7 @@ public sealed class SubscriptionCacheOptionsValidatorUnitTests
         var options = new SubscriptionCacheOptions { KeyPrefix = value! };
 
         // Act
-        var result = new SubscriptionCacheOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

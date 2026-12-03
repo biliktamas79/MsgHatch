@@ -4,4 +4,4 @@ namespace MsgHatch.Templates.Api.Client;
 
 /// <summary>The source-generated validator of <see cref="TemplateApiClientOptions"/> (D64).</summary>
 [OptionsValidator]
-public sealed partial class TemplateApiClientOptionsValidator : IValidateOptions<TemplateApiClientOptions>;
+internal sealed partial class TemplateApiClientOptionsValidator : IValidateOptions<TemplateApiClientOptions>;

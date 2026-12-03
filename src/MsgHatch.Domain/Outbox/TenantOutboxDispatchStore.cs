@@ -15,7 +15,7 @@ namespace MsgHatch.Domain.Outbox;
 /// tenant source in turn. A try goes to the store of the tenant of the message. <c>UseStorageForEachTenant</c>
 /// registers it.
 /// </summary>
-public sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
+internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
 {
     private readonly TenantDispatch<IOutboxDispatchStore> _dispatch;
 

@@ -1,9 +1,14 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Dispatch.NamedPipes.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Dispatch.NamedPipes.Tests.Unit;
 
 public sealed class NamedPipeSignalOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<NamedPipeSignalOptions> _validator =
+        OptionsFailures.ValidatorOf<NamedPipeSignalOptions>(static builder => builder.UseNamedPipeDispatchSignal());
+
     private const string _prefix = nameof(NamedPipeSignalOptions.PipeNamePrefix);
 
     public static TheoryData<string?, string[]> PrefixRows => new()
@@ -25,7 +30,7 @@ public sealed class NamedPipeSignalOptionsValidatorUnitTests
         var options = new NamedPipeSignalOptions { PipeNamePrefix = value! };
 
         // Act
-        var result = new NamedPipeSignalOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

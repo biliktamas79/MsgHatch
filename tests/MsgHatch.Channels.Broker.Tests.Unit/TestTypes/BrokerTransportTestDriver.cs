@@ -1,20 +1,35 @@
+using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 
 namespace MsgHatch.Channels.Broker.Tests.Unit.TestTypes;
 
 /// <summary>
 /// The driver of the broker transport tests: a broker client substitute as the provider, and a registry with the entry of
-/// the content type of <see cref="BrokerMessages"/>.
+/// the content type of <see cref="BrokerMessages"/>, and the transport of <c>UseBrokerClient</c> with no logging wrapper,
+/// because the transport type is internal (D380).
 /// </summary>
-public sealed class BrokerTransportTestDriver : ITransportTestDriver
+public sealed class BrokerTransportTestDriver : ITransportTestDriver, IDisposable
 {
+    private readonly ServiceProvider _services;
+
+    public BrokerTransportTestDriver()
+    {
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:EnableLogging"] = "false" });
+        services.AddMsgHatch().UseInMemoryStores().UseBrokerClient(_ => Client).AddContentTypeOfBrokerMessages();
+        _services = services.Build();
+    }
+
     public IBrokerClient Client { get; } = Substitute.For<IBrokerClient>();
 
-    public IContentTypeRegistry Registry { get; } = BrokerMessages.ARegistry();
+    public ITransport Transport => _services.GetRequiredService<ITransport>();
+
+    public void Dispose() => _services.Dispose();
 
     public OutgoingMessage AMessage() => BrokerMessages.AnOutgoingMessage();
 

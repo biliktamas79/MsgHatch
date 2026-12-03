@@ -4,4 +4,4 @@ namespace MsgHatch.Api.Client;
 
 /// <summary>The source-generated validator of <see cref="TrafficApiClientOptions"/> (D64).</summary>
 [OptionsValidator]
-public sealed partial class TrafficApiClientOptionsValidator : IValidateOptions<TrafficApiClientOptions>;
+internal sealed partial class TrafficApiClientOptionsValidator : IValidateOptions<TrafficApiClientOptions>;

@@ -25,7 +25,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql;
 /// notification for each topic.
 /// </para>
 /// </summary>
-public sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
+internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
 {
     private const string _listen = "LISTEN msghatch_dispatch";
     private const string _notify = "SELECT pg_notify('msghatch_dispatch', @payload)";

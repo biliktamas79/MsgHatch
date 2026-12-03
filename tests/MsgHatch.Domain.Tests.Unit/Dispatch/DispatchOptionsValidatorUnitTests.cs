@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
@@ -6,6 +7,9 @@ namespace MsgHatch.Domain.Tests.Unit.Dispatch;
 
 public sealed class DispatchOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<DispatchOptions> _validator =
+        OptionsFailures.ValidatorOf<DispatchOptions>(static _ => { });
+
     private const string _maxDegreeOfParallelism = nameof(DispatchOptions.MaxDegreeOfParallelism);
     private const string _queueCapacity = nameof(DispatchOptions.QueueCapacity);
     private const string _lease = nameof(DispatchOptions.Lease);
@@ -91,7 +95,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions();
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Outbox", options);
+        var result = _validator.Validate("Outbox", options);
 
         // Assert
         Assert.True(result.Succeeded);
@@ -105,7 +109,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { MaxDegreeOfParallelism = value, QueueCapacity = 4096 };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Outbox", options);
+        var result = _validator.Validate("Outbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -119,7 +123,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { MaxDegreeOfParallelism = 1, QueueCapacity = value };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Outbox", options);
+        var result = _validator.Validate("Outbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -133,7 +137,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { Lease = value, LeaseSafetyMargin = TimeSpan.Zero };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Outbox", options);
+        var result = _validator.Validate("Outbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -147,7 +151,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { Lease = TimeSpan.FromHours(1), LeaseSafetyMargin = value };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Inbox", options);
+        var result = _validator.Validate("Inbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -161,7 +165,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { PollInterval = value, MaxPollInterval = TimeSpan.FromHours(1) };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Inbox", options);
+        var result = _validator.Validate("Inbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -175,7 +179,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { PollInterval = TimeSpan.FromMilliseconds(10), MaxPollInterval = value };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Inbox", options);
+        var result = _validator.Validate("Inbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -189,7 +193,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { MaxDegreeOfParallelism = parallelism, QueueCapacity = queueCapacity };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Outbox", options);
+        var result = _validator.Validate("Outbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -203,7 +207,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { Lease = lease, LeaseSafetyMargin = margin };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Outbox", options);
+        var result = _validator.Validate("Outbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -217,7 +221,7 @@ public sealed class DispatchOptionsValidatorUnitTests
         var options = new DispatchOptions { PollInterval = poll, MaxPollInterval = maxPoll };
 
         // Act
-        var result = new DispatchOptionsValidator().Validate("Outbox", options);
+        var result = _validator.Validate("Outbox", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

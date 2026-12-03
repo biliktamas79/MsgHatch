@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Data.MongoDb.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Data.MongoDb.Tests.Unit;
@@ -5,6 +7,9 @@ namespace MsgHatch.Data.MongoDb.Tests.Unit;
 /// <summary>The options tests of <see cref="MongoDbStoreOptions"/>. They need no database.</summary>
 public sealed class MongoDbStoreOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<MongoDbStoreOptions> _validator =
+        OptionsFailures.ValidatorOf<MongoDbStoreOptions>(static builder => builder.UseMongoDbStores());
+
     private const string _connectionString = nameof(MongoDbStoreOptions.ConnectionString);
 
     private const string _databaseName = nameof(MongoDbStoreOptions.DatabaseName);
@@ -42,7 +47,7 @@ public sealed class MongoDbStoreOptionsValidatorUnitTests
         var options = new MongoDbStoreOptions();
 
         // Act
-        var result = new MongoDbStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal([_connectionString], OptionsFailures.FailedProperties(result));
@@ -57,7 +62,7 @@ public sealed class MongoDbStoreOptionsValidatorUnitTests
         var options = new MongoDbStoreOptions { ConnectionString = value! };
 
         // Act
-        var result = new MongoDbStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -72,7 +77,7 @@ public sealed class MongoDbStoreOptionsValidatorUnitTests
         var options = new MongoDbStoreOptions { ConnectionString = _server, DatabaseName = value! };
 
         // Act
-        var result = new MongoDbStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

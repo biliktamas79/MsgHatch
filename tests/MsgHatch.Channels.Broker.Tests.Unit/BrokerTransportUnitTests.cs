@@ -14,9 +14,11 @@ namespace MsgHatch.Channels.Broker.Tests.Unit;
 /// headers that it builds for the broker client, the values of the outgoing message that it gives to the client, and the
 /// JSON type information of the payload from the content type registry (section 4.6, section 4.8, D299).
 /// </summary>
-public sealed class BrokerTransportUnitTests : TransportTestsBase<BrokerTransport>
+public sealed class BrokerTransportUnitTests : TransportTestsBase<ITransport>, IDisposable
 {
     private static readonly Guid _id = new("0b6f9a40-6a3e-4c55-9a5c-0d7e3c1b2a11");
+
+    private readonly BrokerTransportTestDriver _driver;
 
     private readonly IBrokerClient _client;
 
@@ -26,7 +28,9 @@ public sealed class BrokerTransportUnitTests : TransportTestsBase<BrokerTranspor
     }
 
     private BrokerTransportUnitTests(BrokerTransportTestDriver driver)
-        : base(new BrokerTransport(driver.Client, driver.Registry), driver) => _client = driver.Client;
+        : base(driver.Transport, driver) => (_driver, _client) = (driver, driver.Client);
+
+    public void Dispose() => _driver.Dispose();
 
     public static TheoryData<string, string?, MessageFlags, string?, Dictionary<string, string>?, string[]> HeaderRows => new()
     {

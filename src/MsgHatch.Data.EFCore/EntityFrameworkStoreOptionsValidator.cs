@@ -4,4 +4,4 @@ namespace MsgHatch.Data.EFCore;
 
 /// <summary>The source-generated validator of <see cref="EntityFrameworkStoreOptions"/> (D64).</summary>
 [OptionsValidator]
-public sealed partial class EntityFrameworkStoreOptionsValidator : IValidateOptions<EntityFrameworkStoreOptions>;
+internal sealed partial class EntityFrameworkStoreOptionsValidator : IValidateOptions<EntityFrameworkStoreOptions>;

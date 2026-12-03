@@ -4,4 +4,4 @@ namespace MsgHatch.Subscriptions.Api.Client;
 
 /// <summary>The source-generated validator of <see cref="SubscriptionApiClientOptions"/> (D64).</summary>
 [OptionsValidator]
-public sealed partial class SubscriptionApiClientOptionsValidator : IValidateOptions<SubscriptionApiClientOptions>;
+internal sealed partial class SubscriptionApiClientOptionsValidator : IValidateOptions<SubscriptionApiClientOptions>;

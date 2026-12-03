@@ -5,7 +5,7 @@ using MsgHatch.Domain.Tests.Unit.TestTypes;
 namespace MsgHatch.Domain.Tests.Unit.Outbox;
 
 /// <summary>The outbox composite on an in-memory store for each key: the store of <c>TenantKey.None</c>, two tenants, and the other tenants of the contract tests.</summary>
-public sealed partial class TenantOutboxDispatchStoreUnitTests : OutboxStoreTestsBase<TenantOutboxDispatchStore>
+public sealed partial class TenantOutboxDispatchStoreUnitTests : OutboxStoreTestsBase<IOutboxDispatchStore>
 {
     public TenantOutboxDispatchStoreUnitTests()
         : this(new TenantTestStores())

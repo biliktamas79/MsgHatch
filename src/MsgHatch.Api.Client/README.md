@@ -79,6 +79,7 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the delivery client sends the query values and the body values of a UTC time with the names of D379, so it needs the delivery routes of 0.16.0.
+- Breaking: `DeliveryApiClientOptionsValidator`, `RegistryApiClientOptionsValidator`, and `TrafficApiClientOptionsValidator` are internal, because only the setup methods build them (D380). The setup validates the options at the start, as before.
 
 ### 0.11.0 (2026-12-01)
 

@@ -1,13 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Domain.Delivery;
-using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Routing;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
+using NSubstitute;
+using SetupParts = MsgHatch.Domain.Tests.Unit.TestTypes.SetupParts;
 using OrderLoader = MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestOrderLoader;
 using TestHost = MsgHatch.Domain.Tests.Unit.TestTypes.TestHost;
 
@@ -53,7 +55,7 @@ public sealed class ReadmeUnitTests
         #endregion
 
         // Act
-        var error = new EmailChannelSettingsValidator().Validate(settings, ChannelFeatures.Languages | ChannelFeatures.RichText);
+        var error = SetupParts.SettingsValidatorOf(static builder => builder.UseEmailClient(static _ => Substitute.For<IEmailClient>())).Validate(settings, ChannelFeatures.Languages | ChannelFeatures.RichText);
 
         // Assert
         Assert.Null(error);

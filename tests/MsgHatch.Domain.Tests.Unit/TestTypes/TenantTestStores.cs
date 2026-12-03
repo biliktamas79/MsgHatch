@@ -51,9 +51,9 @@ public sealed class TenantTestStores
 
     public Dictionary<TenantKey, IOutboxDispatchStore> OutboxDispatchStores { get; } = [];
 
-    public TenantInboxDispatchStore InboxDispatch => (TenantInboxDispatchStore)Provider.GetRequiredService<IInboxDispatchStore>();
+    public IInboxDispatchStore InboxDispatch => Provider.GetRequiredService<IInboxDispatchStore>();
 
-    public TenantOutboxDispatchStore OutboxDispatch => (TenantOutboxDispatchStore)Provider.GetRequiredService<IOutboxDispatchStore>();
+    public IOutboxDispatchStore OutboxDispatch => Provider.GetRequiredService<IOutboxDispatchStore>();
 
     public IReadOnlyList<TenantId> Tenants
     {

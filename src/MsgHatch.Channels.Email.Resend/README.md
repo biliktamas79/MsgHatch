@@ -49,6 +49,10 @@ The example has no `ApiKey`, because the key comes from a secret store, for exam
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `ResendOptionsValidator` is internal, because only `UseResend` builds it (D380). The setup validates the options at the start, as before.
+
 ### 0.13.0 (2026-12-02)
 
 - The client sends each address of the list `EmailMessage.To` in `to`, and the addresses of `EmailMessage.ReplyTo` in `reply_to` (D353). Resend accepts at most 50 addresses in `to`.

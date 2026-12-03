@@ -20,6 +20,10 @@ services.AddMsgHatchTemplatesAdminUI()
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: each component is sealed (D380). A host uses the pages and does not derive from them.
+
 ### 0.7.1 (2026-11-26)
 
 - The package has the MsgHatch icon. The code and the API do not change.

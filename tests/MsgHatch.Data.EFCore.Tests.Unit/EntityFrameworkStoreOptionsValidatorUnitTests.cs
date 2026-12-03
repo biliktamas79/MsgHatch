@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Data.EFCore.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Data.EFCore.Tests.Unit;
@@ -5,6 +7,9 @@ namespace MsgHatch.Data.EFCore.Tests.Unit;
 /// <summary>The options tests of <see cref="EntityFrameworkStoreOptions"/>. They need no database.</summary>
 public sealed class EntityFrameworkStoreOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<EntityFrameworkStoreOptions> _validator =
+        OptionsFailures.ValidatorOf<EntityFrameworkStoreOptions>(static builder => builder.UseEntityFrameworkStores(static _ => { }));
+
     private const string _schema = nameof(EntityFrameworkStoreOptions.Schema);
 
     private const string _textCollation = nameof(EntityFrameworkStoreOptions.TextCollation);
@@ -59,7 +64,7 @@ public sealed class EntityFrameworkStoreOptionsValidatorUnitTests
         var options = new EntityFrameworkStoreOptions();
 
         // Act
-        var result = new EntityFrameworkStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(("msghatch", (string?)null, Array.Empty<string>()), (options.Schema, options.TextCollation, OptionsFailures.FailedProperties(result)));
@@ -73,7 +78,7 @@ public sealed class EntityFrameworkStoreOptionsValidatorUnitTests
         var options = new EntityFrameworkStoreOptions { Schema = value! };
 
         // Act
-        var result = new EntityFrameworkStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -87,7 +92,7 @@ public sealed class EntityFrameworkStoreOptionsValidatorUnitTests
         var options = new EntityFrameworkStoreOptions { TextCollation = value };
 
         // Act
-        var result = new EntityFrameworkStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -101,7 +106,7 @@ public sealed class EntityFrameworkStoreOptionsValidatorUnitTests
         var options = new EntityFrameworkStoreOptions { JsonColumnType = value };
 
         // Act
-        var result = new EntityFrameworkStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

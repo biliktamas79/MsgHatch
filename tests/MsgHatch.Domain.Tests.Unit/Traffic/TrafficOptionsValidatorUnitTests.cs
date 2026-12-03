@@ -9,6 +9,9 @@ namespace MsgHatch.Domain.Tests.Unit.Traffic;
 /// <summary>The settings of the traffic monitoring (D343): the range of the kept seconds, and the section of the setup.</summary>
 public sealed class TrafficOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<TrafficOptions> _validator =
+        OptionsFailures.ValidatorOf<TrafficOptions>(static builder => builder.UseTrafficMonitoring());
+
     private const string _historySeconds = nameof(TrafficOptions.HistorySeconds);
 
     public static TheoryData<int, string[]> HistorySecondsRows => new()
@@ -29,7 +32,7 @@ public sealed class TrafficOptionsValidatorUnitTests
         var options = new TrafficOptions { HistorySeconds = value };
 
         // Act
-        var result = new TrafficOptionsValidator().Validate(name: null, options);
+        var result = _validator.Validate(name: null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

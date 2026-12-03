@@ -83,6 +83,10 @@ The template setup methods register the template management API in the process: 
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `FileTemplateOptionsValidator` is internal, because only `UseFileTemplates` builds it (D380). The setup validates the options at the start, as before.
+
 ### 0.14.0 (2026-12-02)
 
 - Breaking: the message type `Partials` is reserved for the partials of the template engines (D363). A registration of a template engine for a message type with this name fails at startup. `TemplatePartials` gives the type and the rule of the name of a partial.

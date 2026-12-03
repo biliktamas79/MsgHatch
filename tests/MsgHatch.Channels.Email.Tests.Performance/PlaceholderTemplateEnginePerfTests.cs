@@ -1,13 +1,18 @@
 using System.Globalization;
 using BenchmarkDotNet.Attributes;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Templates.Placeholders;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Templates;
+using MsgHatch.Templates.DependencyInjection;
 
 namespace MsgHatch.Channels.Email.Tests.Performance;
 
@@ -39,7 +44,8 @@ public class PlaceholderTemplateEnginePerfTests
     private PlaceholderTemplateEngine<PerfPayload> _hits = null!;
     private PlaceholderTemplateEngine<PerfPayload> _misses = null!;
     private ITemplate<PerfPayload> _template = null!;
-    private EmailComposer<string, PerfPayload> _composer = null!;
+    private ServiceProvider _services = null!;
+    private IEnvelopeComposer<string, EmailMessage> _composer = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -48,8 +54,11 @@ public class PlaceholderTemplateEnginePerfTests
         _hits = new PlaceholderTemplateEngine<PerfPayload>(tenantStore: null, PerfTemplateStore.OneVersion(), options);
         _misses = new PlaceholderTemplateEngine<PerfPayload>(tenantStore: null, PerfTemplateStore.NewVersions(_maxInvocations), options);
         _template = _hits.PrepareAsync(_request, default).GetAwaiter().GetResult().Value;
-        _composer = new EmailComposer<string, PerfPayload>(new PerfPayloadLoader(), _hits);
+        _composer = ComposerOfTheSetup();
     }
+
+    [GlobalCleanup]
+    public void Cleanup() => _services.Dispose();
 
     [Benchmark(Baseline = true)]
     public ErrorOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheHit() =>
@@ -66,4 +75,16 @@ public class PlaceholderTemplateEnginePerfTests
     [Benchmark]
     public ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>> ComposeAsync_OneEmail() =>
         _composer.ComposeAsync(_message, _routes, default).GetAwaiter().GetResult();
+
+    private IEnvelopeComposer<string, EmailMessage> ComposerOfTheSetup()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddMsgHatch(static o => o.EnableLogging = false)
+            .UseTemplateStore(static _ => PerfTemplateStore.OneVersion())
+            .AddMessage(PerfTemplateStore.Type.Name, 1, PerfJson.Default.String, static m => m
+                .WithPayload<PerfPayload>(static (_, _) => new PerfPayloadLoader(), static p => p.AsEmail("PerfEmail")));
+        _services = services.BuildServiceProvider();
+        return _services.CreateScope().ServiceProvider.GetRequiredService<IEnvelopeComposer<string, EmailMessage>>();
+    }
 }

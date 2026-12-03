@@ -1,10 +1,16 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Channels.Email.AmazonSes.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
+using DomainOptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.AmazonSes.Tests.Unit;
 
 public sealed class AmazonSesOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<AmazonSesOptions> _validator =
+        DomainOptionsFailures.ValidatorOf<AmazonSesOptions>(static builder => builder.UseAmazonSes());
+
     private const string _senderEmail = nameof(AmazonSesOptions.SenderEmail);
     private const string _senderName = nameof(AmazonSesOptions.SenderName);
     private const string _region = nameof(AmazonSesOptions.Region);
@@ -44,7 +50,7 @@ public sealed class AmazonSesOptionsValidatorUnitTests
         var options = new AmazonSesOptions { SenderEmail = value! };
 
         // Act
-        var result = new AmazonSesOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -58,7 +64,7 @@ public sealed class AmazonSesOptionsValidatorUnitTests
         var options = new AmazonSesOptions { SenderEmail = "noreply@example.com", SenderName = new string('n', length) };
 
         // Act
-        var result = new AmazonSesOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -72,7 +78,7 @@ public sealed class AmazonSesOptionsValidatorUnitTests
         var options = new AmazonSesOptions { SenderEmail = "noreply@example.com", Region = value };
 
         // Act
-        var result = new AmazonSesOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

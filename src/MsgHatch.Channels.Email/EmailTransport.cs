@@ -10,7 +10,7 @@ namespace MsgHatch.Channels.Email;
 /// Reply-To addresses (section 4.8, D353).
 /// </summary>
 /// <param name="client">The email client.</param>
-public sealed class EmailTransport(IEmailClient client) : ITransport
+internal sealed class EmailTransport(IEmailClient client) : ITransport
 {
     /// <inheritdoc />
     public ChannelId Channel => EmailChannel.Id;

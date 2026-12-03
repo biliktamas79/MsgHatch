@@ -54,6 +54,10 @@ Each address of an email is the address only, or `Name <address>`. SES accepts o
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `AmazonSesOptionsValidator` is internal, because only `UseAmazonSes` builds it (D380). The setup validates the options at the start, as before.
+
 ### 0.13.0 (2026-12-02)
 
 - The client sends each address of the list `EmailMessage.To`, and the addresses of `EmailMessage.ReplyTo` as `ReplyToAddresses` (D353).

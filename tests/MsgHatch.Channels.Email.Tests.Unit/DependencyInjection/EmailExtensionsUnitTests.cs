@@ -121,7 +121,7 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
         // Assert
         Assert.Equal([EmailChannel.Id], channels.Select(static channel => channel.Id));
         Assert.Single(provider.GetRequiredService<IContentTypeRegistry>().Entries, static entry => entry.ContentType == "Settings:Email");
-        Assert.Single(provider.GetServices<IChannelSettingsValidator>(), static validator => validator is EmailChannelSettingsValidator);
+        Assert.Single(provider.GetServices<IChannelSettingsValidator>(), static validator => validator.Channel == EmailChannel.Id);
     }
 
     [Fact]

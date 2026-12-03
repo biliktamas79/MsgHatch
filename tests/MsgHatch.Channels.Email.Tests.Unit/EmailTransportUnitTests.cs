@@ -13,8 +13,10 @@ namespace MsgHatch.Channels.Email.Tests.Unit;
 /// The email transport: the use cases of the transport contract, and the rules that only this transport has: the
 /// envelope and the id that it gives to the email client, and the redirect of a test message (section 4.8).
 /// </summary>
-public sealed class EmailTransportUnitTests : TransportTestsBase<EmailTransport>
+public sealed class EmailTransportUnitTests : TransportTestsBase<ITransport>, IDisposable
 {
+    private readonly EmailTransportTestDriver _driver;
+
     private readonly IEmailClient _client;
 
     public EmailTransportUnitTests()
@@ -23,7 +25,9 @@ public sealed class EmailTransportUnitTests : TransportTestsBase<EmailTransport>
     }
 
     private EmailTransportUnitTests(EmailTransportTestDriver driver)
-        : base(new EmailTransport(driver.Client), driver) => _client = driver.Client;
+        : base(driver.Transport, driver) => (_driver, _client) = (driver, driver.Client);
+
+    public void Dispose() => _driver.Dispose();
 
     [Fact]
     public async Task SendAsync_OutgoingEmail_GivesTheEmailOfTheContentAndTheOutgoingMessageIdToTheClient()

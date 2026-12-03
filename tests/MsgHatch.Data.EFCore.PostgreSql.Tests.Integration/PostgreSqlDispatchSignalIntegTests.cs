@@ -1,8 +1,8 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Data.EFCore.PostgreSql.DependencyInjection;
 using MsgHatch.Data.EFCore.PostgreSql.Tests.Integration.TestTypes;
 using MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
 using MsgHatch.Domain.Dispatch;
@@ -22,7 +22,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Tests.Integration;
 /// connection through a TCP forwarder in the test process, and the wake after the commit of the host. PostgreSQL gives a notification to each listener of the same database, so each test has its own empty
 /// database, and the test of the host has its own database of the migrations.
 /// </summary>
-public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase<PostgreSqlDispatchSignal>, IAsyncLifetime
+public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase<IDispatchSignal>, IAsyncLifetime
 {
     private const int _notListening = 3300;
     private const int _listensAgain = 3301;
@@ -42,18 +42,23 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
     private readonly PostgreSqlFixture _server;
     private readonly PostgreSqlTestDatabase _database;
     private readonly FakeTimeProvider _time;
-    private readonly FakeLogger<PostgreSqlDispatchSignal> _logger;
-    private readonly List<PostgreSqlDispatchSignal> _otherSignals = [];
+    private readonly DispatchSignalHost _host;
+    private readonly List<DispatchSignalHost> _otherHosts = [];
 
     public PostgreSqlDispatchSignalIntegTests(PostgreSqlFixture server)
-        : this(server, server.Database($"signal{Guid.NewGuid():N}"[..22]), TestHost.NewFakeTime(), new FakeLogger<PostgreSqlDispatchSignal>())
+        : this(server, server.Database($"signal{Guid.NewGuid():N}"[..22]), TestHost.NewFakeTime())
+    {
+    }
+
+    private PostgreSqlDispatchSignalIntegTests(PostgreSqlFixture server, PostgreSqlTestDatabase database, FakeTimeProvider time)
+        : this(server, database, time, HostOn(database.ConnectionString, time))
     {
     }
 
     private PostgreSqlDispatchSignalIntegTests(
-        PostgreSqlFixture server, PostgreSqlTestDatabase database, FakeTimeProvider time, FakeLogger<PostgreSqlDispatchSignal> logger)
-        : base(new PostgreSqlDispatchSignal(database.ConnectionString, time, logger)) =>
-        (_server, _database, _time, _logger) = (server, database, time, logger);
+        PostgreSqlFixture server, PostgreSqlTestDatabase database, FakeTimeProvider time, DispatchSignalHost host)
+        : base(host.Signal) =>
+        (_server, _database, _time, _host) = (server, database, time, host);
 
     /// <summary>A payload that wakes no loop, and the topic that the payload names, which a wait of each row waits for.</summary>
     public static TheoryData<string, string, string> PayloadThatIsNotValidRows => new()
@@ -71,10 +76,10 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
 
     public ValueTask DisposeAsync()
     {
-        Signal.Dispose();
-        foreach (var signal in _otherSignals)
+        _host.Dispose();
+        foreach (var host in _otherHosts)
         {
-            signal.Dispose();
+            host.Dispose();
         }
 
         return ValueTask.CompletedTask;
@@ -197,7 +202,7 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
         await ListensAsync(Signal);
         Assert.Equal(
             [(_notListening, LogLevel.Warning, PostgresErrorCodes.AdminShutdown), (_listensAgain, LogLevel.Information, null)],
-            [.. _logger.Collector.GetSnapshot().Select(static record => (record.Id.Id, record.Level, (record.Exception as PostgresException)?.SqlState))]);
+            [.. _host.LogRecords.Select(static record => (record.Id.Id, record.Level, (record.Exception as PostgresException)?.SqlState))]);
     }
 
     [Fact]
@@ -223,14 +228,17 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
         Assert.Null(await CompletedAsync(wait));
     }
 
-    private PostgreSqlDispatchSignal NewSignal() => NewSignal(_database.ConnectionString);
+    private IDispatchSignal NewSignal() => NewSignal(_database.ConnectionString);
 
-    private PostgreSqlDispatchSignal NewSignal(string connectionString)
+    private IDispatchSignal NewSignal(string connectionString)
     {
-        var signal = new PostgreSqlDispatchSignal(connectionString, _time, new FakeLogger<PostgreSqlDispatchSignal>());
-        _otherSignals.Add(signal);
-        return signal;
+        var host = HostOn(connectionString, _time);
+        _otherHosts.Add(host);
+        return host.Signal;
     }
+
+    private static DispatchSignalHost HostOn(string connectionString, FakeTimeProvider time) =>
+        new(EntityFrameworkTestHost.CreateServices(time), builder => builder.UseEntityFrameworkPostgreSqlStores(connectionString).UsePostgreSqlDispatchSignal());
 
     private static TcpForwarder NetworkTo(PostgreSqlTestDatabase database)
     {
@@ -263,9 +271,9 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
     /// Waits until the signal listens: the signal listens from its first wait, and a notification of a test connection
     /// completes a wait of the warm-up channel. A wait that returns an error, for example in the pause, gets a new wait.
     /// </summary>
-    private Task ListensAsync(PostgreSqlDispatchSignal signal) => ListensAsync(signal, _database.ConnectionString);
+    private Task ListensAsync(IDispatchSignal signal) => ListensAsync(signal, _database.ConnectionString);
 
-    private static async Task ListensAsync(PostgreSqlDispatchSignal signal, string connectionString)
+    private static async Task ListensAsync(IDispatchSignal signal, string connectionString)
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);

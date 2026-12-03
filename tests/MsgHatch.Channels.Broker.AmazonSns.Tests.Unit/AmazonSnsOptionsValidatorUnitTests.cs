@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Channels.Broker.AmazonSns.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Broker.AmazonSns.Tests.Unit;
@@ -5,6 +7,9 @@ namespace MsgHatch.Channels.Broker.AmazonSns.Tests.Unit;
 /// <summary>The rules of the SNS options: the region, each topic ARN, a standard topic, and at least one topic (D300, D301).</summary>
 public sealed class AmazonSnsOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<AmazonSnsOptions> _validator =
+        OptionsFailures.ValidatorOf<AmazonSnsOptions>(static builder => builder.UseAmazonSnsBroker());
+
     private const string _topic = "arn:aws:sns:eu-west-1:123456789012:orders";
     private const string _region = nameof(AmazonSnsOptions.Region);
     private const string _defaultTopicArn = nameof(AmazonSnsOptions.DefaultTopicArn);
@@ -41,7 +46,7 @@ public sealed class AmazonSnsOptionsValidatorUnitTests
         var options = new AmazonSnsOptions { Region = value, DefaultTopicArn = _topic };
 
         // Act
-        var result = new AmazonSnsOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -55,7 +60,7 @@ public sealed class AmazonSnsOptionsValidatorUnitTests
         var options = new AmazonSnsOptions { DefaultTopicArn = value };
 
         // Act
-        var result = new AmazonSnsOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal((row, valid ? "" : _defaultTopicArn), (row, string.Join(' ', OptionsFailures.FailedProperties(result))));
@@ -69,7 +74,7 @@ public sealed class AmazonSnsOptionsValidatorUnitTests
         var options = new AmazonSnsOptions { Topics = { ["DEvent"] = _topic, ["EEvent"] = value } };
 
         // Act
-        var result = new AmazonSnsOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal((row, valid ? "" : _topics), (row, string.Join(' ', OptionsFailures.FailedProperties(result))));
@@ -82,7 +87,7 @@ public sealed class AmazonSnsOptionsValidatorUnitTests
         var options = new AmazonSnsOptions { Region = "eu-west-1" };
 
         // Act
-        var result = new AmazonSnsOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal([_topics], OptionsFailures.FailedProperties(result));
@@ -95,7 +100,7 @@ public sealed class AmazonSnsOptionsValidatorUnitTests
         var options = new AmazonSnsOptions { Topics = { ["DEvent"] = _topic } };
 
         // Act
-        var result = new AmazonSnsOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.True(result.Succeeded);

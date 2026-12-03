@@ -145,7 +145,7 @@ public sealed class RegistryApiClientExtensionsUnitTests
     }
 
     [Fact]
-    public void PublicTypes_ClientPackage_AreTheOptionsTheirValidatorAndTheSetupClassWithNoTypeOfSystemNetHttp()
+    public void PublicTypes_ClientPackage_AreTheOptionsAndTheSetupClassWithNoTypeOfSystemNetHttp_D380()
     {
         // Arrange
         var assembly = typeof(RegistryApiClientOptions).Assembly;
@@ -159,7 +159,7 @@ public sealed class RegistryApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ("DeliveryApiClientExtensions, DeliveryApiClientOptions, DeliveryApiClientOptionsValidator, RegistryApiClientExtensions, RegistryApiClientOptions, RegistryApiClientOptionsValidator, TrafficApiClientExtensions, TrafficApiClientOptions, TrafficApiClientOptionsValidator", ""),
+            ("DeliveryApiClientExtensions, DeliveryApiClientOptions, RegistryApiClientExtensions, RegistryApiClientOptions, TrafficApiClientExtensions, TrafficApiClientOptions", ""),
             (string.Join(", ", types.Select(static type => type.Name).Order(StringComparer.Ordinal)), string.Join(", ", httpTypes)));
     }
 

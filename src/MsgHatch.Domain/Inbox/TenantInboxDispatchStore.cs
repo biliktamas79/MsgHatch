@@ -14,7 +14,7 @@ namespace MsgHatch.Domain.Inbox;
 /// <see cref="TenantKey.None"/>, and then the stores of the tenants of the tenant source in turn. A completion or a
 /// failure goes to the store of the tenant of the message. <c>UseStorageForEachTenant</c> registers it.
 /// </summary>
-public sealed class TenantInboxDispatchStore : IInboxDispatchStore
+internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
 {
     private const string _inboxLane = "";
 

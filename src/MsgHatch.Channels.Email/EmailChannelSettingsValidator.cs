@@ -11,7 +11,7 @@ namespace MsgHatch.Channels.Email;
 /// <c>Cc</c>, and <c>Bcc</c>, and these lists have at most 50 addresses together. The subscription manager checks the
 /// language (section 4.17), and which recipients allow the lists.
 /// </summary>
-public sealed class EmailChannelSettingsValidator : IChannelSettingsValidator
+internal sealed class EmailChannelSettingsValidator : IChannelSettingsValidator
 {
     /// <inheritdoc/>
     public ChannelId Channel => EmailChannel.Id;

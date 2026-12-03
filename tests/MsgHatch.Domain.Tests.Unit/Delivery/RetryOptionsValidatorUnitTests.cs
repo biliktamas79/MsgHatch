@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
@@ -5,6 +6,9 @@ namespace MsgHatch.Domain.Tests.Unit.Delivery;
 
 public sealed class RetryOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<RetryOptions> _validator =
+        OptionsFailures.ValidatorOf<RetryOptions>(static _ => { });
+
     private const string _maxTryCount = nameof(RetryOptions.MaxTryCount);
     private const string _baseDelay = nameof(RetryOptions.BaseDelay);
     private const string _maxDelay = nameof(RetryOptions.MaxDelay);
@@ -64,7 +68,7 @@ public sealed class RetryOptionsValidatorUnitTests
         var options = new RetryOptions();
 
         // Act
-        var result = new RetryOptionsValidator().Validate("Test:TestEnvelope", options);
+        var result = _validator.Validate("Test:TestEnvelope", options);
 
         // Assert
         Assert.True(result.Succeeded);
@@ -78,7 +82,7 @@ public sealed class RetryOptionsValidatorUnitTests
         var options = new RetryOptions { MaxTryCount = value };
 
         // Act
-        var result = new RetryOptionsValidator().Validate("Test:TestEnvelope", options);
+        var result = _validator.Validate("Test:TestEnvelope", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -92,7 +96,7 @@ public sealed class RetryOptionsValidatorUnitTests
         var options = new RetryOptions { BaseDelay = value, MaxDelay = TimeSpan.FromDays(7) };
 
         // Act
-        var result = new RetryOptionsValidator().Validate("Test:TestEnvelope", options);
+        var result = _validator.Validate("Test:TestEnvelope", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -106,7 +110,7 @@ public sealed class RetryOptionsValidatorUnitTests
         var options = new RetryOptions { BaseDelay = TimeSpan.FromMilliseconds(1), MaxDelay = value };
 
         // Act
-        var result = new RetryOptionsValidator().Validate("Test:TestEnvelope", options);
+        var result = _validator.Validate("Test:TestEnvelope", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -120,7 +124,7 @@ public sealed class RetryOptionsValidatorUnitTests
         var options = new RetryOptions { Expiry = value };
 
         // Act
-        var result = new RetryOptionsValidator().Validate("Test:TestEnvelope", options);
+        var result = _validator.Validate("Test:TestEnvelope", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -135,7 +139,7 @@ public sealed class RetryOptionsValidatorUnitTests
         var options = new RetryOptions { BaseDelay = baseDelay, MaxDelay = maxDelay };
 
         // Act
-        var result = new RetryOptionsValidator().Validate("Test:TestEnvelope", options);
+        var result = _validator.Validate("Test:TestEnvelope", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

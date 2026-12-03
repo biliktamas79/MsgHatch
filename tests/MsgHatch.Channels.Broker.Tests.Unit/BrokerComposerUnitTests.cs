@@ -109,5 +109,5 @@ public sealed class BrokerComposerUnitTests
             ValueTask.FromResult(result(call.ArgAt<ReadOnlyMemory<MessageRoute>>(1).ToArray())));
 
     private ValueTask<ErrorOr<IReadOnlyList<ErrorOr<BrokerEnvelope<TestPayload>>>>> ComposeAsync(params MessageRoute[] routes) =>
-        new BrokerComposer<TestEvent, TestPayload>(_loader).ComposeAsync(_message, routes, Ct);
+        BrokerHost.ComposeAsync(_loader, _message, routes, Ct);
 }

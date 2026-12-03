@@ -28,6 +28,10 @@ In the payload builder of a message type, `AsBroker(name, version, json)` regist
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `BrokerComposer`, `BrokerTransport`, and `BrokerChannelSettingsValidator` are internal, because only the setup methods build them (D380). `AsBroker` and `UseBrokerClient` register them, as before.
+
 ### 0.7.1 (2026-11-26)
 
 - The package has the MsgHatch icon. The code and the API do not change.

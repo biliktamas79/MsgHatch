@@ -1,3 +1,5 @@
+using MsgHatch.Channels.SignalR.DependencyInjection;
+using MsgHatch.Channels.SignalR.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
@@ -19,7 +21,7 @@ public sealed class SignalRChannelSettingsValidatorUnitTests
     public void Channel_Validator_IsForTheSignalRChannel()
     {
         // Arrange
-        var validator = new SignalRChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseSignalR<TestHub>());
 
         // Act
         var channel = validator.Channel;
@@ -33,7 +35,7 @@ public sealed class SignalRChannelSettingsValidatorUnitTests
     public void Validate_Settings_GivesTheErrorCodeOfTheRule(string row, ChannelSettings settings, int? expectedCode)
     {
         // Arrange
-        var validator = new SignalRChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseSignalR<TestHub>());
 
         // Act
         var error = validator.Validate(settings, _signalRFeatures);

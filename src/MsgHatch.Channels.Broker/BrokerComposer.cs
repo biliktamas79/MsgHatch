@@ -14,7 +14,7 @@ namespace MsgHatch.Channels.Broker;
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 /// <typeparam name="TPayload">The type of the template payload.</typeparam>
 /// <param name="loader">The payload loader of the registration.</param>
-public sealed class BrokerComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TPayload> loader)
+internal sealed class BrokerComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TPayload> loader)
     : IEnvelopeComposer<TEvent, BrokerEnvelope<TPayload>>
     where TPayload : class
 {

@@ -52,6 +52,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `AmazonSnsOptionsValidator` is internal, because only `UseAmazonSnsBroker` builds it (D380). The setup validates the options at the start, as before.
+
 ### 0.8.0 (2026-11-26)
 
 - Breaking: the constant `AmazonSnsOptions.SectionName` is removed. `AmazonSnsOptions.SectionKey` is `AmazonSns`, the key of the section under the root of `AddMsgHatch`, by default `MsgHatch:AmazonSns`. The section follows the root of `AddMsgHatch`, which the parameter `configSectionPath` of `MsgHatch.Domain` 0.8.0 sets. A host with the default root changes no setting. The error of a missing region names the bound section.

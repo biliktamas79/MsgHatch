@@ -103,5 +103,5 @@ public sealed class SignalRComposerUnitTests
             ValueTask.FromResult(result(call.ArgAt<ReadOnlyMemory<MessageRoute>>(1).ToArray())));
 
     private ValueTask<ErrorOr<IReadOnlyList<ErrorOr<SignalREnvelope<TestPayload>>>>> ComposeAsync(params MessageRoute[] routes) =>
-        new SignalRComposer<TestEvent, TestPayload>(_loader).ComposeAsync(_message, routes, Ct);
+        SignalRHost.ComposeAsync(_loader, _message, routes, Ct);
 }

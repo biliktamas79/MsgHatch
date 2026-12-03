@@ -60,6 +60,7 @@ services.AddMsgHatch()
 ### 0.16.0 (2026-12-02)
 
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
+- Breaking: `MongoDbDispatchSignal` and `MongoDbStoreOptionsValidator` are internal, because only the setup methods build them (D380). A host selects the signal with `UseMongoDbDispatchSignal`, and the setup validates the options at the start, as before.
 
 ### 0.15.0 (2026-12-02)
 

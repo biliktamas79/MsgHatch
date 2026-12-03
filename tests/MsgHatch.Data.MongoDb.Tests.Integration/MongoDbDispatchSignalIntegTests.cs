@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MsgHatch.Data.MongoDb.DependencyInjection;
 using MsgHatch.Data.MongoDb.Tests.Integration.TestTypes;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -9,6 +9,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.Contracts;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 using static MsgHatch.Data.MongoDb.Tests.Integration.TestTypes.SignalWatch;
 
 namespace MsgHatch.Data.MongoDb.Tests.Integration;
@@ -17,29 +18,37 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration;
 /// The MongoDB change stream signal (D303): the use cases of each signal, and the wake of a wait by an insert of a store
 /// on the same database. Each test has its own database, so no insert of another test reaches its watch.
 /// </summary>
-public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<MongoDbDispatchSignal>, IDisposable
+public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<IDispatchSignal>, IDisposable
 {
     private const int _watchBroken = 2800;
     private const int _watchWorksAgain = 2801;
 
+    private const string _signalCollection = "msghatch_signals";
+
     private static readonly DispatchTopic _topic = DispatchTopic.ForChannel(TestChannel.Id);
 
+    private readonly string _connectionString;
     private readonly TestDatabase _database;
     private readonly WaitRecordingTimeProvider _time;
-    private readonly FakeLogger<MongoDbDispatchSignal> _logger;
+    private readonly DispatchSignalHost _host;
 
     public MongoDbDispatchSignalIntegTests(MongoDbFixture server)
-        : this(server.Database($"signal{Guid.NewGuid():N}"[..18]), new WaitRecordingTimeProvider(), new FakeLogger<MongoDbDispatchSignal>())
+        : this(server.ConnectionString, server.Database($"signal{Guid.NewGuid():N}"[..18]), new WaitRecordingTimeProvider())
     {
     }
 
-    private MongoDbDispatchSignalIntegTests(TestDatabase database, WaitRecordingTimeProvider time, FakeLogger<MongoDbDispatchSignal> logger)
-        : base(new MongoDbDispatchSignal(database.Database, time, logger)) =>
-        (_database, _time, _logger) = (database, time, logger);
+    private MongoDbDispatchSignalIntegTests(string connectionString, TestDatabase database, WaitRecordingTimeProvider time)
+        : this(connectionString, database, time, HostOn(connectionString, database.Database.DatabaseNamespace.DatabaseName, time))
+    {
+    }
+
+    private MongoDbDispatchSignalIntegTests(string connectionString, TestDatabase database, WaitRecordingTimeProvider time, DispatchSignalHost host)
+        : base(host.Signal) =>
+        (_connectionString, _database, _time, _host) = (connectionString, database, time, host);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public void Dispose() => Signal.Dispose();
+    public void Dispose() => _host.Dispose();
 
     [Fact]
     public async Task WaitAsync_ReceivedMessageThatTheInboxStoreOfAnotherHostAdds_CompletesTheInboxWait()
@@ -115,7 +124,7 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
         var next = Signal.WaitAsync(_topic, Ct);
         Assert.True(next.IsCompleted);
         Assert.Equal(Errors.Unavailable, (await next)?.Type);
-        Assert.Equal([(_watchBroken, LogLevel.Warning)], [.. _logger.Collector.GetSnapshot().Select(static record => (record.Id.Id, record.Level))]);
+        Assert.Equal([(_watchBroken, LogLevel.Warning)], [.. _host.LogRecords.Select(static record => (record.Id.Id, record.Level))]);
     }
 
     [Fact]
@@ -138,15 +147,15 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
         Assert.Null(await CompletedAsync(wait));
         Assert.Equal(
             [(_watchBroken, LogLevel.Warning), (_watchWorksAgain, LogLevel.Information)],
-            [.. _logger.Collector.GetSnapshot().Select(static record => (record.Id.Id, record.Level))]);
+            [.. _host.LogRecords.Select(static record => (record.Id.Id, record.Level))]);
     }
 
     [Fact]
     public async Task WaitAsync_ServerThatTheDriverCannotReach_ReturnsUnavailableAndLogsOneWarningForTwoFailedOpens()
     {
         // Arrange
-        var logger = new FakeLogger<MongoDbDispatchSignal>();
-        using var signal = new MongoDbDispatchSignal(UnreachableServer.Database, _time, logger);
+        using var host = HostOn(UnreachableServer.ConnectionString, UnreachableServer.DatabaseName, _time);
+        var signal = host.Signal;
 
         // Act
         var error = await CompletedAsync(signal.WaitAsync(_topic, Ct));
@@ -156,7 +165,7 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
         Assert.Equal(Errors.Unavailable, (await signal.WaitAsync(_topic, Ct))?.Type);
         _time.Advance(await _time.NextWaitAsync());
         await _time.NextWaitAsync();
-        var warning = Assert.Single(logger.Collector.GetSnapshot());
+        var warning = Assert.Single(host.LogRecords);
         Assert.Equal((_watchBroken, LogLevel.Warning, true), (warning.Id.Id, warning.Level, warning.Exception is TimeoutException));
     }
 
@@ -164,7 +173,8 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
     public async Task WaitAsync_NotificationOfAnotherSignalOnTheDatabase_CompletesTheWait()
     {
         // Arrange
-        using var other = new MongoDbDispatchSignal(_database.Database, _time, new FakeLogger<MongoDbDispatchSignal>());
+        using var otherHost = HostOn(_connectionString, _database.Database.DatabaseNamespace.DatabaseName, _time);
+        var other = otherHost.Signal;
         await OpenTheWatchAsync();
         var wait = Signal.WaitAsync(_topic, Ct);
 
@@ -202,7 +212,7 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
         var signal = Assert.Single(await StoredSignalsAsync(count: 1));
         Assert.Equal(_topic.Name, signal["topic"].AsString);
         Assert.Equal(TestHost.Start.UtcDateTime, signal["createdAtUtc"].ToUniversalTime());
-        var indexes = await (await Collection(MongoDbDispatchSignal.SignalCollectionName).Indexes.ListAsync(Ct)).ToListAsync(Ct);
+        var indexes = await (await Collection(_signalCollection).Indexes.ListAsync(Ct)).ToListAsync(Ct);
         Assert.Contains(
             indexes,
             static index => index["key"] == new BsonDocument("createdAtUtc", 1) && index.TryGetValue("expireAfterSeconds", out var ttl) && ttl.ToInt32() == 60);
@@ -212,7 +222,8 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
     public async Task NotifyAsync_AfterAnInsertOfANotificationThatFailed_ReturnsUnavailable()
     {
         // Arrange
-        using var signal = new MongoDbDispatchSignal(UnreachableServer.Database, _time, new FakeLogger<MongoDbDispatchSignal>());
+        using var host = HostOn(UnreachableServer.ConnectionString, UnreachableServer.DatabaseName, _time);
+        var signal = host.Signal;
 
         // Act
         var first = await signal.NotifyAsync(_topic, Ct);
@@ -222,11 +233,16 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
         Assert.Equal((null, Errors.Unavailable), (first?.Type, error.Type));
     }
 
+    private static DispatchSignalHost HostOn(string connectionString, string databaseName, WaitRecordingTimeProvider time) =>
+        new(TestHost.CreateServices(time), builder => builder
+            .UseMongoDbStores(options => (options.ConnectionString, options.DatabaseName) = (connectionString, databaseName))
+            .UseMongoDbDispatchSignal());
+
     /// <summary>
     /// Notifies until a notification returns an error. The signal inserts the notifications in the background, and only the
     /// result of the next notification shows that an insert failed.
     /// </summary>
-    private static async Task<Error> NotifyUntilAnErrorAsync(MongoDbDispatchSignal signal)
+    private static async Task<Error> NotifyUntilAnErrorAsync(IDispatchSignal signal)
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
@@ -246,11 +262,11 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<Mo
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
-        var signals = await _database.DocumentsAsync(MongoDbDispatchSignal.SignalCollectionName, guard.Token);
+        var signals = await _database.DocumentsAsync(_signalCollection, guard.Token);
         while (signals.Count < count)
         {
             await Task.Delay(OneTry, TimeProvider.System, guard.Token);
-            signals = await _database.DocumentsAsync(MongoDbDispatchSignal.SignalCollectionName, guard.Token);
+            signals = await _database.DocumentsAsync(_signalCollection, guard.Token);
         }
 
         return signals;

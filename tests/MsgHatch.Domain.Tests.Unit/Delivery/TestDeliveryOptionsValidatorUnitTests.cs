@@ -8,6 +8,9 @@ namespace MsgHatch.Domain.Tests.Unit.Delivery;
 
 public sealed class TestDeliveryOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<TestDeliveryOptions> _validator =
+        OptionsFailures.ValidatorOf<TestDeliveryOptions>(static builder => builder.ConfigureTestDelivery(TestChannel.Id, static _ => { }));
+
     private const string _mode = nameof(TestDeliveryOptions.Mode);
     private const string _redirectTo = nameof(TestDeliveryOptions.RedirectTo);
 
@@ -37,7 +40,7 @@ public sealed class TestDeliveryOptionsValidatorUnitTests
         var options = new TestDeliveryOptions();
 
         // Act
-        var result = new TestDeliveryOptionsValidator().Validate("Test", options);
+        var result = _validator.Validate("Test", options);
 
         // Assert
         Assert.Equal((true, TestDeliveryMode.Suppress), (result.Succeeded, options.Mode));
@@ -51,7 +54,7 @@ public sealed class TestDeliveryOptionsValidatorUnitTests
         var options = new TestDeliveryOptions { Mode = mode, RedirectTo = redirectTo };
 
         // Act
-        var result = new TestDeliveryOptionsValidator().Validate("Test", options);
+        var result = _validator.Validate("Test", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -65,7 +68,7 @@ public sealed class TestDeliveryOptionsValidatorUnitTests
         var options = new TestDeliveryOptions { Mode = TestDeliveryMode.Redirect, RedirectTo = redirectTo };
 
         // Act
-        var result = new TestDeliveryOptionsValidator().Validate("Test", options);
+        var result = _validator.Validate("Test", options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

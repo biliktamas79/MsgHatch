@@ -4,4 +4,4 @@ namespace MsgHatch.Channels.Broker.AmazonSns;
 
 /// <summary>The source-generated validator of <see cref="AmazonSnsOptions"/> (D64).</summary>
 [OptionsValidator]
-public sealed partial class AmazonSnsOptionsValidator : IValidateOptions<AmazonSnsOptions>;
+internal sealed partial class AmazonSnsOptionsValidator : IValidateOptions<AmazonSnsOptions>;

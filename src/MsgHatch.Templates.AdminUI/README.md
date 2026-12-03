@@ -23,6 +23,10 @@ The host maps the pages with the assembly of `TemplateAdminRoutes` as an additio
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: each component is sealed, also `TemplateEditPage` (D380). A host uses the pages and does not derive from them. A template editor still derives from the abstract `TemplateEditorBase`.
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: each page has `[Authorize(Policy = AdminUIPolicy.Name)]` of `MsgHatch.AdminUI` (D358). The host registers the policy, and its router uses `AuthorizeRouteView`.

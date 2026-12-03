@@ -26,6 +26,7 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 ### 0.16.0 (2026-12-02)
 
 - The subscription list reads one page of the API at a time, with the buttons Previous and Next (D377). The store applies the level and the message type. The page applies the other filters to the items of each page, so a page can show fewer rows than the API gave. The column "Subscriptions" of the message types page reads the counts with one call.
+- Breaking: each component is sealed (D380). A host uses the pages and does not derive from them.
 
 ### 0.13.0 (2026-12-02)
 

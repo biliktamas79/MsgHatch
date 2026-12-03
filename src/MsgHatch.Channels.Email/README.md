@@ -92,6 +92,10 @@ The settings of a subscription have no `From`, so a person with the right to wri
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `EmailComposer`, `EmailTransport`, `EmailChannelSettingsValidator`, and `EmailSenderOptionsValidator` are internal, because only the setup methods build them (D380). `AsEmail` and `UseEmailClient` register them, as before.
+
 ### 0.13.0 (2026-12-02)
 
 - Breaking: `EmailMessage.To` is the list of the recipient addresses, `IReadOnlyList<string>`, not one string (D353). A host that builds an `EmailMessage` gives `[address]`. The envelope keeps the content version 1 with no upgrade, so an email that an earlier version stored in the outbox does not read: send or delete the pending emails before the update.

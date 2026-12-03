@@ -9,6 +9,9 @@ namespace MsgHatch.Domain.Tests.Unit.Dispatch;
 
 public sealed class ChannelDownOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<ChannelDownOptions> _validator =
+        OptionsFailures.ValidatorOf<ChannelDownOptions>(static builder => builder.ConfigureChannelDown(TestChannel.Id, static _ => { }));
+
     private const string _errorThreshold = nameof(ChannelDownOptions.ErrorThreshold);
     private const string _checkInterval = nameof(ChannelDownOptions.CheckInterval);
 
@@ -33,7 +36,7 @@ public sealed class ChannelDownOptionsValidatorUnitTests
     public void Validate_Defaults_Succeeds()
     {
         // Act
-        var result = new ChannelDownOptionsValidator().Validate("Test", new ChannelDownOptions());
+        var result = _validator.Validate("Test", new ChannelDownOptions());
 
         // Assert
         Assert.True(result.Succeeded);
@@ -44,7 +47,7 @@ public sealed class ChannelDownOptionsValidatorUnitTests
     public void Validate_ErrorThreshold_FailsOutsideTheRange(int value, string[] expectedFailedProperties)
     {
         // Act
-        var result = new ChannelDownOptionsValidator().Validate("Test", new ChannelDownOptions { ErrorThreshold = value });
+        var result = _validator.Validate("Test", new ChannelDownOptions { ErrorThreshold = value });
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -55,7 +58,7 @@ public sealed class ChannelDownOptionsValidatorUnitTests
     public void Validate_CheckInterval_FailsOutsideTheRange(TimeSpan value, string[] expectedFailedProperties)
     {
         // Act
-        var result = new ChannelDownOptionsValidator().Validate("Test", new ChannelDownOptions { CheckInterval = value });
+        var result = _validator.Validate("Test", new ChannelDownOptions { CheckInterval = value });
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

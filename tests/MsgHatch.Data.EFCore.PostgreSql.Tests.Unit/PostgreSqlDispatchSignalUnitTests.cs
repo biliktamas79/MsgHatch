@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Data.EFCore.PostgreSql.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
@@ -33,28 +33,31 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
 
     private readonly ClosingListener _database = new();
     private readonly FakeTimeProvider _time = TestHost.NewFakeTime();
-    private readonly FakeLogger<PostgreSqlDispatchSignal> _logger = new();
-    private readonly PostgreSqlDispatchSignal _signal;
+    private readonly DispatchSignalHost _host;
+    private readonly IDispatchSignal _signal;
 
-    public PostgreSqlDispatchSignalUnitTests() => _signal = SignalOn(_database.Port, _time, _logger);
+    public PostgreSqlDispatchSignalUnitTests()
+    {
+        _host = HostOn(ConnectionStringOf(_database.Port), _time);
+        _signal = _host.Signal;
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public void Dispose()
     {
-        _signal.Dispose();
+        _host.Dispose();
         _database.Dispose();
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("Host=127.0.0.1;Unknown=1")]
-    public void Constructor_InvalidConnectionString_ThrowsArgumentException(string? connectionString)
+    [Fact]
+    public void UsePostgreSqlDispatchSignal_UnknownKeyInTheConnectionStringOfTheStores_ThrowsArgumentExceptionAtTheResolve()
     {
+        // Arrange
+        using var host = HostOn("Host=127.0.0.1;Unknown=1", _time); // a key that Npgsql does not know
+
         // Act
-        var exception = Record.Exception(() => new PostgreSqlDispatchSignal(connectionString!, _time, _logger));
+        var exception = Record.Exception(() => host.Signal);
 
         // Assert
         Assert.IsAssignableFrom<ArgumentException>(exception);
@@ -101,7 +104,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
 
         // Assert
         Assert.Equal(Errors.Unavailable, error?.Type);
-        Assert.Equal([(_notListening, LogLevel.Warning)], [.. _logger.Collector.GetSnapshot().Select(static record => (record.Id.Id, record.Level))]);
+        Assert.Equal([(_notListening, LogLevel.Warning)], [.. _host.LogRecords.Select(static record => (record.Id.Id, record.Level))]);
     }
 
     [Fact]
@@ -109,7 +112,8 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     {
         // Arrange
         using var database = new SilentListener();
-        using var signal = SignalOn(database.Port, TestHost.NewFakeTime(), new FakeLogger<PostgreSqlDispatchSignal>());
+        using var host = HostOn(ConnectionStringOf(database.Port), TestHost.NewFakeTime());
+        var signal = host.Signal;
         var wait = signal.WaitAsync(_topic, Ct);
 
         // Act
@@ -124,7 +128,8 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     {
         // Arrange
         using var database = new SilentListener();
-        using var signal = SignalOn(database.Port, TestHost.NewFakeTime(), new FakeLogger<PostgreSqlDispatchSignal>());
+        using var host = HostOn(ConnectionStringOf(database.Port), TestHost.NewFakeTime());
+        var signal = host.Signal;
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var wait = signal.WaitAsync(_topic, cancel.Token);
 
@@ -145,8 +150,10 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         Assert.Equal(Errors.Unavailable, error.Type);
     }
 
-    private static PostgreSqlDispatchSignal SignalOn(int port, FakeTimeProvider time, FakeLogger<PostgreSqlDispatchSignal> logger) =>
-        new($"Host=127.0.0.1;Port={port};Database=signal", time, logger);
+    private static DispatchSignalHost HostOn(string connectionString, FakeTimeProvider time) =>
+        new(EntityFrameworkTestHost.CreateServices(time), builder => builder.UseEntityFrameworkPostgreSqlStores(connectionString).UsePostgreSqlDispatchSignal());
+
+    private static string ConnectionStringOf(int port) => $"Host=127.0.0.1;Port={port};Database=signal";
 
     private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);

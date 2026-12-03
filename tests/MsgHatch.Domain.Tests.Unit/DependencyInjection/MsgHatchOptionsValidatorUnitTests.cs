@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
@@ -5,6 +6,9 @@ namespace MsgHatch.Domain.Tests.Unit.DependencyInjection;
 
 public sealed class MsgHatchOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<MsgHatchOptions> _validator =
+        OptionsFailures.ValidatorOf<MsgHatchOptions>(static _ => { });
+
     private const string _defaultLanguage = nameof(MsgHatchOptions.DefaultLanguage);
 
     public static TheoryData<string?, string[]> DefaultLanguageRows => new()
@@ -25,7 +29,7 @@ public sealed class MsgHatchOptionsValidatorUnitTests
         var options = new MsgHatchOptions();
 
         // Act
-        var result = new MsgHatchOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.True(result.Succeeded);
@@ -39,7 +43,7 @@ public sealed class MsgHatchOptionsValidatorUnitTests
         var options = new MsgHatchOptions { DefaultLanguage = value! };
 
         // Act
-        var result = new MsgHatchOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -71,7 +75,7 @@ public sealed class MsgHatchOptionsValidatorUnitTests
         var options = new MsgHatchOptions { Roles = value };
 
         // Act
-        var result = new MsgHatchOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

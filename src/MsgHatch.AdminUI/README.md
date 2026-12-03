@@ -32,6 +32,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `TrafficBarData` has `FromUtc` and `ToUtc` in place of `StartUtc` and `EndUtc`, and each public type of the live traffic page has its own file (D379).
+- Breaking: each component is sealed, and the required parameters `DeleteDialog.Confirmed`, `AdminDialog.Title`, `AdminListPage.Title`, and `AdminList.Row` have `[EditorRequired]` (D380). A page of a host uses the components and does not derive from them.
 
 ### 0.13.0 (2026-12-02)
 

@@ -1,8 +1,11 @@
 using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Templates;
 using NSubstitute;
 
@@ -58,13 +61,23 @@ public sealed class ComposerDoubles
         : request.Kind == TemplatePartKind.Html ? $"<p>{payload.Name}</p>"
         : $"Text {payload.Name}";
 
-    /// <summary>The sender options of the composer, or null for none.</summary>
+    /// <summary>The sender options of the registration, or null for none.</summary>
     public EmailSenderOptions? Sender { get; set; }
 
-    public EmailComposer<TestEvent, TestPayload> Composer() => new(Loader, Engine, Sender);
-
-    public ValueTask<ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>>> ComposeAsync(params MessageRoute[] routes) =>
-        Composer().ComposeAsync(TestMessages.AReceivedMessage(new TestEvent("1001")), routes, TestContext.Current.CancellationToken);
+    /// <summary>Composes with the composer of <c>AsEmail</c> from the setup, because the composer type is internal (D380).</summary>
+    public async ValueTask<ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>>> ComposeAsync(params MessageRoute[] routes)
+    {
+        var services = TestHost.CreateServices();
+        services.AddMsgHatchWithStores(enableLogging: false).AddTestEvent(m => m.WithPayload<TestPayload>(
+            (_, _) => Loader,
+            p => p.AsEmail(
+                "TestEmail", new TestEngineFactory((_, _) => Engine),
+                sender: options => (options.From, options.ReplyTo) = (Sender?.From, Sender?.ReplyTo))));
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IEnvelopeComposer<TestEvent, EmailMessage>>()
+            .ComposeAsync(TestMessages.AReceivedMessage(new TestEvent("1001")), routes, TestContext.Current.CancellationToken);
+    }
 
     public ErrorOr<ITemplate<TestPayload>> TheTemplate(TemplateRequest request) =>
         ErrorOr<ITemplate<TestPayload>>.ForValue(new RecordingTemplate(this, request));

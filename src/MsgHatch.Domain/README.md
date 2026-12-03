@@ -231,6 +231,7 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 
 - Breaking: `IInboxDispatchStore.CompleteAsync` and `FailAsync` change a received message only when its stored `LeaseUntilUtc` equals the one of the claimed message, and else give `Errors.Conflict` (D373). An inbox store of the host must make the same check. `InboxWork` reads a `Conflict` as a lost lease: it logs the Information event 1405, and counts no result. The logging wrapper of the store logs such a `Conflict` at the level Information. So a late result of a worker after its lease never sets a message of a second claim back to `Pending`.
 - Breaking: `ChannelState.ChangeAsync` takes `CancellationToken ct`, and gives it to the read and the insert (D379).
+- Breaking: `ChannelDownOptionsValidator`, `DispatchOptionsValidator`, `MsgHatchOptionsValidator`, `RegistryOptionsValidator`, `RetryOptionsValidator`, `TestDeliveryOptionsValidator`, `TrafficOptionsValidator`, `TenantInboxDispatchStore`, and `TenantOutboxDispatchStore` are internal, because only the setup methods build them (D380). The setup validates the options at the start, and selects the dispatch stores of each tenant, as before.
 
 ### 0.15.0 (2026-12-02)
 

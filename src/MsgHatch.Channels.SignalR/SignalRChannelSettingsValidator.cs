@@ -8,7 +8,7 @@ namespace MsgHatch.Channels.SignalR;
 /// Checks the settings of a SignalR route (D77): only the settings type, because each SignalR settings value is valid.
 /// The subscription manager checks the language (section 4.17).
 /// </summary>
-public sealed class SignalRChannelSettingsValidator : IChannelSettingsValidator
+internal sealed class SignalRChannelSettingsValidator : IChannelSettingsValidator
 {
     /// <inheritdoc/>
     public ChannelId Channel => SignalRChannel.Id;

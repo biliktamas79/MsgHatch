@@ -22,7 +22,7 @@ namespace MsgHatch.Channels.Email;
 /// <param name="loader">The payload loader of the registration.</param>
 /// <param name="engine">The template engine of the payload type.</param>
 /// <param name="sender">The sender options of the registration, or null for no sender and no Reply-To of the options.</param>
-public sealed class EmailComposer<TEvent, TPayload>(
+internal sealed class EmailComposer<TEvent, TPayload>(
     IPayloadLoader<TEvent, TPayload> loader, ITemplateEngine<TPayload> engine, EmailSenderOptions? sender = null)
     : IEnvelopeComposer<TEvent, EmailMessage>
 {

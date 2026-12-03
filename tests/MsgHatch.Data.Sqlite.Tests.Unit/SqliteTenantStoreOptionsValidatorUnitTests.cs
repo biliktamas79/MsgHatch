@@ -1,9 +1,14 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Data.Sqlite.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Data.Sqlite.Tests.Unit;
 
 public sealed class SqliteTenantStoreOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<SqliteTenantStoreOptions> _validator =
+        OptionsFailures.ValidatorOf<SqliteTenantStoreOptions>(static builder => builder.UseSqliteTenantStores<FixedTenantSource>());
+
     private const string _tenantConnectionString = nameof(SqliteTenantStoreOptions.TenantConnectionString);
 
     private const string _systemConnectionString = nameof(SqliteTenantStoreOptions.SystemConnectionString);
@@ -41,7 +46,7 @@ public sealed class SqliteTenantStoreOptionsValidatorUnitTests
         var options = new SqliteTenantStoreOptions { TenantConnectionString = value!, SystemConnectionString = _validSystem };
 
         // Act
-        var result = new SqliteTenantStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -55,7 +60,7 @@ public sealed class SqliteTenantStoreOptionsValidatorUnitTests
         var options = new SqliteTenantStoreOptions { TenantConnectionString = _validTenant, SystemConnectionString = value! };
 
         // Act
-        var result = new SqliteTenantStoreOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

@@ -62,6 +62,7 @@ A default or company subscription with the recipients `SubscriptionRecipients.Ad
 
 - Breaking: `ISubscriptionQueries.GetSubscriptionsAsync` and `ISubscriptionStore.QueryAsync` give a `SubscriptionPage` of at most `SubscriptionQuery.Limit` items, 100 by default and at most 500, in the ordinal order of the id text, with the cursor `Next` for the query value `After` (D377). A store of the host implements the page and the new `ISubscriptionStore.CountAsync`.
 - The new `ISubscriptionQueries.CountSubscriptionsAsync` gives a `SubscriptionCount` for each message type and level of the subscriptions that match the filters, with no page (D377). The routing verifier reads each page of the store, and accepts at most 100 test users and 20 languages (`RoutingVerificationRules`).
+- Breaking: `SubscriptionCacheOptionsValidator` is internal, because only `UseSubscriptionCache` builds it (D380). The setup validates the options at the start, as before.
 
 ### 0.13.0 (2026-12-02)
 

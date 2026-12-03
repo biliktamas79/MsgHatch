@@ -1,9 +1,14 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Dispatch.RabbitMq.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Dispatch.RabbitMq.Tests.Unit;
 
 public sealed class RabbitMqSignalOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<RabbitMqSignalOptions> _validator =
+        OptionsFailures.ValidatorOf<RabbitMqSignalOptions>(static builder => builder.UseRabbitMqDispatchSignal());
+
     private const string _uri = nameof(RabbitMqSignalOptions.Uri);
     private const string _exchange = nameof(RabbitMqSignalOptions.ExchangeName);
 
@@ -37,7 +42,7 @@ public sealed class RabbitMqSignalOptionsValidatorUnitTests
         var options = new RabbitMqSignalOptions { Uri = value is null ? null : new Uri(value, UriKind.RelativeOrAbsolute) };
 
         // Act
-        var result = new RabbitMqSignalOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -51,7 +56,7 @@ public sealed class RabbitMqSignalOptionsValidatorUnitTests
         var options = new RabbitMqSignalOptions { Uri = new Uri("amqp://localhost"), ExchangeName = value! };
 
         // Act
-        var result = new RabbitMqSignalOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

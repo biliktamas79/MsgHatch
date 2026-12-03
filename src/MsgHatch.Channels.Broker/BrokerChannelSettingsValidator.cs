@@ -8,7 +8,7 @@ namespace MsgHatch.Channels.Broker;
 /// Checks the settings of a broker route (D77): the settings type, and the header names. A header name is not empty,
 /// and does not start with <c>msghatch-</c>, because the broker transport uses these names.
 /// </summary>
-public sealed class BrokerChannelSettingsValidator : IChannelSettingsValidator
+internal sealed class BrokerChannelSettingsValidator : IChannelSettingsValidator
 {
     private const string _libraryPrefix = "msghatch-";
 

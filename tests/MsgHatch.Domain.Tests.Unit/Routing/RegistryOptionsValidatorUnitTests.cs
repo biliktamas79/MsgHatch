@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
@@ -6,6 +7,9 @@ namespace MsgHatch.Domain.Tests.Unit.Routing;
 
 public sealed class RegistryOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<RegistryOptions> _validator =
+        OptionsFailures.ValidatorOf<RegistryOptions>(static builder => builder.UseStoredRegistry());
+
     private const string _refreshInterval = nameof(RegistryOptions.RefreshInterval);
 
     public static TheoryData<TimeSpan, string[]> RefreshIntervalRows => new()
@@ -22,7 +26,7 @@ public sealed class RegistryOptionsValidatorUnitTests
     public void Validate_Defaults_Succeeds()
     {
         // Act
-        var result = new RegistryOptionsValidator().Validate(null, new RegistryOptions());
+        var result = _validator.Validate(null, new RegistryOptions());
 
         // Assert
         Assert.True(result.Succeeded);
@@ -33,7 +37,7 @@ public sealed class RegistryOptionsValidatorUnitTests
     public void Validate_RefreshInterval_FailsOutsideTheRange(TimeSpan value, string[] expectedFailedProperties)
     {
         // Act
-        var result = new RegistryOptionsValidator().Validate(null, new RegistryOptions { RefreshInterval = value });
+        var result = _validator.Validate(null, new RegistryOptions { RefreshInterval = value });
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

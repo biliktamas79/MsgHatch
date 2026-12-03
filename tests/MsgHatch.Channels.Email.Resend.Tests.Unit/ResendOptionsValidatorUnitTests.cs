@@ -1,10 +1,16 @@
+using Microsoft.Extensions.Options;
+using MsgHatch.Channels.Email.Resend.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
+using DomainOptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.Resend.Tests.Unit;
 
 public sealed class ResendOptionsValidatorUnitTests
 {
+    private static readonly IValidateOptions<ResendOptions> _validator =
+        DomainOptionsFailures.ValidatorOf<ResendOptions>(static builder => builder.UseResend());
+
     private const string _apiKey = nameof(ResendOptions.ApiKey);
     private const string _senderEmail = nameof(ResendOptions.SenderEmail);
     private const string _senderName = nameof(ResendOptions.SenderName);
@@ -42,7 +48,7 @@ public sealed class ResendOptionsValidatorUnitTests
         var options = AnOptions(apiKey: value!);
 
         // Act
-        var result = new ResendOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -56,7 +62,7 @@ public sealed class ResendOptionsValidatorUnitTests
         var options = AnOptions(senderEmail: value!);
 
         // Act
-        var result = new ResendOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
@@ -70,7 +76,7 @@ public sealed class ResendOptionsValidatorUnitTests
         var options = AnOptions(senderName: new string('n', length));
 
         // Act
-        var result = new ResendOptionsValidator().Validate(null, options);
+        var result = _validator.Validate(null, options);
 
         // Assert
         Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));

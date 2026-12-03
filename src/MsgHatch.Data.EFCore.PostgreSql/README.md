@@ -50,7 +50,7 @@ The context of the app gets the dialect of PostgreSQL and the MsgHatch options o
 
 ## Dispatch signal
 
-`PostgreSqlDispatchSignal` wakes the dispatch loops of the hosts that use one database of the stores, also on different machines, through `LISTEN` and `NOTIFY` of PostgreSQL (D334). Each host of the system selects it after the stores:
+The PostgreSQL dispatch signal wakes the dispatch loops of the hosts that use one database of the stores, also on different machines, through `LISTEN` and `NOTIFY` of PostgreSQL (D334). Each host of the system selects it after the stores:
 
 [//]: # (snippet: signal)
 ```csharp
@@ -139,6 +139,7 @@ With `RequireCurrentSchema`, the start of the service fails when a migration is 
 ### 0.16.0 (2026-12-02)
 
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
+- Breaking: `PostgreSqlDispatchSignal` is internal, because only `UsePostgreSqlDispatchSignal` builds it (D380). A host selects the signal with `UsePostgreSqlDispatchSignal`, as before.
 
 ### 0.10.0 (2026-11-27)
 

@@ -4,4 +4,4 @@ namespace MsgHatch.Channels.Email.AmazonSes;
 
 /// <summary>The source-generated validator of <see cref="AmazonSesOptions"/> (D64).</summary>
 [OptionsValidator]
-public sealed partial class AmazonSesOptionsValidator : IValidateOptions<AmazonSesOptions>;
+internal sealed partial class AmazonSesOptionsValidator : IValidateOptions<AmazonSesOptions>;

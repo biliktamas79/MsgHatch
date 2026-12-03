@@ -1,5 +1,8 @@
+using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
+using NSubstitute;
 
 namespace MsgHatch.Channels.Email.Tests.Unit;
 
@@ -66,7 +69,7 @@ public sealed class EmailChannelSettingsValidatorUnitTests
     public void Channel_Validator_IsForTheEmailChannel()
     {
         // Arrange
-        var validator = new EmailChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseEmailClient(static _ => Substitute.For<IEmailClient>()));
 
         // Act
         var channel = validator.Channel;
@@ -80,7 +83,7 @@ public sealed class EmailChannelSettingsValidatorUnitTests
     public void Validate_AddressLists_GivesTheErrorCodeOfTheRule_D355(string row, EmailChannelSettings settings, int? expectedCode)
     {
         // Arrange
-        var validator = new EmailChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseEmailClient(static _ => Substitute.For<IEmailClient>()));
 
         // Act
         var error = validator.Validate(settings, _emailFeatures);
@@ -94,7 +97,7 @@ public sealed class EmailChannelSettingsValidatorUnitTests
     public void Validate_BadAddress_NamesItsListPositionAndRuleAndNoAddress_D355(string row, EmailChannelSettings settings, string expectedMessage)
     {
         // Arrange
-        var validator = new EmailChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseEmailClient(static _ => Substitute.For<IEmailClient>()));
 
         // Act
         var error = validator.Validate(settings, _emailFeatures);
@@ -108,7 +111,7 @@ public sealed class EmailChannelSettingsValidatorUnitTests
     public void Validate_Settings_GivesTheErrorCodeOfTheRule(string row, ChannelSettings settings, ChannelFeatures features, int? expectedCode)
     {
         // Arrange
-        var validator = new EmailChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseEmailClient(static _ => Substitute.For<IEmailClient>()));
 
         // Act
         var error = validator.Validate(settings, features);

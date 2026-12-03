@@ -48,6 +48,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `NamedPipeSignalOptionsValidator` is internal, because only `UseNamedPipeDispatchSignal` builds it (D380). The setup validates the options at the start, as before.
+
 ### 0.8.0 (2026-11-26)
 
 - Breaking: the constant `NamedPipeSignalOptions.SectionName` is removed. `NamedPipeSignalOptions.SectionKey` is `NamedPipeSignal`, the key of the section under the root of `AddMsgHatch`, by default `MsgHatch:NamedPipeSignal`. The section follows the root of `AddMsgHatch`, which the parameter `configSectionPath` of `MsgHatch.Domain` 0.8.0 sets. A host with the default root changes no setting.

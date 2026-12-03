@@ -40,6 +40,10 @@ In the payload builder of a message type, `AsSignalR(name, version, json)` regis
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `SignalRComposer` and `SignalRChannelSettingsValidator` are internal, because only the setup methods build them (D380). `AsSignalR` and `UseSignalR` register them, as before. `SignalRTransport<THub>` stays public, because a host names it in `AddExceptionClassifier` (D141).
+
 ### 0.7.1 (2026-11-26)
 
 - The package has the MsgHatch icon. The code and the API do not change.

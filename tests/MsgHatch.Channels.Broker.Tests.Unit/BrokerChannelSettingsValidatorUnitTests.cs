@@ -1,5 +1,7 @@
+using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using NSubstitute;
 
 namespace MsgHatch.Channels.Broker.Tests.Unit;
 
@@ -24,7 +26,7 @@ public sealed class BrokerChannelSettingsValidatorUnitTests
     public void Channel_Validator_IsForTheBrokerChannel()
     {
         // Arrange
-        var validator = new BrokerChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseBrokerClient(static _ => Substitute.For<IBrokerClient>()));
 
         // Act
         var channel = validator.Channel;
@@ -38,7 +40,7 @@ public sealed class BrokerChannelSettingsValidatorUnitTests
     public void Validate_Settings_GivesTheErrorCodeOfTheRule(string row, ChannelSettings settings, int? expectedCode)
     {
         // Arrange
-        var validator = new BrokerChannelSettingsValidator();
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseBrokerClient(static _ => Substitute.For<IBrokerClient>()));
 
         // Act
         var error = validator.Validate(settings, _brokerFeatures);

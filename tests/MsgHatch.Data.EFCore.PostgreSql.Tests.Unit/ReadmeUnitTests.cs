@@ -113,7 +113,7 @@ public sealed class ReadmeUnitTests
         await using var provider = services.Build();
 
         // Assert
-        Assert.IsType<PostgreSqlDispatchSignal>(provider.GetRequiredService<IDispatchSignal>());
+        Assert.Equal("PostgreSqlDispatchSignal", provider.GetRequiredService<IDispatchSignal>().GetType().Name);
     }
 
     [Fact]
