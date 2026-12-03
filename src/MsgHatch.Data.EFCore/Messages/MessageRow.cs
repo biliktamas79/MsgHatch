@@ -42,7 +42,7 @@ internal abstract class MessageRow
 
     public int ContentVersion { get; set; }
 
-    public string Flags { get; set; } = string.Empty;
+    public long Flags { get; set; }
 
     public string? TraceParent { get; set; }
 

@@ -18,7 +18,7 @@ internal static class MessageQueries
 
     private const string _failed = nameof(DeliveryStatus.Failed);
 
-    private const string _test = nameof(MessageFlags.Test);
+    public const long TestBit = (long)MessageFlags.Test;
 
     public static string Id(Guid id) => id.ToString("D");
 
@@ -111,7 +111,7 @@ internal static class MessageQueries
 
         if (!includeTest)
         {
-            filtered = filtered.Where(static row => row.Flags != _test);
+            filtered = filtered.Where(static row => (row.Flags & TestBit) == 0);
         }
 
         if (after is { } cursor)
@@ -177,9 +177,7 @@ internal static class MessageQueries
 
     public static Task<int> DeleteTestDataAsync<TRow>(IQueryable<TRow> rows, CancellationToken ct)
         where TRow : MessageRow =>
-        rows.Where(static row => row.Flags == _test).ExecuteDeleteAsync(ct);
-
-    public static bool IsTest(string flags) => flags == _test;
+        rows.Where(static row => (row.Flags & TestBit) != 0).ExecuteDeleteAsync(ct);
 
     private static async Task SetAsideAsync<TRow>(IQueryable<TRow> rows, long sequence, Error error, CancellationToken ct)
         where TRow : MessageRow

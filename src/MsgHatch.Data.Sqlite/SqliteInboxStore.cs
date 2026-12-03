@@ -40,7 +40,7 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
 
     private const string _isStored = "SELECT COUNT(*) FROM MsgHatchInbox WHERE TenantId = @tenantId AND Id = @id";
 
-    private const string _deleteTestData = "DELETE FROM MsgHatchInbox WHERE Flags = 'Test'";
+    private const string _deleteTestData = "DELETE FROM MsgHatchInbox WHERE (Flags & 1) <> 0";
 
     private const string _document = $$"""
         json_object(
@@ -176,7 +176,7 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
                 .With("@schemaVersion", message.SchemaVersion)
                 .With("@contentType", message.Type.Name)
                 .With("@contentVersion", message.ContentVersion)
-                .With("@flags", message.Flags.ToString())
+                .With("@flags", (long)message.Flags)
                 .With("@traceParent", message.TraceParent)
                 .With("@document", Encoding.UTF8.GetString(document.Value));
             command.ExecuteNonQuery();
@@ -206,7 +206,7 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
     private static ReceivedMessageSummary SummaryOf(SqliteDataReader row) =>
         new(
             SqliteValues.DeliveryOf(row), SqliteValues.ParseTenant(row.GetString(10)), new MessageType(row.GetString(11)),
-            row.GetInt32(12), Enum.Parse<MessageFlags>(row.GetString(13)));
+            row.GetInt32(12), (MessageFlags)row.GetInt64(13));
 
     private sealed class TenantStore(SqliteInboxStore store, TenantKey key) : IInboxStore
     {

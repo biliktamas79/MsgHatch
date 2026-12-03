@@ -212,9 +212,9 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 rows = query.CreatedFromUtc is { } from ? rows.Where(row => row.CreatedAtUtc >= from) : rows;
                 rows = query.CreatedToUtc is { } to ? rows.Where(row => row.CreatedAtUtc < to) : rows;
                 rows = status is null ? rows : rows.Where(row => row.Status == status);
-                rows = query.IncludeTest ? rows : rows.Where(static row => row.Flags != nameof(MessageFlags.Test));
+                rows = query.IncludeTest ? rows : rows.Where(static row => (row.Flags & MessageQueries.TestBit) == 0);
                 var groups = await rows
-                    .GroupBy(static row => new { row.ContentType, row.Status, Test = row.Flags == nameof(MessageFlags.Test) })
+                    .GroupBy(static row => new { row.ContentType, row.Status, Test = (row.Flags & MessageQueries.TestBit) != 0 })
                     .Select(static group => new
                     {
                         group.Key.ContentType,
@@ -251,7 +251,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
 
     private static ReceivedMessageSummary SummaryOf(InboxRow row) =>
         new(MessageQueries.DeliveryOf(row), MessageQueries.TenantOf(row.TenantId), new MessageType(row.ContentType), row.ContentVersion,
-            Enum.Parse<MessageFlags>(row.Flags));
+            (MessageFlags)row.Flags);
 
     private sealed class TenantStore(EntityFrameworkInboxStore store, TenantKey key, DbContext? hostContext) : IInboxStore
     {

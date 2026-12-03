@@ -40,7 +40,23 @@ public sealed class SqliteOutboxStoreUnitTests()
     }
 
     [Fact]
-    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheTimesAndTheEnumValuesAsTextAndAnEmptyTenant()
+    public async Task AddAsync_FirstConnection_CreatesTheIndexesOfTheInboxAndTheOutboxWithNoIndexOnTheFlags_D375()
+    {
+        // Arrange
+        const string indexes = """SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'IX\_%' ESCAPE '\' ORDER BY name""";
+
+        // Act
+        await TenantStore(T1).AddAsync([AMessage(T1)], Ct);
+
+        // Assert
+        Assert.Equal(
+            ["IX_MsgHatchInbox_Created", "IX_MsgHatchInbox_Due", "IX_MsgHatchOutbox_Created", "IX_MsgHatchOutbox_Due", "IX_MsgHatchOutbox_Purge",
+                "IX_MsgHatchOutbox_Source", "IX_MsgHatchOutbox_Target"],
+            TestDatabases.Rows(Store.ConnectionString, indexes).Select(static row => row[0]));
+    }
+
+    [Fact]
+    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheTimesTheEnumValuesAsTextTheFlagsAsAnIntegerAndAnEmptyTenant_D375()
     {
         // Arrange
         var message = AMessage(TenantKey.None) with { Trace = new TestTrace("reason") };
@@ -50,10 +66,10 @@ public sealed class SqliteOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            ["", "Pending", _isoTime, _isoTime, null, "User", "None", "Trace:Test@1", "[]"],
+            ["", "Pending", _isoTime, _isoTime, null, "User", "0", "integer", "Trace:Test@1", "[]"],
             Assert.Single(TestDatabases.Rows(
                 Store.ConnectionString,
-                "SELECT TenantId, Status, CreatedAtUtc, NextTryAtUtc, LeaseUntilUtc, TargetKind, Flags, TraceType, Tries FROM MsgHatchOutbox")));
+                "SELECT TenantId, Status, CreatedAtUtc, NextTryAtUtc, LeaseUntilUtc, TargetKind, Flags, typeof(Flags), TraceType, Tries FROM MsgHatchOutbox")));
     }
 
     [Fact]

@@ -189,6 +189,49 @@ public sealed class EntityFrameworkSqlServerStoreExtensionsIntegTests(SqlServerF
         Assert.Equal(Errors.ValidationFailed, error?.Type);
     }
 
+    [Fact]
+    public async Task MigrateAsync_FlagsAsNumberDownAndUpWithANormalAndATestMessage_KeepsTheTestFlagOfEachMessage_D375()
+    {
+        // Arrange
+        const string flags = "SELECT 'Inbox', Flags FROM [msghatch].[Inbox] UNION ALL SELECT 'Outbox', Flags FROM [msghatch].[Outbox] ORDER BY 1, 2";
+        var database = server.Database("flags_as_number");
+        await using var provider = MigratedStores.Build(database.ConnectionString);
+        await provider.MigrateMsgHatchAsync(ct: Ct);
+        await FlagsMigrationData.AddANormalAndATestMessageAsync(provider, Ct);
+        await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
+
+        // Act: down to the flags as text
+        await context.Database.MigrateAsync("QueryIndexes", Ct);
+
+        // Assert: down to the flags as text
+        Assert.Equal([["Inbox", "None"], ["Inbox", "Test"], ["Outbox", "None"], ["Outbox", "Test"]], await database.RowsAsync(flags, Ct));
+
+        // Act: up to the flags as a number
+        await context.Database.MigrateAsync("FlagsAsNumber", Ct);
+
+        // Assert: up to the flags as a number
+        Assert.Equal([["Inbox", "0"], ["Inbox", "1"], ["Outbox", "0"], ["Outbox", "1"]], await database.RowsAsync(flags, Ct));
+    }
+
+    [Fact]
+    public async Task MigrateMsgHatchAsync_EmptyDatabase_CreatesTheIndexesOfTheModelAndNoOther_D375()
+    {
+        // Arrange
+        const string indexes = """
+            SELECT i.name FROM sys.indexes AS i JOIN sys.tables AS t ON t.object_id = i.object_id
+            WHERE SCHEMA_NAME(t.schema_id) = 'msghatch' AND (i.name LIKE 'IX[_]%' OR i.name LIKE 'UX[_]%')
+            """;
+        var database = server.Database("indexes");
+        await using var provider = MigratedStores.Build(database.ConnectionString);
+        var expected = await ModelIndexes.OfModelAsync(provider, Ct);
+
+        // Act
+        await provider.MigrateMsgHatchAsync(ct: Ct);
+
+        // Assert
+        Assert.Equal(expected, ModelIndexes.Names(await database.RowsAsync(indexes, Ct)));
+    }
+
     private static Task<List<string?[]>> SchemaOfAsync(TestDatabase database) =>
         SqlServerSchema.OfAsync(database, Ct, "[msghatch].[__StoreMigrations]");
 }

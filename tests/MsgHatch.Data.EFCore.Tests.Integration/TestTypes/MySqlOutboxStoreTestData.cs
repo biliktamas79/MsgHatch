@@ -24,7 +24,7 @@ public sealed class MySqlOutboxStoreTestData(MySqlTestDatabase database) : IOutb
                 ("leaseUntilUtc", IsoTime("LeaseUntilUtc")), ("expiresAtUtc", IsoTime("ExpiresAtUtc")), ("lastError", JsonText("LastError")))),
             ("sourceMessageId", JsonText("SourceMessageId")), ("tenant", "JSON_QUOTE(NULLIF(`TenantId`, ''))"), ("type", JsonText("MessageType")),
             ("channel", JsonText("Channel")), ("target", JsonObject(("kind", JsonText("TargetKind")), ("id", JsonText("TargetId")))),
-            ("contentType", JsonText("ContentType")), ("contentVersion", "`ContentVersion`"), ("flags", JsonText("Flags")),
+            ("contentType", JsonText("ContentType")), ("contentVersion", "`ContentVersion`"), ("flags", "`Flags`"),
             ("traceParent", JsonText("TraceParent")), ("trace", "`Trace`"), ("envelope", "`Content`"))}
         FROM {database.Table("Outbox")} ORDER BY `Sequence`
         """;

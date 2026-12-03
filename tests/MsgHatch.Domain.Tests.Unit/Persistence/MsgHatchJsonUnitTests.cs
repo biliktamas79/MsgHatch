@@ -89,6 +89,34 @@ public sealed class MsgHatchJsonUnitTests
     }
 
     [Fact]
+    public void DeserializeReceived_FlagsAsANumber_ReadsEachBit_D375()
+    {
+        // Arrange
+        var message = TestMessages.AReceivedMessage(new TestEvent("x"), flags: MessageFlags.Test | (MessageFlags)2);
+        var json = WithValue(_json.Serialize(message).Value, "flags", 3);
+
+        // Act
+        var read = _json.DeserializeReceived(json);
+
+        // Assert
+        Assert.Equal(message, read.Value);
+    }
+
+    [Fact]
+    public void DeserializeOutgoing_FlagsAsANumber_ReadsEachBit_D375()
+    {
+        // Arrange
+        var message = TestMessages.AnOutgoingMessage(flags: MessageFlags.Test | (MessageFlags)2);
+        var json = WithValue(_json.Serialize(message).Value, "flags", 3);
+
+        // Act
+        var read = _json.DeserializeOutgoing(json);
+
+        // Assert
+        Assert.Equal(message, read.Value);
+    }
+
+    [Fact]
     public void Serialize_OutgoingMessage_WritesCamelCaseNamesWithNullValuesAndNoContent()
     {
         // Arrange

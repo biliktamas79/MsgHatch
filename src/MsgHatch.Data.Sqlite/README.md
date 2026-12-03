@@ -81,6 +81,7 @@ services.AddMsgHatch()
 - Breaking: `SqliteStoreOptionsValidator` and `SqliteTenantStoreOptionsValidator` are internal, because only the setup methods build them (D380). The setup validates the options at the start, as before.
 - The outbox has the new partial index `IX_MsgHatchOutbox_Purge`, which gives the finished messages in the order of the purge. The schema creates it at the first connection, so an existing database gets it with no step of the host (D385).
 - The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
+- Breaking: The column `Flags` is an `INTEGER`, and a query finds a test message by its bit (D375). The store converts no text of a database file of an earlier version, so delete the file, or set `Flags` to 1 for the text `Test` and to 0 for each other text. The store creates no index on `Flags`, because a bit test cannot seek in it. A file of an earlier version keeps `IX_MsgHatchInbox_Flags` and `IX_MsgHatchOutbox_Flags` until a host drops them.
 
 ### 0.12.0 (2026-12-01)
 

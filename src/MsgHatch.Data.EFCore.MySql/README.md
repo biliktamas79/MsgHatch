@@ -132,6 +132,7 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
 - `UseEntityFrameworkMySqlStores` and `UseEntityFrameworkMySqlStores<TContext>` take the optional hook `Action<MySqlDbContextOptionsBuilder>` for the MySQL options, for example a retry on a transient failure, as the SQL Server and PostgreSQL setups do (D385).
 - The new migration `QueryIndexes` adds the indexes `IX_Inbox_Purge`, `IX_Outbox_Purge`, and `IX_Outbox_Pending`, and `MigrateMsgHatchAsync` applies it (D385).
+- The new migration `FlagsAsNumber` drops the indexes `IX_Inbox_Flags` and `IX_Outbox_Flags`, changes the column `Flags` of the inbox and the outbox to `bigint`, and turns the text `Test` into 1 and each other text into 0 (D375). Its `Down` turns the numbers back into text, and creates the indexes again. `MigrateMsgHatchAsync` applies it.
 
 ### 0.9.0 (2026-11-26)
 

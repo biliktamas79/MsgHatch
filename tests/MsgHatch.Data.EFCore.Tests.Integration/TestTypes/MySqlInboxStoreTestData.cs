@@ -21,7 +21,7 @@ public sealed class MySqlInboxStoreTestData(MySqlTestDatabase database) : IInbox
                 ("createdAtUtc", IsoTime("CreatedAtUtc")), ("lastTryAtUtc", IsoTime("LastTryAtUtc")), ("nextTryAtUtc", IsoTime("NextTryAtUtc")),
                 ("leaseUntilUtc", IsoTime("LeaseUntilUtc")), ("expiresAtUtc", IsoTime("ExpiresAtUtc")), ("lastError", JsonText("LastError")))),
             ("tenant", "JSON_QUOTE(NULLIF(`TenantId`, ''))"), ("type", JsonText("ContentType")), ("contentVersion", "`ContentVersion`"),
-            ("flags", JsonText("Flags")), ("traceParent", JsonText("TraceParent")), ("event", "`Content`"))}
+            ("flags", "`Flags`"), ("traceParent", JsonText("TraceParent")), ("event", "`Content`"))}
         FROM {database.Table("Inbox")} ORDER BY `Sequence`
         """;
 

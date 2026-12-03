@@ -121,12 +121,8 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Flags")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
-                        .UseCollation(TextCollation);
+                    b.Property<long>("Flags")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Id")
                         .HasMaxLength(36)
@@ -175,9 +171,6 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Sequence");
-
-                    b.HasIndex("Flags")
-                        .HasDatabaseName("IX_Inbox_Flags");
 
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
@@ -241,12 +234,8 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Flags")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
-                        .UseCollation(TextCollation);
+                    b.Property<long>("Flags")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Id")
                         .HasMaxLength(36)
@@ -336,9 +325,6 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Sequence");
-
-                    b.HasIndex("Flags")
-                        .HasDatabaseName("IX_Outbox_Flags");
 
                     b.HasIndex("Id")
                         .IsUnique()

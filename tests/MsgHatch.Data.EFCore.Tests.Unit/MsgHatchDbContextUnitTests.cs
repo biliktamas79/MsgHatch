@@ -173,7 +173,7 @@ public sealed class MsgHatchDbContextUnitTests
 
         // Assert
         Assert.Equal(
-            ["IX_Inbox_Created", "IX_Inbox_Due", "IX_Inbox_Flags", "IX_Inbox_Purge", "IX_Outbox_Created", "IX_Outbox_Due", "IX_Outbox_Flags",
+            ["IX_Inbox_Created", "IX_Inbox_Due", "IX_Inbox_Purge", "IX_Outbox_Created", "IX_Outbox_Due",
                 "IX_Outbox_Pending", "IX_Outbox_Purge", "IX_Outbox_Source", "IX_Outbox_Target", "PK_ChannelEntry", "PK_ChannelState", "PK_Inbox", "PK_MessageTypeEntry", "PK_Outbox", "UX_Inbox_Key", "UX_Outbox_Id"],
             names);
     }

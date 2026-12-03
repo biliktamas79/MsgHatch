@@ -47,16 +47,16 @@ public sealed class MongoDbOutboxStoreUnitTests
 
     public static TheoryData<string, OutboxQuery, string> QueryFilterRows => new()
     {
-        { "a channel", new OutboxQuery(Channel: new ChannelId("Email")), "{ tenant: 't1', flags: { $ne: 'Test' }, channel: 'Email' }" },
+        { "a channel", new OutboxQuery(Channel: new ChannelId("Email")), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, channel: 'Email' }" },
         {
             "a target", new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.User, "u1")),
-            "{ tenant: 't1', flags: { $ne: 'Test' }, 'target.kind': 'User', 'target.id': 'u1' }"
+            "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, 'target.kind': 'User', 'target.id': 'u1' }"
         },
         {
             "a source message", new OutboxQuery(SourceMessageId: new Guid("11111111-1111-1111-1111-111111111111")),
-            "{ tenant: 't1', flags: { $ne: 'Test' }, sourceMessageId: '11111111-1111-1111-1111-111111111111' }"
+            "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, sourceMessageId: '11111111-1111-1111-1111-111111111111' }"
         },
-        { "a message type", new OutboxQuery(Type: new MessageType("TestEvent")), "{ tenant: 't1', flags: { $ne: 'Test' }, type: 'TestEvent' }" },
+        { "a message type", new OutboxQuery(Type: new MessageType("TestEvent")), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, type: 'TestEvent' }" },
     };
 
     [Theory]
@@ -196,6 +196,19 @@ public sealed class MongoDbOutboxStoreUnitTests
         Assert.Equal(
             new BsonDocument { { "delivery.status", 1 }, { "delivery.lastTryAtUtc.t", 1 } },
             ((BsonDocumentIndexKeysDefinition<BsonDocument>)purge.Keys).Document);
+    }
+
+    [Fact]
+    public async Task QueryAsync_FirstCall_CreatesTheIndexesOfTheOutboxWithNoIndexOnTheFlags_D375()
+    {
+        // Act
+        await Store().For(_t1).QueryAsync(new OutboxQuery(), Ct);
+
+        // Assert
+        Assert.Equal(
+            ["UX_MsgHatchOutbox_Id", "IX_MsgHatchOutbox_Due", "IX_MsgHatchOutbox_Created", "IX_MsgHatchOutbox_Target", "IX_MsgHatchOutbox_Source",
+                "IX_MsgHatchOutbox_Purge"],
+            IndexesCreated().Select(static index => index.Options.Name));
     }
 
     private MongoDbOutboxStore Store() => new(_database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));

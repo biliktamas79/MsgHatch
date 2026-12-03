@@ -194,6 +194,7 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 - The model has the new indexes `IX_Inbox_Purge` and `IX_Outbox_Purge` for the purge, and `IX_Outbox_Pending` for the pending count of all tenants (D385). A host with migrations of its own, or with the inbox in its context through `MapMsgHatchInbox`, adds a migration.
 - Breaking: `RequireCurrentSchema` is true by default, so the start of a host whose schema is behind fails, with the names of the context and the migration (D385). A tool that applies the migrations sets it to false.
 - The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
+- Breaking: The column `Flags` of the inbox and the outbox is a 64-bit integer, and a query finds a test message by its bit (D375). A bit test cannot seek in an index, so the model has no index on `Flags` alone. The migration `FlagsAsNumber` of each provider package changes the column, and drops the indexes `IX_Inbox_Flags` and `IX_Outbox_Flags`. A host with migrations of its own adds a migration that does the same, and turns the text `Test` into 1 and each other text into 0.
 
 ### 0.9.0 (2026-11-26)
 

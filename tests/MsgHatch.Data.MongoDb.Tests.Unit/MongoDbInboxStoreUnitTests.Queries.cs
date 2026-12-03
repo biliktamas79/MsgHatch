@@ -20,38 +20,38 @@ public sealed partial class MongoDbInboxStoreUnitTests
 
     public static TheoryData<string, InboxQuery, string> QueryFilterRows => new()
     {
-        { "no filter", new InboxQuery(), "{ tenant: 't1', flags: { $ne: 'Test' } }" },
+        { "no filter", new InboxQuery(), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) } }" },
         { "the test messages too", new InboxQuery(IncludeTest: true), "{ tenant: 't1' }" },
         {
             "two ids", new InboxQuery(Ids: [_first, _second]),
-            "{ tenant: 't1', 'delivery.id': { $in: ['11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222'] }, flags: { $ne: 'Test' } }"
+            "{ tenant: 't1', 'delivery.id': { $in: ['11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222'] }, flags: { $bitsAllClear: NumberLong(1) } }"
         },
-        { "a status", new InboxQuery(Status: DeliveryStatus.Failed), "{ tenant: 't1', 'delivery.status': 'Failed', flags: { $ne: 'Test' } }" },
+        { "a status", new InboxQuery(Status: DeliveryStatus.Failed), "{ tenant: 't1', 'delivery.status': 'Failed', flags: { $bitsAllClear: NumberLong(1) } }" },
         {
             "a created range", new InboxQuery(CreatedFromUtc: _from, CreatedToUtc: _to),
-            "{ tenant: 't1', 'delivery.createdAtUtc.t': { $gte: NumberLong('640290528000000000'), $lt: NumberLong('640291392000000000') }, flags: { $ne: 'Test' } }"
+            "{ tenant: 't1', 'delivery.createdAtUtc.t': { $gte: NumberLong('640290528000000000'), $lt: NumberLong('640291392000000000') }, flags: { $bitsAllClear: NumberLong(1) } }"
         },
         {
             "a due time", new InboxQuery(DueBeforeUtc: _to),
-            "{ tenant: 't1', 'delivery.status': 'Pending', 'delivery.nextTryAtUtc.t': { $lt: NumberLong('640291392000000000') }, flags: { $ne: 'Test' } }"
+            "{ tenant: 't1', 'delivery.status': 'Pending', 'delivery.nextTryAtUtc.t': { $lt: NumberLong('640291392000000000') }, flags: { $bitsAllClear: NumberLong(1) } }"
         },
-        { "a message type", new InboxQuery(Type: new MessageType("TestEvent")), "{ tenant: 't1', flags: { $ne: 'Test' }, type: 'TestEvent' }" },
+        { "a message type", new InboxQuery(Type: new MessageType("TestEvent")), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, type: 'TestEvent' }" },
         {
             "the cursor of a page", new InboxQuery(After: new MessageCursor(_from, _first)),
-            "{ tenant: 't1', flags: { $ne: 'Test' }, $or: [{ 'delivery.createdAtUtc.t': { $lt: NumberLong('640290528000000000') } }, "
+            "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, $or: [{ 'delivery.createdAtUtc.t': { $lt: NumberLong('640290528000000000') } }, "
                 + "{ 'delivery.createdAtUtc.t': NumberLong('640290528000000000'), 'delivery.id': { $lt: '11111111-1111-1111-1111-111111111111' } }] }"
         },
     };
 
     public static TheoryData<string, TrafficQuery, string> TrafficFilterRows => new()
     {
-        { "no filter", new TrafficQuery(), "{ tenant: 't1', flags: { $ne: 'Test' } }" },
+        { "no filter", new TrafficQuery(), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) } }" },
         { "the test messages too", new TrafficQuery(IncludeTest: true), "{ tenant: 't1' }" },
         {
             "a created range", new TrafficQuery(CreatedFromUtc: _from, CreatedToUtc: _to),
-            "{ tenant: 't1', 'delivery.createdAtUtc.t': { $gte: NumberLong('640290528000000000'), $lt: NumberLong('640291392000000000') }, flags: { $ne: 'Test' } }"
+            "{ tenant: 't1', 'delivery.createdAtUtc.t': { $gte: NumberLong('640290528000000000'), $lt: NumberLong('640291392000000000') }, flags: { $bitsAllClear: NumberLong(1) } }"
         },
-        { "a status", new TrafficQuery(Status: DeliveryStatus.Done), "{ tenant: 't1', 'delivery.status': 'Done', flags: { $ne: 'Test' } }" },
+        { "a status", new TrafficQuery(Status: DeliveryStatus.Done), "{ tenant: 't1', 'delivery.status': 'Done', flags: { $bitsAllClear: NumberLong(1) } }" },
     };
 
     [Theory]

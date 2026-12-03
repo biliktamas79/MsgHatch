@@ -64,7 +64,7 @@ The dispatch loops claim the due messages (D103, D144):
 
 - A store never reads the clock. The library gives each time to the store, for example `nowUtc` to `ClaimDueAsync` (section 4.14).
 - A store returns an `Error` for each expected failure, and does not throw (section 4.12). A busy or missing storage gives `Errors.Unavailable`. A record that the code cannot read gives `Errors.SerializationFailed`.
-- Each record keeps its `MessageFlags` as text, and a query finds a test message by the text `Test`. A new member of `MessageFlags` needs a migration of each store before it ships (D375). `DeleteTestDataAsync` deletes each message with `MessageFlags.Test` of all tenants, with its tries, and keeps each other message (D82).
+- The SQLite, EF Core, and MongoDB stores keep the `MessageFlags` of each record as a signed 64-bit integer. A query finds a test message by its bit, for example `(Flags & 1) <> 0`, so a new member of `MessageFlags` needs no migration of a store (D375). The file store keeps the names of the flags in the JSON of a file, and the test messages in their own folder. `DeleteTestDataAsync` deletes each message with `MessageFlags.Test` of all tenants, with its tries, and keeps each other message (D82).
 
 ### 1.7 Delivery management
 
@@ -269,13 +269,13 @@ The table and column names are the C# property names (D56):
 | `MsgHatchMessageTypeEntry` | `Type TEXT PRIMARY KEY`, `DisplayName`, `Description`, `Enabled` (0 or 1), `DisabledChannels` (a JSON array of channel names), `Revision`, and `LastModifiedAtUtc`: one row for each message type entry (section 4.20) |
 
 - The partial index `(NextTryAtUtc) WHERE Status = 'Pending'` of the inbox and `(Channel, NextTryAtUtc) WHERE Status = 'Pending'` of the outbox hold only the backlog and the claimed messages (D104).
-- An index on `Flags` serves `DeleteTestDataAsync`.
+- No index holds `Flags` (D375). A bit test cannot seek in an index, so `DeleteTestDataAsync` scans the table (checked fact of phase 64).
 - From phase 64, the partial index `IX_MsgHatchOutbox_Purge` on `(COALESCE(LastTryAtUtc, CreatedAtUtc)) WHERE Status IN ('Done', 'Failed', 'Cancelled')` gives the finished messages of the outbox in the order of the purge, so the purge reads only the oldest finished messages and needs no sort (D385). With no index, SQLite scans the table and sorts in a temporary B-tree (checked fact). The inbox has no such index.
 - The index `(TenantId, CreatedAtUtc, Id)` of each message table serves the pages of a query. The indexes `(TenantId, TargetKind, TargetId, CreatedAtUtc)` and `(SourceMessageId)` of the outbox serve the filters of a target and of an event. They come with `CREATE INDEX IF NOT EXISTS`, so the schema version stays 1.
 - A query is one `SELECT` with `ORDER BY CreatedAtUtc DESC, Id DESC LIMIT @limit`, and the cursor in the `WHERE` clause. A retry and a cancel are each one `UPDATE` of the rows of the ids, and the cancel of the outbox adds its try with `json_insert`.
-- A purge is one `DELETE` of the finished rows, in the order of their finish time, with `LIMIT @maxCount`. A count is one `SELECT` with `GROUP BY MessageType, Channel, Status, Flags = 'Test'`.
+- A purge is one `DELETE` of the finished rows, in the order of their finish time, with `LIMIT @maxCount`. A count is one `SELECT` with `GROUP BY MessageType, Channel, Status, (Flags & 1) <> 0`.
 - `Sequence` keeps the add order. The SQLite documentation says that `VACUUM` can change the `rowid` of a table with no `INTEGER PRIMARY KEY` (D144).
-- Enum values are text. Times are ISO 8601 text in UTC, for example `2026-10-31T08:00:00.0000000Z` (D57).
+- Enum values are text, and `Flags` is an integer (D375). Times are ISO 8601 text in UTC, for example `2026-10-31T08:00:00.0000000Z` (D57).
 - The tables have no `NOT NULL` constraint, because `INSERT OR IGNORE` also skips a row that breaks a `NOT NULL` constraint, with no error.
 - The registry tables of phase 16 come with `CREATE TABLE IF NOT EXISTS`, so a database of an earlier phase gets them at its first open, and the schema version stays 1.
 
@@ -399,7 +399,7 @@ The JSON type of the column is a choice between the check of each write and the 
 - MySQL: the dialect gives no JSON type, so the columns are `longtext`. The type `json` sorts the keys and drops duplicate keys, as `jsonb` does, so a host selects it only with the option.
 - The stores write a document one time and read it whole, so a text type is faster: `json` parses each write, and `jsonb` also converts each read.
 
-The indexes have the names of the model with no prefix. The due indexes have no filter, so each provider can use them: `IX_Inbox_Due` on `(Status, NextTryAtUtc, Sequence)` and `IX_Outbox_Due` on `(Channel, Status, NextTryAtUtc, Sequence)` (D104). `Sequence` is the last column, so the index gives the claim order. The other indexes are the indexes of section 3.1: the unique `(TenantId, Id)` of the inbox and `Id` of the outbox, `Flags`, `(TenantId, CreatedAtUtc, Id)`, `(TenantId, TargetKind, TargetId, CreatedAtUtc)`, and `SourceMessageId`. From phase 64, `IX_Inbox_Purge` and `IX_Outbox_Purge` on `(Status, LastTryAtUtc, CreatedAtUtc)` hold the columns of the purge, so the purge reads no pending row and no content. `IX_Outbox_Pending` on `(Status, Channel, MessageType, Flags, NextTryAtUtc)` holds each column of the pending count of all tenants of the channel page, so the count reads only the index (D385). The order of the purge is `COALESCE(LastTryAtUtc, CreatedAtUtc)`, and an index on an expression differs for each provider, so the database still sorts the finished rows of the index.
+The indexes have the names of the model with no prefix. No index is on `Flags` alone, because a bit test cannot seek in it (D375). The due indexes have no filter, so each provider can use them: `IX_Inbox_Due` on `(Status, NextTryAtUtc, Sequence)` and `IX_Outbox_Due` on `(Channel, Status, NextTryAtUtc, Sequence)` (D104). `Sequence` is the last column, so the index gives the claim order. The other indexes are the indexes of section 3.1: the unique `(TenantId, Id)` of the inbox and `Id` of the outbox, `Flags`, `(TenantId, CreatedAtUtc, Id)`, `(TenantId, TargetKind, TargetId, CreatedAtUtc)`, and `SourceMessageId`. From phase 64, `IX_Inbox_Purge` and `IX_Outbox_Purge` on `(Status, LastTryAtUtc, CreatedAtUtc)` hold the columns of the purge, so the purge reads no pending row and no content. `IX_Outbox_Pending` on `(Status, Channel, MessageType, Flags, NextTryAtUtc)` holds each column of the pending count of all tenants of the channel page, so the count reads only the index (D385). The order of the purge is `COALESCE(LastTryAtUtc, CreatedAtUtc)`, and an index on an expression differs for each provider, so the database still sorts the finished rows of the index.
 
 ### 4.2 Message format
 
@@ -610,8 +610,8 @@ An app with its own `DbContext` adds an event to the inbox in the transaction of
 
 | Collection | Documents | Indexes |
 |---|---|---|
-| `MsgHatchInbox` | One document for each received message | `UX_MsgHatchInbox_Key`, unique on `(tenant, delivery.id)`. `IX_MsgHatchInbox_Due` on `(delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"` (D104). `IX_MsgHatchInbox_Flags` on `flags`. `IX_MsgHatchInbox_Created` on `(tenant, delivery.createdAtUtc.t, delivery.id)`. |
-| `MsgHatchOutbox` | One document for each outgoing message | `UX_MsgHatchOutbox_Id`, unique on `delivery.id`. `IX_MsgHatchOutbox_Due` on `(channel, delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"`. `IX_MsgHatchOutbox_Flags`, `IX_MsgHatchOutbox_Created`, `IX_MsgHatchOutbox_Target` on `(tenant, target.kind, target.id, delivery.createdAtUtc.t)`, and `IX_MsgHatchOutbox_Source` on `sourceMessageId`. From phase 64, `IX_MsgHatchOutbox_Purge` on `(delivery.status, delivery.lastTryAtUtc.t)` serves the purge (D385). |
+| `MsgHatchInbox` | One document for each received message | `UX_MsgHatchInbox_Key`, unique on `(tenant, delivery.id)`. `IX_MsgHatchInbox_Due` on `(delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"` (D104). `IX_MsgHatchInbox_Created` on `(tenant, delivery.createdAtUtc.t, delivery.id)`. |
+| `MsgHatchOutbox` | One document for each outgoing message | `UX_MsgHatchOutbox_Id`, unique on `delivery.id`. `IX_MsgHatchOutbox_Due` on `(channel, delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"`. `IX_MsgHatchOutbox_Created`, `IX_MsgHatchOutbox_Target` on `(tenant, target.kind, target.id, delivery.createdAtUtc.t)`, and `IX_MsgHatchOutbox_Source` on `sourceMessageId`. From phase 64, `IX_MsgHatchOutbox_Purge` on `(delivery.status, delivery.lastTryAtUtc.t)` serves the purge (D385). |
 | `MsgHatchChannelState` | One document for each state row, with the ObjectId of `SinceUtc` as `_id`, and `channel`, `version`, `kind`, `sinceUtc`, `previousKind`, `previousDurationMs` (a 64-bit integer), `reason`, `nextCheckAtUtc`, `errorCode`, `errorName`, and `note` (D277) | `UX_MsgHatchChannelState_Version`, unique on `(channel, version)` |
 | `MsgHatchChannelEntry`, `MsgHatchMessageTypeEntry` | One document for each registry entry, with the name as `_id` (section 4.20 of the design) | Only `_id` |
 | `msghatch_signals` | One document for each notification of the dispatch signal of section 5.9, with `topic`, `sender`, and `createdAtUtc` as a BSON date (D304) | `IX_msghatch_signals_Created` on `createdAtUtc`, a TTL index of one minute |
@@ -644,7 +644,7 @@ An outgoing message with one failed try, in the shell syntax of MongoDB:
     leaseUntilUtc: null, expiresAtUtc: null, lastError: "RateLimited: Maximum sending rate exceeded."
   },
   sourceMessageId: "0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9", tenant: null, type: "OrderShipped", channel: "Email",
-  target: { kind: "User", id: "1" }, contentType: "Email:OrderShippedEmail", contentVersion: 1, flags: "None",
+  target: { kind: "User", id: "1" }, contentType: "Email:OrderShippedEmail", contentVersion: 1, flags: NumberLong("0"),
   traceParent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
   trace: { $type: "Trace:Subscription@1", target: "ScopeUser", ... },
   envelope: { to: "client1@example.com", subject: "Order 1001 is shipped", ... },

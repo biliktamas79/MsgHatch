@@ -23,8 +23,6 @@ namespace MsgHatch.Data.EFCore;
 /// </summary>
 public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
 {
-    private const string _test = nameof(MessageFlags.Test);
-
     private readonly StoreContexts<MsgHatchDbContext> _contexts;
     private readonly MsgHatchJson _json;
 
@@ -379,9 +377,9 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                 rows = query.CreatedFromUtc is { } from ? rows.Where(row => row.CreatedAtUtc >= from) : rows;
                 rows = query.CreatedToUtc is { } to ? rows.Where(row => row.CreatedAtUtc < to) : rows;
                 rows = status is null ? rows : rows.Where(row => row.Status == status);
-                rows = query.IncludeTest ? rows : rows.Where(static row => row.Flags != _test);
+                rows = query.IncludeTest ? rows : rows.Where(static row => (row.Flags & MessageQueries.TestBit) == 0);
                 var groups = await rows
-                    .GroupBy(static row => new { row.MessageType, row.Channel, row.Status, Test = row.Flags == _test })
+                    .GroupBy(static row => new { row.MessageType, row.Channel, row.Status, Test = (row.Flags & MessageQueries.TestBit) != 0 })
                     .Select(static group => new
                     {
                         group.Key.MessageType,
@@ -449,7 +447,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
         new(
             MessageQueries.DeliveryOf(row), Guid.Parse(row.SourceMessageId), MessageQueries.TenantOf(row.TenantId), new MessageType(row.MessageType),
             new ChannelId(row.Channel), new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(row.TargetKind), row.TargetId), row.ContentType,
-            row.ContentVersion, Enum.Parse<MessageFlags>(row.Flags));
+            row.ContentVersion, (MessageFlags)row.Flags);
 
     private sealed record StoredTries(int TryCount, string Tries);
 

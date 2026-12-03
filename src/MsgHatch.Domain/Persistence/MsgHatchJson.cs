@@ -418,7 +418,13 @@ public sealed class MsgHatchJson
     private static DeliveryTarget ReadTarget(JsonElement target) =>
         new(Enum.Parse<DeliveryTargetKind>(target.GetProperty("kind").GetString()!), target.GetProperty("id").GetString()!);
 
-    private static MessageFlags ReadFlags(JsonElement flags) => Enum.Parse<MessageFlags>(flags.GetString()!);
+    /// <summary>
+    /// Reads the names of the flags, which this class writes, or the number of the flags, which the SQLite, EF Core, and
+    /// MongoDB stores give (D375).
+    /// </summary>
+    private static MessageFlags ReadFlags(JsonElement flags) => flags.ValueKind == JsonValueKind.Number
+        ? (MessageFlags)flags.GetInt64()
+        : Enum.Parse<MessageFlags>(flags.GetString()!);
 
     private static object ReadContent(JsonElement content, ContentTypeEntry entry) =>
         content.Deserialize(entry.ContentJsonTypeInfo) ?? throw new JsonException($"The content of {entry.Discriminator} must not be JSON null.");

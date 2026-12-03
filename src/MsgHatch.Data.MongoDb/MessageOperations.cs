@@ -28,7 +28,7 @@ internal static class MessageOperations
     public const string MessageTypeField = "type";
     public const string Flags = "flags";
     public const string Pending = nameof(DeliveryStatus.Pending);
-    public const string Test = nameof(MessageFlags.Test);
+    private const long _testBit = (long)MessageFlags.Test;
 
     public const string CreatedAtTicks = "delivery.createdAtUtc.t";
     public const string NextTryAtTicks = "delivery.nextTryAtUtc.t";
@@ -94,6 +94,13 @@ internal static class MessageOperations
     /// Writes the times of a delivery state into the delivery document of a converted message as <c>{ d, t }</c>
     /// (D185), and gives the document its ObjectId from the time of the add and the counter of the driver (D187).
     /// </summary>
+    /// <summary>Sets the flags of a document as a 64-bit number, so that a query tests the bit of a flag (D375).</summary>
+    public static BsonDocument WithFlags(BsonDocument document, MessageFlags flags)
+    {
+        document[Flags] = new BsonInt64((long)flags);
+        return document;
+    }
+
     public static BsonDocument WithTimesAndId(BsonDocument document, DeliveryState state)
     {
         var delivery = document["delivery"].AsBsonDocument;
@@ -184,7 +191,7 @@ internal static class MessageOperations
 
         if (!includeTest)
         {
-            filters.Add(_filter.Ne(Flags, Test));
+            filters.Add(_filter.BitsAllClear(Flags, _testBit));
         }
 
         if (after is { } cursor)
@@ -283,7 +290,8 @@ internal static class MessageOperations
     }
 
     /// <summary>True for a document with the test flag, as an expression of a pipeline stage.</summary>
-    public static readonly BsonDocument IsTestExpression = new("$eq", new BsonArray { "$flags", Test });
+    public static readonly BsonDocument IsTestExpression =
+        new("$ne", new BsonArray { new BsonDocument("$bitAnd", new BsonArray { "$flags", _testBit }), 0L });
 
     /// <summary>The documents of a scope that match the filters of a traffic count (D164).</summary>
     public static FilterDefinition<BsonDocument> Traffic(FilterDefinition<BsonDocument> scope, TrafficQuery query)
@@ -306,7 +314,7 @@ internal static class MessageOperations
 
         if (!query.IncludeTest)
         {
-            filters.Add(_filter.Ne(Flags, Test));
+            filters.Add(_filter.BitsAllClear(Flags, _testBit));
         }
 
         return _filter.And(filters);
@@ -331,7 +339,7 @@ internal static class MessageOperations
         group["oldest"].IsBsonNull ? null : new DateTime(group["oldest"].AsInt64, DateTimeKind.Utc);
 
     public static async Task<int> DeleteTestDataAsync(IMongoCollection<BsonDocument> documents, CancellationToken ct) =>
-        (int)(await documents.DeleteManyAsync(_filter.Eq(Flags, Test), ct)).DeletedCount;
+        (int)(await documents.DeleteManyAsync(_filter.BitsAllSet(Flags, _testBit), ct)).DeletedCount;
 
     /// <summary>A pipeline update of one stage, for a change that reads the stored fields.</summary>
     public static UpdateDefinition<BsonDocument> Pipeline(BsonDocument stage) =>

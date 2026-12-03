@@ -105,11 +105,8 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                     b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Flags")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT");
+                    b.Property<long>("Flags")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Id")
                         .HasMaxLength(36)
@@ -153,9 +150,6 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Sequence");
-
-                    b.HasIndex("Flags")
-                        .HasDatabaseName("IX_Inbox_Flags");
 
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
@@ -213,11 +207,8 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                     b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Flags")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT");
+                    b.Property<long>("Flags")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Id")
                         .HasMaxLength(36)
@@ -297,9 +288,6 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Sequence");
-
-                    b.HasIndex("Flags")
-                        .HasDatabaseName("IX_Outbox_Flags");
 
                     b.HasIndex("Id")
                         .IsUnique()

@@ -29,7 +29,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
     }
 
     [Fact]
-    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheEnumValuesAsTextAnEmptyTenantTheTraceTypeAndNoTries()
+    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheEnumValuesAsTextTheFlagsAsAnIntegerAnEmptyTenantTheTraceTypeAndNoTries_D375()
     {
         // Arrange
         var message = AMessage(TenantKey.None) with { Trace = new TestTrace("reason") };
@@ -39,7 +39,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
 
         // Assert
         Assert.Equal(
-            ["", "Pending", "2030-01-01 00:00:00", null, "User", "None", "Trace:Test@1", "[]", null, null],
+            ["", "Pending", "2030-01-01 00:00:00", null, "User", "0", "Trace:Test@1", "[]", null, null],
             Assert.Single(_database.Rows(
                 "SELECT TenantId, Status, NextTryAtUtc, LeaseUntilUtc, TargetKind, Flags, TraceType, Tries, ClaimToken, ClaimedDueAtUtc FROM Outbox")));
     }

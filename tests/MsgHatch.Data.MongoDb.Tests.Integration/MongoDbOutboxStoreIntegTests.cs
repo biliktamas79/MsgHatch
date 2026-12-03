@@ -23,7 +23,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     private BsonDocument StartTime => TimeOf(Now);
 
     [Fact]
-    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheEnumValuesAsTextANullTenantTheTraceAndNoTries()
+    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheEnumValuesAsTextTheFlagsAsAnInt64ANullTenantTheTraceAndNoTries_D375()
     {
         // Arrange
         var trace = new TestTrace("reason");
@@ -35,7 +35,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         // Assert
         var document = Assert.Single(await DocumentsAsync());
         Assert.Equal(
-            [BsonNull.Value, "Pending", StartTime, StartTime, BsonNull.Value, "User", "None",
+            [BsonNull.Value, "Pending", StartTime, StartTime, BsonNull.Value, "User", 0L,
                 new BsonDocument { { "$type", "Trace:Test@1" }, { "reason", trace.Reason } }, new BsonArray()],
             [document["tenant"], document["delivery"]["status"], document["delivery"]["createdAtUtc"], document["delivery"]["nextTryAtUtc"],
                 document["delivery"]["leaseUntilUtc"], document["target"]["kind"], document["flags"], document["trace"], document["tries"]]);

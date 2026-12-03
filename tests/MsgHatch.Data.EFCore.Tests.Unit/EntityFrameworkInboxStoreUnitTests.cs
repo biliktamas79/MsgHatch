@@ -28,7 +28,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
     }
 
     [Fact]
-    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoNumberedRowsWithTheTenantAndTheEnumValuesAsText()
+    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoNumberedRowsWithTheTenantTheStatusAsTextAndTheFlagsAsAnInteger_D375()
     {
         // Arrange
         var ofNoTenant = await AddAsync(AMessage(TenantKey.None));
@@ -40,7 +40,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
 
         // Assert
         Assert.Equal(
-            [["1", "", id, "Pending", "2030-01-01 00:00:00", "None"], ["2", "t1", id, "Pending", "2030-01-01 00:00:00", "Test"]],
+            [["1", "", id, "Pending", "2030-01-01 00:00:00", "0"], ["2", "t1", id, "Pending", "2030-01-01 00:00:00", "1"]],
             _database.Rows("SELECT Sequence, TenantId, Id, Status, NextTryAtUtc, Flags FROM Inbox ORDER BY Sequence"));
     }
 

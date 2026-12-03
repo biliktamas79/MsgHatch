@@ -19,7 +19,7 @@ public sealed class EntityFrameworkInboxStoreIntegTests(SqlServerFixture server)
     private TestDatabase Database => server.Database("inbox");
 
     [Fact]
-    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoRowsWithTheTenantAndTheEnumValuesAsText()
+    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoRowsWithTheTenantTheStatusAsTextAndTheFlagsAsAnInteger_D375()
     {
         // Arrange
         var ofNoTenant = await AddAsync(AMessage(TenantKey.None));
@@ -31,7 +31,7 @@ public sealed class EntityFrameworkInboxStoreIntegTests(SqlServerFixture server)
 
         // Assert
         Assert.Equal(
-            [["", id, "Pending", _isoTime, "None"], ["t1", id, "Pending", _isoTime, "Test"]],
+            [["", id, "Pending", _isoTime, "0"], ["t1", id, "Pending", _isoTime, "1"]],
             await Database.RowsAsync("SELECT TenantId, Id, Status, NextTryAtUtc, Flags FROM [msghatch].[Inbox] ORDER BY Sequence", Ct));
     }
 

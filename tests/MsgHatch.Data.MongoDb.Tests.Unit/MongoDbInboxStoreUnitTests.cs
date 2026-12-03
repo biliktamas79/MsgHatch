@@ -243,7 +243,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         // Assert
         var creation = Assert.Single(IndexCreations());
         Assert.Equal(
-            ["UX_MsgHatchInbox_Key", "IX_MsgHatchInbox_Due", "IX_MsgHatchInbox_Flags", "IX_MsgHatchInbox_Created"],
+            ["UX_MsgHatchInbox_Key", "IX_MsgHatchInbox_Due", "IX_MsgHatchInbox_Created"],
             ((IEnumerable<CreateIndexModel<BsonDocument>>)creation[0]!).Select(static index => index.Options.Name));
     }
 

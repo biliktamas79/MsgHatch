@@ -37,12 +37,12 @@ internal sealed class SqliteManagement(string table, string typeColumn, string c
         """;
 
     private readonly string _count = $"""
-        SELECT {typeColumn}, {channelColumn}, Status, Flags = 'Test', COUNT(*), MIN(IIF(Status = 'Pending', NextTryAtUtc, NULL))
+        SELECT {typeColumn}, {channelColumn}, Status, (Flags & 1) <> 0, COUNT(*), MIN(IIF(Status = 'Pending', NextTryAtUtc, NULL))
         FROM {table}
         WHERE (@tenantId IS NULL OR TenantId = @tenantId)
             AND (@createdFromUtc IS NULL OR CreatedAtUtc >= @createdFromUtc) AND (@createdToUtc IS NULL OR CreatedAtUtc < @createdToUtc)
-            AND (@status IS NULL OR Status = @status) AND (@includeTest OR Flags IS NOT 'Test')
-        GROUP BY {typeColumn}, {channelColumn}, Status, Flags = 'Test'
+            AND (@status IS NULL OR Status = @status) AND (@includeTest OR (Flags & 1) = 0)
+        GROUP BY {typeColumn}, {channelColumn}, Status, (Flags & 1) <> 0
         """;
 
     private readonly string _retry = $"""
@@ -65,7 +65,7 @@ internal sealed class SqliteManagement(string table, string typeColumn, string c
             AND (@messageType IS NULL OR {typeColumn} = @messageType)
             AND (@createdFromUtc IS NULL OR CreatedAtUtc >= @createdFromUtc) AND (@createdToUtc IS NULL OR CreatedAtUtc < @createdToUtc)
             AND (@dueBeforeUtc IS NULL OR (Status = 'Pending' AND NextTryAtUtc < @dueBeforeUtc))
-            AND (@includeTest OR Flags IS NOT 'Test')
+            AND (@includeTest OR (Flags & 1) = 0)
             AND (@afterCreatedAtUtc IS NULL OR CreatedAtUtc < @afterCreatedAtUtc OR (CreatedAtUtc = @afterCreatedAtUtc AND Id < @afterId))
         """;
 

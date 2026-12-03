@@ -16,7 +16,7 @@ public sealed class SqliteInboxStoreUnitTests()
         static store => new SqliteInboxStoreTestData(store))
 {
     [Fact]
-    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoNumberedRowsWithTheTenantTheTimeAndTheEnumValuesAsText()
+    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoNumberedRowsWithTheTenantTheTimeTheStatusAsTextAndTheFlagsAsAnInteger_D375()
     {
         // Arrange
         var ofNoTenant = await AddAsync(AMessage(TenantKey.None));
@@ -28,8 +28,11 @@ public sealed class SqliteInboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            [["1", "", id, "Pending", "2030-01-01T00:00:00.0000000Z", "None"], ["2", "t1", id, "Pending", "2030-01-01T00:00:00.0000000Z", "Test"]],
-            TestDatabases.Rows(Store.ConnectionString, "SELECT Sequence, TenantId, Id, Status, NextTryAtUtc, Flags FROM MsgHatchInbox ORDER BY Sequence"));
+            [
+                ["1", "", id, "Pending", "2030-01-01T00:00:00.0000000Z", "0", "integer"],
+                ["2", "t1", id, "Pending", "2030-01-01T00:00:00.0000000Z", "1", "integer"],
+            ],
+            TestDatabases.Rows(Store.ConnectionString, "SELECT Sequence, TenantId, Id, Status, NextTryAtUtc, Flags, typeof(Flags) FROM MsgHatchInbox ORDER BY Sequence"));
     }
 
     [Fact]

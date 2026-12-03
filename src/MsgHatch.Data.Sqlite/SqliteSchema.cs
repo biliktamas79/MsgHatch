@@ -24,19 +24,17 @@ internal sealed class SqliteSchema(string versionTable, string create)
         CREATE TABLE IF NOT EXISTS MsgHatchInbox (
             Sequence INTEGER PRIMARY KEY, TenantId TEXT, Id TEXT, Status TEXT, TryCount INTEGER, MaxTryCount INTEGER,
             CreatedAtUtc TEXT, LastTryAtUtc TEXT, NextTryAtUtc TEXT, LeaseUntilUtc TEXT, ExpiresAtUtc TEXT, LastError TEXT,
-            SchemaVersion INTEGER, ContentType TEXT, ContentVersion INTEGER, Flags TEXT, TraceParent TEXT, Content TEXT,
+            SchemaVersion INTEGER, ContentType TEXT, ContentVersion INTEGER, Flags INTEGER, TraceParent TEXT, Content TEXT,
             UNIQUE (TenantId, Id));
         CREATE INDEX IF NOT EXISTS IX_MsgHatchInbox_Due ON MsgHatchInbox (NextTryAtUtc) WHERE Status = 'Pending';
-        CREATE INDEX IF NOT EXISTS IX_MsgHatchInbox_Flags ON MsgHatchInbox (Flags);
         CREATE INDEX IF NOT EXISTS IX_MsgHatchInbox_Created ON MsgHatchInbox (TenantId, CreatedAtUtc, Id);
         CREATE TABLE IF NOT EXISTS MsgHatchOutbox (
             Sequence INTEGER PRIMARY KEY, Id TEXT UNIQUE, TenantId TEXT, Status TEXT, TryCount INTEGER, MaxTryCount INTEGER,
             CreatedAtUtc TEXT, LastTryAtUtc TEXT, NextTryAtUtc TEXT, LeaseUntilUtc TEXT, ExpiresAtUtc TEXT, LastError TEXT,
             SchemaVersion INTEGER, SourceMessageId TEXT, MessageType TEXT, Channel TEXT, TargetKind TEXT, TargetId TEXT,
-            ContentType TEXT, ContentVersion INTEGER, Flags TEXT, TraceParent TEXT, TraceType TEXT, Trace TEXT,
+            ContentType TEXT, ContentVersion INTEGER, Flags INTEGER, TraceParent TEXT, TraceType TEXT, Trace TEXT,
             Content TEXT, Tries TEXT DEFAULT '[]');
         CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Due ON MsgHatchOutbox (Channel, NextTryAtUtc) WHERE Status = 'Pending';
-        CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Flags ON MsgHatchOutbox (Flags);
         CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Created ON MsgHatchOutbox (TenantId, CreatedAtUtc, Id);
         CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Target ON MsgHatchOutbox (TenantId, TargetKind, TargetId, CreatedAtUtc);
         CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Source ON MsgHatchOutbox (SourceMessageId);

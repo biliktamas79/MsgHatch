@@ -61,7 +61,6 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             [
                 Index("UX_MsgHatchOutbox_Id", new BsonDocument(MessageId, 1), unique: true),
                 DueIndex("IX_MsgHatchOutbox_Due", _channel),
-                Index("IX_MsgHatchOutbox_Flags", new BsonDocument(Flags, 1)),
                 Index("IX_MsgHatchOutbox_Created", new BsonDocument { { Tenant, 1 }, { CreatedAtTicks, 1 }, { MessageId, 1 } }),
                 Index("IX_MsgHatchOutbox_Target", new BsonDocument { { Tenant, 1 }, { "target.kind", 1 }, { "target.id", 1 }, { CreatedAtTicks, 1 } }),
                 Index("IX_MsgHatchOutbox_Source", new BsonDocument("sourceMessageId", 1)),
@@ -282,7 +281,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             }
 
             var document = MongoDbStorage.Read(() => ErrorOr<BsonDocument>.ForValue(
-                WithTimesAndId(BsonDocuments.FromJson(json.Value), message.Delivery).Add(_tries, new BsonArray())));
+                WithFlags(WithTimesAndId(BsonDocuments.FromJson(json.Value), message.Delivery), message.Flags).Add(_tries, new BsonArray())));
             if (document.IsError)
             {
                 return document.Error;
@@ -404,7 +403,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             DeliveryOf(document), Guid.Parse(document["sourceMessageId"].AsString), TenantOf(document[Tenant]), new MessageType(document[MessageTypeField].AsString),
             new ChannelId(document[_channel].AsString),
             new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(document["target"]["kind"].AsString), document["target"]["id"].AsString),
-            document["contentType"].AsString, document["contentVersion"].AsInt32, Enum.Parse<MessageFlags>(document[Flags].AsString));
+            document["contentType"].AsString, document["contentVersion"].AsInt32, (MessageFlags)document[Flags].ToInt64());
 
     private sealed class TenantStore(MongoDbOutboxStore store, TenantKey key) : IOutboxStore
     {

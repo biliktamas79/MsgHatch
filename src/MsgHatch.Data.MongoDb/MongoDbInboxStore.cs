@@ -41,7 +41,6 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
             [
                 Index("UX_MsgHatchInbox_Key", new BsonDocument { { Tenant, 1 }, { MessageId, 1 } }, unique: true),
                 DueIndex("IX_MsgHatchInbox_Due"),
-                Index("IX_MsgHatchInbox_Flags", new BsonDocument(Flags, 1)),
                 Index("IX_MsgHatchInbox_Created", new BsonDocument { { Tenant, 1 }, { CreatedAtTicks, 1 }, { MessageId, 1 } }),
             ]);
         _json = json;
@@ -133,7 +132,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
             return json.Error;
         }
 
-        var document = MongoDbStorage.Read(() => ErrorOr<BsonDocument>.ForValue(WithTimesAndId(BsonDocuments.FromJson(json.Value), message.Delivery)));
+        var document = MongoDbStorage.Read(() => ErrorOr<BsonDocument>.ForValue(WithFlags(WithTimesAndId(BsonDocuments.FromJson(json.Value), message.Delivery), message.Flags)));
         if (document.IsError)
         {
             return document.Error;
@@ -199,7 +198,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
 
     private static ReceivedMessageSummary SummaryOf(BsonDocument document) =>
         new(DeliveryOf(document), TenantOf(document[Tenant]), new MessageType(document[MessageTypeField].AsString), document["contentVersion"].AsInt32,
-            Enum.Parse<MessageFlags>(document[Flags].AsString));
+            (MessageFlags)document[Flags].ToInt64());
 
     private sealed class TenantStore(MongoDbInboxStore store, TenantKey key) : IInboxStore
     {

@@ -22,7 +22,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
     private TestDatabase Database => server.Database("inbox");
 
     [Fact]
-    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoDocumentsWithTheTenantAndTheEnumValuesAsText()
+    public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoDocumentsWithTheTenantTheStatusAsTextAndTheFlagsAsAnInt64_D375()
     {
         // Arrange
         var ofNoTenant = await AddAsync(AMessage(TenantKey.None));
@@ -34,7 +34,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
 
         // Assert
         Assert.Equal(
-            [[BsonNull.Value, id, "Pending", "None"], ["t1", id, "Pending", "Test"]],
+            [[BsonNull.Value, id, "Pending", 0L], ["t1", id, "Pending", 1L]],
             (await DocumentsAsync()).Select(static document =>
                 new[] { document["tenant"], document["delivery"]["id"], document["delivery"]["status"], document["flags"] }));
     }

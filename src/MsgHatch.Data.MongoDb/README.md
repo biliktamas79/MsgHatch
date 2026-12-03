@@ -64,6 +64,7 @@ services.AddMsgHatch()
 - Breaking: `QueryAsync` of the inbox store and of the outbox store gives `Errors.ValidationFailed` for a limit below 1. Before, MongoDB read each document of the tenant for the limit 0 (D385).
 - The outbox has the new index `IX_MsgHatchOutbox_Purge` on `delivery.status` and `delivery.lastTryAtUtc.t` for the purge. The store creates it at the first use (D385).
 - The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
+- Breaking: The field `flags` is an `Int64`, and a query finds a test message by its bit with `$bitsAllSet` and `$bitsAllClear` (D375). The store converts no text of a database of an earlier version, so delete its messages, or set `flags` to `NumberLong(1)` for the text `Test` and to `NumberLong(0)` for each other text. The store creates no index on `flags`, because a bit test cannot seek in it. A database of an earlier version keeps `IX_MsgHatchInbox_Flags` and `IX_MsgHatchOutbox_Flags` until a host drops them.
 
 ### 0.15.0 (2026-12-02)
 

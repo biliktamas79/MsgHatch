@@ -18,7 +18,7 @@ internal static class MessageRows
             new InboxRow
             {
                 TenantId = MessageQueries.Tenant(message.Tenant), SchemaVersion = message.SchemaVersion, ContentType = message.Type.Name,
-                ContentVersion = message.ContentVersion, Flags = message.Flags.ToString(), TraceParent = message.TraceParent,
+                ContentVersion = message.ContentVersion, Flags = (long)message.Flags, TraceParent = message.TraceParent,
                 Content = json.RootElement.GetProperty("event").GetRawText(),
             },
             message.Delivery);
@@ -36,7 +36,7 @@ internal static class MessageRows
                 TenantId = MessageQueries.Tenant(message.Tenant), SchemaVersion = message.SchemaVersion,
                 SourceMessageId = MessageQueries.Id(message.SourceMessageId), MessageType = message.Type.Name, Channel = message.Channel.Name,
                 TargetKind = message.Target.Kind.ToString(), TargetId = message.Target.Id, ContentType = message.ContentType,
-                ContentVersion = message.ContentVersion, Flags = message.Flags.ToString(), TraceParent = message.TraceParent,
+                ContentVersion = message.ContentVersion, Flags = (long)message.Flags, TraceParent = message.TraceParent,
                 TraceType = hasTrace && trace.TryGetProperty("$type", out var type) ? type.GetString() : null,
                 Trace = hasTrace ? trace.GetRawText() : null, Content = json.RootElement.GetProperty("envelope").GetRawText(), Tries = "[]",
             },

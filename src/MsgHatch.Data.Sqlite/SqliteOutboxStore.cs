@@ -44,7 +44,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
 
     private const string _isStored = "SELECT COUNT(*) FROM MsgHatchOutbox WHERE Id = @id";
 
-    private const string _deleteTestData = "DELETE FROM MsgHatchOutbox WHERE Flags = 'Test'";
+    private const string _deleteTestData = "DELETE FROM MsgHatchOutbox WHERE (Flags & 1) <> 0";
 
     private const string _stateColumns =
         "Channel, Version, Kind, SinceUtc, PreviousKind, PreviousDurationMs, Reason, NextCheckAtUtc, ErrorCode, ErrorName, Note";
@@ -269,7 +269,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
                     .With("@targetId", message.Target.Id)
                     .With("@contentType", message.ContentType)
                     .With("@contentVersion", message.ContentVersion)
-                    .With("@flags", message.Flags.ToString())
+                    .With("@flags", (long)message.Flags)
                     .With("@traceParent", message.TraceParent)
                     .With("@document", document);
                 command.ExecuteNonQuery();
@@ -377,7 +377,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
             SqliteValues.DeliveryOf(row), Guid.Parse(row.GetString(10)), SqliteValues.ParseTenant(row.GetString(11)),
             new MessageType(row.GetString(12)), new ChannelId(row.GetString(13)),
             new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(row.GetString(14)), row.GetString(15)), row.GetString(16),
-            row.GetInt32(17), Enum.Parse<MessageFlags>(row.GetString(18)));
+            row.GetInt32(17), (MessageFlags)row.GetInt64(18));
 
     private sealed class TenantStore(SqliteOutboxStore store, TenantKey key) : IOutboxStore
     {

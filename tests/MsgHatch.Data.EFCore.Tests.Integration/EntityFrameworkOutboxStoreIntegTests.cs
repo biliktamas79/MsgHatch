@@ -20,7 +20,7 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
     private TestDatabase Database => server.Database("outbox");
 
     [Fact]
-    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheEnumValuesAsTextAnEmptyTenantAndTheTraceType()
+    public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheEnumValuesAsTextTheFlagsAsAnIntegerAnEmptyTenantAndTheTraceType_D375()
     {
         // Arrange
         var message = AMessage(TenantKey.None) with { Trace = new TestTrace("reason") };
@@ -30,7 +30,7 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
 
         // Assert
         Assert.Equal(
-            ["", "Pending", _isoTime, _isoTime, null, "User", "None", "Trace:Test@1", "[]"],
+            ["", "Pending", _isoTime, _isoTime, null, "User", "0", "Trace:Test@1", "[]"],
             Assert.Single(await Database.RowsAsync(
                 "SELECT TenantId, Status, CreatedAtUtc, NextTryAtUtc, LeaseUntilUtc, TargetKind, Flags, TraceType, Tries FROM [msghatch].[Outbox]", Ct)));
     }

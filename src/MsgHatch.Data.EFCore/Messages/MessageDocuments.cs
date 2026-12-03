@@ -20,7 +20,7 @@ internal static class MessageDocuments
         Tenant(writer, row);
         writer.WriteString("type", row.ContentType);
         writer.WriteNumber("contentVersion", row.ContentVersion);
-        writer.WriteString("flags", row.Flags);
+        writer.WriteNumber("flags", row.Flags);
         writer.WriteString("traceParent", row.TraceParent);
         Json(writer, "event", row.Content);
     });
@@ -39,7 +39,7 @@ internal static class MessageDocuments
         writer.WriteEndObject();
         writer.WriteString("contentType", row.ContentType);
         writer.WriteNumber("contentVersion", row.ContentVersion);
-        writer.WriteString("flags", row.Flags);
+        writer.WriteNumber("flags", row.Flags);
         writer.WriteString("traceParent", row.TraceParent);
         Json(writer, "trace", row.Trace);
         Json(writer, "envelope", row.Content);

@@ -143,6 +143,7 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 - Breaking: `PostgreSqlDispatchSignal` is internal, because only `UsePostgreSqlDispatchSignal` builds it (D380). A host selects the signal with `UsePostgreSqlDispatchSignal`, as before.
 - The new migration `QueryIndexes` adds the indexes `IX_Inbox_Purge`, `IX_Outbox_Purge`, and `IX_Outbox_Pending`, and `MigrateMsgHatchAsync` applies it (D385).
 - `UsePostgreSqlDispatchSignal(dataSource)` takes an `NpgsqlDataSource` of the host, for example one with a password provider. A data source with multiplexing throws `ArgumentException` (D385).
+- The new migration `FlagsAsNumber` drops the indexes `IX_Inbox_Flags` and `IX_Outbox_Flags`, changes the column `Flags` of the inbox and the outbox to `bigint`, and turns the text `Test` into 1 and each other text into 0 (D375). Its `Down` turns the numbers back into text, and creates the indexes again. `MigrateMsgHatchAsync` applies it.
 
 ### 0.10.0 (2026-11-27)
 
