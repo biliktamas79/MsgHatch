@@ -246,12 +246,28 @@ public sealed class MsgHatchJson
             return entry;
         }
 
-        return _newestVersions.TryGetValue(contentType, out var newest) && version > newest
+        if (!_newestVersions.TryGetValue(contentType, out var newest))
+        {
+            return new Error(
+                Errors.SerializationFailed,
+                $"The content type {contentType}@{version} is not registered. Register it with {RegisterMethodOf(contentType)}.");
+        }
+
+        return version > newest
             ? new Error(
                 Errors.UnsupportedVersion,
                 $"The version {version} of the content type {contentType} is newer than the newest version {newest} that this code registers. Update this host to code that registers version {version}.")
-            : new Error(Errors.SerializationFailed, $"The content type {contentType}@{version} is not registered.");
+            : new Error(
+                Errors.SerializationFailed,
+                $"The version {version} of the content type {contentType} is not registered. This code registers versions up to {newest}. Register version {version} with {UpgradeMethodOf(contentType)}.");
     }
+
+    private static string RegisterMethodOf(string contentType) =>
+        IsTraceType(contentType) ? "AddTraceType" : contentType.Contains(':', StringComparison.Ordinal) ? "AsChannel" : "AddMessage";
+
+    private static string UpgradeMethodOf(string contentType) => IsTraceType(contentType) ? "AddTraceType" : "WithUpgrade";
+
+    private static bool IsTraceType(string contentType) => contentType.StartsWith("Trace:", StringComparison.Ordinal);
 
     private ErrorOr<ContentTypeEntry> FindFor(string contentType, int version, Type messageType)
     {
