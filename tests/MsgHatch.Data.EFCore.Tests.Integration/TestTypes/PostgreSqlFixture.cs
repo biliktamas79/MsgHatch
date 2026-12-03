@@ -27,6 +27,13 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     /// <summary>The seconds after which a pool closes a connection with no use.</summary>
     public const int IdleSeconds = 1;
 
+    /// <summary>
+    /// The seconds that the drop of a test database can take. A drop waits for a checkpoint of the server, and a checkpoint
+    /// that ran at that time took 36 seconds to sync its files on a local container, more than the default command timeout
+    /// of 30 seconds of Npgsql.
+    /// </summary>
+    public const int DropTimeoutSeconds = 300;
+
     private const string _testDatabases = "SELECT datname FROM pg_database WHERE left(datname, length(@prefix)) = @prefix";
 
     private readonly string _prefix = PrefixOf(Assembly.GetEntryAssembly()!.GetName().Name!);
@@ -128,7 +135,10 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
         foreach (var name in names)
         {
-            await using var drop = new NpgsqlCommand($"DROP DATABASE {PostgreSqlTestDatabase.Quote(name)} WITH (FORCE)", connection);
+            await using var drop = new NpgsqlCommand($"DROP DATABASE {PostgreSqlTestDatabase.Quote(name)} WITH (FORCE)", connection)
+            {
+                CommandTimeout = DropTimeoutSeconds,
+            };
             await drop.ExecuteNonQueryAsync(ct);
         }
 
