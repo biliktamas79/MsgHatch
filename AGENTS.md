@@ -201,6 +201,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 - A phase that adds a library project adds its `README.md`, its `Description`, its `PackageTags`, and its README tests.
 - From phase 47 on, each package of `Directory.Packages.props` has the version `{major}.*`, for example `10.*`, or `0.{minor}.*` for the major 0 (D317). So each restore takes the latest stable version of the major. A package keeps an exact version only with the reason in the label of its item group, for example the Roslyn packages of the source generator.
 - Expected failures are `ErrorOr<T>` or `Error?` values. Do not add custom exception types.
+- Write each error text, exception text, and options or setup failure as the rule or the cause, with its data (D397): "BaseAddress must be an absolute URI.", "maxCount must be 1 or more. It is 0.", or "The outbox has no outgoing message with the id {id}.". Give the limit and the actual length or count, and the fix when one fix is clear. Never put an address, a payload value, rendered text, a secret, a token, or a connection string into a text.
 - Write each log method as a source-generated `[LoggerMessage]` extension method of `ILogger`, and call it as `logger.EventName(...)`.
 - Turn a sequence into an array or a list with a collection expression, for example `[.. items]`, not with a LINQ `ToArray()` or `ToList()`. `.editorconfig` sets IDE0305 to error.
 - Read the time only through `TimeProvider`. The analyzer rule `RS0030` blocks the direct clock APIs.

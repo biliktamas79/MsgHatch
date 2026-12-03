@@ -46,5 +46,6 @@ internal static class TenantServices
 
     private static TenantKey TenantKeyOf(object? key) =>
         key as TenantKey?
-        ?? throw new InvalidOperationException("A tenant service resolves only with a TenantKey as its key.");
+        ?? throw new InvalidOperationException(
+            $"The key of a tenant service must be a TenantKey. The key is {key?.GetType().Name ?? "null"}.");
 }

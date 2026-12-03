@@ -73,6 +73,7 @@ The options of both map methods are code only, with no configuration section:
 - Breaking: the list route gives `{ "items": [...], "next": ... }` in place of a JSON array, and takes the query values `limit` and `after` (D377). The new route `GET {prefix}/counts`, also in the `/me` group, gives the count of each message type and level.
 - Breaking: A query with two `tenantId` values gives 400 `ValidationFailed` before `CanAccess`. Version 0.15.0 read them as one text with a comma (D385).
 - Breaking: the `/me` routes accept only the channels of the new option `MySubscriptionEndpointOptions.Channels`, and `GET /me/channels` gives only these channels. The set is empty by default, so a host adds each channel that its end users can choose. A create or an update with another channel gives 403 `Rejected` (C-3 of D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.15.0 (2026-12-02)
 

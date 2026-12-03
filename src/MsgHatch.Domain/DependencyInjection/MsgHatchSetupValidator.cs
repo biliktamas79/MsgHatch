@@ -25,8 +25,8 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
             .. roles == MsgHatchRoles.None ? MessageTypesOfAHostWithNoRole() : MissingOutboxStores(),
             .. MissingRegistrySettingsStore(),
             .. OtherConfigSectionPaths(),
-            .. Duplicates(setup.Selections, "select an implementation of"),
-            .. Duplicates(setup.SharedOptionsValues, "give a value in code to"),
+            .. Duplicates(setup.Selections, "select an implementation of", "Only one setup method may select the implementation of an interface (D62)."),
+            .. Duplicates(setup.SharedOptionsValues, "give a value in code to", "Only one setup method may give a value in code to a shared options class (D150)."),
             .. DuplicateTransports(),
             .. DuplicateContentTypes(),
             .. DuplicateMessageTypes(),
@@ -40,52 +40,52 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
     private IEnumerable<string> MissingTransport() =>
         services.GetServices<ITransport>().Any()
             ? []
-            : ["The host has the role Publisher, but no setup method registers a transport, for example UseAmazonSes."];
+            : ["A host with the role Publisher must have at least one transport (D105), but no setup method registers a transport. Call a transport setup method, for example UseAmazonSes, or remove Publisher from Roles of MsgHatchOptions."];
 
     private IEnumerable<string> MessageTypesOfAHostWithNoRole() =>
         setup.Messages.Select(static message =>
-            $"The host has no role, but registers the message type {message.Descriptor.Type.Name}. A host with no role only calls the API clients (D230).");
+            $"A host with no role must register no message type, because it only calls the API clients (D230). It registers the message type {message.Descriptor.Type.Name}.");
 
     private IEnumerable<string> MissingOutboxStores() =>
         new[] { typeof(IOutboxStore), typeof(IOutboxDispatchStore) }
             .Where(store => !setup.Selections.Exists(selection => selection.Service == store))
-            .Select(static store => $"No setup method selects an {store.Name}, for example UseInMemoryStores.");
+            .Select(static store => $"No setup method selects an {store.Name}. Call UseInMemoryStores, UseSqliteStores, or another store setup method.");
 
     private IEnumerable<string> MissingRegistrySettingsStore() =>
         IsSelected(typeof(IRegistryWriter)) && !IsSelected(typeof(IRegistrySettingsStore))
-            ? ["UseStoredRegistry needs a registry settings store, for example UseInMemoryStores, UseFileStores, or UseSqliteStores."]
+            ? ["UseStoredRegistry needs a registry settings store, but no setup method selects an IRegistrySettingsStore. Call UseInMemoryStores, UseFileStores, UseSqliteStores, or UseRegistrySettingsStore."]
             : [];
 
     private IEnumerable<string> OtherConfigSectionPaths() =>
         setup.OtherConfigSectionPaths.Count == 0
             ? []
-            : [$"The calls of AddMsgHatch give the roots {string.Join(" and ", [setup.ConfigSectionPath, .. setup.OtherConfigSectionPaths.Distinct(StringComparer.OrdinalIgnoreCase)])} of the configuration sections. A later call gives the root of the first call, or null (D328)."];
+            : [$"Each call of AddMsgHatch must give the root of the first call, or null, as configSectionPath (D328). The calls give the roots {string.Join(" and ", [setup.ConfigSectionPath, .. setup.OtherConfigSectionPaths.Distinct(StringComparer.OrdinalIgnoreCase)])}. Pass {setup.ConfigSectionPath} or null in the later calls."];
 
     private bool IsSelected(Type service) => setup.Selections.Exists(selection => selection.Service == service);
 
-    private static IEnumerable<string> Duplicates(List<ImplementationSelection> selections, string effect) =>
+    private static IEnumerable<string> Duplicates(List<ImplementationSelection> selections, string effect, string rule) =>
         selections
             .GroupBy(static selection => selection.Service)
             .Where(static group => group.Count() > 1)
-            .Select(group => $"{string.Join(" and ", group.Select(static selection => selection.SetupMethod))} {effect} {group.Key.Name}.");
+            .Select(group => $"{string.Join(" and ", group.Select(static selection => selection.SetupMethod))} {effect} {group.Key.Name}. {rule} Keep one of these calls.");
 
     private IEnumerable<string> DuplicateTransports() =>
         services.GetServices<ITransport>()
             .GroupBy(static transport => transport.Channel)
             .Where(static group => group.Count() > 1)
-            .Select(static group => $"The channel {group.Key.Name} has {group.Count()} transports.");
+            .Select(static group => $"The channel {group.Key.Name} must have one transport (D129). It has {group.Count()}.");
 
     private IEnumerable<string> DuplicateContentTypes() =>
         setup.ContentTypes
             .GroupBy(static entry => entry.Discriminator, StringComparer.Ordinal)
             .Where(static group => group.Count() > 1)
-            .Select(static group => $"The content type {group.Key} is registered {group.Count()} times.");
+            .Select(static group => $"Each content type and version must have one registration. The content type {group.Key} has {group.Count()}.");
 
     private IEnumerable<string> DuplicateMessageTypes() =>
         setup.Messages
             .GroupBy(static message => message.Descriptor.Type)
             .Where(static group => group.Count() > 1)
-            .Select(static group => $"The message type {group.Key.Name} is registered {group.Count()} times.");
+            .Select(static group => $"Each message type must have one registration. The message type {group.Key.Name} has {group.Count()}.");
 
     private IEnumerable<string> MessageTypesWithNoRouter()
     {

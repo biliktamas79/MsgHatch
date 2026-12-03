@@ -153,7 +153,7 @@
 
     private async Task PurgeAsync()
     {
-        _purgeError = _purgeBefore is null ? new Error(Errors.ValidationFailed, "The purge needs a finish time.") : DeliveryRules.CheckPurge(TenantKey.None, _purgeBefore.Value, _purgeMaxCount);
+        _purgeError = _purgeBefore is null ? new Error(Errors.ValidationFailed, "The purge must have a finish time. Set the field Finished before (UTC).") : DeliveryRules.CheckPurge(TenantKey.None, _purgeBefore.Value, _purgeMaxCount);
         if (_purgeError is not null)
         {
             return;

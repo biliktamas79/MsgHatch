@@ -62,10 +62,10 @@ internal sealed class HostContextSetupValidator<TContext>(IServiceScopeFactory s
         }
 
         var (host, msgHatch) = (context.Database.GetDbConnection(), store.Database.GetDbConnection());
-        return string.Equals(host.DataSource, msgHatch.DataSource, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(host.Database, msgHatch.Database, StringComparison.OrdinalIgnoreCase)
-                ? ValidateOptionsResult.Success
-                : ValidateOptionsResult.Fail(
-                    $"{setupMethod} needs {_context} and the store contexts on one database, so that the inbox loop reads the inbox rows of the host, and {_context} uses the database {host.Database} on {host.DataSource}, but the store contexts use {msgHatch.Database} on {msgHatch.DataSource}.");
+        var sameSource = string.Equals(host.DataSource, msgHatch.DataSource, StringComparison.OrdinalIgnoreCase);
+        return sameSource && string.Equals(host.Database, msgHatch.Database, StringComparison.OrdinalIgnoreCase)
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail(
+                $"{setupMethod} needs {_context} and the store contexts on one database, so that the inbox loop reads the inbox rows of the host. {_context} uses the database {host.Database}, and the store contexts use the database {msgHatch.Database} on {(sameSource ? "the same" : "another")} server or file. Give {_context} and {setupMethod} the connection of one database.");
     }
 }

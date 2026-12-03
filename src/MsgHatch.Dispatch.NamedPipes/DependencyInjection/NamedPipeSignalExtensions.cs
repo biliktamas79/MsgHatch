@@ -46,6 +46,6 @@ public static class NamedPipeSignalExtensions
         services.AddOptions<DispatchOptions>(dispatcher)
             .Validate(
                 static options => options.EnablePolling,
-                $"UseNamedPipeDispatchSignal needs EnablePolling true in the dispatch options {dispatcher}, because a lost signal then waits only until the next poll (D190).")
+                $"UseNamedPipeDispatchSignal needs EnablePolling true in the dispatch options {dispatcher}, because a lost signal then waits only until the next poll (D190). It is false. Set Dispatch:{dispatcher}:EnablePolling under the root of AddMsgHatch to true.")
             .ValidateOnStart();
 }

@@ -42,7 +42,8 @@ public sealed class RetryOptions : IValidatableObject
     {
         if (MaxDelay < BaseDelay)
         {
-            yield return new ValidationResult("MaxDelay is not less than BaseDelay.", [nameof(MaxDelay)]);
+            yield return new ValidationResult(
+                $"MaxDelay must be BaseDelay or more. It is {MaxDelay}, and BaseDelay is {BaseDelay}.", [nameof(MaxDelay)]);
         }
     }
 }

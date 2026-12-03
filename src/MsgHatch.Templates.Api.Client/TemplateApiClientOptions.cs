@@ -36,11 +36,14 @@ public sealed class TemplateApiClientOptions : IValidatableObject
     {
         if (BaseAddress is { IsAbsoluteUri: false })
         {
-            yield return new ValidationResult("BaseAddress is an absolute URI.", [nameof(BaseAddress)]);
+            yield return new ValidationResult(
+                "BaseAddress must be an absolute URI, for example https://api.example.com/. It is a relative URI.", [nameof(BaseAddress)]);
         }
         else if (BaseAddress is { } address && address.Scheme != Uri.UriSchemeHttps && !(address.Scheme == Uri.UriSchemeHttp && address.IsLoopback))
         {
-            yield return new ValidationResult("BaseAddress uses https, or http only for a loopback address.", [nameof(BaseAddress)]);
+            yield return new ValidationResult(
+                $"BaseAddress must use https. Http is only allowed for a loopback address, so a bearer token never goes as clear text over a network. Its scheme is {address.Scheme}.",
+                [nameof(BaseAddress)]);
         }
     }
 }

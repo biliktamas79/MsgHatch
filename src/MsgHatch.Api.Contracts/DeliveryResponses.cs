@@ -44,7 +44,7 @@ public sealed record ChannelStatusResponse(
     {
         var id = WireValues.ChannelOf(Id);
         return id.IsError ? id.Error
-            : Name is null ? WireValues.Invalid("A channel has a name.")
+            : Name is null ? WireValues.Invalid($"The channel {Id} of the response must have a name, not null.")
             : new ChannelStatus(
                 new ChannelDescriptor<ChannelSettings>(id.Value, Name, Features, Description, Enabled), Down?.ToDown(id.Value), Pending,
                 PendingTest, OldestDueAtUtc);
@@ -75,7 +75,7 @@ public sealed record MessageCountResponse(string Type, string? Channel, Delivery
     {
         var type = WireValues.MessageTypeOf(Type);
         var channel = Channel is null ? ErrorOr<ChannelId?>.ForValue(null) : WireValues.ChannelOf(Channel).ThenIfSuccess(static id => ErrorOr<ChannelId?>.ForValue(id));
-        var status = Enum.IsDefined(Status) ? (Error?)null : WireValues.Invalid($"The status {Status} is not known.");
+        var status = Enum.IsDefined(Status) ? (Error?)null : WireValues.Invalid($"The status of a message count must be a known DeliveryStatus. It is {Status}.");
         return (type.Error ?? channel.Error ?? status) is { } invalid
             ? invalid
             : new MessageCount(type.Value, channel.Value, Status, Test, Count, OldestDueAtUtc);
@@ -114,13 +114,13 @@ public sealed partial record TrafficReportResponse([property: SequenceEquality] 
     {
         if (rows is null)
         {
-            return WireValues.Invalid("A traffic report has the counts of the inbox and of the outbox.");
+            return WireValues.Invalid("A traffic report must have the counts of the inbox and of the outbox, not null.");
         }
 
         var counts = new MessageCount[rows.Count];
         for (var index = 0; index < counts.Length; index++)
         {
-            var count = rows[index]?.ToCount() ?? WireValues.Invalid("A traffic report has no null count.");
+            var count = rows[index]?.ToCount() ?? WireValues.Invalid($"A traffic report must have no null count. The count at the index {index} is null.");
             if (count.IsError)
             {
                 return count.Error;
@@ -200,8 +200,8 @@ public sealed record OutgoingMessageSummaryResponse(
         var type = WireValues.MessageTypeOf(Type);
         var channel = WireValues.ChannelOf(Channel);
         return (tenant.Error ?? type.Error ?? channel.Error) is { } invalid ? invalid
-            : Target.Id is null ? WireValues.Invalid("A target has an id.")
-            : ContentType is null ? WireValues.Invalid("An outgoing message has a content type.")
+            : Target.Id is null ? WireValues.Invalid($"The target of the outgoing message {Delivery.Id} must have an id. It is null.")
+            : ContentType is null ? WireValues.Invalid($"The outgoing message {Delivery.Id} of the response must have a content type. It is null.")
             : new OutgoingMessageSummary(Delivery, SourceMessageId, tenant.Value, type.Value, channel.Value, Target, ContentType, ContentVersion, Flags);
     }
 }
@@ -238,9 +238,9 @@ public sealed partial record OutgoingMessageDetailResponse(OutgoingMessageSummar
     /// <returns>The detail, or an error.</returns>
     public ErrorOr<OutgoingMessageDetail> ToDetail()
     {
-        var summary = Summary?.ToSummary() ?? WireValues.Invalid("A detail has a summary.");
+        var summary = Summary?.ToSummary() ?? WireValues.Invalid("The detail of an outgoing message must have a summary, not null.");
         return summary.IsError ? summary.Error
-            : Tries is null || Tries.Contains(null!) ? WireValues.Invalid("A detail has a list of tries with no null try.")
+            : Tries is null || Tries.Contains(null!) ? WireValues.Invalid("The detail of an outgoing message must have a list of tries with no null try.")
             : new OutgoingMessageDetail(summary.Value, Trace?.GetRawText(), Tries);
     }
 

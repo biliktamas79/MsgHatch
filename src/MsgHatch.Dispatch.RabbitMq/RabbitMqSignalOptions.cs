@@ -25,7 +25,9 @@ public sealed class RabbitMqSignalOptions : IValidatableObject
     /// <c>msghatch.dispatch</c>.
     /// </summary>
     [Required]
-    [RegularExpression(@"^(?!amq\.)[A-Za-z0-9_.:-]{1,255}$")]
+    [RegularExpression(
+        @"^(?!amq\.)[A-Za-z0-9_.:-]{1,255}$",
+        ErrorMessage = "{0} must have 1 to 255 characters, only ASCII letters, digits, _, -, ., and :, and must not start with amq., which the broker keeps for itself.")]
     public string ExchangeName { get; set; } = "msghatch.dispatch";
 
     /// <summary>Checks that <see cref="Uri"/> is an absolute URI with the scheme <c>amqp</c> or <c>amqps</c>.</summary>
@@ -35,7 +37,9 @@ public sealed class RabbitMqSignalOptions : IValidatableObject
     {
         if (Uri is not null && !(Uri.IsAbsoluteUri && Uri.Scheme is "amqp" or "amqps"))
         {
-            yield return new ValidationResult("Uri is an absolute URI with the scheme amqp or amqps.", [nameof(Uri)]);
+            yield return new ValidationResult(
+                $"Uri must be an absolute URI with the scheme amqp or amqps. {(Uri.IsAbsoluteUri ? $"Its scheme is {Uri.Scheme}." : "It is a relative URI.")}",
+                [nameof(Uri)]);
         }
     }
 }

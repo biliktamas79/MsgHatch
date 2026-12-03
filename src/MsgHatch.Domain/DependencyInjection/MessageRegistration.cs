@@ -49,11 +49,11 @@ internal sealed class MessageRegistration<TEvent>(MessageType type, int version)
     public IEnumerable<string> RegistrationFailures() =>
     [
         .. _channels.GroupBy(static channel => channel.Channel).Where(static group => group.Count() > 1)
-            .Select(group => $"The message type {Type.Name} has {group.Count()} registrations on the channel {group.Key.Name}."),
+            .Select(group => $"The message type {Type.Name} must have at most one registration on each channel (D135). It has {group.Count()} on the channel {group.Key.Name}."),
         .. _channels.GroupBy(static channel => channel.EnvelopeType).Where(static group => group.Count() > 1)
-            .Select(group => $"The message type {Type.Name} has {group.Count()} channel registrations with the envelope type {group.Key.Name}."),
+            .Select(group => $"The message type {Type.Name} must have at most one channel registration with each envelope type (D135). It has {group.Count()} with the envelope type {group.Key.Name}."),
         .. _loaders.GroupBy(static loader => loader.Payload).Where(static group => group.Count() > 1)
-            .Select(group => $"The payload type {group.Key.Name} of the message type {Type.Name} has {group.Count()} loaders."),
+            .Select(group => $"The payload type {group.Key.Name} of the message type {Type.Name} must have one loader (D135). It has {group.Count()}."),
     ];
 
     public ValueTask<ErrorOr<NotificationResult>> ProcessAsync(
@@ -71,7 +71,7 @@ internal sealed class MessageRegistration<TEvent>(MessageType type, int version)
         var version when _upgrades.TryGetValue(version, out var upgrade) => new ReceivedMessage<TEvent>(
             message.SchemaVersion, message.Delivery, message.Tenant, message.Type, Version, message.Flags, message.TraceParent,
             upgrade(message)),
-        var version => new Error(Errors.UnsupportedVersion, $"The message type {Type.Name} has no upgrade from version {version}."),
+        var version => new Error(Errors.UnsupportedVersion, $"The message type {Type.Name} has no upgrade from version {version} to the current version {Version}. Register one with WithUpgrade of the message registration."),
     };
 
     public IChannelRegistration<TEvent>? FindChannel(ChannelId channel)

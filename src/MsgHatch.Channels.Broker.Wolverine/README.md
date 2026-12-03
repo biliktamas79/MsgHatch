@@ -22,6 +22,10 @@ The startup validation fails when the host did not register Wolverine, or when `
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
+
 ### 0.7.1 (2026-11-26)
 
 - The package has the MsgHatch icon. The code and the API do not change.

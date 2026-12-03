@@ -106,7 +106,7 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
         var path = TemplateFiles.PathOf(_rootPath, lookup);
         if (path is null)
         {
-            return ValueTask.FromResult<ErrorOr<TemplateEntry>>(new Error(Errors.ValidationFailed, "An empty template scope has no folder."));
+            return ValueTask.FromResult<ErrorOr<TemplateEntry>>(new Error(Errors.ValidationFailed, "The template scope must be null or a company id that is not empty. An empty scope has no folder."));
         }
 
         try
@@ -150,7 +150,9 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
         var storedVersion = WriteTicksOf(path);
         if (storedVersion != expectedVersion)
         {
-            return new Error(Errors.Conflict, $"The stored version of the template is {storedVersion}, not {expectedVersion}.");
+            return new Error(
+                Errors.Conflict,
+                $"The stored version of the {lookup.Kind} {lookup.Part} template of {lookup.Type.Name} in the language {lookup.Language} is {storedVersion}, not the expected {expectedVersion}. Read the template again, and save it with its stored version.");
         }
 
         var folder = Path.GetDirectoryName(path)!;

@@ -321,7 +321,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        var error = new Error(Errors.NotFound, "The subscription is not stored.");
+        var error = new Error(Errors.NotFound, $"The store has no subscription with the id {_anId}.");
         host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<Subscription>.ForError(error)));
 
         // Act

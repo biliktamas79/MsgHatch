@@ -440,7 +440,7 @@ public sealed partial class MsgHatchBuilderUnitTests
             ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore"],
             Assert.IsType<OptionsValidationException>(exception).Failures
                 .Where(static failure => failure.StartsWith(names, StringComparison.Ordinal))
-                .Select(static failure => failure[names.Length..^1])
+                .Select(static failure => failure[names.Length..failure.IndexOf('.', StringComparison.Ordinal)])
                 .Order(StringComparer.Ordinal));
     }
 

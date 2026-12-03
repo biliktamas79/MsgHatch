@@ -25,29 +25,9 @@ internal static class SubscriptionTexts
     public static IEnumerable<string> LinesOf(string value) =>
         value.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    public static ErrorOr<MessageType> MessageTypeOf(string name)
-    {
-        try
-        {
-            return new MessageType(name.Trim());
-        }
-        catch (ArgumentException)
-        {
-            return Invalid($"The message type {name} is not a name of ASCII letters, digits, and _ that starts with a letter.");
-        }
-    }
+    public static ErrorOr<MessageType> MessageTypeOf(string name) => MessageType.Create(name.Trim());
 
-    public static ErrorOr<ChannelId> ChannelOf(string name)
-    {
-        try
-        {
-            return new ChannelId(name.Trim());
-        }
-        catch (ArgumentException)
-        {
-            return Invalid($"The channel {name} is not a name of ASCII letters, digits, and _ that starts with a letter.");
-        }
-    }
+    public static ErrorOr<ChannelId> ChannelOf(string name) => ChannelId.Create(name.Trim());
 
     public static ErrorOr<IReadOnlyList<UserId>> UsersOf(string lines)
     {

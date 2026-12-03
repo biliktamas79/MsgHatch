@@ -80,6 +80,7 @@ services.AddMsgHatch()
 - The stores read the highest version of `MsgHatchSchema` at the first use, and give `Errors.UnsupportedVersion` for a version that is newer than the code (D376).
 - Breaking: `SqliteStoreOptionsValidator` and `SqliteTenantStoreOptionsValidator` are internal, because only the setup methods build them (D380). The setup validates the options at the start, as before.
 - The outbox has the new partial index `IX_MsgHatchOutbox_Purge`, which gives the finished messages in the order of the purge. The schema creates it at the first connection, so an existing database gets it with no step of the host (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.12.0 (2026-12-01)
 

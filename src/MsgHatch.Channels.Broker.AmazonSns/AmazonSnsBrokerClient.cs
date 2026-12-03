@@ -59,7 +59,9 @@ public sealed partial class AmazonSnsBrokerClient(
     {
         if (TopicOf(publish.ContentType) is not { } topic)
         {
-            return new Error(Errors.NotFound, $"Amazon SNS: no topic for the content type {publish.ContentType}, and no default topic.");
+            return new Error(
+                Errors.NotFound,
+                $"Amazon SNS: Topics of AmazonSnsOptions has no topic for the content type {publish.ContentType}, and DefaultTopicArn has no value. Set a topic for the registration in Topics, or DefaultTopicArn.");
         }
 
         if (HeaderFailureOf(publish.Headers) is { } failure)
@@ -117,19 +119,19 @@ public sealed partial class AmazonSnsBrokerClient(
     {
         if (headers.Count > MaxHeaders)
         {
-            return $"the message has {headers.Count} headers, and SNS accepts at most {MaxHeaders} message attributes.";
+            return $"a message must have at most {MaxHeaders} headers, because SNS sends at most {MaxHeaders} message attributes to an SQS subscription with raw message delivery (D301). It has {headers.Count}.";
         }
 
         foreach (var (name, value) in headers)
         {
             if (!AttributeName().IsMatch(name))
             {
-                return $"SNS does not accept the header name {name} as a message attribute name.";
+                return $"the header name {name} must be a message attribute name of SNS: 1 to 256 ASCII letters, digits, _, -, and ., with no . at its start or end, no .., and no prefix aws. or amazon.";
             }
 
             if (!IsAttributeValue(value))
             {
-                return $"SNS does not accept the value of the header {name}: the value is empty or contains a surrogate.";
+                return $"the value of the header {name} must not be empty, and must have no surrogate character, because SNS does not accept it as a message attribute value.";
             }
         }
 

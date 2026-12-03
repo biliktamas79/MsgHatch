@@ -156,7 +156,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                         }
                         catch (MongoException exception) when (MongoDbStorage.IsDuplicateKey(exception))
                         {
-                            return SameIdOrOwnerTypeChannelAndRecipients();
+                            return SameIdOrOwnerTypeChannelAndRecipients(document.Value);
                         }
                     },
                     ct),
@@ -199,12 +199,12 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                             session, OfTenant(id & _filter.Eq(_revision, expectedRevision)), document, cancellationToken: token);
                         return replaced.MatchedCount > 0 ? null
                             : await _storage.Documents.CountDocumentsAsync(session, OfTenant(id), cancellationToken: token) > 0
-                                ? new Error(Errors.Conflict, "The stored revision is not the expected one.")
-                                : new Error(Errors.NotFound, "The subscription is not stored.");
+                                ? new Error(Errors.Conflict, $"The stored revision of subscription {document[_id].AsString} is not the expected {expectedRevision}. Read the subscription again.")
+                                : new Error(Errors.NotFound, $"The store has no subscription with the id {document[_id].AsString}.");
                     }
                     catch (MongoException exception) when (MongoDbStorage.IsDuplicateKey(exception))
                     {
-                        return SameIdOrOwnerTypeChannelAndRecipients();
+                        return SameIdOrOwnerTypeChannelAndRecipients(document);
                     }
                 },
                 ct),
@@ -230,7 +230,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
             {
                 await _guards.UpdateOneAsync(
                     transaction, _filter.Eq(_id, GuardIdOf(document)), _countAWrite, new UpdateOptions { IsUpsert = true }, token);
-                var error = await BreaksARuleAsync(transaction, document, token) ? ConflictWithTheOwner() : await write(transaction, token);
+                var error = await BreaksARuleAsync(transaction, document, token) ? ConflictWithTheOwner(document) : await write(transaction, token);
                 if (error is not null)
                 {
                     await transaction.AbortTransactionAsync(token);
@@ -409,7 +409,8 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
         (SubscriptionLevel.Default, null, null) => SubscriptionOwner.Default,
         (SubscriptionLevel.Company, { } id, null) => SubscriptionOwner.ForCompany(new CompanyId(id)),
         (SubscriptionLevel.User, null, { } id) => SubscriptionOwner.ForUser(new UserId(id)),
-        _ => throw new ArgumentException("A subscription owner has the level Default, Company, or User, and only the id of its level."),
+        _ => throw new ArgumentException(
+            $"A subscription owner must have the level Default, Company, or User, and only the id of its level: no id for Default, a company id for Company, and a user id for User. The document has the level {level}, {(company is null ? "no" : "a")} company id, and {(user is null ? "no" : "a")} user id."),
     };
 
     /// <exception cref="InvalidCastException">The named users are not an array of texts.</exception>
@@ -421,9 +422,11 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
         _ => SubscriptionRecipients.ScopeUsers,
     };
 
-    private static Error ConflictWithTheOwner() =>
-        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.2 and 2.4.3).");
+    private static Error ConflictWithTheOwner(BsonDocument document) =>
+        new(Errors.Conflict, $"The change of subscription {document[_id].AsString} conflicts with a stored subscription of the owner for the message type {document[_type].AsString} (rules 2.4.2 and 2.4.3).");
 
-    private static Error SameIdOrOwnerTypeChannelAndRecipients() =>
-        new(Errors.Conflict, "A subscription has the id, or the owner already has a subscription for the message type, the channel, and the recipient kind.");
+    private static Error SameIdOrOwnerTypeChannelAndRecipients(BsonDocument document) =>
+        new(
+            Errors.Conflict,
+            $"The store already has a subscription with the id {document[_id].AsString}, or the owner already has a subscription for the message type {document[_type].AsString} with the same channel and the recipients {document[_recipients].AsString} (rule 2.4.1).");
 }

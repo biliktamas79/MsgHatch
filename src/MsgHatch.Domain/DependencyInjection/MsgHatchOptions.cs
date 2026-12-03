@@ -30,7 +30,9 @@ public sealed class MsgHatchOptions : IValidatableObject
     {
         if (!string.IsNullOrWhiteSpace(DefaultLanguage) && !IsKnownCulture(DefaultLanguage))
         {
-            yield return new ValidationResult("DefaultLanguage is not a known culture.", [nameof(DefaultLanguage)]);
+            yield return new ValidationResult(
+                $"DefaultLanguage must be the name of a predefined culture of CultureInfo, for example en or de-AT. It is '{DefaultLanguage}'.",
+                [nameof(DefaultLanguage)]);
         }
     }
 

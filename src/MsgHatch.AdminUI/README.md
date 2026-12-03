@@ -34,6 +34,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 - Breaking: `TrafficBarData` has `FromUtc` and `ToUtc` in place of `StartUtc` and `EndUtc`, and each public type of the live traffic page has its own file (D379).
 - Breaking: each component is sealed, and the required parameters `DeleteDialog.Confirmed`, `AdminDialog.Title`, `AdminListPage.Title`, and `AdminList.Row` have `[EditorRequired]` (D380). A page of a host uses the components and does not derive from them.
 - `TrafficBar`, `TrafficBarData`, and `TrafficOutgoingRow` compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

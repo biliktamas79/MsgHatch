@@ -56,6 +56,7 @@ With no `XDG_RUNTIME_DIR`, for example in a container, the socket is in the temp
 
 - Breaking: `NamedPipeSignalOptionsValidator` is internal, because only `UseNamedPipeDispatchSignal` builds it (D380). The setup validates the options at the start, as before.
 - Breaking: on Linux, the pipes are sockets in the folder of `XDG_RUNTIME_DIR`, and no longer in the temp folder (D385). A process of 0.16.0 and a process of an older version do not reach each other, so update all processes of a system together.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.8.0 (2026-11-26)
 

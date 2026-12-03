@@ -5402,6 +5402,7 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
     - The examples, the README of `MsgHatch.Channels.Email` with its table of the syntax, and the READMEs of the SES and Resend packages follow. D355 and section 4.10 of the design point to D389 for the type.
 19. The release 1.0.0 becomes phase 66, after this phase and phase 65 (D382). The texts of the version of phase 63 in phase 66 become the version of this phase.
 20. `VersionPrefix` raises the minor of the version of phase 63, because items 2, 3, 6 to 9, and 11 to 18 change the public API or its contract before 1.0.0. When phases 61 to 63 each raise the minor, the version is 0.16.0. The README of each changed package gets an entry for that version, which starts with "Breaking:".
+21. The texts of the errors (D397): each error text, exception text, and options or setup failure of the packages states the rule or the cause, with its data: the subject, the limit, the actual length or count, the id or the name of the thing, and the fix when one fix is clear. For example "BaseAddress is an absolute URI." becomes "BaseAddress must be an absolute URI.". No text holds an address, a payload value, rendered text, a secret, a token, or a connection string. The tests that assert the start of a setup text follow. The owner asked for it during the phase.
 
 Not in this phase:
 - The performance items, the gaps of cancellation and disposal, and the Low items of the admin UIs. They change no public API, and phase 65 fixes them before the release (D382).
@@ -5484,9 +5485,10 @@ Commits:
 17. "Keep the cached subscriptions in a distributed cache"
 18. "Limit the values of a Liquid render"
 19. "Give the email addresses a type"
-20. "Raise the version to 0.16.0"
-21. "Record the commits and the checked facts of phase 64 in the plan"
-22. "Record phase 64 as done in README and AGENTS.md"
+20. "State the rule and the data in each error text"
+21. "Raise the version to 0.16.0"
+22. "Record the commits and the checked facts of phase 64 in the plan"
+23. "Record phase 64 as done in README and AGENTS.md"
 
 Commit 1 holds the plans of this phase and of phase 65, the decisions D372 to D384, and item 19 with the texts of phases 61 to 63, `AGENTS.md`, and `README.md` that name the release phase. The plan of items 11 to 17 and D385 to D388 is in its own commit after commit 1. The plan of item 18 and D389 came after the build of phase 61, in its own commit. Each code commit has its tests and its README entries for the version of item 20.
 

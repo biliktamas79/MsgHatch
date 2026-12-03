@@ -194,7 +194,8 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
     private ErrorOr<ITemplateWriter> Writer() =>
         store is null ? NoStore()
         : store is ITemplateWriter writer ? ErrorOr<ITemplateWriter>.ForValue(writer)
-        : Invalid("The template store of this tenant cannot write, for example an embedded template store.");
+        : Invalid(
+            "The template store of this tenant must implement ITemplateWriter to list, save, or delete templates. It is read-only, for example an embedded template store. Select a store that writes, for example with UseFileTemplates or UseTenantFileTemplates.");
 
     private ErrorOr<EngineSelection[]> RegistrationsThatRead(TemplateLookup lookup)
     {
@@ -225,7 +226,7 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
     private static Error? LanguageError(string? language) =>
         language is { Length: > 0 } && CultureNameOf(language) == language
             ? null
-            : Invalid($"The language {language} is not the name of a known culture, for example en or hu-HU.");
+            : Invalid($"The language must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
 
     private static string? CultureNameOf(string language)
     {
@@ -239,7 +240,9 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         }
     }
 
-    private static Error NoStore() => new(Errors.NotFound, "No template store is registered for this tenant.");
+    private static Error NoStore() => new(
+        Errors.NotFound,
+        "No template store is registered for this tenant. The key with no tenant uses the store of UseTemplateStore, UseEmbeddedTemplates, or UseFileTemplates, and a tenant uses the store of UseTenantTemplateStore or UseTenantFileTemplates.");
 
     private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
 }

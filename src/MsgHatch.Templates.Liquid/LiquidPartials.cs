@@ -34,14 +34,16 @@ internal sealed class LiquidPartials(TemplateSelector selector, string language,
     {
         if (!TemplatePartials.IsValidName(name))
         {
-            throw new FluidException("The template renders a partial whose name is not a name of ASCII letters, digits, and _ that starts with a letter.");
+            throw new FluidException(
+                "The name of each partial that the template renders must start with an ASCII letter, and have only ASCII letters, digits, and _. A render tag has another name.");
         }
 
         var match = await selector.FindAsync(new TemplateRequest(TemplatePartials.Type, language, scope, name, kind), ct);
         if (match.IsError)
         {
             KeepStoreError(match.Error, context);
-            throw new FluidException($"The template renders a partial that no template store has in the language {language} or the default language.");
+            throw new FluidException(
+                $"The template renders the {kind} partial {name}, but no template store has it in the language {language} or the default language. Save it as a template of the message type {TemplatePartials.Type.Name}.");
         }
 
         var source = match.Value.Source;

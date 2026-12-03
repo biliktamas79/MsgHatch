@@ -56,7 +56,7 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
 
     public ValueTask<ErrorOr<DispatchSummary>> DispatchPendingAsync(int batchSize, CancellationToken ct) =>
         batchSize < 1
-            ? ValueTask.FromResult<ErrorOr<DispatchSummary>>(new Error(Errors.ValidationFailed, "batchSize is less than 1."))
+            ? ValueTask.FromResult<ErrorOr<DispatchSummary>>(new Error(Errors.ValidationFailed, $"batchSize must be 1 or more. It is {batchSize}."))
             : Boundary.RunAsync(() => DispatchEachChannelAsync(batchSize, ct), ct);
 
     private async ValueTask<ErrorOr<DispatchSummary>> DispatchEachChannelAsync(int batchSize, CancellationToken ct)

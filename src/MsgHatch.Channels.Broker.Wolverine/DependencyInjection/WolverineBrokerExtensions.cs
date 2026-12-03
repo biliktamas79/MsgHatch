@@ -35,10 +35,10 @@ public static class WolverineBrokerExtensions
         builder.Services.AddOptions<WolverineBrokerSetupCheck>()
             .Validate<IServiceProviderIsService>(
                 static (_, services) => services.IsService(typeof(IWolverineRuntime)),
-                "UseWolverineBroker needs the Wolverine of the host. Register it with UseWolverine or AddWolverine.")
+                "UseWolverineBroker needs the Wolverine of the host, but the host registers no IWolverineRuntime. Register Wolverine with UseWolverine or AddWolverine.")
             .Validate<IServiceProvider>(
                 static (_, services) => services.GetService<IWolverineRuntime>() is null or { Options.Durability.UseSyncRetryBlock: true },
-                "UseWolverineBroker needs Durability.UseSyncRetryBlock = true in Wolverine, so that a send that fails throws.")
+                "Durability.UseSyncRetryBlock of Wolverine must be true for UseWolverineBroker, so that a send that fails throws. It is false. Set Durability.UseSyncRetryBlock = true in the Wolverine options of the host.")
             .ValidateOnStart();
         return builder.UseBrokerClient(static services => new WolverineBrokerClient(
             () => new MessageBus(services.GetRequiredService<IWolverineRuntime>()),

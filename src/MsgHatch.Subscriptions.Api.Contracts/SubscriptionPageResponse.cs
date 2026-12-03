@@ -31,13 +31,13 @@ public sealed partial record SubscriptionPageResponse([property: SequenceEqualit
         ArgumentNullException.ThrowIfNull(registry);
         if (Items is null)
         {
-            return WireValues.Invalid("A page has a list of items.");
+            return WireValues.Invalid("A page must have the field items as a list. It is null.");
         }
 
         var items = new Subscription[Items.Count];
         for (var index = 0; index < items.Length; index++)
         {
-            var subscription = Items[index] is { } item ? item.ToSubscription(registry) : WireValues.Invalid("A page has a null item.");
+            var subscription = Items[index] is { } item ? item.ToSubscription(registry) : WireValues.Invalid($"Each item of a page must be a subscription. Item {index + 1} of {Items.Count} is null.");
             if (subscription.IsError)
             {
                 return subscription.Error;

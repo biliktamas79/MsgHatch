@@ -42,21 +42,26 @@ public static class RegistryEntryRules
     private static Error? CheckCommon(string? displayName, string? description, int revision) =>
         CheckText(displayName, nameof(ChannelEntry.DisplayName), _maxDisplayNameLength)
         ?? CheckText(description, nameof(ChannelEntry.Description), _maxDescriptionLength)
-        ?? (revision < 0 ? Invalid("Revision is the expected revision, 0 or more.") : null);
+        ?? (revision < 0 ? Invalid($"Revision must be the expected revision, 0 or more. It is {revision}.") : null);
 
     private static Error? CheckText(string? text, string name, int maxLength) =>
         text is null ? null
-        : string.IsNullOrWhiteSpace(text) ? Invalid($"{name} is null or has a character that is not white space.")
-        : text.Length > maxLength ? Invalid($"{name} has at most {maxLength} characters.")
+        : string.IsNullOrWhiteSpace(text) ? Invalid($"{name} must be null or have a character that is not white space. It has only white space.")
+        : text.Length > maxLength ? Invalid($"{name} must have at most {maxLength} characters. It has {text.Length}.")
         : null;
 
     private static Error? CheckDisabledChannels(IReadOnlyList<ChannelId>? disabledChannels) =>
-        disabledChannels is null ? Invalid("DisabledChannels is not null.")
-        : disabledChannels.Distinct().Count() != disabledChannels.Count ? Invalid("DisabledChannels has each channel one time.")
+        disabledChannels is null ? Invalid("DisabledChannels must not be null. Give an empty list for no disabled channel.")
+        : DuplicateOf(disabledChannels) is { } duplicate
+            ? Invalid($"DisabledChannels must have each channel one time. It has the channel {duplicate.Name ?? "default(ChannelId)"} more than one time.")
         : disabledChannels.Any(static channel => channel.Name is null) ? DefaultId()
         : null;
 
-    private static Error DefaultId() => Invalid("The channel or the message type is not the default of its id type.");
+    private static ChannelId? DuplicateOf(IReadOnlyList<ChannelId> channels) =>
+        channels.GroupBy(static channel => channel).FirstOrDefault(static group => group.Count() > 1)?.Key;
+
+    private static Error DefaultId() =>
+        Invalid("The channel, the message type, and each disabled channel of an entry must not be the default of its id type (D385). Make each id with Create.");
 
     private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
 }

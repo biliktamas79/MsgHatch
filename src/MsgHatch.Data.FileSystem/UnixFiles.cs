@@ -21,7 +21,7 @@ internal static partial class UnixFiles
         var error = Marshal.GetLastPInvokeError();
         if (error != _fileExists)
         {
-            throw new IOException($"link() gave the error {error}: {Marshal.GetPInvokeErrorMessage(error)}");
+            throw new IOException($"The call link() of the file store failed with the error {error}: {Marshal.GetPInvokeErrorMessage(error)}.");
         }
 
         return false;

@@ -127,5 +127,6 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         return null;
     }
 
-    private static Error Conflict(int revision) => new(Errors.Conflict, $"The stored revision is not the revision before {revision}.");
+    private static Error Conflict(int revision) =>
+        new(Errors.Conflict, $"The save of the revision {revision} needs the stored revision {revision - 1}, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
 }

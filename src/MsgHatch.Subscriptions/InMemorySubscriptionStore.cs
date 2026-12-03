@@ -71,7 +71,7 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
         {
             if (ConflictsWithASubscriptionOfTheOwner(subscription))
             {
-                return ValueTask.FromResult<Error?>(ConflictWithTheOwner());
+                return ValueTask.FromResult<Error?>(ConflictWithTheOwner(subscription));
             }
 
             _subscriptions.Add(subscription);
@@ -87,9 +87,10 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
         {
             var index = _subscriptions.FindIndex(stored => stored.Id == subscription.Id);
             Error? error =
-                index < 0 ? new Error(Errors.NotFound, "The subscription is not stored.")
-                : _subscriptions[index].Revision != expectedRevision ? new Error(Errors.Conflict, "The stored revision is not the expected revision.")
-                : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner()
+                index < 0 ? new Error(Errors.NotFound, $"The store has no subscription with the id {subscription.Id}.")
+                : _subscriptions[index].Revision != expectedRevision
+                    ? new Error(Errors.Conflict, $"The stored revision of subscription {subscription.Id} is {_subscriptions[index].Revision}, not the expected {expectedRevision}. Read the subscription again.")
+                : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner(subscription)
                 : null;
             if (error is null)
             {
@@ -131,6 +132,6 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
     private static bool IsOptOutForAllChannels(Subscription subscription) =>
         subscription.Kind == SubscriptionKind.OptOut && subscription.Channel is null;
 
-    private static Error ConflictWithTheOwner() =>
-        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
+    private static Error ConflictWithTheOwner(Subscription subscription) =>
+        new(Errors.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
 }

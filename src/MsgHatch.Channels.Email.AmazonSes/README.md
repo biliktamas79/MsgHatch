@@ -59,6 +59,7 @@ Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with
 - Breaking: `AmazonSesOptionsValidator` is internal, because only `UseAmazonSes` builds it (D380). The setup validates the options at the start, as before.
 - Breaking: A `SenderName` with a control character fails the startup validation, because it can start another header. A sender name with one of the characters `,;<>()[]:`, a double quote, or a backslash is sent in double quotes (D385).
 - The client reads the name and the address of each `EmailAddress` of an email with no new parse (D389).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

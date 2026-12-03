@@ -90,7 +90,7 @@ public sealed class SubscriptionSelectionsUnitTests
         // Assert
         var method = $"Use{(selected == _verifier ? "RoutingVerifier" : selected[1..])}";
         Assert.Contains(
-            $"{method} and {method} select an implementation of {selected}.",
+            $"{method} and {method} select an implementation of {selected}. Only one setup method may select the implementation of an interface (D62). Keep one of these calls.",
             Assert.IsType<OptionsValidationException>(exception).Failures);
     }
 

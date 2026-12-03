@@ -39,7 +39,8 @@ internal sealed class DispatchLoop<T>(
     {
         if (Interlocked.Exchange(ref _running, 1) == 1)
         {
-            throw new InvalidOperationException("The dispatch loop runs already. A dispatcher runs one RunAsync at a time.");
+            throw new InvalidOperationException(
+                $"A dispatcher must run one RunAsync at a time (D385). The dispatch loop of the topic {work.Topic.Name} runs already.");
         }
 
         try

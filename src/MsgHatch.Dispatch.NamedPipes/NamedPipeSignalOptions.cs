@@ -17,6 +17,6 @@ public sealed class NamedPipeSignalOptions
     /// characters from the ASCII letters, the digits, <c>_</c>, and <c>-</c>.
     /// </summary>
     [Required]
-    [RegularExpression("^[A-Za-z0-9_-]{1,40}$")]
+    [RegularExpression("^[A-Za-z0-9_-]{1,40}$", ErrorMessage = "{0} must have 1 to 40 characters, and only ASCII letters, digits, _, and -.")]
     public string PipeNamePrefix { get; set; } = string.Empty;
 }

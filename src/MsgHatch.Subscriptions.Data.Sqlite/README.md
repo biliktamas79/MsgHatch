@@ -45,6 +45,7 @@ The options are `SqliteStoreOptions` of `MsgHatch.Data.Sqlite`:
 - The store reads the highest version of `MsgHatchSubscriptionSchema` at the first use, and gives `Errors.UnsupportedVersion` for a version that is newer than the code (D376).
 - The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
 - The insert and the update check the rules 2.4.2 and 2.4.3 of the subscription domain in the same statement, and a change that breaks them gives `Errors.Conflict` (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

@@ -12,6 +12,8 @@ namespace MsgHatch.Channels.Email.Tests.Unit;
 /// <summary>The email composer (section 4.8, step 4), with a loader and an engine substitute.</summary>
 public sealed class EmailComposerUnitTests
 {
+    private const string _unique = "Each address of To, Cc, and Bcc must be unique, with no regard to case.";
+
     private static readonly MessageType _type = new("TestEvent");
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -281,27 +283,27 @@ public sealed class EmailComposerUnitTests
     {
         {
             "a bad address of the directory", new DeliveryTarget(DeliveryTargetKind.User, "u1"), "a@acme.example, b@acme.example", new EmailChannelSettings(),
-            "Address 1 of To has an at sign in its display name. Address 1 of To is the address of user u1, and the other addresses come from the email settings of the route."
+            "Address 1 of To must have no at sign in its display name. Address 1 of To is the address of user u1, and the other addresses come from the email settings of the route."
         },
         {
             "a duplicate of the settings with no route address", new DeliveryTarget(DeliveryTargetKind.User, "u1"), null, DuplicateSecondTo(),
-            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to user u1."
+            $"{_unique} Address 2 of To is the same as address 1 of To. The addresses come from the email settings of the route to user u1."
         },
         {
             "a duplicate of the settings with an address of a company", new DeliveryTarget(DeliveryTargetKind.Company, "c1"), "client1@example.com", DuplicateSecondTo(),
-            "Address 3 of To is the same as address 2 of To, with no regard to case. Address 1 of To is the address of company c1, and the other addresses come from the email settings of the route."
+            $"{_unique} Address 3 of To is the same as address 2 of To. Address 1 of To is the address of company c1, and the other addresses come from the email settings of the route."
         },
         {
             "a tenant target", new DeliveryTarget(DeliveryTargetKind.Tenant, ""), null, DuplicateSecondTo(),
-            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to the tenant."
+            $"{_unique} Address 2 of To is the same as address 1 of To. The addresses come from the email settings of the route to the tenant."
         },
         {
             "an address target with a name", new DeliveryTarget(DeliveryTargetKind.Addresses, "Sales"), null, DuplicateSecondTo(),
-            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to the address lists Sales."
+            $"{_unique} Address 2 of To is the same as address 1 of To. The addresses come from the email settings of the route to the address lists Sales."
         },
         {
             "an address target with no name", new DeliveryTarget(DeliveryTargetKind.Addresses, ""), null, DuplicateSecondTo(),
-            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to the address lists."
+            $"{_unique} Address 2 of To is the same as address 1 of To. The addresses come from the email settings of the route to the address lists."
         },
     };
 

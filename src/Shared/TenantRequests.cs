@@ -17,10 +17,9 @@ internal static class TenantRequests
 {
     public const string QueryName = "tenantId";
 
-    private static readonly Error _noRule = new(Errors.Rejected, "The host has no access rule, so the routes take no tenantId.");
+    private static readonly Error _noRule = new(
+        Errors.Rejected, "The host has no access rule, so a request must have no tenantId (D369). Set CanAccess of the endpoint options to allow a tenantId.");
     private static readonly Error _refused = new(Errors.Rejected, "The access rule of the host does not allow this tenant.");
-    private static readonly Error _unknown = new(Errors.NotFound, "The tenant source of the host does not have this tenant.");
-    private static readonly Error _repeated = new(Errors.ValidationFailed, "A request has at most one tenantId.");
 
     /// <summary>
     /// Gives the tenant key of a request. A <c>tenantId</c> that is not valid, or two <c>tenantId</c> values, give
@@ -61,14 +60,14 @@ internal static class TenantRequests
         var known = await source.ContainsAsync(tenant, context.RequestAborted);
         return known.IsError ? known.Error!
             : known.Value ? TenantKey.For(tenant)
-            : _unknown;
+            : new Error(Errors.NotFound, $"The tenant source of the host has no tenant {tenant.Value}.");
     }
 
     private static ErrorOr<TenantId?> TenantOf(StringValues values)
     {
         if (values.Count > 1)
         {
-            return _repeated;
+            return new Error(Errors.ValidationFailed, $"A request must have at most one tenantId. It has {values.Count}.");
         }
 
         if (values.Count == 0)

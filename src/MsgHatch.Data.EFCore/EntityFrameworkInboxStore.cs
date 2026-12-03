@@ -66,7 +66,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     public async ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _contexts.RunAsync(
                 context => MessageQueries.ClaimAsync(
                     context, context.Inbox, context.Inbox, channel: null, new ClaimArguments(maxCount, nowUtc, nowUtc + lease),
@@ -102,7 +102,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     /// <inheritdoc />
     public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _contexts.RunAsync<int>(async context => await MessageQueries.PurgeAsync(context.Inbox, finishedBeforeUtc, maxCount, ct), ct);
 
     /// <inheritdoc />
@@ -125,8 +125,8 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 }
 
                 return await stored.AnyAsync(ct)
-                    ? new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.")
-                    : new Error(Errors.NotFound, "The received message is not stored.");
+                    ? new Error(Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.")
+                    : new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
             },
             ct);
     }
@@ -136,7 +136,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(Errors.ValidationFailed, "The message has another tenant than the key of the store.");
+            return new Error(Errors.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
         }
 
         var document = _json.Serialize(message);

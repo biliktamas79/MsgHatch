@@ -22,9 +22,12 @@ internal static class FileFailures
     /// </summary>
     public static void ThrowIfANameIsTooLong(string path)
     {
-        if (path.Split(_separators).Any(static name => name.Length > _maxNameLength))
+        var longest = path.Split(_separators).Max(static name => name.Length);
+        if (longest > _maxNameLength)
         {
-            throw new PathTooLongException($"A file or folder name of the store has more than {_maxNameLength} characters.");
+            throw new PathTooLongException(
+                $"A file or folder name of the store must have at most {_maxNameLength} characters, the limit of NTFS, ext4, and APFS. "
+                + $"The longest name of the path has {longest} characters. The name comes from an id, so use a shorter id (D385).");
         }
     }
 

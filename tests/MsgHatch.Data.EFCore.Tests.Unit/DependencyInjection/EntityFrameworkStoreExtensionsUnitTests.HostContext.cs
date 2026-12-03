@@ -276,8 +276,8 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
 
         // Assert
         Assert.Contains(
-            "UseEntityFrameworkStores and UseEntityFrameworkStores<TestHostContext> select an implementation of IInboxStore.",
-            Assert.IsType<OptionsValidationException>(exception).Failures);
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseEntityFrameworkStores and UseEntityFrameworkStores<TestHostContext> select an implementation of IInboxStore.", StringComparison.Ordinal));
     }
 
     private static (string?, EntityState)[] TrackedRows(AsyncServiceScope scope) =>

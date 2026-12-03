@@ -13,6 +13,7 @@ The HTTP API client generator is in its own assembly, `MsgHatch.SourceGeneration
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the HTTP API client generator and the rules `MSGHATCH002` to `MSGHATCH010` move to the assembly `MsgHatch.SourceGeneration.Http` (D385). `MsgHatch.Templates` carries only the placeholder payload generator.
+- The titles and the messages of the diagnostics state the rule that the code breaks, and the fix (D397). The ids of the diagnostics do not change.
 
 ### 0.1.0 (2026-11-22)
 

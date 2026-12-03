@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Management;
 internal sealed class NoOutboxStoreRegistry : IRegistryQueries, IRegistryCommands
 {
     private static readonly Error _notFound = new(
-        Errors.NotFound, "No setup method selects an IOutboxStore, so the host has no in-process registry management. A host with no outbox store calls UseRegistryApiClient.");
+        Errors.NotFound, "No setup method selects an IOutboxStore, so the host has no in-process registry management. A host with no outbox store must call UseRegistryApiClient to manage the registry of another host.");
 
     public static NoOutboxStoreRegistry Instance { get; } = new();
 

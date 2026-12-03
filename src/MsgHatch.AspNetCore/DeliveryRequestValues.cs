@@ -21,16 +21,18 @@ internal static class DeliveryRequestValues
     private const DateTimeStyles _utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
 
     public static ErrorOr<MessageCursor> CursorOf(string text) =>
-        DeliveryApiRoutes.TryParseCursor(text, out var cursor) ? cursor : Invalid("The cursor is not {CreatedAtUtc}_{Id}.");
+        DeliveryApiRoutes.TryParseCursor(text, out var cursor)
+            ? cursor
+            : Invalid("The query parameter after must be a cursor of the form {CreatedAtUtc}_{Id}. Use the value of next of the previous page.");
 
-    public static ErrorOr<ChannelId> ChannelOf(string name) => NameOf(name, static valid => new ChannelId(valid));
+    public static ErrorOr<ChannelId> ChannelOf(string name) => ChannelId.Create(name);
 
     public static ErrorOr<TrafficQuery> TrafficQueryOf(IQueryCollection query)
     {
-        var from = Optional(query[DeliveryApiRoutes.Query.CreatedFromUtc], TimeOf);
-        var to = Optional(query[DeliveryApiRoutes.Query.CreatedToUtc], TimeOf);
-        var status = Optional(query[DeliveryApiRoutes.Query.Status], EnumOf<DeliveryStatus>);
-        var includeTest = Optional(query[DeliveryApiRoutes.Query.IncludeTest], BoolOf);
+        var from = Optional(query, DeliveryApiRoutes.Query.CreatedFromUtc, TimeOf);
+        var to = Optional(query, DeliveryApiRoutes.Query.CreatedToUtc, TimeOf);
+        var status = Optional(query, DeliveryApiRoutes.Query.Status, EnumOf<DeliveryStatus>);
+        var includeTest = Optional(query, DeliveryApiRoutes.Query.IncludeTest, BoolOf);
         return from.Error ?? to.Error ?? status.Error ?? includeTest.Error
             ?? (ErrorOr<TrafficQuery>)new TrafficQuery(from.Value, to.Value, status.Value, includeTest.Value ?? false);
     }
@@ -46,7 +48,7 @@ internal static class DeliveryRequestValues
         var shared = SharedOf(query);
         var channel = Optional(query[DeliveryApiRoutes.Query.Channel], ChannelOf);
         var target = TargetOf(First(query[DeliveryApiRoutes.Query.TargetKind]), First(query[DeliveryApiRoutes.Query.TargetId]));
-        var source = Optional(query[DeliveryApiRoutes.Query.SourceMessageId], GuidOf);
+        var source = Optional(query, DeliveryApiRoutes.Query.SourceMessageId, GuidOf);
         return shared.Error ?? channel.Error ?? target.Error ?? source.Error
             ?? (ErrorOr<OutboxQuery>)shared.Value.ToOutbox(channel.Value, target.Value, source.Value);
     }
@@ -77,13 +79,13 @@ internal static class DeliveryRequestValues
     private static ErrorOr<SharedFilters> SharedOf(IQueryCollection query)
     {
         var ids = IdsOf(query[DeliveryApiRoutes.Query.Ids]);
-        var status = Optional(query[DeliveryApiRoutes.Query.Status], EnumOf<DeliveryStatus>);
+        var status = Optional(query, DeliveryApiRoutes.Query.Status, EnumOf<DeliveryStatus>);
         var type = Optional(query[DeliveryApiRoutes.Query.MessageType], MessageTypeOf);
-        var from = Optional(query[DeliveryApiRoutes.Query.CreatedFromUtc], TimeOf);
-        var to = Optional(query[DeliveryApiRoutes.Query.CreatedToUtc], TimeOf);
-        var dueBefore = Optional(query[DeliveryApiRoutes.Query.DueBeforeUtc], TimeOf);
-        var includeTest = Optional(query[DeliveryApiRoutes.Query.IncludeTest], BoolOf);
-        var limit = Optional(query[DeliveryApiRoutes.Query.Limit], IntOf);
+        var from = Optional(query, DeliveryApiRoutes.Query.CreatedFromUtc, TimeOf);
+        var to = Optional(query, DeliveryApiRoutes.Query.CreatedToUtc, TimeOf);
+        var dueBefore = Optional(query, DeliveryApiRoutes.Query.DueBeforeUtc, TimeOf);
+        var includeTest = Optional(query, DeliveryApiRoutes.Query.IncludeTest, BoolOf);
+        var limit = Optional(query, DeliveryApiRoutes.Query.Limit, IntOf);
         var after = Optional(query[DeliveryApiRoutes.Query.After], CursorOf);
         return ids.Error ?? status.Error ?? type.Error ?? from.Error ?? to.Error ?? dueBefore.Error ?? includeTest.Error
             ?? limit.Error ?? after.Error
@@ -104,7 +106,7 @@ internal static class DeliveryRequestValues
         {
             if (!Guid.TryParse(values[index], out ids[index]))
             {
-                return Invalid("An id is not a GUID.");
+                return Invalid($"Each value of {DeliveryApiRoutes.Query.Ids} must be a GUID. The value at the index {index} is not one.");
             }
         }
 
@@ -115,8 +117,8 @@ internal static class DeliveryRequestValues
         (kind, id) switch
         {
             (null, null) => (DeliveryTarget?)null,
-            ({ } kindText, _) => EnumOf<DeliveryTargetKind>(kindText).ThenIfSuccess(valid => TargetOf(valid, id)),
-            _ => Invalid("A target needs both targetKind and targetId."),
+            ({ } kindText, _) => EnumOf<DeliveryTargetKind>(DeliveryApiRoutes.Query.TargetKind, kindText).ThenIfSuccess(valid => TargetOf(valid, id)),
+            _ => Invalid("targetKind must have a value when targetId has one."),
         };
 
     private static ErrorOr<DeliveryTarget?> TargetOf(DeliveryTargetKind kind, string? id) =>
@@ -125,12 +127,16 @@ internal static class DeliveryRequestValues
             (DeliveryTargetKind.Tenant, null or "") => new DeliveryTarget(kind, ""),
             (DeliveryTargetKind.Addresses, _) => new DeliveryTarget(kind, id ?? ""),
             (not DeliveryTargetKind.Tenant, { Length: > 0 }) => new DeliveryTarget(kind, id),
-            _ => Invalid("A tenant target has no targetId, an address target has one or none (D352), and each other target needs one."),
+            _ => Invalid($"targetId must match the targetKind {kind}. A Tenant target must have no targetId, an Addresses target has one or none (D352), and each other target must have one."),
         };
 
     private static ErrorOr<T?> Optional<T>(StringValues values, Func<string, ErrorOr<T>> parse)
         where T : struct =>
         Optional(First(values), parse);
+
+    private static ErrorOr<T?> Optional<T>(IQueryCollection query, string parameter, Func<string, string, ErrorOr<T>> parse)
+        where T : struct =>
+        Optional(First(query[parameter]), text => parse(parameter, text));
 
     private static ErrorOr<T?> Optional<T>(string? value, Func<string, ErrorOr<T>> parse)
         where T : struct
@@ -146,33 +152,29 @@ internal static class DeliveryRequestValues
 
     private static string? First(StringValues values) => values.Count == 0 ? null : values[0];
 
-    public static ErrorOr<MessageType> MessageTypeOf(string name) => NameOf(name, static valid => new MessageType(valid));
+    public static ErrorOr<MessageType> MessageTypeOf(string name) => MessageType.Create(name);
 
-    private static ErrorOr<T> EnumOf<T>(string text)
+    private static ErrorOr<T> EnumOf<T>(string parameter, string text)
         where T : struct, Enum =>
-        Enum.GetNames<T>().Contains(text, StringComparer.Ordinal) ? Enum.Parse<T>(text) : Invalid($"The value {text} is not a {typeof(T).Name}.");
+        Enum.GetNames<T>().Contains(text, StringComparer.Ordinal)
+            ? Enum.Parse<T>(text)
+            : Invalid($"{parameter} must be one of the {typeof(T).Name} names {string.Join(", ", Enum.GetNames<T>())}, with the same case. Its value has {text.Length} characters.");
 
-    private static ErrorOr<DateTime> TimeOf(string text) =>
-        DateTime.TryParse(text, CultureInfo.InvariantCulture, _utc, out var time) ? time : Invalid("A time is not ISO 8601.");
+    private static ErrorOr<DateTime> TimeOf(string parameter, string text) =>
+        DateTime.TryParse(text, CultureInfo.InvariantCulture, _utc, out var time)
+            ? time
+            : Invalid($"{parameter} must be an ISO 8601 date and time, for example 2030-01-01T00:00:00Z.");
 
-    private static ErrorOr<bool> BoolOf(string text) => bool.TryParse(text, out var value) ? value : Invalid("A flag is not true or false.");
+    private static ErrorOr<bool> BoolOf(string parameter, string text) =>
+        bool.TryParse(text, out var value) ? value : Invalid($"{parameter} must be true or false.");
 
-    private static ErrorOr<int> IntOf(string text) =>
-        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : Invalid("A number is not an integer.");
+    private static ErrorOr<int> IntOf(string parameter, string text) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : Invalid($"{parameter} must be a whole number of at most 2147483647, with only the digits 0 to 9.");
 
-    private static ErrorOr<Guid> GuidOf(string text) => Guid.TryParse(text, out var id) ? id : Invalid("An id is not a GUID.");
-
-    private static ErrorOr<T> NameOf<T>(string name, Func<string, T> create)
-    {
-        try
-        {
-            return create(name);
-        }
-        catch (ArgumentException exception)
-        {
-            return new Error(Errors.ValidationFailed, exception.Message);
-        }
-    }
+    private static ErrorOr<Guid> GuidOf(string parameter, string text) =>
+        Guid.TryParse(text, out var id) ? id : Invalid($"{parameter} must be a GUID.");
 
     private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
 

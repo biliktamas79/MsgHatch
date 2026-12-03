@@ -82,7 +82,7 @@ public sealed partial class MsgHatchBuilderUnitTests
 
         // Assert
         Assert.Contains(
-            $"UseFirstDeliveryClient and {second} select an implementation of {service}.",
-            Assert.IsType<OptionsValidationException>(exception).Failures);
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            failure => failure.StartsWith($"UseFirstDeliveryClient and {second} select an implementation of {service}.", StringComparison.Ordinal));
     }
 }

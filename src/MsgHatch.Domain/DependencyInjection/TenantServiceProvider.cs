@@ -35,5 +35,6 @@ internal sealed class TenantServiceProvider(IServiceProvider services, TenantKey
 
     private IKeyedServiceProvider KeyedServices() =>
         services as IKeyedServiceProvider
-        ?? throw new InvalidOperationException("A tenant service needs a service provider with keyed services.");
+        ?? throw new InvalidOperationException(
+            $"The service provider of a tenant service must implement IKeyedServiceProvider. The provider {services.GetType().Name} does not implement it.");
 }

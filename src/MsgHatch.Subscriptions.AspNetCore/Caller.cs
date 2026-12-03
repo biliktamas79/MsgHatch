@@ -22,7 +22,7 @@ internal sealed record Caller(
     TenantId? QueryTenant,
     IReadOnlySet<ChannelId>? AllowedChannels = null)
 {
-    private static readonly Error _notStored = new(Errors.NotFound, "The subscription is not stored.");
+    private static readonly Error _notStored = new(Errors.NotFound, "The signed-in user has no subscription with the id of the route.");
 
     public ISubscriptionQueries Queries => RequestServices.GetRequiredKeyedService<ISubscriptionQueries>(Key);
 
@@ -85,7 +85,7 @@ internal sealed record Caller(
         var channel = RequestValues.Optional(request.Channel, RequestValues.ChannelOf);
         var recipients = RequestValues.RecipientsOf(request.Recipients);
         var error = owner.Error ?? type.Error ?? channel.Error ?? recipients.Error
-            ?? (Enum.IsDefined(request.Kind) ? null : new Error(Errors.ValidationFailed, $"The kind {request.Kind} is not known."));
+            ?? (Enum.IsDefined(request.Kind) ? null : new Error(Errors.ValidationFailed, $"The kind must be Channel or OptOut. It is {request.Kind}."));
         if ((error ?? NotAllowedError(channel.Value)) is { } failed)
         {
             return failed;
@@ -135,7 +135,7 @@ internal sealed record Caller(
 
         if (channel is not { } id)
         {
-            return new Error(Errors.ValidationFailed, "Settings need a channel.");
+            return new Error(Errors.ValidationFailed, "A subscription with settings must have a channel. The field settings is set, and the field channel is null.");
         }
 
         var settings = request.SettingsType is { } settingsType ? SettingsJson.Read(Registry, settingsType, json) : SettingsJson.Read(Registry, id, json);

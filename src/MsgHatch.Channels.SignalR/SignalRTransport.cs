@@ -33,7 +33,9 @@ public sealed class SignalRTransport<THub>(
         ArgumentNullException.ThrowIfNull(message);
         if (message.Content is not ISignalREnvelope envelope)
         {
-            return new Error(Errors.ValidationFailed, $"The content of a SignalR message is not an {nameof(ISignalREnvelope)}.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The content of a SignalR message must be an {nameof(ISignalREnvelope)}. It is {message.Content?.GetType().Name ?? "null"}.");
         }
 
         var clients = redirectTo is null
@@ -68,8 +70,8 @@ public sealed class SignalRTransport<THub>(
             .ThenIfSuccess(company => ErrorOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForCompany(tenant, company)))),
         DeliveryTargetKind.Tenant => target.Id.Length == 0
             ? ErrorOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForTenant(tenant)))
-            : new Error(Errors.ValidationFailed, "A tenant target has no id."),
-        _ => new Error(Errors.ValidationFailed, $"The target kind {target.Kind} is not known."),
+            : new Error(Errors.ValidationFailed, $"A tenant target must have an empty id. It has the id {target.Id}."),
+        _ => new Error(Errors.ValidationFailed, $"The target kind of a SignalR message must be User, Company, or Tenant. It is {target.Kind}."),
     };
 
     private Error ErrorOf(Exception exception, CancellationToken ct) => exception switch

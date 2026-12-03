@@ -160,7 +160,7 @@ public sealed partial class SubscriptionExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ["UseFirstSubscriptionCache and UseSubscriptionCache select an implementation of ISubscriptionCacheBackend."],
+            ["UseFirstSubscriptionCache and UseSubscriptionCache select an implementation of ISubscriptionCacheBackend. Only one setup method may select the implementation of an interface (D62). Keep one of these calls."],
             Assert.IsType<OptionsValidationException>(exception).Failures);
     }
 

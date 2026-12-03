@@ -9,8 +9,6 @@ internal static class StringIds
 {
     public const int MaxLength = 256;
 
-    public const string Rule = "An id is not empty, has at most 256 characters, has no control characters, and is valid UTF-16.";
-
     public static bool IsValid([NotNullWhen(true)] string? value) =>
         value is { Length: > 0 and <= MaxLength } && !ContainsControlCharacterOrUnpairedSurrogate(value);
 
@@ -19,8 +17,19 @@ internal static class StringIds
         ArgumentNullException.ThrowIfNull(value, paramName);
         return IsValid(value)
             ? value
-            : throw new ArgumentException(Rule, paramName);
+            : throw new ArgumentException(RuleBrokenBy("An id", value), paramName);
     }
+
+    public static string RuleBrokenBy(string subject, string? value) =>
+        $"{subject} must have 1 to {MaxLength} characters, no control character, and no unpaired surrogate, so that it is valid UTF-16. {FaultOf(value)}";
+
+    private static string FaultOf(string? value) => value switch
+    {
+        null => "It is null.",
+        "" => "It is empty.",
+        { Length: > MaxLength } => $"It has {value.Length} characters.",
+        _ => "It has a control character or an unpaired surrogate.",
+    };
 
     public static string Format<T>(T id) where T : ISpanFormattable
     {

@@ -47,6 +47,7 @@ The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:
 - The package depends on `MsgHatch.Data.MongoDb` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
 - The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
 - Breaking: the store needs a replica set or a sharded cluster. A create or an update checks the rules 2.4.2 and 2.4.3 in a transaction with a guard document of the new collection `MsgHatchSubscriptionGuard`, so two parallel writes of one owner cannot break the rules. On a standalone server, a create or an update gives `Errors.Unavailable` (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

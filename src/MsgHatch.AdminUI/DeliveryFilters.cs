@@ -56,7 +56,7 @@ internal sealed class DeliveryFilters
         var type = Optional(Type, TypeOf);
         var channel = Optional(Channel, static text => NameOf(text, "channel", static valid => new ChannelId(valid)));
         var target = TargetOf();
-        var source = Optional<Guid>(Source, static text => Guid.TryParse(text, out var id) ? id : Invalid("The source message is not an id."));
+        var source = Optional<Guid>(Source, static text => Guid.TryParse(text, out var id) ? id : Invalid("The source message must be a GUID, the id of a received message."));
         return (status.Error ?? type.Error ?? channel.Error ?? target.Error ?? source.Error) is { } invalid
             ? invalid
             : new OutboxQuery(
@@ -92,14 +92,17 @@ internal sealed class DeliveryFilters
             return ErrorOr<DeliveryTarget?>.ForValue(null);
         }
 
-        return kind.Length == 0 ? Invalid("A target needs a kind.")
-            : !Enum.TryParse<DeliveryTargetKind>(kind, out var valid) || !Enum.IsDefined(valid) ? Invalid($"The target kind {kind} is not known.")
+        return kind.Length == 0 ? Invalid("The target kind must have a value when the target id has one.")
+            : !Enum.TryParse<DeliveryTargetKind>(kind, out var valid) || !Enum.IsDefined(valid)
+                ? Invalid($"The target kind must be one of {string.Join(", ", Enum.GetNames<DeliveryTargetKind>())}, with the same case.")
             : valid == DeliveryTargetKind.Addresses || (valid == DeliveryTargetKind.Tenant) == (id.Length == 0) ? new DeliveryTarget(valid, id)
-            : Invalid("A tenant target has no id, an address target has one or none (D352), and each other target needs one.");
+            : Invalid($"The target id must match the target kind {valid}. A Tenant target must have no id, an Addresses target has one or none (D352), and each other target must have one.");
     }
 
     private static ErrorOr<DeliveryStatus> StatusOf(string text) =>
-        Enum.TryParse<DeliveryStatus>(text, out var status) && Enum.IsDefined(status) ? status : Invalid($"The status {text} is not known.");
+        Enum.TryParse<DeliveryStatus>(text, out var status) && Enum.IsDefined(status)
+            ? status
+            : Invalid($"The status must be one of {string.Join(", ", Enum.GetNames<DeliveryStatus>())}, with the same case.");
 
     private static ErrorOr<MessageType> TypeOf(string text) => NameOf(text, "message type", static valid => new MessageType(valid));
 
@@ -123,9 +126,9 @@ internal sealed class DeliveryFilters
         {
             return create(text);
         }
-        catch (ArgumentException)
+        catch (ArgumentException exception)
         {
-            return Invalid($"The {kind} {text} is not a valid name.");
+            return Invalid($"The {kind} filter must be a valid {kind} name. {exception.Message}");
         }
     }
 

@@ -264,7 +264,7 @@ public sealed class StartupValidatorUnitTests
 
         // Assert
         Assert.Equal(
-            ["The host has no role, but registers the message type TestEvent. A host with no role only calls the API clients (D230)."],
+            ["A host with no role must register no message type, because it only calls the API clients (D230). It registers the message type TestEvent."],
             Assert.IsType<OptionsValidationException>(exception).Failures);
     }
 

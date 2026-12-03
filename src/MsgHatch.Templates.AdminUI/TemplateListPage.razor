@@ -218,7 +218,7 @@
     {
         if (_parts is not { IsSuccess: true } parts || !int.TryParse(_newPart, out var index) || index < 0 || index >= parts.Value.Count)
         {
-            _newError = new Error(Errors.ValidationFailed, "Select a part.");
+            _newError = new Error(Errors.ValidationFailed, "A new template must have a part. Select a part in the list.");
             return;
         }
 

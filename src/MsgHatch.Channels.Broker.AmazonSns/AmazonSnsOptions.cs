@@ -13,7 +13,7 @@ public sealed partial class AmazonSnsOptions : IValidatableObject
     public const string SectionKey = "AmazonSns";
 
     /// <summary>The AWS region of SNS, for example <c>eu-west-1</c>, or null for the region of the AWS SDK configuration.</summary>
-    [RegularExpression("^[a-z]{2}(-[a-z]+)+-[0-9]$")]
+    [RegularExpression("^[a-z]{2}(-[a-z]+)+-[0-9]$", ErrorMessage = "{0} must be the system name of an AWS region, for example eu-west-1.")]
     public string? Region { get; set; }
 
     /// <summary>
@@ -35,19 +35,24 @@ public sealed partial class AmazonSnsOptions : IValidatableObject
         if (DefaultTopicArn is null && Topics.Count == 0)
         {
             yield return new ValidationResult(
-                $"no topic. Set {nameof(DefaultTopicArn)}, or a topic for at least one broker registration.", [nameof(Topics)]);
+                $"{nameof(DefaultTopicArn)} or {nameof(Topics)} must have a topic. Both are empty. Set {nameof(DefaultTopicArn)}, or a topic for at least one broker registration.",
+                [nameof(Topics)]);
         }
 
         if (DefaultTopicArn is not null && !StandardTopicArn().IsMatch(DefaultTopicArn))
         {
-            yield return new ValidationResult("the value is not the ARN of a standard SNS topic.", [nameof(DefaultTopicArn)]);
+            yield return new ValidationResult(
+                $"{nameof(DefaultTopicArn)} must be the ARN of a standard SNS topic, for example arn:aws:sns:eu-west-1:123456789012:orders. A FIFO topic is not allowed (D301).",
+                [nameof(DefaultTopicArn)]);
         }
 
         foreach (var (name, arn) in Topics)
         {
             if (!StandardTopicArn().IsMatch(arn ?? string.Empty))
             {
-                yield return new ValidationResult($"the topic of {name} is not the ARN of a standard SNS topic.", [nameof(Topics)]);
+                yield return new ValidationResult(
+                    $"The topic of {name} in {nameof(Topics)} must be the ARN of a standard SNS topic, for example arn:aws:sns:eu-west-1:123456789012:orders. A FIFO topic is not allowed (D301).",
+                    [nameof(Topics)]);
             }
         }
     }

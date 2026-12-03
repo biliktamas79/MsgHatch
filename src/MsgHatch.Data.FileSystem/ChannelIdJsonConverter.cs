@@ -8,7 +8,7 @@ namespace MsgHatch.Data.FileSystem;
 internal sealed class ChannelIdJsonConverter : JsonConverter<ChannelId>
 {
     public override ChannelId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        JsonNames.Read(reader.GetString(), static name => new ChannelId(name));
+        JsonNames.Read(reader.GetString(), nameof(ChannelId), ChannelId.Create);
 
     public override void Write(Utf8JsonWriter writer, ChannelId value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value.Name);

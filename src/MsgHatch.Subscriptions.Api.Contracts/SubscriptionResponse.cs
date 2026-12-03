@@ -62,7 +62,7 @@ public sealed record SubscriptionResponse(
         var type = WireValues.MessageTypeOf(MessageType);
         var kind = WireValues.EnumOf(Kind, "kind");
         var channel = WireValues.OptionalChannelOf(Channel);
-        var recipients = Recipients is null ? WireValues.Invalid("A subscription has recipients.") : Recipients.ToRecipients();
+        var recipients = Recipients is null ? WireValues.Invalid($"Subscription {Id} must have the field recipients. It is null.") : Recipients.ToRecipients();
         var error = owner.Error ?? type.Error ?? kind.Error ?? channel.Error ?? recipients.Error;
         if (error is not null)
         {
@@ -85,7 +85,7 @@ public sealed record SubscriptionResponse(
 
         if (channel is not { } id)
         {
-            return WireValues.Invalid("Settings need a channel.");
+            return WireValues.Invalid($"Subscription {Id} has settings, so it must have a channel. The field channel is null.");
         }
 
         var settings = SettingsJson.ReadFromTheWire(registry, settingsType: null, id, json);

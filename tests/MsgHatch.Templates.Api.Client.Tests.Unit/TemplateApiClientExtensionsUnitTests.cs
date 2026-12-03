@@ -18,6 +18,7 @@ namespace MsgHatch.Templates.Api.Client.Tests.Unit;
 public sealed class TemplateApiClientExtensionsUnitTests
 {
     private const string _section = MsgHatchOptions.DefaultSectionKey + ":" + TemplateApiClientOptions.SectionKey;
+    private const string _oneSelection = "Only one setup method may select the implementation of an interface (D62). Keep one of these calls.";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -33,9 +34,9 @@ public sealed class TemplateApiClientExtensionsUnitTests
 
     public static TheoryData<string, string> TwoSelectionRows => new()
     {
-        { "UseTemplateApiClient", "UseTemplateApiClient and UseTemplateQueries select an implementation of ITemplateQueries." },
-        { "UseTemplateQueriesApiClient", "UseTemplateQueriesApiClient and UseTemplateQueries select an implementation of ITemplateQueries." },
-        { "UseTemplateCommandsApiClient", "UseTemplateCommandsApiClient and UseTemplateCommands select an implementation of ITemplateCommands." },
+        { "UseTemplateApiClient", $"UseTemplateApiClient and UseTemplateQueries select an implementation of ITemplateQueries. {_oneSelection}" },
+        { "UseTemplateQueriesApiClient", $"UseTemplateQueriesApiClient and UseTemplateQueries select an implementation of ITemplateQueries. {_oneSelection}" },
+        { "UseTemplateCommandsApiClient", $"UseTemplateCommandsApiClient and UseTemplateCommands select an implementation of ITemplateCommands. {_oneSelection}" },
     };
 
     [Theory]

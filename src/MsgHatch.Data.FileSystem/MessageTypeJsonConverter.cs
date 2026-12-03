@@ -8,7 +8,7 @@ namespace MsgHatch.Data.FileSystem;
 internal sealed class MessageTypeJsonConverter : JsonConverter<MessageType>
 {
     public override MessageType Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        JsonNames.Read(reader.GetString(), static name => new MessageType(name));
+        JsonNames.Read(reader.GetString(), nameof(MessageType), MessageType.Create);
 
     public override void Write(Utf8JsonWriter writer, MessageType value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value.Name);

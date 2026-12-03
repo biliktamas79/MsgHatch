@@ -43,7 +43,7 @@ public sealed record RegistryChannelResponse(
         var current = Current?.ToState();
         var entry = Entry?.ToEntry();
         return id.IsError ? id.Error
-            : Name is null ? WireValues.Invalid("A channel has a name.")
+            : Name is null ? WireValues.Invalid($"The channel {Id} of the response must have a name, not null.")
             : current is { IsError: true } ? current.Value.Error
             : entry is { IsError: true } ? entry.Value.Error
             : new RegistryChannel(id.Value, Name, Description, Features, Enabled, Revision, current?.Value, entry?.Value);
@@ -115,7 +115,7 @@ public sealed record ChannelStateResponse(
     {
         var channel = WireValues.ChannelOf(Channel);
         return channel.IsError ? channel.Error
-            : Kind == ChannelStateKind.Down && Reason is null ? WireValues.Invalid("A Down row has a reason.")
+            : Kind == ChannelStateKind.Down && Reason is null ? WireValues.Invalid($"A Down state row must have a reason, not null. The row {Version} of the channel {Channel} has none.")
             : new ChannelState(
                 channel.Value, Version, Kind, SinceUtc, PreviousKind,
                 PreviousDurationMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null, Reason, NextCheckAtUtc, ErrorCode, ErrorName, Note);
@@ -148,7 +148,7 @@ public sealed record ChannelCheckResponse(string Channel, int? ErrorCode, string
     {
         var channel = WireValues.ChannelOf(Channel);
         return channel.IsError ? channel.Error
-            : ErrorCode is null != ErrorName is null ? WireValues.Invalid("A failed check has an error code and an error name.")
+            : ErrorCode is null != ErrorName is null ? WireValues.Invalid($"A failed check must have both an error code and an error name, and a passed check neither. The check of the channel {Channel} has only one of them.")
             : new ChannelCheck(channel.Value, ErrorCode, ErrorName, Changed);
     }
 }

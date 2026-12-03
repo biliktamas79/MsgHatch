@@ -65,7 +65,9 @@ internal sealed class TemplateSetupValidator(IServiceProvider services, Template
     }
 
     private static IEnumerable<string> DuplicateSelections(List<string> selections, string service) =>
-        selections.Count > 1 ? [$"{string.Join(" and ", selections)} select an implementation of {service}."] : [];
+        selections.Count > 1
+            ? [$"{string.Join(" and ", selections)} select an implementation of {service}. Only one setup method may select the implementation of an interface (D62). Keep one of these calls."]
+            : [];
 
     private IEnumerable<string> TwoEnginesForOnePayloadType() =>
         setup.EngineSelections
@@ -91,7 +93,7 @@ internal sealed class TemplateSetupValidator(IServiceProvider services, Template
         setup.SharedStoreSelections.Count + setup.TenantStoreSelections.Count > 0
             ? []
             : setup.EngineSelections.Select(static selection =>
-                $"The registration {selection.Registration} uses a template engine, but no setup method selects a template store, for example UseEmbeddedTemplates.");
+                $"The registration {selection.Registration} uses a template engine, so a host with the role Consumer must select a template store. No setup method selects one. Call UseEmbeddedTemplates, UseFileTemplates, UseTenantFileTemplates, or another template store setup method.");
 }
 
 /// <summary>

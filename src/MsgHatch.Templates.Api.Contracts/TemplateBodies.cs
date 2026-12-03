@@ -75,7 +75,7 @@ public sealed record TemplateResponse(
     {
         var lookup = ToLookup();
         return lookup.IsError ? lookup.Error
-            : Text is null ? TemplateWireValues.Invalid("A template has a text.")
+            : Text is null ? TemplateWireValues.Invalid("text of a template must not be null.")
             : new TemplateSource(new TemplateKey(TemplateWireValues.StableIdOf(lookup.Value), Version), Text) { VersionText = VersionText };
     }
 }
@@ -102,9 +102,10 @@ public sealed record TemplateIssueResponse(string Message, int? Line, int? Colum
     /// <summary>Gives the issue of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
     /// <returns>The issue, or an error.</returns>
     public ErrorOr<TemplateIssue> ToIssue() =>
-        Message is null || Line < 1 || Column < 1
-            ? TemplateWireValues.Invalid("An issue has a message, and a line and a column from 1 or none.")
-            : new TemplateIssue(Message, Line, Column);
+        Message is null ? TemplateWireValues.Invalid("message of an issue must not be null.")
+        : Line < 1 ? TemplateWireValues.Invalid($"line of an issue must be 1 or more, or null. It is {Line}.")
+        : Column < 1 ? TemplateWireValues.Invalid($"column of an issue must be 1 or more, or null. It is {Column}.")
+        : new TemplateIssue(Message, Line, Column);
 }
 
 /// <summary>One declared part of a message type, with the names of the engines that read it (D240), and whether it has a sample (D254).</summary>
@@ -131,7 +132,8 @@ public sealed partial record TemplatePartResponse(string MessageType, string Par
     {
         var lookup = TemplateWireValues.LookupOf(MessageType, TemplateWireValues.NoLanguage, companyId: null, Part, Kind);
         return lookup.IsError ? lookup.Error
-            : Engines is null || Engines.Any(string.IsNullOrWhiteSpace) ? TemplateWireValues.Invalid("A part has the names of its engines.")
+            : Engines is null || Engines.Any(string.IsNullOrWhiteSpace)
+                ? TemplateWireValues.Invalid("engines of a part must not be null, and each engine name must not be null, empty, or white space.")
             : new TemplatePartInfo(lookup.Value.Type, new TemplatePart(Part, Kind), [.. Engines], HasSample);
     }
 }
@@ -158,7 +160,7 @@ public sealed record TemplatePreviewResponse(string Registration, string Text)
     /// <returns>The preview, or an error.</returns>
     public ErrorOr<TemplatePreview> ToPreview() =>
         string.IsNullOrWhiteSpace(Registration) || Text is null
-            ? TemplateWireValues.Invalid("A preview has the name of its registration and a text.")
+            ? TemplateWireValues.Invalid("registration of a preview must not be null, empty, or white space, and text of a preview must not be null.")
             : new TemplatePreview(Registration, Text);
 }
 
@@ -182,9 +184,14 @@ internal static class TemplateWireValues
             return type.Error;
         }
 
-        if (language is null || !Enum.IsDefined(kind))
+        if (language is null)
         {
-            return Invalid("A template has a language and a known kind.");
+            return Invalid("language of a template must not be null.");
+        }
+
+        if (!Enum.IsDefined(kind))
+        {
+            return Invalid($"kind of a template must be PlainText or Html. It is {kind}.");
         }
 
         var lookup = new TemplateLookup(type.Value, language, companyId, part, kind);
@@ -204,7 +211,7 @@ internal static class TemplateWireValues
         }
         catch (ArgumentException exception)
         {
-            return Invalid($"The message type is not valid: {exception.Message}");
+            return Invalid($"messageType must be a valid message type name. {exception.Message}");
         }
     }
 }

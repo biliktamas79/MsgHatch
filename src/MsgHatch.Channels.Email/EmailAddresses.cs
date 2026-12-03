@@ -26,7 +26,7 @@ internal static class EmailAddresses
         if (count > _maxRecipients)
         {
             return Invalid(
-                $"An email has {count} addresses in To, Cc, and Bcc together: {toCount} in To, {ccCount} in Cc, and {bccCount} in Bcc. The limit is {_maxRecipients}.");
+                $"An email must have at most {_maxRecipients} addresses in To, Cc, and Bcc together. It has {count}: {toCount} in To, {ccCount} in Cc, and {bccCount} in Bcc.");
         }
 
         var firstPositions = new Dictionary<string, Position>(count, StringComparer.OrdinalIgnoreCase);
@@ -40,10 +40,9 @@ internal static class EmailAddresses
             ? Invalid($"{new Position("To", 0).Subject} {problem}.")
             : new EmailAddress(address, name);
 
-    public static bool IsValid(string? text) => ProblemOf(text, out _, out _) is null;
-
     public static string? ProblemOf(string? text, out string address, out string? name) =>
-        RuleProblemOf(text, out address, out name) ?? (KeepsItsText(address, name) ? null : "has a display name that its text does not keep");
+        RuleProblemOf(text, out address, out name)
+        ?? (KeepsItsText(address, name) ? null : "must have a display name that reads back unchanged from its text");
 
     /// <summary>True when the text of the address and the name gives the same address and name.</summary>
     public static bool KeepsItsText(string address, string? name) =>
@@ -56,19 +55,19 @@ internal static class EmailAddresses
         (address, name) = (string.Empty, null);
         if (string.IsNullOrWhiteSpace(text))
         {
-            return "is empty";
+            return "must not be empty";
         }
 
         if (!MailAddress.TryCreate(text, out var read))
         {
-            return "is not an address or Name <address>";
+            return "must be an address or Name <address>";
         }
 
         (address, name) = (read.Address, read.DisplayName.Trim() is { Length: > 0 } trimmed ? trimmed : null);
         return name is null ? null
-            : name.Contains('@', StringComparison.Ordinal) ? "has an at sign in its display name"
-            : name.AsSpan().ContainsAny('"', '\\') ? "has a double quote or a backslash in its display name"
-            : HasAListSeparatorWithNoQuotes(text, name) ? "has a comma or a semicolon in its display name with no double quotes around the name"
+            : name.Contains('@', StringComparison.Ordinal) ? "must have no at sign in its display name"
+            : name.AsSpan().ContainsAny('"', '\\') ? "must have no double quote and no backslash in its display name"
+            : HasAListSeparatorWithNoQuotes(text, name) ? "must have double quotes around a display name with a comma or a semicolon"
             : null;
     }
 
@@ -79,12 +78,13 @@ internal static class EmailAddresses
             var position = new Position(list, index);
             if (addresses![index] is not { } address)
             {
-                return Invalid($"{position.Subject} is empty.");
+                return Invalid($"{position.Subject} must not be null.");
             }
 
             if (!firstPositions.TryAdd(address.Address, position))
             {
-                return Invalid($"{position.Subject} is the same as {firstPositions[address.Address].Object}, with no regard to case.");
+                return Invalid(
+                    $"Each address of To, Cc, and Bcc must be unique, with no regard to case. {position.Subject} is the same as {firstPositions[address.Address].Object}.");
             }
         }
 
@@ -97,7 +97,7 @@ internal static class EmailAddresses
         {
             if (addresses![index] is null)
             {
-                return Invalid($"{new Position(list, index).Subject} is empty.");
+                return Invalid($"{new Position(list, index).Subject} must not be null.");
             }
         }
 

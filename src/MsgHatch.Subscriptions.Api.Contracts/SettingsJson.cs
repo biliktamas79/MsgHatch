@@ -27,7 +27,9 @@ public static class SettingsJson
         ArgumentNullException.ThrowIfNull(registry);
         if (NewestSettingsEntry(registry, channel) is not { } newest)
         {
-            return new Error(Errors.ValidationFailed, $"The channel {channel.Name} has no registered settings type.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The channel {channel.Name} has no registered settings type {_settingsPrefix}{channel.Name}, so its settings cannot be read. Register the channel in this host.");
         }
 
         var settings = Deserialize(newest, json);
@@ -50,7 +52,9 @@ public static class SettingsJson
         ArgumentNullException.ThrowIfNull(settingsType);
         if (NewestSettingsEntry(registry, settingsType) is not { } newest)
         {
-            return new Error(Errors.ValidationFailed, $"The settings type {settingsType} is not a registered settings type.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The settings type must be a registered content type that starts with {_settingsPrefix}, for example {_settingsPrefix}Email. The registry has no settings type {settingsType}.");
         }
 
         var settings = Deserialize(newest, json);
@@ -76,7 +80,7 @@ public static class SettingsJson
 
         var type = value.GetType();
         var newest = registry.Entries.Where(entry => entry.ClrType == type).MaxBy(static entry => entry.Version)
-            ?? throw new InvalidOperationException($"{type.Name} is not a registered content type.");
+            ?? throw new InvalidOperationException($"The content type registry has no entry for the type {type.Name}, so the value cannot be written. Register the type as a content type.");
         return JsonSerializer.SerializeToElement(value, newest.ContentJsonTypeInfo);
     }
 
@@ -116,7 +120,7 @@ public static class SettingsJson
         {
             return json.Deserialize(entry.ContentJsonTypeInfo) is ChannelSettings settings
                 ? settings
-                : WireValues.Invalid("The settings are the JSON null.");
+                : WireValues.Invalid($"The settings must be a JSON object of {entry.ContentType}. They are the JSON null.");
         }
         catch (JsonException exception)
         {

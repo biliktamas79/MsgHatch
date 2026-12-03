@@ -27,18 +27,20 @@ internal sealed class SubscriptionSetupValidator(IServiceProvider services, Subs
     }
 
     private static IEnumerable<string> DuplicateSelections(List<string> selections, string service) =>
-        selections.Count > 1 ? [$"{string.Join(" and ", selections)} select an implementation of {service}."] : [];
+        selections.Count > 1
+            ? [$"{string.Join(" and ", selections)} select an implementation of {service}. Only one setup method may select the implementation of an interface (D62). Keep one of these calls."]
+            : [];
 
     private IEnumerable<string> MissingStoreOrDirectory()
     {
         if (setup.StoreSelections.Count == 0)
         {
-            yield return "UseSubscriptions needs a subscription store, for example UseInMemorySubscriptionStore.";
+            yield return "UseSubscriptions needs a subscription store for the role Consumer, but no setup method selects an ISubscriptionStore. Call UseInMemorySubscriptionStore or another subscription store setup method.";
         }
 
         if (setup.DirectorySelections.Count == 0)
         {
-            yield return "UseSubscriptions needs a recipient directory. Select one with UseRecipientDirectory.";
+            yield return "UseSubscriptions needs a recipient directory for the role Consumer, but no setup method selects an IRecipientDirectory. Select one with UseRecipientDirectory.";
         }
     }
 }

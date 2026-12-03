@@ -20,7 +20,9 @@ public sealed record EmailAddress(string Address, string? Name = null)
     /// <summary>The address.</summary>
     public string Address { get; } = EmailAddresses.KeepsItsText(Address, Name)
         ? Address
-        : throw new ArgumentException("The address and the name are not an email address of D355 and D389.", nameof(Address));
+        : throw new ArgumentException(
+            "Address and Name must form an email address of D355 and D389 whose text reads back as the same address and name. EmailAddress.Create gives the rule that a text breaks.",
+            nameof(Address));
 
     /// <summary>The display name, or null for none.</summary>
     public string? Name { get; } = Name;
@@ -30,7 +32,7 @@ public sealed record EmailAddress(string Address, string? Name = null)
     /// <returns>The address, or <see cref="Errors.ValidationFailed"/> with the broken rule, but never the text.</returns>
     public static ErrorOr<EmailAddress> Create(string? text) =>
         EmailAddresses.ProblemOf(text, out var address, out var name) is { } problem
-            ? new Error(Errors.ValidationFailed, $"The text {problem}.")
+            ? new Error(Errors.ValidationFailed, $"The email address {problem}.")
             : new EmailAddress(address, name);
 
     /// <summary>Gives the address only, or <c>Name &lt;address&gt;</c>.</summary>
@@ -46,7 +48,10 @@ public sealed class EmailAddressJsonConverter : JsonConverter<EmailAddress>
     /// <inheritdoc />
     public override EmailAddress Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        var address = EmailAddress.Create(reader.TokenType == JsonTokenType.String ? reader.GetString() : throw new JsonException("An email address is a JSON string."));
+        var address = EmailAddress.Create(
+            reader.TokenType == JsonTokenType.String
+                ? reader.GetString()
+                : throw new JsonException($"An email address must be a JSON string. Its JSON token is {reader.TokenType}."));
         return address.IsError ? throw new JsonException(address.Error.Message) : address.Value;
     }
 

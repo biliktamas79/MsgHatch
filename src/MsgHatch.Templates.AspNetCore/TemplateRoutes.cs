@@ -182,7 +182,7 @@ internal static class TemplateRoutes
     private static ErrorOr<TemplatePartKind> KindOf(string kind) =>
         Enum.GetNames<TemplatePartKind>().Contains(kind, StringComparer.Ordinal)
             ? Enum.Parse<TemplatePartKind>(kind)
-            : new Error(Errors.ValidationFailed, $"The kind {kind} is not PlainText or Html.");
+            : new Error(Errors.ValidationFailed, $"The kind must be PlainText or Html. It is {kind}.");
 
     private static async Task<ErrorOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
         where T : class
@@ -191,7 +191,7 @@ internal static class TemplateRoutes
         {
             return await context.Request.ReadFromJsonAsync(typeInfo, context.RequestAborted) is { } request
                 ? request
-                : new Error(Errors.ValidationFailed, "The body is the JSON null.");
+                : new Error(Errors.ValidationFailed, $"The body must be a JSON object of {typeof(T).Name}. It is the JSON null.");
         }
         catch (JsonException exception)
         {

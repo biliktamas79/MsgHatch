@@ -55,7 +55,7 @@ public sealed partial class MsgHatchBuilderUnitTests
 
         // Assert
         Assert.Contains(
-            "UseFirstRegistryClient and UseRegistryQueries select an implementation of IRegistryQueries.",
-            Assert.IsType<OptionsValidationException>(exception).Failures);
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseFirstRegistryClient and UseRegistryQueries select an implementation of IRegistryQueries.", StringComparison.Ordinal));
     }
 }

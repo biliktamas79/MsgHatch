@@ -10,13 +10,13 @@ namespace MsgHatch.Templates.Liquid.AdminUI;
 public static partial class LiquidTokenizer
 {
     /// <summary>The message of a <c>{{</c> with no <c>}}</c>.</summary>
-    public const string OpenOutputMessage = "The {{ has no }}.";
+    public const string OpenOutputMessage = "Each {{ must have a closing }}. This {{ has none.";
 
     /// <summary>The message of a <c>{%</c> with no <c>%}</c>.</summary>
-    public const string OpenTagMessage = "The {% has no %}.";
+    public const string OpenTagMessage = "Each {% must have a closing %}. This {% has none.";
 
     /// <summary>The message of a <c>{% liquid %}</c> tag, which the Liquid engine does not allow (D226).</summary>
-    public const string LiquidTagMessage = "The engine does not allow the {% liquid %} tag.";
+    public const string LiquidTagMessage = "A template must not have a {% liquid %} tag, because the Liquid engine refuses each liquid tag.";
 
     /// <summary>Splits a text into spans. Each character is in exactly one span, and the spans are in the order of the text.</summary>
     /// <param name="text">The text.</param>

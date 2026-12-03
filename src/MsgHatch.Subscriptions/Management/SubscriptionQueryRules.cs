@@ -18,9 +18,13 @@ public static class SubscriptionQueryRules
     public static Error? Check(SubscriptionQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return query.Limit is < 1 or > _maxLimit ? new Error(Errors.ValidationFailed, $"The limit is not 1 to {_maxLimit}.")
+        return query.Limit is < 1 or > _maxLimit
+                ? new Error(Errors.ValidationFailed, $"The limit must be 1 to {_maxLimit}. It is {query.Limit}.")
             : query is { Type.Name: null } or { Company.Value: null } or { User.Value: null }
-                ? new Error(Errors.ValidationFailed, "A filter is not the default of its id type.")
+                ? new Error(Errors.ValidationFailed, $"The filter {DefaultFilterOf(query)} must not be the default of its id type, because the default has no name (D385).")
             : null;
     }
+
+    private static string DefaultFilterOf(SubscriptionQuery query) =>
+        query is { Type.Name: null } ? nameof(query.Type) : query is { Company.Value: null } ? nameof(query.Company) : nameof(query.User);
 }

@@ -31,7 +31,9 @@ internal sealed class BrokerComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TP
 
         if (payloads.Value.Count != routes.Length)
         {
-            return new Error(Errors.ValidationFailed, $"The payload loader gave {payloads.Value.Count} payloads for {routes.Length} routes.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The payload loader must give one payload for each route. It gave {payloads.Value.Count} payloads for {routes.Length} routes.");
         }
 
         var routeArray = routes.ToArray();
@@ -41,6 +43,6 @@ internal sealed class BrokerComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TP
 
     private static ErrorOr<BrokerEnvelope<TPayload>> EnvelopeOf(TPayload? payload, MessageRoute route) =>
         payload is null
-            ? new Error(Errors.ValidationFailed, "The payload loader gave no payload for the route.")
+            ? new Error(Errors.ValidationFailed, "The payload loader must give a payload for each route. It gave null for a route.")
             : new BrokerEnvelope<TPayload>(payload, (route.Settings as BrokerChannelSettings)?.Headers);
 }

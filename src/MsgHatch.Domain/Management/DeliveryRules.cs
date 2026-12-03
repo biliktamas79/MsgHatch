@@ -88,14 +88,16 @@ public static class DeliveryRules
     /// <returns>Null for <see cref="TenantKey.None"/>, or the error.</returns>
     public static Error? CheckGlobalAction(TenantKey key) =>
         key.Tenant is null ? null
-        : Invalid("A channel, the test data, and the purge are global, so only the manager with no tenant changes them (D106).");
+        : Invalid(
+            $"A change of a channel or of the registry, a delete of the test data, and a purge act on all tenants, so they must use the services of TenantKey.None (D106). These services have the tenant {key.Tenant?.Value}.");
 
     /// <summary>Checks a pause: an action on all tenants, with a note of at most 500 characters.</summary>
     /// <param name="key">The tenant key of the service.</param>
     /// <param name="note">The note, or null.</param>
     /// <returns>Null for a valid pause, or the error of the first rule that fails.</returns>
     public static Error? CheckPause(TenantKey key, string? note) =>
-        CheckGlobalAction(key) ?? (note?.Length > _maxNoteLength ? Invalid($"The note has more than {_maxNoteLength} characters.") : null);
+        CheckGlobalAction(key)
+        ?? (note is { Length: > _maxNoteLength } ? Invalid($"note must have at most {_maxNoteLength} characters. It has {note.Length}.") : null);
 
     /// <summary>
     /// Checks a purge: an action on all tenants, with a finish time that is not a local time and a maximum count of at least 1.
@@ -106,12 +108,12 @@ public static class DeliveryRules
     /// <param name="maxCount">The maximum number of messages of each store.</param>
     /// <returns>Null for a valid purge, or the error of the first rule that fails.</returns>
     public static Error? CheckPurge(TenantKey key, DateTime finishedBeforeUtc, int maxCount) =>
-        CheckGlobalAction(key) ?? LocalTimeError(finishedBeforeUtc) ?? (maxCount < 1 ? Invalid("maxCount is less than 1.") : null);
+        CheckGlobalAction(key) ?? LocalTimeError(finishedBeforeUtc) ?? (maxCount < 1 ? Invalid($"maxCount must be 1 or more. It is {maxCount}.") : null);
 
     private static Error? CheckPage(
         IReadOnlyList<Guid>? ids, DateTime? createdFromUtc, DateTime? createdToUtc, DateTime? dueBeforeUtc, int limit) =>
-        limit is < 1 or > _maxLimit ? Invalid($"The limit is not 1 to {_maxLimit}.")
-        : ids is { Count: 0 or > _maxIds } ? Invalid($"The ids are empty or more than {_maxIds}.")
+        limit is < 1 or > _maxLimit ? Invalid($"limit must be 1 to {_maxLimit}. It is {limit}.")
+        : ids is { Count: 0 or > _maxIds } ? Invalid($"ids must have 1 to {_maxIds} ids, or be null for no id filter. It has {ids.Count}.")
         : LocalTimeError(createdFromUtc, createdToUtc, dueBeforeUtc) ?? CheckRange(createdFromUtc, createdToUtc);
 
     private static Error? LocalTimeError(params ReadOnlySpan<DateTime?> times)
@@ -120,19 +122,23 @@ public static class DeliveryRules
         {
             if (time?.Kind == DateTimeKind.Local)
             {
-                return Invalid("A time of the API is UTC, so its kind is not DateTimeKind.Local.");
+                return Invalid("Each time of the API must be UTC, so its kind must not be DateTimeKind.Local. Convert a local time with ToUniversalTime.");
             }
         }
 
         return null;
     }
 
-    private static Error DefaultId() => Invalid("A filter is not the default of its id type.");
+    private static Error DefaultId() =>
+        Invalid("A filter of a message type or a channel must not be the default of its id type. Give null for no filter.");
 
     private static Error? CheckRange(DateTime? createdFromUtc, DateTime? createdToUtc) =>
-        createdFromUtc >= createdToUtc ? Invalid("createdFromUtc is not before createdToUtc.") : null;
+        createdFromUtc >= createdToUtc
+            ? Invalid($"createdFromUtc must be before createdToUtc. It is {createdFromUtc:O}, and createdToUtc is {createdToUtc:O}.")
+            : null;
 
-    private static Error NoFilter() => Invalid("A retry or a cancel needs at least one filter, so one call cannot change the whole store.");
+    private static Error NoFilter() =>
+        Invalid("A retry or a cancel must have at least one filter, so that one call cannot change the whole store. The limit, the cursor, and the test flag are no filters.");
 
     private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
 }

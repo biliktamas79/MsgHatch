@@ -54,7 +54,7 @@ public static class AmazonSnsBrokerExtensions
         {
             throw new OptionsValidationException(
                 nameof(AmazonSnsOptions), typeof(AmazonSnsOptions),
-                [$"{nameof(AmazonSnsOptions.Region)}: the AWS SDK configuration has no region. Set {section}:{nameof(AmazonSnsOptions.Region)}, or a region of the AWS SDK, for example the environment variable AWS_REGION."]);
+                [$"{nameof(AmazonSnsOptions.Region)}: {section}:{nameof(AmazonSnsOptions.Region)} must have a value when the AWS SDK configuration has no region. Neither has one. Set {section}:{nameof(AmazonSnsOptions.Region)}, or a region of the AWS SDK, for example the environment variable AWS_REGION."]);
         }
     }
 }

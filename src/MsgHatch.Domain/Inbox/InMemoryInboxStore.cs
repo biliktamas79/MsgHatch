@@ -39,7 +39,7 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
         if (maxCount < 1)
         {
             return ValueTask.FromResult<ErrorOr<ClaimResult<ReceivedMessage>>>(
-                new Error(Errors.ValidationFailed, "maxCount is less than 1."));
+                new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
         }
 
         lock (_lock)
@@ -87,7 +87,7 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
     {
         if (maxCount < 1)
         {
-            return ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.ValidationFailed, "maxCount is less than 1."));
+            return ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
         }
 
         lock (_lock)
@@ -192,12 +192,13 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
             var position = _messages.FindIndex(stored => KeyOf(stored) == KeyOf(message));
             if (position < 0)
             {
-                return new Error(Errors.NotFound, "The received message is not stored.");
+                return new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id:D}.");
             }
 
             if (_messages[position].Delivery.LeaseUntilUtc != message.Delivery.LeaseUntilUtc)
             {
-                return new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.");
+                return new Error(
+                    Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id:D} ended, and another claim has the message.");
             }
 
             _messages[position] =_messages[position] with { Delivery = change(_messages[position].Delivery) };
@@ -210,7 +211,9 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(Errors.ValidationFailed, "The message has another tenant than the key of the store.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The tenant of the message {message.Delivery.Id:D} must be the tenant of the key of the store, {key.Tenant?.Value ?? "none"}. It is {message.Tenant?.Value ?? "none"}.");
         }
 
         lock (_lock)

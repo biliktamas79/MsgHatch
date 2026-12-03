@@ -22,7 +22,9 @@ internal static class ApiResults
         var values = new T[read.Value.Count];
         for (var index = 0; index < values.Length; index++)
         {
-            var value = read.Value[index] is { } body ? map(body) : new Error(Errors.SerializationFailed, "A list of the response has a null item.");
+            var value = read.Value[index] is { } body
+                ? map(body)
+                : new Error(Errors.SerializationFailed, $"Each item of a list of the response must not be null. The item at index {index} of the {typeof(TBody).Name} list is null.");
             if (value.IsError)
             {
                 return value.Error;

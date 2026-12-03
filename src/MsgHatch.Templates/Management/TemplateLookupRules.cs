@@ -41,7 +41,9 @@ public static class TemplateLookupRules
     public static Error? CheckText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return text.Length > _maxTextLength ? Invalid($"A template text has at most {_maxTextLength} characters.") : null;
+        return text.Length > _maxTextLength
+            ? Invalid($"A template text must have at most {_maxTextLength} characters. It has {text.Length}.")
+            : null;
     }
 
     private static Error? ScopeError(string? scope)
@@ -52,17 +54,25 @@ public static class TemplateLookupRules
         }
 
         var company = CompanyId.Create(scope);
-        return company.IsError ? company.Error
-            : ScopeFolders.FolderOf(scope)!.Length > _maxFolderNameLength
-                ? Invalid($"The folder name of the company id has more than {_maxFolderNameLength} characters.")
-                : null;
+        if (company.IsError)
+        {
+            return company.Error;
+        }
+
+        var folderLength = ScopeFolders.FolderOf(scope)!.Length;
+        return folderLength > _maxFolderNameLength
+            ? Invalid(
+                $"The folder name of the template scope must have at most {_maxFolderNameLength} characters. The folder name of the company id has {folderLength}. Use a shorter company id.")
+            : null;
     }
 
     private static Error? PartError(string? part) =>
-        TemplatePartNames.IsValid(part) ? null : Invalid($"The part {part} is not a name of ASCII letters, digits, and _ that starts with a letter.");
+        TemplatePartNames.IsValid(part)
+            ? null
+            : Invalid($"The part {part} must start with an ASCII letter, and have only ASCII letters, digits, and _.");
 
     private static Error? LanguageError(string? language) =>
-        string.IsNullOrEmpty(language) ? Invalid("A template lookup has a language, for example en or hu-HU.") : null;
+        string.IsNullOrEmpty(language) ? Invalid("A template lookup must have a language, for example en or hu-HU. Its language is empty.") : null;
 
     private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
 }

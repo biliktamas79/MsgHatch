@@ -58,6 +58,7 @@ With an `IDistributedCache` in the host, for example Redis, HybridCache also kee
 
 - A distributed level of HybridCache keeps the subscriptions in the format of the cached subscriptions, with the serializer of the setup (D387). Another instance reads them with no call of the store. Before, the entry wrote an empty object for the distributed level, and each instance read the store (D360). The key of each entry ends with `:v1`, the version of the format, so the entries of an older version are misses.
 - `HybridCacheSubscriptionEntry` compares the items of its list in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, it compared the list by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.12.0 (2026-12-01)
 

@@ -48,7 +48,9 @@ internal sealed class EmailComposer<TEvent, TPayload>(
 
         if (payloads.Value.Count != routes.Length)
         {
-            return new Error(Errors.ValidationFailed, $"The payload loader gave {payloads.Value.Count} payloads for {routes.Length} routes.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The payload loader must give one payload for each route. It gave {payloads.Value.Count} payloads for {routes.Length} routes.");
         }
 
         var emails = new ErrorOr<EmailMessage>[routes.Length];
@@ -80,7 +82,8 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         var culture = CultureOf(language);
         if (culture is null)
         {
-            return new Error(Errors.ValidationFailed, $"The language {language} is not a known culture.");
+            return new Error(
+                Errors.ValidationFailed, $"The language of a route must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
         }
 
         var subject = await engine.PrepareAsync(new TemplateRequest(type, language, scope, _subjectPart, TemplatePartKind.PlainText), ct);
@@ -118,7 +121,8 @@ internal sealed class EmailComposer<TEvent, TPayload>(
 
         if (payload is null)
         {
-            return new Error(Errors.ValidationFailed, "The payload loader gave no payload for the route.");
+            return new Error(
+                Errors.ValidationFailed, $"The payload loader must give a payload for each route. It gave null for the route to {TargetOf(route.Target)}.");
         }
 
         var subject = await template.Subject.RenderAsync(payload, template.Culture, ct);
@@ -142,7 +146,9 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         }
 
         return html.Value is null && text.Value is null
-            ? new Error(Errors.TemplateInvalid, "The template gives no body for the format of the route.")
+            ? new Error(
+                Errors.TemplateInvalid,
+                $"An email of the format PlainText must have a text body. The templates of {template.Html.Lookup.Type.Name} have no PlainText part {_bodyPart} in the language {template.Html.Lookup.Language}. Add it, or use the format Html.")
             : new EmailMessage(
                 addresses.Value.To, subject.Value, html.Value, text.Value, _from, addresses.Value.Cc, addresses.Value.Bcc,
                 addresses.Value.ReplyTo);
@@ -165,7 +171,9 @@ internal sealed class EmailComposer<TEvent, TPayload>(
 
         if (to.Count == 0)
         {
-            return new Error(Errors.ValidationFailed, "The route has no address, and its settings have no To address.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"An email must have at least one To address. The route to {TargetOf(route.Target)} has no address, and its settings have no To address.");
         }
 
         var lists = new EmailAddressLists(to, NullIfEmpty(settings?.Cc), NullIfEmpty(settings?.Bcc), NullIfEmpty(settings?.ReplyTo) ?? _replyTo);
@@ -174,10 +182,19 @@ internal sealed class EmailComposer<TEvent, TPayload>(
 
     private static Error WithTheSource(Error invalid, MessageRoute route) => invalid with { Message = $"{invalid.Message} {SourceOfTheAddresses(route)}" };
 
-    private static EmailAddress? SenderAddressOf(string? text) =>
-        text is null ? null
-        : EmailAddress.Create(text) is { IsError: false } address ? address.Value
-        : throw new ArgumentException("An address of the email sender options is not valid.", nameof(text));
+    private static EmailAddress? SenderAddressOf(string? text)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        var address = EmailAddress.Create(text);
+        return address.IsError
+            ? throw new ArgumentException(
+                $"Each address of EmailSenderOptions must be valid, because their validation runs before the composer. {address.Error.Message}", nameof(text))
+            : address.Value;
+    }
 
     private static string SourceOfTheAddresses(MessageRoute route) =>
         string.IsNullOrWhiteSpace(route.Address)

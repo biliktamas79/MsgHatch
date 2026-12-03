@@ -165,7 +165,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                     {
                         if (await BreaksARuleAsync(context, row.Value, isNew: true, ct))
                         {
-                            return ConflictWithTheOwner();
+                            return ConflictWithTheOwner(row.Value);
                         }
 
                         context.Subscriptions.Add(row.Value);
@@ -225,9 +225,9 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                             .SetProperty(static row => row.LastModifiedAtUtc, changed.LastModifiedAtUtc),
                         ct);
                     return updated == 0 ? await IsStoredAsync(context, changed.Id, ct)
-                        ? new Error(Errors.Conflict, "The stored revision is not the expected one.")
-                        : new Error(Errors.NotFound, "The subscription is not stored.")
-                        : await HasAnOptOutConflictAsync(context, changed, ct) ? ConflictWithTheOwner() : null;
+                        ? new Error(Errors.Conflict, $"The stored revision of subscription {changed.Id} is not the expected {expectedRevision}. Read the subscription again.")
+                        : new Error(Errors.NotFound, $"The store has no subscription with the id {changed.Id}.")
+                        : await HasAnOptOutConflictAsync(context, changed, ct) ? ConflictWithTheOwner(changed) : null;
                 },
                 ct),
             ct);
@@ -266,7 +266,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                 context.ChangeTracker.Clear();
                 if (await BreaksARuleAsync(context, row, isNew, ct))
                 {
-                    return ConflictWithTheOwner();
+                    return ConflictWithTheOwner(row);
                 }
 
                 if (tryNumber == _triesOfAWrite)
@@ -437,7 +437,8 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
         (SubscriptionLevel.Default, "", "") => SubscriptionOwner.Default,
         (SubscriptionLevel.Company, { Length: > 0 }, "") => SubscriptionOwner.ForCompany(new CompanyId(company)),
         (SubscriptionLevel.User, "", { Length: > 0 }) => SubscriptionOwner.ForUser(new UserId(user)),
-        _ => throw new ArgumentException("A subscription owner has the level Default, Company, or User, and only the id of its level."),
+        _ => throw new ArgumentException(
+            $"A subscription owner must have the level Default, Company, or User, and only the id of its level: no id for Default, a company id for Company, and a user id for User. The row has the level {level}, {(company.Length > 0 ? "a" : "no")} company id, and {(user.Length > 0 ? "a" : "no")} user id."),
     };
 
     private static SubscriptionRecipients RecipientsOf(RecipientKind kind, string? namedUsers) => kind switch
@@ -449,6 +450,6 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
         _ => SubscriptionRecipients.ScopeUsers,
     };
 
-    private static Error ConflictWithTheOwner() =>
-        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
+    private static Error ConflictWithTheOwner(SubscriptionRow row) =>
+        new(Errors.Conflict, $"The change of subscription {row.Id} conflicts with a stored subscription of the owner for the message type {row.MessageType} (rules 2.4.1 to 2.4.3).");
 }

@@ -31,14 +31,17 @@ public sealed class EmailAddressUnitTests
 
     public static TheoryData<string, string, string> BadTextRows => new()
     {
-        { "an empty text", "", "The text is empty." },
-        { "not an address", "client2(at)example.com", "The text is not an address or Name <address>." },
-        { "a name with @", "john@acme <john@acme.example>", "The text has an at sign in its display name." },
-        { "a name with an escaped double quote", "\"Ann \\\"Ops\\\"\" <ann@example.com>", "The text has a double quote or a backslash in its display name." },
-        { "a name with a backslash", "Ann\\Ops <ann@example.com>", "The text has a double quote or a backslash in its display name." },
+        { "an empty text", "", "The email address must not be empty." },
+        { "not an address", "client2(at)example.com", "The email address must be an address or Name <address>." },
+        { "a name with @", "john@acme <john@acme.example>", "The email address must have no at sign in its display name." },
+        {
+            "a name with an escaped double quote", "\"Ann \\\"Ops\\\"\" <ann@example.com>",
+            "The email address must have no double quote and no backslash in its display name."
+        },
+        { "a name with a backslash", "Ann\\Ops <ann@example.com>", "The email address must have no double quote and no backslash in its display name." },
         {
             "a name with a comma and no quotes", "Smith, John <john@acme.example>",
-            "The text has a comma or a semicolon in its display name with no double quotes around the name."
+            "The email address must have double quotes around a display name with a comma or a semicolon."
         },
     };
 

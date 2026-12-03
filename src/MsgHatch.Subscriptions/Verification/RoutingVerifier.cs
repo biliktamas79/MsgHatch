@@ -103,7 +103,7 @@ internal sealed class RoutingVerifier(
                     var variation = new Variation(type, testCase, language);
                     var error = run.ProfileOf(user) is { } profile
                         ? await CheckAsync(message, variation, create(user), profile with { UiLanguage = language }, run, ct)
-                        : run.Fail(variation, new Error(Errors.NotFound, "The directory does not know the test user."));
+                        : run.Fail(variation, new Error(Errors.NotFound, "The recipient directory has no profile for the test user of this check. Each test user must be a user of the directory."));
                     if (error is not null)
                     {
                         return error;

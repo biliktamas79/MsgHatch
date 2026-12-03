@@ -57,7 +57,9 @@ internal sealed record SubscriptionFile(
     {
         if (SchemaVersion > _currentSchemaVersion)
         {
-            return new Error(Errors.UnsupportedVersion, $"The schema version {SchemaVersion} of a subscription file is newer than the code.");
+            return new Error(
+                Errors.UnsupportedVersion,
+                $"The schema version {SchemaVersion} of the file of subscription {Id} is newer than the code, which reads versions up to {_currentSchemaVersion}. Update the code to read it.");
         }
 
         ChannelSettings? settings = null;
@@ -94,7 +96,8 @@ internal sealed record SubscriptionFileOwner(SubscriptionLevel Level, string? Co
         (SubscriptionLevel.Default, null, null) => SubscriptionOwner.Default,
         (SubscriptionLevel.Company, { } company, null) => SubscriptionOwner.ForCompany(new CompanyId(company)),
         (SubscriptionLevel.User, null, { } user) => SubscriptionOwner.ForUser(new UserId(user)),
-        _ => throw new JsonException("A subscription owner has the level Default, Company, or User, and only the id of its level."),
+        _ => throw new JsonException(
+            $"A subscription owner must have the level Default, Company, or User, and only the id of its level: no id for Default, the field company for Company, and the field user for User. The file has the level {Level}, {(Company is null ? "no" : "a")} company, and {(User is null ? "no" : "a")} user."),
     };
 }
 

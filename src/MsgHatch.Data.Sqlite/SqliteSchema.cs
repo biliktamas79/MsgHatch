@@ -114,7 +114,7 @@ internal sealed class SqliteSchema(string versionTable, string create)
         if (command.ExecuteScalar() is long stored && stored > _currentVersion)
         {
             throw new InvalidDataException(
-                string.Create(CultureInfo.InvariantCulture, $"The schema version {stored} of {versionTable} is newer than the code, which knows the version {_currentVersion}."));
+                string.Create(CultureInfo.InvariantCulture, $"The schema version in {versionTable} must be at most {_currentVersion}, the version of this code. It is {stored}. Update the MsgHatch packages to the version that wrote the database."));
         }
     }
 }

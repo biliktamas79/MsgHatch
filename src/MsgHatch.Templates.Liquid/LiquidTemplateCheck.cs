@@ -44,7 +44,7 @@ internal sealed partial class LiquidTemplateCheck(FilterCollection filters) : As
     {
         if (!filters.TryGetValue(filterExpression.Name, out _))
         {
-            _fault ??= $"has the unknown filter {filterExpression.Name}";
+            _fault ??= $"must use only the filters of the engine. The filter {filterExpression.Name} is unknown";
         }
 
         return base.VisitFilterExpression(filterExpression);
@@ -54,7 +54,7 @@ internal sealed partial class LiquidTemplateCheck(FilterCollection filters) : As
     {
         if (!TemplatePartials.IsValidName(renderStatement.Path))
         {
-            _fault ??= $"has the partial name {renderStatement.Path}, which is not a name of ASCII letters, digits, and _ that starts with a letter";
+            _fault ??= $"must render only partials whose names start with an ASCII letter, and have only ASCII letters, digits, and _. The partial name {renderStatement.Path} breaks this rule";
         }
 
         return base.VisitRenderStatement(renderStatement);

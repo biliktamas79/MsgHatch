@@ -144,8 +144,8 @@ public sealed class DeliveryApiClientExtensionsUnitTests
 
         // Assert
         Assert.Contains(
-            $"UseDeliveryApiClient and {second} select an implementation of {service}.",
-            Assert.IsType<OptionsValidationException>(exception).Failures);
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            failure => failure.StartsWith($"UseDeliveryApiClient and {second} select an implementation of {service}.", StringComparison.Ordinal));
     }
 
     [Fact]

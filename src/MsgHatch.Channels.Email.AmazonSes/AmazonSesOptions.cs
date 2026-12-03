@@ -19,7 +19,9 @@ public sealed class AmazonSesOptions
     /// </summary>
     [Required]
     [EmailAddress]
-    [RegularExpression("^[ -~]+$")]
+    [RegularExpression(
+        "^[ -~]+$",
+        ErrorMessage = "{0} must have only printable 7-bit ASCII characters, because SES accepts only 7-bit ASCII in an address. Write a domain with other letters in Punycode.")]
     public string SenderEmail { get; set; } = string.Empty;
 
     /// <summary>
@@ -27,11 +29,11 @@ public sealed class AmazonSesOptions
     /// another header (D385).
     /// </summary>
     [MaxLength(100)]
-    [RegularExpression(@"^\P{Cc}*$")]
+    [RegularExpression(@"^\P{Cc}*$", ErrorMessage = "{0} must have no control character, because a control character can start another header (D385).")]
     public string? SenderName { get; set; }
 
     /// <summary>The AWS region of SES, for example <c>eu-west-1</c>, or null for the region of the AWS SDK configuration.</summary>
-    [RegularExpression("^[a-z]{2}(-[a-z]+)+-[0-9]$")]
+    [RegularExpression("^[a-z]{2}(-[a-z]+)+-[0-9]$", ErrorMessage = "{0} must be the system name of an AWS region, for example eu-west-1.")]
     public string? Region { get; set; }
 
     /// <summary>

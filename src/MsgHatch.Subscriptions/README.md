@@ -70,6 +70,7 @@ A default or company subscription with the recipients `SubscriptionRecipients.Ad
 - The resolution reads the subscriptions of each level in the order of their id, so the order of the rows of a store never decides which of two subscriptions of one rank applies (D385).
 - `UseSubscriptionCache` also registers `ChannelSettingsJson`, which a cache backend uses for the channel settings of the cached subscriptions (D387).
 - The records with a list or a dictionary, for example `CompanyProfile`, `UserProfile`, and `SubscriptionResolution`, compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

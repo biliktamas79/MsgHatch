@@ -207,7 +207,7 @@ internal static class MessageOperations
     {
         if (limit < 1)
         {
-            return new Error(Errors.ValidationFailed, "The limit of a page is at least 1.");
+            return new Error(Errors.ValidationFailed, $"The limit of a page must be 1 or more. It is {limit}.");
         }
 
         var page = await documents.Find(filter)

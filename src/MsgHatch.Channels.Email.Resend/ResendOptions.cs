@@ -29,7 +29,7 @@ public sealed class ResendOptions
     /// another header (D385).
     /// </summary>
     [MaxLength(100)]
-    [RegularExpression(@"^\P{Cc}*$")]
+    [RegularExpression(@"^\P{Cc}*$", ErrorMessage = "{0} must have no control character, because a control character can start another header (D385).")]
     public string? SenderName { get; set; }
 
     /// <summary>

@@ -139,8 +139,8 @@ public sealed class RegistryApiClientExtensionsUnitTests
 
         // Assert
         Assert.Contains(
-            "UseRegistryApiClient and UseRegistryQueries select an implementation of IRegistryQueries.",
-            Assert.IsType<OptionsValidationException>(exception).Failures);
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseRegistryApiClient and UseRegistryQueries select an implementation of IRegistryQueries.", StringComparison.Ordinal));
     }
 
     [Fact]

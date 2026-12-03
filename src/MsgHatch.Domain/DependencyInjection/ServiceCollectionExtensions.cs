@@ -17,9 +17,6 @@ namespace MsgHatch.Domain.DependencyInjection;
 /// <summary>The entry point of the MsgHatch setup.</summary>
 public static class ServiceCollectionExtensions
 {
-    private const string _inboxHasNoExpiry =
-        "Expiry: The inbox has no expiry. The age of an event in the inbox counts against the expiry of each outgoing message (D142).";
-
     /// <summary>
     /// Registers the core services of MsgHatch: the options, the in-memory <see cref="IMessageRegistry"/> from the
     /// registrations (D117), the content type registry, <see cref="MsgHatchJson"/>, <see cref="InProcessDispatchSignal"/>
@@ -108,13 +105,17 @@ public static class ServiceCollectionExtensions
 
     private static bool HasOutboxStore(IServiceProvider tenantServices) => tenantServices.GetService<IOutboxStore>() is not null;
 
+    private static string InboxHasNoExpiry(string inboxRetrySection) =>
+        $"Expiry: {inboxRetrySection}:Expiry must have no value, because the inbox has no expiry of its own. The age of an event in the inbox counts against the expiry of each outgoing message (D142).";
+
     private static void AddCoreOptions(IServiceCollection services, MsgHatchSetup setup)
     {
         services.AddOptions<MsgHatchOptions>().BindConfiguration(setup.ConfigSectionPath).ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MsgHatchOptions>, MsgHatchOptionsValidator>());
+        var inboxRetrySection = $"{setup.SectionPathOf(RetryOptions.SectionKey)}:{OptionNames.Inbox}";
         services.AddOptions<RetryOptions>(OptionNames.Inbox)
-            .BindConfiguration($"{setup.SectionPathOf(RetryOptions.SectionKey)}:{OptionNames.Inbox}")
-            .Validate(static options => options.Expiry is null, _inboxHasNoExpiry)
+            .BindConfiguration(inboxRetrySection)
+            .Validate(static options => options.Expiry is null, InboxHasNoExpiry(inboxRetrySection))
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RetryOptions>, RetryOptionsValidator>());
         AddDispatchOptions(services, setup, OptionNames.Inbox);

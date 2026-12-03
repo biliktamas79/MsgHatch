@@ -55,6 +55,7 @@ services.AddMsgHatch()
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `AmazonSnsOptionsValidator` is internal, because only `UseAmazonSnsBroker` builds it (D380). The setup validates the options at the start, as before.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.8.0 (2026-11-26)
 

@@ -28,14 +28,14 @@ public sealed class EmailSenderOptions : IValidatableObject
     /// <inheritdoc />
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (From is not null && !EmailAddresses.IsValid(From))
+        if (From is not null && EmailAddresses.ProblemOf(From, out _, out _) is { } fromProblem)
         {
-            yield return new ValidationResult("From is not an address or Name <address> in the form of D355.", [nameof(From)]);
+            yield return new ValidationResult($"From {fromProblem} (D355).", [nameof(From)]);
         }
 
-        if (ReplyTo is not null && !EmailAddresses.IsValid(ReplyTo))
+        if (ReplyTo is not null && EmailAddresses.ProblemOf(ReplyTo, out _, out _) is { } replyToProblem)
         {
-            yield return new ValidationResult("ReplyTo is not an address or Name <address> in the form of D355.", [nameof(ReplyTo)]);
+            yield return new ValidationResult($"ReplyTo {replyToProblem} (D355).", [nameof(ReplyTo)]);
         }
     }
 }

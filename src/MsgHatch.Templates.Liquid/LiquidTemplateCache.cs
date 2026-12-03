@@ -33,11 +33,13 @@ internal static partial class LiquidTemplateCache
     /// <summary>Parses a text with no cache entry, for the check before a write (D219).</summary>
     public static ErrorOr<IFluidTemplate> Parse(TemplateSource source) =>
         LiquidTag().IsMatch(source.Text)
-            ? new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} has a liquid tag, which the engine does not allow.")
+            ? new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} must not have a liquid tag, because the engine refuses each liquid tag.")
             : !_parser.TryParse(source.Text, out var template, out var error)
-                ? new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} is not valid Liquid: {error}")
+                ? new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} must be valid Liquid. The parse error of Fluid is: {error}")
                 : IncludeTags.AreIn(template)
-                    ? new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} has an include tag, and the engine reads a partial only with render.")
+                    ? new Error(
+                        Errors.TemplateInvalid,
+                        $"The template {source.Key.Id} must not have an include tag, because the engine reads a partial only with render. Use a render tag in its place.")
                     : ErrorOr<IFluidTemplate>.ForValue(template);
 
     // Fluid 2.41.1 parsed "a{% liquid %}b" with no error and dropped all text after the tag, also with AllowLiquidTag.

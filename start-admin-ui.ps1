@@ -26,7 +26,7 @@ function Test-Answer([string]$url) {
 function Get-TokenRole {
     $line = dotnet user-secrets list --project (Join-Path $repo 'examples/AdminUiExample') | Where-Object { $_ -like 'AdminUiExample:ApiToken = *' }
     if (-not $line) {
-        throw "AdminUiExample has no token in its user secrets. $tokenStep"
+        throw "The user secrets of AdminUiExample must have the option AdminUiExample:ApiToken. $tokenStep"
     }
 
     try {
@@ -36,7 +36,7 @@ function Get-TokenRole {
         return @($claims.role)
     }
     catch {
-        throw "The token of AdminUiExample is not a JWT. $tokenStep"
+        throw "AdminUiExample:ApiToken must be a JWT. $tokenStep"
     }
 }
 

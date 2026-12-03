@@ -58,6 +58,7 @@ The package has no options.
 
 - Breaking: a template reads the members of the types of the assembly of the payload only. Before, it read the members of each type that the payload reached, except the types of the namespaces `System`, for example a type of MsgHatch or of a library. `LiquidTemplates.EngineWith(assemblies)` adds the assemblies of the host (D385).
 - A value of `assign` that is longer than 1,000,000 characters gives `Errors.TemplateInvalid`, also from a filter that Fluid does not limit, for example `escape` or `url_encode` (D386).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.14.0 (2026-12-02)
 

@@ -35,12 +35,14 @@ public sealed class SqliteTenantStoreOptions : IValidatableObject
     {
         if (!string.IsNullOrWhiteSpace(TenantConnectionString) && !TenantConnectionString.Contains(_tenant, StringComparison.Ordinal))
         {
-            yield return new ValidationResult("TenantConnectionString has no {tenant}.", [nameof(TenantConnectionString)]);
+            yield return new ValidationResult(
+                "TenantConnectionString must contain {tenant}, the place of the tenant id in the name of the database of each tenant.", [nameof(TenantConnectionString)]);
         }
 
         if (SystemConnectionString?.Contains(_tenant, StringComparison.Ordinal) == true)
         {
-            yield return new ValidationResult("SystemConnectionString contains {tenant}, but it names the one system database.", [nameof(SystemConnectionString)]);
+            yield return new ValidationResult(
+                "SystemConnectionString must not contain {tenant}, because it names the one system database.", [nameof(SystemConnectionString)]);
         }
     }
 

@@ -67,7 +67,7 @@ public sealed record SubscriptionRequest(
     public ErrorOr<SubscriptionDraft> ToDraft(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        var owner = Level is { } level ? WireValues.OwnerOf(level, CompanyId, UserId) : WireValues.Invalid("A draft has the level of its owner.");
+        var owner = Level is { } level ? WireValues.OwnerOf(level, CompanyId, UserId) : WireValues.Invalid("The field level of a draft must give the level of its owner: Default, Company, or User. It is null.");
         var type = WireValues.MessageTypeOf(MessageType);
         var kind = WireValues.EnumOf(Kind, "kind");
         var channel = WireValues.OptionalChannelOf(Channel);
@@ -93,7 +93,7 @@ public sealed record SubscriptionRequest(
 
         if (channel is not { } id)
         {
-            return WireValues.Invalid("Settings need a channel.");
+            return WireValues.Invalid("A draft with settings must have a channel. The field settings is set, and the field channel is null.");
         }
 
         var settings = SettingsJson.ReadFromTheWire(registry, SettingsType, id, json);
@@ -127,7 +127,8 @@ public sealed partial record SubscriptionRecipientsBody(RecipientKind Kind, [pro
             RecipientKind.Company when users.Count == 0 => SubscriptionRecipients.Company,
             RecipientKind.Addresses when users.Count == 0 => SubscriptionRecipients.Addresses,
             RecipientKind.NamedUsers => NamedUsersOf(users),
-            _ => WireValues.Invalid("The recipients are ScopeUsers, Company, or Addresses with no users, or NamedUsers."),
+            _ => WireValues.Invalid(
+                $"The recipients must be ScopeUsers, Company, or Addresses with no users, or NamedUsers. They are {Kind} with {users.Count} users."),
         };
     }
 

@@ -64,7 +64,9 @@ public sealed class AmazonSimpleEmailServiceClient(
         try
         {
             var account = await ses.GetAccountAsync(new GetAccountRequest(), ct);
-            return account.SendingEnabled is false ? new Error(Errors.Unavailable, "Amazon SES: sending is disabled for the account.") : null;
+            return account.SendingEnabled is false
+                ? new Error(Errors.Unavailable, "Amazon SES: sending is disabled for the account, so SES refuses each email. An administrator must enable sending for the account in SES.")
+                : null;
         }
         catch (Exception exception)
         {

@@ -94,7 +94,7 @@
         var page = await Queries.GetReceivedMessagesAsync(OneMessage, CancellationToken.None);
         _message = page.IsError ? null : page.Value.Items.FirstOrDefault();
         _loadError = page.IsError ? page.Error
-            : _message is null ? new Error(Errors.NotFound, "The received message is not in the inbox.")
+            : _message is null ? new Error(Errors.NotFound, $"The inbox has no received message with the id {Id}.")
             : null;
     }
 

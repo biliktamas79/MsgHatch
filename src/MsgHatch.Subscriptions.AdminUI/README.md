@@ -27,6 +27,7 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 
 - The subscription list reads one page of the API at a time, with the buttons Previous and Next (D377). The store applies the level and the message type. The page applies the other filters to the items of each page, so a page can show fewer rows than the API gave. The column "Subscriptions" of the message types page reads the counts with one call.
 - Breaking: each component is sealed (D380). A host uses the pages and does not derive from them.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

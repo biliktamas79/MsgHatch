@@ -11,40 +11,40 @@ internal static class HttpApiModel
     private static readonly string[] _httpMethods = ["GET", "POST", "PUT", "DELETE", "PATCH"];
 
     public static readonly DiagnosticDescriptor GenericOrNested = Error(
-        "MSGHATCH002", "An HTTP API interface is generic or nested",
-        "The HTTP API interface '{0}' is generic or nested, so the generator cannot write its client");
+        "MSGHATCH002", "An HTTP API interface must be neither generic nor nested",
+        "The HTTP API interface '{0}' must be neither generic nor nested, so that the generator can write its client. Declare it at the namespace level with no type parameter.");
 
     public static readonly DiagnosticDescriptor NoJsonContext = Error(
-        "MSGHATCH003", "The JSON context of an HTTP API is not a JsonSerializerContext",
-        "The JSON context '{0}' of the HTTP API '{1}' is not a JsonSerializerContext");
+        "MSGHATCH003", "The JSON context of an HTTP API must be a JsonSerializerContext",
+        "The JSON context '{0}' of the HTTP API '{1}' must derive from JsonSerializerContext. Pass a source-generated JSON context to the attribute HttpApi.");
 
     public static readonly DiagnosticDescriptor NoHttpCall = Error(
-        "MSGHATCH004", "A member of an HTTP API is not a method with HttpCall",
-        "The member '{0}' of the HTTP API '{1}' is not a method with the attribute HttpCall");
+        "MSGHATCH004", "Each member of an HTTP API must be a method with HttpCall",
+        "The member '{0}' of the HTTP API '{1}' must be an instance method with the attribute HttpCall. Add the attribute, or remove the member.");
 
     public static readonly DiagnosticDescriptor UnknownHttpMethod = Error(
-        "MSGHATCH005", "An HTTP method is not known",
-        "The HTTP method '{0}' of '{1}' is not GET, POST, PUT, DELETE, or PATCH");
+        "MSGHATCH005", "The HTTP method of a call must be GET, POST, PUT, DELETE, or PATCH",
+        "The HTTP method of '{1}' must be GET, POST, PUT, DELETE, or PATCH. It is '{0}'.");
 
     public static readonly DiagnosticDescriptor RouteValueWithNoParameter = Error(
-        "MSGHATCH006", "A route value has no parameter",
-        "The route value '{0}' of '{1}' has no parameter with its name");
+        "MSGHATCH006", "Each route value must have a parameter",
+        "The route value '{0}' of '{1}' must have a parameter with its name. Add the parameter '{0}', or remove the route value.");
 
     public static readonly DiagnosticDescriptor SecondBody = Error(
-        "MSGHATCH007", "A method has a second body",
-        "The parameter '{0}' of '{1}' is a second parameter with the attribute HttpBody");
+        "MSGHATCH007", "A method must have at most one body",
+        "The method '{1}' must have at most one parameter with the attribute HttpBody. The parameter '{0}' is a second one.");
 
     public static readonly DiagnosticDescriptor UnsupportedValue = Error(
-        "MSGHATCH008", "A route or query value has a type that the generator cannot write",
-        "The parameter '{0}' of '{1}' has the type '{2}', which is not a string, a Guid, a number, a bool, an enum, or a DateTime, or for a query value an IReadOnlyList of these, or a route value is nullable");
+        "MSGHATCH008", "A route or query value must have a type that the generator can write",
+        "The parameter '{0}' of '{1}' must be a string, a Guid, a number, a bool, an enum, or a DateTime, or for a query value an IReadOnlyList of these. A route value must not be nullable, and a CancellationToken must be the last parameter. Its type is '{2}'.");
 
     public static readonly DiagnosticDescriptor UnsupportedReturn = Error(
-        "MSGHATCH009", "A method does not return Task<ErrorOr<TResponse>> or Task<Error?>",
-        "The method '{0}' does not return Task<ErrorOr<TResponse>> or Task<Error?>");
+        "MSGHATCH009", "A method must return Task<ErrorOr<TResponse>> or Task<Error?>",
+        "The method '{0}' must return Task<ErrorOr<TResponse>> or Task<Error?>. It returns '{1}'.");
 
     public static readonly DiagnosticDescriptor NotInTheJsonContext = Error(
-        "MSGHATCH010", "A body type is not in the JSON context",
-        "The type '{0}' of '{1}' has no JsonTypeInfo property in the JSON context '{2}'");
+        "MSGHATCH010", "A body or response type must be in the JSON context",
+        "The type '{0}' of '{1}' must have a JsonTypeInfo property in the JSON context '{2}'. Add [JsonSerializable(typeof({0}))] to the context.");
 
     public static HttpApiOutput OutputOf(GeneratorAttributeSyntaxContext context)
     {
@@ -117,7 +117,7 @@ internal static class HttpApiModel
         if (result is not { Name: "Error", Arity: 0, NullableAnnotation: not NullableAnnotation.NotAnnotated }
             || result.ContainingNamespace.ToDisplayString() != _failures)
         {
-            diagnostics.Add(Diagnostic.Create(UnsupportedReturn, method.Locations[0], method.Name));
+            diagnostics.Add(Diagnostic.Create(UnsupportedReturn, method.Locations[0], method.Name, method.ReturnType.ToDisplayString()));
         }
 
         return null;

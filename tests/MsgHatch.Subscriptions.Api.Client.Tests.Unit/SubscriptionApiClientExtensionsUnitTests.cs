@@ -19,6 +19,7 @@ namespace MsgHatch.Subscriptions.Api.Client.Tests.Unit;
 public sealed class SubscriptionApiClientExtensionsUnitTests
 {
     private const string _section = MsgHatchOptions.DefaultSectionKey + ":" + SubscriptionApiClientOptions.SectionKey;
+    private const string _oneSelection = "Only one setup method may select the implementation of an interface (D62). Keep one of these calls.";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -33,9 +34,9 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
 
     public static TheoryData<string, string> TwoSelectionRows => new()
     {
-        { "UseSubscriptionApiClient", "UseSubscriptionApiClient and UseSubscriptionCommands select an implementation of ISubscriptionCommands." },
-        { "UseSubscriptionQueriesApiClient", "UseSubscriptionQueriesApiClient and UseRoutingVerifier select an implementation of IRoutingVerifier." },
-        { "UseSubscriptionCommandsApiClient", "UseSubscriptionCommandsApiClient and UseSubscriptionCommands select an implementation of ISubscriptionCommands." },
+        { "UseSubscriptionApiClient", $"UseSubscriptionApiClient and UseSubscriptionCommands select an implementation of ISubscriptionCommands. {_oneSelection}" },
+        { "UseSubscriptionQueriesApiClient", $"UseSubscriptionQueriesApiClient and UseRoutingVerifier select an implementation of IRoutingVerifier. {_oneSelection}" },
+        { "UseSubscriptionCommandsApiClient", $"UseSubscriptionCommandsApiClient and UseSubscriptionCommands select an implementation of ISubscriptionCommands. {_oneSelection}" },
     };
 
     [Theory]

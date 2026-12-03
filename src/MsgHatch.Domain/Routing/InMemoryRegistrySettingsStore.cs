@@ -55,7 +55,9 @@ public sealed class InMemoryRegistrySettingsStore : IRegistrySettingsStore
             var stored = entries.TryGetValue(key, out var current) ? revisionOf(current) : 0;
             if (stored != revision - 1)
             {
-                return new Error(Errors.Conflict, $"The stored revision is {stored}, not the revision before {revision}.");
+                return new Error(
+                    Errors.Conflict,
+                    $"The stored revision of the entry {key} is {stored}, not the expected {revision - 1}. Read the entry again, and repeat the change.");
             }
 
             entries[key] = entry;

@@ -33,7 +33,7 @@ public sealed record ChannelResponse(string Id, string Name, ChannelFeatures Fea
         ArgumentNullException.ThrowIfNull(registry);
         var id = WireValues.ChannelOf(Id);
         return id.IsError ? id.Error
-            : Name is null ? WireValues.Invalid("A channel has a name.")
+            : Name is null ? WireValues.Invalid($"The channel {id.Value.Name} must have the field name. It is null.")
             : new WireChannelDescriptor(id.Value, Name, Features, Description, Enabled, SettingsJson.SettingsTypeOf(registry, id.Value));
     }
 

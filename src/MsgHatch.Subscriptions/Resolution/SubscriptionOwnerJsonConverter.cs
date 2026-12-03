@@ -15,7 +15,7 @@ internal sealed class SubscriptionOwnerJsonConverter : JsonConverter<Subscriptio
     {
         if (reader.TokenType != JsonTokenType.StartObject)
         {
-            throw new JsonException("A subscription owner is a JSON object.");
+            throw new JsonException($"A subscription owner must be a JSON object. It starts with the token {reader.TokenType}.");
         }
 
         string? level = null, company = null, user = null;
@@ -45,7 +45,8 @@ internal sealed class SubscriptionOwnerJsonConverter : JsonConverter<Subscriptio
             (nameof(SubscriptionLevel.Default), null, null) => SubscriptionOwner.Default,
             (nameof(SubscriptionLevel.Company), not null, null) => SubscriptionOwner.ForCompany(new CompanyId(company)),
             (nameof(SubscriptionLevel.User), null, not null) => SubscriptionOwner.ForUser(new UserId(user)),
-            _ => throw new JsonException("A subscription owner has the level Default, Company, or User, and only the id of its level."),
+            _ => throw new JsonException(
+                $"A subscription owner must have the level Default, Company, or User, and only the id of its level: no id for Default, the field company for Company, and the field user for User. It has the level {level ?? "null"}, {(company is null ? "no" : "a")} company, and {(user is null ? "no" : "a")} user."),
         };
     }
 

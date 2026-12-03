@@ -106,8 +106,8 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
 
         // Assert
         Assert.Contains(
-            $"UseFirstTrafficClient and {nameof(MsgHatchBuilder.UseTrafficQueries)} select an implementation of {nameof(ITrafficQueries)}.",
-            Assert.IsType<OptionsValidationException>(exception).Failures);
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            failure => failure.StartsWith($"UseFirstTrafficClient and {nameof(MsgHatchBuilder.UseTrafficQueries)} select an implementation of {nameof(ITrafficQueries)}.", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -59,7 +59,7 @@ internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDel
 
     private static ErrorOr<MessageContent> ContentOf(Guid id, ErrorOr<JsonElement> body) =>
         body.IsError ? body.Error
-        : body.Value.ValueKind != JsonValueKind.Object ? new Error(Errors.SerializationFailed, "The content of a message is a JSON object.")
+        : body.Value.ValueKind != JsonValueKind.Object ? new Error(Errors.SerializationFailed, $"The content of the message {id} must be a JSON object. It is a JSON {body.Value.ValueKind}.")
         : new MessageContent(id, body.Value.GetRawText());
 
     /// <summary>Maps a page body. No list, a null item, an item that is not valid, or a cursor text that does not parse gives <see cref="Errors.SerializationFailed"/>.</summary>
@@ -67,7 +67,7 @@ internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDel
         where TBody : class
     {
         var items = page.Items is null
-            ? new Error(Errors.SerializationFailed, "A page has a list of items.")
+            ? new Error(Errors.SerializationFailed, "A page of the response must have a list of items, not null.")
             : ApiResults.All(ErrorOr<IReadOnlyList<TBody>>.ForValue(page.Items), map);
         if (items.IsError)
         {
@@ -81,6 +81,6 @@ internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDel
 
         return DeliveryApiRoutes.TryParseCursor(page.Next, out var next)
             ? new MessagePage<T>(items.Value, next)
-            : new Error(Errors.SerializationFailed, "The cursor of the next page is not {CreatedAtUtc}_{Id}.");
+            : new Error(Errors.SerializationFailed, "The cursor next of the response must have the form {CreatedAtUtc}_{Id}.");
     }
 }

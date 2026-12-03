@@ -45,7 +45,9 @@ public sealed class ChannelSettingsJson
         var contentType = _settingsPrefix + channel.Name;
         return _newestEntries.TryGetValue(contentType, out var entry) && entry.ClrType == settings.GetType()
             ? new SerializedSettings(contentType, entry.Version, JsonSerializer.Serialize(settings, entry.ContentJsonTypeInfo))
-            : new Error(Errors.SerializationFailed, $"{settings.GetType().Name} is not the registered settings type of the channel {channel.Name}.");
+            : new Error(Errors.SerializationFailed, entry is null
+                ? $"The channel {channel.Name} has no registered settings type, so the content type {contentType} is unknown. Register the channel with its setup method, which calls AddChannelType."
+                : $"The settings of the channel {channel.Name} must have the type {entry.ClrType.Name}. They have the type {settings.GetType().Name}.");
     }
 
     /// <summary>Reads settings as the registered settings type of their content type and version.</summary>
@@ -63,15 +65,15 @@ public sealed class ChannelSettingsJson
         if (!_registry.TryFind(contentType, version, out var entry))
         {
             return IsNewerThanTheCode(contentType, version)
-                ? new Error(Errors.UnsupportedVersion, $"The version {version} of {contentType} is newer than the code.")
-                : new Error(Errors.SerializationFailed, $"{contentType} version {version} is not a registered settings type.");
+                ? new Error(Errors.UnsupportedVersion, $"The version {version} of {contentType} is newer than the code, which knows versions up to {_newestEntries[contentType].Version}. Update the code to read it.")
+                : new Error(Errors.SerializationFailed, $"The content type registry has no settings type for {contentType} version {version}.");
         }
 
         try
         {
             return JsonSerializer.Deserialize(json, entry.ContentJsonTypeInfo) is ChannelSettings settings
                 ? settings
-                : new Error(Errors.SerializationFailed, $"The settings of {contentType} are null.");
+                : new Error(Errors.SerializationFailed, $"The settings JSON of {contentType} version {version} must be an object. It is the JSON null.");
         }
         catch (JsonException exception)
         {

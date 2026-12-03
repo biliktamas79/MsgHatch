@@ -21,14 +21,14 @@ internal static class WireValues
         }
 
         var tenant = TenantId.Create(id);
-        return tenant.IsError ? Invalid($"The tenant id is not valid: {tenant.Error.Message}") : tenant.Value;
+        return tenant.IsError ? Invalid($"The response must hold a valid tenant id. {tenant.Error.Message}") : tenant.Value;
     }
 
     public static ErrorOr<IReadOnlyList<ChannelId>> ChannelsOf(IReadOnlyList<string>? names)
     {
         if (names is null)
         {
-            return Invalid("A message type has a list of channels and a list of disabled channels.");
+            return Invalid("A message type of the response must have a list of channels and a list of disabled channels, not null.");
         }
 
         var channels = new ChannelId[names.Count];
@@ -50,7 +50,7 @@ internal static class WireValues
     {
         if (name is null)
         {
-            return Invalid($"A {kind} has a name.");
+            return Invalid($"A {kind} of the response must have a name, not null.");
         }
 
         try
@@ -59,7 +59,7 @@ internal static class WireValues
         }
         catch (ArgumentException exception)
         {
-            return Invalid($"The {kind} name is not valid: {exception.Message}");
+            return Invalid($"The response must hold a valid {kind} name. {exception.Message}");
         }
     }
 }

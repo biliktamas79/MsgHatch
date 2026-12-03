@@ -242,6 +242,7 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 - Breaking: a watch of `ITrafficQueries` adds no tenant and no company to `GetScopesAsync`, and keeps no history for a tenant with no traffic. Only the traffic adds them (D385).
 - In a host with no outbox store, for example with `Roles.None`, each call of the in-process `IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands` gives `Errors.NotFound`, which names `UseDeliveryApiClient` or `UseRegistryApiClient`. Before, the resolve threw `InvalidOperationException` (D385).
 - The records with a list, for example `MessagePage<T>`, `ClaimResult<T>`, `RegistryEntries`, and `TrafficSecond`, compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.15.0 (2026-12-02)
 

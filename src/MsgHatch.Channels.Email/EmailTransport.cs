@@ -23,7 +23,7 @@ internal sealed class EmailTransport(IEmailClient client) : ITransport
         if (message.Content is not EmailMessage email)
         {
             return ValueTask.FromResult<ErrorOr<PublishReceipt>>(
-                new Error(Errors.ValidationFailed, $"The content of an email is not an {nameof(EmailMessage)}."));
+                new Error(Errors.ValidationFailed, $"The content of an email must be an {nameof(EmailMessage)}. It is {message.Content?.GetType().Name ?? "null"}."));
         }
 
         if (redirectTo is null)
@@ -34,7 +34,9 @@ internal sealed class EmailTransport(IEmailClient client) : ITransport
         var redirect = EmailAddress.Create(redirectTo);
         return redirect.IsError
             ? ValueTask.FromResult<ErrorOr<PublishReceipt>>(
-                new Error(Errors.ValidationFailed, $"The redirect address of the test delivery options is not an email address. {redirect.Error.Message}"))
+                new Error(
+                    Errors.ValidationFailed,
+                    $"RedirectTo of the test delivery options must be an email address for the email channel. {redirect.Error.Message}"))
             : client.SendAsync(message.Delivery.Id, Redirected(email, redirect.Value), ct);
     }
 

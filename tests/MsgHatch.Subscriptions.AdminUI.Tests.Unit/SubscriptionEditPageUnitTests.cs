@@ -201,7 +201,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
         // Arrange
         const string number = "456";
         Commands.UpdateAsync(Id, _stored.Revision, Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(
-            ErrorOr<Subscription>.ForError(new Error(Errors.Conflict, "The stored revision is not the expected one, or another subscription of the owner conflicts."))));
+            ErrorOr<Subscription>.ForError(new Error(Errors.Conflict, $"The stored revision of subscription {Id} is 5, not the expected {_stored.Revision}. Read the subscription again."))));
         var cut = RenderEdit();
         cut.Find("#msghatch-edit-settings").Change($$"""{"number":"{{number}}"}""");
         Queries.GetSubscriptionAsync(Id, Arg.Any<CancellationToken>()).Returns(Ok(Subscription(settings: new FaxSettings("789"), revision: 5)));
@@ -222,7 +222,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
     public void ClickSave_ValidationFailedOfTheServer_ShowsTheMessageInTheActionBar()
     {
         // Arrange
-        const string message = "A mandatory subscription is a default or company subscription for the scope users.";
+        const string message = "A mandatory subscription must be a default or company subscription with the recipients ScopeUsers. It has the level User and the recipients ScopeUsers.";
         Commands.UpdateAsync(Id, _stored.Revision, Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>())
             .Returns(Fail<Subscription>(Errors.ValidationFailed, message));
         var cut = RenderEdit();

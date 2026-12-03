@@ -44,6 +44,7 @@ The options are `FileStoreOptions` of `MsgHatch.Data.FileSystem`:
 - Breaking: the folder of a message type has the escaped name of the message type, for example `^order^shipped` for `OrderShipped`, and `FindForDeliveryAsync` keeps only the subscriptions of the message type (D385).
 - A company or user id whose folder name has more than 255 characters gives `ValidationFailed` and not `Unavailable` (D385).
 - The store checks the rules 2.4.2 and 2.4.3 of the subscription domain under the lock of the owner folder, and gives `Errors.Conflict` (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

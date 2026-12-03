@@ -27,7 +27,7 @@ public readonly record struct UserId
     public static ErrorOr<UserId> Create(string? value) =>
         StringIds.IsValid(value)
             ? new UserId(value)
-            : new Error(Errors.ValidationFailed, StringIds.Rule);
+            : new Error(Errors.ValidationFailed, StringIds.RuleBrokenBy("A user id", value));
 
     /// <summary>Maps an id of the consumer, for example an <see cref="int"/> or a <see cref="Guid"/>, with the invariant culture.</summary>
     /// <typeparam name="T">The type of the id of the consumer.</typeparam>

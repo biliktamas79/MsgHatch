@@ -89,6 +89,7 @@ The template setup methods register the template management API in the process: 
 - Breaking: `FileTemplateOptionsValidator` is internal, because only `UseFileTemplates` builds it (D380). The setup validates the options at the start, as before.
 - `UseTenantFileTemplates(rootPath)` selects a file store for each tenant on the escaped folder of the tenant id under the root (D385).
 - `TemplatePartInfo` compares the items of its list in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, it compared the list by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.14.0 (2026-12-02)
 

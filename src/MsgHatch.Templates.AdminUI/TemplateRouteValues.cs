@@ -16,7 +16,7 @@ internal static class TemplateRouteValues
 
         if (KindOf(kindName) is not { } kind)
         {
-            return Invalid($"The kind {kindName} is not {nameof(TemplatePartKind.PlainText)} or {nameof(TemplatePartKind.Html)}.");
+            return Invalid($"The kind must be {nameof(TemplatePartKind.PlainText)} or {nameof(TemplatePartKind.Html)}. It is {kindName}.");
         }
 
         var lookup = new TemplateLookup(type.Value, language, string.IsNullOrWhiteSpace(companyId) ? null : companyId, part, kind);
@@ -31,7 +31,7 @@ internal static class TemplateRouteValues
         }
         catch (ArgumentException)
         {
-            return Invalid($"The message type {typeName} is not a name of ASCII letters, digits, and _ that starts with a letter.");
+            return Invalid($"The message type {typeName} must start with an ASCII letter, and have only ASCII letters, digits, and _.");
         }
     }
 

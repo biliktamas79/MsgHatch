@@ -155,7 +155,7 @@ internal sealed class SubscriptionRoutes(
 
             if (request.Value.Revision is not { } revision)
             {
-                return Problem(new Error(Errors.ValidationFailed, "An update needs the revision that the caller read."));
+                return Problem(new Error(Errors.ValidationFailed, $"The body of an update of subscription {id} must have the field revision, the revision that the caller read. It is null."));
             }
 
             return await caller.OwnerErrorAsync(id, context.RequestAborted) is { } ownerError ? Problem(ownerError) : Json(
@@ -199,7 +199,7 @@ internal sealed class SubscriptionRoutes(
         {
             return await context.Request.ReadFromJsonAsync(typeInfo, context.RequestAborted) is { } request
                 ? request
-                : new Error(Errors.ValidationFailed, "The body is the JSON null.");
+                : new Error(Errors.ValidationFailed, $"The body must be a JSON object of {typeof(T).Name}. It is the JSON null.");
         }
         catch (JsonException exception)
         {

@@ -26,7 +26,8 @@ public sealed partial record RoutingVerificationBody([property: SequenceEquality
     {
         if (TestUsers is null || Languages is null)
         {
-            return WireValues.Invalid("A verification needs the test users and the languages.");
+            return WireValues.Invalid(
+                $"A verification must have the fields testUsers and languages as lists. {(TestUsers is null ? "testUsers" : "languages")} is null.");
         }
 
         var users = new UserId[TestUsers.Count];

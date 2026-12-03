@@ -47,7 +47,7 @@ internal sealed class ChannelRegistration<TEvent, TEnvelope>(
         if (envelopes.Value.Count != routes.Length)
         {
             return new Error(
-                Errors.ValidationFailed, $"The composer of {ContentType} gave {envelopes.Value.Count} envelopes for {routes.Length} routes.");
+                Errors.ValidationFailed, $"The composer of {ContentType} must give one envelope for each route. It gave {envelopes.Value.Count} envelopes for {routes.Length} routes.");
         }
 
         var retry = defaults.RetryOptions.Get(ContentType);
@@ -66,7 +66,7 @@ internal sealed class ChannelRegistration<TEvent, TEnvelope>(
     {
         var version when version == Version => message,
         var version when Upgrades.TryGetValue(version, out var upgrade) => Upgraded(message, upgrade(message.Content)),
-        var version => new Error(Errors.UnsupportedVersion, $"The content type {ContentType} has no upgrade from version {version}."),
+        var version => new Error(Errors.UnsupportedVersion, $"The content type {ContentType} has no upgrade from version {version} to the current version {Version}. Register one with WithUpgrade of the channel registration."),
     };
 
     private OutgoingMessage<TEnvelope> Upgraded(OutgoingMessage old, TEnvelope envelope) =>
@@ -85,7 +85,7 @@ internal sealed class ChannelRegistration<TEvent, TEnvelope>(
 
         if (envelope.Value is null)
         {
-            return new Error(Errors.ValidationFailed, $"The composer of {ContentType} gave no envelope.");
+            return new Error(Errors.ValidationFailed, $"The composer of {ContentType} must give an envelope or an error for each route. It gave null for a route.");
         }
 
         var id = DeterministicId.Create(received.Delivery.Id, received.Tenant, route.Target, Channel);

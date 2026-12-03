@@ -15,5 +15,9 @@ internal sealed class SignalRChannelSettingsValidator : IChannelSettingsValidato
 
     /// <inheritdoc/>
     public Error? Validate(ChannelSettings settings, ChannelFeatures features) =>
-        settings is SignalRChannelSettings ? null : new Error(Errors.ValidationFailed, "The settings are not SignalR settings.");
+        settings is SignalRChannelSettings
+            ? null
+            : new Error(
+                Errors.ValidationFailed,
+                $"The settings of a SignalR route must be {nameof(SignalRChannelSettings)}. They are {settings?.GetType().Name ?? "null"}.");
 }

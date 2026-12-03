@@ -56,7 +56,9 @@ public static class SubscriptionEndpoints
         var options = new MySubscriptionEndpointOptions();
         configure(options);
         var currentUser = options.CurrentUser
-            ?? throw new ArgumentException("MapMsgHatchMySubscriptions needs CurrentUser, which gives the signed-in user.", nameof(configure));
+            ?? throw new ArgumentException(
+                "The options of MapMsgHatchMySubscriptions must set CurrentUser, the function that gives the signed-in user. CurrentUser is null.",
+                nameof(configure));
         var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me);
         HashSet<ChannelId> channels = [.. options.Channels];
         new SubscriptionRoutes(currentUser, options.CurrentTenant, channels).MapTo(group);

@@ -90,7 +90,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     {
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(ChangeOwner(subscription, () =>
-            ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner() : Write(subscription)));
+            ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner(subscription) : Write(subscription)));
     }
 
     /// <inheritdoc />
@@ -99,7 +99,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(ChangeOwner(subscription, () => FileOf(subscription.Id) is { } path
             ? Replace(path, subscription, expectedRevision)
-            : new Error(Errors.NotFound, "The subscription is not stored.")));
+            : new Error(Errors.NotFound, $"The store has no subscription with the id {subscription.Id}.")));
     }
 
     /// <inheritdoc />
@@ -120,8 +120,9 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         var stored = ReadFile(path);
         Error? error =
             stored.IsError ? stored.Error
-            : stored.Value.Revision != expectedRevision ? new Error(Errors.Conflict, "The stored revision is not the expected revision.")
-            : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner()
+            : stored.Value.Revision != expectedRevision
+                ? new Error(Errors.Conflict, $"The stored revision of subscription {subscription.Id} is {stored.Value.Revision}, not the expected {expectedRevision}. Read the subscription again.")
+            : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner(subscription)
             : Write(subscription);
         if (error is null && !string.Equals(path, PathOf(subscription), StringComparison.Ordinal))
         {
@@ -199,10 +200,10 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
 
     private static SubscriptionFile ReadDocument(string path) =>
         JsonSerializer.Deserialize(File.ReadAllBytes(path), SubscriptionFileJson.Default.SubscriptionFile)
-        ?? throw new JsonException("A subscription file holds null.");
+        ?? throw new JsonException($"A subscription file must hold a JSON object. The file {Path.GetFileName(path)} holds the JSON null.");
 
-    private static Error ConflictWithTheOwner() =>
-        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
+    private static Error ConflictWithTheOwner(Subscription subscription) =>
+        new(Errors.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
 
     private string? FileOf(Guid id) => FilesOf(_tenantFolder, SearchOption.AllDirectories, $"{id:D}.json").FirstOrDefault();
 

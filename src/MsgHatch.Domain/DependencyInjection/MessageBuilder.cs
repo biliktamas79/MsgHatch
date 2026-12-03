@@ -198,7 +198,7 @@ public sealed class MessageBuilder<TEvent>
         where TEnvelope : class
     {
         ArgumentNullException.ThrowIfNull(composer);
-        var contentType = $"{channel.Name}:{IdentityNames.Validate(name, nameof(name))}";
+        var contentType = $"{channel.Name}:{IdentityNames.Validate(name, "A content type name", nameof(name))}";
         var channelBuilder = new ChannelBuilder<TEnvelope>(_parent.Setup, contentType);
         configure?.Invoke(channelBuilder);
         _parent.Setup.ContentTypes.Add(ContentTypeEntry.ForOutgoingMessage(contentType, version, json));

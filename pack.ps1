@@ -49,11 +49,11 @@ function Read-BigEndianInt32([byte[]]$bytes, [int]$offset) {
 }
 
 function Get-IconFailures([string]$id, [string]$icon, [byte[]]$bytes) {
-    if ($icon -ne 'icon.png' -or $bytes.Length -eq 0) { return "$id has no icon icon.png." }
+    if ($icon -ne 'icon.png' -or $bytes.Length -eq 0) { return "$id must have the file icon.png as its package icon." }
     $pngSignature = [byte[]](0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
     $isPng = $bytes.Length -ge 24 -and [System.Linq.Enumerable]::SequenceEqual([byte[]]$bytes[0..7], $pngSignature)
-    if (-not $isPng -or (Read-BigEndianInt32 $bytes 16) -ne 128 -or (Read-BigEndianInt32 $bytes 20) -ne 128) { "$id has an icon that is not a 128 x 128 PNG." }
-    if ($bytes.Length -gt 1MB) { "$id has an icon of more than 1 MB." }
+    if (-not $isPng -or (Read-BigEndianInt32 $bytes 16) -ne 128 -or (Read-BigEndianInt32 $bytes 20) -ne 128) { "$id must have an icon that is a PNG of 128 x 128 pixels." }
+    if ($bytes.Length -gt 1MB) { "$id must have an icon of at most 1 MB. It has $($bytes.Length) bytes." }
 }
 
 function Get-SourceFiles([string]$folder, [string]$filter) {
@@ -66,17 +66,17 @@ function Get-StaticWebAssetFailures([string]$id, [string[]]$entries) {
     $webRoot = Join-Path $project 'wwwroot'
     foreach ($file in Get-SourceFiles $webRoot '*') {
         $path = 'staticwebassets/' + [System.IO.Path]::GetRelativePath($webRoot, $file.FullName).Replace('\', '/')
-        if ($entries -notcontains $path) { "$id has no $path." }
+        if ($entries -notcontains $path) { "$id must have the static web asset $path." }
     }
     if (@(Get-SourceFiles $project '*.razor.css').Count -gt 0 -and -not ($entries -like 'staticwebassets/*.bundle.scp.css')) {
-        "$id has no bundle of its scoped CSS."
+        "$id must have the bundle of its scoped CSS, staticwebassets/*.bundle.scp.css."
     }
 }
 
 function Get-AnalyzerFailures([string]$id, [string[]]$entries, [byte[]]$generator) {
     $analyzers = @($entries -like 'analyzers/*')
-    if ($analyzers.Count -ne 1 -or $generator.Length -eq 0) { return "$id has not only the generator analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll in analyzers." }
-    if ([System.Text.Encoding]::ASCII.GetString($generator).Contains('HttpApiClientGenerator')) { "$id carries the HTTP API client generator." }
+    if ($analyzers.Count -ne 1 -or $generator.Length -eq 0) { return "$id must have only the generator analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll in analyzers. It has $($analyzers.Count) files in analyzers." }
+    if ([System.Text.Encoding]::ASCII.GetString($generator).Contains('HttpApiClientGenerator')) { "$id must not have the HTTP API client generator in analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll." }
 }
 
 function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable]$coupledBaseIds) {
@@ -91,24 +91,24 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
 
     $metadata = $nuspec.package.metadata
     $id = $metadata.id
-    if ($metadata.version -ne $expectedVersion) { "$id has the version $($metadata.version), not $expectedVersion." }
-    if ($metadata.license.type -ne 'expression' -or $metadata.license.InnerText -ne 'Apache-2.0') { "$id has no license expression Apache-2.0." }
-    if ([string]::IsNullOrWhiteSpace($metadata.description) -or $metadata.description -eq 'Package Description') { "$id has no description." }
-    if ([string]::IsNullOrWhiteSpace($metadata.tags)) { "$id has no tags." }
-    if ($metadata.readme -ne 'README.md' -or $entries -notcontains 'README.md') { "$id has no README." }
+    if ($metadata.version -ne $expectedVersion) { "$id must have the version $expectedVersion. It has $($metadata.version)." }
+    if ($metadata.license.type -ne 'expression' -or $metadata.license.InnerText -ne 'Apache-2.0') { "$id must have the license expression Apache-2.0." }
+    if ([string]::IsNullOrWhiteSpace($metadata.description) -or $metadata.description -eq 'Package Description') { "$id must have a description. Set Description in its project file." }
+    if ([string]::IsNullOrWhiteSpace($metadata.tags)) { "$id must have tags. Set PackageTags in its project file." }
+    if ($metadata.readme -ne 'README.md' -or $entries -notcontains 'README.md') { "$id must have README.md in the package. Add README.md to its project folder." }
     Get-IconFailures $id $metadata.icon $iconBytes
-    if (-not $metadata.repository -or [string]::IsNullOrWhiteSpace($metadata.repository.commit)) { "$id has no repository commit." }
-    if (-not (Test-Path (Join-Path $output "$id.$expectedVersion.snupkg"))) { "$id has no symbol package." }
+    if (-not $metadata.repository -or [string]::IsNullOrWhiteSpace($metadata.repository.commit)) { "$id must have the repository commit in its metadata." }
+    if (-not (Test-Path (Join-Path $output "$id.$expectedVersion.snupkg"))) { "$id must have the symbol package $id.$expectedVersion.snupkg." }
 
     $exactIds = @($coupledBaseIds[$id] | Where-Object { $_ })
     $dependencies = @($nuspec.SelectNodes("//*[local-name()='dependency']"))
     foreach ($dependency in $dependencies) {
         $expectedRange = if ($exactIds -contains $dependency.id) { "[$expectedVersion]" } else { $expectedVersion }
-        if ($dependency.id -like 'MsgHatch.SourceGeneration*') { "$id depends on $($dependency.id)." }
+        if ($dependency.id -like 'MsgHatch.SourceGeneration*') { "$id must not depend on $($dependency.id), because the generator works only at compile time. Set PrivateAssets=`"all`" on its reference." }
         elseif ($dependency.id -eq 'Equatable.Generator') { "$id must not depend on Equatable.Generator, because the generator works only at compile time (D388). Set PrivateAssets=`"all`" on its PackageReference." }
-        elseif ($dependency.id -like 'MsgHatch.*' -and $dependency.version -ne $expectedRange) { "$id depends on $($dependency.id) $($dependency.version), not $expectedRange." }
+        elseif ($dependency.id -like 'MsgHatch.*' -and $dependency.version -ne $expectedRange) { "$id must depend on $($dependency.id) with the range $expectedRange. It has $($dependency.version)." }
     }
-    $exactIds | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_ } | ForEach-Object { "$id has no dependency on $_, which gives it internals." }
+    $exactIds | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_ } | ForEach-Object { "$id must depend on $_ with the range [$expectedVersion], because $_ gives $id its internals." }
 
     if ($id -eq 'MsgHatch.Templates') { Get-AnalyzerFailures $id $entries $generatorBytes }
     Get-StaticWebAssetFailures $id $entries
@@ -126,8 +126,8 @@ $expectedIds = @(Get-ExpectedPackageIds)
 $coupledBaseIds = Get-CoupledBaseIds
 $actualIds = @($packages | ForEach-Object { $_.Name -replace "\.$([regex]::Escape($expectedVersion))\.nupkg$", '' } | Sort-Object)
 $failures = @(
-    $expectedIds | Where-Object { $actualIds -notcontains $_ } | ForEach-Object { "$_ has no package." }
-    $actualIds | Where-Object { $expectedIds -notcontains $_ } | ForEach-Object { "$_ has no packable project under src/." }
+    $expectedIds | Where-Object { $actualIds -notcontains $_ } | ForEach-Object { "$_ must have a package. The pack made no $_.$expectedVersion.nupkg." }
+    $actualIds | Where-Object { $expectedIds -notcontains $_ } | ForEach-Object { "$_ must have a packable project under src/." }
     $packages | ForEach-Object { Get-PackageFailures $_.FullName $expectedVersion $coupledBaseIds }
 )
 

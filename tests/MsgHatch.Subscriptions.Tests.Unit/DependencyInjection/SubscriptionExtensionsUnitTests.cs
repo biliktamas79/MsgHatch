@@ -83,7 +83,7 @@ public sealed partial class SubscriptionExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ["UseSubscriptionStore and UseInMemorySubscriptionStore select an implementation of ISubscriptionStore."],
+            ["UseSubscriptionStore and UseInMemorySubscriptionStore select an implementation of ISubscriptionStore. Only one setup method may select the implementation of an interface (D62). Keep one of these calls."],
             Assert.IsType<OptionsValidationException>(exception).Failures);
     }
 
@@ -102,7 +102,7 @@ public sealed partial class SubscriptionExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ["UseFirstSubscriptionStore and UseSubscriptionStore select an implementation of ISubscriptionStore."],
+            ["UseFirstSubscriptionStore and UseSubscriptionStore select an implementation of ISubscriptionStore. Only one setup method may select the implementation of an interface (D62). Keep one of these calls."],
             Assert.IsType<OptionsValidationException>(exception).Failures);
     }
 
@@ -121,7 +121,7 @@ public sealed partial class SubscriptionExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ["UseRecipientDirectory and UseRecipientDirectory select an implementation of IRecipientDirectory."],
+            ["UseRecipientDirectory and UseRecipientDirectory select an implementation of IRecipientDirectory. Only one setup method may select the implementation of an interface (D62). Keep one of these calls."],
             Assert.IsType<OptionsValidationException>(exception).Failures);
     }
 

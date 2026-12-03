@@ -46,6 +46,6 @@ public static class RabbitMqSignalExtensions
         services.AddOptions<DispatchOptions>(dispatcher)
             .Validate(
                 static options => options.EnablePolling,
-                $"UseRabbitMqDispatchSignal needs EnablePolling true in the dispatch options {dispatcher}, because a lost signal then waits only until the next poll (D190).")
+                $"UseRabbitMqDispatchSignal needs EnablePolling true in the dispatch options {dispatcher}, because a lost signal then waits only until the next poll (D190). It is false. Set Dispatch:{dispatcher}:EnablePolling under the root of AddMsgHatch to true.")
             .ValidateOnStart();
 }

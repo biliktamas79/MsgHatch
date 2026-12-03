@@ -21,11 +21,15 @@ public static class SubscriptionDraftRules
     {
         ArgumentNullException.ThrowIfNull(draft);
         var recipients = draft.Recipients ?? SubscriptionRecipients.ScopeUsers;
-        return !OwnerMatchesItsLevel(draft.Owner) ? Invalid("The owner does not match its level.")
-            : HasADefaultId(draft, recipients) ? Invalid("The message type, the channel, and each named user are not the default of their id type.")
+        return !OwnerMatchesItsLevel(draft.Owner)
+                ? Invalid($"An owner of the level {draft.Owner.Level} must have only the id of its level: no id for Default, a company id for Company, and a user id for User.")
+            : HasADefaultId(draft, recipients)
+                ? Invalid("The message type, the channel, and each named user must not be the default of their id type, because the default has no name (D385).")
             : draft.Kind == SubscriptionKind.OptOut ? OptOutError(draft, recipients)
-            : draft.Channel is null || draft.Settings is null ? Invalid("A channel subscription has a channel and settings.")
-            : HasAnEmptyLanguage(draft.Settings) ? Invalid("The language of the settings is null or the name of a culture, and is not empty.")
+            : draft.Channel is null || draft.Settings is null
+                ? Invalid($"A channel subscription must have a channel and settings. It has {(draft.Channel is null ? "no channel" : "a channel")} and {(draft.Settings is null ? "no settings" : "settings")}.")
+            : HasAnEmptyLanguage(draft.Settings)
+                ? Invalid("The language of the settings must be null or the name of a culture. It is empty or white space. An empty language is the invariant culture, which no template has (D385).")
             : RecipientsError(draft, recipients);
     }
 
@@ -45,21 +49,22 @@ public static class SubscriptionDraftRules
     };
 
     private static Error? OptOutError(SubscriptionDraft draft, SubscriptionRecipients recipients) =>
-        draft.Settings is not null ? Invalid("An opt-out has no settings.")
-        : recipients.Kind != RecipientKind.ScopeUsers || draft.Mandatory ? Invalid("An opt-out is for the scope users, and is not mandatory.")
+        draft.Settings is not null ? Invalid($"An opt-out must have no settings. It has settings of the type {draft.Settings.GetType().Name}.")
+        : recipients.Kind != RecipientKind.ScopeUsers || draft.Mandatory
+            ? Invalid($"An opt-out must have the recipients ScopeUsers and must not be mandatory. It has the recipients {recipients.Kind}, and Mandatory is {draft.Mandatory}.")
         : null;
 
     private static Error? RecipientsError(SubscriptionDraft draft, SubscriptionRecipients recipients) =>
         draft.Owner.Level == SubscriptionLevel.User && recipients.Kind != RecipientKind.ScopeUsers
-            ? Invalid("A user subscription is for the scope users.")
+            ? Invalid($"A user subscription must have the recipients ScopeUsers. It has {recipients.Kind}.")
         : draft.Mandatory && (draft.Owner.Level == SubscriptionLevel.User || recipients.Kind != RecipientKind.ScopeUsers)
-            ? Invalid("A mandatory subscription is a default or company subscription for the scope users.")
+            ? Invalid($"A mandatory subscription must be a default or company subscription with the recipients ScopeUsers. It has the level {draft.Owner.Level} and the recipients {recipients.Kind}.")
         : recipients.Kind == RecipientKind.NamedUsers && !HasOneToHundredDifferentUsers(recipients.Users)
-            ? Invalid("Named users are 1 to 100 different users.")
+            ? Invalid($"The named users must be 1 to {_maxNamedUsers} different users. There are {recipients.Users.Count}, with {recipients.Users.Count - recipients.Users.Distinct().Count()} duplicates.")
         : recipients.Kind == RecipientKind.Addresses && draft.Settings is not IAddressListSettings { To.Count: > 0 }
-            ? Invalid("A subscription for addresses has settings with address lists and at least one To address.")
+            ? Invalid($"A subscription for addresses must have settings that implement IAddressListSettings, with at least one To address. The settings type is {draft.Settings?.GetType().Name}.")
         : recipients.Kind != RecipientKind.Addresses && HasAnAddress(draft.Settings as IAddressListSettings)
-            ? Invalid("Only a subscription for addresses has To, Cc, or Bcc addresses.")
+            ? Invalid($"A subscription with the recipients {recipients.Kind} must have no To, Cc, or Bcc address, because each of its users would get a copy. Only ReplyTo is allowed.")
         : null;
 
     private static bool HasAnAddress(IAddressListSettings? lists) =>

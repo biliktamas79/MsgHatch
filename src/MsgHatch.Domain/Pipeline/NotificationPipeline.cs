@@ -38,7 +38,7 @@ internal sealed class NotificationPipeline(
         var inbox = services.GetKeyedService<IInboxStore>(TenantKeyBoxes.Of(TenantKey.For(context.Tenant)));
         if (inbox is null)
         {
-            return new Error(Errors.NotFound, "No setup method selects an IInboxStore, for example UseInMemoryStores.");
+            return new Error(Errors.NotFound, "No setup method selects an IInboxStore. Call UseInMemoryStores, UseSqliteStores, or another store setup method.");
         }
 
         metrics.RecordReceived(found.Value.Type, context.Flags);
@@ -211,11 +211,12 @@ internal sealed class NotificationPipeline(
     /// tenant <c>default(TenantId)</c> gives <see cref="Errors.ValidationFailed"/> first (D385).
     /// </summary>
     private ErrorOr<MessageRegistration<TEvent>> FindRegistration<TEvent>(MessageContext context) =>
-        context.MessageId == Guid.Empty ? new Error(Errors.ValidationFailed, "The message id of the context is not Guid.Empty.")
-        : context.Tenant is { Value: null } ? new Error(Errors.ValidationFailed, "The tenant of the context is not default(TenantId).")
+        context.MessageId == Guid.Empty ? new Error(Errors.ValidationFailed, "MessageId of the MessageContext must not be Guid.Empty (D385).")
+        : context.Tenant is { Value: null }
+            ? new Error(Errors.ValidationFailed, "Tenant of the MessageContext must not be default(TenantId) (D385). Give null for no tenant.")
         : services.GetService<MessageRegistration<TEvent>>() is { } registration
             ? registration
-            : new Error(Errors.NotFound, $"The event type {typeof(TEvent).Name} is not registered.");
+            : new Error(Errors.NotFound, $"The event type {typeof(TEvent).Name} is not registered. Register it with AddMessage.");
 
     private async ValueTask<ErrorOr<ComposedEvent>> RouteAndComposeAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, DateTime nowUtc,
@@ -252,7 +253,7 @@ internal sealed class NotificationPipeline(
         var router = services.GetKeyedService<IMessageRouter<TEvent>>(TenantKeyBoxes.Of(key));
         return router is null
             ? ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(
-                new Error(Errors.NotFound, $"The message type {registration.Type.Name} has no router."))
+                new Error(Errors.NotFound, $"The message type {registration.Type.Name} has no router. Select one with WithRouter or UseRouter."))
             : router.RouteAsync(received, ct);
     }
 
@@ -359,12 +360,16 @@ internal sealed class NotificationPipeline(
 
         if (route.Settings?.GetType() != descriptor.SettingsType)
         {
-            return new Error(Errors.ValidationFailed, $"A route on the channel {route.Channel.Name} has settings of another type than {descriptor.SettingsType.Name}.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The settings of a route on the channel {route.Channel.Name} must be of the type {descriptor.SettingsType.Name}. They are {route.Settings?.GetType().Name ?? "null"}.");
         }
 
         return targetsOnChannels is null || targetsOnChannels.Add((route.Target, route.Channel))
             ? ErrorOr<IChannelRegistration<TEvent>>.ForValue(channel)
-            : new Error(Errors.Conflict, $"A second route for the same target on the channel {route.Channel.Name}.");
+            : new Error(
+                Errors.Conflict,
+                $"A target must have at most one route on each channel. The router gave a second route for a target of the kind {route.Target.Kind} on the channel {route.Channel.Name}.");
     }
 
     private async ValueTask<ErrorOr<NotificationResult>> StoreAsync<TEvent>(

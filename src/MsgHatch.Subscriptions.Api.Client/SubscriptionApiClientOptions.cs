@@ -36,11 +36,13 @@ public sealed class SubscriptionApiClientOptions : IValidatableObject
     {
         if (BaseAddress is { IsAbsoluteUri: false })
         {
-            yield return new ValidationResult("BaseAddress is an absolute URI.", [nameof(BaseAddress)]);
+            yield return new ValidationResult("BaseAddress must be an absolute URI, for example https://api.example.com/.", [nameof(BaseAddress)]);
         }
         else if (BaseAddress is { } address && address.Scheme != Uri.UriSchemeHttps && !(address.Scheme == Uri.UriSchemeHttp && address.IsLoopback))
         {
-            yield return new ValidationResult("BaseAddress uses https, or http only for a loopback address.", [nameof(BaseAddress)]);
+            yield return new ValidationResult(
+                $"BaseAddress must use https. Http is only allowed for a loopback address, for example http://localhost:5080/, so that a bearer token never goes as clear text over a network (D385). The scheme is {address.Scheme}.",
+                [nameof(BaseAddress)]);
         }
     }
 }

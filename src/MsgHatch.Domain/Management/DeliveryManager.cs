@@ -334,7 +334,11 @@ internal sealed class DeliveryManager(
         registry.FindChannel(channel) is null ? new Error(Errors.NotFound, $"The channel {channel.Name} is not registered.") : null;
 
     private Error? FinishTimeError(DateTime finishedBeforeUtc) =>
-        finishedBeforeUtc > time.GetUtcNowDateTime() ? new Error(Errors.ValidationFailed, "finishedBeforeUtc is after the current time.") : null;
+        time.GetUtcNowDateTime() is var nowUtc && finishedBeforeUtc > nowUtc
+            ? new Error(
+                Errors.ValidationFailed,
+                $"finishedBeforeUtc must be the current time or earlier. It is {finishedBeforeUtc:O}, and the current time is {nowUtc:O}.")
+            : null;
 
     private static Error NotFound(Guid id) => new(Errors.NotFound, $"The message {id:D} is not stored for this tenant.");
 }

@@ -72,6 +72,7 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 - Breaking: `POST {prefix}/channels/{channel}/resume` requires the content type `application/json`, and else gives 415, as the routes with a body do (D385).
 - Breaking: `MapMsgHatchTraffic` has no parameter `configure`. The host sets `TrafficHubOptions` in its services, for example with `services.Configure<TrafficHubOptions>(...)`, so the hub also reads them with Azure SignalR Service (D385).
 - Breaking: a connection of the traffic hub has at most 10 watches at a time, and the next watch gives `Rejected` (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.15.0 (2026-12-02)
 

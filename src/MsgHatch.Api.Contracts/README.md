@@ -29,6 +29,7 @@ It also reads an outcome as a number, which the default JSON protocol of SignalR
 - Breaking: The JSON contexts read an enum value only as its name, so an integer, also an integer in a string, is invalid JSON and gives 400. A null value of a property that is not nullable is invalid JSON too (D385).
 - `MessageCountResponse.ToCount` gives `Errors.SerializationFailed` for a status that is not known (D385).
 - The request and response records with a list, for example `InboxFilterRequest` and `MessagePageResponse<T>`, compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.11.0 (2026-12-01)
 

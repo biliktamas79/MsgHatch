@@ -43,6 +43,7 @@ In the payload builder of a message type, `AsSignalR(name, version, json)` regis
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `SignalRComposer` and `SignalRChannelSettingsValidator` are internal, because only the setup methods build them (D380). `AsSignalR` and `UseSignalR` register them, as before. `SignalRTransport<THub>` stays public, because a host names it in `AddExceptionClassifier` (D141).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.7.1 (2026-11-26)
 

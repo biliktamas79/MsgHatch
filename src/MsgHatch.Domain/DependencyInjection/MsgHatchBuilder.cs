@@ -93,7 +93,7 @@ public sealed class MsgHatchBuilder
     public MsgHatchBuilder AddTraceType<TTrace>(string name, int version, JsonTypeInfo<TTrace> json)
         where TTrace : RouteTrace
     {
-        IdentityNames.Validate(name, nameof(name));
+        IdentityNames.Validate(name, "A trace type name", nameof(name));
         Setup.ContentTypes.Add(ContentTypeRegistry.Entry($"Trace:{name}", version, typeof(TTrace), json));
         return this;
     }

@@ -49,7 +49,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => Claim(maxCount, nowUtc, nowUtc + lease)));
 
     /// <inheritdoc />
@@ -82,7 +82,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     /// <inheritdoc />
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => ErrorOr<int>.ForValue(Purge(finishedBeforeUtc, maxCount))));
 
     private int Purge(DateTime finishedBeforeUtc, int maxCount)
@@ -190,13 +190,13 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
             var path = MessageFiles.Find(RootOf(message.Flags), MessageFiles.KeyOf(message.Delivery.Id, message.Tenant));
             if (path is null)
             {
-                return new Error(Errors.NotFound, "The received message is not stored.");
+                return new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
             }
 
             var stored = _json.DeserializeReceived(File.ReadAllBytes(path));
             if (stored.IsSuccess && stored.Value.Delivery.LeaseUntilUtc != message.Delivery.LeaseUntilUtc)
             {
-                return new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.");
+                return new Error(Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.");
             }
 
             var changed = stored
@@ -217,7 +217,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(Errors.ValidationFailed, "The message has another tenant than the key of the store.");
+            return new Error(Errors.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
         }
 
         var content = _json.Serialize(message);

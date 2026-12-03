@@ -26,7 +26,7 @@ public sealed class TestDeliveryOptions : IValidatableObject
     {
         if (Mode == TestDeliveryMode.Redirect && string.IsNullOrWhiteSpace(RedirectTo))
         {
-            yield return new ValidationResult("RedirectTo is required for the mode Redirect.", [nameof(RedirectTo)]);
+            yield return new ValidationResult("RedirectTo must have a test address or a test group when Mode is Redirect. It is empty.", [nameof(RedirectTo)]);
         }
     }
 }

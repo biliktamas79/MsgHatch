@@ -100,7 +100,7 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
             using var command = withValues(connection.Command(sql));
             return command.ExecuteNonQuery() == 1
                 ? null
-                : new Error(Errors.Conflict, "The stored revision is not the revision before the revision of the entry.");
+                : new Error(Errors.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
         });
 
     private Error? Delete(string sql, string name) =>

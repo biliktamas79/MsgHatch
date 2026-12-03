@@ -55,7 +55,7 @@ The text of an address has the rules of D355 and D389. Put a display name with a
 
 `EmailAddress` refuses a text that `MailAddress` cannot read, a display name with `@`, because `MailAddress` reads the text `a@x, b@y` as one address with the name `a@x,`, a display name with a comma or a semicolon and no quotes, and a display name with `"` or `\`. `Create` removes the spaces at the start and the end of a display name. The settings validator refuses a null item of a list, because the JSON converter gets no call for it. No address is two times in `To`, `Cc`, and `Bcc`, with no regard to case, and these lists have at most 50 addresses together. The composer reads the address of a route and the addresses of the sender options with `EmailAddress.Create`, so a bad address from the directory fails only the email of its route. The stored email keeps the text of each address, and a client changes it when its provider needs another form.
 
-The `ValidationFailed` error of a bad address names its list, its position, and the rule that it breaks, for example `Address 2 of Cc is the same as address 1 of To, with no regard to case.` The error of the composer also names the source of the addresses: the address of the route with its target, for example `user u1`, or the email settings of the route. No error names an address, because the logging wrappers log the message of an error, and an address must not reach a log.
+The `ValidationFailed` error of a bad address names its list, its position, and the rule that it breaks, for example `Each address of To, Cc, and Bcc must be unique, with no regard to case. Address 2 of Cc is the same as address 1 of To.` The error of the composer also names the source of the addresses: the address of the route with its target, for example `user u1`, or the email settings of the route. No error names an address, because the logging wrappers log the message of an error, and an address must not reach a log.
 
 The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
 
@@ -103,6 +103,7 @@ The settings of a subscription have no `From`, so a person with the right to wri
 - The settings validator refuses a null item of a list. The form of each address is checked when the `EmailAddress` is made.
 - A `RedirectTo` of the test delivery that is not an email address gives `ValidationFailed` for the send of an email (D389).
 - `EmailMessage` and `EmailChannelSettings` compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. `EmailChannelSettings` compared the items before, with hand-written code. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.13.0 (2026-12-02)
 

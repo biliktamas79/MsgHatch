@@ -15,8 +15,8 @@ public sealed class PlaceholderPayloadGenerator : IIncrementalGenerator
 
     private static readonly DiagnosticDescriptor _notPartial = new(
         "MSGHATCH001",
-        "A placeholder payload type is not partial",
-        "The placeholder payload type '{0}' is not partial, so the generator cannot add its placeholder writer",
+        "A placeholder payload type must be partial",
+        "The placeholder payload type '{0}' must be partial, so that the generator can add its placeholder writer. Add the modifier partial to its declaration.",
         "MsgHatch",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);

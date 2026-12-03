@@ -35,7 +35,7 @@ internal static class SubscriptionCacheFormat
     {
         var reader = new Utf8JsonReader(source);
         var cached = JsonSerializer.Deserialize(ref reader, SubscriptionCacheJson.Default.CachedSubscriptionArray)
-            ?? throw new JsonException("The cached subscriptions are null.");
+            ?? throw new JsonException("The cached subscriptions must be a JSON list. They are the JSON null.");
         return [.. cached.Select(subscription => subscription.ToSubscription(settingsJson))];
     }
 }
@@ -92,7 +92,8 @@ internal sealed record CachedSubscription(
         (SubscriptionLevel.Default, null, null) => SubscriptionOwner.Default,
         (SubscriptionLevel.Company, { } company, null) => SubscriptionOwner.ForCompany(new CompanyId(company)),
         (SubscriptionLevel.User, null, { } user) => SubscriptionOwner.ForUser(new UserId(user)),
-        _ => throw new JsonException("A cached owner has the level Default, Company, or User, and only the id of its level."),
+        _ => throw new JsonException(
+            $"The owner of the cached subscription {Id:D} must have the level Default, Company, or User, and only the id of its level. It has the level {Level}, {(Company is null ? "no" : "a")} company, and {(User is null ? "no" : "a")} user."),
     };
 
     private ChannelSettings? SettingsValue(ChannelSettingsJson settingsJson)

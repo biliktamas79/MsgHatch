@@ -178,8 +178,12 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
     /// <summary>The rule of an entry that needs the registry: each disabled channel is a channel of the message type (D285).</summary>
     private static Error? CheckChannelsOf(MessageTypeDescriptor registered, IReadOnlyList<ChannelId> disabledChannels) =>
         disabledChannels.Any(channel => !registered.Channels.Contains(channel))
-            ? new Error(Errors.ValidationFailed, $"DisabledChannels has only the channels of the message type {registered.Type.Name}.")
+            ? new Error(
+                Errors.ValidationFailed,
+                $"DisabledChannels must have only the channels of the message type {registered.Type.Name} (D285): {NamesOf(registered.Channels)}. It also has {NamesOf(disabledChannels.Where(channel => !registered.Channels.Contains(channel)))}.")
             : null;
+
+    private static string NamesOf(IEnumerable<ChannelId> channels) => string.Join(", ", channels.Select(static channel => channel.Name));
 
     private static IEnumerable<ChannelEntry> WithoutChannel(RegistryEntries entries, ChannelId channel) =>
         entries.Channels.Where(entry => entry.Channel != channel);

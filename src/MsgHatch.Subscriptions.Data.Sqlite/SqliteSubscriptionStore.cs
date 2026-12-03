@@ -178,7 +178,7 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
     public ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
-        return ValueTask.FromResult(Write(_insert, subscription, static _ => SameOwnerTypeChannelAndRecipients()));
+        return ValueTask.FromResult(Write(_insert, subscription, _ => SameOwnerTypeChannelAndRecipients(subscription)));
     }
 
     /// <inheritdoc />
@@ -187,8 +187,10 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(Write(
             _update, subscription, connection => IsStored(connection, subscription.Id)
-                ? new Error(Errors.Conflict, "The stored revision is not the expected one, or another subscription of the owner conflicts.")
-                : new Error(Errors.NotFound, "The subscription is not stored."),
+                ? new Error(
+                    Errors.Conflict,
+                    $"The stored revision of subscription {subscription.Id} is not the expected {expectedRevision}, or the change conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3). Read the subscription again.")
+                : new Error(Errors.NotFound, $"The store has no subscription with the id {subscription.Id}."),
             expectedRevision));
     }
 
@@ -294,14 +296,14 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
 
         return new Subscription(
             Guid.Parse(Text(row, 0)!),
-            (int)Required(Number(row, 1)),
+            (int)Required(row, 1),
             OwnerOf(Enum.Parse<SubscriptionLevel>(Text(row, 3)!), Text(row, 4), Text(row, 5)),
             new MessageType(Text(row, 6)!),
             Enum.Parse<SubscriptionKind>(Text(row, 7)!),
             Text(row, 8) is { Length: > 0 } channel ? new ChannelId(channel) : null,
             settings,
             RecipientsOf(Enum.Parse<RecipientKind>(Text(row, 12)!), Text(row, 13)),
-            Required(Number(row, 14)) != 0,
+            Required(row, 14) != 0,
             SqliteValues.ParseTime(Text(row, 15)!),
             SqliteValues.ParseTime(Text(row, 16)!));
     }
@@ -311,7 +313,8 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         (SubscriptionLevel.Default, "", "") => SubscriptionOwner.Default,
         (SubscriptionLevel.Company, { Length: > 0 }, "") => SubscriptionOwner.ForCompany(new CompanyId(company)),
         (SubscriptionLevel.User, "", { Length: > 0 }) => SubscriptionOwner.ForUser(new UserId(user)),
-        _ => throw new ArgumentException("A subscription owner has the level Default, Company, or User, and only the id of its level."),
+        _ => throw new ArgumentException(
+            $"A subscription owner must have the level Default, Company, or User, and only the id of its level: no id for Default, a company id for Company, and a user id for User. The row has the level {level}, {(string.IsNullOrEmpty(company) ? "no" : "a")} company id, and {(string.IsNullOrEmpty(user) ? "no" : "a")} user id."),
     };
 
     private static SubscriptionRecipients RecipientsOf(RecipientKind kind, string? namedUsers) => kind switch
@@ -329,8 +332,10 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
 
     private static long? Number(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : row.GetInt64(column);
 
-    private static long Required(long? value) => value ?? throw new FormatException("A required column of a subscription is NULL.");
+    private static long Required(SqliteDataReader row, int column) =>
+        Number(row, column)
+        ?? throw new FormatException($"The column {row.GetName(column)} of a subscription row must not be NULL. It is NULL in the row of the subscription {Text(row, 0)}.");
 
-    private static Error SameOwnerTypeChannelAndRecipients() =>
-        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
+    private static Error SameOwnerTypeChannelAndRecipients(Subscription subscription) =>
+        new(Errors.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
 }

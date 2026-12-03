@@ -63,6 +63,7 @@ services.AddMsgHatch()
 - Breaking: `MongoDbDispatchSignal` and `MongoDbStoreOptionsValidator` are internal, because only the setup methods build them (D380). A host selects the signal with `UseMongoDbDispatchSignal`, and the setup validates the options at the start, as before.
 - Breaking: `QueryAsync` of the inbox store and of the outbox store gives `Errors.ValidationFailed` for a limit below 1. Before, MongoDB read each document of the tenant for the limit 0 (D385).
 - The outbox has the new index `IX_MsgHatchOutbox_Purge` on `delivery.status` and `delivery.lastTryAtUtc.t` for the purge. The store creates it at the first use (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.15.0 (2026-12-02)
 

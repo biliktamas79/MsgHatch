@@ -83,6 +83,7 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 - Breaking: The registry commands of a tenant key give the error of `DeliveryRules.CheckGlobalAction` with no HTTP call. The delivery and the registry clients run the new checks of `DeliveryRules` and `RegistryEntryRules` first (D385).
 - The clients send the body `{}` with the content type `application/json` for each `POST` with no body, for example the resume of a channel (D385).
 - Breaking: A `BaseAddress` with `http` fails the startup validation, except a loopback address, for example `http://localhost:5080/`, so a bearer token never goes as clear text over a network (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.11.0 (2026-12-01)
 

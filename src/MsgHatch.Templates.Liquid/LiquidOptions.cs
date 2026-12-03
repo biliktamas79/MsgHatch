@@ -38,7 +38,8 @@ internal static class LiquidOptions<TPayload>
             .WithStrictFilters(true)
             .WithTimeZone(TimeZoneInfo.Utc)
             .WithModelNamesComparer(StringComparer.Ordinal)
-            .WithUndefined(static (name, _) => throw new FluidException($"The template has the unknown name {name}."))
+            .WithUndefined(static (name, _) => throw new FluidException(
+                $"Each name of the template must be a property of the payload or a variable of the template. The name {name} is unknown."))
             .WithMemberAccessStrategy(() => access)
             .WithFileProvider(LiquidPartials.Provider)
             .WithDefaultFileExtension(string.Empty)
@@ -47,10 +48,13 @@ internal static class LiquidOptions<TPayload>
 
     // Fluid 3 checks the output limit in the filters append, prepend, replace, and join, and in capture, but not in
     // assign, so escape and url_encode can give a longer value (checked facts of phase 64 in the roadmap).
-    private static ValueTask<FluidValue> ValueInTheOutputLimit(string name, FluidValue value, TemplateContext context) =>
-        value is StringValue && value.ToStringValue(context).Length > _outputLimit
-            ? throw new FluidException($"The value of {name} is longer than {_outputLimit} characters.")
+    private static ValueTask<FluidValue> ValueInTheOutputLimit(string name, FluidValue value, TemplateContext context)
+    {
+        var length = value is StringValue ? value.ToStringValue(context).Length : 0;
+        return length > _outputLimit
+            ? throw new FluidException($"The value of the variable {name} must have at most {_outputLimit} characters. It has {length}.")
             : ValueTask.FromResult(value);
+    }
 
     private static void AddMemberTypes(Type type, HashSet<Assembly> assemblies, HashSet<Type> memberTypes)
     {

@@ -29,13 +29,13 @@ internal sealed class BrokerTransport(IBrokerClient client, IContentTypeRegistry
         ArgumentNullException.ThrowIfNull(message);
         if (message.Content is not IBrokerEnvelope envelope)
         {
-            return Invalid($"The content of a broker message is not an {nameof(IBrokerEnvelope)}.");
+            return Invalid($"The content of a broker message must be an {nameof(IBrokerEnvelope)}. It is {message.Content?.GetType().Name ?? "null"}.");
         }
 
         if (PayloadJsonOf(message, envelope.Payload) is not { } payloadJson)
         {
             return Invalid(
-                $"The content type {message.ContentType} version {message.ContentVersion} has no JSON type information of the payload.");
+                $"The content type {message.ContentType} version {message.ContentVersion} must have a registration whose JSON options know the payload type {envelope.Payload.GetType().Name} (D299). It has no registration, or its JSON options have no type information of that type.");
         }
 
         return client.PublishAsync(

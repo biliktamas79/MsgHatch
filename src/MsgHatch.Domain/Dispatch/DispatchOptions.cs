@@ -57,17 +57,22 @@ public sealed class DispatchOptions : IValidatableObject
     {
         if (QueueCapacity < MaxDegreeOfParallelism)
         {
-            yield return new ValidationResult("QueueCapacity is at least MaxDegreeOfParallelism.", [nameof(QueueCapacity)]);
+            yield return new ValidationResult(
+                $"QueueCapacity must be MaxDegreeOfParallelism or more. It is {QueueCapacity}, and MaxDegreeOfParallelism is {MaxDegreeOfParallelism}.",
+                [nameof(QueueCapacity)]);
         }
 
         if (LeaseSafetyMargin >= Lease)
         {
-            yield return new ValidationResult("LeaseSafetyMargin is less than Lease.", [nameof(LeaseSafetyMargin)]);
+            yield return new ValidationResult(
+                $"LeaseSafetyMargin must be less than Lease. It is {LeaseSafetyMargin}, and Lease is {Lease}.", [nameof(LeaseSafetyMargin)]);
         }
 
         if (MaxPollInterval < PollInterval)
         {
-            yield return new ValidationResult("MaxPollInterval is not less than PollInterval.", [nameof(MaxPollInterval)]);
+            yield return new ValidationResult(
+                $"MaxPollInterval must be PollInterval or more. It is {MaxPollInterval}, and PollInterval is {PollInterval}.",
+                [nameof(MaxPollInterval)]);
         }
     }
 }

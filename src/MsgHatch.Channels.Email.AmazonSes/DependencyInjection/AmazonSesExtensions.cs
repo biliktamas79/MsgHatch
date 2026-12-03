@@ -59,7 +59,7 @@ public static class AmazonSesExtensions
         {
             throw new OptionsValidationException(
                 nameof(AmazonSesOptions), typeof(AmazonSesOptions),
-                [$"{nameof(AmazonSesOptions.Region)}: the AWS SDK configuration has no region. Set {section}:{nameof(AmazonSesOptions.Region)}, or a region of the AWS SDK, for example the environment variable AWS_REGION."]);
+                [$"{nameof(AmazonSesOptions.Region)}: {section}:{nameof(AmazonSesOptions.Region)} must have a value when the AWS SDK configuration has no region. Neither has one. Set {section}:{nameof(AmazonSesOptions.Region)}, or a region of the AWS SDK, for example the environment variable AWS_REGION."]);
         }
     }
 }

@@ -20,11 +20,14 @@ internal sealed class EmailChannelSettingsValidator : IChannelSettingsValidator
     /// <inheritdoc/>
     public Error? Validate(ChannelSettings settings, ChannelFeatures features) => settings switch
     {
-        not EmailChannelSettings => new Error(Errors.ValidationFailed, "The settings are not email settings."),
+        not EmailChannelSettings => new Error(
+            Errors.ValidationFailed, $"The settings of an email route must be {nameof(EmailChannelSettings)}. They are {settings?.GetType().Name ?? "null"}."),
         EmailChannelSettings { Format: var format } when !Enum.IsDefined(format) =>
-            new Error(Errors.ValidationFailed, $"The email format {format} is not known."),
+            new Error(Errors.ValidationFailed, $"The email format must be Html or PlainText. It is {format}."),
         EmailChannelSettings { Format: EmailFormat.Html } when !features.HasFlag(ChannelFeatures.RichText) =>
-            new Error(Errors.ValidationFailed, "The email format Html needs the feature RichText."),
+            new Error(
+                Errors.ValidationFailed,
+                $"The email format Html must have a channel with the feature RichText. The features of the channel are {features}. Use the format PlainText, or give the channel the feature RichText."),
         EmailChannelSettings email => EmailAddresses.Check(email.To, email.Cc, email.Bcc, email.ReplyTo),
     };
 }

@@ -52,7 +52,7 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
         if (maxCount < 1)
         {
             return ValueTask.FromResult<ErrorOr<ClaimResult<OutgoingMessage>>>(
-                new Error(Errors.ValidationFailed, "maxCount is less than 1."));
+                new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
         }
 
         lock (_lock)
@@ -75,7 +75,8 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
             var position = _messages.FindIndex(stored => stored.Delivery.Id == message.Delivery.Id);
             if (position < 0)
             {
-                return ValueTask.FromResult<Error?>(new Error(Errors.NotFound, "The outgoing message is not stored."));
+                return ValueTask.FromResult<Error?>(
+                    new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id:D}."));
             }
 
             var stored = _messages[position];
@@ -115,7 +116,7 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
     {
         if (maxCount < 1)
         {
-            return ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.ValidationFailed, "maxCount is less than 1."));
+            return ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
         }
 
         lock (_lock)
@@ -336,9 +337,11 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
     private Error? Add(TenantKey key, IReadOnlyList<OutgoingMessage> messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        if (messages.Any(message => message.Tenant != key.Tenant))
+        if (messages.FirstOrDefault(message => message.Tenant != key.Tenant) is { } other)
         {
-            return new Error(Errors.ValidationFailed, "A message has another tenant than the key of the store.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The tenant of each message must be the tenant of the key of the store, {key.Tenant?.Value ?? "none"}. The message {other.Delivery.Id:D} has the tenant {other.Tenant?.Value ?? "none"}.");
         }
 
         lock (_lock)

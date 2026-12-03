@@ -30,7 +30,9 @@ internal sealed class SignalRComposer<TEvent, TPayload>(IPayloadLoader<TEvent, T
 
         if (payloads.Value.Count != routes.Length)
         {
-            return new Error(Errors.ValidationFailed, $"The payload loader gave {payloads.Value.Count} payloads for {routes.Length} routes.");
+            return new Error(
+                Errors.ValidationFailed,
+                $"The payload loader must give one payload for each route. It gave {payloads.Value.Count} payloads for {routes.Length} routes.");
         }
 
         return ErrorOr<IReadOnlyList<ErrorOr<SignalREnvelope<TPayload>>>>.ForValue([.. payloads.Value.Select(EnvelopeOf)]);
@@ -38,6 +40,6 @@ internal sealed class SignalRComposer<TEvent, TPayload>(IPayloadLoader<TEvent, T
 
     private static ErrorOr<SignalREnvelope<TPayload>> EnvelopeOf(TPayload? payload) =>
         payload is null
-            ? new Error(Errors.ValidationFailed, "The payload loader gave no payload for the route.")
+            ? new Error(Errors.ValidationFailed, "The payload loader must give a payload for each route. It gave null for a route.")
             : new SignalREnvelope<TPayload>(payload);
 }

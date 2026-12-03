@@ -130,7 +130,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task GetOutgoingMessage_NotFoundWithNoException_GivesItsMessageAsTheDetail_D367()
     {
         // Arrange
-        var error = new Error(Errors.NotFound, "The outgoing message is not stored.");
+        var error = new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {_id}.");
         _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<OutgoingMessageDetail>.ForError(error)));
 
         // Act

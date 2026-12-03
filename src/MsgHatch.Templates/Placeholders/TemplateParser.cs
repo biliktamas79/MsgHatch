@@ -33,13 +33,14 @@ internal static class TemplateParser
             var close = text.IndexOf("}}", open + 2, StringComparison.Ordinal);
             if (close < 0)
             {
-                return Invalid($"The template {source.Key.Id} has an unclosed placeholder at {open}.");
+                return Invalid($"The placeholder at the character index {open} of the template {source.Key.Id} must end with }}}}. It has no end.");
             }
 
             var index = writer.IndexOf(text.AsSpan(open + 2, close - open - 2));
             if (index < 0)
             {
-                return Invalid($"The template {source.Key.Id} has an invalid or unknown placeholder at {open}.");
+                return Invalid(
+                    $"The placeholder at the character index {open} of the template {source.Key.Id} must name a property of the payload. Its name is invalid or unknown.");
             }
 
             segments.Add(new ParsedTemplate.Segment(null, index));

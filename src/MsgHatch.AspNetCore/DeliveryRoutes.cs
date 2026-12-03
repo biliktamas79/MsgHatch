@@ -179,7 +179,7 @@ internal static class DeliveryRoutes
     /// <summary>Runs a route that acts on all tenants, so it uses the commands of <see cref="TenantKey.None"/>, and a <c>tenantId</c> gives 400.</summary>
     private static Task<IResult> RunGlobalAsync(HttpContext context, Func<IDeliveryCommands, Task<IResult>> action) =>
         context.Request.Query.ContainsKey(DeliveryApiRoutes.Query.TenantId)
-            ? Task.FromResult<IResult>(Problem(new Error(Errors.ValidationFailed, "This route acts on all tenants, so it takes no tenantId.")))
+            ? Task.FromResult<IResult>(Problem(new Error(Errors.ValidationFailed, "This route must have no tenantId, because it acts on all tenants. Remove the query parameter tenantId.")))
             : action(context.RequestServices.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None));
 
     private static MessagePageResponse<TResponse> PageOf<TSummary, TResponse>(MessagePage<TSummary> page, Func<TSummary, TResponse> response) =>
@@ -211,7 +211,7 @@ internal static class DeliveryRoutes
         {
             return await context.Request.ReadFromJsonAsync(typeInfo, context.RequestAborted) is { } request
                 ? request
-                : new Error(Errors.ValidationFailed, "The body is the JSON null.");
+                : new Error(Errors.ValidationFailed, $"The body must be a JSON object of {typeof(T).Name}. It is the JSON null.");
         }
         catch (JsonException exception)
         {

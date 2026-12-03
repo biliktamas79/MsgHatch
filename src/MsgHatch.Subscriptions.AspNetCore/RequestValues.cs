@@ -27,10 +27,14 @@ internal static class RequestValues
     public static ErrorOr<int> LimitOf(string text) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var limit)
             ? limit
-            : new Error(Errors.ValidationFailed, "The limit is not an integer.");
+            : new Error(Errors.ValidationFailed, $"The query parameter limit must be a whole number in digits, for example 100. Its text, with {text.Length} characters, is not one.");
 
     public static ErrorOr<Guid> CursorOf(string text) =>
-        Guid.TryParse(text, out var after) ? after : new Error(Errors.ValidationFailed, "The cursor is not a GUID.");
+        Guid.TryParse(text, out var after)
+            ? after
+            : new Error(
+                Errors.ValidationFailed,
+                $"The query parameter after must be a GUID, the field next of the previous page. Its text, with {text.Length} characters, is not a GUID.");
 
     public static ErrorOr<MessageType> MessageTypeOf(string name) => NameOf(name, static valid => new MessageType(valid));
 
@@ -39,7 +43,7 @@ internal static class RequestValues
     public static ErrorOr<SubscriptionLevel> LevelOf(string level) =>
         Enum.GetNames<SubscriptionLevel>().Contains(level, StringComparer.Ordinal)
             ? Enum.Parse<SubscriptionLevel>(level)
-            : new Error(Errors.ValidationFailed, $"The level {level} is not Default, Company, or User.");
+            : new Error(Errors.ValidationFailed, $"The query parameter level must be Default, Company, or User. It is {level}.");
 
     public static ErrorOr<SubscriptionOwner> OwnerOf(SubscriptionRequest request) =>
         (request.Level, request.CompanyId, request.UserId) switch
@@ -49,7 +53,9 @@ internal static class RequestValues
                 CompanyId.Create(company).ThenIfSuccess<SubscriptionOwner>(static id => SubscriptionOwner.ForCompany(id)),
             (SubscriptionLevel.User, null, { } user) =>
                 UserId.Create(user).ThenIfSuccess<SubscriptionOwner>(static id => SubscriptionOwner.ForUser(id)),
-            _ => new Error(Errors.ValidationFailed, "The owner has the level Default, Company, or User, and only the id of its level."),
+            _ => new Error(
+                Errors.ValidationFailed,
+                $"The owner must have the level Default, Company, or User, and only the id of its level: no id for Default, a companyId for Company, and a userId for User. It has the level {request.Level?.ToString() ?? "null"}, {(request.CompanyId is null ? "no" : "a")} companyId, and {(request.UserId is null ? "no" : "a")} userId."),
         };
 
     public static ErrorOr<SubscriptionRecipients?> RecipientsOf(SubscriptionRecipientsBody? body)
@@ -66,7 +72,9 @@ internal static class RequestValues
             RecipientKind.Company when users.Count == 0 => SubscriptionRecipients.Company,
             RecipientKind.Addresses when users.Count == 0 => SubscriptionRecipients.Addresses,
             RecipientKind.NamedUsers => NamedUsersOf(users),
-            _ => new Error(Errors.ValidationFailed, "The recipients are ScopeUsers, Company, or Addresses with no users, or NamedUsers."),
+            _ => new Error(
+                Errors.ValidationFailed,
+                $"The recipients must be ScopeUsers, Company, or Addresses with no users, or NamedUsers. They are {body.Kind} with {users.Count} users."),
         };
     }
 
@@ -80,13 +88,18 @@ internal static class RequestValues
         var body = read.Value;
         if (body.TestUsers is null || body.Languages is null || body.Languages.Any(string.IsNullOrWhiteSpace))
         {
-            return new Error(Errors.ValidationFailed, "A verification needs the test users and the languages, and no language is empty.");
+            return new Error(Errors.ValidationFailed, MissingVerificationListText(body));
         }
 
         var users = UsersOf(body.TestUsers);
         var type = Optional(body.MessageType, MessageTypeOf);
         return users.Error ?? type.Error ?? (ErrorOr<RoutingVerificationRequest>)new RoutingVerificationRequest(users.Value, body.Languages, type.Value);
     }
+
+    private static string MissingVerificationListText(RoutingVerificationBody body) =>
+        body.TestUsers is null ? "A verification must have the list testUsers. It is null."
+        : body.Languages is null ? "A verification must have the list languages. It is null."
+        : $"Each language of a verification must have a name. Language {body.Languages.Index().First(static language => string.IsNullOrWhiteSpace(language.Item)).Index + 1} of {body.Languages.Count} is null, empty, or white space.";
 
     private static ErrorOr<SubscriptionRecipients?> NamedUsersOf(IReadOnlyList<string> users)
     {

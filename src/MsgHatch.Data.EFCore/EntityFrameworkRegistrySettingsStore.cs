@@ -145,7 +145,7 @@ public sealed class EntityFrameworkRegistrySettingsStore : IRegistrySettingsStor
         _contexts.RunAsync(async context => await update(context) == 1 ? null : StoredRevisionIsNotThePrevious(), ct);
 
     private static Error StoredRevisionIsNotThePrevious() =>
-        new(Errors.Conflict, "The stored revision is not the revision before the revision of the entry.");
+        new(Errors.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
 
     /// <exception cref="ArgumentException">The row has an invalid channel name.</exception>
     private static ChannelEntry ChannelEntryOf(ChannelEntryRow row) =>

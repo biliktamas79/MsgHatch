@@ -82,7 +82,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     public async ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _storage.RunAsync(
                 async () => (await LatestStateAsync(channel, ct))?.ToDown() is { } down
                     ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
@@ -115,7 +115,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 var result = await _storage.Documents.UpdateOneAsync(
                     _filter.And(_filter.Eq(MessageId, id), _filter.Eq(TryCount, publishTry.TryNumber - 1)), update, cancellationToken: ct);
                 return result.MatchedCount == 0 && await _storage.Documents.CountDocumentsAsync(_filter.Eq(MessageId, id), cancellationToken: ct) == 0
-                    ? new Error(Errors.NotFound, "The outgoing message is not stored.")
+                    ? new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {id}.")
                     : null;
             },
             ct);
@@ -127,7 +127,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     /// <inheritdoc />
     public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _storage.RunAsync<int>(async () => await MessageOperations.PurgeAsync(_storage.Documents, finishedBeforeUtc, maxCount, ct), ct);
 
     /// <inheritdoc />
@@ -269,7 +269,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
         ArgumentNullException.ThrowIfNull(messages);
         if (messages.Any(message => message.Tenant != key.Tenant))
         {
-            return new Error(Errors.ValidationFailed, "A message has another tenant than the key of the store.");
+            return new Error(Errors.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
         }
 
         var documents = new List<BsonDocument>(messages.Count);

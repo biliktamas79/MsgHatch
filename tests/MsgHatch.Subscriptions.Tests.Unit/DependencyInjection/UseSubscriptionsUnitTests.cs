@@ -72,8 +72,8 @@ public sealed class UseSubscriptionsUnitTests
         // Assert
         Assert.Equal(
             [
-                "UseSubscriptions needs a subscription store, for example UseInMemorySubscriptionStore.",
-                "UseSubscriptions needs a recipient directory. Select one with UseRecipientDirectory.",
+                "UseSubscriptions needs a subscription store for the role Consumer, but no setup method selects an ISubscriptionStore. Call UseInMemorySubscriptionStore or another subscription store setup method.",
+                "UseSubscriptions needs a recipient directory for the role Consumer, but no setup method selects an IRecipientDirectory. Select one with UseRecipientDirectory.",
             ],
             Assert.IsType<OptionsValidationException>(exception).Failures);
     }

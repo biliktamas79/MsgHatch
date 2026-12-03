@@ -247,7 +247,9 @@ public sealed class MsgHatchJson
         }
 
         return _newestVersions.TryGetValue(contentType, out var newest) && version > newest
-            ? new Error(Errors.UnsupportedVersion, $"The version {version} of {contentType} is newer than the code.")
+            ? new Error(
+                Errors.UnsupportedVersion,
+                $"The version {version} of the content type {contentType} is newer than the newest version {newest} that this code registers. Update this host to code that registers version {version}.")
             : new Error(Errors.SerializationFailed, $"The content type {contentType}@{version} is not registered.");
     }
 
@@ -255,7 +257,9 @@ public sealed class MsgHatchJson
     {
         var entry = Find(contentType, version);
         return entry.IsSuccess && entry.Value.ClrType != messageType
-            ? new Error(Errors.SerializationFailed, $"The content type {contentType}@{version} is registered for another type.")
+            ? new Error(
+                Errors.SerializationFailed,
+                $"The content type {contentType}@{version} must be registered for the type {messageType.Name}. It is registered for the type {entry.Value.ClrType.Name}.")
             : entry;
     }
 
@@ -268,7 +272,7 @@ public sealed class MsgHatchJson
 
         return _traceEntries.TryGetValue(trace.GetType(), out var entry)
             ? entry
-            : new Error(Errors.SerializationFailed, $"The route trace type {trace.GetType().Name} is not registered.");
+            : new Error(Errors.SerializationFailed, $"The route trace type {trace.GetType().Name} is not registered. Register it with AddTraceType.");
     }
 
     private static ErrorOr<int> ReadSchemaVersion(JsonElement root)
@@ -276,8 +280,10 @@ public sealed class MsgHatchJson
         var version = root.GetProperty("schemaVersion").GetInt32();
         return version switch
         {
-            > _currentSchemaVersion => new Error(Errors.UnsupportedVersion, $"The schema version {version} is newer than the code."),
-            < 1 => new Error(Errors.SerializationFailed, $"The schema version {version} is not valid."),
+            > _currentSchemaVersion => new Error(
+                Errors.UnsupportedVersion,
+                $"The schema version {version} is newer than the schema version {_currentSchemaVersion} of this code. Update this host to a newer version of MsgHatch."),
+            < 1 => new Error(Errors.SerializationFailed, $"schemaVersion must be 1 or more. It is {version}."),
             _ => version,
         };
     }
@@ -415,7 +421,7 @@ public sealed class MsgHatchJson
     private static MessageFlags ReadFlags(JsonElement flags) => Enum.Parse<MessageFlags>(flags.GetString()!);
 
     private static object ReadContent(JsonElement content, ContentTypeEntry entry) =>
-        content.Deserialize(entry.ContentJsonTypeInfo) ?? throw new JsonException($"The content of {entry.Discriminator} is null.");
+        content.Deserialize(entry.ContentJsonTypeInfo) ?? throw new JsonException($"The content of {entry.Discriminator} must not be JSON null.");
 
     private static bool IsReadOrWriteFailure(Exception exception) =>
         exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException
@@ -425,15 +431,17 @@ public sealed class MsgHatchJson
         new(Errors.SerializationFailed, exception.Message, exception);
 
     private static Error UnknownTraceDiscriminator(string discriminator) =>
-        new(Errors.SerializationFailed, $"The route trace discriminator '{discriminator}' is not registered.");
+        new(Errors.SerializationFailed, $"The route trace discriminator '{discriminator}' is not registered. Register its trace type with AddTraceType.");
 
     private static ReceivedShape ReceivedShapeOf(ContentTypeEntry entry) =>
         entry.Shape as ReceivedShape
-        ?? throw new InvalidOperationException($"The registered type {entry.ClrType.Name} is not a received message of ContentTypeEntry.ForReceivedMessage.");
+        ?? throw new InvalidOperationException(
+            $"The content type {entry.Discriminator} must be registered with ContentTypeEntry.ForReceivedMessage to read a received message. Its type {entry.ClrType.Name} has another registration.");
 
     private static OutgoingShape OutgoingShapeOf(ContentTypeEntry entry) =>
         entry.Shape as OutgoingShape
-        ?? throw new InvalidOperationException($"The registered type {entry.ClrType.Name} is not an outgoing message of ContentTypeEntry.ForOutgoingMessage.");
+        ?? throw new InvalidOperationException(
+            $"The content type {entry.Discriminator} must be registered with ContentTypeEntry.ForOutgoingMessage to read an outgoing message. Its type {entry.ClrType.Name} has another registration.");
 
     internal readonly record struct ReceivedHeader(
         int SchemaVersion, DeliveryState Delivery, TenantId? Tenant, MessageType Type, int ContentVersion,

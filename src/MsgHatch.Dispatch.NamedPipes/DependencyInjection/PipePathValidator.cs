@@ -25,7 +25,7 @@ internal sealed class PipePathValidator(IServiceProvider services) : IValidateOp
                 .Select(topic => (topic, path: PipeNames.UnixSocketPathOf(PipeNames.Of(options.PipeNamePrefix, topic))))
                 .Where(static pipe => !FitsThePlatform(pipe.path))
                 .Select(static pipe =>
-                    $"UseNamedPipeDispatchSignal gives the topic {pipe.topic.Name} the pipe path {pipe.path}, which is too long for this platform."),
+                    $"The pipe path of each topic must fit the path limit of a Unix domain socket of this platform. UseNamedPipeDispatchSignal gives the topic {pipe.topic.Name} the pipe path {pipe.path}, with {pipe.path.Length} characters. Use a shorter PipeNamePrefix."),
         ];
         return failures.Length == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

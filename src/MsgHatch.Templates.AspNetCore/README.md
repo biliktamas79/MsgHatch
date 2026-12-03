@@ -47,6 +47,7 @@ With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a reque
 - Breaking: the template endpoints write the `version` of a template as a JSON string, and read a string or a number (D374).
 - Breaking: A query with two `tenantId` values gives 400 `ValidationFailed` before `CanAccess`. Version 0.15.0 read them as one text with a comma (D385).
 - Breaking: A request body has at most 8 MiB, and a larger body gives 413 before the route reads it. Kestrel allowed 30 MB (D385).
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.15.0 (2026-12-02)
 

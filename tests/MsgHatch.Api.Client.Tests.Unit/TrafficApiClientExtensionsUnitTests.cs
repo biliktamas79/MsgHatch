@@ -108,7 +108,7 @@ public sealed class TrafficApiClientExtensionsUnitTests
 
         // Assert
         Assert.Contains(
-            $"UseTrafficApiClient and {nameof(MsgHatchBuilder.UseTrafficQueries)} select an implementation of {nameof(ITrafficQueries)}.",
-            Assert.IsType<OptionsValidationException>(exception).Failures);
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            failure => failure.StartsWith($"UseTrafficApiClient and {nameof(MsgHatchBuilder.UseTrafficQueries)} select an implementation of {nameof(ITrafficQueries)}.", StringComparison.Ordinal));
     }
 }

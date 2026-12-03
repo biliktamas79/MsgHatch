@@ -23,7 +23,7 @@ public sealed record SubscriptionCountResponse(string MessageType, SubscriptionL
     {
         var type = WireValues.MessageTypeOf(MessageType);
         var level = WireValues.EnumOf(Level, "level");
-        return type.Error ?? level.Error ?? (Count < 1 ? WireValues.Invalid("A count is at least 1.") : null)
+        return type.Error ?? level.Error ?? (Count < 1 ? WireValues.Invalid($"The count of the message type {MessageType} at the level {Level} must be 1 or more. It is {Count}.") : null)
             ?? (ErrorOr<SubscriptionCount>)new SubscriptionCount(type.Value, Level, Count);
     }
 }

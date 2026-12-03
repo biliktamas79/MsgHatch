@@ -211,20 +211,22 @@ public static class TemplateExtensions
 
     private static string TenantFolderOf(string rootPath, TenantKey key) =>
         Path.Combine(rootPath, FileNames.Escape(
-            key.Tenant?.Value ?? throw new InvalidOperationException("The key with no tenant uses the shared template store, which has no tenant folder.")));
+            key.Tenant?.Value ?? throw new InvalidOperationException(
+                "A store of UseTenantFileTemplates must have a tenant key with a tenant. The key with no tenant uses the shared template store, which has no tenant folder.")));
 
     private static void CheckParts(IReadOnlyList<TemplatePart> parts)
     {
         if (parts.Count == 0)
         {
-            throw new ArgumentException("A registration of a template engine declares at least one part.", nameof(parts));
+            throw new ArgumentException("parts must have at least one part, because a registration of a template engine renders only its declared parts. It is empty.", nameof(parts));
         }
 
         foreach (var part in parts)
         {
             if (!TemplatePartNames.IsValid(part.Name))
             {
-                throw new ArgumentException($"The part name {part.Name} is not a name of ASCII letters, digits, and _ that starts with a letter.", nameof(parts));
+                throw new ArgumentException(
+                    $"The part name {part.Name} must start with an ASCII letter, and have only ASCII letters, digits, and _.", nameof(parts));
             }
         }
     }
@@ -252,5 +254,6 @@ public static class TemplateExtensions
     }
 
     private static TenantKey TenantKeyOf(object? key) =>
-        key as TenantKey? ?? throw new InvalidOperationException("A tenant template store resolves only with a TenantKey as its key.");
+        key as TenantKey? ?? throw new InvalidOperationException(
+            $"The key of a tenant template store must be a TenantKey. The key is {key?.GetType().Name ?? "null"}.");
 }

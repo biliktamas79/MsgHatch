@@ -106,7 +106,7 @@ internal sealed record SubscriptionForm
         }
         catch (JsonException exception)
         {
-            return Invalid($"The settings are not valid JSON: {exception.Message}");
+            return Invalid($"The settings must be valid JSON. {exception.Message}");
         }
 
         return channel is { } id && HasSettingsType(id, channels)

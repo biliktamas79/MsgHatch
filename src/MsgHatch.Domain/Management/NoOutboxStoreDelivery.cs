@@ -11,7 +11,7 @@ namespace MsgHatch.Domain.Management;
 internal sealed class NoOutboxStoreDelivery : IDeliveryQueries, IDeliveryCommands
 {
     private static readonly Error _notFound = new(
-        Errors.NotFound, "No setup method selects an IOutboxStore, so the host has no in-process delivery management. A host with no outbox store calls UseDeliveryApiClient.");
+        Errors.NotFound, "No setup method selects an IOutboxStore, so the host has no in-process delivery management. A host with no outbox store must call UseDeliveryApiClient to manage the delivery of another host.");
 
     public static NoOutboxStoreDelivery Instance { get; } = new();
 

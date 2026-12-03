@@ -77,7 +77,7 @@ internal sealed class InboxWork(
     {
         if (!handlers.TryGetValue(message.Type, out var handler))
         {
-            return new Error(Errors.NotFound, $"The message type {message.Type.Name} is not registered.");
+            return new Error(Errors.NotFound, $"The message type {message.Type.Name} of the received message {message.Delivery.Id:D} is not registered. Register it with AddMessage.");
         }
 
         await using var scope = scopes.CreateAsyncScope();

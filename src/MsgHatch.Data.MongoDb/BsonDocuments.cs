@@ -134,7 +134,7 @@ internal static class BsonDocuments
         element.TryGetInt32(out var int32) ? new BsonInt32(int32)
         : element.TryGetInt64(out var int64) ? new BsonInt64(int64)
         : Decimal128.TryParse(element.GetRawText(), out var exact) ? new BsonDecimal128(exact)
-        : throw new FormatException("A JSON number has more digits than a BSON decimal.");
+        : throw new FormatException($"A JSON number must fit a BSON decimal, which has at most 34 significant digits. The number has {element.GetRawText().Length} characters.");
 
     private static void Write(Utf8JsonWriter writer, BsonValue value)
     {

@@ -71,6 +71,7 @@ FusionCache 2 writes two log records at the level `Information` for each call of
 
 - Breaking: the constructor of `FusionCacheSubscriptionBackend` also takes `ChannelSettingsJson`. `UseFusionSubscriptionCache` gives it.
 - A distributed level of the named FusionCache keeps the subscriptions as the UTF-8 JSON bytes of the format of the cached subscriptions (D387). Another instance reads them with no call of the store. Before, the lists stayed out of the distributed level (D360). The key of each entry ends with `:v1`, the version of the format.
+- The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
 
 ### 0.12.0 (2026-12-01)
 

@@ -10,11 +10,11 @@ namespace MsgHatch.Domain.Identity;
 public readonly record struct ChannelId(string Name)
 {
     /// <summary>The name.</summary>
-    public string Name { get; } = IdentityNames.Validate(Name, nameof(Name));
+    public string Name { get; } = IdentityNames.Validate(Name, "A channel name", nameof(Name));
 
     /// <summary>Checks a name from outside, for example from an HTTP request or a page (B-8).</summary>
     /// <param name="name">The name, for example <c>Email</c>.</param>
     /// <returns>The id, or <see cref="Errors.ValidationFailed"/> for an invalid name.</returns>
     public static ErrorOr<ChannelId> Create(string? name) =>
-        IdentityNames.IsValid(name) ? new ChannelId(name) : new Error(Errors.ValidationFailed, IdentityNames.Rule);
+        IdentityNames.IsValid(name) ? new ChannelId(name) : new Error(Errors.ValidationFailed, IdentityNames.RuleBrokenBy("A channel name", name));
 }

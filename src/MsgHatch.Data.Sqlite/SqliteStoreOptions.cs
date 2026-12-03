@@ -25,7 +25,8 @@ public sealed class SqliteStoreOptions : IValidatableObject
         if (ConnectionString?.Contains("{tenant}", StringComparison.Ordinal) == true)
         {
             yield return new ValidationResult(
-                "ConnectionString contains {tenant}, but one database for each tenant has its own setup method.", [nameof(ConnectionString)]);
+                "ConnectionString must not contain {tenant}, because UseSqliteStores keeps all tenants in one database. For one database for each tenant, call UseSqliteTenantStores.",
+                [nameof(ConnectionString)]);
         }
     }
 }

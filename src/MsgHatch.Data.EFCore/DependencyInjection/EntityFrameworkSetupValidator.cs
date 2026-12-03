@@ -34,7 +34,7 @@ internal sealed class EntityFrameworkSetupValidator<TContext>(IDbContextFactory<
         if (contextOptions.Dialect is { } dialect && dialect.ProviderName != provider)
         {
             return ValidateOptionsResult.Fail(
-                $"{options.SetupMethod} has the dialect of the EF Core provider {dialect.ProviderName}, but the provider of the context is {provider}.");
+                $"The EF Core provider of the context of {options.SetupMethod} must be {dialect.ProviderName}, the provider of its dialect. It is {provider}. Use the dialect of {provider}, or the provider {dialect.ProviderName}.");
         }
 
         if (!contextOptions.HasSchemas && contextOptions.Schema != EntityFrameworkStoreOptions.DefaultSchema)
@@ -52,7 +52,7 @@ internal sealed class EntityFrameworkSetupValidator<TContext>(IDbContextFactory<
         {
             return context.Database.GetPendingMigrations().FirstOrDefault() is { } pending
                 ? ValidateOptionsResult.Fail(
-                    $"{setupMethod} requires the current schema, but the migration {pending} of {typeof(TContext).Name} is not applied.")
+                    $"{setupMethod} requires the current schema, but the migration {pending} of {typeof(TContext).Name} is not applied. Apply the migrations before the start with MigrateMsgHatchAsync or the script of ScriptMsgHatchMigrations.")
                 : ValidateOptionsResult.Success;
         }
         catch (DbException exception)

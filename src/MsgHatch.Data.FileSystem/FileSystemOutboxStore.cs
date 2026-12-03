@@ -54,7 +54,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => LatestStateOf(channel)?.ToDown() is { } down
                 ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
                 : Claim(channel, maxCount, nowUtc, nowUtc + lease)));
@@ -82,7 +82,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     /// <inheritdoc />
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, "maxCount is less than 1.")
+            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => ErrorOr<int>.ForValue(Purge(finishedBeforeUtc, maxCount))));
 
     /// <inheritdoc />
@@ -258,7 +258,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         var path = MessageFiles.Find(ChannelFolder(RootOf(message.Flags), message.Channel), MessageFiles.KeyOf(message.Delivery.Id, tenant: null));
         if (path is null)
         {
-            return new Error(Errors.NotFound, "The outgoing message is not stored.");
+            return new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id}.");
         }
 
         var oldContent = File.ReadAllBytes(path);
@@ -283,7 +283,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         ArgumentNullException.ThrowIfNull(messages);
         if (messages.Any(message => message.Tenant != key.Tenant))
         {
-            return new Error(Errors.ValidationFailed, "A message has another tenant than the key of the store.");
+            return new Error(Errors.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
         }
 
         return FileFailures.Run(() =>

@@ -39,6 +39,6 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $lineCoverage = (Get-Content (Join-Path $output 'Summary.json') -Raw | ConvertFrom-Json).summary.linecoverage
 Write-Host "Line coverage: $lineCoverage %. Report: $(Join-Path $output 'index.html')"
 if ($lineCoverage -lt $MinimumLineCoverage) {
-    Write-Error "The line coverage $lineCoverage % is less than $MinimumLineCoverage %."
+    Write-Error "The line coverage must be $MinimumLineCoverage % or more. It is $lineCoverage %. The report $(Join-Path $output 'index.html') shows the lines with no test."
     exit 1
 }

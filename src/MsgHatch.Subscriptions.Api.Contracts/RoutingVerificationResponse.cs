@@ -123,7 +123,7 @@ public sealed record RoutingCheckResponse(
     {
         if (Level is not { } level)
         {
-            return CompanyId is null && UserId is null ? (SubscriptionOwner?)null : WireValues.Invalid("An owner id needs the level of the owner.");
+            return CompanyId is null && UserId is null ? (SubscriptionOwner?)null : WireValues.Invalid("A row with a companyId or a userId must have the field level of the owner. The field level is null.");
         }
 
         var owner = WireValues.OwnerOf(level, CompanyId, UserId);
@@ -135,7 +135,8 @@ public sealed record RoutingCheckResponse(
         {
             (null, null) => (DeliveryTarget?)null,
             ({ } kind, { Length: > 0 } id) when Enum.IsDefined(kind) => new DeliveryTarget(kind, id),
-            _ => WireValues.Invalid("A target has a known kind and an id, or the row has neither."),
+            _ => WireValues.Invalid(
+                $"A row must have both a known targetKind and a targetId, or neither. It has the targetKind {TargetKind?.ToString() ?? "null"} and {(string.IsNullOrEmpty(TargetId) ? "no" : "a")} targetId."),
         };
 
     private ErrorOr<ResolutionTrace?> TraceOf(IContentTypeRegistry registry)
@@ -148,7 +149,7 @@ public sealed record RoutingCheckResponse(
 
         try
         {
-            return json.Deserialize(newest.ContentJsonTypeInfo) is ResolutionTrace trace ? trace : WireValues.Invalid("The trace is not a resolution trace.");
+            return json.Deserialize(newest.ContentJsonTypeInfo) is ResolutionTrace trace ? trace : WireValues.Invalid($"The field trace must hold a resolution trace of {_traceContentType}. It holds the JSON null.");
         }
         catch (JsonException exception)
         {

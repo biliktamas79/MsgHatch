@@ -9,7 +9,7 @@ namespace MsgHatch.Domain.Traffic;
 /// </summary>
 internal sealed class TrafficMonitoringOff : ITrafficQueries
 {
-    private static readonly Error _off = new(Errors.ValidationFailed, "The traffic monitoring is off. The host calls UseTrafficMonitoring.");
+    private static readonly Error _off = new(Errors.ValidationFailed, "The traffic monitoring of this host is off. Call UseTrafficMonitoring to turn it on (D344).");
 
     public static TrafficMonitoringOff Instance { get; } = new();
 

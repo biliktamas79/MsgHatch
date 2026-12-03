@@ -74,7 +74,7 @@ internal sealed class RegistryManager(
     {
         if (registry.FindChannel(channel) is null)
         {
-            return new Error(Errors.NotFound, "The channel is not registered.");
+            return new Error(Errors.NotFound, $"The channel {channel.Name} is not registered.");
         }
 
         var rows = await RowsOfTheWindowAsync(ct);
@@ -92,12 +92,13 @@ internal sealed class RegistryManager(
 
         if (registry.FindChannel(channel) is null)
         {
-            return new Error(Errors.NotFound, "The channel is not registered.");
+            return new Error(Errors.NotFound, $"The channel {channel.Name} is not registered.");
         }
 
         if (transports.FirstOrDefault(transport => transport.Channel == channel) is not { } transport)
         {
-            return new Error(Errors.NotFound, "This host has no transport of the channel.");
+            return new Error(
+                Errors.NotFound, $"This host has no transport of the channel {channel.Name}. Check the channel on a host that registers its transport.");
         }
 
         var health = await transport.CheckHealthAsync(ct);
@@ -128,7 +129,7 @@ internal sealed class RegistryManager(
 
     /// <summary>The error of a save or a reset in a host with no registry writer, for example a setup in code (D284).</summary>
     private static Error NoWriter() =>
-        new(Errors.NotFound, "The host has no registry writer. A setup in code cannot change the registry settings.");
+        new(Errors.NotFound, "The host has no registry writer, so it cannot change the registry settings (D284). Call UseStoredRegistry to keep the registry settings in a store.");
 
     /// <summary>Ends a down state for errors, and wakes the outbox loop of the channel when the store added the up row.</summary>
     private async ValueTask<ErrorOr<bool>> MarkUpAsync(ChannelId channel, CancellationToken ct)

@@ -34,7 +34,8 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
         SubscriptionMessage<TEvent>? message = null,
         ILogger<SubscriptionRouter<TEvent>>? logger = null)
     {
-        _scope = message?.Scope ?? throw new InvalidOperationException("The message type has no scope function. Register one with WithScope.");
+        _scope = message?.Scope ?? throw new InvalidOperationException(
+            $"The message type of the event type {typeof(TEvent).Name} has no scope function, so the subscription router cannot route it. Register one with WithScope.");
         _store = store;
         _directory = directory;
         _registry = registry;

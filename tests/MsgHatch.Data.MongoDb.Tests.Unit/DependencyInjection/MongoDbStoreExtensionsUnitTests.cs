@@ -122,7 +122,7 @@ public sealed class MongoDbStoreExtensionsUnitTests
             ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore", "IRegistrySettingsStore"],
             Assert.IsType<OptionsValidationException>(exception).Failures
                 .Where(static failure => failure.StartsWith(names, StringComparison.Ordinal))
-                .Select(static failure => failure[names.Length..^1])
+                .Select(static failure => failure[names.Length..failure.IndexOf('.', StringComparison.Ordinal)])
                 .Order(StringComparer.Ordinal));
     }
 

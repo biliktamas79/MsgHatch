@@ -36,16 +36,19 @@ public sealed class EmailChannelSettingsValidatorUnitTests
 
     public static TheoryData<string, EmailChannelSettings, string> BadAddressRows => new()
     {
-        { "a duplicate", new EmailChannelSettings(To: [An("john@acme.example")], Bcc: [An("client1@example.com"), An("John <JOHN@acme.example>")]), "Address 2 of Bcc is the same as address 1 of To, with no regard to case." },
-        { "51 addresses", WithRecipients(51), "An email has 51 addresses in To, Cc, and Bcc together: 17 in To, 17 in Cc, and 17 in Bcc. The limit is 50." },
+        {
+            "a duplicate", new EmailChannelSettings(To: [An("john@acme.example")], Bcc: [An("client1@example.com"), An("John <JOHN@acme.example>")]),
+            "Each address of To, Cc, and Bcc must be unique, with no regard to case. Address 2 of Bcc is the same as address 1 of To."
+        },
+        { "51 addresses", WithRecipients(51), "An email must have at most 50 addresses in To, Cc, and Bcc together. It has 51: 17 in To, 17 in Cc, and 17 in Bcc." },
     };
 
     public static TheoryData<string, EmailChannelSettings, string> NullItemRows => new()
     {
-        { "To", new EmailChannelSettings(To: [An("client1@example.com"), null!]), "Address 2 of To is empty." }, // a null item
-        { "Cc", new EmailChannelSettings(Cc: [null!]), "Address 1 of Cc is empty." }, // a null item
-        { "Bcc", new EmailChannelSettings(Bcc: [An("client1@example.com"), null!]), "Address 2 of Bcc is empty." }, // a null item
-        { "ReplyTo", new EmailChannelSettings(ReplyTo: [An("help@acme.example"), null!]), "Address 2 of ReplyTo is empty." }, // a null item
+        { "To", new EmailChannelSettings(To: [An("client1@example.com"), null!]), "Address 2 of To must not be null." }, // a null item
+        { "Cc", new EmailChannelSettings(Cc: [null!]), "Address 1 of Cc must not be null." }, // a null item
+        { "Bcc", new EmailChannelSettings(Bcc: [An("client1@example.com"), null!]), "Address 2 of Bcc must not be null." }, // a null item
+        { "ReplyTo", new EmailChannelSettings(ReplyTo: [An("help@acme.example"), null!]), "Address 2 of ReplyTo must not be null." }, // a null item
     };
 
     [Fact]
