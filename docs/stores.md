@@ -47,6 +47,7 @@ An outgoing message keeps the full history of its publish tries (D27):
 - `PublishTry.StatusAfter(nextTryAtUtc)` gives the status, and `PublishTry.ErrorText()` gives the text of `LastError`. So each store uses one rule.
 - `RecordTryAsync` changes nothing when the stored `TryCount` is not the try number minus 1. So a dispatcher can repeat the call after a store failure, and a try is never recorded two times.
 - A received message has no tries. `CompleteAsync` and `FailAsync` add 1 to its `TryCount` (D29).
+- `CompleteAsync` and `FailAsync` change a received message only when its stored `LeaseUntilUtc` equals the `LeaseUntilUtc` of the message that the caller gives, in the same atomic operation (D373). Otherwise they change nothing, and give `Errors.Conflict`, or `Errors.NotFound` for a message that is not stored. So after a lost lease, a late result of the first processor never changes the message of the second claim. A store keeps the lease end exactly as its claim gives it back: the file store in the JSON of the file, SQLite as text, EF Core in the column `LeaseUntilUtc`, and MongoDB in `delivery.leaseUntilUtc.t`. A store of another storage compares the value that its claim returns.
 
 ### 1.5 The claim
 

@@ -222,6 +222,10 @@ internal static class MessageOperations
     public static FilterDefinition<BsonDocument> NoActiveLease(DateTime nowUtc) =>
         _filter.Or(_filter.Eq(LeaseUntilUtc, BsonNull.Value), _filter.Lte(_leaseUntilTicks, nowUtc.Ticks));
 
+    /// <summary>The documents whose lease ends at a time, or with no lease for null (D373).</summary>
+    public static FilterDefinition<BsonDocument> LeaseEndsAt(DateTime? leaseUntilUtc) =>
+        leaseUntilUtc is { } value ? _filter.Eq(_leaseUntilTicks, value.Ticks) : _filter.Eq(LeaseUntilUtc, BsonNull.Value);
+
     /// <summary>Makes the failed and the pending documents of the ids due now, when no lease is active and the message has not expired (D111).</summary>
     public static async Task<int> RetryAsync(
         IMongoCollection<BsonDocument> documents, TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)

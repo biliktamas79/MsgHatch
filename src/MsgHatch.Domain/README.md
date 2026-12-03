@@ -227,6 +227,10 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `IInboxDispatchStore.CompleteAsync` and `FailAsync` change a received message only when its stored `LeaseUntilUtc` equals the one of the claimed message, and else give `Errors.Conflict` (D373). An inbox store of the host must make the same check. `InboxWork` reads a `Conflict` as a lost lease: it logs the Information event 1405, and counts no result. The logging wrapper of the store logs such a `Conflict` at the level Information. So a late result of a worker after its lease never sets a message of a second claim back to `Pending`.
+
 ### 0.15.0 (2026-12-02)
 
 - An `Errors.Exception` from an exception of host code has the name of the exception type as its message, and keeps the exception in `Error.Exception` (D368). This applies to a router or a loader of the pipeline, a transport or an upgrade function that throws, and a claim that throws. So `LastError` of the inbox and `PublishTry.ErrorMessage` keep no text of the exception, for example no email address. The inbox logs the event 1401 with the exception, as the outbox logs the event 1400.

@@ -186,6 +186,10 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
+
 ### 0.9.0 (2026-11-26)
 
 - `UseEntityFrameworkStores<TContext>` selects the stores with the inbox in the transaction of the context `TContext` of the host (D331, D332). `AcceptAsync` adds the inbox row to the scoped context, and the save of the host writes it. The startup validation checks the context. `EntityFrameworkInboxStore.For(TenantKey, DbContext)` gives the tenant store of this mode.

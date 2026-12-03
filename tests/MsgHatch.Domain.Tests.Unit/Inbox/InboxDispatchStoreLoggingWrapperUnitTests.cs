@@ -94,6 +94,24 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         AssertForwardedOnce(inner, member, message);
     }
 
+    [Theory]
+    [InlineData(nameof(IInboxDispatchStore.CompleteAsync))]
+    [InlineData(nameof(IInboxDispatchStore.FailAsync))]
+    public async Task Member_ConflictOfALostLease_LogsAnInformationRecord_D373(string member)
+    {
+        // Arrange
+        var inner = AStoreOf(new Error(Errors.Conflict));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IInboxDispatchStore>();
+
+        // Act
+        await CallAsync(store, member, AMessage());
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((LogLevel.Information, 1205), (record.Level, record.Id.Id));
+    }
+
     [Fact]
     public async Task ClaimDueAsync_InnerResult_ReturnsTheResultUnchanged()
     {

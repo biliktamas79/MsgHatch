@@ -74,6 +74,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
+
 ### 0.12.0 (2026-12-01)
 
 - Breaking: `UseSqliteTenantStores` puts each `.` of a tenant id into `{tenant}` as `%2E` (D359). So the tenant `acme.com` gives `msghatch-acme%2Ecom.db`, not `msghatch-acme.com.db`. Rename the file of such a tenant before the update.

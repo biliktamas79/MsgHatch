@@ -347,6 +347,66 @@ public sealed class InboxProcessorUnitTests
     }
 
     [Fact]
+    public async Task ProcessPendingAsync_CompleteThatGivesConflict_LogsTheEvent1405AndCountsNoResult_D373()
+    {
+        // Arrange
+        var message = AMessage();
+        var store = AStoreThatClaims(message);
+        store.CompleteAsync(message, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult<Error?>(new Error(Errors.Conflict)));
+        await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
+
+        // Act
+        var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        Assert.Equal(new DispatchSummary(1, 0, 0, 0), summary.Value);
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1405);
+        Assert.Equal(
+            (LogLevel.Information, message.Delivery.Id.ToString()),
+            (record.Level, record.GetStructuredStateValue("MessageId")));
+        _ = store.DidNotReceiveWithAnyArgs().FailAsync(default!, default!, default, default, Ct);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_FailThatGivesConflict_LogsTheEvent1405AndCountsNoResult_D373()
+    {
+        // Arrange
+        RouterGives(new Error(Errors.ValidationFailed));
+        var message = AMessage();
+        var store = AStoreThatClaims(message);
+        store.FailAsync(message, Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult<Error?>(new Error(Errors.Conflict)));
+        await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
+
+        // Act
+        var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        Assert.Equal(new DispatchSummary(1, 0, 0, 0), summary.Value);
+        Assert.Equal(LogLevel.Information, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1405).Level);
+        _ = store.DidNotReceiveWithAnyArgs().CompleteAsync(default!, default, Ct);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_CompleteThatGivesAnotherError_LogsNoLostLease()
+    {
+        // Arrange
+        var message = AMessage();
+        var store = AStoreThatClaims(message);
+        store.CompleteAsync(message, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
+
+        // Act
+        var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        Assert.Equal(new DispatchSummary(1, 0, 0, 0), summary.Value);
+        Assert.DoesNotContain(provider.LogRecords(), static r => r.Id.Id == 1405);
+    }
+
+    [Fact]
     public async Task ProcessPendingAsync_TestMessage_GivesTheTestFlagToEachOutgoingMessage()
     {
         // Arrange
@@ -516,6 +576,14 @@ public sealed class InboxProcessorUnitTests
         _ = _router.Received(1).RouteAsync(Arg.Is<ReceivedMessage<TestEvent>>(m => m.Delivery.Id == message.Delivery.Id), Arg.Any<CancellationToken>());
         _ = signal.Received().WaitAsync(DispatchTopic.Inbox, Arg.Any<CancellationToken>());
         _ = signal.DidNotReceive().WaitAsync(Arg.Is<DispatchTopic>(t => t != DispatchTopic.Inbox), Arg.Any<CancellationToken>());
+    }
+
+    private static IInboxDispatchStore AStoreThatClaims(ReceivedMessage message)
+    {
+        var store = Substitute.For<IInboxDispatchStore>();
+        store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
+            ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([message], null))));
+        return store;
     }
 
     private static ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> Claimed(Channel<DateTime> claims, DateTime nowUtc, params ReceivedMessage[] messages) =>

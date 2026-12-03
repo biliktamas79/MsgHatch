@@ -24,23 +24,31 @@ public interface IInboxDispatchStore
     /// <returns>The claimed messages as their closed types, with their tenants, or the error.</returns>
     ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct);
 
-    /// <summary>Marks the stored message as processed: it adds 1 to the try count, sets the last try time, and ends the lease.</summary>
-    /// <param name="message">The message.</param>
+    /// <summary>
+    /// Marks the stored message as processed: it adds 1 to the try count, sets the last try time, and ends the lease. It
+    /// changes the message only when its stored lease end equals the lease end of <paramref name="message"/> (D373).
+    /// </summary>
+    /// <param name="message">The message, as the claim gave it.</param>
     /// <param name="triedAtUtc">The time of the processing.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null for a success, else the error.</returns>
+    /// <returns>
+    /// Null for a success, <see cref="Errors.Conflict"/> when another claim has the message, or else the error.
+    /// </returns>
     ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct);
 
     /// <summary>
     /// Records a failed processing: it adds 1 to the try count, sets the last try time and the last error, and ends the
     /// lease. With a next try time, the message stays pending until that time. With no next try time, it fails permanently.
+    /// It changes the message only when its stored lease end equals the lease end of <paramref name="message"/> (D373).
     /// </summary>
-    /// <param name="message">The message.</param>
+    /// <param name="message">The message, as the claim gave it.</param>
     /// <param name="error">The text of the error.</param>
     /// <param name="triedAtUtc">The time of the processing.</param>
     /// <param name="nextTryAtUtc">The next try time, or null for a permanent failure.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null for a success, else the error.</returns>
+    /// <returns>
+    /// Null for a success, <see cref="Errors.Conflict"/> when another claim has the message, or else the error.
+    /// </returns>
     [SuppressMessage("Naming", "CA1716", Justification = "Section 4.6 of the design fixes the parameter name error.")]
     ValueTask<Error?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct);

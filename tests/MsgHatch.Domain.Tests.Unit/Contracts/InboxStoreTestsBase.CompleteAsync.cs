@@ -6,6 +6,9 @@ namespace MsgHatch.Domain.Tests.Unit.Contracts;
 
 public abstract partial class InboxStoreTestsBase<TStore>
 {
+    /// <summary>A time after the lease of 30 seconds of <see cref="ClaimAsync"/>, with parts of a millisecond, so a store must keep the exact lease end.</summary>
+    private static readonly TimeSpan _afterTheLease = TimeSpan.FromSeconds(31) + TimeSpan.FromTicks(1_234_567);
+
     [Fact]
     public async Task CompleteAsync_ClaimedMessage_MarksItDoneAddsATryAndEndsTheLease()
     {
@@ -119,6 +122,64 @@ public abstract partial class InboxStoreTestsBase<TStore>
 
         // Assert
         Assert.Equal(DeliveryStatus.Pending, (await StoredAsync(ofTheTenant)).Delivery.Status);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_AfterASecondClaim_ReturnsConflictAndLeavesTheMessageOfTheSecondClaimUnchanged_D373()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var first = Assert.Single((await ClaimAsync()).Value.Messages);
+        Time.Advance(_afterTheLease);
+        var second = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Act
+        var error = await Store.CompleteAsync(first, Now, Ct);
+
+        // Assert
+        var delivery = (await StoredAsync(message)).Delivery;
+        Assert.Equal(
+            (Errors.Conflict, DeliveryStatus.Pending, 0, second.Delivery.LeaseUntilUtc),
+            (error?.Type, delivery.Status, delivery.TryCount, delivery.LeaseUntilUtc));
+    }
+
+    [Fact]
+    public async Task FailAsync_AfterASecondClaim_ReturnsConflictAndLeavesTheMessageOfTheSecondClaimUnchanged_D373()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var first = Assert.Single((await ClaimAsync()).Value.Messages);
+        Time.Advance(_afterTheLease);
+        var second = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Act
+        var error = await Store.FailAsync(first, "Unavailable", Now, Now.AddMinutes(1), Ct);
+
+        // Assert
+        var delivery = (await StoredAsync(message)).Delivery;
+        Assert.Equal(
+            (Errors.Conflict, DeliveryStatus.Pending, 0, second.Delivery.LeaseUntilUtc, (string?)null),
+            (error?.Type, delivery.Status, delivery.TryCount, delivery.LeaseUntilUtc, delivery.LastError));
+    }
+
+    [Fact]
+    public async Task FailAsync_AfterTheSecondClaimCompleted_ReturnsConflictAndKeepsTheMessageDone_D373()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var first = Assert.Single((await ClaimAsync()).Value.Messages);
+        Time.Advance(_afterTheLease);
+        var second = Assert.Single((await ClaimAsync()).Value.Messages);
+        var completed = await Store.CompleteAsync(second, Now, Ct);
+
+        // Act
+        var error = await Store.FailAsync(first, "Unavailable", Now, Now.AddMinutes(1), Ct);
+
+        // Assert
+        var delivery = (await StoredAsync(message)).Delivery;
+        Assert.Equal(
+            ((ErrorType?)null, Errors.Conflict, DeliveryStatus.Done, 1),
+            (completed?.Type, error?.Type, delivery.Status, delivery.TryCount));
     }
 
     [Fact]

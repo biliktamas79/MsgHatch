@@ -89,15 +89,25 @@ internal sealed class InboxWork(
         var triedAtUtc = time.GetUtcNowDateTime();
         if (error is null)
         {
-            return await store.CompleteAsync(message, triedAtUtc, ct) is null
-                ? new ItemResult(ItemOutcome.Succeeded, GiveAtUtc: null)
-                : ItemResult.None;
+            var completed = await store.CompleteAsync(message, triedAtUtc, ct);
+            LogWhenTheLeaseIsLost(message, completed);
+            return completed is null ? new ItemResult(ItemOutcome.Succeeded, GiveAtUtc: null) : ItemResult.None;
         }
 
         var nextTryAtUtc = NextTryAtUtc(message, error, triedAtUtc);
-        return await store.FailAsync(message, TextOf(error), triedAtUtc, nextTryAtUtc, ct) is null
+        var failed = await store.FailAsync(message, TextOf(error), triedAtUtc, nextTryAtUtc, ct);
+        LogWhenTheLeaseIsLost(message, failed);
+        return failed is null
             ? new ItemResult(nextTryAtUtc is null ? ItemOutcome.Failed : ItemOutcome.Retried, nextTryAtUtc)
             : ItemResult.None;
+    }
+
+    private void LogWhenTheLeaseIsLost(ReceivedMessage message, Error? recorded)
+    {
+        if (recorded?.Type == Errors.Conflict)
+        {
+            logger.ReceivedMessageLeaseLost(message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags);
+        }
     }
 
     private DateTime? NextTryAtUtc(ReceivedMessage message, Error error, DateTime triedAtUtc)

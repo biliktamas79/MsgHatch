@@ -46,6 +46,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
+
 ### 0.15.0 (2026-12-02)
 
 - Fix: a get, a complete, a fail, a retry, or a cancel of an inbox message with no tenant could find the file of a tenant whose name is the id of that message. The store now takes only a file whose name has exactly the key after the time and the sequence.

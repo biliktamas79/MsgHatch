@@ -185,7 +185,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     private Error? Update(ReceivedMessage message, Func<DeliveryState, DeliveryState> change)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return FileFailures.Run(() =>
+        return FileFailures.Run(() => _files.WhileNoClaimRuns(() =>
         {
             var path = MessageFiles.Find(RootOf(message.Flags), MessageFiles.KeyOf(message.Delivery.Id, message.Tenant));
             if (path is null)
@@ -193,8 +193,14 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
                 return new Error(Errors.NotFound, "The received message is not stored.");
             }
 
-            var changed = _json.DeserializeReceived(File.ReadAllBytes(path))
-                .ThenIfSuccess(stored => ErrorOr<ReceivedMessage>.ForValue(stored with { Delivery = change(stored.Delivery) }));
+            var stored = _json.DeserializeReceived(File.ReadAllBytes(path));
+            if (stored.IsSuccess && stored.Value.Delivery.LeaseUntilUtc != message.Delivery.LeaseUntilUtc)
+            {
+                return new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.");
+            }
+
+            var changed = stored
+                .ThenIfSuccess(value => ErrorOr<ReceivedMessage>.ForValue(value with { Delivery = change(value.Delivery) }));
             var content = changed.ThenIfSuccess(_json.Serialize);
             if (content.IsError)
             {
@@ -203,7 +209,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
 
             MessageFiles.Replace(path, changed.Value.Delivery, content.Value);
             return null;
-        });
+        }));
     }
 
     private Error? Add(TenantKey key, ReceivedMessage message)

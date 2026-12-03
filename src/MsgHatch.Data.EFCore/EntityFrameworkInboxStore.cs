@@ -114,10 +114,20 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     {
         var tenant = MessageQueries.Tenant(message.Tenant);
         var id = MessageQueries.Id(message.Delivery.Id);
+        var leaseUntilUtc = message.Delivery.LeaseUntilUtc;
         return _contexts.RunAsync(
-            async context => await context.Inbox.Where(row => row.TenantId == tenant && row.Id == id).ExecuteUpdateAsync(setters, ct) == 0
-                ? new Error(Errors.NotFound, "The received message is not stored.")
-                : null,
+            async context =>
+            {
+                var stored = context.Inbox.Where(row => row.TenantId == tenant && row.Id == id);
+                if (await stored.Where(row => row.LeaseUntilUtc == leaseUntilUtc).ExecuteUpdateAsync(setters, ct) > 0)
+                {
+                    return null;
+                }
+
+                return await stored.AnyAsync(ct)
+                    ? new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.")
+                    : new Error(Errors.NotFound, "The received message is not stored.");
+            },
             ct);
     }
 

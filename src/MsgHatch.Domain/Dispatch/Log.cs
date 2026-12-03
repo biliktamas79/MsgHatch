@@ -34,4 +34,10 @@ internal static partial class Log
         EventId = 1404, Level = LogLevel.Error,
         Message = "A claim round of the dispatch loop of {Topic} failed with an exception, and the loop tries again after {DelaySeconds} seconds")]
     public static partial void ClaimRoundFailed(this ILogger logger, string topic, double delaySeconds, Exception exception);
+
+    [LoggerMessage(
+        EventId = 1405, Level = LogLevel.Information,
+        Message = "Received message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} lost its lease before its result was recorded, so another claim processes it")]
+    public static partial void ReceivedMessageLeaseLost(
+        this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags);
 }

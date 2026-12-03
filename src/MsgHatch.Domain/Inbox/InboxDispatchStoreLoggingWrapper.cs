@@ -79,7 +79,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = error.Type == Errors.Conflict ? LogLevel.Information : ErrorLogLevels.For(error);
             logger.RecordFailed(
                 level, operation, message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags,
                 elapsedMs, error.Type.Code, error.Type.Name, error.Message);

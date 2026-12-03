@@ -105,9 +105,17 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
         _storage.RunAsync(
             async () =>
             {
+                var stored = _filter.And(OfTenant(message.Tenant), _filter.Eq(MessageId, IdText(message.Delivery.Id)));
                 var result = await _storage.Documents.UpdateOneAsync(
-                    _filter.And(OfTenant(message.Tenant), _filter.Eq(MessageId, IdText(message.Delivery.Id))), update, cancellationToken: ct);
-                return result.MatchedCount == 0 ? new Error(Errors.NotFound, "The received message is not stored.") : null;
+                    _filter.And(stored, LeaseEndsAt(message.Delivery.LeaseUntilUtc)), update, cancellationToken: ct);
+                if (result.MatchedCount > 0)
+                {
+                    return (Error?)null;
+                }
+
+                return await _storage.Documents.Find(stored).AnyAsync(ct)
+                    ? new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.")
+                    : new Error(Errors.NotFound, "The received message is not stored.");
             },
             ct);
 

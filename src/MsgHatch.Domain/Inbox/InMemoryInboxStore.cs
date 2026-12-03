@@ -195,7 +195,12 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
                 return new Error(Errors.NotFound, "The received message is not stored.");
             }
 
-            _messages[position] = _messages[position] with { Delivery = change(_messages[position].Delivery) };
+            if (_messages[position].Delivery.LeaseUntilUtc != message.Delivery.LeaseUntilUtc)
+            {
+                return new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.");
+            }
+
+            _messages[position] =_messages[position] with { Delivery = change(_messages[position].Delivery) };
             return null;
         }
     }

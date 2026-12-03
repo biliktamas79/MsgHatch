@@ -28,15 +28,17 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
 
     private const string _complete = """
         UPDATE MsgHatchInbox SET Status = 'Done', TryCount = TryCount + 1, LastTryAtUtc = @triedAtUtc, LeaseUntilUtc = NULL
-        WHERE TenantId = @tenantId AND Id = @id
+        WHERE TenantId = @tenantId AND Id = @id AND LeaseUntilUtc IS @leaseUntilUtc
         """;
 
     private const string _fail = """
         UPDATE MsgHatchInbox SET
             Status = @status, TryCount = TryCount + 1, LastTryAtUtc = @triedAtUtc,
             NextTryAtUtc = COALESCE(@nextTryAtUtc, NextTryAtUtc), LeaseUntilUtc = NULL, LastError = @lastError
-        WHERE TenantId = @tenantId AND Id = @id
+        WHERE TenantId = @tenantId AND Id = @id AND LeaseUntilUtc IS @leaseUntilUtc
         """;
+
+    private const string _isStored = "SELECT COUNT(*) FROM MsgHatchInbox WHERE TenantId = @tenantId AND Id = @id";
 
     private const string _deleteTestData = "DELETE FROM MsgHatchInbox WHERE Flags = 'Test'";
 
@@ -135,8 +137,19 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
             using var connection = SqliteSchema.Core.Open(ConnectionString);
             using var command = withValues(connection.Command(sql)
                 .With("@tenantId", SqliteValues.Tenant(message.Tenant))
-                .With("@id", SqliteValues.Id(message.Delivery.Id)));
-            return command.ExecuteNonQuery() == 0 ? new Error(Errors.NotFound, "The received message is not stored.") : null;
+                .With("@id", SqliteValues.Id(message.Delivery.Id))
+                .With("@leaseUntilUtc", SqliteValues.Time(message.Delivery.LeaseUntilUtc)));
+            if (command.ExecuteNonQuery() > 0)
+            {
+                return null;
+            }
+
+            using var isStored = connection.Command(_isStored)
+                .With("@tenantId", SqliteValues.Tenant(message.Tenant))
+                .With("@id", SqliteValues.Id(message.Delivery.Id));
+            return (long)isStored.ExecuteScalar()! == 0
+                ? new Error(Errors.NotFound, "The received message is not stored.")
+                : new Error(Errors.Conflict, "The lease of the claim ended, and another claim has the received message.");
         });
     }
 
