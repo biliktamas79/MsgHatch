@@ -1033,7 +1033,7 @@ public enum MsgHatchRoles { None = 0, Consumer = 1, Publisher = 2 }
 `NotificationResult.Errors` is an empty array when no message failed. `Skipped` counts the routes on a disabled channel (D118). For a disabled message type, the pipeline calls no router, and all counts are 0. `RouteResult` is the result of one route of a preview (D84, D100): the outgoing message, or the error of that route.
 
 Test messages (D82 to D84):
-- `MessageFlags.Test` marks a test message. The flag goes from the received message to each outgoing message. The stores persist it, so that `IDeliveryCommands.DeleteTestDataAsync` can remove all test data after a test, and analytics can leave test data out.
+- `MessageFlags.Test` marks a test message. The flag goes from the received message to each outgoing message. The stores persist it, so that `IDeliveryCommands.DeleteTestDataAsync` can remove all test data after a test, and analytics can leave test data out. The stores keep the flags as text, and find a test message by the text `Test`. So a new member of `MessageFlags` needs a migration of each store before it ships, and a guard test fails when the enum gets a member other than `None` and `Test` (D375).
 - `INotificationService.PreviewAsync` runs steps 3 to 5 of the pipeline, and stores and sends nothing. It returns one `RouteResult` for each route (D84).
 - A test message goes to its channel as `TestDeliveryOptions` of that channel say (section 4.8).
 

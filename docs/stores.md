@@ -64,7 +64,7 @@ The dispatch loops claim the due messages (D103, D144):
 
 - A store never reads the clock. The library gives each time to the store, for example `nowUtc` to `ClaimDueAsync` (section 4.14).
 - A store returns an `Error` for each expected failure, and does not throw (section 4.12). A busy or missing storage gives `Errors.Unavailable`. A record that the code cannot read gives `Errors.SerializationFailed`.
-- Each record keeps its `MessageFlags`. `DeleteTestDataAsync` deletes each message with `MessageFlags.Test` of all tenants, with its tries, and keeps each other message (D82).
+- Each record keeps its `MessageFlags` as text, and a query finds a test message by the text `Test`. A new member of `MessageFlags` needs a migration of each store before it ships (D375). `DeleteTestDataAsync` deletes each message with `MessageFlags.Test` of all tenants, with its tries, and keeps each other message (D82).
 
 ### 1.7 Delivery management
 
