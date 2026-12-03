@@ -210,10 +210,12 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         const string start = "{\"text\":\"";
         const string end = "\",\"version\":0}";
         var body = start + new string('a', bytes - start.Length - end.Length) + end; // H-9: the limit of a body is 8 MiB
+        var request = RequestOf("PUT", _path, body);
+        request.Headers.ExpectContinue = true; // With no header, Kestrel on Linux closes the connection while the client still sends, and the client gets no 413
         await using var host = await TemplateEndpointHost.StartAsync(onKestrel: true);
 
         // Act
-        var response = await host.Client.SendAsync(RequestOf("PUT", _path, body), Ct);
+        var response = await host.Client.SendAsync(request, Ct);
 
         // Assert
         Assert.Equal((bytes, expected), (bytes, response.StatusCode));
