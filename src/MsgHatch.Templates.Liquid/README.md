@@ -48,7 +48,7 @@ The html body that renders it:
 
 A missing partial, a partial that does not parse, and partials that render partials deeper than 100 levels give `Errors.TemplateInvalid` at render. A failed read of a template store gives the error of the store. The steps and the output of the partials count against the limits of the part that renders them. A partial reaches each message type that renders it, so a bad partial breaks more emails than a bad template of one message type. The template commands check a saved partial with this engine.
 
-A render stops after 100,000 steps, or when its output or a captured text is longer than 1,000,000 characters, with `Errors.TemplateInvalid`. The engine limits no other memory of a render: a template can still make large values in memory, for example with a large range such as `(1..10000000)`, with `capture` or `append` in a loop, or with `replace`. So a template author is trusted as an operator of the host (D361). Give the role that edits templates through the endpoints of `MsgHatch.Templates.AspNetCore`, for example `TemplateAdmin` of the example app, only to such people.
+A render stops after 100,000 steps, or when its output, a captured text, or a value of `assign` is longer than 1,000,000 characters, with `Errors.TemplateInvalid` (D386). A cancelled token of the render stops it with an `OperationCanceledException`. The engine limits no other memory of a render: a template can still make large values in memory, for example with a large range such as `(1..10000000)`, with `capture` or `append` in a loop, or with `replace`. So a template author is trusted as an operator of the host (D361). Give the role that edits templates through the endpoints of `MsgHatch.Templates.AspNetCore`, for example `TemplateAdmin` of the example app, only to such people.
 
 The package has no options.
 
@@ -57,6 +57,7 @@ The package has no options.
 ### 0.16.0 (2026-12-02)
 
 - Breaking: a template reads the members of the types of the assembly of the payload only. Before, it read the members of each type that the payload reached, except the types of the namespaces `System`, for example a type of MsgHatch or of a library. `LiquidTemplates.EngineWith(assemblies)` adds the assemblies of the host (D385).
+- A value of `assign` that is longer than 1,000,000 characters gives `Errors.TemplateInvalid`, also from a filter that Fluid does not limit, for example `escape` or `url_encode` (D386).
 
 ### 0.14.0 (2026-12-02)
 

@@ -1,12 +1,13 @@
 using System.Collections.Frozen;
 using System.Reflection;
 using Fluid;
+using Fluid.Values;
 
 namespace MsgHatch.Templates.Liquid;
 
 /// <summary>
 /// The Fluid options of one payload type, built one time (D209, D210, D362): a limit of 100,000 steps, a limit of
-/// 1,000,000 characters of the output (D361), the time zone UTC, names that are case-sensitive, an unknown name and an
+/// 1,000,000 characters of the output (D361) and of a value of <c>assign</c> (D386), the time zone UTC, names that are case-sensitive, an unknown name and an
 /// unknown filter as a <see cref="FluidException"/> (D207, D211), the members of the member types of the payload only,
 /// and the partials of the template store with no file extension after their names (D363). A member type is each class,
 /// record, or struct of the assembly of the payload or of an assembly that the host adds, that the public properties of
@@ -16,6 +17,8 @@ namespace MsgHatch.Templates.Liquid;
 /// <typeparam name="TPayload">The payload type.</typeparam>
 internal static class LiquidOptions<TPayload>
 {
+    private const int _outputLimit = 1_000_000;
+
     /// <summary>Gets the options with the member types of the assembly of the payload only.</summary>
     public static TemplateOptions Options { get; } = Create([]);
 
@@ -30,7 +33,8 @@ internal static class LiquidOptions<TPayload>
         var access = new MemberTypeAccess(memberTypes.ToFrozenSet());
         return new TemplateOptionsBuilder()
             .WithMaxSteps(100_000)
-            .WithMaxOutputSize(1_000_000)
+            .WithMaxOutputSize(_outputLimit)
+            .WithAssigned(ValueInTheOutputLimit)
             .WithStrictFilters(true)
             .WithTimeZone(TimeZoneInfo.Utc)
             .WithModelNamesComparer(StringComparer.Ordinal)
@@ -40,6 +44,13 @@ internal static class LiquidOptions<TPayload>
             .WithDefaultFileExtension(string.Empty)
             .Build();
     }
+
+    // Fluid 3 checks the output limit in the filters append, prepend, replace, and join, and in capture, but not in
+    // assign, so escape and url_encode can give a longer value (checked facts of phase 64 in the roadmap).
+    private static ValueTask<FluidValue> ValueInTheOutputLimit(string name, FluidValue value, TemplateContext context) =>
+        value is StringValue && value.ToStringValue(context).Length > _outputLimit
+            ? throw new FluidException($"The value of {name} is longer than {_outputLimit} characters.")
+            : ValueTask.FromResult(value);
 
     private static void AddMemberTypes(Type type, HashSet<Assembly> assemblies, HashSet<Type> memberTypes)
     {

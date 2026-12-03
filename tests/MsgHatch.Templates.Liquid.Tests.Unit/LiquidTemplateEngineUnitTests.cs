@@ -142,6 +142,41 @@ public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData
     }
 
     [Theory]
+    [InlineData(99, "990000")]
+    [InlineData(100, "1000000")]
+    [InlineData(101, "render 422")]
+    public async Task RenderAsync_AssignOfAnEscapedTextOf10000CharactersEachTime_GivesTheRuleOfTheValueLimit_D386(int times, string expectedOutcome)
+    {
+        // Arrange
+        var html = $"{{% assign s = '' %}}{{% for i in (1..{times}) %}}{{% assign s = s | append: '{new string('<', 2500)}' %}}{{% endfor %}}"
+            + "{% assign escaped = s | escape %}{{ escaped | size }}";
+        testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), html);
+
+        // Act
+        var outcome = await OutcomeOfAsync(testData.LineEngine, ARequest(kind: TemplatePartKind.Html), LineOrderEmail.AnOrder("Ann"));
+
+        // Assert
+        Assert.Equal(expectedOutcome, outcome);
+    }
+
+    [Fact]
+    public async Task RenderAsync_CancelledToken_StopsTheRender_D386()
+    {
+        // Arrange
+        testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), "{% for i in (1..1000) %}x{% endfor %}");
+        var template = await testData.LineEngine.PrepareAsync(ARequest(kind: TemplatePartKind.Html), Ct);
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancelled.CancelAsync();
+
+        // Act
+        var exception = await Record.ExceptionAsync(
+            async () => await template.Value.RenderAsync(LineOrderEmail.AnOrder("Ann"), CultureInfo.GetCultureInfo("en"), cancelled.Token));
+
+        // Assert
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+    }
+
+    [Theory]
     [MemberData(nameof(PrepareRows))]
     public async Task PrepareAsync_TextOfAPart_GivesTheRuleOfTheParse(string row, string text, string expectedOutcome)
     {
