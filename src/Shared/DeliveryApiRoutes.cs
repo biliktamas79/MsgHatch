@@ -60,9 +60,9 @@ internal static class DeliveryApiRoutes
         public const string TargetKind = "targetKind";
         public const string TargetId = "targetId";
         public const string SourceMessageId = "sourceMessageId";
-        public const string CreatedFrom = "createdFrom";
-        public const string CreatedTo = "createdTo";
-        public const string DueBefore = "dueBefore";
+        public const string CreatedFromUtc = "createdFromUtc";
+        public const string CreatedToUtc = "createdToUtc";
+        public const string DueBeforeUtc = "dueBeforeUtc";
         public const string IncludeTest = "includeTest";
         public const string Limit = "limit";
         public const string After = "after";

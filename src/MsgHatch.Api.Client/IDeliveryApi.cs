@@ -27,11 +27,11 @@ internal interface IDeliveryApi
 
     [HttpCall("GET", DeliveryApiRoutes.Traffic)]
     Task<ErrorOr<TrafficReportResponse>> GetTrafficAsync(
-        DateTime? createdFrom, DateTime? createdTo, DeliveryStatus? status, bool includeTest, string? tenantId, CancellationToken ct);
+        DateTime? createdFromUtc, DateTime? createdToUtc, DeliveryStatus? status, bool includeTest, string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", DeliveryApiRoutes.Inbox)]
     Task<ErrorOr<MessagePageResponse<ReceivedMessageSummaryResponse>>> GetReceivedMessagesAsync(
-        IReadOnlyList<Guid>? ids, DeliveryStatus? status, string? messageType, DateTime? createdFrom, DateTime? createdTo, DateTime? dueBefore,
+        IReadOnlyList<Guid>? ids, DeliveryStatus? status, string? messageType, DateTime? createdFromUtc, DateTime? createdToUtc, DateTime? dueBeforeUtc,
         bool includeTest, int limit, string? after, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", DeliveryApiRoutes.InboxRetry)]
@@ -43,7 +43,7 @@ internal interface IDeliveryApi
     [HttpCall("GET", DeliveryApiRoutes.Outbox)]
     Task<ErrorOr<MessagePageResponse<OutgoingMessageSummaryResponse>>> GetOutgoingMessagesAsync(
         IReadOnlyList<Guid>? ids, DeliveryStatus? status, string? messageType, string? channel, DeliveryTargetKind? targetKind, string? targetId,
-        Guid? sourceMessageId, DateTime? createdFrom, DateTime? createdTo, DateTime? dueBefore, bool includeTest, int limit, string? after,
+        Guid? sourceMessageId, DateTime? createdFromUtc, DateTime? createdToUtc, DateTime? dueBeforeUtc, bool includeTest, int limit, string? after,
         string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", DeliveryApiRoutes.OutgoingMessage)]

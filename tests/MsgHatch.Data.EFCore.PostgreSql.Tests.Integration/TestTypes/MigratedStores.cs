@@ -33,7 +33,7 @@ public static class MigratedStores
     /// first call.
     /// </summary>
     public static PostgreSqlTestDatabase Of(PostgreSqlFixture server, string name, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>
-        server.Database(name, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct));
+        server.Database(name, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct).AsTask());
 
     /// <summary>
     /// A database of the inbox in the transaction of the host (D331), by default <c>host</c>: the migrations of the package

@@ -39,7 +39,7 @@ public sealed class ReadmeIntegTests(PostgreSqlFixture server)
         await serviceProvider.MigrateMsgHatchAsync(o => o.UseNpgsql(migrationConnectionString), cancellationToken);
         #endregion
         #region readme:script
-        var script = await serviceProvider.ScriptMsgHatchMigrationsAsync(cancellationToken);
+        var script = serviceProvider.ScriptMsgHatchMigrations();
         #endregion
 
         // Assert

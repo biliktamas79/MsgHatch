@@ -76,6 +76,10 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: the delivery client sends the query values and the body values of a UTC time with the names of D379, so it needs the delivery routes of 0.16.0.
+
 ### 0.11.0 (2026-12-01)
 
 - The client of the traffic hub (D347): `UseTrafficApiClient` with `TrafficApiClientOptions` of the section `TrafficApiClient`, which implements `ITrafficQueries` of `MsgHatch.Domain` 0.11.0 over `Microsoft.AspNetCore.SignalR.Client`. A watch connects again after the end of its connection, and skips each second that it gave before. The package depends on `Microsoft.AspNetCore.SignalR.Client`.

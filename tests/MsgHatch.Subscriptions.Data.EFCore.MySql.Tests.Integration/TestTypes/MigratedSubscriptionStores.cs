@@ -30,7 +30,7 @@ public static class MigratedSubscriptionStores
     /// first call.
     /// </summary>
     public static MySqlTestDatabase Of(MySqlFixture server, string name, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>
-        server.Database(name, TablePrefix, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct));
+        server.Database(name, TablePrefix, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct).AsTask());
 
     /// <summary>The store of a tenant key on the database.</summary>
     public static EntityFrameworkSubscriptionStore StoreOf(MySqlTestDatabase database, TenantKey key) =>

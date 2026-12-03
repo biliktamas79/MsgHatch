@@ -50,7 +50,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     [Theory]
     [InlineData("POST", "/delivery/channels/Test/pause", "{}")]
     [InlineData("POST", "/delivery/channels/Test/resume", null)]
-    [InlineData("POST", "/delivery/purge", """{"finishedBefore":"2030-01-01T00:00:00Z","maxCount":10}""")]
+    [InlineData("POST", "/delivery/purge", """{"finishedBeforeUtc":"2030-01-01T00:00:00Z","maxCount":10}""")]
     [InlineData("DELETE", "/delivery/test-data", null)]
     public async Task GlobalRoute_TenantId_Gives400WithTheErrorTypeAndCallsNoService(string method, string path, string? body)
     {
@@ -163,7 +163,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     [InlineData("/delivery/outbox?targetKind=User")]
     [InlineData("/delivery/outbox?targetKind=Tenant&targetId=1")]
     [InlineData("/delivery/outbox?ids=not-a-guid")]
-    [InlineData("/delivery/inbox?createdFrom=yesterday")]
+    [InlineData("/delivery/inbox?createdFromUtc=yesterday")]
     [InlineData("/delivery/traffic?includeTest=yes")]
     [InlineData("/delivery/channels?tenantId=")]
     [InlineData("/delivery/outbox?channel=bad-name")]
@@ -199,7 +199,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task Purge_BodyWithNoMaxCount_Gives400WithTheErrorTypeAndCallsNoService()
     {
         // Act
-        var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/purge", """{"finishedBefore":"2030-01-01T00:00:00Z"}"""), Ct);
+        var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/purge", """{"finishedBeforeUtc":"2030-01-01T00:00:00Z"}"""), Ct);
 
         // Assert
         Assert.Equal(

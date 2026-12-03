@@ -33,7 +33,7 @@ public static class MigratedStores
     /// first call.
     /// </summary>
     public static TestDatabase Of(SqlServerFixture server, string name, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>
-        server.Database(name, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct));
+        server.Database(name, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct).AsTask());
 
     /// <summary>
     /// The database <c>host</c> of the inbox in the transaction of the host (D331): the migrations of the package create the

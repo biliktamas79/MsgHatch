@@ -61,6 +61,7 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `TrafficHubOptions.CanWatch` is `Func<ClaimsPrincipal, string?, string?, CancellationToken, ValueTask<bool>>`, and the hub awaits it, so a rule can read a database (D378).
+- Breaking: the delivery routes read the query values `createdFromUtc`, `createdToUtc`, and `dueBeforeUtc`, and the body values `finishedBeforeUtc`, `createdFromUtc`, `createdToUtc`, and `dueBeforeUtc` (D379).
 
 ### 0.15.0 (2026-12-02)
 

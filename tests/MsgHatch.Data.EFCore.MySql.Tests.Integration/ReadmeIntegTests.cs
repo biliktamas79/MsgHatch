@@ -39,7 +39,7 @@ public sealed class ReadmeIntegTests(MySqlFixture server)
             o => o.UseMySql(migrationConnectionString, ServerVersion.Parse("8.4.0-mysql")), cancellationToken);
         #endregion
         #region readme:script
-        var script = await serviceProvider.ScriptMsgHatchMigrationsAsync(cancellationToken);
+        var script = serviceProvider.ScriptMsgHatchMigrations();
         #endregion
 
         // Assert

@@ -106,7 +106,7 @@ public sealed class EntityFrameworkMySqlStoreExtensionsIntegTests(MySqlFixture s
     }
 
     [Fact]
-    public async Task ScriptMsgHatchMigrationsAsync_EmptyDatabase_CreatesTheSchemaOfTheMigrationsAndASecondRunChangesNothing()
+    public async Task ScriptMsgHatchMigrations_EmptyDatabase_CreatesTheSchemaOfTheMigrationsAndASecondRunChangesNothing()
     {
         // Arrange
         var scripted = server.Database("script", MigratedStores.TablePrefix);
@@ -118,7 +118,7 @@ public sealed class EntityFrameworkMySqlStoreExtensionsIntegTests(MySqlFixture s
             await migrating.MigrateMsgHatchAsync(ct: Ct);
         }
 
-        var script = await provider.ScriptMsgHatchMigrationsAsync(Ct);
+        var script = provider.ScriptMsgHatchMigrations();
 
         // Act
         await scripted.ExecuteScriptAsync(script, Ct);

@@ -14,6 +14,8 @@ public sealed class ChannelStateUnitTests
 
     private static readonly ChannelState _otherDown = ChannelState.AfterDown(null, _down with { ErrorCode = 429 })!;
 
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
     public void Change_InsertThatLosesToTheSameChange_ReadsTheLatestRowAgainAndAddsNoRow()
     {
@@ -68,12 +70,12 @@ public sealed class ChannelStateUnitTests
 
         // Act
         var changed = await ChannelState.ChangeAsync(
-            () =>
+            _ =>
             {
                 reads++;
                 return ValueTask.FromResult<ChannelState?>(null);
             },
-            latest => ChannelState.AfterDown(latest, _down), static _ => ValueTask.FromResult(false));
+            latest => ChannelState.AfterDown(latest, _down), static (_, _) => ValueTask.FromResult(false), Ct);
 
         // Assert
         Assert.Equal((Errors.Conflict, ChannelState.ChangeTries), (changed.Error?.Type, reads));
@@ -87,7 +89,7 @@ public sealed class ChannelStateUnitTests
 
         // Act
         var changed = await ChannelState.ChangeAsync(
-            () => ValueTask.FromResult(reads.Dequeue()), latest => ChannelState.AfterDown(latest, _down), static _ => ValueTask.FromResult(false));
+            _ => ValueTask.FromResult(reads.Dequeue()), latest => ChannelState.AfterDown(latest, _down), static (_, _) => ValueTask.FromResult(false), Ct);
 
         // Assert
         Assert.Equal((false, 0), (changed.Value, reads.Count));
@@ -102,16 +104,43 @@ public sealed class ChannelStateUnitTests
 
         // Act
         var changed = await ChannelState.ChangeAsync(
-            () => ValueTask.FromResult(reads.Dequeue()),
+            _ => ValueTask.FromResult(reads.Dequeue()),
             latest => ChannelState.AfterUp(latest, TestChannel.Id, reason: null, _nowUtc.AddMinutes(1)) ?? ChannelState.AfterDown(latest, _down),
-            row =>
+            (row, _) =>
             {
                 inserted.Add(row);
                 return ValueTask.FromResult(inserted.Count > 1);
-            });
+            },
+            Ct);
 
         // Assert
         Assert.Equal((true, "1,2"), (changed.Value, string.Join(',', inserted.Select(static row => row.Version))));
+    }
+
+    [Fact]
+    public async Task ChangeAsync_Token_GivesItToTheReadAndTheInsert_D379()
+    {
+        // Arrange
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var tokens = new List<CancellationToken>();
+
+        // Act
+        var changed = await ChannelState.ChangeAsync(
+            token =>
+            {
+                tokens.Add(token);
+                return ValueTask.FromResult<ChannelState?>(null);
+            },
+            latest => ChannelState.AfterDown(latest, _down),
+            (_, token) =>
+            {
+                tokens.Add(token);
+                return ValueTask.FromResult(true);
+            },
+            source.Token);
+
+        // Assert
+        Assert.Equal((true, 2, true), (changed.Value, tokens.Count, tokens.TrueForAll(token => token == source.Token)));
     }
 
     [Fact]

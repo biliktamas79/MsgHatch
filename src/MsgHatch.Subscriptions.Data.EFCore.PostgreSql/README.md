@@ -33,13 +33,14 @@ services.AddMsgHatch()
 await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 ```
 
-`ScriptMsgHatchMigrationsAsync` gives one idempotent script of the migrations of both contexts, and the option `RequireCurrentSchema` checks the history tables of both contexts at the start of the host.
+`ScriptMsgHatchMigrations` gives one idempotent script of the migrations of both contexts, and the option `RequireCurrentSchema` checks the history tables of both contexts at the start of the host.
 
 ## Version history
 
 ### 0.16.0 (2026-12-02)
 
 - The package depends on `MsgHatch.Data.EFCore.PostgreSql` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
+- The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
 
 ### 0.7.1 (2026-11-26)
 

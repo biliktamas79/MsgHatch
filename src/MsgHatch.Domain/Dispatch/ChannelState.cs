@@ -103,21 +103,23 @@ public sealed record ChannelState(
     /// <param name="readLatest">Reads the latest row of the channel, or null for no row.</param>
     /// <param name="next">Gives the row to add after the latest row, or null for no change.</param>
     /// <param name="tryInsert">Inserts the row, and gives false when the store has its version.</param>
+    /// <param name="ct">The token of the call, which the read and the insert get.</param>
     /// <returns>True when it added a row, false for no change, or <see cref="Errors.Conflict"/> after the last try.</returns>
     public static async ValueTask<ErrorOr<bool>> ChangeAsync(
-        Func<ValueTask<ChannelState?>> readLatest, Func<ChannelState?, ChannelState?> next, Func<ChannelState, ValueTask<bool>> tryInsert)
+        Func<CancellationToken, ValueTask<ChannelState?>> readLatest, Func<ChannelState?, ChannelState?> next,
+        Func<ChannelState, CancellationToken, ValueTask<bool>> tryInsert, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(readLatest);
         ArgumentNullException.ThrowIfNull(next);
         ArgumentNullException.ThrowIfNull(tryInsert);
         for (var attempt = 0; attempt < ChangeTries; attempt++)
         {
-            if (next(await readLatest()) is not { } row)
+            if (next(await readLatest(ct)) is not { } row)
             {
                 return false;
             }
 
-            if (await tryInsert(row))
+            if (await tryInsert(row, ct))
             {
                 return true;
             }

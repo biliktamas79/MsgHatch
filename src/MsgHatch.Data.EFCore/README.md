@@ -152,7 +152,7 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 
 - A host calls the method at its start. Where only the pipeline has the rights to change the schema, a separate console app of the pipeline calls it, and the service gets only the rights to read and write rows. The example `examples/SchemaMigrator` is such a console app.
 - An optional action gives the migration its own provider setup on top of the setup of the stores, for example `o => o.UseSqlServer(migrationConnectionString)`. With no action, the migration uses the setup of the stores. MsgHatch never logs a connection string.
-- `ScriptMsgHatchMigrationsAsync` gives an idempotent SQL script of the migrations, for a pipeline or a database administrator that runs only SQL.
+- `ScriptMsgHatchMigrations` gives an idempotent SQL script of the migrations, for a pipeline or a database administrator that runs only SQL.
 - With the option `RequireCurrentSchema`, the start of the host fails when a migration is not applied. The message names the context and the migration. The check reads only the history tables.
 - A provider package ships the migrations of its context. For a provider with no MsgHatch package, the host generates the migrations of the MsgHatch contexts in its own assembly, for example `o => o.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly("MyHost"))` and `dotnet ef migrations add InitialMsgHatch --context MsgHatchDbContext`. `MigrateMsgHatchAsync` applies them.
 
@@ -189,6 +189,7 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 ### 0.16.0 (2026-12-02)
 
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
+- Breaking: `ScriptMsgHatchMigrations` is synchronous and takes no token, in place of `ScriptMsgHatchMigrationsAsync`, and `MigrateMsgHatchAsync` returns `ValueTask` (D379).
 
 ### 0.9.0 (2026-11-26)
 

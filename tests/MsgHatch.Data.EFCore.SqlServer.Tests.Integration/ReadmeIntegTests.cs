@@ -38,7 +38,7 @@ public sealed class ReadmeIntegTests(SqlServerFixture server)
         await serviceProvider.MigrateMsgHatchAsync(o => o.UseSqlServer(migrationConnectionString), cancellationToken);
         #endregion
         #region readme:script
-        var script = await serviceProvider.ScriptMsgHatchMigrationsAsync(cancellationToken);
+        var script = serviceProvider.ScriptMsgHatchMigrations();
         #endregion
 
         // Assert

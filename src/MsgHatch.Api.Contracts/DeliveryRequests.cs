@@ -9,21 +9,21 @@ namespace MsgHatch.Api.Contracts;
 public sealed record PauseRequest(string? Note = null);
 
 /// <summary>The body of <c>POST {prefix}/purge</c> (D128, D291).</summary>
-/// <param name="FinishedBefore">The time before which a message must finish, in UTC.</param>
+/// <param name="FinishedBeforeUtc">The time before which a message must finish, in UTC.</param>
 /// <param name="MaxCount">The maximum number of messages of the inbox and of the outbox.</param>
-public sealed record PurgeRequest(DateTime FinishedBefore, int MaxCount);
+public sealed record PurgeRequest(DateTime FinishedBeforeUtc, int MaxCount);
 
 /// <summary>The body of <c>POST {prefix}/inbox/retry</c> and <c>POST {prefix}/inbox/cancel</c>: the filters of the query (D291).</summary>
 /// <param name="Ids">The ids, or null.</param>
 /// <param name="Status">The status, or null.</param>
 /// <param name="MessageType">The message type, or null.</param>
-/// <param name="CreatedFrom">The earliest creation time in UTC, included, or null.</param>
-/// <param name="CreatedTo">The creation time in UTC that ends the range, not included, or null.</param>
-/// <param name="DueBefore">Matches only the pending messages whose next try time is before it, or null.</param>
+/// <param name="CreatedFromUtc">The earliest creation time in UTC, included, or null.</param>
+/// <param name="CreatedToUtc">The creation time in UTC that ends the range, not included, or null.</param>
+/// <param name="DueBeforeUtc">Matches only the pending messages whose next try time is before it, or null.</param>
 /// <param name="IncludeTest">True also matches the test messages.</param>
 public sealed record InboxFilterRequest(
-    IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, DateTime? CreatedFrom = null,
-    DateTime? CreatedTo = null, DateTime? DueBefore = null, bool IncludeTest = false)
+    IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, DateTime? CreatedFromUtc = null,
+    DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null, bool IncludeTest = false)
 {
     /// <summary>
     /// Gives the body of a retry or a cancel of the inbox (D228). A bulk action reads its messages page by page, so the body
@@ -48,14 +48,14 @@ public sealed record InboxFilterRequest(
 /// <param name="TargetKind">The kind of the delivery target. It comes with <paramref name="TargetId"/>, or both are null.</param>
 /// <param name="TargetId">The id of the delivery target, or null.</param>
 /// <param name="SourceMessageId">The id of the event that gave the message, or null.</param>
-/// <param name="CreatedFrom">The earliest creation time in UTC, included, or null.</param>
-/// <param name="CreatedTo">The creation time in UTC that ends the range, not included, or null.</param>
-/// <param name="DueBefore">Matches only the pending messages whose next try time is before it, or null.</param>
+/// <param name="CreatedFromUtc">The earliest creation time in UTC, included, or null.</param>
+/// <param name="CreatedToUtc">The creation time in UTC that ends the range, not included, or null.</param>
+/// <param name="DueBeforeUtc">Matches only the pending messages whose next try time is before it, or null.</param>
 /// <param name="IncludeTest">True also matches the test messages.</param>
 public sealed record OutboxFilterRequest(
     IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, string? Channel = null,
-    DeliveryTargetKind? TargetKind = null, string? TargetId = null, Guid? SourceMessageId = null, DateTime? CreatedFrom = null,
-    DateTime? CreatedTo = null, DateTime? DueBefore = null, bool IncludeTest = false)
+    DeliveryTargetKind? TargetKind = null, string? TargetId = null, Guid? SourceMessageId = null, DateTime? CreatedFromUtc = null,
+    DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null, bool IncludeTest = false)
 {
     /// <summary>
     /// Gives the body of a retry or a cancel of the outbox (D228). A bulk action reads its messages page by page, so the body

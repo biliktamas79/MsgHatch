@@ -254,5 +254,5 @@
     private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
     private static string WindowText(TrafficBarData bar) =>
-        string.Create(CultureInfo.InvariantCulture, $"Bar {bar.StartUtc:HH:mm:ss} to {bar.EndUtc:HH:mm:ss} UTC, {bar.Covered} s");
+        string.Create(CultureInfo.InvariantCulture, $"Bar {bar.FromUtc:HH:mm:ss} to {bar.ToUtc:HH:mm:ss} UTC, {bar.Covered} s");
 }

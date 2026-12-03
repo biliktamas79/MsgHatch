@@ -76,7 +76,7 @@ public sealed class EntityFrameworkSqlServerStoreExtensionsIntegTests(SqlServerF
     }
 
     [Fact]
-    public async Task ScriptMsgHatchMigrationsAsync_EmptyDatabase_CreatesTheSchemaOfTheMigrationsAndASecondRunChangesNothing()
+    public async Task ScriptMsgHatchMigrations_EmptyDatabase_CreatesTheSchemaOfTheMigrationsAndASecondRunChangesNothing()
     {
         // Arrange
         var scripted = server.Database("script");
@@ -88,7 +88,7 @@ public sealed class EntityFrameworkSqlServerStoreExtensionsIntegTests(SqlServerF
             await migrating.MigrateMsgHatchAsync(ct: Ct);
         }
 
-        var script = await provider.ScriptMsgHatchMigrationsAsync(Ct);
+        var script = provider.ScriptMsgHatchMigrations();
 
         // Act
         await SqlServerSchema.RunScriptAsync(scripted, script, Ct);

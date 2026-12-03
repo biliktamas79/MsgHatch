@@ -150,7 +150,8 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
         ArgumentNullException.ThrowIfNull(down);
         return _states.RunAsync(
             async () => await ChannelState.ChangeAsync(
-                async () => await LatestStateAsync(down.Channel, ct), latest => ChannelState.AfterDown(latest, down), row => TryAddStateAsync(row, ct)),
+                async token => await LatestStateAsync(down.Channel, token), latest => ChannelState.AfterDown(latest, down),
+                (row, token) => TryAddStateAsync(row, token), ct),
             ct);
     }
 
@@ -169,8 +170,8 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         _states.RunAsync(
             async () => await ChannelState.ChangeAsync(
-                async () => await LatestStateAsync(channel, ct), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc),
-                row => TryAddStateAsync(row, ct)),
+                async token => await LatestStateAsync(channel, token), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc),
+                (row, token) => TryAddStateAsync(row, token), ct),
             ct);
 
     /// <inheritdoc />

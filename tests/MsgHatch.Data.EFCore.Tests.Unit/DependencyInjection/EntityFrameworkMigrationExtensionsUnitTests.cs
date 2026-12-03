@@ -113,31 +113,16 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
     }
 
     [Fact]
-    public async Task ScriptMsgHatchMigrationsAsync_SqlServerContextWithNoMigrations_GivesTheScriptOfItsHistoryTableInItsSchema()
+    public async Task ScriptMsgHatchMigrations_SqlServerContextWithNoMigrations_GivesTheScriptOfItsHistoryTableInItsSchema()
     {
         // Arrange
         await using var provider = Build(static o => o.UseSqlServer("Server=127.0.0.1,1;Database=script"));
 
         // Act
-        var script = await provider.ScriptMsgHatchMigrationsAsync(Ct);
+        var script = provider.ScriptMsgHatchMigrations();
 
         // Assert
         Assert.Contains("CREATE TABLE [msghatch].[__StoreMigrations]", script, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ScriptMsgHatchMigrationsAsync_CancelledToken_ThrowsOperationCanceledException()
-    {
-        // Arrange
-        await using var provider = Build(_database.ConnectionString);
-        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        await cancelled.CancelAsync();
-
-        // Act
-        var exception = await Record.ExceptionAsync(() => provider.ScriptMsgHatchMigrationsAsync(cancelled.Token));
-
-        // Assert
-        Assert.IsType<OperationCanceledException>(exception);
     }
 
     [Fact]

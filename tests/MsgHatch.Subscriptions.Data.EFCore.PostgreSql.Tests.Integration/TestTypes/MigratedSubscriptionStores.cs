@@ -31,7 +31,7 @@ public static class MigratedSubscriptionStores
     /// first call.
     /// </summary>
     public static PostgreSqlTestDatabase Of(PostgreSqlFixture server, string name, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>
-        server.Database(name, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct));
+        server.Database(name, (database, ct) => ServicesOf(database, configureOptions).MigrateMsgHatchAsync(ct: ct).AsTask());
 
     /// <summary>The store of a tenant key on the database.</summary>
     public static EntityFrameworkSubscriptionStore StoreOf(PostgreSqlTestDatabase database, TenantKey key, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>

@@ -104,7 +104,7 @@ public static class DeliveryRules
         : CheckRange(createdFromUtc, createdToUtc);
 
     private static Error? CheckRange(DateTime? createdFromUtc, DateTime? createdToUtc) =>
-        createdFromUtc >= createdToUtc ? Invalid("createdFrom is not before createdTo.") : null;
+        createdFromUtc >= createdToUtc ? Invalid("createdFromUtc is not before createdToUtc.") : null;
 
     private static Error NoFilter() => Invalid("A retry or a cancel needs at least one filter, so one call cannot change the whole store.");
 

@@ -23,6 +23,10 @@ It also reads an outcome as a number, which the default JSON protocol of SignalR
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: each member of a UTC time of the delivery requests ends with `Utc`: `PurgeRequest.FinishedBeforeUtc`, and `CreatedFromUtc`, `CreatedToUtc`, and `DueBeforeUtc` of `InboxFilterRequest` and `OutboxFilterRequest`, also in the JSON (D379).
+
 ### 0.11.0 (2026-12-01)
 
 - `TrafficHubJson`, the source-generated JSON of the messages of the traffic hub (D347): `TrafficSecond` and the list of `TrafficScope` of `MsgHatch.Domain` 0.11.0, with camelCase names and enum values as text.

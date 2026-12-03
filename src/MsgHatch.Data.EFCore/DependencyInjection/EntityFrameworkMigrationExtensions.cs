@@ -22,7 +22,7 @@ public static class EntityFrameworkMigrationExtensions
     /// </param>
     /// <param name="ct">The cancel token.</param>
     /// <returns>The task of the migration.</returns>
-    public static async Task MigrateMsgHatchAsync(
+    public static async ValueTask MigrateMsgHatchAsync(
         this IServiceProvider services, Action<DbContextOptionsBuilder>? configure = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -37,12 +37,10 @@ public static class EntityFrameworkMigrationExtensions
     /// administrator that runs only SQL. A second run of the script changes nothing.
     /// </summary>
     /// <param name="services">The services of a host with a setup method of the EF Core stores.</param>
-    /// <param name="ct">The cancel token.</param>
     /// <returns>The script.</returns>
-    public static Task<string> ScriptMsgHatchMigrationsAsync(this IServiceProvider services, CancellationToken ct = default)
+    public static string ScriptMsgHatchMigrations(this IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(string.Join(Environment.NewLine, services.GetServices<IStoreContextMigrator>().Select(static migrator => migrator.Script())));
+        return string.Join(Environment.NewLine, services.GetServices<IStoreContextMigrator>().Select(static migrator => migrator.Script()));
     }
 }

@@ -29,6 +29,10 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `TrafficBarData` has `FromUtc` and `ToUtc` in place of `StartUtc` and `EndUtc`, and each public type of the live traffic page has its own file (D379).
+
 ### 0.13.0 (2026-12-02)
 
 - The outbox filter accepts the target kind `Addresses` with a target id or with an empty one (D352).

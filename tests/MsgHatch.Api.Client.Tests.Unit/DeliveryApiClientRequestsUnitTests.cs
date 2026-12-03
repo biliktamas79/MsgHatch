@@ -83,6 +83,34 @@ public sealed class DeliveryApiClientRequestsUnitTests
     }
 
     [Fact]
+    public async Task Queries_TimesOfTheQuery_SendTheQueryNamesWithUtc_D379()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, "{}");
+        await using var provider = AProvider(handler);
+        await using var scope = provider.CreateAsyncScope();
+        var queries = scope.ServiceProvider.GetRequiredService<IDeliveryQueries>();
+        var to = _time.AddDays(1);
+        var due = _time.AddHours(9);
+
+        // Act
+        await queries.GetTrafficAsync(new TrafficQuery(CreatedFromUtc: _time, CreatedToUtc: to), Ct);
+        await queries.GetReceivedMessagesAsync(new InboxQuery(CreatedFromUtc: _time, CreatedToUtc: to, DueBeforeUtc: due), Ct);
+        await queries.GetOutgoingMessagesAsync(new OutboxQuery(CreatedFromUtc: _time, CreatedToUtc: to, DueBeforeUtc: due), Ct);
+
+        // Assert
+        Assert.Equal(
+            [
+                "/delivery/traffic?createdFromUtc=2030-01-01T00%3A00%3A00.0000000Z&createdToUtc=2030-01-02T00%3A00%3A00.0000000Z&includeTest=false",
+                "/delivery/inbox?createdFromUtc=2030-01-01T00%3A00%3A00.0000000Z&createdToUtc=2030-01-02T00%3A00%3A00.0000000Z"
+                    + "&dueBeforeUtc=2030-01-01T09%3A00%3A00.0000000Z&includeTest=false&limit=50",
+                "/delivery/outbox?createdFromUtc=2030-01-01T00%3A00%3A00.0000000Z&createdToUtc=2030-01-02T00%3A00%3A00.0000000Z"
+                    + "&dueBeforeUtc=2030-01-01T09%3A00%3A00.0000000Z&includeTest=false&limit=50",
+            ],
+            handler.Uris.Select(static uri => uri.PathAndQuery));
+    }
+
+    [Fact]
     public async Task Queries_KeyOfNoTenant_SendNoTenantId()
     {
         // Arrange

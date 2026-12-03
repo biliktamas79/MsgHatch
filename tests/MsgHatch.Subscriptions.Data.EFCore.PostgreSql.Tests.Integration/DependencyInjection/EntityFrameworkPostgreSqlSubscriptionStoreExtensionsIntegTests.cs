@@ -55,7 +55,7 @@ public sealed class EntityFrameworkPostgreSqlSubscriptionStoreExtensionsIntegTes
     }
 
     [Fact]
-    public async Task ScriptMsgHatchMigrationsAsync_EmptyDatabase_CreatesTheSchemaOfTheMigrationsOfBothPackagesAndASecondRunChangesNothing()
+    public async Task ScriptMsgHatchMigrations_EmptyDatabase_CreatesTheSchemaOfTheMigrationsOfBothPackagesAndASecondRunChangesNothing()
     {
         // Arrange
         var scripted = server.Database("script");
@@ -67,7 +67,7 @@ public sealed class EntityFrameworkPostgreSqlSubscriptionStoreExtensionsIntegTes
             await migrating.MigrateMsgHatchAsync(ct: Ct);
         }
 
-        var script = await provider.ScriptMsgHatchMigrationsAsync(Ct);
+        var script = provider.ScriptMsgHatchMigrations();
 
         // Act
         await scripted.ExecuteAsync(script, Ct);

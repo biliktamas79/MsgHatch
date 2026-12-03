@@ -134,7 +134,7 @@ public sealed class TrafficHistoryUnitTests
         var latest = history.Latest;
 
         // Assert
-        Assert.Equal((_start, 5), (latest!.StartUtc, latest.Covered));
+        Assert.Equal((_start, 5), (latest!.FromUtc, latest.Covered));
         Assert.Equal([new TrafficReceivedRow("A", false, 1, 0)], history.ReceivedRows);
         Assert.Equal(2, Assert.Single(history.OutgoingRows).PerSecond["Succeeded"]);
     }

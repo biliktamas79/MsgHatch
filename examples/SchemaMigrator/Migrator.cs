@@ -51,7 +51,7 @@ public static class Migrator
         using var host = Build(builder, options.ConnectionString, options.Provider);
         if (args is ["--script", var path])
         {
-            await File.WriteAllTextAsync(path, await host.Services.ScriptMsgHatchMigrationsAsync(ct), ct);
+            await File.WriteAllTextAsync(path, host.Services.ScriptMsgHatchMigrations(), ct);
             await output.WriteLineAsync($"Wrote the idempotent script of the MsgHatch migrations to {path}.");
         }
         else

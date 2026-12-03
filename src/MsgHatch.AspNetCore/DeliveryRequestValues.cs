@@ -27,8 +27,8 @@ internal static class DeliveryRequestValues
 
     public static ErrorOr<TrafficQuery> TrafficQueryOf(IQueryCollection query)
     {
-        var from = Optional(query[DeliveryApiRoutes.Query.CreatedFrom], TimeOf);
-        var to = Optional(query[DeliveryApiRoutes.Query.CreatedTo], TimeOf);
+        var from = Optional(query[DeliveryApiRoutes.Query.CreatedFromUtc], TimeOf);
+        var to = Optional(query[DeliveryApiRoutes.Query.CreatedToUtc], TimeOf);
         var status = Optional(query[DeliveryApiRoutes.Query.Status], EnumOf<DeliveryStatus>);
         var includeTest = Optional(query[DeliveryApiRoutes.Query.IncludeTest], BoolOf);
         return from.Error ?? to.Error ?? status.Error ?? includeTest.Error
@@ -55,7 +55,7 @@ internal static class DeliveryRequestValues
     {
         var type = Optional(body.MessageType, MessageTypeOf);
         return type.Error ?? (ErrorOr<InboxQuery>)new InboxQuery(
-            body.Ids, body.Status, type.Value, Utc(body.CreatedFrom), Utc(body.CreatedTo), Utc(body.DueBefore), body.IncludeTest);
+            body.Ids, body.Status, type.Value, Utc(body.CreatedFromUtc), Utc(body.CreatedToUtc), Utc(body.DueBeforeUtc), body.IncludeTest);
     }
 
     public static ErrorOr<OutboxQuery> OutboxQueryOf(OutboxFilterRequest body)
@@ -64,8 +64,8 @@ internal static class DeliveryRequestValues
         var channel = Optional(body.Channel, ChannelOf);
         var target = TargetOf(body.TargetKind?.ToString(), body.TargetId);
         return type.Error ?? channel.Error ?? target.Error ?? (ErrorOr<OutboxQuery>)new OutboxQuery(
-            body.Ids, body.Status, type.Value, channel.Value, target.Value, body.SourceMessageId, Utc(body.CreatedFrom),
-            Utc(body.CreatedTo), Utc(body.DueBefore), body.IncludeTest);
+            body.Ids, body.Status, type.Value, channel.Value, target.Value, body.SourceMessageId, Utc(body.CreatedFromUtc),
+            Utc(body.CreatedToUtc), Utc(body.DueBeforeUtc), body.IncludeTest);
     }
 
     /// <summary>A time of a body in UTC. A time with no zone is UTC.</summary>
@@ -79,9 +79,9 @@ internal static class DeliveryRequestValues
         var ids = IdsOf(query[DeliveryApiRoutes.Query.Ids]);
         var status = Optional(query[DeliveryApiRoutes.Query.Status], EnumOf<DeliveryStatus>);
         var type = Optional(query[DeliveryApiRoutes.Query.MessageType], MessageTypeOf);
-        var from = Optional(query[DeliveryApiRoutes.Query.CreatedFrom], TimeOf);
-        var to = Optional(query[DeliveryApiRoutes.Query.CreatedTo], TimeOf);
-        var dueBefore = Optional(query[DeliveryApiRoutes.Query.DueBefore], TimeOf);
+        var from = Optional(query[DeliveryApiRoutes.Query.CreatedFromUtc], TimeOf);
+        var to = Optional(query[DeliveryApiRoutes.Query.CreatedToUtc], TimeOf);
+        var dueBefore = Optional(query[DeliveryApiRoutes.Query.DueBeforeUtc], TimeOf);
         var includeTest = Optional(query[DeliveryApiRoutes.Query.IncludeTest], BoolOf);
         var limit = Optional(query[DeliveryApiRoutes.Query.Limit], IntOf);
         var after = Optional(query[DeliveryApiRoutes.Query.After], CursorOf);

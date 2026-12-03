@@ -91,7 +91,7 @@ A pipeline or a database administrator that runs only SQL gets an idempotent scr
 
 [//]: # (snippet: script)
 ```csharp
-var script = await serviceProvider.ScriptMsgHatchMigrationsAsync(cancellationToken);
+var script = serviceProvider.ScriptMsgHatchMigrations();
 ```
 
 With `RequireCurrentSchema`, the start of the service fails when a migration is not applied. The check reads only the history table:
@@ -108,6 +108,10 @@ With `RequireCurrentSchema`, the start of the service fails when a migration is 
 ```
 
 ## Version history
+
+### 0.16.0 (2026-12-02)
+
+- The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
 
 ### 0.9.0 (2026-11-26)
 

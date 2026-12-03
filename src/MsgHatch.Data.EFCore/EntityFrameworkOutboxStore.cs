@@ -126,8 +126,8 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
         ArgumentNullException.ThrowIfNull(down);
         return _contexts.RunAsync(
             async context => await ChannelState.ChangeAsync(
-                async () => await LatestStateAsync(context, down.Channel, ct), latest => ChannelState.AfterDown(latest, down),
-                async row => await TryAddStateAsync(context, row, ct)),
+                async token => await LatestStateAsync(context, down.Channel, token), latest => ChannelState.AfterDown(latest, down),
+                async (row, token) => await TryAddStateAsync(context, row, token), ct),
             ct);
     }
 
@@ -150,8 +150,8 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         _contexts.RunAsync(
             async context => await ChannelState.ChangeAsync(
-                async () => await LatestStateAsync(context, channel, ct), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc),
-                async row => await TryAddStateAsync(context, row, ct)),
+                async token => await LatestStateAsync(context, channel, token), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc),
+                async (row, token) => await TryAddStateAsync(context, row, token), ct),
             ct);
 
     /// <inheritdoc />

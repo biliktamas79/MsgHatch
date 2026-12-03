@@ -116,7 +116,7 @@ internal static class DeliveryRoutes
 
     private static Task<IResult> PurgeAsync(HttpContext context) =>
         RunGlobalAsync(context, commands => WithBodyAsync(context, _json.PurgeRequest, async body => Json(
-            await commands.PurgeAsync(Utc(body.FinishedBefore), body.MaxCount, context.RequestAborted),
+            await commands.PurgeAsync(Utc(body.FinishedBeforeUtc), body.MaxCount, context.RequestAborted),
             static deleted => deleted,
             _json.DeletedMessages)));
 
