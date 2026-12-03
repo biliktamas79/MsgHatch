@@ -8,6 +8,7 @@ using MsgHatch.Channels.Email.Tests.Unit.Contracts;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using ResendConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Resend.ResendEmailClient>;
+using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Resend.Tests.Unit;
 
@@ -110,7 +111,8 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         string[] bcc = ["bcc1@example.com", "bcc2@example.com"];
         string[] to = ["client1@example.com", "Ödön Űr <odon@example.com>"];
         string[] replyTo = ["support@example.com", "Help <help@example.com>"];
-        var email = TestMessages.AnEmail(to: to, subject: "Ödön Űr rendelése", cc: cc, bcc: bcc, replyTo: replyTo);
+        var email = TestMessages.AnEmail(
+            to: [.. to.Select(An)], subject: "Ödön Űr rendelése", cc: [.. cc.Select(An)], bcc: [.. bcc.Select(An)], replyTo: [.. replyTo.Select(An)]);
         var expected = new JsonObject
         {
             ["from"] = "Example <noreply@example.com>",
@@ -143,7 +145,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var expected = new JsonObject
         {
             ["from"] = "Example <noreply@example.com>",
-            ["to"] = JsonArrayOf(email.To),
+            ["to"] = JsonArrayOf(email.To.Select(static address => address.ToString())),
             ["subject"] = email.Subject,
             ["text"] = email.TextBody,
             ["tags"] = new JsonArray(new JsonObject { ["name"] = "msghatch-id", ["value"] = id.ToString() }),
@@ -198,13 +200,13 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
     public async Task SendAsync_EmailWithASenderAddress_SendsFromTheAddressOfTheEmail()
     {
         // Arrange
-        var email = TestMessages.AnEmail() with { From = "Sales <sales@example.com>" };
+        var email = TestMessages.AnEmail() with { From = An("Sales <sales@example.com>") };
 
         // Act
         await Client.SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Equal(email.From, Assert.Single(_api.Requests).Json?["from"]?.GetValue<string>());
+        Assert.Equal(email.From?.ToString(), Assert.Single(_api.Requests).Json?["from"]?.GetValue<string>());
     }
 
     [Theory]

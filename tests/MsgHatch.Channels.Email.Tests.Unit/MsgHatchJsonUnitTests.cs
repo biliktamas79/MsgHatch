@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
@@ -25,12 +26,43 @@ public sealed class MsgHatchJsonUnitTests
         // Assert
         var email = Assert.IsType<OutgoingMessage<EmailMessage>>(message.Value).Envelope;
         Assert.Equal(
-            ("Ödön Űr rendelése: 1001", "<p>Kedves Ödön &amp; \"Űr\"</p>", "Kedves Ödön", (string?)null, (IReadOnlyList<string>?)null),
+            ("Ödön Űr rendelése: 1001", "<p>Kedves Ödön &amp; \"Űr\"</p>", "Kedves Ödön", (EmailAddress?)null, (IReadOnlyList<EmailAddress>?)null),
             (email.Subject, email.HtmlBody, email.TextBody, email.From, email.Bcc));
-        Assert.Equal(["client1@example.com", "Ödön Űr <odon@example.com>"], email.To);
-        Assert.Equal(["copy@example.com", "second@example.com"], email.Cc!);
-        Assert.Equal(["\"Support, Acme\" <support@example.com>"], email.ReplyTo!);
+        Assert.Equal([new EmailAddress("client1@example.com"), new EmailAddress("odon@example.com", "Ödön Űr")], email.To);
+        Assert.Equal([new EmailAddress("copy@example.com"), new EmailAddress("second@example.com")], email.Cc!);
+        Assert.Equal([new EmailAddress("support@example.com", "Support, Acme")], email.ReplyTo!);
     }
+
+    [Fact]
+    public async Task Serialize_EmailSampleOfVersion1_WritesTheAddressTextsOfTheSample_D389()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderEmail")));
+        await using var provider = services.Build();
+        var json = provider.GetRequiredService<MsgHatchJson>();
+        var sample = Sample("OutgoingEmailMessage.v1.json");
+        var message = json.DeserializeOutgoing(sample).Value;
+
+        // Act
+        var written = json.Serialize(message);
+
+        // Assert
+        Assert.Equal(AddressTextsOf(sample), AddressTextsOf(written.Value));
+    }
+
+    private static string AddressTextsOf(byte[] utf8Json)
+    {
+        using var document = JsonDocument.Parse(utf8Json);
+        var envelope = document.RootElement.GetProperty("envelope");
+        return string.Join(" / ", ((string[])["to", "from", "cc", "bcc", "replyTo"]).Select(name => $"{name}: {TextsOf(envelope.GetProperty(name))}"));
+    }
+
+    private static string TextsOf(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Array => string.Join(" | ", element.EnumerateArray().Select(static item => item.GetString())),
+        _ => element.ToString(),
+    };
 
     private static byte[] Sample(string fileName)
     {

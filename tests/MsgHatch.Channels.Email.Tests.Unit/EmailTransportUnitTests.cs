@@ -6,6 +6,7 @@ using MsgHatch.Domain.Tests.Unit.Contracts;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using NSubstitute;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
+using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Tests.Unit;
 
@@ -48,18 +49,34 @@ public sealed class EmailTransportUnitTests : TransportTestsBase<ITransport>, ID
         // Arrange
         const string redirectTo = "tester@example.com";
         var email = TestMessages.AnEmail(
-            to: ["client1@example.com", "Kovács Ödön <odon@example.com>"], cc: ["cc1@example.com", "cc2@example.com"],
-            bcc: ["bcc1@example.com", "bcc2@example.com"], replyTo: ["support@example.com", "Help <help@example.com>"]);
+            to: [An("client1@example.com"), An("Kovács Ödön <odon@example.com>")], cc: [An("cc1@example.com"), An("cc2@example.com")],
+            bcc: [An("bcc1@example.com"), An("bcc2@example.com")], replyTo: [An("support@example.com"), An("Help <help@example.com>")]);
 
         // Act
         await Transport.SendAsync(TestMessages.AnOutgoingEmail(email), redirectTo, Ct);
 
         // Assert
         var sent = (EmailMessage)_client.ReceivedCalls().Single().GetArguments()[1]!;
-        Assert.Equal([redirectTo], sent.To);
+        Assert.Equal([An(redirectTo)], sent.To);
         Assert.Equal(
-            (email.Subject, email.HtmlBody, email.TextBody, (IReadOnlyList<string>?)null, (IReadOnlyList<string>?)null, email.ReplyTo),
+            (email.Subject, email.HtmlBody, email.TextBody, (IReadOnlyList<EmailAddress>?)null, (IReadOnlyList<EmailAddress>?)null, email.ReplyTo),
             (sent.Subject, sent.HtmlBody, sent.TextBody, sent.Cc, sent.Bcc, sent.ReplyTo));
+    }
+
+    [Theory]
+    [InlineData("not an address")]
+    [InlineData("Tester, QA <tester@example.com>")]
+    public async Task SendAsync_RedirectToThatIsNotAnEmailAddress_ReturnsValidationFailedAndCallsNoClient_D389(string redirectTo)
+    {
+        // Arrange
+        var message = TestMessages.AnOutgoingEmail();
+
+        // Act
+        var result = await Transport.SendAsync(message, redirectTo, Ct); // a redirect address that breaks a rule of D355
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Empty(_client.ReceivedCalls());
     }
 
     [Fact]

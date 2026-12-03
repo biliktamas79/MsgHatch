@@ -5,6 +5,7 @@ using MsgHatch.Templates;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using NSubstitute;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestRoutes;
+using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Tests.Unit;
 
@@ -106,8 +107,8 @@ public sealed class EmailComposerUnitTests
         // Assert
         Assert.Equal(
             [
-                EmailValue.Of(new EmailMessage([firstAddress], "Subject u1", "<p>u1</p>", "Text u1")),
-                EmailValue.Of(new EmailMessage([secondAddress], "Subject u2", "<p>u2</p>", "Text u2")),
+                EmailValue.Of(new EmailMessage([An(firstAddress)], "Subject u1", "<p>u1</p>", "Text u1")),
+                EmailValue.Of(new EmailMessage([An(secondAddress)], "Subject u2", "<p>u2</p>", "Text u2")),
             ],
             result.Value.Select(static email => EmailValue.Of(email.Value)));
     }
@@ -147,20 +148,20 @@ public sealed class EmailComposerUnitTests
     {
         // Arrange
         const string routeAddress = "client1@example.com";
-        var settings = new EmailChannelSettings(To: ["Ödön Űr <odon@example.com>", "second@example.com"]);
+        var settings = new EmailChannelSettings(To: [An("Ödön Űr <odon@example.com>"), An("second@example.com")]);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: routeAddress, settings: settings));
 
         // Assert
-        Assert.Equal([routeAddress, .. settings.To!], Assert.Single(result.Value).Value.To);
+        Assert.Equal([An(routeAddress), .. settings.To!], Assert.Single(result.Value).Value.To);
     }
 
     [Fact]
     public async Task ComposeAsync_NoRouteAddressAndAToList_SendsToTheListOnly_D351()
     {
         // Arrange
-        var settings = new EmailChannelSettings(To: ["first@example.com", "second@example.com"]);
+        var settings = new EmailChannelSettings(To: [An("first@example.com"), An("second@example.com")]);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: null, settings: settings));
@@ -186,7 +187,7 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_CcAndBccOfTheSettings_SendsTheCopiesOfTheSettings()
     {
         // Arrange
-        var settings = new EmailChannelSettings(Cc: ["cc1@example.com", "cc2@example.com"], Bcc: ["bcc1@example.com", "bcc2@example.com"]);
+        var settings = new EmailChannelSettings(Cc: [An("cc1@example.com"), An("cc2@example.com")], Bcc: [An("bcc1@example.com"), An("bcc2@example.com")]);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", settings: settings));
@@ -201,7 +202,7 @@ public sealed class EmailComposerUnitTests
     {
         // Arrange
         _doubles.Sender = new EmailSenderOptions { ReplyTo = "options@example.com" };
-        var settings = new EmailChannelSettings(ReplyTo: ["acme@example.com", "Acme Help <help@example.com>"]);
+        var settings = new EmailChannelSettings(ReplyTo: [An("acme@example.com"), An("Acme Help <help@example.com>")]);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", settings: settings));
@@ -221,7 +222,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
 
         // Assert
-        Assert.Equal([replyTo], Assert.Single(result.Value).Value.ReplyTo!);
+        Assert.Equal([An(replyTo)], Assert.Single(result.Value).Value.ReplyTo!);
     }
 
     [Fact]
@@ -235,7 +236,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
 
         // Assert
-        Assert.Equal(from, Assert.Single(result.Value).Value.From);
+        Assert.Equal(An(from), Assert.Single(result.Value).Value.From);
     }
 
     [Fact]
@@ -246,7 +247,7 @@ public sealed class EmailComposerUnitTests
 
         // Assert
         var email = Assert.Single(result.Value).Value;
-        Assert.Equal(((string?)null, (IReadOnlyList<string>?)null), (email.From, email.ReplyTo));
+        Assert.Equal(((EmailAddress?)null, (IReadOnlyList<EmailAddress>?)null), (email.From, email.ReplyTo));
     }
 
     [Fact]
@@ -267,7 +268,7 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_RouteAddressThatIsAlsoInTheToList_FailsThatRouteWithValidationFailed_D355()
     {
         // Arrange
-        var settings = new EmailChannelSettings(To: ["CLIENT1@example.com"]); // the route address in other letter case
+        var settings = new EmailChannelSettings(To: [An("CLIENT1@example.com")]); // the route address in other letter case
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: "client1@example.com", settings: settings));
@@ -283,24 +284,24 @@ public sealed class EmailComposerUnitTests
             "Address 1 of To has an at sign in its display name. Address 1 of To is the address of user u1, and the other addresses come from the email settings of the route."
         },
         {
-            "a bad address of the settings with no route address", new DeliveryTarget(DeliveryTargetKind.User, "u1"), null, BadSecondTo(),
-            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to user u1."
+            "a duplicate of the settings with no route address", new DeliveryTarget(DeliveryTargetKind.User, "u1"), null, DuplicateSecondTo(),
+            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to user u1."
         },
         {
-            "a bad address of the directory for a company", new DeliveryTarget(DeliveryTargetKind.Company, "c1"), "client1@example.com", BadSecondTo(),
-            "Address 3 of To is not an address or Name <address>. Address 1 of To is the address of company c1, and the other addresses come from the email settings of the route."
+            "a duplicate of the settings with an address of a company", new DeliveryTarget(DeliveryTargetKind.Company, "c1"), "client1@example.com", DuplicateSecondTo(),
+            "Address 3 of To is the same as address 2 of To, with no regard to case. Address 1 of To is the address of company c1, and the other addresses come from the email settings of the route."
         },
         {
-            "a tenant target", new DeliveryTarget(DeliveryTargetKind.Tenant, ""), null, BadSecondTo(),
-            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to the tenant."
+            "a tenant target", new DeliveryTarget(DeliveryTargetKind.Tenant, ""), null, DuplicateSecondTo(),
+            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to the tenant."
         },
         {
-            "an address target with a name", new DeliveryTarget(DeliveryTargetKind.Addresses, "Sales"), null, BadSecondTo(),
-            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to the address lists Sales."
+            "an address target with a name", new DeliveryTarget(DeliveryTargetKind.Addresses, "Sales"), null, DuplicateSecondTo(),
+            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to the address lists Sales."
         },
         {
-            "an address target with no name", new DeliveryTarget(DeliveryTargetKind.Addresses, ""), null, BadSecondTo(),
-            "Address 2 of To is not an address or Name <address>. The addresses come from the email settings of the route to the address lists."
+            "an address target with no name", new DeliveryTarget(DeliveryTargetKind.Addresses, ""), null, DuplicateSecondTo(),
+            "Address 2 of To is the same as address 1 of To, with no regard to case. The addresses come from the email settings of the route to the address lists."
         },
     };
 
@@ -414,7 +415,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(route);
 
         // Assert
-        Assert.Equal(EmailValue.Of(new EmailMessage(["client1@example.com"], "Subject u1", null, "Text u1")), EmailValue.Of(Assert.Single(result.Value).Value));
+        Assert.Equal(EmailValue.Of(new EmailMessage([An("client1@example.com")], "Subject u1", null, "Text u1")), EmailValue.Of(Assert.Single(result.Value).Value));
         Assert.DoesNotContain(_doubles.Renders, static render => render.Request.Kind == TemplatePartKind.Html);
     }
 
@@ -428,7 +429,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
 
         // Assert
-        Assert.Equal(EmailValue.Of(new EmailMessage(["client1@example.com"], "Subject u1", "<p>u1</p>", null)), EmailValue.Of(Assert.Single(result.Value).Value));
+        Assert.Equal(EmailValue.Of(new EmailMessage([An("client1@example.com")], "Subject u1", "<p>u1</p>", null)), EmailValue.Of(Assert.Single(result.Value).Value));
     }
 
     [Fact]
@@ -499,5 +500,5 @@ public sealed class EmailComposerUnitTests
 
     private static int CodeOf(ErrorOr<EmailMessage> email) => email.IsError ? email.Error.Type.Code : 0;
 
-    private static EmailChannelSettings BadSecondTo() => new(To: ["client2@example.com", "client3(at)example.com"]);
+    private static EmailChannelSettings DuplicateSecondTo() => new(To: [An("client2@example.com"), An("CLIENT2@example.com")]);
 }

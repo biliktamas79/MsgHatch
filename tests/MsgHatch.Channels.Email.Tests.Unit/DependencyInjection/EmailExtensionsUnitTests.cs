@@ -571,7 +571,7 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
         // Assert
         Assert.Equal(
             [from, from],
-            provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static message => ((OutgoingMessage<EmailMessage>)message).Envelope.From));
+            provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static message => ((OutgoingMessage<EmailMessage>)message).Envelope.From?.ToString()));
     }
 
     private static void TwoOrderEmails(

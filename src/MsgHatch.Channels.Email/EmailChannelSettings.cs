@@ -4,10 +4,11 @@ using MsgHatch.Domain.Routing;
 namespace MsgHatch.Channels.Email;
 
 /// <summary>
-/// The settings of an email route. Each address is the address only, or <c>Name &lt;address&gt;</c> (D355). Two values are
-/// equal when their lists are equal in the same order, so that a subscription read back from a store is equal to the
-/// stored one. The JSON has no member for a list that is null, so the JSON of settings with no lists is the JSON of
-/// before the lists.
+/// The settings of an email route. Each address is an <see cref="EmailAddress"/> (D355, D389), and the JSON of an address is
+/// its text. Two values are equal when their lists are equal in the same order, so that a subscription read back from a
+/// store is equal to the stored one. The JSON has no member for a list that is null, so the JSON of settings with no
+/// lists is the JSON of before the lists. A router and the subscription manager read the text of each address through
+/// <see cref="IAddressListSettings"/>.
 /// </summary>
 /// <param name="Language">
 /// The language, or null for the UI language of the user, or the default language of the company for a company target.
@@ -24,8 +25,21 @@ namespace MsgHatch.Channels.Email;
 public sealed partial record EmailChannelSettings(
     string? Language = null,
     EmailFormat Format = EmailFormat.Html,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<string>? To = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<string>? Cc = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<string>? Bcc = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<string>? ReplyTo = null)
-    : ChannelSettings, ILanguageSettings, IAddressListSettings;
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<EmailAddress>? To = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<EmailAddress>? Cc = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<EmailAddress>? Bcc = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull), SequenceEquality] IReadOnlyList<EmailAddress>? ReplyTo = null)
+    : ChannelSettings, ILanguageSettings, IAddressListSettings
+{
+    /// <inheritdoc />
+    IReadOnlyList<string>? IAddressListSettings.To => TextsOf(To);
+
+    /// <inheritdoc />
+    IReadOnlyList<string>? IAddressListSettings.Cc => TextsOf(Cc);
+
+    /// <inheritdoc />
+    IReadOnlyList<string>? IAddressListSettings.Bcc => TextsOf(Bcc);
+
+    private static string[]? TextsOf(IReadOnlyList<EmailAddress>? addresses) =>
+        addresses is null ? null : [.. addresses.Select(static address => address?.ToString() ?? string.Empty)];
+}

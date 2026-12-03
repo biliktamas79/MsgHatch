@@ -5,7 +5,7 @@ namespace MsgHatch;
 /// <summary>
 /// The display name of a sender in the text <c>Name &lt;address&gt;</c> (D385, D389). A name with one of the characters
 /// <c>,;&lt;&gt;()[]:</c>, a double quote, or a backslash is in double quotes, because a provider reads an unquoted comma as
-/// the end of an address. The SES client and the Resend client compile this file.
+/// the end of an address. The email channel, the SES client, and the Resend client compile this file.
 /// </summary>
 internal static class DisplayNames
 {

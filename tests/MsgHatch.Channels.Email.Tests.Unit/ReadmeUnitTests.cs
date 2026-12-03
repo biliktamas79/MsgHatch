@@ -49,9 +49,9 @@ public sealed class ReadmeUnitTests
         #region readme:settings
         var settings = new EmailChannelSettings(
             Language: "hu",
-            To: ["Ödön Űr <odon@example.com>", "orders@example.com"],
-            Bcc: ["archive@example.com"],
-            ReplyTo: ["Support <support@example.com>"]);
+            To: [new EmailAddress("odon@example.com", "Ödön Űr"), new EmailAddress("orders@example.com")],
+            Bcc: [new EmailAddress("archive@example.com")],
+            ReplyTo: [new EmailAddress("support@example.com", "Support")]);
         #endregion
 
         // Act

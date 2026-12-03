@@ -331,7 +331,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
     public async Task CreateAsync_UserSubscriptionWithAReplyTo_StoresTheReplyTo_M27()
     {
         // Arrange
-        var draft = Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(ReplyTo: ["Support <support@acme.example>"]));
+        var draft = Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(ReplyTo: [new EmailAddress("support@acme.example", "Support")]));
 
         // Act
         var created = await Commands.CreateAsync(draft, Ct);

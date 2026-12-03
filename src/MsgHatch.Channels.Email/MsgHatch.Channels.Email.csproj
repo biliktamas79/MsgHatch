@@ -9,4 +9,8 @@
     <ProjectReference Include="..\MsgHatch.Templates\MsgHatch.Templates.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\DisplayNames.cs" Link="Shared\DisplayNames.cs" />
+  </ItemGroup>
+
 </Project>

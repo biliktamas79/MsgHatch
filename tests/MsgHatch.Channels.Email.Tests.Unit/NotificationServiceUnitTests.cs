@@ -11,6 +11,7 @@ using MsgHatch.Templates;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using NSubstitute;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
+using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Tests.Unit;
 
@@ -40,9 +41,9 @@ public sealed class NotificationServiceUnitTests
         Assert.Equal(
             [
                 ((TenantId?)_tenant, new MessageType(type), new DeliveryTarget(DeliveryTargetKind.User, "u1"), $"Email:{emailName}",
-                    (RouteTrace?)new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage(["client1@example.com"], "Order 3 for u1", "<p>Total: 1234.5</p>", "Total: 1234.5"))),
+                    (RouteTrace?)new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage([An("client1@example.com")], "Order 3 for u1", "<p>Total: 1234.5</p>", "Total: 1234.5"))),
                 (_tenant, new MessageType(type), new DeliveryTarget(DeliveryTargetKind.User, "u2"), $"Email:{emailName}",
-                    new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage(["client2@example.com"], "u2 rendelése: 3", "<p>Összeg: 1234,5</p>", null))),
+                    new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage([An("client2@example.com")], "u2 rendelése: 3", "<p>Összeg: 1234,5</p>", null))),
             ],
             provider.GetRequiredService<InMemoryOutboxStore>().GetMessages()
                 .Select(static message => (message.Tenant, message.Type, message.Target, message.ContentType, message.Trace, EmailValue.Of(((OutgoingMessage<EmailMessage>)message).Envelope))));

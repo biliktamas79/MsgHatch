@@ -14,20 +14,26 @@ namespace MsgHatch.Channels.Email;
 /// template scope, and renders one email for each route. The text body is optional. An email goes to the address of the
 /// route and then to the <c>To</c> list of the settings, with the <c>Cc</c> and <c>Bcc</c> lists of the settings, the
 /// <c>ReplyTo</c> of the settings or else of the sender options, and the <c>From</c> of the sender options (D351, D354). A
-/// route with an address that breaks a rule of D355 fails alone. A composer is a tenant service (D126), so it gets the
+/// route with an address that breaks a rule of D355 fails alone. The composer reads the address of a route and the
+/// addresses of the sender options as <see cref="EmailAddress"/> values (D389). A composer is a tenant service (D126), so it gets the
 /// loader and the engine of its key.
 /// </summary>
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 /// <typeparam name="TPayload">The type of the template payload.</typeparam>
 /// <param name="loader">The payload loader of the registration.</param>
 /// <param name="engine">The template engine of the payload type.</param>
-/// <param name="sender">The sender options of the registration, or null for no sender and no Reply-To of the options.</param>
+/// <param name="sender">
+/// The sender options of the registration, or null for no sender and no Reply-To of the options. Their validation runs
+/// before the composer, so an address in them that is not valid throws <see cref="ArgumentException"/>.
+/// </param>
 internal sealed class EmailComposer<TEvent, TPayload>(
     IPayloadLoader<TEvent, TPayload> loader, ITemplateEngine<TPayload> engine, EmailSenderOptions? sender = null)
     : IEnvelopeComposer<TEvent, EmailMessage>
 {
     private const string _subjectPart = EmailChannel.SubjectPart;
     private const string _bodyPart = EmailChannel.BodyPart;
+    private readonly EmailAddress? _from = SenderAddressOf(sender?.From);
+    private readonly EmailAddress[]? _replyTo = SenderAddressOf(sender?.ReplyTo) is { } replyTo ? [replyTo] : null;
 
     /// <inheritdoc/>
     public async ValueTask<ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>>> ComposeAsync(
@@ -138,25 +144,40 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         return html.Value is null && text.Value is null
             ? new Error(Errors.TemplateInvalid, "The template gives no body for the format of the route.")
             : new EmailMessage(
-                addresses.Value.To, subject.Value, html.Value, text.Value, sender?.From, addresses.Value.Cc, addresses.Value.Bcc,
+                addresses.Value.To, subject.Value, html.Value, text.Value, _from, addresses.Value.Cc, addresses.Value.Bcc,
                 addresses.Value.ReplyTo);
     }
 
     private ErrorOr<EmailAddressLists> AddressesOf(MessageRoute route)
     {
         var settings = route.Settings as EmailChannelSettings;
-        IReadOnlyList<string> to = string.IsNullOrWhiteSpace(route.Address) ? [.. settings?.To ?? []] : [route.Address, .. settings?.To ?? []];
+        IReadOnlyList<EmailAddress> to = [.. settings?.To ?? []];
+        if (!string.IsNullOrWhiteSpace(route.Address))
+        {
+            var routeAddress = EmailAddresses.RouteAddressOf(route.Address);
+            if (routeAddress.IsError)
+            {
+                return WithTheSource(routeAddress.Error, route);
+            }
+
+            to = [routeAddress.Value, .. to];
+        }
+
         if (to.Count == 0)
         {
             return new Error(Errors.ValidationFailed, "The route has no address, and its settings have no To address.");
         }
 
-        var lists = new EmailAddressLists(
-            to, NullIfEmpty(settings?.Cc), NullIfEmpty(settings?.Bcc), NullIfEmpty(settings?.ReplyTo) ?? ReplyToOfTheSender());
-        return EmailAddresses.Check(lists.To, lists.Cc, lists.Bcc, lists.ReplyTo) is { } invalid
-            ? invalid with { Message = $"{invalid.Message} {SourceOfTheAddresses(route)}" }
-            : lists;
+        var lists = new EmailAddressLists(to, NullIfEmpty(settings?.Cc), NullIfEmpty(settings?.Bcc), NullIfEmpty(settings?.ReplyTo) ?? _replyTo);
+        return EmailAddresses.Check(lists.To, lists.Cc, lists.Bcc, lists.ReplyTo) is { } invalid ? WithTheSource(invalid, route) : lists;
     }
+
+    private static Error WithTheSource(Error invalid, MessageRoute route) => invalid with { Message = $"{invalid.Message} {SourceOfTheAddresses(route)}" };
+
+    private static EmailAddress? SenderAddressOf(string? text) =>
+        text is null ? null
+        : EmailAddress.Create(text) is { IsError: false } address ? address.Value
+        : throw new ArgumentException("An address of the email sender options is not valid.", nameof(text));
 
     private static string SourceOfTheAddresses(MessageRoute route) =>
         string.IsNullOrWhiteSpace(route.Address)
@@ -172,9 +193,7 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         _ => $"the address lists {target.Id}",
     };
 
-    private string[]? ReplyToOfTheSender() => sender?.ReplyTo is { } replyTo ? [replyTo] : null;
-
-    private static IReadOnlyList<string>? NullIfEmpty(IReadOnlyList<string>? addresses) => addresses is { Count: > 0 } ? addresses : null;
+    private static IReadOnlyList<EmailAddress>? NullIfEmpty(IReadOnlyList<EmailAddress>? addresses) => addresses is { Count: > 0 } ? addresses : null;
 
     private static async ValueTask<ErrorOr<string?>> RenderPartAsync(
         ITemplate<TPayload>? template, TPayload payload, CultureInfo culture, CancellationToken ct)
@@ -202,7 +221,7 @@ internal sealed class EmailComposer<TEvent, TPayload>(
 
     /// <summary>The address lists of the email of one route.</summary>
     private readonly record struct EmailAddressLists(
-        IReadOnlyList<string> To, IReadOnlyList<string>? Cc, IReadOnlyList<string>? Bcc, IReadOnlyList<string>? ReplyTo);
+        IReadOnlyList<EmailAddress> To, IReadOnlyList<EmailAddress>? Cc, IReadOnlyList<EmailAddress>? Bcc, IReadOnlyList<EmailAddress>? ReplyTo);
 
     /// <summary>The prepared parts of the emails of one group of routes, and the culture of their language.</summary>
     private readonly record struct EmailTemplate(

@@ -88,7 +88,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         IReadOnlyList<Subscription> subscriptions =
         [
             TestSubscriptions.A(owner: user, kind: SubscriptionKind.OptOut),
-            TestSubscriptions.A(owner: user, channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: ["ops@example.com"])),
+            TestSubscriptions.A(owner: user, channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: [new EmailAddress("ops@example.com")])),
         ];
         await writer.SetAsync(_key, subscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
 

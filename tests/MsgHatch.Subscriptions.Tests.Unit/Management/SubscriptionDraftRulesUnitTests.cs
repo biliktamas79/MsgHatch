@@ -31,13 +31,13 @@ public sealed class SubscriptionDraftRulesUnitTests
         { "2.3.11: 100 named users", Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsersFrom1To(100)), null },
         { "a valid company subscription for addresses", Draft(AcmeOwner, "B", EmailChannel.Id, ToOrders(), recipients: SubscriptionRecipients.Addresses), null },
         { "a valid default subscription for addresses", Draft(SubscriptionOwner.Default, "A", EmailChannel.Id, ToOrders(), recipients: SubscriptionRecipients.Addresses), null },
-        { "a user subscription with a Reply-To", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(ReplyTo: ["support@acme.example"])), null },
+        { "a user subscription with a Reply-To", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(ReplyTo: [new EmailAddress("support@acme.example")])), null },
         { "a subscription for the scope users with empty lists", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(To: [], Cc: [], Bcc: [])), null },
         { "2.3.10: a user subscription for addresses", Draft(User("1"), "A", EmailChannel.Id, ToOrders(), recipients: SubscriptionRecipients.Addresses), 400 },
         { "2.3.13: a mandatory subscription for addresses", Draft(AcmeOwner, "B", EmailChannel.Id, ToOrders(), recipients: SubscriptionRecipients.Addresses, mandatory: true), 400 },
         {
             "2.3.14: a subscription for addresses with no To address",
-            Draft(AcmeOwner, "B", EmailChannel.Id, new EmailChannelSettings(Cc: ["copy@acme.example"]), recipients: SubscriptionRecipients.Addresses), 400
+            Draft(AcmeOwner, "B", EmailChannel.Id, new EmailChannelSettings(Cc: [new EmailAddress("copy@acme.example")]), recipients: SubscriptionRecipients.Addresses), 400
         },
         { "2.3.14: a subscription for addresses with an empty To list", Draft(AcmeOwner, "B", EmailChannel.Id, new EmailChannelSettings(To: []), recipients: SubscriptionRecipients.Addresses), 400 },
         {
@@ -47,11 +47,11 @@ public sealed class SubscriptionDraftRulesUnitTests
         { "2.3.15: a subscription for the scope users with a To address", Draft(User("1"), "A", EmailChannel.Id, ToOrders()), 400 },
         {
             "2.3.15: a subscription for the company with a Cc address",
-            Draft(AcmeOwner, "B", EmailChannel.Id, new EmailChannelSettings(Cc: ["copy@acme.example"]), recipients: SubscriptionRecipients.Company), 400
+            Draft(AcmeOwner, "B", EmailChannel.Id, new EmailChannelSettings(Cc: [new EmailAddress("copy@acme.example")]), recipients: SubscriptionRecipients.Company), 400
         },
         {
             "2.3.15: a subscription for named users with a Bcc address",
-            Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(Bcc: ["copy@acme.example"]), recipients: NamedUsers("2")), 400
+            Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(Bcc: [new EmailAddress("copy@acme.example")]), recipients: NamedUsers("2")), 400
         },
         { "B-13: the default message type", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings()) with { Type = default }, 400 },
         { "B-13: the default channel", Draft(User("1"), "A", default(ChannelId), new EmailChannelSettings()), 400 },
@@ -102,5 +102,5 @@ public sealed class SubscriptionDraftRulesUnitTests
     private static SubscriptionRecipients NamedUsersFrom1To(int count) =>
         SubscriptionRecipients.ForUsers([.. Enumerable.Range(1, count).Select(static n => new UserId($"n{n}"))]);
 
-    private static EmailChannelSettings ToOrders() => new(To: ["orders@acme.example"]);
+    private static EmailChannelSettings ToOrders() => new(To: [new EmailAddress("orders@acme.example")]);
 }

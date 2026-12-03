@@ -12,6 +12,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using AwsErrorType = Amazon.Runtime.ErrorType;
 using SesConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient>;
+using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.AmazonSes.Tests.Unit;
 
@@ -109,7 +110,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "a domain with accents", "odon@példa.hu", "odon@xn--plda-bpa.hu" },
         { "a name and a domain with accents", "Ödön Űr <odon@példa.hu>", "=?UTF-8?B?w5Zkw7ZuIMWwcg==?= <odon@xn--plda-bpa.hu>" },
         { "an ASCII name with a comma and a domain with accents", "\"Smith, John\" <john@példa.hu>", "\"Smith, John\" <john@xn--plda-bpa.hu>" },
-        { "a text with accents that is not an address", "nem cím ő", "nem cím ő" },
+        { "a name with accents and a domain with no Punycode", "Ödön Űr <odon@-példa.hu>", "Ödön Űr <odon@-példa.hu>" },
     };
 
     [Fact]
@@ -118,18 +119,18 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         // Arrange
         Driver.Accepts("ses-1");
         var email = TestMessages.AnEmail(
-            to: ["client1@example.com", "client2@example.com"], subject: "Ödön Űr rendelése", cc: ["cc1@example.com", "cc2@example.com"],
-            bcc: ["bcc1@example.com", "bcc2@example.com"], replyTo: ["support@example.com", "help@example.com"]);
+            to: [An("client1@example.com"), An("client2@example.com")], subject: "Ödön Űr rendelése", cc: [An("cc1@example.com"), An("cc2@example.com")],
+            bcc: [An("bcc1@example.com"), An("bcc2@example.com")], replyTo: [An("support@example.com"), An("help@example.com")]);
 
         // Act
         await Client.SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
         var request = SentRequest();
-        Assert.Equal(email.To, request.Destination.ToAddresses);
-        Assert.Equal(email.Cc, request.Destination.CcAddresses);
-        Assert.Equal(email.Bcc, request.Destination.BccAddresses);
-        Assert.Equal(email.ReplyTo, request.ReplyToAddresses);
+        Assert.Equal(TextsOf(email.To), request.Destination.ToAddresses);
+        Assert.Equal(TextsOf(email.Cc!), request.Destination.CcAddresses);
+        Assert.Equal(TextsOf(email.Bcc!), request.Destination.BccAddresses);
+        Assert.Equal(TextsOf(email.ReplyTo!), request.ReplyToAddresses);
         Assert.Equal(
             (email.Subject, "UTF-8", email.HtmlBody, "UTF-8", email.TextBody, "UTF-8"),
             (request.Content.Simple.Subject.Data, request.Content.Simple.Subject.Charset, request.Content.Simple.Body.Html.Data,
@@ -185,13 +186,13 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     {
         // Arrange
         Driver.Accepts("ses-1");
-        var email = TestMessages.AnEmail() with { From = "Sales <sales@example.com>" };
+        var email = TestMessages.AnEmail() with { From = An("Sales <sales@example.com>") };
 
         // Act
         await Client.SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Equal(email.From, SentRequest().FromEmailAddress);
+        Assert.Equal(email.From?.ToString(), SentRequest().FromEmailAddress);
     }
 
     [Theory]
@@ -200,7 +201,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     {
         // Arrange
         Driver.Accepts("ses-1");
-        var email = TestMessages.AnEmail(to: [address], cc: [address], bcc: [address], replyTo: [address], from: address);
+        var email = TestMessages.AnEmail(to: [An(address)], cc: [An(address)], bcc: [An(address)], replyTo: [An(address)], from: An(address));
 
         // Act
         await Client.SendAsync(Guid.NewGuid(), email, Ct);
@@ -381,4 +382,6 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         new("HTTP error.", AwsErrorType.Receiver, "InternalFailure", "request-1", (HttpStatusCode)statusCode);
 
     private SendEmailRequest SentRequest() => (SendEmailRequest)_ses.ReceivedCalls().Single().GetArguments()[0]!;
+
+    private static string[] TextsOf(IReadOnlyList<EmailAddress> addresses) => [.. addresses.Select(static address => address.ToString())];
 }

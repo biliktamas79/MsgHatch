@@ -50,7 +50,7 @@ services.AddMsgHatch()
 
 ## Addresses
 
-Each address of an email is the address only, or `Name <address>`. SES accepts only 7-bit ASCII, so the client writes a display name with other letters in the encoded-word syntax of RFC 2047, and a domain with other letters in Punycode. A local part with other letters stays as it is, and SES refuses the email. SES accepts at most 50 addresses in To, Cc, and Bcc together.
+Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with an address and an optional display name (D389). SES accepts only 7-bit ASCII, so the client writes a display name with other letters in the encoded-word syntax of RFC 2047, and a domain with other letters in Punycode. It reads the name and the address of each value with no new parse. A local part with other letters, and a domain with no Punycode, stay as they are, and SES refuses the email. SES accepts at most 50 addresses in To, Cc, and Bcc together.
 
 ## Version history
 
@@ -58,6 +58,7 @@ Each address of an email is the address only, or `Name <address>`. SES accepts o
 
 - Breaking: `AmazonSesOptionsValidator` is internal, because only `UseAmazonSes` builds it (D380). The setup validates the options at the start, as before.
 - Breaking: A `SenderName` with a control character fails the startup validation, because it can start another header. A sender name with one of the characters `,;<>()[]:`, a double quote, or a backslash is sent in double quotes (D385).
+- The client reads the name and the address of each `EmailAddress` of an email with no new parse (D389).
 
 ### 0.13.0 (2026-12-02)
 

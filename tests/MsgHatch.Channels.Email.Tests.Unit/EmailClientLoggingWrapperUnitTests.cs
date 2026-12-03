@@ -7,6 +7,7 @@ using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using NSubstitute;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
+using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Tests.Unit;
 
@@ -126,7 +127,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
         ErrorOr<PublishReceipt> result = rejected ? new Error(Errors.Rejected) : new PublishReceipt("ses-1");
         var (inner, id) = (AClient(result), Guid.NewGuid());
         await using var provider = BuildWith(inner);
-        var email = TestMessages.AnEmail(to: [_address], subject: _subject, cc: [_address, _address], bcc: [_address, _address]);
+        var email = TestMessages.AnEmail(to: [An(_address)], subject: _subject, cc: [An(_address), An(_address)], bcc: [An(_address), An(_address)]);
 
         // Act
         await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);

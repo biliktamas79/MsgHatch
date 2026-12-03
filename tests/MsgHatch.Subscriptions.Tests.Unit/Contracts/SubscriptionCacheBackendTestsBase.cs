@@ -21,7 +21,7 @@ public abstract partial class SubscriptionCacheBackendTestsBase<TBackend> : IAsy
     protected static readonly IReadOnlyList<Subscription> TwoSubscriptions =
     [
         TestSubscriptions.A(
-            owner: SubscriptionOwner.ForUser(new UserId("1")), channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: ["ops@example.com"])),
+            owner: SubscriptionOwner.ForUser(new UserId("1")), channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: [new EmailAddress("ops@example.com")])),
         TestSubscriptions.A(
             owner: SubscriptionOwner.ForUser(new UserId("1")), channel: SignalRChannel.Id, settings: new SignalRChannelSettings(),
             recipients: SubscriptionRecipients.ForUsers([new UserId("2"), new UserId("3")])),

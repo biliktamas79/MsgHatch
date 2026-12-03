@@ -59,12 +59,12 @@ public static class Scenario
     /// </summary>
     public static readonly Subscription S13 =
         Of(13, SubscriptionOwner.ForCompany(Acme), "B", EmailChannel.Id,
-            new EmailChannelSettings(To: ["orders@acme.example", "Acme Sales <sales@acme.example>"], Bcc: ["archive@acme.example"]))
+            new EmailChannelSettings(To: [new EmailAddress("orders@acme.example"), new EmailAddress("sales@acme.example", "Acme Sales")], Bcc: [new EmailAddress("archive@acme.example")]))
             with { Recipients = SubscriptionRecipients.Addresses };
 
     /// <summary>The default subscription for addresses, which the example R22 adds to the scenario.</summary>
     public static readonly Subscription S14 =
-        Default(14, "A", EmailChannel.Id, new EmailChannelSettings("de", To: ["audit@example.com"])) with { Recipients = SubscriptionRecipients.Addresses };
+        Default(14, "A", EmailChannel.Id, new EmailChannelSettings("de", To: [new EmailAddress("audit@example.com")])) with { Recipients = SubscriptionRecipients.Addresses };
 
     /// <summary>The registered channels of each message type A to E.</summary>
     public static IReadOnlyList<ChannelDescriptor> ChannelsOf(string type) => type switch

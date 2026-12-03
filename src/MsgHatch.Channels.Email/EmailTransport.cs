@@ -7,7 +7,8 @@ namespace MsgHatch.Channels.Email;
 /// <summary>
 /// The transport of the email channel (D129). It sends the <see cref="EmailMessage"/> of each outgoing message through
 /// <see cref="IEmailClient"/>. A redirect address replaces the recipients, and removes the copies. It keeps the
-/// Reply-To addresses (section 4.8, D353).
+/// Reply-To addresses (section 4.8, D353). A redirect address that is not an <see cref="EmailAddress"/> gives
+/// <see cref="Errors.ValidationFailed"/> for the send (D389).
 /// </summary>
 /// <param name="client">The email client.</param>
 internal sealed class EmailTransport(IEmailClient client) : ITransport
@@ -25,11 +26,20 @@ internal sealed class EmailTransport(IEmailClient client) : ITransport
                 new Error(Errors.ValidationFailed, $"The content of an email is not an {nameof(EmailMessage)}."));
         }
 
-        return client.SendAsync(message.Delivery.Id, redirectTo is null ? email : Redirected(email, redirectTo), ct);
+        if (redirectTo is null)
+        {
+            return client.SendAsync(message.Delivery.Id, email, ct);
+        }
+
+        var redirect = EmailAddress.Create(redirectTo);
+        return redirect.IsError
+            ? ValueTask.FromResult<ErrorOr<PublishReceipt>>(
+                new Error(Errors.ValidationFailed, $"The redirect address of the test delivery options is not an email address. {redirect.Error.Message}"))
+            : client.SendAsync(message.Delivery.Id, Redirected(email, redirect.Value), ct);
     }
 
     /// <inheritdoc />
     public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => client.CheckHealthAsync(ct);
 
-    private static EmailMessage Redirected(EmailMessage email, string redirectTo) => email with { To = [redirectTo], Cc = null, Bcc = null };
+    private static EmailMessage Redirected(EmailMessage email, EmailAddress redirectTo) => email with { To = [redirectTo], Cc = null, Bcc = null };
 }
