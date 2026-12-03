@@ -1,3 +1,5 @@
+using MsgHatch.Channels.Email;
+using MsgHatch.Channels.SignalR;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Caching;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
@@ -6,7 +8,8 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Contracts;
 
 /// <summary>
 /// The use cases of <see cref="ISubscriptionCacheBackend"/> (section 5.5). Each backend gets them with one subclass that
-/// only builds the backend on a new real in-memory cache, and its test data abstraction.
+/// only builds the backend on a new real in-memory cache, and its test data abstraction. The settings of the subscriptions
+/// are of the channels of <see cref="ScenarioContentTypes"/>, so a backend can write them (D387).
 /// </summary>
 /// <typeparam name="TBackend">The backend type.</typeparam>
 public abstract partial class SubscriptionCacheBackendTestsBase<TBackend> : IAsyncDisposable
@@ -17,8 +20,11 @@ public abstract partial class SubscriptionCacheBackendTestsBase<TBackend> : IAsy
     protected static readonly TimeSpan Expiration = TimeSpan.FromMinutes(1);
     protected static readonly IReadOnlyList<Subscription> TwoSubscriptions =
     [
-        TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1"))),
-        TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), recipients: SubscriptionRecipients.Company),
+        TestSubscriptions.A(
+            owner: SubscriptionOwner.ForUser(new UserId("1")), channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: ["ops@example.com"])),
+        TestSubscriptions.A(
+            owner: SubscriptionOwner.ForUser(new UserId("1")), channel: SignalRChannel.Id, settings: new SignalRChannelSettings(),
+            recipients: SubscriptionRecipients.ForUsers([new UserId("2"), new UserId("3")])),
     ];
 
     protected SubscriptionCacheBackendTestsBase(TBackend backend, ISubscriptionCacheBackendTestData testData)

@@ -30,6 +30,8 @@ services.AddMsgHatch()
     .UseHybridSubscriptionCache(o => o.Expiration = TimeSpan.FromMinutes(5));
 ```
 
+With an `IDistributedCache` in the host, for example Redis, HybridCache also keeps the subscriptions in that distributed level, so another instance reads them with no call of the store (D387). The setup gives HybridCache its own serializer of the cached subscriptions, which writes UTF-8 JSON with the channel settings of the registered settings types. The host registers no serializer. The key of each entry ends with the version of that format, for example `msghatch:sub:t:north:A:u:1:v1`, so two versions of the package never read the format of the other.
+
 ## Options
 
 [//]: # (options: SubscriptionCacheOptions)
@@ -54,6 +56,7 @@ services.AddMsgHatch()
 
 ### 0.16.0 (2026-12-02)
 
+- A distributed level of HybridCache keeps the subscriptions in the format of the cached subscriptions, with the serializer of the setup (D387). Another instance reads them with no call of the store. Before, the entry wrote an empty object for the distributed level, and each instance read the store (D360). The key of each entry ends with `:v1`, the version of the format, so the entries of an older version are misses.
 - `HybridCacheSubscriptionEntry` compares the items of its list in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, it compared the list by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
 
 ### 0.12.0 (2026-12-01)

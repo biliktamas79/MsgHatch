@@ -1,32 +1,36 @@
+using System.Buffers;
+using System.Runtime.CompilerServices;
 using MsgHatch.Domain.Failures;
 using ZiggyCreatures.Caching.Fusion;
 
 namespace MsgHatch.Subscriptions.Caching.FusionCache;
 
 /// <summary>
-/// The subscription cache backend on the named FusionCache <see cref="CacheName"/> (section 4.15, D39). FusionCache keeps
-/// each list in memory with no serializer. The lists never go to a distributed level of the cache, because a general
-/// serializer reads the owner of a subscription back as the default level (D152). With a FusionCache backplane, an
-/// invalidation also reaches the other instances. Each exception of FusionCache becomes an <see cref="Error"/>. It is
+/// The subscription cache backend on the named FusionCache <see cref="CacheName"/> (section 4.15, D39). It keeps each list
+/// as the bytes of the format of the cached subscriptions, so a distributed level of the named FusionCache stores the
+/// lists with each serializer of FusionCache (D387). The key of each entry ends with the version of that format. While the
+/// memory level keeps the bytes of an entry, the backend reads them one time only (D152). With a FusionCache backplane,
+/// an invalidation also reaches the other instances. Each exception of FusionCache becomes an <see cref="Error"/>. It is
 /// thread-safe.
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
-public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches) : ISubscriptionCacheBackend
+/// <param name="settingsJson">The serializer of the channel settings.</param>
+public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, ChannelSettingsJson settingsJson) : ISubscriptionCacheBackend
 {
     /// <summary>The name of the FusionCache of the subscriptions. The default FusionCache of the host stays apart.</summary>
     public const string CacheName = "MsgHatch.Subscriptions";
 
-    private static readonly FusionCacheEntryOptions _memoryRead = new() { SkipDistributedCacheRead = true };
-
     private readonly IFusionCache _cache = caches.GetCache(CacheName);
+
+    private readonly ConditionalWeakTable<byte[], IReadOnlyList<Subscription>> _listsOfTheBytesInMemory = new();
 
     /// <inheritdoc />
     public async ValueTask<ErrorOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct)
     {
         try
         {
-            var cached = await _cache.TryGetAsync<IReadOnlyList<Subscription>>(key, _memoryRead, ct);
-            return ErrorOr<IReadOnlyList<Subscription>?>.ForValue(cached.HasValue ? cached.Value : null);
+            var cached = await _cache.TryGetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), null, ct);
+            return ErrorOr<IReadOnlyList<Subscription>?>.ForValue(cached.HasValue ? ReadOnceWhileInMemory(cached.Value) : null);
         }
         catch (Exception exception)
         {
@@ -41,7 +45,9 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches) 
     {
         try
         {
-            await _cache.SetAsync(key, subscriptions, MemoryWrite(expiration), tags, ct);
+            var json = new ArrayBufferWriter<byte>();
+            SubscriptionCacheFormat.Write(json, subscriptions, settingsJson);
+            await _cache.SetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), [.. json.WrittenSpan], new FusionCacheEntryOptions(expiration), tags, ct);
             return null;
         }
         catch (Exception exception)
@@ -64,8 +70,16 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches) 
         }
     }
 
-    private static FusionCacheEntryOptions MemoryWrite(TimeSpan expiration) =>
-        new FusionCacheEntryOptions(expiration).SetSkipDistributedCache(true, skipBackplaneNotifications: false);
+    private IReadOnlyList<Subscription> ReadOnceWhileInMemory(byte[] json)
+    {
+        if (!_listsOfTheBytesInMemory.TryGetValue(json, out var subscriptions))
+        {
+            subscriptions = SubscriptionCacheFormat.Read(new ReadOnlySequence<byte>(json), settingsJson);
+            _listsOfTheBytesInMemory.AddOrUpdate(json, subscriptions);
+        }
+
+        return subscriptions;
+    }
 
     private static Error ErrorOf(Exception exception, CancellationToken ct) =>
         exception is OperationCanceledException && ct.IsCancellationRequested

@@ -20,7 +20,7 @@ services.AddMsgHatch()
     .UseFusionSubscriptionCache();
 ```
 
-`UseFusionSubscriptionCache` registers a named FusionCache of its own, so the FusionCache instances of the host do not change. Its second argument configures that FusionCache, for example with a backplane, which sends each invalidation to the other instances. The lists of subscriptions stay in memory and never go to a distributed level of the cache, because a general serializer reads the owner of a subscription back as the default level (D360). It binds `SubscriptionCacheOptions` from the section `SubscriptionCache` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionCache`, and a value from code wins over the configuration:
+`UseFusionSubscriptionCache` registers a named FusionCache of its own, so the FusionCache instances of the host do not change. Its second argument configures that FusionCache, for example with a backplane, which sends each invalidation to the other instances. With a distributed level of that FusionCache, for example Redis with a serializer, the backend keeps each list as the UTF-8 JSON bytes of the format of the cached subscriptions, so another instance reads it with no call of the store (D387). Each serializer of FusionCache writes these bytes as they are, so the host gives no serializer of a subscription. The key of each entry ends with the version of that format, for example `msghatch:sub:t:north:A:u:1:v1`, so two versions of the package never read the format of the other. While the memory level keeps the bytes of an entry, the backend reads them one time only. It binds `SubscriptionCacheOptions` from the section `SubscriptionCache` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionCache`, and a value from code wins over the configuration:
 
 [//]: # (snippet: setup-code)
 ```csharp
@@ -66,6 +66,11 @@ FusionCache 2 writes two log records at the level `Information` for each call of
 ```
 
 ## Version history
+
+### 0.16.0 (2026-12-02)
+
+- Breaking: the constructor of `FusionCacheSubscriptionBackend` also takes `ChannelSettingsJson`. `UseFusionSubscriptionCache` gives it.
+- A distributed level of the named FusionCache keeps the subscriptions as the UTF-8 JSON bytes of the format of the cached subscriptions (D387). Another instance reads them with no call of the store. Before, the lists stayed out of the distributed level (D360). The key of each entry ends with `:v1`, the version of the format.
 
 ### 0.12.0 (2026-12-01)
 

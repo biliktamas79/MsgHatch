@@ -183,7 +183,10 @@ public static class SubscriptionExtensions
         where TBackend : class, ISubscriptionCacheBackend =>
         builder.UseSubscriptionCache(static services => ActivatorUtilities.CreateInstance<TBackend>(services), configure);
 
-    /// <summary>Selects a cache backend with a factory, for example for a test substitute. The cache packages call it.</summary>
+    /// <summary>
+    /// Selects a cache backend with a factory, for example for a test substitute. The cache packages call it. It also
+    /// registers <see cref="ChannelSettingsJson"/>, which a backend uses for the channel settings (D387).
+    /// </summary>
     /// <param name="builder">The builder.</param>
     /// <param name="factory">The factory of the backend, a thread-safe singleton for all tenants.</param>
     /// <param name="configure">An optional change of the options in code.</param>
@@ -198,6 +201,7 @@ public static class SubscriptionExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(factory);
         SubscriptionSetup.Of(builder.Services).CacheSelections.Add(setupMethod ?? nameof(UseSubscriptionCache));
+        builder.Services.TryAddSingleton<ChannelSettingsJson>();
         var options = builder.Services.AddOptions<SubscriptionCacheOptions>().BindConfiguration(builder.SectionPathOf(SubscriptionCacheOptions.SectionKey));
         if (configure is not null)
         {

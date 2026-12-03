@@ -2,14 +2,18 @@ using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit.TestTypes;
 
 /// <summary>
-/// A new real in-memory HybridCache, and a look into it that stores nothing. HybridCache ends a local entry by the clock
-/// of its <c>MemoryCache</c>, not by the <see cref="TimeProvider"/> of DI, so the memory cache gets the fake clock.
+/// A new real in-memory HybridCache of <c>UseHybridSubscriptionCache</c>, with the serializer of the entry, and a look
+/// into it that stores nothing. HybridCache ends a local entry by the clock of its <c>MemoryCache</c>, not by the
+/// <see cref="TimeProvider"/> of DI, so the memory cache gets the fake clock. The key of an entry ends with the version
+/// <c>:v1</c> of the format of the cached subscriptions (D387).
 /// </summary>
 public sealed class HybridCacheSubscriptionBackendTestData : ISubscriptionCacheBackendTestData
 {
@@ -23,10 +27,10 @@ public sealed class HybridCacheSubscriptionBackendTestData : ISubscriptionCacheB
 
     public HybridCacheSubscriptionBackendTestData()
     {
-        var services = new ServiceCollection();
+        var services = TestHost.CreateServices();
         services.AddMemoryCache(o => o.Clock = new FakeSystemClock(_time));
-        services.AddHybridCache();
-        _services = services.BuildServiceProvider();
+        services.AddMsgHatch().AddScenarioMessages().UseHybridSubscriptionCache();
+        _services = services.Build();
     }
 
     public HybridCache Cache => _services.GetRequiredService<HybridCache>();
@@ -35,7 +39,7 @@ public sealed class HybridCacheSubscriptionBackendTestData : ISubscriptionCacheB
     {
         var factoryRan = false;
         await Cache.GetOrCreateAsync(
-            key,
+            key + ":v1",
             _ =>
             {
                 factoryRan = true;

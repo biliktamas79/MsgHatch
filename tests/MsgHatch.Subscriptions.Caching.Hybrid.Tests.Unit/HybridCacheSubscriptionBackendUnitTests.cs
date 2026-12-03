@@ -1,8 +1,11 @@
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Channels.Email;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit.TestTypes;
@@ -15,6 +18,7 @@ namespace MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit;
 public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheBackendTestsBase<HybridCacheSubscriptionBackend>
 {
     private const string _key = "msghatch:sub:n:A:d";
+    private const string _keyOfTheFormat = "msghatch:sub:n:A:d:v1";
     private const string _tag = "msghatch:sub:n";
     private static readonly string[] _tags = [_tag];
 
@@ -71,30 +75,52 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     [Fact]
-    public async Task TryGetAsync_EntryOfAnotherInstanceOnADistributedCacheWithNoSerializer_GivesAMissAndNotAChangedOwner_D152()
+    public async Task TryGetAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
     {
         // Arrange
         var distributed = new SharedDistributedCache();
-        await using var writerServices = HybridCacheServicesOn(distributed);
-        await using var readerServices = HybridCacheServicesOn(distributed);
-        var writer = new HybridCacheSubscriptionBackend(writerServices.GetRequiredService<HybridCache>());
-        var reader = new HybridCacheSubscriptionBackend(readerServices.GetRequiredService<HybridCache>());
-        var optOut = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut);
-        await writer.SetAsync(_key, [optOut], _tags, TimeSpan.FromMinutes(1), Ct);
+        await using var writerServices = HostOn(distributed);
+        await using var readerServices = HostOn(distributed);
+        var writer = writerServices.GetRequiredService<ISubscriptionCacheBackend>();
+        var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
+        var user = SubscriptionOwner.ForUser(new UserId("1"));
+        IReadOnlyList<Subscription> subscriptions =
+        [
+            TestSubscriptions.A(owner: user, kind: SubscriptionKind.OptOut),
+            TestSubscriptions.A(owner: user, channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: ["ops@example.com"])),
+        ];
+        await writer.SetAsync(_key, subscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
 
         // Act
         var read = await reader.TryGetAsync(_key, Ct);
 
         // Assert
-        Assert.Null(read.Value);
+        Assert.Equal(subscriptions, read.Value);
     }
 
-    private static ServiceProvider HybridCacheServicesOn(IDistributedCache distributed)
+    [Fact]
+    public async Task TryGetAsync_EntryOfAnotherInstanceUnderTheKeyWithNoFormatVersion_GivesAMiss_D387()
     {
-        var services = new ServiceCollection();
+        // Arrange
+        var distributed = new SharedDistributedCache();
+        await using var writerServices = HostOn(distributed);
+        await using var readerServices = HostOn(distributed);
+        await writerServices.GetRequiredService<HybridCache>().SetAsync(_key, new HybridCacheSubscriptionEntry([]), cancellationToken: Ct);
+        var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
+
+        // Act
+        var read = await reader.TryGetAsync(_key, Ct);
+
+        // Assert
+        Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (read.IsError, read.Value));
+    }
+
+    private static ServiceProvider HostOn(IDistributedCache distributed)
+    {
+        var services = TestHost.CreateServices();
         services.AddSingleton(distributed);
-        services.AddHybridCache();
-        return services.BuildServiceProvider();
+        services.AddMsgHatch().AddScenarioMessages().UseHybridSubscriptionCache();
+        return services.Build();
     }
 
     private static HybridCache AHybridCacheThatThrows(Exception exception)
@@ -120,7 +146,7 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         {
             case nameof(ISubscriptionCacheBackend.TryGetAsync):
                 await cache.Received(1).GetOrCreateAsync(
-                    _key,
+                    _keyOfTheFormat,
                     Arg.Any<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>>(),
                     Arg.Any<Func<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>, CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>>(),
                     Arg.Is<HybridCacheEntryOptions?>(options =>
@@ -130,7 +156,7 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
                 break;
             case nameof(ISubscriptionCacheBackend.SetAsync):
                 await cache.Received(1).SetAsync(
-                    _key,
+                    _keyOfTheFormat,
                     Arg.Is<HybridCacheSubscriptionEntry>(entry => entry.Subscriptions.Count == 0),
                     Arg.Is<HybridCacheEntryOptions?>(options => options!.Expiration == TimeSpan.FromMinutes(1)),
                     _tags,

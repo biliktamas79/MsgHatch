@@ -13,4 +13,8 @@
     <PackageReference Include="ZiggyCreatures.FusionCache" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\SubscriptionCacheFormat.cs" Link="Shared\SubscriptionCacheFormat.cs" />
+  </ItemGroup>
+
 </Project>

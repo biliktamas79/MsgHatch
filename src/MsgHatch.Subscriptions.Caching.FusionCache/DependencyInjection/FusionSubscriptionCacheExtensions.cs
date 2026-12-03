@@ -28,7 +28,8 @@ public static class FusionSubscriptionCacheExtensions
         var fusionCache = builder.Services.AddFusionCache(FusionCacheSubscriptionBackend.CacheName);
         configureFusionCache?.Invoke(fusionCache);
         return builder.UseSubscriptionCache(
-            static services => new FusionCacheSubscriptionBackend(services.GetRequiredService<IFusionCacheProvider>()),
+            static services => new FusionCacheSubscriptionBackend(
+                services.GetRequiredService<IFusionCacheProvider>(), services.GetRequiredService<ChannelSettingsJson>()),
             configure,
             nameof(UseFusionSubscriptionCache));
     }

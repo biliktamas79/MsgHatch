@@ -5,8 +5,9 @@ namespace MsgHatch.Subscriptions.Caching.Hybrid;
 
 /// <summary>
 /// The subscription cache backend on <see cref="HybridCache"/> (section 4.15, D39). It keeps each list in a
-/// <see cref="HybridCacheSubscriptionEntry"/> (D152). Each exception of HybridCache becomes an <see cref="Error"/>. It
-/// is thread-safe.
+/// <see cref="HybridCacheSubscriptionEntry"/> (D152), which a distributed level of HybridCache stores in the format of the
+/// cached subscriptions (D387). The key of each entry ends with the version of that format. Each exception of HybridCache
+/// becomes an <see cref="Error"/>. It is thread-safe.
 /// </summary>
 /// <param name="cache">The HybridCache of the host.</param>
 public sealed class HybridCacheSubscriptionBackend(HybridCache cache) : ISubscriptionCacheBackend
@@ -21,7 +22,7 @@ public sealed class HybridCacheSubscriptionBackend(HybridCache cache) : ISubscri
     {
         try
         {
-            var entry = await cache.GetOrCreateAsync(key, static _ => ValueTask.FromResult<HybridCacheSubscriptionEntry?>(null), _readOnly, null, ct);
+            var entry = await cache.GetOrCreateAsync(SubscriptionCacheFormat.KeyOf(key), static _ => ValueTask.FromResult<HybridCacheSubscriptionEntry?>(null), _readOnly, null, ct);
             return ErrorOr<IReadOnlyList<Subscription>?>.ForValue(entry?.Subscriptions);
         }
         catch (Exception exception)
@@ -37,7 +38,7 @@ public sealed class HybridCacheSubscriptionBackend(HybridCache cache) : ISubscri
     {
         try
         {
-            await cache.SetAsync(key, new HybridCacheSubscriptionEntry(subscriptions), new HybridCacheEntryOptions { Expiration = expiration }, tags, ct);
+            await cache.SetAsync(SubscriptionCacheFormat.KeyOf(key), new HybridCacheSubscriptionEntry(subscriptions), new HybridCacheEntryOptions { Expiration = expiration }, tags, ct);
             return null;
         }
         catch (Exception exception)

@@ -10,8 +10,8 @@ public static class HybridSubscriptionCacheExtensions
 {
     /// <summary>
     /// Turns on the subscription cache on HybridCache: <see cref="HybridCacheSubscriptionBackend"/>, the caching wrapper,
-    /// <see cref="ISubscriptionCache"/>, and HybridCache with <c>AddHybridCache</c>. A HybridCache that the host already
-    /// registered stays. The options bind from the section <c>SubscriptionCache</c> under the root of
+    /// <see cref="ISubscriptionCache"/>, and HybridCache with <c>AddHybridCache</c>, with the serializer of
+    /// <see cref="HybridCacheSubscriptionEntry"/> (D387). A HybridCache that the host already registered stays. The options bind from the section <c>SubscriptionCache</c> under the root of
     /// <c>AddMsgHatch</c>, by default <c>MsgHatch:SubscriptionCache</c>, and a value from code wins.
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -22,7 +22,8 @@ public static class HybridSubscriptionCacheExtensions
         this MsgHatchBuilder builder, Action<SubscriptionCacheOptions>? configure = null, Action<HybridCacheOptions>? configureHybridCache = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        _ = configureHybridCache is null ? builder.Services.AddHybridCache() : builder.Services.AddHybridCache(configureHybridCache);
+        var hybridCache = configureHybridCache is null ? builder.Services.AddHybridCache() : builder.Services.AddHybridCache(configureHybridCache);
+        hybridCache.AddSerializer<HybridCacheSubscriptionEntry, HybridCacheSubscriptionEntrySerializer>();
         return builder.UseSubscriptionCache(
             static services => new HybridCacheSubscriptionBackend(services.GetRequiredService<HybridCache>()),
             configure,

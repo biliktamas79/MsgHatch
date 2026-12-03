@@ -1,7 +1,11 @@
+using System.Text;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Channels.Email;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Subscriptions.Caching.FusionCache.DependencyInjection;
 using MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
@@ -15,6 +19,7 @@ namespace MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit;
 public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheBackendTestsBase<FusionCacheSubscriptionBackend>
 {
     private const string _key = "msghatch:sub:n:A:d";
+    private const string _keyOfTheFormat = "msghatch:sub:n:A:d:v1";
     private const string _tag = "msghatch:sub:n";
     private static readonly string[] _tags = [_tag];
 
@@ -24,7 +29,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     private FusionCacheSubscriptionBackendUnitTests(FusionCacheSubscriptionBackendTestData testData)
-        : base(new FusionCacheSubscriptionBackend(testData.Caches), testData)
+        : base(new FusionCacheSubscriptionBackend(testData.Caches, ScenarioContentTypes.SettingsJson), testData)
     {
     }
 
@@ -44,7 +49,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     {
         // Arrange
         var cache = ACacheThatThrows(cancelled ? new OperationCanceledException() : new InvalidOperationException());
-        var backend = new FusionCacheSubscriptionBackend(AProviderOf(cache));
+        var backend = new FusionCacheSubscriptionBackend(AProviderOf(cache), ScenarioContentTypes.SettingsJson);
         var ct = new CancellationToken(cancelled);
 
         // Act
@@ -60,7 +65,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     {
         // Arrange
         var cache = ACacheThatThrows(new OperationCanceledException());
-        var backend = new FusionCacheSubscriptionBackend(AProviderOf(cache));
+        var backend = new FusionCacheSubscriptionBackend(AProviderOf(cache), ScenarioContentTypes.SettingsJson);
 
         // Act
         var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
@@ -71,38 +76,74 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     [Fact]
-    public async Task TryGetAsync_EntryOfAnotherInstanceOnADistributedCacheWithAJsonSerializer_GivesAMissAndNotAChangedOwner_D152()
+    public async Task TryGetAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
     {
         // Arrange
         var distributed = new SharedDistributedCache();
-        await using var writerServices = FusionCacheServicesOn(distributed);
-        await using var readerServices = FusionCacheServicesOn(distributed);
-        var writer = new FusionCacheSubscriptionBackend(writerServices.GetRequiredService<IFusionCacheProvider>());
-        var reader = new FusionCacheSubscriptionBackend(readerServices.GetRequiredService<IFusionCacheProvider>());
-        var optOut = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut);
-        await writer.SetAsync(_key, [optOut], _tags, TimeSpan.FromMinutes(1), Ct);
+        await using var writerServices = HostOn(distributed);
+        await using var readerServices = HostOn(distributed);
+        var writer = writerServices.GetRequiredService<ISubscriptionCacheBackend>();
+        var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
+        var user = SubscriptionOwner.ForUser(new UserId("1"));
+        IReadOnlyList<Subscription> subscriptions =
+        [
+            TestSubscriptions.A(owner: user, kind: SubscriptionKind.OptOut),
+            TestSubscriptions.A(owner: user, channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: ["ops@example.com"])),
+        ];
+        await writer.SetAsync(_key, subscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
 
         // Act
         var read = await reader.TryGetAsync(_key, Ct);
 
         // Assert
-        Assert.Null(read.Value);
+        Assert.Equal(subscriptions, read.Value);
     }
 
-    private static ServiceProvider FusionCacheServicesOn(IDistributedCache distributed)
+    [Fact]
+    public async Task TryGetAsync_EntryOfAnotherInstanceUnderTheKeyWithNoFormatVersion_GivesAMiss_D387()
     {
-        var services = new ServiceCollection();
-        services.AddFusionCache(FusionCacheSubscriptionBackend.CacheName)
-            .WithSerializer(new ReflectionJsonSerializer())
-            .WithDistributedCache(distributed);
-        return services.BuildServiceProvider();
+        // Arrange
+        var distributed = new SharedDistributedCache();
+        await using var writerServices = HostOn(distributed);
+        await using var readerServices = HostOn(distributed);
+        var writerCache = writerServices.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackend.CacheName);
+        await writerCache.SetAsync(_key, "[]"u8.ToArray(), token: Ct);
+        var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
+
+        // Act
+        var read = await reader.TryGetAsync(_key, Ct);
+
+        // Assert
+        Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (read.IsError, read.Value));
+    }
+
+    [Fact]
+    public async Task TryGetAsync_SecondReadOfAnEntryInMemory_GivesTheListOfTheFirstRead_D152()
+    {
+        // Arrange
+        await Backend.SetAsync(_key, TwoSubscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
+        var first = await Backend.TryGetAsync(_key, Ct);
+
+        // Act
+        var second = await Backend.TryGetAsync(_key, Ct);
+
+        // Assert
+        Assert.Same(first.Value, second.Value);
+    }
+
+    private static ServiceProvider HostOn(IDistributedCache distributed)
+    {
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddScenarioMessages().UseFusionSubscriptionCache(
+            configureFusionCache: fusionCache => fusionCache.WithSerializer(new ReflectionJsonSerializer()).WithDistributedCache(distributed));
+        return services.Build();
     }
 
     private static IFusionCache ACacheThatThrows(Exception exception)
     {
         var cache = Substitute.For<IFusionCache>();
-        cache.TryGetAsync<IReadOnlyList<Subscription>>(default!, default, default).ThrowsAsyncForAnyArgs(exception);
-        cache.SetAsync<IReadOnlyList<Subscription>>(default!, default!, default(FusionCacheEntryOptions), default, default).ThrowsAsyncForAnyArgs(exception);
+        cache.TryGetAsync<byte[]>(default!, default, default).ThrowsAsyncForAnyArgs(exception);
+        cache.SetAsync<byte[]>(default!, default!, default(FusionCacheEntryOptions), default, default).ThrowsAsyncForAnyArgs(exception);
         cache.RemoveByTagAsync(default(string)!, default, default).ThrowsAsyncForAnyArgs(exception);
         return cache;
     }
@@ -126,15 +167,14 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         switch (operation)
         {
             case nameof(ISubscriptionCacheBackend.TryGetAsync):
-                await cache.Received(1).TryGetAsync<IReadOnlyList<Subscription>>(
-                    _key, Arg.Is<FusionCacheEntryOptions>(options => options.SkipDistributedCacheRead), ct);
+                await cache.Received(1).TryGetAsync<byte[]>(_keyOfTheFormat, null, ct);
                 break;
             case nameof(ISubscriptionCacheBackend.SetAsync):
                 await cache.Received(1).SetAsync(
-                    _key,
-                    Arg.Is<IReadOnlyList<Subscription>>(subscriptions => subscriptions.Count == 0),
+                    _keyOfTheFormat,
+                    Arg.Is<byte[]>(json => Encoding.UTF8.GetString(json) == "[]"),
                     Arg.Is<FusionCacheEntryOptions>(options =>
-                        options.Duration == TimeSpan.FromMinutes(1) && options.SkipDistributedCacheWrite && !options.SkipBackplaneNotifications),
+                        options.Duration == TimeSpan.FromMinutes(1) && !options.SkipDistributedCacheWrite && !options.SkipBackplaneNotifications),
                     _tags,
                     ct);
                 break;

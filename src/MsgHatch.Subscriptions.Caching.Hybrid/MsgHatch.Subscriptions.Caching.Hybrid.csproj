@@ -13,4 +13,8 @@
     <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\SubscriptionCacheFormat.cs" Link="Shared\SubscriptionCacheFormat.cs" />
+  </ItemGroup>
+
 </Project>
