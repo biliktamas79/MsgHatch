@@ -1,11 +1,11 @@
 using System.Net;
 using System.Text;
 using MsgHatch.Domain.Failures;
-using MsgHatch.SourceGeneration.Tests.Unit.TestTypes;
+using MsgHatch.SourceGeneration.Http.Tests.Unit.TestTypes;
 using MsgHatch.Templates;
 using MsgHatch.Templates.Api.Contracts;
 
-namespace MsgHatch.SourceGeneration.Tests.Unit;
+namespace MsgHatch.SourceGeneration.Http.Tests.Unit;
 
 /// <summary>The generated client <c>ShapesApi</c>: the request of each shape, and the error of each failure (D233, D236).</summary>
 public sealed partial class HttpApiClientGeneratorUnitTests

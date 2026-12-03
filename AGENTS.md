@@ -25,7 +25,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 
 | Area | Projects in `src/` |
 |---|---|
-| Core | `MsgHatch.Domain`, `MsgHatch.SourceGeneration`, `MsgHatch.AspNetCore` |
+| Core | `MsgHatch.Domain`, `MsgHatch.SourceGeneration`, `MsgHatch.SourceGeneration.Http`, `MsgHatch.AspNetCore` |
 | Templates | `MsgHatch.Templates`, `MsgHatch.Templates.Liquid`, `MsgHatch.Templates.AspNetCore` |
 | Channels | `MsgHatch.Channels.Email`, `MsgHatch.Channels.Email.AmazonSes`, `MsgHatch.Channels.Email.Resend`, `MsgHatch.Channels.SignalR`, `MsgHatch.Channels.Broker`, `MsgHatch.Channels.Broker.Wolverine`, `MsgHatch.Channels.Broker.AmazonSns` |
 | Stores | `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.EFCore.SqlServer`, `MsgHatch.Data.EFCore.PostgreSql`, `MsgHatch.Data.EFCore.MySql`, `MsgHatch.Data.MongoDb` |

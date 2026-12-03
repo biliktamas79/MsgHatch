@@ -65,6 +65,7 @@ public static class ExampleApplication
             .ConfigureInboxDispatch(static o => o.EnablePolling = false)
             .ConfigureOutboxDispatch(static o => o.EnablePolling = false);
         builder.Services.AddTrafficSimulator();
+        builder.Services.Configure<TrafficHubOptions>(static o => o.CanWatch = TrafficAccess.CanWatch);
         builder.Services.AddWolverine(ConfigureWolverine);
         builder.Services.AddHostedService<MsgHatchWorker>();
         builder.Services.AddExampleTelemetry().UseOtlpExporter();
@@ -81,7 +82,7 @@ public static class ExampleApplication
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapHub<NotificationHub>(HubRoute);
-        app.MapMsgHatchTraffic(configure: static o => o.CanWatch = TrafficAccess.CanWatch).RequireAuthorization();
+        app.MapMsgHatchTraffic().RequireAuthorization();
         app.MapHub<TrafficSimulatorHub>(TrafficSimulatorNames.HubRoute);
         // ponytail: one policy for all subscription routes, add an administrator policy for the routes with no /me
         app.MapMsgHatchSubscriptions(SubscriptionsPrefix).RequireAuthorization();

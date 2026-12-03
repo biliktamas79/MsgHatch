@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Data;
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
@@ -17,7 +18,8 @@ namespace MsgHatch.Subscriptions.Data.EFCore;
 /// The subscription store on EF Core (section 4.5, D78, D120): one row of the table <c>Subscription</c> for
 /// each subscription, with its fields as columns and its channel settings as JSON (D149). The store of one tenant key
 /// reads and writes only the rows of its tenant. A second subscription with the same owner, message type, channel, and
-/// recipient kind, or with a stored id, gives <see cref="Errors.Conflict"/>. The unique index of the owner is on the
+/// recipient kind, or with a stored id, gives <see cref="Errors.Conflict"/>, and so do the rules 2.4.2 and 2.4.3 in a
+/// serializable transaction with the write (D385). The unique index of the owner is on the
 /// SHA-256 of these 7 key values, which the store calculates before each insert and each update (D327). Each operation makes its own context through
 /// the pooled factory (D130).
 /// </summary>
@@ -28,6 +30,12 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     private const string _company = nameof(SubscriptionLevel.Company);
 
     private const string _user = nameof(SubscriptionLevel.User);
+
+    private const string _optOut = nameof(SubscriptionKind.OptOut);
+
+    private const string _scopeUsers = nameof(RecipientKind.ScopeUsers);
+
+    private const int _triesOfAWrite = 3;
 
     private const int _idsPerBatch = 1_000;
 
@@ -149,24 +157,22 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
         return row.IsError
             ? ValueTask.FromResult<Error?>(row.Error)
             : _contexts.RunAsync(
-                async context =>
-                {
-                    context.Subscriptions.Add(row.Value);
-                    try
+                context => WriteInATransactionAsync(
+                    context,
+                    row.Value,
+                    isNew: true,
+                    async () =>
                     {
-                        await context.SaveChangesAsync(ct);
-                        return null;
-                    }
-                    catch (DbUpdateException)
-                    {
-                        if (await IsTakenAsync(context, row.Value, ct))
+                        if (await BreaksARuleAsync(context, row.Value, isNew: true, ct))
                         {
-                            return SameOwnerTypeChannelAndRecipients();
+                            return ConflictWithTheOwner();
                         }
 
-                        throw;
-                    }
-                },
+                        context.Subscriptions.Add(row.Value);
+                        await context.SaveChangesAsync(ct);
+                        return null;
+                    },
+                    ct),
                 ct);
     }
 
@@ -193,9 +199,11 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
 
     private ValueTask<Error?> UpdateAsync(SubscriptionRow changed, int expectedRevision, CancellationToken ct) =>
         _contexts.RunAsync(
-            async context =>
-            {
-                try
+            context => WriteInATransactionAsync(
+                context,
+                changed,
+                isNew: false,
+                async () =>
                 {
                     var updated = await Rows(context).Where(row => row.Id == changed.Id && row.Revision == expectedRevision).ExecuteUpdateAsync(
                         set => set
@@ -216,21 +224,61 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                             .SetProperty(static row => row.CreatedAtUtc, changed.CreatedAtUtc)
                             .SetProperty(static row => row.LastModifiedAtUtc, changed.LastModifiedAtUtc),
                         ct);
-                    return updated > 0 ? null : await IsStoredAsync(context, changed.Id, ct)
+                    return updated == 0 ? await IsStoredAsync(context, changed.Id, ct)
                         ? new Error(Errors.Conflict, "The stored revision is not the expected one.")
-                        : new Error(Errors.NotFound, "The subscription is not stored.");
-                }
-                catch (DbException)
+                        : new Error(Errors.NotFound, "The subscription is not stored.")
+                        : await HasAnOptOutConflictAsync(context, changed, ct) ? ConflictWithTheOwner() : null;
+                },
+                ct),
+            ct);
+
+    /// <summary>
+    /// Runs a write with its check of the rules 2.4.1 to 2.4.3 in one serializable transaction, so two parallel writes of
+    /// one owner cannot break the rules (D385). The transaction commits only when the write gives no error. Of two parallel
+    /// transactions, the database can end one with a deadlock, a serialization failure, or a unique key violation. The
+    /// store then checks the rules again, and gives <see cref="Errors.Conflict"/> for the row of the other write, or tries
+    /// the write again, at most <see cref="_triesOfAWrite"/> times. A failure before the transaction starts, for example a
+    /// failed open, ends the write at once.
+    /// </summary>
+    private static async ValueTask<Error?> WriteInATransactionAsync(
+        MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, Func<ValueTask<Error?>> write, CancellationToken ct)
+    {
+        for (var tryNumber = 1; ; tryNumber++)
+        {
+            var started = false;
+            try
+            {
+                return await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
                 {
-                    if (await IsTakenAsync(context, changed, ct))
+                    await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                    started = true;
+                    var error = await write();
+                    if (error is null)
                     {
-                        return SameOwnerTypeChannelAndRecipients();
+                        await transaction.CommitAsync(ct);
                     }
 
+                    return error;
+                });
+            }
+            catch (Exception exception) when (started && exception is DbException or DbUpdateException)
+            {
+                context.ChangeTracker.Clear();
+                if (await BreaksARuleAsync(context, row, isNew, ct))
+                {
+                    return ConflictWithTheOwner();
+                }
+
+                if (tryNumber == _triesOfAWrite)
+                {
                     throw;
                 }
-            },
-            ct);
+            }
+        }
+    }
+
+    private static async Task<bool> BreaksARuleAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, CancellationToken ct) =>
+        await IsTakenAsync(context, row, isNew, ct) || await HasAnOptOutConflictAsync(context, row, ct);
 
     private static IQueryable<SubscriptionRow> Filtered(IQueryable<SubscriptionRow> rows, SubscriptionQuery query)
     {
@@ -247,9 +295,29 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     private Task<bool> IsStoredAsync(MsgHatchSubscriptionDbContext context, string id, CancellationToken ct) =>
         Rows(context).AnyAsync(row => row.Id == id, ct);
 
-    /// <summary>Whether another row has the id of the row, or its owner, message type, channel, and recipient kind.</summary>
-    private static Task<bool> IsTakenAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, CancellationToken ct) =>
-        context.Subscriptions.AsNoTracking().AnyAsync(stored => stored.Id == row.Id || stored.OwnerKey == row.OwnerKey, ct);
+    /// <summary>
+    /// Whether another row has the owner, message type, channel, and recipient kind of the row (rule 2.4.1), or, for a new
+    /// row, its id.
+    /// </summary>
+    private static Task<bool> IsTakenAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, CancellationToken ct) =>
+        context.Subscriptions.AsNoTracking().AnyAsync(
+            stored => (isNew && stored.Id == row.Id) || (stored.Id != row.Id && stored.OwnerKey == row.OwnerKey), ct);
+
+    /// <summary>
+    /// Whether another row of the owner and the message type breaks the rule 2.4.2 or 2.4.3 with the row: an opt-out for all
+    /// channels and a subscription for the scope users.
+    /// </summary>
+    private static Task<bool> HasAnOptOutConflictAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, CancellationToken ct)
+    {
+        var isOptOutForAllChannels = row.Kind == _optOut && row.Channel.Length == 0;
+        var isForTheScopeUsers = row.Recipients == _scopeUsers;
+        return context.Subscriptions.AsNoTracking().AnyAsync(
+            stored => stored.TenantId == row.TenantId && stored.MessageType == row.MessageType && stored.Level == row.Level
+                && stored.CompanyId == row.CompanyId && stored.UserId == row.UserId && stored.Id != row.Id
+                && ((isOptOutForAllChannels && stored.Recipients == _scopeUsers)
+                    || (isForTheScopeUsers && stored.Kind == _optOut && stored.Channel == string.Empty)),
+            ct);
+    }
 
     private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> ReadAllAsync(
         Func<IQueryable<SubscriptionRow>, IQueryable<SubscriptionRow>> filter, CancellationToken ct) =>
@@ -381,6 +449,6 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
         _ => SubscriptionRecipients.ScopeUsers,
     };
 
-    private static Error SameOwnerTypeChannelAndRecipients() =>
-        new(Errors.Conflict, "The owner already has a subscription for the message type, the channel, and the recipient kind.");
+    private static Error ConflictWithTheOwner() =>
+        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
 }

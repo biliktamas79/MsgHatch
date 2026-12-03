@@ -34,7 +34,7 @@ public static class MigratedStores
     /// </summary>
     public static ServiceProvider BuildWithHostContext(string connectionString, string hostConnectionString)
     {
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddDbContext<TestHostContext>(o => o.UseNpgsql(hostConnectionString));
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkPostgreSqlStores<TestHostContext>(connectionString);
         return services.Build();
@@ -42,7 +42,7 @@ public static class MigratedStores
 
     private static IServiceCollection Services(string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions)
     {
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkPostgreSqlStores(connectionString, configureOptions);
         return services;
     }

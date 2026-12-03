@@ -82,12 +82,13 @@ public sealed class TrafficHubHost : IAsyncDisposable
             msgHatch.UseTrafficQueries((_, _) => queries);
         }
 
+        builder.Services.Configure(configure ?? (static options => options.CanWatch = CanWatch));
         builder.Services.AddAuthentication(HeaderHandler.SchemeName).AddScheme<AuthenticationSchemeOptions, HeaderHandler>(HeaderHandler.SchemeName, null);
         builder.Services.AddAuthorization();
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapMsgHatchTraffic(configure: configure ?? (static options => options.CanWatch = CanWatch)).RequireAuthorization();
+        app.MapMsgHatchTraffic().RequireAuthorization();
         await app.StartAsync(Ct);
         return new TrafficHubHost(app, time);
     }

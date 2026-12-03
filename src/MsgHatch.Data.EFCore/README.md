@@ -153,7 +153,7 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 - A host calls the method at its start. Where only the pipeline has the rights to change the schema, a separate console app of the pipeline calls it, and the service gets only the rights to read and write rows. The example `examples/SchemaMigrator` is such a console app.
 - An optional action gives the migration its own provider setup on top of the setup of the stores, for example `o => o.UseSqlServer(migrationConnectionString)`. With no action, the migration uses the setup of the stores. MsgHatch never logs a connection string.
 - `ScriptMsgHatchMigrations` gives an idempotent SQL script of the migrations, for a pipeline or a database administrator that runs only SQL.
-- With the option `RequireCurrentSchema`, the start of the host fails when a migration is not applied. The message names the context and the migration. The check reads only the history tables.
+- With the option `RequireCurrentSchema`, which is true by default, the start of the host fails when a migration is not applied. A host calls `MigrateMsgHatchAsync` before the start of the host. A tool that only applies the migrations sets the option to false. The message names the context and the migration. The check reads only the history tables.
 - A provider package ships the migrations of its context. For a provider with no MsgHatch package, the host generates the migrations of the MsgHatch contexts in its own assembly, for example `o => o.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly("MyHost"))` and `dotnet ef migrations add InitialMsgHatch --context MsgHatchDbContext`. `MigrateMsgHatchAsync` applies them.
 
 ## Provider packages
@@ -170,7 +170,7 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 | `Schema` | `string` | `msghatch` | Required. The database schema of the tables. It starts with an ASCII letter or `_`, and contains only ASCII letters, digits, and `_`. Only the default with the dialect of a database with no schemas. |
 | `TextCollation` | `string?` | the collation of the dialect, or else of the database | The collation of each text column, so of each id and name, for example `Latin1_General_100_BIN2`. Only ASCII letters, digits, `_`, `.`, and `-`. |
 | `JsonColumnType` | `string?` | the JSON type of the dialect, or else the text type of the provider | The type of each JSON column, for example `json`, `jsonb`, or `nvarchar(max)`. It starts with an ASCII letter, contains only ASCII letters, digits, and `_`, and can end with a size in parentheses. |
-| `RequireCurrentSchema` | `bool` | `false` | The start of the host fails when a migration of a MsgHatch context is not applied. |
+| `RequireCurrentSchema` | `bool` | `true` | The start of the host fails when a migration of a MsgHatch context is not applied. |
 
 [//]: # (snippet: options)
 ```json
@@ -192,6 +192,7 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 - Breaking: `ScriptMsgHatchMigrations` is synchronous and takes no token, in place of `ScriptMsgHatchMigrationsAsync`, and `MigrateMsgHatchAsync` returns `ValueTask` (D379).
 - Breaking: `EntityFrameworkStoreOptionsValidator` is internal, because only the setup methods build it (D380). The setup validates the options at the start, as before.
 - The model has the new indexes `IX_Inbox_Purge` and `IX_Outbox_Purge` for the purge, and `IX_Outbox_Pending` for the pending count of all tenants (D385). A host with migrations of its own, or with the inbox in its context through `MapMsgHatchInbox`, adds a migration.
+- Breaking: `RequireCurrentSchema` is true by default, so the start of a host whose schema is behind fails, with the names of the context and the migration (D385). A tool that applies the migrations sets it to false.
 
 ### 0.9.0 (2026-11-26)
 

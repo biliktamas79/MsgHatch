@@ -66,6 +66,9 @@ A default or company subscription with the recipients `SubscriptionRecipients.Ad
 - Breaking: `SubscriptionDraftRules` refuses a draft whose message type, channel, or named user is the default of its id type, and a language that is empty or white space (D385).
 - Breaking: `SubscriptionQueryRules` refuses a filter that is the default of its id type. `RoutingVerificationRules` refuses a test user or a message type that is the default of its id type (D385).
 - Breaking: The constructor and a `with` of `SubscriptionRecipients` throw `ArgumentNullException` for a null list, and keep a copy of the list (D385).
+- Breaking: `ISubscriptionStore.AddAsync` and `UpdateAsync` give `Errors.Conflict` also for the rules 2.4.2 and 2.4.3 of the subscription domain: an opt-out for all channels and a subscription for the scope users of one owner and message type. A store checks the rules in the lock or the transaction of the write, so two parallel changes cannot break them, and a store of a host must do the same (D385). The in-memory store does.
+- The resolution reads the subscriptions of each level in the order of their id, so the order of the rows of a store never decides which of two subscriptions of one rank applies (D385).
+- The records with a list or a dictionary, for example `CompanyProfile`, `UserProfile`, and `SubscriptionResolution`, compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
 
 ### 0.13.0 (2026-12-02)
 

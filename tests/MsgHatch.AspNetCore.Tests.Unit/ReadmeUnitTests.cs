@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Tests.Shared;
@@ -75,7 +76,7 @@ public sealed class ReadmeUnitTests
     }
 
     [Fact]
-    public async Task MapMsgHatchTraffic_ReadmeSetup_MapsTheHubWithItsRules()
+    public async Task MapMsgHatchTraffic_ReadmeSetup_MapsTheHubAndSetsItsRulesInTheServices_D385()
     {
         // Arrange
         var builder = WebApplication.CreateSlimBuilder();
@@ -83,17 +84,20 @@ public sealed class ReadmeUnitTests
         builder.Services.AddAuthorization();
         builder.Services.AddSignalR();
         builder.Services.AddMsgHatch().UseInMemoryStores().UseTrafficMonitoring();
+        #region readme:traffic-rules
+        builder.Services.Configure<TrafficHubOptions>(o => o.CanWatch = (caller, tenant, company, ct) => ValueTask.FromResult(caller.IsInRole("TrafficAdmin")));
+        #endregion
         await using var app = builder.Build();
 
         // Act
         #region readme:traffic
-        app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company, ct) => ValueTask.FromResult(caller.IsInRole("TrafficAdmin")))
-            .RequireAuthorization();
+        app.MapMsgHatchTraffic().RequireAuthorization();
         #endregion
 
         // Assert
-        var hub = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
-            .First(route => route.RoutePattern.RawText == "/hubs/traffic");
-        Assert.NotNull(hub.Metadata.GetMetadata<TrafficHubOptions>()?.CanWatch);
+        var hubs = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+            .Where(route => route.RoutePattern.RawText == "/hubs/traffic");
+        Assert.NotEmpty(hubs);
+        Assert.NotNull(app.Services.GetRequiredService<IOptions<TrafficHubOptions>>().Value.CanWatch);
     }
 }

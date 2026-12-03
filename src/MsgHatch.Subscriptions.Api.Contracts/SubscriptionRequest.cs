@@ -104,7 +104,8 @@ public sealed record SubscriptionRequest(
 /// <summary>The recipients of a subscription in a request or a response body (D89).</summary>
 /// <param name="Kind">The kind of the recipients.</param>
 /// <param name="Users">The named users, only for <see cref="RecipientKind.NamedUsers"/>.</param>
-public sealed record SubscriptionRecipientsBody(RecipientKind Kind, IReadOnlyList<string>? Users = null)
+[Equatable]
+public sealed partial record SubscriptionRecipientsBody(RecipientKind Kind, [property: SequenceEquality] IReadOnlyList<string>? Users = null)
 {
     /// <summary>Gives the body of the recipients (D228).</summary>
     /// <param name="recipients">The recipients.</param>

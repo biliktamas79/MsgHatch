@@ -20,6 +20,10 @@ services.AddMsgHatch()
 
 `UseMongoDbSubscriptionStore` shares `MongoDbStoreOptions` and the `IMongoClient` with `UseMongoDbStores`: the options bind from the section `MongoDb` under the root of `AddMsgHatch`, by default `MsgHatch:MongoDb`.
 
+## Replica set
+
+The store needs a replica set or a sharded cluster, for example a replica set with one member. A create or an update of a subscription checks the rules 2.4.2 and 2.4.3 of the subscription domain in a transaction, and MongoDB has transactions only there. The transaction first counts the write in a guard document of the collection `MsgHatchSubscriptionGuard`, one document for each tenant, message type, and owner, so of two parallel writes of one owner, one runs again and sees the other. On a standalone server, a create or an update gives `Errors.Unavailable`, and its message says that the server must be a replica set. The reads and the delete work on each server.
+
 ## Options
 
 The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:
@@ -29,7 +33,7 @@ The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:
 {
   "MsgHatch": {
     "MongoDb": {
-      "ConnectionString": "mongodb://127.0.0.1:27017",
+      "ConnectionString": "mongodb://127.0.0.1:27017/?replicaSet=rs0",
       "DatabaseName": "msghatch"
     }
   }
@@ -42,6 +46,7 @@ The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:
 
 - The package depends on `MsgHatch.Data.MongoDb` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
 - The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
+- Breaking: the store needs a replica set or a sharded cluster. A create or an update checks the rules 2.4.2 and 2.4.3 in a transaction with a guard document of the new collection `MsgHatchSubscriptionGuard`, so two parallel writes of one owner cannot break the rules. On a standalone server, a create or an update gives `Errors.Unavailable` (D385).
 
 ### 0.13.0 (2026-12-02)
 

@@ -25,20 +25,34 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
 
     private const string _select = $"SELECT {_columns} FROM MsgHatchSubscription WHERE TenantId = @tenantId";
 
-    private const string _insert = $"""
-        INSERT OR IGNORE INTO MsgHatchSubscription ({_columns})
-        VALUES (
-            @id, @revision, @tenantId, @level, @companyId, @userId, @messageType, @kind, @channel, @settingsType, @settingsVersion,
-            @settings, @recipients, @namedUsers, @mandatory, @createdAtUtc, @lastModifiedAtUtc)
+    /// <summary>
+    /// The rules 2.4.2 and 2.4.3 of the subscription domain in the statement that writes the row, so two parallel writes
+    /// cannot break them (D385). The unique index of the owner keeps the rule 2.4.1.
+    /// </summary>
+    private const string _noOptOutConflict = """
+        NOT EXISTS (
+            SELECT 1 FROM MsgHatchSubscription AS Other
+            WHERE Other.TenantId = @tenantId AND Other.MessageType = @messageType AND Other.Level = @level
+                AND Other.CompanyId = @companyId AND Other.UserId = @userId AND Other.Id <> @id
+                AND ((@kind = 'OptOut' AND @channel = '' AND Other.Recipients = 'ScopeUsers')
+                    OR (@recipients = 'ScopeUsers' AND Other.Kind = 'OptOut' AND Other.Channel = '')))
         """;
 
-    private const string _update = """
+    private const string _insert = $"""
+        INSERT OR IGNORE INTO MsgHatchSubscription ({_columns})
+        SELECT
+            @id, @revision, @tenantId, @level, @companyId, @userId, @messageType, @kind, @channel, @settingsType, @settingsVersion,
+            @settings, @recipients, @namedUsers, @mandatory, @createdAtUtc, @lastModifiedAtUtc
+        WHERE {_noOptOutConflict}
+        """;
+
+    private const string _update = $"""
         UPDATE OR IGNORE MsgHatchSubscription SET
             Revision = @revision, Level = @level, CompanyId = @companyId, UserId = @userId, MessageType = @messageType,
             Kind = @kind, Channel = @channel, SettingsType = @settingsType, SettingsVersion = @settingsVersion,
             Settings = @settings, Recipients = @recipients, NamedUsers = @namedUsers, Mandatory = @mandatory,
             CreatedAtUtc = @createdAtUtc, LastModifiedAtUtc = @lastModifiedAtUtc
-        WHERE TenantId = @tenantId AND Id = @id AND Revision = @expectedRevision
+        WHERE TenantId = @tenantId AND Id = @id AND Revision = @expectedRevision AND {_noOptOutConflict}
         """;
 
     private const string _findForDelivery = $"""
@@ -318,5 +332,5 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
     private static long Required(long? value) => value ?? throw new FormatException("A required column of a subscription is NULL.");
 
     private static Error SameOwnerTypeChannelAndRecipients() =>
-        new(Errors.Conflict, "The owner already has a subscription for the message type, the channel, and the recipient kind.");
+        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
 }

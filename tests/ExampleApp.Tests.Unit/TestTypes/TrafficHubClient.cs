@@ -76,6 +76,24 @@ public sealed class TrafficHubClient : IAsyncDisposable
     public Task<IReadOnlyList<TrafficScope>> GetScopesAsync(CancellationToken ct) =>
         Connection.InvokeAsync<IReadOnlyList<TrafficScope>>("GetScopes", ct);
 
+    /// <summary>
+    /// Reads the scopes until they match, at most for the hang guard of the tests. Only the traffic adds a scope, and a
+    /// closed second arrives about two seconds after its counts.
+    /// </summary>
+    public async Task<IReadOnlyList<TrafficScope>> ScopesWhenAsync(Func<IReadOnlyList<TrafficScope>, bool> matches, CancellationToken ct)
+    {
+        using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, hang.Token);
+        var scopes = await GetScopesAsync(linked.Token);
+        while (!matches(scopes))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, linked.Token);
+            scopes = await GetScopesAsync(linked.Token);
+        }
+
+        return scopes;
+    }
+
     public Task<TrafficSimulatorState> GetSimulatorAsync(CancellationToken ct) =>
         Connection.InvokeAsync<TrafficSimulatorState>(TrafficSimulatorNames.GetSimulatorMethod, ct);
 

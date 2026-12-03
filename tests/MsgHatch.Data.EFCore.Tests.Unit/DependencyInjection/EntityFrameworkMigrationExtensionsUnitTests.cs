@@ -156,6 +156,19 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task RequireCurrentSchema_NoOption_FailsTheStartupForAMigrationThatIsNotApplied_D385()
+    {
+        // Arrange
+        await using var provider = Build(_database.ConnectionString, requireCurrentSchema: null);
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Contains(MigrationIds()[0], Assert.Single(Assert.IsType<OptionsValidationException>(exception).Failures), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RequireCurrentSchema_HistoryThatIsNotReadable_FailsTheStartupWithTheContext()
     {
         // Arrange
@@ -198,14 +211,14 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
     private static List<string?[]> SchemaOf(SqliteTestDatabase database) =>
         [.. database.Rows("SELECT type, name, sql FROM sqlite_master ORDER BY type, name"), .. database.Rows("SELECT * FROM __StoreMigrations")];
 
-    private static ServiceProvider Build(string connectionString, bool requireCurrentSchema = false) =>
+    private static ServiceProvider Build(string connectionString, bool? requireCurrentSchema = false) =>
         Build(o => SqliteHostMigrations.UseSqlite(o, connectionString), requireCurrentSchema);
 
-    private static ServiceProvider Build(Action<DbContextOptionsBuilder> configure, bool requireCurrentSchema = false)
+    private static ServiceProvider Build(Action<DbContextOptionsBuilder> configure, bool? requireCurrentSchema = false)
     {
         var services = EntityFrameworkTestHost.CreateServices();
         services.AddMsgHatch(static o => (o.EnableLogging, o.Roles) = (false, MsgHatchRoles.Consumer))
-            .UseEntityFrameworkStores(o => IgnoringManyServiceProviders(o, configure), o => o.RequireCurrentSchema = requireCurrentSchema)
+            .UseEntityFrameworkStores(o => IgnoringManyServiceProviders(o, configure), o => o.RequireCurrentSchema = requireCurrentSchema ?? o.RequireCurrentSchema)
             .AddMessage("TestEvent", 2, TestJsonContext.Default.TestEvent, static m => m.WithRouter(static (_, _) => NSubstitute.Substitute.For<MsgHatch.Domain.Routing.IMessageRouter<TestEvent>>()));
         return services.Build();
     }

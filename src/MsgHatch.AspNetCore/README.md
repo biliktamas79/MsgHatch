@@ -46,15 +46,21 @@ With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a reque
 
 ## Traffic hub
 
-With the traffic monitoring of `UseTrafficMonitoring`, the host maps the traffic hub, and states which caller may watch which tenant or company:
+With the traffic monitoring of `UseTrafficMonitoring`, the host states in its services which caller may watch which tenant or company:
+
+[//]: # (snippet: traffic-rules)
+```csharp
+builder.Services.Configure<TrafficHubOptions>(o => o.CanWatch = (caller, tenant, company, ct) => ValueTask.FromResult(caller.IsInRole("TrafficAdmin")));
+```
+
+Then it maps the traffic hub:
 
 [//]: # (snippet: traffic)
 ```csharp
-app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company, ct) => ValueTask.FromResult(caller.IsInRole("TrafficAdmin")))
-    .RequireAuthorization();
+app.MapMsgHatchTraffic().RequireAuthorization();
 ```
 
-The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `CanWatch` takes the token of the call, and the hub awaits it, so a rule can read a database (D378). `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. An error is a `HubException` with the name of its error type. The hub keeps no state of a watcher, so a host maps it more than one time with other rules. A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR. The client of `MsgHatch.Api.Client` watches the hub.
+The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `CanWatch` takes the token of the call, and the hub awaits it, so a rule can read a database (D378). `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. A connection has at most 10 watches at a time, and the next watch gives `Rejected`. An error is a `HubException` with the name of its error type. The hub reads its rules from the services, so it also works with Azure SignalR Service. A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR. The client of `MsgHatch.Api.Client` watches the hub.
 
 ## Version history
 
@@ -64,6 +70,8 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 - Breaking: the delivery routes read the query values `createdFromUtc`, `createdToUtc`, and `dueBeforeUtc`, and the body values `finishedBeforeUtc`, `createdFromUtc`, `createdToUtc`, and `dueBeforeUtc` (D379).
 - Breaking: A query with two `tenantId` values gives 400 `ValidationFailed` before `CanAccess`. Version 0.15.0 read them as one text with a comma (D385).
 - Breaking: `POST {prefix}/channels/{channel}/resume` requires the content type `application/json`, and else gives 415, as the routes with a body do (D385).
+- Breaking: `MapMsgHatchTraffic` has no parameter `configure`. The host sets `TrafficHubOptions` in its services, for example with `services.Configure<TrafficHubOptions>(...)`, so the hub also reads them with Azure SignalR Service (D385).
+- Breaking: a connection of the traffic hub has at most 10 watches at a time, and the next watch gives `Rejected` (D385).
 
 ### 0.15.0 (2026-12-02)
 

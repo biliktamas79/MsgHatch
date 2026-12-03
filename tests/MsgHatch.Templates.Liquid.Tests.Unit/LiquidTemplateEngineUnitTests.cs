@@ -48,6 +48,7 @@ public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData
         { "a known filter", "{{ Name | upcase }}", "&lt;B&gt;ANN&lt;/B&gt;" },
         { "a member of a type of the .NET runtime", "{{ Zone.Id }}", "render 422" },
         { "a member of a type in a namespace of the .NET runtime", "{{ Culture.Name }}", "render 422" },
+        { "a member of a type of another assembly that the host did not add", "{{ Tenant.Value }}", "render 422" },
         { "the time of now in UTC", "{{ 'now' | date: '%Y-%m-%d %H:%M' }}", "2030-01-01 00:00" },
         { "a date with no time zone in UTC", "{{ '2030-06-01 10:00' | date: '%H:%M %z' }}", "10:00 &#x2B;0000" },
         { "a loop of 99,990 steps", "{% for i in (1..99990) %}{% endfor %}", "" },
@@ -276,6 +277,28 @@ public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData
         Assert.Equal(tenantText, outcome);
         await tenantStore.Received(1).FindAsync(ALookup(), Ct);
         await sharedStore.DidNotReceiveWithAnyArgs().FindAsync(default, Ct);
+    }
+
+    [Fact]
+    public async Task RenderAsync_EngineWithTheAssemblyOfAMemberType_ReadsTheMembersOfTheType_D385()
+    {
+        // Arrange
+        var store = AStoreWithTheText("{{ Tenant.Value }}");
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.DefaultLanguage = "en")
+            .UseTemplateStore(_ => store)
+            .AddMessage("OtherTestEvent", 1, TestJsonContext.Default.OtherTestEvent, static m => m
+                .WithRouter<TwoEmailRoutesRouter<OtherTestEvent>>()
+                .WithPayload<LineOrderEmail, LineOrderLoader<OtherTestEvent>>(static p => p.AsEmail("LineOrder", LiquidTemplates.EngineWith(typeof(TenantId).Assembly))));
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ITemplateEngine<LineOrderEmail>>();
+
+        // Act
+        var outcome = await OutcomeOfAsync(engine, ARequest(), LineOrderEmail.AnOrder());
+
+        // Assert
+        Assert.Equal("north", outcome);
     }
 
     private static ITemplateStore AStoreWithTheText(string text)

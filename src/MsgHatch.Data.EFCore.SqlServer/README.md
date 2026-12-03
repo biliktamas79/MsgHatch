@@ -94,7 +94,7 @@ A pipeline or a database administrator that runs only SQL gets an idempotent scr
 var script = serviceProvider.ScriptMsgHatchMigrations();
 ```
 
-With `RequireCurrentSchema`, the start of the service fails when a migration is not applied. The check reads only the history table:
+With `RequireCurrentSchema`, which is true by default, the start of the service fails when a migration is not applied. The check reads only the history table:
 
 [//]: # (snippet: options)
 ```json

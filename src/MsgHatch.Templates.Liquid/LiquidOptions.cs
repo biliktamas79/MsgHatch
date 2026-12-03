@@ -9,18 +9,24 @@ namespace MsgHatch.Templates.Liquid;
 /// 1,000,000 characters of the output (D361), the time zone UTC, names that are case-sensitive, an unknown name and an
 /// unknown filter as a <see cref="FluidException"/> (D207, D211), the members of the member types of the payload only,
 /// and the partials of the template store with no file extension after their names (D363). A member type is each class,
-/// record, or struct that the public properties of the payload reach, also as the element type of a collection.
-/// A type of the .NET runtime is not a member type, so a template cannot read its members.
+/// record, or struct of the assembly of the payload or of an assembly that the host adds, that the public properties of
+/// the payload reach, also as the element type of a collection (D385). A type of another assembly, for example of the
+/// .NET runtime or of a library, is not a member type, so a template cannot read its members.
 /// </summary>
 /// <typeparam name="TPayload">The payload type.</typeparam>
 internal static class LiquidOptions<TPayload>
 {
-    public static TemplateOptions Options { get; } = Create();
+    /// <summary>Gets the options with the member types of the assembly of the payload only.</summary>
+    public static TemplateOptions Options { get; } = Create([]);
 
-    private static TemplateOptions Create()
+    /// <summary>Builds the options with the member types of the assembly of the payload and of the assemblies of the host.</summary>
+    /// <param name="hostAssemblies">The assemblies that the host adds.</param>
+    /// <returns>The options.</returns>
+    public static TemplateOptions Create(IReadOnlyCollection<Assembly> hostAssemblies)
     {
+        HashSet<Assembly> assemblies = [typeof(TPayload).Assembly, .. hostAssemblies];
         var memberTypes = new HashSet<Type>();
-        AddMemberTypes(typeof(TPayload), memberTypes);
+        AddMemberTypes(typeof(TPayload), assemblies, memberTypes);
         var access = new MemberTypeAccess(memberTypes.ToFrozenSet());
         return new TemplateOptionsBuilder()
             .WithMaxSteps(100_000)
@@ -35,17 +41,17 @@ internal static class LiquidOptions<TPayload>
             .Build();
     }
 
-    private static void AddMemberTypes(Type type, HashSet<Type> memberTypes)
+    private static void AddMemberTypes(Type type, HashSet<Assembly> assemblies, HashSet<Type> memberTypes)
     {
         if (ElementTypeOf(type) is { } element)
         {
-            AddMemberTypes(element, memberTypes);
+            AddMemberTypes(element, assemblies, memberTypes);
         }
-        else if (IsMemberType(type) && memberTypes.Add(type))
+        else if (IsMemberType(type, assemblies) && memberTypes.Add(type))
         {
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
-                AddMemberTypes(property.PropertyType, memberTypes);
+                AddMemberTypes(property.PropertyType, assemblies, memberTypes);
             }
         }
     }
@@ -56,10 +62,8 @@ internal static class LiquidOptions<TPayload>
 
     private static bool IsEnumerable(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>);
 
-    private static bool IsMemberType(Type type) =>
-        (type.IsClass || (type.IsValueType && !type.IsPrimitive && !type.IsEnum))
-        && type.Namespace is not "System"
-        && type.Namespace?.StartsWith("System.", StringComparison.Ordinal) != true;
+    private static bool IsMemberType(Type type, HashSet<Assembly> assemblies) =>
+        (type.IsClass || (type.IsValueType && !type.IsPrimitive && !type.IsEnum)) && assemblies.Contains(type.Assembly);
 
     /// <summary>
     /// The member access of the payload (D209). Fluid 3 reads each public member of each type by default, so this

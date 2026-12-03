@@ -2,7 +2,10 @@ using System.Security.Claims;
 
 namespace MsgHatch.AspNetCore;
 
-/// <summary>The rules of the traffic hub of one mapping (D346).</summary>
+/// <summary>
+/// The rules of the traffic hub (D346). The host sets them in its services, for example with
+/// <c>services.Configure&lt;TrafficHubOptions&gt;(...)</c>, so the hub also reads them with Azure SignalR Service (D385).
+/// </summary>
 public sealed class TrafficHubOptions
 {
     /// <summary>

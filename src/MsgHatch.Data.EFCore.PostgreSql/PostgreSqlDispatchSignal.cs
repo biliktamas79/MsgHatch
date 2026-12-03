@@ -34,8 +34,8 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
 
     private static readonly TimeSpan _pauseBeforeTheNextListen = TimeSpan.FromSeconds(5);
 
-    private readonly string _connectionString;
-    private readonly string _listenConnectionString;
+    private readonly Func<NpgsqlConnection> _newConnection;
+    private readonly Func<NpgsqlConnection> _newListenConnection;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly InProcessDispatchSignal _local = new();
@@ -54,12 +54,29 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
     /// <param name="time">The clock of the pause before the signal listens again.</param>
     /// <param name="logger">The logger of a connection that does not listen.</param>
     public PostgreSqlDispatchSignal(string connectionString, TimeProvider time, ILogger<PostgreSqlDispatchSignal> logger)
+        : this(() => new NpgsqlConnection(connectionString), ListenConnectionsOf(connectionString), time, logger)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+    }
+
+    /// <summary>
+    /// Makes the signal on a data source of the host, for example one with a password provider (D385). The data source has
+    /// no multiplexing, and the listening connection has its <c>Keepalive</c>. The host disposes the data source. It opens
+    /// no connection.
+    /// </summary>
+    /// <param name="dataSource">The data source of the database of the stores.</param>
+    /// <param name="time">The clock of the pause before the signal listens again.</param>
+    /// <param name="logger">The logger of a connection that does not listen.</param>
+    public PostgreSqlDispatchSignal(NpgsqlDataSource dataSource, TimeProvider time, ILogger<PostgreSqlDispatchSignal> logger)
+        : this(dataSource.CreateConnection, dataSource.CreateConnection, time, logger)
+    {
+    }
+
+    private PostgreSqlDispatchSignal(
+        Func<NpgsqlConnection> newConnection, Func<NpgsqlConnection> newListenConnection, TimeProvider time, ILogger<PostgreSqlDispatchSignal> logger)
+    {
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
-        (_connectionString, _time, _logger) = (connectionString, time, logger);
-        _listenConnectionString = ListenConnectionStringOf(connectionString);
+        (_newConnection, _newListenConnection, _time, _logger) = (newConnection, newListenConnection, time, logger);
         _ = WriteTheTopicsUntilDisposedAsync();
     }
 
@@ -89,15 +106,17 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
     /// <summary>Stops the listening connection and the writer.</summary>
     public void Dispose() => _stop.Cancel();
 
-    private static string ListenConnectionStringOf(string connectionString)
+    private static Func<NpgsqlConnection> ListenConnectionsOf(string connectionString)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var listen = new NpgsqlConnectionStringBuilder(connectionString) { Multiplexing = false };
         if (listen.KeepAlive == 0)
         {
             listen.KeepAlive = _defaultKeepaliveSeconds;
         }
 
-        return listen.ConnectionString;
+        var listenConnectionString = listen.ConnectionString;
+        return () => new NpgsqlConnection(listenConnectionString);
     }
 
     private async Task WriteTheTopicsUntilDisposedAsync()
@@ -121,7 +140,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
     {
         try
         {
-            await using var connection = new NpgsqlConnection(_connectionString);
+            await using var connection = _newConnection();
             await connection.OpenAsync(_stop.Token);
             foreach (var topic in topics)
             {
@@ -165,7 +184,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
     {
         try
         {
-            await using var connection = new NpgsqlConnection(_listenConnectionString);
+            await using var connection = _newListenConnection();
             connection.Notification += (_, notification) => _ = NotifyTheLocalLoopsAsync(notification.Payload);
             await connection.OpenAsync(_stop.Token);
             await using (var listen = new NpgsqlCommand(_listen, connection))

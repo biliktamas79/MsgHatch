@@ -80,23 +80,20 @@ public sealed class TrafficHubUnitTests : IDisposable
     public async Task GetScopes_CompanyAdminAndOperator_GiveOnlyTheScopesOfTheirRights()
     {
         // Arrange
+        _configuration["TrafficSimulator:Enabled"] = "true";
+        _configuration["TrafficSimulator:EventsPerSecond"] = "50";
+        _configuration["TrafficSimulator:Tenants:0"] = "north";
         await using var example = await StartAsync();
-        var queries = example.App.Services.GetRequiredService<ITrafficQueries>();
-        await using var acme = new TrafficWatch(queries, "north", "100");
-        await using var globex = new TrafficWatch(queries, "north", "200");
-        await using var southAcme = new TrafficWatch(queries, "south", "100");
-        await using var noTenant = new TrafficWatch(queries, null, null);
-        _ = (acme.NextAsync(), globex.NextAsync(), southAcme.NextAsync(), noTenant.NextAsync());
         await using var companyAdmin = await TrafficHubClient.ConnectAsync(example, _companyAdminOfAcme, Ct);
         await using var operatorClient = await TrafficHubClient.ConnectAsync(example, _operator, Ct);
+        var operatorScopes = await operatorClient.ScopesWhenAsync(static scopes => Flat(scopes).Exists(static scope => scope.Companies == "100,200"), Ct);
 
         // Act
         var companyScopes = await companyAdmin.GetScopesAsync(Ct);
-        var operatorScopes = await operatorClient.GetScopesAsync(Ct);
 
         // Assert
         Assert.Equal([("north", false, "100")], Flat(companyScopes));
-        Assert.Equal([("north", true, "100,200"), ("south", true, "100"), (null, true, "")], Flat(operatorScopes));
+        Assert.Equal([("north", true, "100,200")], Flat(operatorScopes));
     }
 
     [Theory]

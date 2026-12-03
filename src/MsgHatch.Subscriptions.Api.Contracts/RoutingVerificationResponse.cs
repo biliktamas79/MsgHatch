@@ -12,7 +12,8 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// <param name="Passed">The number of passed rows.</param>
 /// <param name="Failed">The number of failed rows. A test job can fail when it is greater than 0.</param>
 /// <param name="Skipped">The number of skipped rows.</param>
-public sealed record RoutingVerificationResponse(IReadOnlyList<RoutingCheckResponse> Checks, int Passed, int Failed, int Skipped)
+[Equatable]
+public sealed partial record RoutingVerificationResponse([property: SequenceEquality] IReadOnlyList<RoutingCheckResponse> Checks, int Passed, int Failed, int Skipped)
 {
     /// <summary>Gives the body of a report (D228).</summary>
     /// <param name="report">The report.</param>

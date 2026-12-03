@@ -18,4 +18,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\ReadOnlyDictionaryComparer.cs" Link="Shared\ReadOnlyDictionaryComparer.cs" />
+  </ItemGroup>
+
 </Project>

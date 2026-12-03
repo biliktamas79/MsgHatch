@@ -5,7 +5,8 @@ namespace MsgHatch.Subscriptions.Verification;
 /// <see cref="Failed"/> is greater than 0.
 /// </summary>
 /// <param name="Checks">The rows.</param>
-public sealed record RoutingVerificationReport(IReadOnlyList<RoutingCheck> Checks)
+[Equatable]
+public sealed partial record RoutingVerificationReport([property: SequenceEquality] IReadOnlyList<RoutingCheck> Checks)
 {
     /// <summary>The number of <see cref="RoutingCheckOutcome.Passed"/> rows.</summary>
     public int Passed => CountOf(RoutingCheckOutcome.Passed);

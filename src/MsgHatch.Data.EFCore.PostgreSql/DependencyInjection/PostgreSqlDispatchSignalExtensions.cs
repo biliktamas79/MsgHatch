@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
+using Npgsql;
 
 namespace MsgHatch.Data.EFCore.PostgreSql.DependencyInjection;
 
@@ -22,6 +23,33 @@ public static class PostgreSqlDispatchSignalExtensions
     public static MsgHatchBuilder UsePostgreSqlDispatchSignal(this MsgHatchBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        return Use(builder, static services => new PostgreSqlDispatchSignal(ConnectionStringOfTheStores(services), TimeOf(services), LoggerOf(services)));
+    }
+
+    /// <summary>
+    /// Selects <see cref="PostgreSqlDispatchSignal"/> on a data source of the host, for example one with a password provider,
+    /// with the checks of <see cref="UsePostgreSqlDispatchSignal(MsgHatchBuilder)"/> (D385). The data source connects to the
+    /// database of the PostgreSQL store contexts. It has no multiplexing, because Npgsql does not wait for notifications in
+    /// that mode, and the listening connection has its <c>Keepalive</c>. The host disposes the data source.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="dataSource">The data source of the database of the stores.</param>
+    /// <returns>The builder.</returns>
+    /// <exception cref="ArgumentException">The data source has multiplexing.</exception>
+    public static MsgHatchBuilder UsePostgreSqlDispatchSignal(this MsgHatchBuilder builder, NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(dataSource);
+        if (new NpgsqlConnectionStringBuilder(dataSource.ConnectionString).Multiplexing)
+        {
+            throw new ArgumentException("The data source of UsePostgreSqlDispatchSignal needs Multiplexing false, because Npgsql does not wait for notifications in that mode.", nameof(dataSource));
+        }
+
+        return Use(builder, services => new PostgreSqlDispatchSignal(dataSource, TimeOf(services), LoggerOf(services)));
+    }
+
+    private static MsgHatchBuilder Use(MsgHatchBuilder builder, Func<IServiceProvider, PostgreSqlDispatchSignal> signal)
+    {
         builder.Services.AddOptions<PostgreSqlDispatchSignalSetupCheck>()
             .Validate<IServiceProvider>(
                 static (_, services) => StoresAreOnPostgreSql(services),
@@ -29,13 +57,13 @@ public static class PostgreSqlDispatchSignalExtensions
             .ValidateOnStart();
         RequirePolling(builder.Services, "Inbox");
         RequirePolling(builder.Services, "Outbox");
-        return builder.UseDispatchSignal(
-            static services => new PostgreSqlDispatchSignal(
-                ConnectionStringOfTheStores(services),
-                services.GetRequiredService<TimeProvider>(),
-                services.GetService<ILogger<PostgreSqlDispatchSignal>>() ?? NullLogger<PostgreSqlDispatchSignal>.Instance),
-            nameof(UsePostgreSqlDispatchSignal));
+        return builder.UseDispatchSignal(signal, nameof(UsePostgreSqlDispatchSignal));
     }
+
+    private static TimeProvider TimeOf(IServiceProvider services) => services.GetRequiredService<TimeProvider>();
+
+    private static ILogger<PostgreSqlDispatchSignal> LoggerOf(IServiceProvider services) =>
+        services.GetService<ILogger<PostgreSqlDispatchSignal>>() ?? NullLogger<PostgreSqlDispatchSignal>.Instance;
 
     private static bool StoresAreOnPostgreSql(IServiceProvider services)
     {

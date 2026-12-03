@@ -31,6 +31,19 @@ public sealed class SignalHosts : IAsyncDisposable
     public string PipeNameOf(DispatchTopic topic) => $"{Prefix}.{topic.Name.Replace(':', '.')}";
 
     /// <summary>
+    /// The path of the socket of a topic on Linux and macOS: in the folder of the user of <c>XDG_RUNTIME_DIR</c> on Linux
+    /// (D385), else in the temp folder (checked facts of phase 21 in the roadmap).
+    /// </summary>
+    public string SocketPathOf(DispatchTopic topic) =>
+        OperatingSystem.IsLinux() && RuntimeFolderOfTheUser is { } folder
+            ? Path.Combine(folder, PipeNameOf(topic))
+            : Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + PipeNameOf(topic));
+
+    /// <summary>Gets the absolute folder of <c>XDG_RUNTIME_DIR</c>, or null.</summary>
+    public static string? RuntimeFolderOfTheUser =>
+        Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { } folder && Path.IsPathRooted(folder) ? folder : null;
+
+    /// <summary>
     /// Holds the pipe name of a topic, so that no signal can serve it: on Windows with a server of one instance, and on
     /// Linux and macOS with a folder at the path of the socket (checked facts of phase 21 in the roadmap).
     /// </summary>
@@ -42,7 +55,7 @@ public sealed class SignalHosts : IAsyncDisposable
             return new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
         }
 
-        var folder = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name);
+        var folder = SocketPathOf(topic);
         Directory.CreateDirectory(folder);
         return new FolderHold(folder);
     }

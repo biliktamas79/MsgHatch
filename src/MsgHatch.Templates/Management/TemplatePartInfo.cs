@@ -10,4 +10,5 @@ namespace MsgHatch.Templates.Management;
 /// <param name="Part">The part and its kind.</param>
 /// <param name="Engines">The engine names, each one time, in the order of the registrations.</param>
 /// <param name="HasSample">True when a registration that reads the part has a sample payload, so a preview of the part shows a text.</param>
-public sealed record TemplatePartInfo(MessageType Type, TemplatePart Part, IReadOnlyList<string> Engines, bool HasSample);
+[Equatable]
+public sealed partial record TemplatePartInfo(MessageType Type, TemplatePart Part, [property: SequenceEquality] IReadOnlyList<string> Engines, bool HasSample);

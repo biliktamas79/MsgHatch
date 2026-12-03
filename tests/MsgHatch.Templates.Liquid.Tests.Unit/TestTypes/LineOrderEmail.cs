@@ -1,4 +1,5 @@
 using System.Globalization;
+using MsgHatch.Domain.Identity;
 
 namespace MsgHatch.Templates.Liquid.Tests.Unit.TestTypes;
 
@@ -19,6 +20,9 @@ public sealed class LineOrderEmail(string name, IReadOnlyList<OrderLine> lines, 
 
     /// <summary>A value of a type in a namespace below <c>System</c>, whose members a template cannot read (D209).</summary>
     public CultureInfo Culture { get; } = CultureInfo.InvariantCulture;
+
+    /// <summary>A value of a type of another assembly, whose members a template reads only when the host adds the assembly (D385).</summary>
+    public TenantId Tenant { get; } = new("north");
 
     /// <summary>Payload code that throws when a template reads it.</summary>
     public string Failing => throw new InvalidOperationException($"The payload code of {Name} failed.");

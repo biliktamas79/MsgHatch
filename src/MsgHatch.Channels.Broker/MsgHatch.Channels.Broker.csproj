@@ -9,4 +9,8 @@
     <ProjectReference Include="..\MsgHatch.Domain\MsgHatch.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\ReadOnlyDictionaryComparer.cs" Link="Shared\ReadOnlyDictionaryComparer.cs" />
+  </ItemGroup>
+
 </Project>

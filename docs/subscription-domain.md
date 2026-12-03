@@ -129,6 +129,8 @@ A create or an update returns `Errors.Conflict`, and changes nothing, when:
 4. An update gives a revision that is not the stored revision.
 5. The change adds or changes a company or user subscription for the scope users, or an opt-out, for one channel, and a higher level has a mandatory subscription for the same message type and channel. An opt-out for all channels is allowed. It leaves the mandatory channel in place.
 
+The subscription store checks the rules 1 to 3 in the lock or the transaction of the write, so two parallel changes cannot break them (design D385). The management API checks all five rules before the write, and the store check stops the rest of a race.
+
 ### 2.5 Resolution trace
 
 Each delivery has a resolution trace that tells where each decision comes from (design D92):

@@ -90,7 +90,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     {
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(ChangeOwner(subscription, () =>
-            HasSameOwnerTypeChannelAndRecipients(subscription) ? SameOwnerTypeChannelAndRecipients() : Write(subscription)));
+            ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner() : Write(subscription)));
     }
 
     /// <inheritdoc />
@@ -121,7 +121,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         Error? error =
             stored.IsError ? stored.Error
             : stored.Value.Revision != expectedRevision ? new Error(Errors.Conflict, "The stored revision is not the expected revision.")
-            : HasSameOwnerTypeChannelAndRecipients(subscription) ? SameOwnerTypeChannelAndRecipients()
+            : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner()
             : Write(subscription);
         if (error is null && !string.Equals(path, PathOf(subscription), StringComparison.Ordinal))
         {
@@ -184,20 +184,25 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         return null;
     }
 
-    private bool HasSameOwnerTypeChannelAndRecipients(Subscription subscription) =>
+    /// <summary>The rules 2.4.1 to 2.4.3 of the subscription domain, under the lock of the owner folder (D385).</summary>
+    private bool ConflictsWithASubscriptionOfTheOwner(Subscription subscription) =>
         FilesOf(OwnerFolder(subscription.Type, subscription.Owner))
             .Select(ReadDocument)
-            .Any(stored =>
-                stored.Id != subscription.Id
-                && string.Equals(stored.Channel, subscription.Channel?.Name, StringComparison.Ordinal)
-                && stored.Recipients.Kind == subscription.Recipients.Kind);
+            .Any(stored => stored.Id != subscription.Id && ConflictsWith(stored, subscription));
+
+    private static bool ConflictsWith(SubscriptionFile stored, Subscription subscription) =>
+        (string.Equals(stored.Channel, subscription.Channel?.Name, StringComparison.Ordinal) && stored.Recipients.Kind == subscription.Recipients.Kind)
+        || (IsOptOutForAllChannels(subscription.Kind, subscription.Channel?.Name) && stored.Recipients.Kind == RecipientKind.ScopeUsers)
+        || (subscription.Recipients.Kind == RecipientKind.ScopeUsers && IsOptOutForAllChannels(stored.Kind, stored.Channel));
+
+    private static bool IsOptOutForAllChannels(SubscriptionKind kind, string? channel) => kind == SubscriptionKind.OptOut && channel is null;
 
     private static SubscriptionFile ReadDocument(string path) =>
         JsonSerializer.Deserialize(File.ReadAllBytes(path), SubscriptionFileJson.Default.SubscriptionFile)
         ?? throw new JsonException("A subscription file holds null.");
 
-    private static Error SameOwnerTypeChannelAndRecipients() =>
-        new(Errors.Conflict, "The owner already has a subscription for the message type, the channel, and the recipient kind.");
+    private static Error ConflictWithTheOwner() =>
+        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
 
     private string? FileOf(Guid id) => FilesOf(_tenantFolder, SearchOption.AllDirectories, $"{id:D}.json").FirstOrDefault();
 

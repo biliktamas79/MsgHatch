@@ -8,4 +8,5 @@ namespace MsgHatch.Domain.Dispatch;
 /// claimed messages, or null when no pending message exists.
 /// </param>
 /// <param name="Down">The down state of the claimed channel, or null when the channel is up (D106).</param>
-public sealed record ClaimResult<T>(IReadOnlyList<T> Messages, DateTime? NextDueAtUtc, ChannelDown? Down = null);
+[Equatable]
+public sealed partial record ClaimResult<T>([property: SequenceEquality] IReadOnlyList<T> Messages, DateTime? NextDueAtUtc, ChannelDown? Down = null);

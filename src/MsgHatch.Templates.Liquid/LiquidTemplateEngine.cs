@@ -1,4 +1,5 @@
 using System.Globalization;
+using Fluid;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Templates;
 
@@ -12,7 +13,8 @@ namespace MsgHatch.Templates.Liquid;
 /// <typeparam name="TPayload">The payload type, the model of the template (D209).</typeparam>
 /// <param name="selector">The template selector of the tenant key.</param>
 /// <param name="time">The clock of the value <c>now</c>.</param>
-internal sealed class LiquidTemplateEngine<TPayload>(TemplateSelector selector, TimeProvider time) : ITemplateEngine<TPayload>
+/// <param name="options">The Fluid options of the payload type, with its member types (D385).</param>
+internal sealed class LiquidTemplateEngine<TPayload>(TemplateSelector selector, TimeProvider time, TemplateOptions options) : ITemplateEngine<TPayload>
 {
     public async ValueTask<ErrorOr<ITemplate<TPayload>>> PrepareAsync(TemplateRequest request, CancellationToken ct)
     {
@@ -26,18 +28,18 @@ internal sealed class LiquidTemplateEngine<TPayload>(TemplateSelector selector, 
         return template.IsError
             ? template.Error
             : ErrorOr<ITemplate<TPayload>>.ForValue(new LiquidTemplate<TPayload>(
-                template.Value, source.Value.Lookup, time, new LiquidPartials(selector, request.Language, request.Scope, request.Kind)));
+                template.Value, source.Value.Lookup, time, new LiquidPartials(selector, request.Language, request.Scope, request.Kind), options));
     }
 
     public ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue(LiquidTemplateCheck.Check(lookup, text, LiquidOptions<TPayload>.Options.Filters)));
+        ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue(LiquidTemplateCheck.Check(lookup, text, options.Filters)));
 
     public async ValueTask<ErrorOr<string>> RenderAsync(TemplateLookup lookup, string text, TPayload payload, CancellationToken ct)
     {
         var template = LiquidTemplateCache.Parse(LiquidTemplateCheck.DraftOf(lookup, text));
         return template.IsError
             ? template.Error
-            : await new LiquidTemplate<TPayload>(template.Value, lookup, time, new LiquidPartials(selector, lookup.Language, lookup.Scope, lookup.Kind))
+            : await new LiquidTemplate<TPayload>(template.Value, lookup, time, new LiquidPartials(selector, lookup.Language, lookup.Scope, lookup.Kind), options)
                 .RenderAsync(payload, CultureInfo.GetCultureInfo(lookup.Language), ct);
     }
 }

@@ -36,6 +36,7 @@ Other stores:
 - `UseEmbeddedTemplates(assembly, prefix)` reads the embedded resources of an assembly.
 - `UseTemplateStore<TStore>()` selects a store of the host.
 - `UseTenantTemplateStore<TStore>()` selects a template store for each tenant.
+- `UseTenantFileTemplates(rootPath)` selects a file store for each tenant, on the folder of the escaped tenant id under the root, for example `^north` for the tenant `North`. No tenant id leads out of the root, also `..` or `/var/www/site`.
 
 A store of the host implements `ITemplateStore`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
 
@@ -86,6 +87,8 @@ The template setup methods register the template management API in the process: 
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `FileTemplateOptionsValidator` is internal, because only `UseFileTemplates` builds it (D380). The setup validates the options at the start, as before.
+- `UseTenantFileTemplates(rootPath)` selects a file store for each tenant on the escaped folder of the tenant id under the root (D385).
+- `TemplatePartInfo` compares the items of its list in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, it compared the list by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
 
 ### 0.14.0 (2026-12-02)
 

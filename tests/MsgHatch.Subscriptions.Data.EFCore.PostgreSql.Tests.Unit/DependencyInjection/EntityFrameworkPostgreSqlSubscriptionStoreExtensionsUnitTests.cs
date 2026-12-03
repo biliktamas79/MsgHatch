@@ -34,7 +34,7 @@ public sealed class EntityFrameworkPostgreSqlSubscriptionStoreExtensionsUnitTest
     public async Task UseEntityFrameworkPostgreSqlSubscriptionStore_Alone_PassesTheStartupValidation()
     {
         // Arrange
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
             .UseInMemoryStores()
             .UseEntityFrameworkPostgreSqlSubscriptionStore(_connectionString);

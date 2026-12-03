@@ -13,7 +13,7 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics" Version="10.*" />
   </ItemGroup>
 
-  <ItemGroup Label="MsgHatch.SourceGeneration: exact, the Roslyn of the compiler of SDK 10.0.100, the minimum SDK of global.json, because a compiler does not load a generator that references a newer Roslyn">
+  <ItemGroup Label="MsgHatch.SourceGeneration and MsgHatch.SourceGeneration.Http: exact, the Roslyn of the compiler of SDK 10.0.100, the minimum SDK of global.json, because a compiler does not load a generator that references a newer Roslyn">
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
   </ItemGroup>
@@ -138,6 +138,10 @@
 
   <ItemGroup Label="Analyzers">
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.*" />
+  </ItemGroup>
+
+  <ItemGroup Label="The source projects on net10.0: a source generator of compile time only, with no dependency of a package (D388)">
+    <PackageVersion Include="Equatable.Generator" Version="3.*" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

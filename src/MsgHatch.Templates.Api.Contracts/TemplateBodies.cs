@@ -113,7 +113,8 @@ public sealed record TemplateIssueResponse(string Message, int? Line, int? Colum
 /// <param name="Kind">The kind of the part.</param>
 /// <param name="Engines">The names of the engines that read the part.</param>
 /// <param name="HasSample">True when a registration that reads the part has a sample payload.</param>
-public sealed record TemplatePartResponse(string MessageType, string Part, TemplatePartKind Kind, IReadOnlyList<string> Engines, bool HasSample)
+[Equatable]
+public sealed partial record TemplatePartResponse(string MessageType, string Part, TemplatePartKind Kind, [property: SequenceEquality] IReadOnlyList<string> Engines, bool HasSample)
 {
     /// <summary>Gives the body of a declared part (D228).</summary>
     /// <param name="info">The declared part.</param>

@@ -52,6 +52,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- `HybridCacheSubscriptionEntry` compares the items of its list in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, it compared the list by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
+
 ### 0.12.0 (2026-12-01)
 
 - `HybridCacheSubscriptionEntry` replaces the default JSON of HybridCache with an empty object (D360). The default JSON read a subscription back with the default level as its owner and with no ids, so another instance on a distributed cache routed with a changed subscription. Now that instance reads a miss and asks the store. A serializer of the entry that the host registers still works.

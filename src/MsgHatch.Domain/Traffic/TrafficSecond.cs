@@ -8,12 +8,13 @@ namespace MsgHatch.Domain.Traffic;
 /// <param name="SecondUtc">The start of the second.</param>
 /// <param name="Received">The received events. Only the second of a whole tenant has them.</param>
 /// <param name="Outgoing">The tries of the outgoing messages.</param>
-public sealed record TrafficSecond(
+[Equatable]
+public sealed partial record TrafficSecond(
     string? Tenant,
     string? Company,
     DateTime SecondUtc,
-    IReadOnlyList<ReceivedTraffic> Received,
-    IReadOnlyList<OutgoingTraffic> Outgoing);
+    [property: SequenceEquality] IReadOnlyList<ReceivedTraffic> Received,
+    [property: SequenceEquality] IReadOnlyList<OutgoingTraffic> Outgoing);
 
 /// <summary>The received events of one message type in one second.</summary>
 /// <param name="MessageType">The message type.</param>
@@ -34,4 +35,5 @@ public sealed record OutgoingTraffic(string MessageType, string Channel, Publish
 /// <param name="Tenant">The tenant, or null for the traffic with no tenant.</param>
 /// <param name="CanWatchTenant">True when the caller may watch all traffic of the tenant.</param>
 /// <param name="Companies">The companies of the tenant that the caller may watch.</param>
-public sealed record TrafficScope(string? Tenant, bool CanWatchTenant, IReadOnlyList<string> Companies);
+[Equatable]
+public sealed partial record TrafficScope(string? Tenant, bool CanWatchTenant, [property: SequenceEquality] IReadOnlyList<string> Companies);

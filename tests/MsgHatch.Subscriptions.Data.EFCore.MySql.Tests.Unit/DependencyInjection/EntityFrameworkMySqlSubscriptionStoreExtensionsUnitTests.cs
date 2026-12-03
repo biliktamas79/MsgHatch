@@ -35,7 +35,7 @@ public sealed class EntityFrameworkMySqlSubscriptionStoreExtensionsUnitTests
     public async Task UseEntityFrameworkMySqlSubscriptionStore_Alone_PassesTheStartupValidation()
     {
         // Arrange
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
             .UseInMemoryStores()
             .UseEntityFrameworkMySqlSubscriptionStore(_connectionString);
@@ -46,6 +46,24 @@ public sealed class EntityFrameworkMySqlSubscriptionStoreExtensionsUnitTests
 
         // Assert
         Assert.Null(exception);
+    }
+
+    [Fact]
+    public async Task UseEntityFrameworkMySqlSubscriptionStore_MySqlHook_UsesTheRetriesOfTheHook_D385()
+    {
+        // Arrange
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
+        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
+            .UseInMemoryStores()
+            .UseEntityFrameworkMySqlSubscriptionStore(_connectionString, static mysql => mysql.EnableRetryOnFailure());
+        await using var provider = services.Build();
+        await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>().CreateDbContextAsync(Ct);
+
+        // Act
+        var retries = context.Database.CreateExecutionStrategy().RetriesOnFailure;
+
+        // Assert
+        Assert.True(retries);
     }
 
     [Theory]

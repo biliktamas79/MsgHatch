@@ -14,12 +14,20 @@ namespace MsgHatch.Subscriptions.Data.MongoDb;
 /// <see cref="ChannelSettingsJson"/> (D149, D184). The store of one tenant key reads and writes only the documents of its
 /// tenant. A unique index on the tenant, the message type, the owner, the channel, and the recipient kind stops a
 /// duplicate, and a missing value is null, which the index treats as one value. A second subscription with the same key,
-/// or with a stored id, gives <see cref="Errors.Conflict"/>.
+/// or with a stored id, gives <see cref="Errors.Conflict"/>. A create or an update checks the rules 2.4.2 and 2.4.3 of the
+/// subscription domain in a transaction with the guard document of the owner and the message type, so the store needs a
+/// replica set or a sharded cluster (C-5 of D385).
 /// </summary>
 public sealed class MongoDbSubscriptionStore : ISubscriptionStore
 {
     /// <summary>The name of the collection.</summary>
     public const string CollectionName = "MsgHatchSubscription";
+
+    /// <summary>
+    /// The name of the collection of the guard documents: one document for each tenant, message type, and owner that a
+    /// create or an update wrote, with the count of its writes (C-5 of D385).
+    /// </summary>
+    public const string GuardCollectionName = "MsgHatchSubscriptionGuard";
 
     private const string _id = "_id";
     private const string _tenant = "tenant";
@@ -30,14 +38,26 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     private const string _revision = "revision";
     private const string _settings = "settings";
     private const string _namedUsers = "namedUsers";
+    private const string _kind = "kind";
+    private const string _channel = "channel";
+    private const string _recipients = "recipients";
 
     private static readonly FilterDefinitionBuilder<BsonDocument> _filter = Builders<BsonDocument>.Filter;
 
     private static readonly SortDefinition<BsonDocument> _byId = Builders<BsonDocument>.Sort.Ascending(_id);
 
+    private static readonly UpdateDefinition<BsonDocument> _countAWrite = Builders<BsonDocument>.Update.Inc("writes", 1);
+
+    private static readonly Error _standaloneServer = new(
+        Errors.Unavailable,
+        "The MongoDB subscription store must run on a replica set or a sharded cluster, because it writes each subscription in a transaction (C-5 of D385). "
+        + "The server of the connection is a standalone server. Start it as a replica set, for example a replica set with one member, and use a connection string with replicaSet.");
+
     private readonly MongoDbStorage _storage;
+    private readonly IMongoCollection<BsonDocument> _guards;
     private readonly BsonValue _tenantId;
     private readonly ChannelSettingsJson _settingsJson;
+    private volatile bool _isTransactionServer;
 
     /// <summary>Makes the store of one tenant key on a database.</summary>
     /// <param name="database">The database of the stores.</param>
@@ -57,6 +77,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                     },
                     new CreateIndexOptions { Name = "UX_MsgHatchSubscription_Owner", Unique = true }),
             ]);
+        _guards = database.GetCollection<BsonDocument>(GuardCollectionName);
         _tenantId = BsonDocuments.Text(key.Tenant?.Value);
         _settingsJson = settingsJson;
     }
@@ -124,18 +145,21 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
         return document.IsError
             ? ValueTask.FromResult<Error?>(document.Error)
             : _storage.RunAsync(
-                async () =>
-                {
-                    try
+                () => WriteInATransactionAsync(
+                    document.Value,
+                    async (session, token) =>
                     {
-                        await _storage.Documents.InsertOneAsync(document.Value, cancellationToken: ct);
-                        return null;
-                    }
-                    catch (MongoException exception) when (MongoDbStorage.IsDuplicateKey(exception))
-                    {
-                        return SameIdOrOwnerTypeChannelAndRecipients();
-                    }
-                },
+                        try
+                        {
+                            await _storage.Documents.InsertOneAsync(session, document.Value, cancellationToken: token);
+                            return null;
+                        }
+                        catch (MongoException exception) when (MongoDbStorage.IsDuplicateKey(exception))
+                        {
+                            return SameIdOrOwnerTypeChannelAndRecipients();
+                        }
+                    },
+                    ct),
                 ct);
     }
 
@@ -164,23 +188,114 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     /// </summary>
     private ValueTask<Error?> ReplaceAsync(BsonDocument document, int expectedRevision, CancellationToken ct) =>
         _storage.RunAsync(
-            async () =>
-            {
-                var id = _filter.Eq(_id, document[_id]);
-                try
+            () => WriteInATransactionAsync(
+                document,
+                async (session, token) =>
                 {
-                    var replaced = await _storage.Documents.ReplaceOneAsync(OfTenant(id & _filter.Eq(_revision, expectedRevision)), document, cancellationToken: ct);
-                    return replaced.MatchedCount > 0 ? null
-                        : await _storage.Documents.CountDocumentsAsync(OfTenant(id), cancellationToken: ct) > 0
-                            ? new Error(Errors.Conflict, "The stored revision is not the expected one.")
-                            : new Error(Errors.NotFound, "The subscription is not stored.");
-                }
-                catch (MongoException exception) when (MongoDbStorage.IsDuplicateKey(exception))
-                {
-                    return SameIdOrOwnerTypeChannelAndRecipients();
-                }
-            },
+                    var id = _filter.Eq(_id, document[_id]);
+                    try
+                    {
+                        var replaced = await _storage.Documents.ReplaceOneAsync(
+                            session, OfTenant(id & _filter.Eq(_revision, expectedRevision)), document, cancellationToken: token);
+                        return replaced.MatchedCount > 0 ? null
+                            : await _storage.Documents.CountDocumentsAsync(session, OfTenant(id), cancellationToken: token) > 0
+                                ? new Error(Errors.Conflict, "The stored revision is not the expected one.")
+                                : new Error(Errors.NotFound, "The subscription is not stored.");
+                    }
+                    catch (MongoException exception) when (MongoDbStorage.IsDuplicateKey(exception))
+                    {
+                        return SameIdOrOwnerTypeChannelAndRecipients();
+                    }
+                },
+                ct),
             ct);
+
+    /// <summary>
+    /// Runs a write with its check of the rules 2.4.2 and 2.4.3 in one transaction (C-5 of D385). The transaction first
+    /// counts the write in the guard document of the tenant, the message type, and the owner. So of two parallel writes of
+    /// one owner and message type, MongoDB ends one with a write conflict, and the driver runs it again, where it reads the
+    /// other write. The unique index checks the rule 2.4.1. A write that gives an error ends its transaction with no change.
+    /// </summary>
+    private async ValueTask<Error?> WriteInATransactionAsync(
+        BsonDocument document, Func<IClientSessionHandle, CancellationToken, Task<Error?>> write, CancellationToken ct)
+    {
+        if (await StandaloneServerErrorAsync(ct) is { } standalone)
+        {
+            return standalone;
+        }
+
+        using var session = await _storage.Database.Client.StartSessionAsync(cancellationToken: ct);
+        return await session.WithTransactionAsync(
+            async (transaction, token) =>
+            {
+                await _guards.UpdateOneAsync(
+                    transaction, _filter.Eq(_id, GuardIdOf(document)), _countAWrite, new UpdateOptions { IsUpsert = true }, token);
+                var error = await BreaksARuleAsync(transaction, document, token) ? ConflictWithTheOwner() : await write(transaction, token);
+                if (error is not null)
+                {
+                    await transaction.AbortTransactionAsync(token);
+                }
+
+                return error;
+            },
+            cancellationToken: ct);
+    }
+
+    /// <summary>
+    /// Gives an error when the server of the connection is a standalone server, which has no transactions. The reply of
+    /// <c>hello</c> has <c>setName</c> on a replica set, <c>msg: "isdbgrid"</c> on a router of a sharded cluster, and
+    /// <c>serviceId</c> behind a load balancer. The store asks one time after a reply with transactions, and again after a
+    /// reply with none, so a server that becomes a replica set needs no restart of the host.
+    /// </summary>
+    private async ValueTask<Error?> StandaloneServerErrorAsync(CancellationToken ct)
+    {
+        if (_isTransactionServer)
+        {
+            return null;
+        }
+
+        var hello = await _storage.Database.RunCommandAsync<BsonDocument>(new BsonDocument("hello", 1), cancellationToken: ct);
+        _isTransactionServer = hello.Contains("setName")
+            || (hello.TryGetValue("msg", out var message) && message.IsString && message.AsString == "isdbgrid")
+            || hello.Contains("serviceId");
+        return _isTransactionServer ? null : _standaloneServer;
+    }
+
+    /// <summary>
+    /// Whether another document of the owner and the message type breaks the rule 2.4.2 or 2.4.3 with the document: an
+    /// opt-out for all channels next to a subscription for the scope users, in either order.
+    /// </summary>
+    private async Task<bool> BreaksARuleAsync(IClientSessionHandle session, BsonDocument document, CancellationToken ct)
+    {
+        var rules = new List<FilterDefinition<BsonDocument>>(2);
+        if (IsOptOutForAllChannels(document))
+        {
+            rules.Add(_filter.Eq(_recipients, nameof(RecipientKind.ScopeUsers)));
+        }
+
+        if (document[_recipients].AsString == nameof(RecipientKind.ScopeUsers))
+        {
+            rules.Add(_filter.Eq(_kind, nameof(SubscriptionKind.OptOut)) & _filter.Eq(_channel, BsonNull.Value));
+        }
+
+        if (rules.Count == 0)
+        {
+            return false;
+        }
+
+        var otherOfTheOwner = _filter.Eq(_type, document[_type]) & _filter.Eq(_level, document[_level]) & _filter.Eq(_company, document[_company])
+            & _filter.Eq(_user, document[_user]) & _filter.Ne(_id, document[_id]);
+        return await _storage.Documents.CountDocumentsAsync(
+            session, OfTenant(otherOfTheOwner & _filter.Or(rules)), new CountOptions { Limit = 1 }, ct) > 0;
+    }
+
+    private static bool IsOptOutForAllChannels(BsonDocument document) =>
+        document[_kind].AsString == nameof(SubscriptionKind.OptOut) && document[_channel].IsBsonNull;
+
+    private static BsonDocument GuardIdOf(BsonDocument document) => new()
+    {
+        { _tenant, document[_tenant] }, { _type, document[_type] }, { _level, document[_level] }, { _company, document[_company] }, { _user, document[_user] },
+    };
 
     private static FilterDefinition<BsonDocument> FilterOf(SubscriptionQuery query)
     {
@@ -305,6 +420,9 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
         RecipientKind.Addresses => SubscriptionRecipients.Addresses,
         _ => SubscriptionRecipients.ScopeUsers,
     };
+
+    private static Error ConflictWithTheOwner() =>
+        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.2 and 2.4.3).");
 
     private static Error SameIdOrOwnerTypeChannelAndRecipients() =>
         new(Errors.Conflict, "A subscription has the id, or the owner already has a subscription for the message type, the channel, and the recipient kind.");

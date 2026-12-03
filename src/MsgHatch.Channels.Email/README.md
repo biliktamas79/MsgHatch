@@ -95,6 +95,7 @@ The settings of a subscription have no `From`, so a person with the right to wri
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `EmailComposer`, `EmailTransport`, `EmailChannelSettingsValidator`, and `EmailSenderOptionsValidator` are internal, because only the setup methods build them (D380). `AsEmail` and `UseEmailClient` register them, as before.
+- `EmailMessage` and `EmailChannelSettings` compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. `EmailChannelSettings` compared the items before, with hand-written code. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
 
 ### 0.13.0 (2026-12-02)
 

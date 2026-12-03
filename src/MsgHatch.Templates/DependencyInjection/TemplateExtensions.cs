@@ -90,8 +90,23 @@ public static class TemplateExtensions
         builder.UseTenantTemplateStore(static (services, key) => ActivatorUtilities.CreateInstance<TStore>(services, key));
 
     /// <summary>
-    /// Selects the template store of each tenant with a factory, for example a <see cref="FileSystemTemplateStore"/> on
-    /// the folder of the tenant.
+    /// Selects a folder under <paramref name="rootPath"/> as the template store of each tenant, with a
+    /// <see cref="FileSystemTemplateStore"/> on the folder of the escaped tenant id (D385). The escape gives each tenant its
+    /// own folder, also for the ids <c>North</c> and <c>north</c>, and no id leads out of the root, for example <c>..</c>
+    /// or <c>/var/www/site</c>. The key with no tenant uses the shared template store.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="rootPath">The folder that holds the folder of each tenant.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder UseTenantFileTemplates(this MsgHatchBuilder builder, string rootPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
+        return builder.UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(TenantFolderOf(rootPath, key)));
+    }
+
+    /// <summary>
+    /// Selects the template store of each tenant with a factory, for example a store on the folder of the tenant. For a
+    /// folder of each tenant, <see cref="UseTenantFileTemplates"/> escapes the tenant id.
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
     /// <param name="factory">The factory of the store of one tenant key.</param>
@@ -193,6 +208,10 @@ public static class TemplateExtensions
         ArgumentNullException.ThrowIfNull(builder);
         return builder.UseTenantService(ServiceLifetime.Scoped, factory, TemplateLoggers.Wrap, setupMethod ?? nameof(UseTemplateCommands));
     }
+
+    private static string TenantFolderOf(string rootPath, TenantKey key) =>
+        Path.Combine(rootPath, FileNames.Escape(
+            key.Tenant?.Value ?? throw new InvalidOperationException("The key with no tenant uses the shared template store, which has no tenant folder.")));
 
     private static void CheckParts(IReadOnlyList<TemplatePart> parts)
     {

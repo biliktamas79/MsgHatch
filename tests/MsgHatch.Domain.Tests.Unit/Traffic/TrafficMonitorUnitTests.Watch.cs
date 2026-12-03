@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Tests.Unit.Traffic;
 public sealed partial class TrafficMonitorUnitTests
 {
     [Fact]
-    public async Task WatchAsync_SecondWatchAfterThreeSeconds_GetsTheKeptSecondsFirst()
+    public async Task WatchAsync_SecondWatchAfterThreeSeconds_GetsTheKeptSecondsFromTheFirstTrafficFirst()
     {
         // Arrange
         await using var host = Start();
@@ -22,11 +22,12 @@ public sealed partial class TrafficMonitorUnitTests
         await using var second = host.Watch("north");
 
         // Act
-        var backfill = await second.NextSecondsAsync(3);
+        var backfill = await second.NextSecondsAsync(2);
 
         // Assert
-        Assert.Equal([SecondUtc(-1), SecondUtc(0), SecondUtc(1)], backfill.Select(static item => item.SecondUtc));
-        Assert.Equal(["A"], backfill[1].Outgoing.Select(static row => row.MessageType));
+        Assert.Equal([SecondUtc(0), SecondUtc(1)], backfill.Select(static item => item.SecondUtc));
+        Assert.Equal(["A"], backfill[0].Outgoing.Select(static row => row.MessageType));
+        Assert.False(second.NextAsync().IsCompleted);
     }
 
     [Fact]
@@ -35,6 +36,7 @@ public sealed partial class TrafficMonitorUnitTests
         // Arrange
         await using var host = Start(configuration: new Dictionary<string, string?> { ["MsgHatch:Traffic:HistorySeconds"] = "60" });
         await using var first = host.Watch("north");
+        await host.RecordTryAsync(AnOutgoingMessage());
         await host.AdvanceAsync(first, 61);
         await using var second = host.Watch("north");
 
@@ -132,6 +134,24 @@ public sealed partial class TrafficMonitorUnitTests
         Assert.Equal(
             [("north", true, "020,100"), ("south", true, "200"), ((string?)null, true, "300")],
             scopes.Value.Select(static scope => (scope.Tenant, scope.CanWatchTenant, string.Join(',', scope.Companies))));
+    }
+
+    [Fact]
+    public async Task WatchAsync_TenantAndCompaniesWithNoTraffic_GetsEmptySecondsAndAddsNoScope_D385()
+    {
+        // Arrange
+        await using var host = Start();
+        await using var east = host.Watch("east", "999");
+        await using var north = host.Watch("north", "777");
+        await host.RecordTryAsync(AnOutgoingMessage("north", DeliveryTargetKind.Company, "100"));
+        var seconds = await host.AdvanceAsync(east, 2);
+
+        // Act
+        var scopes = await host.Queries.GetScopesAsync(Ct);
+
+        // Assert
+        Assert.Equal([("east", "999", 0, 0), ("east", "999", 0, 0)], seconds.Select(static second => (second.Tenant, second.Company, second.Received.Count, second.Outgoing.Count)));
+        Assert.Equal([("north", true, "100")], scopes.Value.Select(static scope => (scope.Tenant, scope.CanWatchTenant, string.Join(',', scope.Companies))));
     }
 
     [Fact]

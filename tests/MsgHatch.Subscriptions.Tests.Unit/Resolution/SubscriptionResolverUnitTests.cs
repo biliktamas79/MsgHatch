@@ -251,6 +251,20 @@ public sealed partial class SubscriptionResolverUnitTests
     }
 
     [Fact]
+    public void Resolve_TwoSubscriptionsOfOneRankForOneTargetInAnyOrderOfTheStore_TheLowerIdApplies_D385()
+    {
+        // Arrange
+        var secondForUser2 = Scenario.S11 with { Id = Scenario.LabelId(41), Settings = new EmailChannelSettings("hu") };
+
+        // Act
+        var resolution = Resolve("D", "users 2", [secondForUser2, Scenario.S11]); // the store gives the higher id first
+
+        // Assert
+        var trace = (ResolutionTrace)Assert.Single(resolution.Deliveries).Trace!;
+        Assert.Equal(("#11", "#41 Merged"), (Scenario.Label(trace.Applied.Id), string.Join(", ", trace.Skipped.Select(static s => $"{Scenario.Label(s.Subscription.Id)} {s.Reason}"))));
+    }
+
+    [Fact]
     public void Resolve_NamedUsersAndMandatoryOnOneLevel_TheNamedUsersApply()
     {
         // Arrange

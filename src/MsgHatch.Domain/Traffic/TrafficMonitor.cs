@@ -12,7 +12,9 @@ namespace MsgHatch.Domain.Traffic;
 /// The live traffic of the process, second by second (D343, D344). Each tick closes the seconds that no count can reach
 /// any more, keeps them for each tenant for <see cref="TrafficOptions.HistorySeconds"/>, and writes each closed second to
 /// the bounded channel of each watch of its tenant. A watch first gets the kept seconds of its scope, so a new or
-/// reconnected chart has its history, and a slow watch drops its oldest second, so it never holds the monitor.
+/// reconnected chart has its history, and a slow watch drops its oldest second, so it never holds the monitor. Only the
+/// traffic adds a tenant or a company, so a watch with other ids keeps nothing (D385). A watch of a tenant with no traffic
+/// gets an empty second for each closed second.
 /// </summary>
 internal sealed class TrafficMonitor(
     TrafficCounter counter,
@@ -80,8 +82,9 @@ internal sealed class TrafficMonitor(
         List<TrafficSecond> backfill;
         lock (_lock)
         {
-            var history = HistoryOf(watcher.Tenant).Add(company);
-            backfill = [.. history.Seconds.Select(second => ScopeSecond(watcher.Tenant, company, second))];
+            backfill = _tenants.TryGetValue(watcher.Tenant, out var history)
+                ? [.. history.Seconds.Select(second => ScopeSecond(watcher.Tenant, company, second))]
+                : [];
             _watchers.Add(watcher);
         }
 
@@ -154,6 +157,12 @@ internal sealed class TrafficMonitor(
                     watcher.Seconds.Writer.TryWrite(ScopeSecond(tenant, watcher.Company, closed));
                 }
             }
+
+            var empty = new TenantSecond(secondUtc, [], []);
+            foreach (var watcher in _watchers.Where(watcher => !_tenants.ContainsKey(watcher.Tenant)))
+            {
+                watcher.Seconds.Writer.TryWrite(ScopeSecond(watcher.Tenant, watcher.Company, empty));
+            }
         }
     }
 
@@ -216,7 +225,7 @@ internal sealed class TrafficMonitor(
             new BoundedChannelOptions(WatchBufferSeconds) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
     }
 
-    /// <summary>The kept closed seconds of one tenant, and the companies that its traffic or its watches named.</summary>
+    /// <summary>The kept closed seconds of one tenant, and the companies that its traffic named.</summary>
     private sealed class TenantHistory
     {
         private readonly Queue<TenantSecond> _seconds = new();
@@ -224,16 +233,6 @@ internal sealed class TrafficMonitor(
         public IEnumerable<TenantSecond> Seconds => _seconds;
 
         public HashSet<string> Companies { get; } = new(StringComparer.Ordinal);
-
-        public TenantHistory Add(string? company)
-        {
-            if (company is not null)
-            {
-                Companies.Add(company);
-            }
-
-            return this;
-        }
 
         public void Keep(TenantSecond second, int historySeconds)
         {

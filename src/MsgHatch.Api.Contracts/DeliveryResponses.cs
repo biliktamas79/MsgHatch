@@ -85,7 +85,8 @@ public sealed record MessageCountResponse(string Type, string? Channel, Delivery
 /// <summary>The body of <c>GET {prefix}/traffic</c> (D291).</summary>
 /// <param name="Inbox">The counts of the received messages.</param>
 /// <param name="Outbox">The counts of the outgoing messages.</param>
-public sealed record TrafficReportResponse(IReadOnlyList<MessageCountResponse> Inbox, IReadOnlyList<MessageCountResponse> Outbox)
+[Equatable]
+public sealed partial record TrafficReportResponse([property: SequenceEquality] IReadOnlyList<MessageCountResponse> Inbox, [property: SequenceEquality] IReadOnlyList<MessageCountResponse> Outbox)
 {
     /// <summary>Gives the body of a traffic report (D228).</summary>
     /// <param name="report">The report.</param>
@@ -209,13 +210,15 @@ public sealed record OutgoingMessageSummaryResponse(
 /// <typeparam name="T">The summary type.</typeparam>
 /// <param name="Items">The messages.</param>
 /// <param name="Next">The cursor text of the next page, <c>{CreatedAtUtc}_{Id}</c>, or null for the last page.</param>
-public sealed record MessagePageResponse<T>(IReadOnlyList<T> Items, string? Next);
+[Equatable]
+public sealed partial record MessagePageResponse<T>([property: SequenceEquality] IReadOnlyList<T> Items, string? Next);
 
 /// <summary>The body of <c>GET {prefix}/outbox/{id}</c>: the summary, the route trace, and the publish tries, with no envelope (D109, D291).</summary>
 /// <param name="Summary">The summary.</param>
 /// <param name="Trace">The route trace as the JSON of its registered trace type, or null.</param>
 /// <param name="Tries">The publish tries, in the order of their numbers.</param>
-public sealed record OutgoingMessageDetailResponse(OutgoingMessageSummaryResponse Summary, JsonElement? Trace, IReadOnlyList<PublishTry> Tries)
+[Equatable]
+public sealed partial record OutgoingMessageDetailResponse(OutgoingMessageSummaryResponse Summary, JsonElement? Trace, [property: SequenceEquality] IReadOnlyList<PublishTry> Tries)
 {
     /// <summary>Gives the body of a detail, with the JSON text of the trace as a JSON value (D228, D290).</summary>
     /// <param name="detail">The detail.</param>

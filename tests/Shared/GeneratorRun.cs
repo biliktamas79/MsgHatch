@@ -3,13 +3,14 @@ using Microsoft.CodeAnalysis.CSharp;
 using MsgHatch.Templates.Api.Contracts;
 using MsgHatch.Templates.Placeholders;
 
-namespace MsgHatch.SourceGeneration.Tests.Unit.TestTypes;
+namespace MsgHatch.Tests.Shared;
 
 /// <summary>
 /// Runs one generator with <see cref="CSharpGeneratorDriver"/> on source text, and compiles the result with the source of
-/// <c>ErrorProblems</c> and the contracts packages, which a client package compiles too (D233).
+/// <c>ErrorProblems</c> and the contracts packages, which a client package compiles too (D233). The test projects of both
+/// generator projects use it.
 /// </summary>
-public sealed record GeneratorRun(
+internal sealed record GeneratorRun(
     IReadOnlyList<Diagnostic> GeneratorDiagnostics, IReadOnlyList<Diagnostic> CompileErrors, IReadOnlyList<Diagnostic> CompileWarnings,
     IReadOnlyList<string> HintNames)
 {
@@ -22,8 +23,6 @@ public sealed record GeneratorRun(
     ];
 
     private static readonly string _errorProblems = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Shared", "ErrorProblems.Responses.cs"));
-
-    public static GeneratorRun Of(string source, CancellationToken ct) => Of(source, new PlaceholderPayloadGenerator(), ct);
 
     public static GeneratorRun Of(string source, IIncrementalGenerator generator, CancellationToken ct)
     {

@@ -3,7 +3,7 @@ using MsgHatch.Http;
 using MsgHatch.Templates;
 using MsgHatch.Templates.Api.Contracts;
 
-namespace MsgHatch.SourceGeneration.Tests.Unit.TestTypes;
+namespace MsgHatch.SourceGeneration.Http.Tests.Unit.TestTypes;
 
 /// <summary>An HTTP API with each supported shape. The generator writes its client <c>ShapesApi</c> into this project (D236).</summary>
 [HttpApi(typeof(TemplateEndpointJson))]

@@ -7,7 +7,8 @@ namespace MsgHatch.Channels.Broker;
 /// <typeparam name="TPayload">The type of the template payload.</typeparam>
 /// <param name="Payload">The payload.</param>
 /// <param name="Headers">The headers of the channel settings of the route, or null for none.</param>
-public sealed record BrokerEnvelope<TPayload>(TPayload Payload, IReadOnlyDictionary<string, string>? Headers = null) : IBrokerEnvelope
+[Equatable]
+public sealed partial record BrokerEnvelope<TPayload>(TPayload Payload, [property: EqualityComparer(typeof(ReadOnlyDictionaryComparer<string, string>))] IReadOnlyDictionary<string, string>? Headers = null) : IBrokerEnvelope
     where TPayload : class
 {
     object IBrokerEnvelope.Payload => Payload;

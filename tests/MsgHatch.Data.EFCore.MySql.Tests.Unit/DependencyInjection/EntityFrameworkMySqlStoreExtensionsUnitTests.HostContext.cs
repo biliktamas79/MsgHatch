@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Data.EFCore.MySql.Tests.Unit.TestTypes;
@@ -27,6 +28,20 @@ public sealed partial class EntityFrameworkMySqlStoreExtensionsUnitTests
 
         // Assert
         Assert.Null(exception);
+    }
+
+    [Fact]
+    public async Task UseEntityFrameworkMySqlStoresOfTheHost_MySqlHook_UsesTheRetriesOfTheHookInTheStoreContexts_D385()
+    {
+        // Arrange
+        await using var provider = MigratedStores.BuildWithHostContext(_connectionString, _connectionString, static mysql => mysql.EnableRetryOnFailure());
+        await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
+
+        // Act
+        var retries = context.Database.CreateExecutionStrategy().RetriesOnFailure;
+
+        // Assert
+        Assert.True(retries);
     }
 
     [Theory]

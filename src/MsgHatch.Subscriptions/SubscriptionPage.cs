@@ -5,7 +5,8 @@ namespace MsgHatch.Subscriptions;
 /// <param name="Next">
 /// The id of the last subscription, the cursor of the next page, or null when the page has fewer subscriptions than the limit.
 /// </param>
-public sealed record SubscriptionPage(IReadOnlyList<Subscription> Items, Guid? Next)
+[Equatable]
+public sealed partial record SubscriptionPage([property: SequenceEquality] IReadOnlyList<Subscription> Items, Guid? Next)
 {
     /// <summary>
     /// Makes a page for a store that reads the subscriptions into memory: it sorts them by the id as the text of the format

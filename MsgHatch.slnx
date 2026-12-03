@@ -16,6 +16,7 @@
     <Project Path="src/MsgHatch.AspNetCore/MsgHatch.AspNetCore.csproj" />
     <Project Path="src/MsgHatch.Domain/MsgHatch.Domain.csproj" />
     <Project Path="src/MsgHatch.SourceGeneration/MsgHatch.SourceGeneration.csproj" />
+    <Project Path="src/MsgHatch.SourceGeneration.Http/MsgHatch.SourceGeneration.Http.csproj" />
   </Folder>
   <Folder Name="/src/Channels/">
     <Project Path="src/MsgHatch.Channels.Broker/MsgHatch.Channels.Broker.csproj" />
@@ -74,6 +75,7 @@
     <Project Path="tests/MsgHatch.Domain.Tests.Performance/MsgHatch.Domain.Tests.Performance.csproj" />
     <Project Path="tests/MsgHatch.Domain.Tests.Unit/MsgHatch.Domain.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.SourceGeneration.Tests.Unit/MsgHatch.SourceGeneration.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.SourceGeneration.Http.Tests.Unit/MsgHatch.SourceGeneration.Http.Tests.Unit.csproj" />
     <Project Path="tests/SchemaMigrator.Tests.Integration/SchemaMigrator.Tests.Integration.csproj" />
     <Project Path="tests/SchemaMigrator.Tests.Unit/SchemaMigrator.Tests.Unit.csproj" />
     <Project Path="tests/SignalRDemo.Tests.Unit/SignalRDemo.Tests.Unit.csproj" />

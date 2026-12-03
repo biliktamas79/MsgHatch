@@ -9,5 +9,6 @@ namespace MsgHatch.AdminUI;
 /// <param name="TestHeight">The height of the part of the test messages, or 0 while the switch is off.</param>
 /// <param name="StartSecond">The start of the bar, which identifies the bar.</param>
 /// <param name="Tooltip">The lines of the tooltip: the time, the tries, and the tries per second.</param>
-public sealed record TrafficBar(
-    double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight, long StartSecond, IReadOnlyList<string> Tooltip);
+[Equatable]
+public sealed partial record TrafficBar(
+    double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight, long StartSecond, [property: SequenceEquality] IReadOnlyList<string> Tooltip);

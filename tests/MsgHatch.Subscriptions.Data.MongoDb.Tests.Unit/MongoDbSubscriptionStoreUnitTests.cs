@@ -11,7 +11,7 @@ namespace MsgHatch.Subscriptions.Data.MongoDb.Tests.Unit;
 /// owner and the recipients of a stored document, and the filters of a query and of a delivery. The behavior of a server
 /// is in the integration tests.
 /// </summary>
-public sealed class MongoDbSubscriptionStoreUnitTests
+public sealed partial class MongoDbSubscriptionStoreUnitTests
 {
     private const string _subscriptions = "MsgHatchSubscription";
 

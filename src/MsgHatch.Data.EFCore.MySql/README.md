@@ -18,7 +18,7 @@ The package uses `Microting.EntityFrameworkCore.MySql`, a fork of Pomelo on `MyS
 - The Oracle provider `MySql.EntityFrameworkCore` has the license `GPL-2.0-only WITH Universal-FOSS-exception-1.0`, which limits a closed-source host that ships its binaries. It also supports MySQL only.
 - `Pomelo.EntityFrameworkCore.MySql` has no build for EF Core 10.
 
-The public API of the package has no type of the provider, so a later move to another provider does not break a host. The setup sets the server version MySQL 8.4, because the detection of the version opens a connection, and the setup and the startup validation open none.
+The public API of the package has one type of the provider: `MySqlDbContextOptionsBuilder` of the optional hook of the setup methods. A later move to another provider can change this type, so it can break a host that uses the hook. The setup sets the server version MySQL 8.4, because the detection of the version opens a connection, and the setup and the startup validation open none.
 
 ## Install
 
@@ -34,14 +34,15 @@ services.AddMsgHatch()
     .UseEntityFrameworkMySqlStores(connectionString);
 ```
 
-`UseEntityFrameworkMySqlStores` calls `UseEntityFrameworkStores` of `MsgHatch.Data.EFCore` with `UseMySql`, the dialect `MySqlStoreDialect`, and the migrations of this package. The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`, from the section `EntityFramework` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFramework`. The option `Schema` has no effect on MySQL, so the startup validation fails when it is not the default `msghatch`. An optional action changes the options in code:
+`UseEntityFrameworkMySqlStores` calls `UseEntityFrameworkStores` of `MsgHatch.Data.EFCore` with `UseMySql`, the dialect `MySqlStoreDialect`, and the migrations of this package. The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`, from the section `EntityFramework` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFramework`. The option `Schema` has no effect on MySQL, so the startup validation fails when it is not the default `msghatch`. An optional action changes the options in code, and another optional action changes the MySQL options of the provider, for example a retry on a transient failure:
 
 [//]: # (snippet: setup-options)
 ```csharp
 services.AddMsgHatch()
     .UseEntityFrameworkMySqlStores(
         connectionString,
-        o => o.JsonColumnType = "json");
+        o => o.JsonColumnType = "json",
+        mysql => mysql.EnableRetryOnFailure());
 ```
 
 ## Inbox in the transaction of the host
@@ -111,7 +112,7 @@ A pipeline or a database administrator that runs only SQL gets an idempotent scr
 var script = serviceProvider.ScriptMsgHatchMigrations();
 ```
 
-With `RequireCurrentSchema`, the start of the service fails when a migration is not applied. The check reads only the history table:
+With `RequireCurrentSchema`, which is true by default, the start of the service fails when a migration is not applied. The check reads only the history table:
 
 [//]: # (snippet: options)
 ```json
@@ -129,6 +130,7 @@ With `RequireCurrentSchema`, the start of the service fails when a migration is 
 ### 0.16.0 (2026-12-02)
 
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
+- `UseEntityFrameworkMySqlStores` and `UseEntityFrameworkMySqlStores<TContext>` take the optional hook `Action<MySqlDbContextOptionsBuilder>` for the MySQL options, for example a retry on a transient failure, as the SQL Server and PostgreSQL setups do (D385).
 - The new migration `QueryIndexes` adds the indexes `IX_Inbox_Purge`, `IX_Outbox_Purge`, and `IX_Outbox_Pending`, and `MigrateMsgHatchAsync` applies it (D385).
 
 ### 0.9.0 (2026-11-26)

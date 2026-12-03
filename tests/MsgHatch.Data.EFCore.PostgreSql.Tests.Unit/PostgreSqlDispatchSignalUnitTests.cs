@@ -5,6 +5,7 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
+using Npgsql;
 
 namespace MsgHatch.Data.EFCore.PostgreSql.Tests.Unit;
 
@@ -144,14 +145,47 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     public async Task NotifyAsync_AfterAFailedWrite_ReturnsUnavailable()
     {
         // Act
-        var error = await NotifyUntilAnErrorAsync();
+        var error = await NotifyUntilAnErrorAsync(_signal);
 
         // Assert
         Assert.Equal(Errors.Unavailable, error.Type);
     }
 
+    [Fact]
+    public async Task WaitAsync_DataSource_ListensThroughTheDataSourceAndNotOnTheConnectionStringOfTheStores_D385()
+    {
+        // Arrange
+        using var stores = new ClosingListener();
+        await using var dataSource = NpgsqlDataSource.Create(ConnectionStringOf(_database.Port));
+        using var host = HostOn(dataSource, ConnectionStringOf(stores.Port), _time);
+
+        // Act
+        var error = await CompletedAsync(host.Signal.WaitAsync(_topic, Ct));
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, true, 0), (error?.Type, _database.Connections > 0, stores.Connections));
+    }
+
+    [Fact]
+    public async Task NotifyAsync_DataSource_WritesThroughTheDataSourceAndNotOnTheConnectionStringOfTheStores_D385()
+    {
+        // Arrange
+        using var stores = new ClosingListener();
+        await using var dataSource = NpgsqlDataSource.Create(ConnectionStringOf(_database.Port));
+        using var host = HostOn(dataSource, ConnectionStringOf(stores.Port), _time);
+
+        // Act
+        var error = await NotifyUntilAnErrorAsync(host.Signal);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, true, 0), (error.Type, _database.Connections > 0, stores.Connections));
+    }
+
     private static DispatchSignalHost HostOn(string connectionString, FakeTimeProvider time) =>
         new(EntityFrameworkTestHost.CreateServices(time), builder => builder.UseEntityFrameworkPostgreSqlStores(connectionString).UsePostgreSqlDispatchSignal());
+
+    private static DispatchSignalHost HostOn(NpgsqlDataSource dataSource, string connectionStringOfTheStores, FakeTimeProvider time) =>
+        new(EntityFrameworkTestHost.CreateServices(time), builder => builder.UseEntityFrameworkPostgreSqlStores(connectionStringOfTheStores).UsePostgreSqlDispatchSignal(dataSource));
 
     private static string ConnectionStringOf(int port) => $"Host=127.0.0.1;Port={port};Database=signal";
 
@@ -172,12 +206,12 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     /// Notifies until a notification returns an error. The signal writes the notifications in the background, and only the
     /// result of the next notification shows that a write failed.
     /// </summary>
-    private async Task<Error> NotifyUntilAnErrorAsync()
+    private static async Task<Error> NotifyUntilAnErrorAsync(IDispatchSignal signal)
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
         Error? error;
-        while ((error = await _signal.NotifyAsync(_topic, guard.Token)) is null)
+        while ((error = await signal.NotifyAsync(_topic, guard.Token)) is null)
         {
             await Task.Delay(_timeForAWrite, TimeProvider.System, guard.Token);
         }

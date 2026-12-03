@@ -1,7 +1,8 @@
 #!/usr/bin/env pwsh
 # Packs each packable project in Release into artifacts/packages, and checks each package.
 # Fails when a package has a wrong version, wrong metadata, or no icon, when a package is missing,
-# when a package has no project under src/, or when a dependency on a MsgHatch package has a wrong range.
+# when a package has no project under src/, when a dependency on a MsgHatch package has a wrong range,
+# or when a package depends on a generator of compile time only.
 param([string]$VersionSuffix = '')
 
 $ErrorActionPreference = 'Stop'
@@ -72,12 +73,19 @@ function Get-StaticWebAssetFailures([string]$id, [string[]]$entries) {
     }
 }
 
+function Get-AnalyzerFailures([string]$id, [string[]]$entries, [byte[]]$generator) {
+    $analyzers = @($entries -like 'analyzers/*')
+    if ($analyzers.Count -ne 1 -or $generator.Length -eq 0) { return "$id has not only the generator analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll in analyzers." }
+    if ([System.Text.Encoding]::ASCII.GetString($generator).Contains('HttpApiClientGenerator')) { "$id carries the HTTP API client generator." }
+}
+
 function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable]$coupledBaseIds) {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($file)
     try {
         $entries = @($zip.Entries | ForEach-Object { $_.FullName })
         $nuspec = [xml](Read-PackageEntry $zip ($entries | Where-Object { $_ -like '*.nuspec' }))
         $iconBytes = Read-PackageBytes $zip 'icon.png'
+        $generatorBytes = Read-PackageBytes $zip 'analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll'
     }
     finally { $zip.Dispose() }
 
@@ -96,12 +104,13 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
     $dependencies = @($nuspec.SelectNodes("//*[local-name()='dependency']"))
     foreach ($dependency in $dependencies) {
         $expectedRange = if ($exactIds -contains $dependency.id) { "[$expectedVersion]" } else { $expectedVersion }
-        if ($dependency.id -eq 'MsgHatch.SourceGeneration') { "$id depends on MsgHatch.SourceGeneration." }
+        if ($dependency.id -like 'MsgHatch.SourceGeneration*') { "$id depends on $($dependency.id)." }
+        elseif ($dependency.id -eq 'Equatable.Generator') { "$id must not depend on Equatable.Generator, because the generator works only at compile time (D388). Set PrivateAssets=`"all`" on its PackageReference." }
         elseif ($dependency.id -like 'MsgHatch.*' -and $dependency.version -ne $expectedRange) { "$id depends on $($dependency.id) $($dependency.version), not $expectedRange." }
     }
     $exactIds | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_ } | ForEach-Object { "$id has no dependency on $_, which gives it internals." }
 
-    if ($id -eq 'MsgHatch.Templates' -and $entries -notcontains 'analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll') { "$id has no generator in analyzers/dotnet/cs." }
+    if ($id -eq 'MsgHatch.Templates') { Get-AnalyzerFailures $id $entries $generatorBytes }
     Get-StaticWebAssetFailures $id $entries
 }
 

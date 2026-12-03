@@ -18,6 +18,7 @@ namespace MsgHatch.Domain.Management;
 /// The stored entry of the message type, or null for no entry and in a host with no registry writer (D286). A null value of
 /// the entry is the value of the code.
 /// </param>
-public sealed record RegistryMessageType(
-    MessageType Type, string? DisplayName, string? Description, IReadOnlyList<ChannelId> Channels, bool Enabled,
-    IReadOnlyList<ChannelId> DisabledChannels, int Revision, MessageTypeEntry? Entry = null);
+[Equatable]
+public sealed partial record RegistryMessageType(
+    MessageType Type, string? DisplayName, string? Description, [property: SequenceEquality] IReadOnlyList<ChannelId> Channels, bool Enabled,
+    [property: SequenceEquality] IReadOnlyList<ChannelId> DisabledChannels, int Revision, MessageTypeEntry? Entry = null);

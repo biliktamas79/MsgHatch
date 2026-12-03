@@ -9,8 +9,9 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// <param name="MessageType">The message type.</param>
 /// <param name="Channels">The registered channels of the message type.</param>
 /// <param name="AppliedSubscriptions">For each channel, the subscription or the opt-out that applies, each with its own level.</param>
-public sealed record MessageTypeResponse(
-    string MessageType, IReadOnlyList<string> Channels, IReadOnlyList<SubscriptionResponse> AppliedSubscriptions)
+[Equatable]
+public sealed partial record MessageTypeResponse(
+    string MessageType, [property: SequenceEquality] IReadOnlyList<string> Channels, [property: SequenceEquality] IReadOnlyList<SubscriptionResponse> AppliedSubscriptions)
 {
     /// <summary>Gives the body of a message type state (D228).</summary>
     /// <param name="state">The state.</param>

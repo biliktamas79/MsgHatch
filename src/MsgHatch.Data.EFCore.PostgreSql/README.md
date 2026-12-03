@@ -73,6 +73,7 @@ The listening connection needs a session of its own on the server:
 - A pooler in transaction mode, for example PgBouncer, does not support `LISTEN`. The connection string must reach the server, or a pooler in session mode.
 - The listening connection has no multiplexing, also when the connection string sets `Multiplexing=true`, because Npgsql does not wait for notifications in that mode.
 - A firewall that drops idle connections can end a listening connection with no error. So the listening connection has a keepalive of 30 seconds: Npgsql sends a message on it after each 30 seconds with no traffic. A `Keepalive` in the connection string, for example `Keepalive=60`, replaces the 30 seconds.
+- A host whose connection needs more than a connection string, for example a password provider, passes its `NpgsqlDataSource` to `UsePostgreSqlDispatchSignal(dataSource)`. The data source connects to the database of the stores. It must have no multiplexing, else the call throws `ArgumentException`. The listening connection then has the `Keepalive` of the data source, so set one, for example `Keepalive=30`. The host disposes the data source.
 
 ## JSON columns
 
@@ -121,7 +122,7 @@ A pipeline or a database administrator that runs only SQL gets an idempotent scr
 var script = serviceProvider.ScriptMsgHatchMigrations();
 ```
 
-With `RequireCurrentSchema`, the start of the service fails when a migration is not applied. The check reads only the history table:
+With `RequireCurrentSchema`, which is true by default, the start of the service fails when a migration is not applied. The check reads only the history table:
 
 [//]: # (snippet: options)
 ```json
@@ -141,6 +142,7 @@ With `RequireCurrentSchema`, the start of the service fails when a migration is 
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
 - Breaking: `PostgreSqlDispatchSignal` is internal, because only `UsePostgreSqlDispatchSignal` builds it (D380). A host selects the signal with `UsePostgreSqlDispatchSignal`, as before.
 - The new migration `QueryIndexes` adds the indexes `IX_Inbox_Purge`, `IX_Outbox_Purge`, and `IX_Outbox_Pending`, and `MigrateMsgHatchAsync` applies it (D385).
+- `UsePostgreSqlDispatchSignal(dataSource)` takes an `NpgsqlDataSource` of the host, for example one with a password provider. A data source with multiplexing throws `ArgumentException` (D385).
 
 ### 0.10.0 (2026-11-27)
 

@@ -11,7 +11,8 @@ namespace MsgHatch.Subscriptions.Resolution;
 /// <param name="Language">Which rule gave the language.</param>
 /// <param name="Address">Where the address comes from.</param>
 /// <param name="Skipped">Each other subscription for the same target and channel, in level order from the default down.</param>
-public sealed record ResolutionTrace(
+[Equatable]
+public sealed partial record ResolutionTrace(
     SubscriptionSource Applied, TargetSource Target, LanguageSource Language, AddressSource Address,
-    IReadOnlyList<SkippedSubscription> Skipped)
+    [property: SequenceEquality] IReadOnlyList<SkippedSubscription> Skipped)
     : RouteTrace;

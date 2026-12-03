@@ -16,8 +16,9 @@ namespace MsgHatch.Domain.Management;
 /// <param name="IncludeTest">False leaves out the messages with <see cref="MessageFlags.Test"/>.</param>
 /// <param name="Limit">The maximum number of messages of a page, 1 to 500.</param>
 /// <param name="After">The cursor of the last message of the previous page, or null for the first page.</param>
-public sealed record InboxQuery(
-    IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, MessageType? Type = null,
+[Equatable]
+public sealed partial record InboxQuery(
+    [property: SequenceEquality] IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, MessageType? Type = null,
     DateTime? CreatedFromUtc = null, DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null,
     bool IncludeTest = false, int Limit = 50, MessageCursor? After = null)
 {

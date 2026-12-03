@@ -14,7 +14,7 @@ The package uses the provider `Microting.EntityFrameworkCore.MySql` through `Msg
 - The Oracle provider `MySql.EntityFrameworkCore` has the license `GPL-2.0-only WITH Universal-FOSS-exception-1.0`, which limits a closed-source host that ships its binaries. It also supports MySQL only.
 - `Pomelo.EntityFrameworkCore.MySql` has no build for EF Core 10.
 
-The public API of the package has no type of the provider, so a later move to another provider does not break a host.
+The public API of the package has one type of the provider: `MySqlDbContextOptionsBuilder` of the optional hook of the setup method. A later move to another provider can change this type, so it can break a host that uses the hook.
 
 ## Install
 
@@ -51,6 +51,7 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 
 - The package depends on `MsgHatch.Data.EFCore.MySql` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
+- `UseEntityFrameworkMySqlSubscriptionStore` takes the optional hook `Action<MySqlDbContextOptionsBuilder>` for the MySQL options, for example a retry on a transient failure (D385).
 - The new migration `QueryIndexes` adds `Level` to the index `IX_Subscription_Type`, and adds the indexes `IX_Subscription_Company` and `IX_Subscription_User`. `MigrateMsgHatchAsync` applies it (D385).
 
 ### 0.7.1 (2026-11-26)

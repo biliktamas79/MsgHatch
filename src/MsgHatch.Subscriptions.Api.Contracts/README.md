@@ -16,6 +16,7 @@ dotnet add package MsgHatch.Subscriptions.Api.Contracts
 
 - Breaking: the list body is `SubscriptionPageResponse` in place of a list of `SubscriptionResponse`, and the new `SubscriptionCountResponse` is the body of the counts (D377). `SubscriptionEndpointJson` has the two new types, and no member for a list of `SubscriptionResponse`.
 - Breaking: The JSON contexts read an enum value only as its name, so an integer, also an integer in a string, is invalid JSON and gives 400. A null value of a property that is not nullable is invalid JSON too (D385).
+- The request and response records with a list, for example `RoutingVerificationBody` and `SubscriptionPageResponse`, compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
 
 ### 0.13.0 (2026-12-02)
 

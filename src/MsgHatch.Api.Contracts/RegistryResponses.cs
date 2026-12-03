@@ -162,9 +162,10 @@ public sealed record ChannelCheckResponse(string Channel, int? ErrorCode, string
 /// <param name="DisabledChannels">The names of the channels on which the pipeline skips its routes.</param>
 /// <param name="Revision">The revision of the stored entry, or 0 for no entry.</param>
 /// <param name="Entry">The stored entry of the message type, or null for no entry (D286).</param>
-public sealed record RegistryMessageTypeResponse(
-    string Name, string? DisplayName, string? Description, IReadOnlyList<string> Channels, bool Enabled,
-    IReadOnlyList<string> DisabledChannels, int Revision, MessageTypeEntryResponse? Entry = null)
+[Equatable]
+public sealed partial record RegistryMessageTypeResponse(
+    string Name, string? DisplayName, string? Description, [property: SequenceEquality] IReadOnlyList<string> Channels, bool Enabled,
+    [property: SequenceEquality] IReadOnlyList<string> DisabledChannels, int Revision, MessageTypeEntryResponse? Entry = null)
 {
     /// <summary>Gives the body of a message type of the registry queries (D228).</summary>
     /// <param name="type">The message type.</param>
@@ -236,8 +237,9 @@ public sealed record ChannelEntryResponse(
 /// <param name="DisabledChannels">The names of the channels on which the pipeline skips its routes.</param>
 /// <param name="Revision">The revision of the entry.</param>
 /// <param name="LastModifiedAtUtc">The time of the save.</param>
-public sealed record MessageTypeEntryResponse(
-    string Type, string? DisplayName, string? Description, bool Enabled, IReadOnlyList<string> DisabledChannels, int Revision,
+[Equatable]
+public sealed partial record MessageTypeEntryResponse(
+    string Type, string? DisplayName, string? Description, bool Enabled, [property: SequenceEquality] IReadOnlyList<string> DisabledChannels, int Revision,
     DateTime LastModifiedAtUtc)
 {
     /// <summary>Gives the body of a saved entry (D228).</summary>

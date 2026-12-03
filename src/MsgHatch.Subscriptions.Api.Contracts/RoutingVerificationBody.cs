@@ -8,7 +8,8 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// <param name="TestUsers">The ids of the test users, for example <c>["1", "3"]</c>.</param>
 /// <param name="Languages">The UI languages of the test profiles, for example <c>["en", "hu"]</c>.</param>
 /// <param name="MessageType">Only this message type, or null for each message type with a scope function.</param>
-public sealed record RoutingVerificationBody(IReadOnlyList<string> TestUsers, IReadOnlyList<string> Languages, string? MessageType = null)
+[Equatable]
+public sealed partial record RoutingVerificationBody([property: SequenceEquality] IReadOnlyList<string> TestUsers, [property: SequenceEquality] IReadOnlyList<string> Languages, string? MessageType = null)
 {
     /// <summary>Gives the body of a verification request (D228).</summary>
     /// <param name="request">The request.</param>

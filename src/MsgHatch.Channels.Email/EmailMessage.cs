@@ -12,6 +12,8 @@ namespace MsgHatch.Channels.Email;
 /// <param name="Cc">The copy addresses, or null.</param>
 /// <param name="Bcc">The blind copy addresses, or null.</param>
 /// <param name="ReplyTo">The addresses of a reply, or null for the sender.</param>
-public sealed record EmailMessage(
-    IReadOnlyList<string> To, string Subject, string? HtmlBody, string? TextBody = null,
-    string? From = null, IReadOnlyList<string>? Cc = null, IReadOnlyList<string>? Bcc = null, IReadOnlyList<string>? ReplyTo = null);
+[Equatable]
+public sealed partial record EmailMessage(
+    [property: SequenceEquality] IReadOnlyList<string> To, string Subject, string? HtmlBody, string? TextBody = null,
+    string? From = null, [property: SequenceEquality] IReadOnlyList<string>? Cc = null, [property: SequenceEquality] IReadOnlyList<string>? Bcc = null,
+    [property: SequenceEquality] IReadOnlyList<string>? ReplyTo = null);

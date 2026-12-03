@@ -19,6 +19,8 @@ The package has no setup method. A registration selects the engine with `LiquidT
 
 The payload type of a Liquid template needs no attribute. A template reads its properties by name, for example `{{ OrderNumber }}`, `{% for line in Lines %}`, and `{% if Total > 100 %}`. An html part encodes each value.
 
+A template reads the members of the types of the assembly of the payload only, also through a property or a collection of the payload (D385). A type of another assembly, for example of the .NET runtime, of MsgHatch, or of a library, gives `Errors.TemplateInvalid` at render. When the payload has a property with a type of another assembly of the host, for example a contracts assembly, the registration adds that assembly with `LiquidTemplates.EngineWith(typeof(Money).Assembly)` in place of `LiquidTemplates.Engine`. Add only the assemblies of your own types.
+
 ## Partials
 
 A template renders a partial of the template store with `render` and a name in quotes, for example `{% render 'footer' %}` (D363, D364). A partial is a template of the message type `Partials` of `MsgHatch.Templates`. Its part is the name of the partial, and its kind is the kind of the part that renders it. So an html body reads `Partials.{language}.footer.html`, and a text body reads `Partials.{language}.footer.txt`. The template selector finds a partial with the same fallback as a part: the store of the tenant and the shared store, the company folder of the request, and the default language. So a company can change only its layout. The name of a partial is ASCII letters, digits, and `_`, and starts with a letter.
@@ -51,6 +53,10 @@ A render stops after 100,000 steps, or when its output or a captured text is lon
 The package has no options.
 
 ## Version history
+
+### 0.16.0 (2026-12-02)
+
+- Breaking: a template reads the members of the types of the assembly of the payload only. Before, it read the members of each type that the payload reached, except the types of the namespaces `System`, for example a type of MsgHatch or of a library. `LiquidTemplates.EngineWith(assemblies)` adds the assemblies of the host (D385).
 
 ### 0.14.0 (2026-12-02)
 

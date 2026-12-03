@@ -117,6 +117,7 @@ The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`:
 - The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
 - `FindForDeliveryAsync` reads the companies and the users in batches of 1,000 ids of each list, so a delivery to more users than the parameter limit of the provider, for example 2,100 on SQL Server, no longer fails (D385).
 - The index `IX_Subscription_Type` adds `Level`, and the new indexes `IX_Subscription_Company` and `IX_Subscription_User` serve the companies and the users of `FindForDeliveryAsync` (D385). A host with migrations of its own adds a migration.
+- `AddAsync` and `UpdateAsync` check the rules 2.4.1 to 2.4.3 of the subscription domain in one serializable transaction with the write, and give `Errors.Conflict` (D385). Of two parallel writes of one owner that the database ends with a deadlock or a serialization failure, the store gives `Errors.Conflict` for the second, or writes it again.
 
 ### 0.13.0 (2026-12-02)
 

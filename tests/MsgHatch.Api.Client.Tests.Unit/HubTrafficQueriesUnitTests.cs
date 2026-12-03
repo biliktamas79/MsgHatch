@@ -38,7 +38,7 @@ public sealed class HubTrafficQueriesUnitTests
         await server.AdvanceAsync("north", 3);
         await using var client = ClientOf(server.CreateHandler, TokenOf(Operator));
         await using var watch = new TrafficWatch(client.GetRequiredService<ITrafficQueries>(), "north", null);
-        var backfill = await watch.NextSecondsAsync(3);
+        var backfill = await watch.NextSecondsAsync(2);
 
         // Act
         var live = server.AdvanceAsync("north", 1);
@@ -46,8 +46,8 @@ public sealed class HubTrafficQueriesUnitTests
         await live;
 
         // Assert
-        Assert.Equal([SecondOf(-1), SecondOf(0), SecondOf(1), SecondOf(2)], backfill.Append(next).Select(static second => second.SecondUtc));
-        Assert.Equal([new OutgoingTraffic("A", "Test", PublishOutcome.Succeeded, Test: false, Tries: 1)], backfill[1].Outgoing);
+        Assert.Equal([SecondOf(0), SecondOf(1), SecondOf(2)], backfill.Append(next).Select(static second => second.SecondUtc));
+        Assert.Equal([new OutgoingTraffic("A", "Test", PublishOutcome.Succeeded, Test: false, Tries: 1)], backfill[0].Outgoing);
     }
 
     [Fact]

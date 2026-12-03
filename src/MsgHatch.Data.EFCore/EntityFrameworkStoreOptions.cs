@@ -42,7 +42,8 @@ public sealed class EntityFrameworkStoreOptions
 
     /// <summary>
     /// Whether the start of the host fails when a migration of a MsgHatch context is not applied (D320). The check reads
-    /// only the history tables of the migrations, so it needs no right to change the schema.
+    /// only the history tables of the migrations, so it needs no right to change the schema. The default is true, so a host
+    /// whose schema is behind fails at its start and not at its first message (D385).
     /// </summary>
-    public bool RequireCurrentSchema { get; set; }
+    public bool RequireCurrentSchema { get; set; } = true;
 }

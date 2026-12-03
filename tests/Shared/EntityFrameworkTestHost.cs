@@ -14,6 +14,13 @@ namespace MsgHatch.Tests.Shared;
 /// </summary>
 internal static class EntityFrameworkTestHost
 {
+    /// <summary>
+    /// The configuration of a unit test that runs the startup validation of a setup with no server. The check of the schema
+    /// is on by default (D385), and it reads the history table, so such a test turns it off.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string?> NoSchemaCheck =
+        new Dictionary<string, string?> { ["MsgHatch:EntityFramework:RequireCurrentSchema"] = "false" };
+
     /// <summary>The services of <see cref="TestHost.CreateServices"/>, in which each context ignores the warning.</summary>
     public static IServiceCollection CreateServices(TimeProvider? time = null, IReadOnlyDictionary<string, string?>? configuration = null)
     {

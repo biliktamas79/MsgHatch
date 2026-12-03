@@ -49,7 +49,10 @@ public interface ISubscriptionStore
 
     /// <summary>
     /// Adds a subscription. A second subscription with the same owner, message type, channel, and recipient kind gives
-    /// <see cref="Errors.Conflict"/>.
+    /// <see cref="Errors.Conflict"/> (rule 2.4.1 of the subscription domain). So do an opt-out for all channels when the owner
+    /// has a subscription for the scope users of the message type, and a subscription for the scope users when the owner has
+    /// an opt-out for all channels of the message type (rules 2.4.2 and 2.4.3). The store checks the rules in the same lock or
+    /// transaction as the write, so two parallel changes cannot break them (D385).
     /// </summary>
     /// <param name="subscription">The subscription.</param>
     /// <param name="ct">The cancellation token.</param>
@@ -58,7 +61,8 @@ public interface ISubscriptionStore
 
     /// <summary>
     /// Replaces a subscription. A stored revision that is not <paramref name="expectedRevision"/> gives
-    /// <see cref="Errors.Conflict"/>, and an unknown id gives <see cref="Errors.NotFound"/>.
+    /// <see cref="Errors.Conflict"/>, and an unknown id gives <see cref="Errors.NotFound"/>. The rules 2.4.1 to 2.4.3 of
+    /// <see cref="AddAsync"/> also give <see cref="Errors.Conflict"/> (D385).
     /// </summary>
     /// <param name="subscription">The new state of the subscription.</param>
     /// <param name="expectedRevision">The revision that the store must have.</param>

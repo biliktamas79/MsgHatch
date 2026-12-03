@@ -28,6 +28,10 @@ services.AddMsgHatch()
     .UseNamedPipeDispatchSignal(o => o.PipeNamePrefix = "shop");
 ```
 
+On Linux, the pipe of a topic is a socket in the folder of `XDG_RUNTIME_DIR`, for example `/run/user/1000/shop.inbox`. Only the user can write that folder, so another local user cannot take the name of a pipe first (D385). Each process of the system needs the same `XDG_RUNTIME_DIR`, or none. A process with another value does not reach the pipes, and the poll then delivers its messages.
+
+With no `XDG_RUNTIME_DIR`, for example in a container, the socket is in the temp folder, for example `/tmp/CoreFxPipe_shop.inbox`. Each local user can write that folder, so a process of another user can take the name first, and the signal then stops until the name is free. The poll still delivers each message. In a container with one user, this is no risk. On macOS, each user has their own temp folder.
+
 ## Options
 
 [//]: # (options: NamedPipeSignalOptions)
@@ -51,6 +55,7 @@ services.AddMsgHatch()
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `NamedPipeSignalOptionsValidator` is internal, because only `UseNamedPipeDispatchSignal` builds it (D380). The setup validates the options at the start, as before.
+- Breaking: on Linux, the pipes are sockets in the folder of `XDG_RUNTIME_DIR`, and no longer in the temp folder (D385). A process of 0.16.0 and a process of an older version do not reach each other, so update all processes of a system together.
 
 ### 0.8.0 (2026-11-26)
 

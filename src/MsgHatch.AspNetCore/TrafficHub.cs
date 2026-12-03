@@ -1,21 +1,35 @@
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Traffic;
 
 namespace MsgHatch.AspNetCore;
 
 /// <summary>
-/// The SignalR hub of the live traffic (D346). It streams each watch, so it keeps no state of a watcher, and the kept
-/// seconds and the live seconds come in one ordered sequence. The <see cref="TrafficHubOptions"/> of its mapping decide
-/// what a caller may watch. An error is a <see cref="HubException"/> with the name of its error type as its message.
+/// The SignalR hub of the live traffic (D346). It streams each watch, so the kept seconds and the live seconds come in one
+/// ordered sequence. The <see cref="TrafficHubOptions"/> of the services decide what a caller may watch, also with Azure
+/// SignalR Service, which gives the hub no endpoint (D385). A connection has at most <see cref="MaxWatchesOfAConnection"/>
+/// watches at a time. An error is a <see cref="HubException"/> with the name of its error type as its message.
 /// </summary>
 /// <param name="queries">The traffic queries of <c>TenantKey.None</c>, which watch each tenant (D344).</param>
-internal sealed class TrafficHub(ITrafficQueries queries) : Hub
+/// <param name="options">The rules of the host.</param>
+internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOptions> options) : Hub
 {
+    /// <summary>The watches that one connection can have at a time. The next watch gives <c>Rejected</c> (D385).</summary>
+    public const int MaxWatchesOfAConnection = 10;
+
     private static readonly ClaimsPrincipal _anonymous = new();
+    private static readonly object _watchesKey = new();
+
+    /// <summary>Gives the connection its count of watches, before the connection can call a method.</summary>
+    /// <returns>The completed task.</returns>
+    public override Task OnConnectedAsync()
+    {
+        Context.Items[_watchesKey] = new WatchCount();
+        return Task.CompletedTask;
+    }
 
     /// <summary>Gives the tenants and the companies that the caller may watch.</summary>
     /// <returns>The scopes of the caller, the traffic with no tenant last.</returns>
@@ -27,7 +41,7 @@ internal sealed class TrafficHub(ITrafficQueries queries) : Hub
             throw ErrorOf(scopes.Error);
         }
 
-        if (CanWatchOfMapping() is not { } canWatch)
+        if (options.Value.CanWatch is not { } canWatch)
         {
             return [];
         }
@@ -71,26 +85,43 @@ internal sealed class TrafficHub(ITrafficQueries queries) : Hub
             throw ErrorOf(invalid);
         }
 
-        if (CanWatchOfMapping() is not { } canWatch || !await canWatch(Context.User ?? _anonymous, tenant, company, ct))
+        if (options.Value.CanWatch is not { } canWatch || !await canWatch(Context.User ?? _anonymous, tenant, company, ct))
         {
             throw ErrorOf(new Error(Errors.Rejected));
         }
 
-        await foreach (var item in queries.WatchAsync(tenant, company, ct))
+        var watches = (WatchCount)Context.Items[_watchesKey]!;
+        if (Interlocked.Increment(ref watches.Value) > MaxWatchesOfAConnection)
         {
-            if (!item.IsError)
+            Interlocked.Decrement(ref watches.Value);
+            throw ErrorOf(new Error(Errors.Rejected));
+        }
+
+        try
+        {
+            await foreach (var item in queries.WatchAsync(tenant, company, ct))
             {
-                yield return item.Value;
+                if (!item.IsError)
+                {
+                    yield return item.Value;
+                }
+                else if (!item.Error.Type.IsTransient)
+                {
+                    throw ErrorOf(item.Error);
+                }
             }
-            else if (!item.Error.Type.IsTransient)
-            {
-                throw ErrorOf(item.Error);
-            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref watches.Value);
         }
     }
 
-    private Func<ClaimsPrincipal, string?, string?, CancellationToken, ValueTask<bool>>? CanWatchOfMapping() =>
-        Context.GetHttpContext()?.GetEndpoint()?.Metadata.GetMetadata<TrafficHubOptions>()?.CanWatch;
-
     private static HubException ErrorOf(Error error) => new(error.Type.Name);
+
+    /// <summary>The watches of one connection.</summary>
+    private sealed class WatchCount
+    {
+        public int Value;
+    }
 }

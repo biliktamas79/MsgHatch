@@ -31,19 +31,21 @@ public static class MigratedStores
 
     /// <summary>
     /// New services of <c>UseEntityFrameworkMySqlStores&lt;TestHostContext&gt;</c> with the role Consumer, and the context of the
-    /// host with <c>AddDbContext</c> on its own connection string.
+    /// host with <c>AddDbContext</c> on its own connection string, and an optional MySQL hook of the store contexts.
     /// </summary>
-    public static ServiceProvider BuildWithHostContext(string connectionString, string hostConnectionString)
+    public static ServiceProvider BuildWithHostContext(
+        string connectionString, string hostConnectionString, Action<Microsoft.EntityFrameworkCore.Infrastructure.MySqlDbContextOptionsBuilder>? configureMySql = null)
     {
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddDbContext<TestHostContext>(o => o.UseMySql(hostConnectionString, ServerVersion.Create(8, 4, 0, ServerType.MySql)));
-        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkMySqlStores<TestHostContext>(connectionString);
+        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
+            .UseEntityFrameworkMySqlStores<TestHostContext>(connectionString, configureMySql: configureMySql);
         return services.Build();
     }
 
     private static IServiceCollection Services(string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions)
     {
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkMySqlStores(connectionString, configureOptions);
         return services;
     }

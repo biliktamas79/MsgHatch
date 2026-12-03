@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>The source generators of MsgHatch: the placeholder payload writers and the HTTP API clients. MsgHatch.Templates carries this assembly as an analyzer.</Description>
+    <Description>The source generator of MsgHatch for the placeholder payload writers. MsgHatch.Templates carries this assembly as an analyzer.</Description>
     <PackageTags>messaging;source-generator</PackageTags>
     <TargetFramework>netstandard2.0</TargetFramework>
     <IsRoslynComponent>true</IsRoslynComponent>

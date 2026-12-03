@@ -20,6 +20,20 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
     }
 
     [Fact]
+    public async Task UpdateAsync_SubscriptionForTheCompanyToTheScopeUsersWithAnOptOutForAllChannels_GivesConflict_D385()
+    {
+        // Arrange
+        Assert.Null(await Store.AddAsync(Scenario.S4, Ct));
+        Assert.Null(await Store.AddAsync(Scenario.S10, Ct));
+
+        // Act
+        var error = await Store.UpdateAsync(Scenario.S10 with { Revision = 2, Recipients = SubscriptionRecipients.ScopeUsers }, 1, Ct); // rule 2.4.3
+
+        // Assert
+        Assert.Equal(409, CodeOf(error));
+    }
+
+    [Fact]
     public async Task UpdateAsync_NewSettingsAndChangeTime_GetAsyncGivesTheWholeNewState()
     {
         // Arrange

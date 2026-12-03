@@ -6,7 +6,8 @@ namespace MsgHatch.Domain.Management;
 /// <typeparam name="T">The summary type of a message.</typeparam>
 /// <param name="Items">The messages of the page.</param>
 /// <param name="Next">The cursor of the last message, or null when the page has fewer messages than the limit.</param>
-public sealed record MessagePage<T>(IReadOnlyList<T> Items, MessageCursor? Next);
+[Equatable]
+public sealed partial record MessagePage<T>([property: SequenceEquality] IReadOnlyList<T> Items, MessageCursor? Next);
 
 /// <summary>Makes a <see cref="MessagePage{T}"/> for a store that reads the messages into memory.</summary>
 public static class MessagePage

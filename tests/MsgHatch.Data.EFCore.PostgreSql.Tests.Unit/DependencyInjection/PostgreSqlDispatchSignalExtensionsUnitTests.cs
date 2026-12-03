@@ -8,6 +8,7 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
+using Npgsql;
 
 namespace MsgHatch.Data.EFCore.PostgreSql.Tests.Unit.DependencyInjection;
 
@@ -28,7 +29,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
     public async Task UsePostgreSqlDispatchSignal_StoresOnPostgreSql_PassesTheStartupValidation()
     {
         // Arrange
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkPostgreSqlStores(_connectionString).UsePostgreSqlDispatchSignal();
         await using var provider = services.Build();
 
@@ -43,7 +44,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
     public async Task UsePostgreSqlDispatchSignal_InboxInTheTransactionOfTheHost_PassesTheStartupValidation()
     {
         // Arrange
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddDbContext<TestHostContext>(static o => o.UseNpgsql(_connectionString));
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
             .UseEntityFrameworkPostgreSqlStores<TestHostContext>(_connectionString).UsePostgreSqlDispatchSignal();
@@ -75,7 +76,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
     public async Task UsePostgreSqlDispatchSignal_EntityFrameworkStoresOnSqlite_FailsTheStartupValidation()
     {
         // Arrange
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
             .UseEntityFrameworkStores(static o => o.UseSqlite("Data Source=:memory:")).UsePostgreSqlDispatchSignal();
         await using var provider = services.Build();
@@ -93,7 +94,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
     public async Task UsePostgreSqlDispatchSignal_NoPollingForOneDispatcher_FailsTheStartupValidationForItsOptions(string dispatcher)
     {
         // Arrange
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkPostgreSqlStores(_connectionString).UsePostgreSqlDispatchSignal()
             .Services.Configure<DispatchOptions>(dispatcher, static o => o.EnablePolling = false);
         await using var provider = services.Build();
@@ -111,7 +112,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
     public async Task UsePostgreSqlDispatchSignal_AfterUseDispatchSignal_FailsTheStartupValidationWithBothSetupMethods()
     {
         // Arrange
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkPostgreSqlStores(_connectionString)
             .UseDispatchSignal(static _ => new InProcessDispatchSignal())
             .UsePostgreSqlDispatchSignal();
@@ -130,7 +131,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
     {
         // Arrange
         using var database = new ClosingListener();
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
             .UseEntityFrameworkPostgreSqlStores($"Host=127.0.0.1;Port={database.Port};Database=signal").UsePostgreSqlDispatchSignal();
         await using var provider = services.Build();
@@ -148,7 +149,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
         // Arrange
         using var database = new ClosingListener();
         var connectionString = $"Host=127.0.0.1;Port={database.Port};Database=signal";
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddDbContext<TestHostContext>(o => o.UseNpgsql(connectionString));
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseEntityFrameworkPostgreSqlStores<TestHostContext>(connectionString).UsePostgreSqlDispatchSignal();
         await using var provider = services.Build();
@@ -158,6 +159,33 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
 
         // Assert
         Assert.Equal((Errors.Unavailable, true), (error?.Type, database.Connections > 0));
+    }
+
+    [Fact]
+    public async Task UsePostgreSqlDispatchSignal_DataSourceWithMultiplexing_ThrowsArgumentExceptionForTheDataSource_D385()
+    {
+        // Arrange
+        await using var dataSource = NpgsqlDataSource.Create($"{_connectionString};Multiplexing=true"); // Npgsql waits for no notification in this mode
+        var builder = EntityFrameworkTestHost.CreateServices().AddMsgHatch().UseEntityFrameworkPostgreSqlStores(_connectionString);
+
+        // Act
+        var exception = Record.Exception(() => builder.UsePostgreSqlDispatchSignal(dataSource));
+
+        // Assert
+        Assert.Equal("dataSource", Assert.IsType<ArgumentException>(exception).ParamName);
+    }
+
+    [Fact]
+    public void UsePostgreSqlDispatchSignal_NullDataSource_ThrowsArgumentNullException_D385()
+    {
+        // Arrange
+        var builder = EntityFrameworkTestHost.CreateServices().AddMsgHatch();
+
+        // Act
+        var exception = Record.Exception(() => builder.UsePostgreSqlDispatchSignal(null!));
+
+        // Assert
+        Assert.Equal("dataSource", Assert.IsType<ArgumentNullException>(exception).ParamName);
     }
 
     private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>

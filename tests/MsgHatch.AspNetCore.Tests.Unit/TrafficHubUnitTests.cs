@@ -1,5 +1,6 @@
 using System.Net;
 using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using MsgHatch.AspNetCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
@@ -32,7 +33,7 @@ public sealed class TrafficHubUnitTests
         await using var client = await host.ConnectAsync(Operator);
         using var guard = HangGuard();
         await using var seconds = client.StreamAsync<TrafficSecond>("Watch", "north", null, guard.Token).GetAsyncEnumerator(guard.Token);
-        var backfill = await NextAsync(seconds, 3);
+        var backfill = await NextAsync(seconds, 2);
 
         // Act
         var live = host.AdvanceAsync("north", 1);
@@ -40,10 +41,45 @@ public sealed class TrafficHubUnitTests
         await live;
 
         // Assert
-        Assert.Equal(
-            [SecondOf(-1), SecondOf(0), SecondOf(1), SecondOf(2)],
-            backfill.Concat(next).Select(static second => second.SecondUtc));
-        Assert.Equal(["A"], backfill[1].Outgoing.Select(static row => row.MessageType));
+        Assert.Equal([SecondOf(0), SecondOf(1), SecondOf(2)], backfill.Concat(next).Select(static second => second.SecondUtc));
+        Assert.Equal(["A"], backfill[0].Outgoing.Select(static row => row.MessageType));
+    }
+
+    [Fact]
+    public async Task Watch_TenWatchesOfTheConnection_GivesRejectedForTheEleventh_D385()
+    {
+        // Arrange
+        await using var host = await StartAsync();
+        await host.RecordTryAsync(AnOutgoingMessage("north", DeliveryTargetKind.Company, "100"));
+        await host.AdvanceAsync("north", 2);
+        await using var client = await host.ConnectAsync(Operator);
+        using var guard = HangGuard();
+        await using var watches = await OpenWatches.StartAsync(client, 10, guard.Token);
+
+        // Act
+        var error = await Record.ExceptionAsync(() => NextAsync(client, "north", null));
+
+        // Assert
+        Assert.Equal(nameof(Errors.Rejected), ErrorTypeOf(error));
+    }
+
+    [Fact]
+    public async Task Watch_OneOfTenWatchesEnds_StreamsTheNextWatch_D385()
+    {
+        // Arrange
+        await using var host = await StartAsync();
+        await host.RecordTryAsync(AnOutgoingMessage("north", DeliveryTargetKind.Company, "100"));
+        await host.AdvanceAsync("north", 2);
+        await using var client = await host.ConnectAsync(Operator);
+        using var guard = HangGuard();
+        await using var watches = await OpenWatches.StartAsync(client, 10, guard.Token);
+
+        // Act
+        await watches.EndOneAsync();
+        var second = await NextWhenAPlaceIsFreeAsync(client, guard.Token);
+
+        // Assert
+        Assert.Equal(SecondOf(0), second.SecondUtc);
     }
 
     public static TheoryData<string, string, string?, string?, string?, string?> RejectedRows => new()
@@ -213,6 +249,25 @@ public sealed class TrafficHubUnitTests
         return read;
     }
 
+    /// <summary>
+    /// The first second of a watch of <c>north</c>, after the server ends a watch of the connection. The server ends a watch
+    /// after the client cancels it, and can read the next watch first, so a watch that gives <c>Rejected</c> runs again.
+    /// </summary>
+    private static async Task<TrafficSecond> NextWhenAPlaceIsFreeAsync(HubConnection client, CancellationToken ct)
+    {
+        while (true)
+        {
+            try
+            {
+                return await NextAsync(client, "north", null);
+            }
+            catch (HubException exception) when (ErrorTypeOf(exception) == nameof(Errors.Rejected))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, ct);
+            }
+        }
+    }
+
     private static async IAsyncEnumerable<ErrorOr<TrafficSecond>> ItemsOf(Error error, TrafficSecond? second, [EnumeratorCancellation] CancellationToken ct)
     {
         await Task.Yield();
@@ -220,6 +275,50 @@ public sealed class TrafficHubUnitTests
         if (second is not null)
         {
             yield return second;
+        }
+    }
+
+    /// <summary>Watches of <c>north</c> on one connection, each after its first second, so the server counts each one.</summary>
+    private sealed class OpenWatches : IAsyncDisposable
+    {
+        private readonly List<(CancellationTokenSource End, IAsyncEnumerator<TrafficSecond> Seconds)> _watches = [];
+
+        public static async Task<OpenWatches> StartAsync(HubConnection client, int count, CancellationToken ct)
+        {
+            var watches = new OpenWatches();
+            for (var index = 0; index < count; index++)
+            {
+                var end = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var seconds = client.StreamAsync<TrafficSecond>("Watch", "north", null, end.Token).GetAsyncEnumerator(end.Token);
+                watches._watches.Add((end, seconds));
+                await NextAsync(seconds, 1);
+            }
+
+            return watches;
+        }
+
+        /// <summary>Cancels the last watch, so the client tells the server to end it.</summary>
+        public async Task EndOneAsync()
+        {
+            var (end, seconds) = _watches[^1];
+            _watches.RemoveAt(_watches.Count - 1);
+            await end.CancelAsync();
+            await EndAsync(end, seconds);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (var (end, seconds) in _watches)
+            {
+                await end.CancelAsync();
+                await EndAsync(end, seconds);
+            }
+        }
+
+        private static async Task EndAsync(CancellationTokenSource end, IAsyncEnumerator<TrafficSecond> seconds)
+        {
+            await seconds.DisposeAsync();
+            end.Dispose();
         }
     }
 

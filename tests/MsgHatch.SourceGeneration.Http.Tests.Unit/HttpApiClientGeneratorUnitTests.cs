@@ -1,7 +1,8 @@
 using Microsoft.CodeAnalysis;
-using MsgHatch.SourceGeneration.Tests.Unit.TestTypes;
+using MsgHatch.SourceGeneration.Http.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 
-namespace MsgHatch.SourceGeneration.Tests.Unit;
+namespace MsgHatch.SourceGeneration.Http.Tests.Unit;
 
 /// <summary>
 /// The tests of the generator of the HTTP API clients (D236): its diagnostics and its output through

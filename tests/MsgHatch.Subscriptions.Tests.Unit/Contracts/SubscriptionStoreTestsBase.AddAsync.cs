@@ -48,6 +48,45 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
     }
 
     [Fact]
+    public async Task AddAsync_OptOutForAllChannelsAndSubscriptionForTheScopeUsersOfOneOwnerInParallel_GivesConflictForOne_D385()
+    {
+        // Arrange
+        var optOutForAllChannels = Scenario.S7 with { Type = Scenario.S6.Type }; // rule 2.4.2 against S6, and rule 2.4.3 against it
+
+        // Act
+        var errors = await Task.WhenAll(Store.AddAsync(Scenario.S6, Ct).AsTask(), Store.AddAsync(optOutForAllChannels, Ct).AsTask());
+
+        // Assert
+        Assert.Equal([null, 409], errors.Select(CodeOf).Order());
+    }
+
+    [Fact]
+    public async Task AddAsync_SubscriptionForTheScopeUsersAfterAnOptOutForAllChannels_GivesConflict_D385()
+    {
+        // Arrange
+        Assert.Null(await Store.AddAsync(Scenario.S7 with { Type = Scenario.S6.Type }, Ct));
+
+        // Act
+        var error = await Store.AddAsync(Scenario.S6, Ct); // rule 2.4.3
+
+        // Assert
+        Assert.Equal(409, CodeOf(error));
+    }
+
+    [Fact]
+    public async Task AddAsync_OptOutForAllChannelsAfterASubscriptionForTheScopeUsers_GivesConflict_D385()
+    {
+        // Arrange
+        Assert.Null(await Store.AddAsync(Scenario.S6, Ct));
+
+        // Act
+        var error = await Store.AddAsync(Scenario.S7 with { Type = Scenario.S6.Type }, Ct); // rule 2.4.2
+
+        // Assert
+        Assert.Equal(409, CodeOf(error));
+    }
+
+    [Fact]
     public async Task AddAsync_OptOutAndSubscriptionForTheCompanyOfOneOwner_BothSucceed_S11()
     {
         // Arrange

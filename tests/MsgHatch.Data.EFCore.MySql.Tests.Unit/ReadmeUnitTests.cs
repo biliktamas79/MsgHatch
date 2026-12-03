@@ -71,7 +71,7 @@ public sealed class ReadmeUnitTests
     }
 
     [Fact]
-    public async Task UseEntityFrameworkMySqlStores_OptionsInCode_UsesTheJsonTypeOfTheCode()
+    public async Task UseEntityFrameworkMySqlStores_OptionsInCode_UsesTheJsonTypeAndTheRetriesOfTheCode()
     {
         // Arrange
         var services = EntityFrameworkTestHost.CreateServices();
@@ -82,13 +82,17 @@ public sealed class ReadmeUnitTests
         services.AddMsgHatch()
             .UseEntityFrameworkMySqlStores(
                 connectionString,
-                o => o.JsonColumnType = "json");
+                o => o.JsonColumnType = "json",
+                mysql => mysql.EnableRetryOnFailure());
         #endregion
         await using var provider = services.Build();
 
         // Assert
         await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
-        Assert.Equal("json", context.Model.GetEntityTypes().Single(static type => type.GetTableName() == "MsgHatchInbox").FindProperty("Content")!.GetColumnType());
+        Assert.Equal(
+            ("json", true),
+            (context.Model.GetEntityTypes().Single(static type => type.GetTableName() == "MsgHatchInbox").FindProperty("Content")!.GetColumnType(),
+                context.Database.CreateExecutionStrategy().RetriesOnFailure));
     }
 
     [Fact]

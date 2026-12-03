@@ -16,5 +16,6 @@ namespace MsgHatch.Channels.Broker;
 /// writes the payload with it (D299).
 /// </param>
 /// <param name="Headers">All headers of the message: the headers of the channel settings and the headers of the library.</param>
-public readonly record struct BrokerPublish(
-    Guid MessageId, TenantId? Tenant, string ContentType, object Payload, JsonTypeInfo PayloadJson, IReadOnlyDictionary<string, string> Headers);
+[Equatable]
+public readonly partial record struct BrokerPublish(
+    Guid MessageId, TenantId? Tenant, string ContentType, object Payload, JsonTypeInfo PayloadJson, [property: EqualityComparer(typeof(ReadOnlyDictionaryComparer<string, string>))] IReadOnlyDictionary<string, string> Headers);

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
-namespace MsgHatch.SourceGeneration;
+namespace MsgHatch.SourceGeneration.Http;
 
 /// <summary>Reads one interface with <c>[HttpApi]</c>, and gives its client source or its diagnostics (D236).</summary>
 internal static class HttpApiModel

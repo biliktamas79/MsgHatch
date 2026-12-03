@@ -1,5 +1,5 @@
 using Microsoft.CodeAnalysis;
-using MsgHatch.SourceGeneration.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.SourceGeneration.Tests.Unit;
 
@@ -28,7 +28,7 @@ public sealed partial class PlaceholderPayloadGeneratorUnitTests
             """;
 
         // Act
-        var run = GeneratorRun.Of(source, Ct);
+        var run = GeneratorRun.Of(source, new PlaceholderPayloadGenerator(), Ct);
 
         // Assert
         Assert.Equal(
@@ -48,7 +48,7 @@ public sealed partial class PlaceholderPayloadGeneratorUnitTests
             """;
 
         // Act
-        var run = GeneratorRun.Of(source, Ct);
+        var run = GeneratorRun.Of(source, new PlaceholderPayloadGenerator(), Ct);
 
         // Assert
         Assert.Empty(run.HintNames);
@@ -100,7 +100,7 @@ public sealed partial class PlaceholderPayloadGeneratorUnitTests
             """;
 
         // Act
-        var run = GeneratorRun.Of(source, Ct);
+        var run = GeneratorRun.Of(source, new PlaceholderPayloadGenerator(), Ct);
 
         // Assert
         Assert.Empty(run.GeneratorDiagnostics);

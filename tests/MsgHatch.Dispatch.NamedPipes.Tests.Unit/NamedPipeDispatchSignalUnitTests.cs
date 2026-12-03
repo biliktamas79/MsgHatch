@@ -54,6 +54,27 @@ public sealed class NamedPipeDispatchSignalUnitTests : DispatchSignalTestsBase<I
     }
 
     [Fact]
+    public async Task WaitAsync_LinuxWithTheRuntimeFolderOfTheUser_ServesThePipeInThatFolderAndNotInTheTempFolder_D385()
+    {
+        // Arrange
+        Assert.SkipUnless(
+            OperatingSystem.IsLinux() && SignalHosts.RuntimeFolderOfTheUser is not null,
+            "Only Linux with an absolute XDG_RUNTIME_DIR puts the pipes into the folder of the user.");
+        var other = _hosts.NewSignal();
+        var wait = Signal.WaitAsync(_topic, Ct);
+
+        // Act
+        await other.NotifyAsync(_topic, Ct);
+
+        // Assert
+        Assert.Null(await CompletedAsync(wait));
+        Assert.Equal(
+            (true, false),
+            (File.Exists(Path.Combine(SignalHosts.RuntimeFolderOfTheUser!, _hosts.PipeNameOf(_topic))),
+                File.Exists(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + _hosts.PipeNameOf(_topic)))));
+    }
+
+    [Fact]
     public async Task WaitAsync_InboxNotificationOfAnotherContainer_CompletesOnlyTheInboxWait()
     {
         // Arrange

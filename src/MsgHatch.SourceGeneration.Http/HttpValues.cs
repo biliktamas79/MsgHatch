@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace MsgHatch.SourceGeneration;
+namespace MsgHatch.SourceGeneration.Http;
 
 /// <summary>The types of a route value or a query value, and the C# expression that writes a value into a URI (D236, D293).</summary>
 internal static class HttpValues

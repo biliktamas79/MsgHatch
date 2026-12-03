@@ -6,7 +6,8 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// <summary>One page of the subscriptions in the body of <c>GET {prefix}</c> (D377).</summary>
 /// <param name="Items">The subscriptions of the page, in the order of the id.</param>
 /// <param name="Next">The id of the last subscription, the cursor of the next page, or null for the last page.</param>
-public sealed record SubscriptionPageResponse(IReadOnlyList<SubscriptionResponse> Items, Guid? Next)
+[Equatable]
+public sealed partial record SubscriptionPageResponse([property: SequenceEquality] IReadOnlyList<SubscriptionResponse> Items, Guid? Next)
 {
     /// <summary>Gives the body of a page (D228).</summary>
     /// <param name="page">The page.</param>

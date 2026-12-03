@@ -9,4 +9,5 @@ namespace MsgHatch.Domain.Management;
 /// (D290).
 /// </param>
 /// <param name="Tries">The publish tries, in the order of their numbers.</param>
-public sealed record OutgoingMessageDetail(OutgoingMessageSummary Summary, string? Trace, IReadOnlyList<PublishTry> Tries);
+[Equatable]
+public sealed partial record OutgoingMessageDetail(OutgoingMessageSummary Summary, string? Trace, [property: SequenceEquality] IReadOnlyList<PublishTry> Tries);

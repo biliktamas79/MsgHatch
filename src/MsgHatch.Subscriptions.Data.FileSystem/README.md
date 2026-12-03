@@ -43,6 +43,7 @@ The options are `FileStoreOptions` of `MsgHatch.Data.FileSystem`:
 - The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
 - Breaking: the folder of a message type has the escaped name of the message type, for example `^order^shipped` for `OrderShipped`, and `FindForDeliveryAsync` keeps only the subscriptions of the message type (D385).
 - A company or user id whose folder name has more than 255 characters gives `ValidationFailed` and not `Unavailable` (D385).
+- The store checks the rules 2.4.2 and 2.4.3 of the subscription domain under the lock of the owner folder, and gives `Errors.Conflict` (D385).
 
 ### 0.13.0 (2026-12-02)
 

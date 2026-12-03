@@ -10,6 +10,7 @@ namespace MsgHatch.Domain.Routing;
 /// <param name="DisabledChannels">The registered channels of the message type on which the pipeline skips its routes.</param>
 /// <param name="Revision">The revision of the entry (D79).</param>
 /// <param name="LastModifiedAtUtc">The time of the last save.</param>
-public sealed record MessageTypeEntry(
-    MessageType Type, string? DisplayName, string? Description, bool Enabled, IReadOnlyList<ChannelId> DisabledChannels,
+[Equatable]
+public sealed partial record MessageTypeEntry(
+    MessageType Type, string? DisplayName, string? Description, bool Enabled, [property: SequenceEquality] IReadOnlyList<ChannelId> DisabledChannels,
     int Revision, DateTime LastModifiedAtUtc);

@@ -96,7 +96,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
     {
         // Arrange
         const string names = "UseInMemoryStores and UseEntityFrameworkStores select an implementation of ";
-        var services = EntityFrameworkTestHost.CreateServices();
+        var services = EntityFrameworkTestHost.CreateServices(configuration: EntityFrameworkTestHost.NoSchemaCheck);
         services.AddMsgHatch().UseInMemoryStores().UseEntityFrameworkStores(o => o.UseSqlServer(_sqlServerConnectionString));
         await using var provider = services.Build();
 

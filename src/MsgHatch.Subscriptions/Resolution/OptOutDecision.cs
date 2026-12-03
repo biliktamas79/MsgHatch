@@ -8,5 +8,6 @@ namespace MsgHatch.Subscriptions.Resolution;
 /// <param name="Channel">The channel.</param>
 /// <param name="OptOut">The opt-out that applies.</param>
 /// <param name="Skipped">Each other subscription for the same target and channel, in level order from the default down.</param>
-public readonly record struct OptOutDecision(
-    DeliveryTarget Target, ChannelId Channel, SubscriptionSource OptOut, IReadOnlyList<SkippedSubscription> Skipped);
+[Equatable]
+public readonly partial record struct OptOutDecision(
+    DeliveryTarget Target, ChannelId Channel, SubscriptionSource OptOut, [property: SequenceEquality] IReadOnlyList<SkippedSubscription> Skipped);

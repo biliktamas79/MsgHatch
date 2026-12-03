@@ -8,7 +8,8 @@ namespace MsgHatch.AdminUI;
 /// <param name="Seconds">The seconds of the bar.</param>
 /// <param name="Normal">The tries of the messages that are not test.</param>
 /// <param name="Test">The tries of the test messages.</param>
-public sealed record TrafficBarData(long StartSecond, int Covered, IReadOnlyList<TrafficSecond> Seconds, long Normal, long Test)
+[Equatable]
+public sealed partial record TrafficBarData(long StartSecond, int Covered, [property: SequenceEquality] IReadOnlyList<TrafficSecond> Seconds, long Normal, long Test)
 {
     /// <summary>The start of the bar.</summary>
     public DateTime FromUtc => DateTime.UnixEpoch.AddSeconds(StartSecond);

@@ -21,8 +21,9 @@ public sealed record PurgeRequest(DateTime FinishedBeforeUtc, int MaxCount);
 /// <param name="CreatedToUtc">The creation time in UTC that ends the range, not included, or null.</param>
 /// <param name="DueBeforeUtc">Matches only the pending messages whose next try time is before it, or null.</param>
 /// <param name="IncludeTest">True also matches the test messages.</param>
-public sealed record InboxFilterRequest(
-    IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, DateTime? CreatedFromUtc = null,
+[Equatable]
+public sealed partial record InboxFilterRequest(
+    [property: SequenceEquality] IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, DateTime? CreatedFromUtc = null,
     DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null, bool IncludeTest = false)
 {
     /// <summary>
@@ -52,8 +53,9 @@ public sealed record InboxFilterRequest(
 /// <param name="CreatedToUtc">The creation time in UTC that ends the range, not included, or null.</param>
 /// <param name="DueBeforeUtc">Matches only the pending messages whose next try time is before it, or null.</param>
 /// <param name="IncludeTest">True also matches the test messages.</param>
-public sealed record OutboxFilterRequest(
-    IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, string? Channel = null,
+[Equatable]
+public sealed partial record OutboxFilterRequest(
+    [property: SequenceEquality] IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, string? Channel = null,
     DeliveryTargetKind? TargetKind = null, string? TargetId = null, Guid? SourceMessageId = null, DateTime? CreatedFromUtc = null,
     DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null, bool IncludeTest = false)
 {

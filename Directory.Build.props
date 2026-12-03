@@ -35,6 +35,7 @@
 
   <ItemGroup Condition="'$(IsSourceProject)' == 'true'">
     <Compile Include="$(MSBuildThisFileDirectory)src/GeneratedCodeSuppressions.cs" Link="GeneratedCodeSuppressions.cs" />
+    <PackageReference Include="Equatable.Generator" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net10.0'" />
     <None Include="$(MSBuildProjectDirectory)/README.md" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)assets/icon.png" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
@@ -66,6 +67,7 @@
 
   <PropertyGroup Condition="'$(IsUnitOrIntegrationTestProject)' == 'true'">
     <RunSettingsFilePath>$(MSBuildThisFileDirectory)coverage.runsettings</RunSettingsFilePath>
+    <PackageUnderTest Condition="$(MSBuildProjectName.EndsWith('.Tests.Unit'))">$(MSBuildProjectName.Replace('.Tests.Unit', ''))</PackageUnderTest>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(IsUnitOrIntegrationTestProject)' == 'true'">
@@ -79,6 +81,8 @@
     <PackageReference Include="coverlet.collector" PrivateAssets="all" />
     <Using Include="Xunit" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ReadmeCheck.cs" Link="Shared/ReadmeCheck.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/PublicRecordsCheck.cs" Link="Shared/PublicRecordsCheck.cs"
+      Condition="'$(PackageUnderTest)' != '' And Exists('$(MSBuildThisFileDirectory)src/$(PackageUnderTest)')" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/EntityFrameworkTestHost.cs" Link="Shared/EntityFrameworkTestHost.cs"
       Condition="$(MSBuildProjectName.Contains('.Data.EFCore.'))" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/EntityFrameworkHostContext.cs" Link="Shared/EntityFrameworkHostContext.cs"
@@ -95,6 +99,8 @@
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Data.EFCore.PostgreSql.Tests')) Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ContractEnums.cs" Link="Shared/ContractEnums.cs"
       Condition="$(MSBuildProjectName.EndsWith('.Api.Contracts.Tests.Unit'))" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/GeneratorRun.cs" Link="Shared/GeneratorRun.cs"
+      Condition="$(MSBuildProjectName.StartsWith('MsgHatch.SourceGeneration.'))" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/SharedDistributedCache.cs" Link="Shared/SharedDistributedCache.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Subscriptions.Caching.')) And $(MSBuildProjectName.EndsWith('.Tests.Unit'))" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

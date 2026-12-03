@@ -10,7 +10,8 @@ namespace MsgHatch.Domain.Routing;
 /// <param name="Description">An optional description.</param>
 /// <param name="Enabled">False when the pipeline stores nothing for the message type (D118).</param>
 /// <param name="DisabledChannels">The channels on which the pipeline skips the routes of the message type, or null.</param>
-public sealed record MessageTypeDescriptor(
-    MessageType Type, Type EventType, IReadOnlyList<ChannelId> Channels,
+[Equatable]
+public sealed partial record MessageTypeDescriptor(
+    MessageType Type, Type EventType, [property: SequenceEquality] IReadOnlyList<ChannelId> Channels,
     string? DisplayName = null, string? Description = null, bool Enabled = true,
-    IReadOnlyList<ChannelId>? DisabledChannels = null);
+    [property: SequenceEquality] IReadOnlyList<ChannelId>? DisabledChannels = null);

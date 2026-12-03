@@ -69,9 +69,9 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
         ArgumentNullException.ThrowIfNull(subscription);
         lock (_lock)
         {
-            if (HasSameOwnerTypeChannelAndRecipients(subscription))
+            if (ConflictsWithASubscriptionOfTheOwner(subscription))
             {
-                return ValueTask.FromResult<Error?>(SameOwnerTypeChannelAndRecipients());
+                return ValueTask.FromResult<Error?>(ConflictWithTheOwner());
             }
 
             _subscriptions.Add(subscription);
@@ -89,7 +89,7 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
             Error? error =
                 index < 0 ? new Error(Errors.NotFound, "The subscription is not stored.")
                 : _subscriptions[index].Revision != expectedRevision ? new Error(Errors.Conflict, "The stored revision is not the expected revision.")
-                : HasSameOwnerTypeChannelAndRecipients(subscription) ? SameOwnerTypeChannelAndRecipients()
+                : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner()
                 : null;
             if (error is null)
             {
@@ -118,14 +118,19 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
         }
     }
 
-    private bool HasSameOwnerTypeChannelAndRecipients(Subscription subscription) =>
+    /// <summary>The rules 2.4.1 to 2.4.3 of the subscription domain, in the lock of the store (D385).</summary>
+    private bool ConflictsWithASubscriptionOfTheOwner(Subscription subscription) =>
         _subscriptions.Exists(stored =>
             stored.Id != subscription.Id
             && stored.Owner == subscription.Owner
             && stored.Type == subscription.Type
-            && stored.Channel == subscription.Channel
-            && stored.Recipients.Kind == subscription.Recipients.Kind);
+            && ((stored.Channel == subscription.Channel && stored.Recipients.Kind == subscription.Recipients.Kind)
+                || (IsOptOutForAllChannels(subscription) && stored.Recipients.Kind == RecipientKind.ScopeUsers)
+                || (subscription.Recipients.Kind == RecipientKind.ScopeUsers && IsOptOutForAllChannels(stored))));
 
-    private static Error SameOwnerTypeChannelAndRecipients() =>
-        new(Errors.Conflict, "The owner already has a subscription for the message type, the channel, and the recipient kind.");
+    private static bool IsOptOutForAllChannels(Subscription subscription) =>
+        subscription.Kind == SubscriptionKind.OptOut && subscription.Channel is null;
+
+    private static Error ConflictWithTheOwner() =>
+        new(Errors.Conflict, "The change conflicts with a stored subscription of the owner (rules 2.4.1 to 2.4.3).");
 }

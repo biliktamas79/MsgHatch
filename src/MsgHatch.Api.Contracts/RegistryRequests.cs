@@ -26,8 +26,9 @@ public sealed record ChannelEntryRequest(bool Enabled, int Revision, string? Dis
 /// <param name="DisplayName">The display name, or null for the display name of the code.</param>
 /// <param name="Description">The description, or null for the description of the code.</param>
 /// <param name="DisabledChannels">The names of the channels of the message type on which the pipeline skips its routes, or null for none.</param>
-public sealed record MessageTypeEntryRequest(
-    bool Enabled, int Revision, string? DisplayName = null, string? Description = null, IReadOnlyList<string>? DisabledChannels = null)
+[Equatable]
+public sealed partial record MessageTypeEntryRequest(
+    bool Enabled, int Revision, string? DisplayName = null, string? Description = null, [property: SequenceEquality] IReadOnlyList<string>? DisabledChannels = null)
 {
     /// <summary>Gives the body of a save of a message type entry (D228, D284). The message type goes into the path.</summary>
     /// <param name="entry">The entry with the expected revision.</param>

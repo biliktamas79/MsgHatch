@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using MsgHatch.Data.EFCore;
 using MsgHatch.Data.EFCore.DependencyInjection;
 using MsgHatch.Data.EFCore.MySql.DependencyInjection;
 using MsgHatch.Data.EFCore.PostgreSql.DependencyInjection;
@@ -65,7 +66,8 @@ public static class Migrator
 
     /// <summary>
     /// The host of the migrator: MsgHatch with no role and no message type, the EF Core stores and the subscription store on
-    /// SQL Server, PostgreSQL, or MySQL with the migrations of their packages.
+    /// SQL Server, PostgreSQL, or MySQL with the migrations of their packages. The migrator applies the migrations, so its
+    /// start does not require the current schema (D385).
     /// </summary>
     /// <param name="builder">The builder of the host.</param>
     /// <param name="connectionString">The connection string with the rights to change the schema.</param>
@@ -80,17 +82,19 @@ public static class Migrator
         var msgHatch = builder.Services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.None);
         if (provider == SchemaMigratorOptions.PostgreSql)
         {
-            msgHatch.UseEntityFrameworkPostgreSqlStores(connectionString).UseEntityFrameworkPostgreSqlSubscriptionStore(connectionString);
+            msgHatch.UseEntityFrameworkPostgreSqlStores(connectionString, AppliesTheMigrations).UseEntityFrameworkPostgreSqlSubscriptionStore(connectionString);
         }
         else if (provider == SchemaMigratorOptions.MySql)
         {
-            msgHatch.UseEntityFrameworkMySqlStores(connectionString).UseEntityFrameworkMySqlSubscriptionStore(connectionString);
+            msgHatch.UseEntityFrameworkMySqlStores(connectionString, AppliesTheMigrations).UseEntityFrameworkMySqlSubscriptionStore(connectionString);
         }
         else
         {
-            msgHatch.UseEntityFrameworkSqlServerStores(connectionString).UseEntityFrameworkSqlServerSubscriptionStore(connectionString);
+            msgHatch.UseEntityFrameworkSqlServerStores(connectionString, AppliesTheMigrations).UseEntityFrameworkSqlServerSubscriptionStore(connectionString);
         }
 
         return builder.Build();
     }
+
+    private static void AppliesTheMigrations(EntityFrameworkStoreOptions options) => options.RequireCurrentSchema = false;
 }

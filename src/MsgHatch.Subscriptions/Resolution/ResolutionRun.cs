@@ -531,8 +531,13 @@ internal sealed class ResolutionRun
 
     private ChannelDescriptor ChannelOf(Subscription subscription) => _channelsById[subscription.Channel!.Value];
 
+    /// <summary>
+    /// The subscriptions from the default level down, and in the order of their id on each level, so the order of the
+    /// rows of a store never decides the winner of a merge (D385).
+    /// </summary>
     private static List<Subscription> InLevelOrder(List<Subscription> subscriptions)
     {
+        subscriptions.Sort(static (first, second) => first.Id.CompareTo(second.Id));
         var ordered = new List<Subscription>(subscriptions.Count);
         foreach (var level in _levelOrder)
         {

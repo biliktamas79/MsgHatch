@@ -1,4 +1,4 @@
-namespace MsgHatch.SourceGeneration.Tests.Unit.TestTypes;
+namespace MsgHatch.SourceGeneration.Http.Tests.Unit.TestTypes;
 
 /// <summary>A primary HTTP handler that records each request with its body, and gives the response of a function.</summary>
 /// <param name="respond">The function that gives the response of a request, or throws.</param>

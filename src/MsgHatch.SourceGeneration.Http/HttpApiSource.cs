@@ -2,7 +2,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace MsgHatch.SourceGeneration;
+namespace MsgHatch.SourceGeneration.Http;
 
 /// <summary>The C# source of the attributes of an HTTP API, and of the client class of one HTTP API (D236).</summary>
 internal static class HttpApiSource
@@ -85,7 +85,7 @@ internal static class HttpApiSource
 
         source
             .Append("/// <summary>The HTTP client of <see cref=\"").Append(api.Name).AppendLine("\"/>, which the generator of MsgHatch writes (D236).</summary>")
-            .AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"MsgHatch.SourceGeneration\", \"1.0\")]")
+            .AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"MsgHatch.SourceGeneration.Http\", \"1.0\")]")
             .Append("internal sealed class ").Append(name).Append(" : ").AppendLine(api.ToDisplayString(_typeFormat))
             .AppendLine("{")
             .Append("    private readonly ").Append(_http).AppendLine(".HttpClient _client;")

@@ -5,4 +5,5 @@ namespace MsgHatch.AdminUI;
 /// <param name="Channel">The channel.</param>
 /// <param name="Test">True for the tries of test messages.</param>
 /// <param name="PerSecond">The tries per second of each outcome.</param>
-public sealed record TrafficOutgoingRow(string MessageType, string Channel, bool Test, IReadOnlyDictionary<string, double> PerSecond);
+[Equatable]
+public sealed partial record TrafficOutgoingRow(string MessageType, string Channel, bool Test, [property: EqualityComparer(typeof(ReadOnlyDictionaryComparer<string, double>))] IReadOnlyDictionary<string, double> PerSecond);

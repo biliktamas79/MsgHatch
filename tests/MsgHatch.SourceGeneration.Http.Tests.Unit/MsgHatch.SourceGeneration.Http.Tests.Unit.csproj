@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MsgHatch.SourceGeneration.Http\MsgHatch.SourceGeneration.Http.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates\MsgHatch.Templates.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.Api.Contracts\MsgHatch.Templates.Api.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\Shared\ErrorProblems.Responses.cs" Link="Shared\ErrorProblems.Responses.cs" />
+    <None Include="..\..\src\Shared\ErrorProblems.Responses.cs" Link="Shared\ErrorProblems.Responses.cs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

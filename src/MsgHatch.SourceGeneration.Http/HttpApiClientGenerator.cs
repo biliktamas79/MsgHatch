@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace MsgHatch.SourceGeneration;
+namespace MsgHatch.SourceGeneration.Http;
 
 /// <summary>
 /// Writes the HTTP client of each internal interface with <c>[HttpApi]</c> (D236, section 4.23): an internal sealed class
