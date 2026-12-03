@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MsgHatch.Subscriptions.Data.EFCore\MsgHatch.Subscriptions.Data.EFCore.csproj" />
-    <ProjectReference Include="..\MsgHatch.Data.EFCore.PostgreSql\MsgHatch.Data.EFCore.PostgreSql.csproj" />
+    <ProjectReference Include="..\MsgHatch.Data.EFCore.PostgreSql\MsgHatch.Data.EFCore.PostgreSql.csproj" ExactVersion="true" />
   </ItemGroup>
 
 </Project>

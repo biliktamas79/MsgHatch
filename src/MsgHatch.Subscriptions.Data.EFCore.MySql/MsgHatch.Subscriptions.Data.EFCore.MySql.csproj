@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MsgHatch.Subscriptions.Data.EFCore\MsgHatch.Subscriptions.Data.EFCore.csproj" />
-    <ProjectReference Include="..\MsgHatch.Data.EFCore.MySql\MsgHatch.Data.EFCore.MySql.csproj" />
+    <ProjectReference Include="..\MsgHatch.Data.EFCore.MySql\MsgHatch.Data.EFCore.MySql.csproj" ExactVersion="true" />
   </ItemGroup>
 
 </Project>

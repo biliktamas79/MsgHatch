@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MsgHatch.Subscriptions\MsgHatch.Subscriptions.csproj" />
-    <ProjectReference Include="..\MsgHatch.Data.Sqlite\MsgHatch.Data.Sqlite.csproj" />
+    <ProjectReference Include="..\MsgHatch.Data.Sqlite\MsgHatch.Data.Sqlite.csproj" ExactVersion="true" />
   </ItemGroup>
 
 </Project>

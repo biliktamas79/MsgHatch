@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MsgHatch.Subscriptions\MsgHatch.Subscriptions.csproj" />
-    <ProjectReference Include="..\MsgHatch.Data.MongoDb\MsgHatch.Data.MongoDb.csproj" />
+    <ProjectReference Include="..\MsgHatch.Data.MongoDb\MsgHatch.Data.MongoDb.csproj" ExactVersion="true" />
   </ItemGroup>
 
 </Project>

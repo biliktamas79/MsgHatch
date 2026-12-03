@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # Packs each packable project in Release into artifacts/packages, and checks each package.
 # Fails when a package has a wrong version, wrong metadata, or no icon, when a package is missing,
-# or when a package has no project under src/.
+# when a package has no project under src/, or when a dependency on a MsgHatch package has a wrong range.
 param([string]$VersionSuffix = '')
 
 $ErrorActionPreference = 'Stop'
@@ -18,6 +18,16 @@ function Get-ExpectedPackageIds {
     Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter '*.csproj' -Recurse |
         Where-Object { (Get-Content $_.FullName -Raw) -notmatch '<IsPackable>false</IsPackable>' } |
         ForEach-Object { $_.BaseName } | Sort-Object
+}
+
+function Get-CoupledBaseIds {
+    $coupled = @{}
+    foreach ($project in Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter '*.csproj' -Recurse) {
+        foreach ($friend in ([xml](Get-Content $project.FullName -Raw)).SelectNodes('//InternalsVisibleTo')) {
+            $coupled[$friend.Include] = @($coupled[$friend.Include] | Where-Object { $_ }) + $project.BaseName
+        }
+    }
+    $coupled
 }
 
 function Read-PackageEntry([System.IO.Compression.ZipArchive]$zip, [string]$path) {
@@ -62,7 +72,7 @@ function Get-StaticWebAssetFailures([string]$id, [string[]]$entries) {
     }
 }
 
-function Get-PackageFailures([string]$file, [string]$expectedVersion) {
+function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable]$coupledBaseIds) {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($file)
     try {
         $entries = @($zip.Entries | ForEach-Object { $_.FullName })
@@ -82,10 +92,14 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion) {
     if (-not $metadata.repository -or [string]::IsNullOrWhiteSpace($metadata.repository.commit)) { "$id has no repository commit." }
     if (-not (Test-Path (Join-Path $output "$id.$expectedVersion.snupkg"))) { "$id has no symbol package." }
 
-    foreach ($dependency in $nuspec.SelectNodes("//*[local-name()='dependency']")) {
+    $exactIds = @($coupledBaseIds[$id] | Where-Object { $_ })
+    $dependencies = @($nuspec.SelectNodes("//*[local-name()='dependency']"))
+    foreach ($dependency in $dependencies) {
+        $expectedRange = if ($exactIds -contains $dependency.id) { "[$expectedVersion]" } else { $expectedVersion }
         if ($dependency.id -eq 'MsgHatch.SourceGeneration') { "$id depends on MsgHatch.SourceGeneration." }
-        elseif ($dependency.id -like 'MsgHatch.*' -and $dependency.version -ne $expectedVersion) { "$id depends on $($dependency.id) $($dependency.version), not $expectedVersion." }
+        elseif ($dependency.id -like 'MsgHatch.*' -and $dependency.version -ne $expectedRange) { "$id depends on $($dependency.id) $($dependency.version), not $expectedRange." }
     }
+    $exactIds | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_ } | ForEach-Object { "$id has no dependency on $_, which gives it internals." }
 
     if ($id -eq 'MsgHatch.Templates' -and $entries -notcontains 'analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll') { "$id has no generator in analyzers/dotnet/cs." }
     Get-StaticWebAssetFailures $id $entries
@@ -100,11 +114,12 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $packages = @(Get-ChildItem $output -Filter '*.nupkg')
 $expectedIds = @(Get-ExpectedPackageIds)
+$coupledBaseIds = Get-CoupledBaseIds
 $actualIds = @($packages | ForEach-Object { $_.Name -replace "\.$([regex]::Escape($expectedVersion))\.nupkg$", '' } | Sort-Object)
 $failures = @(
     $expectedIds | Where-Object { $actualIds -notcontains $_ } | ForEach-Object { "$_ has no package." }
     $actualIds | Where-Object { $expectedIds -notcontains $_ } | ForEach-Object { "$_ has no packable project under src/." }
-    $packages | ForEach-Object { Get-PackageFailures $_.FullName $expectedVersion }
+    $packages | ForEach-Object { Get-PackageFailures $_.FullName $expectedVersion $coupledBaseIds }
 )
 
 if ($failures.Count -gt 0) {

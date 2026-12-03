@@ -39,6 +39,16 @@
     <None Include="$(MSBuildThisFileDirectory)assets/icon.png" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
+  <Target Name="PackExactVersionsOfCoupledReferences" AfterTargets="_GetProjectReferenceVersions" Condition="'$(IsSourceProject)' == 'true'">
+    <ItemGroup>
+      <_ExactVersionReference Include="@(ProjectReference->WithMetadataValue('ExactVersion', 'true')->'%(FullPath)')" />
+      <_RangeVersionReference Include="@(_ProjectReferencesWithVersions)" Exclude="@(_ExactVersionReference)" />
+      <_CoupledReference Include="@(_ProjectReferencesWithVersions)" Exclude="@(_RangeVersionReference)" />
+      <_ProjectReferencesWithVersions Remove="@(_CoupledReference)" />
+      <_ProjectReferencesWithVersions Include="@(_CoupledReference)" ProjectVersion="[%(_CoupledReference.ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+
   <PropertyGroup Condition="'$(IsSourceProject)' != 'true'">
     <IsPackable>false</IsPackable>
   </PropertyGroup>

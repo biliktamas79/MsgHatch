@@ -39,6 +39,10 @@ The options are `SqliteStoreOptions` of `MsgHatch.Data.Sqlite`:
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- The package depends on `MsgHatch.Data.Sqlite` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
+
 ### 0.13.0 (2026-12-02)
 
 - The store reads and writes the recipient kind `Addresses` of `MsgHatch.Subscriptions` 0.13.0 (D351). The kind stays text, and the address lists stay in the settings JSON, so the stored format does not change.
