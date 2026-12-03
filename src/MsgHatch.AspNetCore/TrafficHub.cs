@@ -33,15 +33,27 @@ internal sealed class TrafficHub(ITrafficQueries queries) : Hub
         }
 
         var caller = Context.User ?? _anonymous;
-        return
-        [
-            .. scopes.Value
-                .Select(scope => new TrafficScope(
-                    scope.Tenant,
-                    scope.CanWatchTenant && canWatch(caller, scope.Tenant, null),
-                    [.. scope.Companies.Where(company => canWatch(caller, scope.Tenant, company))]))
-                .Where(static scope => scope.CanWatchTenant || scope.Companies.Count > 0),
-        ];
+        var ct = Context.ConnectionAborted;
+        List<TrafficScope> allowed = [];
+        foreach (var scope in scopes.Value)
+        {
+            var canWatchTenant = scope.CanWatchTenant && await canWatch(caller, scope.Tenant, null, ct);
+            List<string> companies = [];
+            foreach (var company in scope.Companies)
+            {
+                if (await canWatch(caller, scope.Tenant, company, ct))
+                {
+                    companies.Add(company);
+                }
+            }
+
+            if (canWatchTenant || companies.Count > 0)
+            {
+                allowed.Add(new TrafficScope(scope.Tenant, canWatchTenant, companies));
+            }
+        }
+
+        return allowed;
     }
 
     /// <summary>
@@ -59,7 +71,7 @@ internal sealed class TrafficHub(ITrafficQueries queries) : Hub
             throw ErrorOf(invalid);
         }
 
-        if (CanWatchOfMapping() is not { } canWatch || !canWatch(Context.User ?? _anonymous, tenant, company))
+        if (CanWatchOfMapping() is not { } canWatch || !await canWatch(Context.User ?? _anonymous, tenant, company, ct))
         {
             throw ErrorOf(new Error(Errors.Rejected));
         }
@@ -77,7 +89,7 @@ internal sealed class TrafficHub(ITrafficQueries queries) : Hub
         }
     }
 
-    private Func<ClaimsPrincipal, string?, string?, bool>? CanWatchOfMapping() =>
+    private Func<ClaimsPrincipal, string?, string?, CancellationToken, ValueTask<bool>>? CanWatchOfMapping() =>
         Context.GetHttpContext()?.GetEndpoint()?.Metadata.GetMetadata<TrafficHubOptions>()?.CanWatch;
 
     private static HubException ErrorOf(Error error) => new(error.Type.Name);

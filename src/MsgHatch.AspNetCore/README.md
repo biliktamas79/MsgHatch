@@ -50,13 +50,17 @@ With the traffic monitoring of `UseTrafficMonitoring`, the host maps the traffic
 
 [//]: # (snippet: traffic)
 ```csharp
-app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company) => caller.IsInRole("TrafficAdmin"))
+app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company, ct) => ValueTask.FromResult(caller.IsInRole("TrafficAdmin")))
     .RequireAuthorization();
 ```
 
-The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. An error is a `HubException` with the name of its error type. The hub keeps no state of a watcher, so a host maps it more than one time with other rules. A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR. The client of `MsgHatch.Api.Client` watches the hub.
+The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `CanWatch` takes the token of the call, and the hub awaits it, so a rule can read a database (D378). `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. An error is a `HubException` with the name of its error type. The hub keeps no state of a watcher, so a host maps it more than one time with other rules. A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR. The client of `MsgHatch.Api.Client` watches the hub.
 
 ## Version history
+
+### 0.16.0 (2026-12-02)
+
+- Breaking: `TrafficHubOptions.CanWatch` is `Func<ClaimsPrincipal, string?, string?, CancellationToken, ValueTask<bool>>`, and the hub awaits it, so a rule can read a database (D378).
 
 ### 0.15.0 (2026-12-02)
 

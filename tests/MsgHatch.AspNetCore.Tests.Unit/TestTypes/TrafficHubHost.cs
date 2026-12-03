@@ -24,7 +24,7 @@ namespace MsgHatch.AspNetCore.Tests.Unit.TestTypes;
 /// A web application on a <see cref="TestServer"/> with the traffic monitoring, the fake clock, and the traffic hub, which
 /// needs a signed-in caller. The headers of a SignalR client give its role, tenant, and company, so a test needs no
 /// token. The rules of <see cref="CanWatch"/> know three roles: the operator watches each scope, a tenant admin its
-/// tenant, and a company admin its company.
+/// tenant, and a company admin its company. They complete after an await, as a rule that reads a database does (D378).
 /// </summary>
 public sealed class TrafficHubHost : IAsyncDisposable
 {
@@ -55,11 +55,15 @@ public sealed class TrafficHubHost : IAsyncDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>The rules of the tests: the operator watches each scope, an admin only the scopes of its claims.</summary>
-    public static bool CanWatch(ClaimsPrincipal caller, string? tenant, string? company) =>
-        caller.IsInRole(Operator)
+    public static async ValueTask<bool> CanWatch(ClaimsPrincipal caller, string? tenant, string? company, CancellationToken ct)
+    {
+        await Task.Yield();
+        ct.ThrowIfCancellationRequested();
+        return caller.IsInRole(Operator)
         || (tenant is not null && caller.IsInRole(TenantAdmin) && caller.FindFirstValue(_tenantHeader) == tenant)
         || (company is not null && caller.IsInRole(CompanyAdmin) && caller.FindFirstValue(_tenantHeader) == tenant
             && caller.FindFirstValue(_companyHeader) == company);
+    }
 
     /// <summary>Starts the host with the rules of <see cref="CanWatch"/>, or with the rules of <paramref name="configure"/>.</summary>
     public static async Task<TrafficHubHost> StartAsync(Action<TrafficHubOptions>? configure = null, ITrafficQueries? queries = null)

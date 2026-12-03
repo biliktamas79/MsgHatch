@@ -26,10 +26,10 @@ public sealed class TrafficAccessUnitTests
 
     [Theory]
     [MemberData(nameof(WatchRows))]
-    public void CanWatch_RoleAndClaimsOfTheCaller_GiveTheRight(string row, ClaimsPrincipal caller, string? tenant, string? company, bool expected)
+    public async Task CanWatch_RoleAndClaimsOfTheCaller_GiveTheRight(string row, ClaimsPrincipal caller, string? tenant, string? company, bool expected)
     {
         // Act
-        var allowed = TrafficAccess.CanWatch(caller, tenant, company);
+        var allowed = await TrafficAccess.CanWatch(caller, tenant, company, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal((row, expected), (row, allowed));

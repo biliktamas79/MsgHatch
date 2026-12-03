@@ -87,7 +87,7 @@ public sealed class ReadmeUnitTests
 
         // Act
         #region readme:traffic
-        app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company) => caller.IsInRole("TrafficAdmin"))
+        app.MapMsgHatchTraffic(configure: o => o.CanWatch = (caller, tenant, company, ct) => ValueTask.FromResult(caller.IsInRole("TrafficAdmin")))
             .RequireAuthorization();
         #endregion
 
