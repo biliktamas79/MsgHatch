@@ -42,6 +42,10 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- The client sends the `version` of a save as a JSON string, and reads a string or a number (D374). The API does not change.
+
 ### 0.9.0 (2026-11-26)
 
 - The package compiles only the half of the internal error mapping that its generated HTTP calls use, so it has no code that it does not call. The API and the behavior do not change.

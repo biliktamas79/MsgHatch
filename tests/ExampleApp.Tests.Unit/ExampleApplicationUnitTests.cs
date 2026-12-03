@@ -242,11 +242,11 @@ public sealed class ExampleApplicationUnitTests : IDisposable
         await example.App.StartAsync(Ct);
         const string path = $"{ExampleApplication.TemplatesPrefix}/A/en/subject/PlainText";
         using var read = await SendAsync(example, HttpMethod.Get, path, body: null, ExampleApplication.TemplateAdmin);
-        var version = JsonDocument.Parse(await read.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("version").GetInt64();
+        var version = JsonDocument.Parse(await read.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("version").GetString();
 
         // Act
         using var saved = await SendAsync(
-            example, HttpMethod.Put, path, "{\"text\":\"Changed A: {{Text}}\",\"version\":" + version.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}", ExampleApplication.TemplateAdmin);
+            example, HttpMethod.Put, path, "{\"text\":\"Changed A: {{Text}}\",\"version\":\"" + version + "\"}", ExampleApplication.TemplateAdmin);
         using var changed = await SendAsync(example, HttpMethod.Get, path, body: null, ExampleApplication.TemplateAdmin);
 
         // Assert

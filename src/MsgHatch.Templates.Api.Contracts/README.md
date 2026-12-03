@@ -12,6 +12,10 @@ dotnet add package MsgHatch.Templates.Api.Contracts
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: the `version` of `TemplateSaveRequest`, `TemplateEntryResponse`, and `TemplateResponse` is a JSON string, for example `"638000000000000001"`, because a JavaScript client rounds a number above 2^53 (D374). A request can also give it as a number. The C# type stays `long`.
+
 ### 0.7.1 (2026-11-26)
 
 - The package has the MsgHatch icon. The code and the API do not change.

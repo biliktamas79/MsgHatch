@@ -81,7 +81,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         // Assert
         var (request, body) = Assert.Single(handler.Requests);
         Assert.Equal(
-            (HttpMethod.Put, "http://host/api/shapes/items", "application/json", $$"""{"text":"{{text}}","version":{{version}}}""", _entryMessageType),
+            (HttpMethod.Put, "http://host/api/shapes/items", "application/json", $$"""{"text":"{{text}}","version":"{{version}}"}""", _entryMessageType),
             (request.Method, request.RequestUri!.AbsoluteUri, request.Content!.Headers.ContentType!.MediaType, body, entry.Value.MessageType));
     }
 

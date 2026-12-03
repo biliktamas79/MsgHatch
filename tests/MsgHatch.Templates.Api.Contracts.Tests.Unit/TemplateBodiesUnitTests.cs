@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.Api.Contracts;
@@ -17,6 +18,46 @@ public sealed class TemplateBodiesUnitTests
         { "a company id with a control character", "OrderShipped", "acme\u0001", "subject" },
         { "a part with a dot", "OrderShipped", null, "sub.ject" },
     };
+
+    [Fact]
+    public void TemplateEntryResponse_Serialize_WritesTheVersionAsAString_D374()
+    {
+        // Arrange
+        var response = new TemplateEntryResponse("OrderShipped", "hu", null, "subject", TemplatePartKind.PlainText, 638_000_000_000_000_001);
+
+        // Act
+        var json = JsonSerializer.Serialize(response, TemplateEndpointJson.Default.TemplateEntryResponse);
+
+        // Assert
+        Assert.Equal(
+            """{"messageType":"OrderShipped","language":"hu","companyId":null,"part":"subject","kind":"PlainText","version":"638000000000000001","versionText":null}""",
+            json);
+    }
+
+    [Fact]
+    public void TemplateResponse_Serialize_WritesTheVersionAsAString_D374()
+    {
+        // Arrange
+        var response = new TemplateResponse("OrderShipped", "hu", null, "subject", TemplatePartKind.PlainText, 638_000_000_000_000_001, "Text");
+
+        // Act
+        var json = JsonSerializer.Serialize(response, TemplateEndpointJson.Default.TemplateResponse);
+
+        // Assert
+        Assert.Contains("\"version\":\"638000000000000001\"", json, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{"text":"a","version":"638000000000000001"}""")]
+    [InlineData("""{"text":"a","version":638000000000000001}""")]
+    public void TemplateSaveRequest_Deserialize_StringOrNumber_ReadsTheSameVersion_D374(string json)
+    {
+        // Act
+        var request = JsonSerializer.Deserialize(json, TemplateEndpointJson.Default.TemplateSaveRequest);
+
+        // Assert
+        Assert.Equal(638_000_000_000_000_001, request?.Version);
+    }
 
     [Fact]
     public void ToEntry_ResponseOfAnEntry_GivesAnEqualEntry()

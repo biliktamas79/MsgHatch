@@ -42,6 +42,10 @@ With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a reque
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: the template endpoints write the `version` of a template as a JSON string, and read a string or a number (D374).
+
 ### 0.15.0 (2026-12-02)
 
 - Breaking: a route with the query value `tenantId` gives 403 `Rejected` when the host gives no `CanAccess` (D369). `MapMsgHatchTemplates` takes the last parameter `configure` with `TemplateEndpointOptions.CanAccess`, a function of the caller, the tenant or null, and a cancellation token, and a request with no `tenantId` runs as before, so a host with no tenants changes nothing. With a function, each request asks it, also a request with no tenant, and a refusal gives 403. A `tenantId` that is not valid gives 400 before the function.

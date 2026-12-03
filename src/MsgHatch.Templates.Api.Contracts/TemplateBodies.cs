@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.Management;
@@ -6,8 +7,8 @@ namespace MsgHatch.Templates.Api.Contracts;
 
 /// <summary>The body of a save: the text, and the version that the caller read, or 0 for a new template (D223).</summary>
 /// <param name="Text">The text.</param>
-/// <param name="Version">The version that the caller read, or 0 for a new template.</param>
-public sealed record TemplateSaveRequest(string Text, long Version);
+/// <param name="Version">The version that the caller read, or 0 for a new template. The JSON has it as a string, and reads a string or a number (D374).</param>
+public sealed record TemplateSaveRequest(string Text, [property: JsonNumberHandling(TemplateWireValues.VersionAsString)] long Version);
 
 /// <summary>One template with no text, with no template id, because the id of the file store is a path on the host (D224).</summary>
 /// <param name="MessageType">The message type.</param>
@@ -15,10 +16,10 @@ public sealed record TemplateSaveRequest(string Text, long Version);
 /// <param name="CompanyId">The company of the template scope, or null for no company.</param>
 /// <param name="Part">The part.</param>
 /// <param name="Kind">The kind of the part.</param>
-/// <param name="Version">The version.</param>
+/// <param name="Version">The version. The JSON has it as a string, and reads a string or a number (D374).</param>
 /// <param name="VersionText">The text of the version for a user, which the store renders (D267), or null.</param>
 public sealed record TemplateEntryResponse(
-    string MessageType, string Language, string? CompanyId, string Part, TemplatePartKind Kind, long Version, string? VersionText = null)
+    string MessageType, string Language, string? CompanyId, string Part, TemplatePartKind Kind, [property: JsonNumberHandling(TemplateWireValues.VersionAsString)] long Version, string? VersionText = null)
 {
     /// <summary>Gives the body of an entry (D228).</summary>
     /// <param name="entry">The entry.</param>
@@ -45,11 +46,11 @@ public sealed record TemplateEntryResponse(
 /// <param name="CompanyId">The company of the template scope, or null for no company.</param>
 /// <param name="Part">The part.</param>
 /// <param name="Kind">The kind of the part.</param>
-/// <param name="Version">The version.</param>
+/// <param name="Version">The version. The JSON has it as a string, and reads a string or a number (D374).</param>
 /// <param name="Text">The text.</param>
 /// <param name="VersionText">The text of the version for a user, which the store renders (D267), or null.</param>
 public sealed record TemplateResponse(
-    string MessageType, string Language, string? CompanyId, string Part, TemplatePartKind Kind, long Version, string Text, string? VersionText = null)
+    string MessageType, string Language, string? CompanyId, string Part, TemplatePartKind Kind, [property: JsonNumberHandling(TemplateWireValues.VersionAsString)] long Version, string Text, string? VersionText = null)
 {
     /// <summary>Gives the body of a template that a lookup found (D228).</summary>
     /// <param name="lookup">The lookup.</param>
@@ -163,6 +164,12 @@ public sealed record TemplatePreviewResponse(string Registration, string Text)
 /// <summary>Checks each value of a template body from the wire. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
 internal static class TemplateWireValues
 {
+    /// <summary>
+    /// The JSON of a template version: a string, because a version in ticks is more than 2^53, which a JavaScript client
+    /// rounds (D374). A number still reads.
+    /// </summary>
+    public const JsonNumberHandling VersionAsString = JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString;
+
     /// <summary>The language of the lookup that checks a declared part, which has no language: the BCP 47 tag of an undetermined language.</summary>
     public const string NoLanguage = "und";
 

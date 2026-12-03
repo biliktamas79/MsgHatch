@@ -64,7 +64,6 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         { "no version", """{"text":"Rendelés"}""" },
         { "no text", """{"version":0}""" },
         { "a null text", """{"text":null,"version":0}""" },
-        { "a version as a string", """{"text":"Rendelés","version":"1"}""" },
     };
 
     public static TheoryData<string, Error> ServerErrorRows => new()
@@ -167,7 +166,7 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         // Assert
         Assert.Equal(
             (HttpStatusCode.OK,
-                """[{"messageType":"A","language":"en","companyId":null,"part":"subject","kind":"PlainText","version":5,"versionText":"Version five"},{"messageType":"A","language":"hu","companyId":"42","part":"body","kind":"Html","version":6,"versionText":null}]"""),
+                """[{"messageType":"A","language":"en","companyId":null,"part":"subject","kind":"PlainText","version":"5","versionText":"Version five"},{"messageType":"A","language":"hu","companyId":"42","part":"body","kind":"Html","version":"6","versionText":null}]"""),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
         await _host.Manager.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
     }
@@ -181,7 +180,7 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         // Assert
         Assert.Equal(
             (HttpStatusCode.OK,
-                """{"messageType":"OrderShipped","language":"hu","companyId":"42","part":"subject","kind":"PlainText","version":5,"text":"Order of {{Name}}","versionText":null}"""),
+                """{"messageType":"OrderShipped","language":"hu","companyId":"42","part":"subject","kind":"PlainText","version":"5","text":"Order of {{Name}}","versionText":null}"""),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
         await _host.Manager.Received(1).GetTemplateAsync(_lookup with { Scope = "42" }, Arg.Any<CancellationToken>());
     }
@@ -197,7 +196,7 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.OK, """{"messageType":"OrderShipped","language":"hu","companyId":null,"part":"subject","kind":"PlainText","version":7,"versionText":null}"""),
+            (HttpStatusCode.OK, """{"messageType":"OrderShipped","language":"hu","companyId":null,"part":"subject","kind":"PlainText","version":"7","versionText":null}"""),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
         await _host.Manager.Received(1).SaveTemplateAsync(_lookup, text, 0, Arg.Any<CancellationToken>());
     }
