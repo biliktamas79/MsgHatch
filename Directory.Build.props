@@ -93,6 +93,8 @@
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.PostgreSql.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/DispatchSignalHost.cs" Link="Shared/DispatchSignalHost.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Data.EFCore.PostgreSql.Tests')) Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ContractEnums.cs" Link="Shared/ContractEnums.cs"
+      Condition="$(MSBuildProjectName.EndsWith('.Api.Contracts.Tests.Unit'))" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/SharedDistributedCache.cs" Link="Shared/SharedDistributedCache.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Subscriptions.Caching.')) And $(MSBuildProjectName.EndsWith('.Tests.Unit'))" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

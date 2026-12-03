@@ -31,6 +31,8 @@ In the payload builder of a message type, `AsBroker(name, version, json)` regist
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `BrokerComposer`, `BrokerTransport`, and `BrokerChannelSettingsValidator` are internal, because only the setup methods build them (D380). `AsBroker` and `UseBrokerClient` register them, as before.
+- Breaking: the settings of a broker route have at most 10 headers. A header name has at most 256 characters, and a header value is not null and has at most 1,024 characters. Other settings give `ValidationFailed` (D385). On Amazon SNS, the library headers count against the same 10 message attributes.
+- `BrokerChannelSettings`, `BrokerEnvelope<TPayload>`, and `BrokerPublish` compare the items of their lists and dictionaries in `Equals` and `GetHashCode`, so two values with equal items are equal (D388). Before, they compared the lists by reference. The generator `Equatable.Generator` writes the code at compile time, so the package has no new dependency.
 
 ### 0.7.1 (2026-11-26)
 

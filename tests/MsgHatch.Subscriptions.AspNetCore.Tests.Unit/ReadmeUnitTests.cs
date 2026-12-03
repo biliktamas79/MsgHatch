@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Channels.Email;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.DependencyInjection;
@@ -55,6 +56,7 @@ public sealed class ReadmeUnitTests
         app.MapMsgHatchMySubscriptions(o =>
         {
             o.CurrentUser = user => user.FindFirstValue("sub") is { } id ? UserId.Create(id).Value : null;
+            o.Channels.Add(EmailChannel.Id);
         }).RequireAuthorization();
         #endregion
 

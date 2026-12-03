@@ -97,6 +97,9 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "users for the addresses", """{"level":"Company","companyId":"100","messageType":"B","kind":"Channel","channel":"Email","settings":{"to":["orders@acme.example"]},"recipients":{"kind":"Addresses","users":["2"]}}""" },
         { "empty named user", """{"level":"Company","companyId":"100","messageType":"D","kind":"Channel","channel":"Email","settings":{},"recipients":{"kind":"NamedUsers","users":[""]}}""" },
         { "recipient kind as an undefined number", """{"level":"Default","messageType":"B","kind":"OptOut","recipients":{"kind":9}}""" },
+        { "H-14: kind as the number of a kind", """{"level":"Default","messageType":"B","kind":1}""" },
+        { "H-14: level as the number of a level", """{"level":0,"messageType":"B","kind":"OptOut"}""" },
+        { "H-14: recipient kind as the number of a kind", """{"level":"Default","messageType":"B","kind":"OptOut","recipients":{"kind":0}}""" },
     };
 
     [Theory]

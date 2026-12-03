@@ -11,4 +11,8 @@
     <ProjectReference Include="..\MsgHatch.Api.Contracts\MsgHatch.Api.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\StrictEnumConverter.cs" Link="Shared\StrictEnumConverter.cs" />
+  </ItemGroup>
+
 </Project>

@@ -29,6 +29,7 @@ app.MapMsgHatchSubscriptions()
 app.MapMsgHatchMySubscriptions(o =>
 {
     o.CurrentUser = user => user.FindFirstValue("sub") is { } id ? UserId.Create(id).Value : null;
+    o.Channels.Add(EmailChannel.Id);
 }).RequireAuthorization();
 ```
 
@@ -47,7 +48,7 @@ app.MapMsgHatchSubscriptions(configure: o => o.CanAccess = (caller, tenant, ct) 
     .RequireAuthorization("SubscriptionAdmin");
 ```
 
-With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid gives 400 before the function. The `/me` routes take the tenant from `CurrentTenant`, so they ask nothing. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file.
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid, or a second `tenantId`, gives 400 before the function. The `/me` routes take the tenant from `CurrentTenant`, so they ask nothing. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file.
 
 ## Options
 
@@ -63,12 +64,15 @@ The options of both map methods are code only, with no configuration section:
 |---|---|---|---|
 | `CurrentUser` | `Func<ClaimsPrincipal, UserId?>?` | none | Required. Gives the user id of the signed-in user. A null user id gives 403. |
 | `CurrentTenant` | `Func<ClaimsPrincipal, TenantId?>?` | none | Gives the tenant of the signed-in user for the `/me` routes. With no function, the `/me` routes use no tenant. |
+| `Channels` | `ISet<ChannelId>` | empty | The channels that the signed-in user can name in a subscription. A create or an update with another channel gives 403 `Rejected`, and `GET /me/channels` gives only these channels. An empty set allows only an opt-out with no channel. |
 
 ## Version history
 
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the list route gives `{ "items": [...], "next": ... }` in place of a JSON array, and takes the query values `limit` and `after` (D377). The new route `GET {prefix}/counts`, also in the `/me` group, gives the count of each message type and level.
+- Breaking: A query with two `tenantId` values gives 400 `ValidationFailed` before `CanAccess`. Version 0.15.0 read them as one text with a comma (D385).
+- Breaking: the `/me` routes accept only the channels of the new option `MySubscriptionEndpointOptions.Channels`, and `GET /me/channels` gives only these channels. The set is empty by default, so a host adds each channel that its end users can choose. A create or an update with another channel gives 403 `Rejected` (C-3 of D385).
 
 ### 0.15.0 (2026-12-02)
 

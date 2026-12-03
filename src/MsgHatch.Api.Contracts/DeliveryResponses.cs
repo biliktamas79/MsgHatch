@@ -66,13 +66,17 @@ public sealed record MessageCountResponse(string Type, string? Channel, Delivery
     public static MessageCountResponse From(MessageCount count) =>
         new(count.Type.Name, count.Channel?.Name, count.Status, count.Test, count.Count, count.OldestDueAtUtc);
 
-    /// <summary>Gives the count of the body. A name that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>
+    /// Gives the count of the body. A name that is not valid, or a status that is not known, gives
+    /// <see cref="Errors.SerializationFailed"/> (D228, D385).
+    /// </summary>
     /// <returns>The count, or an error.</returns>
     public ErrorOr<MessageCount> ToCount()
     {
         var type = WireValues.MessageTypeOf(Type);
         var channel = Channel is null ? ErrorOr<ChannelId?>.ForValue(null) : WireValues.ChannelOf(Channel).ThenIfSuccess(static id => ErrorOr<ChannelId?>.ForValue(id));
-        return (type.Error ?? channel.Error) is { } invalid
+        var status = Enum.IsDefined(Status) ? (Error?)null : WireValues.Invalid($"The status {Status} is not known.");
+        return (type.Error ?? channel.Error ?? status) is { } invalid
             ? invalid
             : new MessageCount(type.Value, channel.Value, Status, Test, Count, OldestDueAtUtc);
     }

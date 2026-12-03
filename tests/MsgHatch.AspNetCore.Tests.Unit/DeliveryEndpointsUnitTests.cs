@@ -35,7 +35,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
     {
         { "GET", "/delivery/channels", null, nameof(IDeliveryQueries.GetChannelsAsync) },
         { "POST", "/delivery/channels/Test/pause", "{}", nameof(IDeliveryCommands.PauseChannelAsync) },
-        { "POST", "/delivery/channels/Test/resume", null, nameof(IDeliveryCommands.ResumeChannelAsync) },
+        { "POST", "/delivery/channels/Test/resume", "{}", nameof(IDeliveryCommands.ResumeChannelAsync) },
         { "GET", "/delivery/traffic", null, nameof(IDeliveryQueries.GetTrafficAsync) },
         { "GET", "/delivery/inbox", null, nameof(IDeliveryQueries.GetReceivedMessagesAsync) },
         { "POST", "/delivery/inbox/retry", """{"status":"Failed"}""", nameof(IDeliveryCommands.RetryReceivedAsync) },

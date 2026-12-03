@@ -106,6 +106,26 @@ public sealed partial class DeliveryEndpointsUnitTests
     }
 
     [Fact]
+    public async Task GetChannels_RepeatedTenantId_Gives400AndAsksNoFunction_D385()
+    {
+        // Arrange
+        var asked = 0;
+        await using var host = await DeliveryHost.StartAsync(configureOverview: o => o.CanAccess = (_, _, _) =>
+        {
+            asked++;
+            return ValueTask.FromResult(true);
+        });
+
+        // Act
+        var response = await host.Client.GetAsync(new Uri("/delivery/channels?tenantId=t2&tenantId=t3", UriKind.Relative), Ct); // two tenantId values
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
+            (response.StatusCode, await ErrorCodeOf(response), asked, host.T2Calls.Count() + host.Calls.Count()));
+    }
+
+    [Fact]
     public async Task GetOutgoingContent_CanAccessOnlyOnTheOverviewGroup_Gives403ForATenantId_D369()
     {
         // Arrange

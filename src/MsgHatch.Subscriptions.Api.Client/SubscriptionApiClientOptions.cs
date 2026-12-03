@@ -12,7 +12,11 @@ public sealed class SubscriptionApiClientOptions : IValidatableObject
     /// </summary>
     public const string SectionKey = "SubscriptionApiClient";
 
-    /// <summary>The absolute URI of the host of the API, for example <c>https://api.example.com/</c>. It has no default.</summary>
+    /// <summary>
+    /// The absolute URI of the host of the API, for example <c>https://api.example.com/</c>. It has no default. It uses
+    /// <c>https</c>, or <c>http</c> only for a loopback address, for example <c>http://localhost:5080/</c>, so a bearer token
+    /// never goes as clear text over a network (D385).
+    /// </summary>
     [Required]
     public Uri? BaseAddress { get; set; }
 
@@ -25,7 +29,7 @@ public sealed class SubscriptionApiClientOptions : IValidatableObject
     [Range(typeof(TimeSpan), "00:00:01", "00:10:00", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>Checks that <see cref="BaseAddress"/> is an absolute URI.</summary>
+    /// <summary>Checks that <see cref="BaseAddress"/> is an absolute URI with <c>https</c>, or with <c>http</c> for a loopback address.</summary>
     /// <param name="validationContext">The validation context.</param>
     /// <returns>The failures.</returns>
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -33,6 +37,10 @@ public sealed class SubscriptionApiClientOptions : IValidatableObject
         if (BaseAddress is { IsAbsoluteUri: false })
         {
             yield return new ValidationResult("BaseAddress is an absolute URI.", [nameof(BaseAddress)]);
+        }
+        else if (BaseAddress is { } address && address.Scheme != Uri.UriSchemeHttps && !(address.Scheme == Uri.UriSchemeHttp && address.IsLoopback))
+        {
+            yield return new ValidationResult("BaseAddress uses https, or http only for a loopback address.", [nameof(BaseAddress)]);
         }
     }
 }

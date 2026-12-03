@@ -85,6 +85,22 @@ public sealed partial class HttpApiClientGeneratorUnitTests
             (request.Method, request.RequestUri!.AbsoluteUri, request.Content!.Headers.ContentType!.MediaType, body, entry.Value.MessageType));
     }
 
+    [Fact]
+    public async Task TouchAsync_PostWithNoBody_SendsAnEmptyJsonObject_D385()
+    {
+        // Arrange
+        var (api, handler) = AnApi(static _ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        // Act
+        var error = await api.TouchAsync(_id, Ct);
+
+        // Assert
+        var (request, body) = Assert.Single(handler.Requests);
+        Assert.Equal(
+            (null, HttpMethod.Post, $"http://host/api/shapes/items/{_id}/touch", "application/json", "{}"),
+            (error, request.Method, request.RequestUri!.AbsoluteUri, request.Content?.Headers.ContentType?.MediaType, body));
+    }
+
     [Theory]
     [InlineData(null, "http://host/api/shapes")]
     [InlineData("t1", "http://host/api/shapes?tenantId=t1")]

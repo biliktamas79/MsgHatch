@@ -33,7 +33,7 @@ app.MapMsgHatchTemplates(configure: o => o.CanAccess = (caller, tenant, ct) =>
     .RequireAuthorization("TemplateAdmin");
 ```
 
-With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid gives 400 before the function. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The options are code only, with no configuration section:
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid, or a second `tenantId`, gives 400 before the function. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The options are code only, with no configuration section:
 
 [//]: # (options: TemplateEndpointOptions)
 | Option | Type | Default | Rule |
@@ -45,6 +45,8 @@ With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a reque
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the template endpoints write the `version` of a template as a JSON string, and read a string or a number (D374).
+- Breaking: A query with two `tenantId` values gives 400 `ValidationFailed` before `CanAccess`. Version 0.15.0 read them as one text with a comma (D385).
+- Breaking: A request body has at most 8 MiB, and a larger body gives 413 before the route reads it. Kestrel allowed 30 MB (D385).
 
 ### 0.15.0 (2026-12-02)
 

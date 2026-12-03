@@ -37,7 +37,7 @@ app.MapMsgHatchDelivery(configure: o => o.CanAccess = (caller, tenant, ct) =>
     .RequireAuthorization("DeliveryAdmin");
 ```
 
-With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid gives 400 before the function. Each group asks only its own `CanAccess`, so the content group needs its own function. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The pause, resume, purge, and test data routes act on all tenants, so they ask nothing. The options are code only, with no configuration section:
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid, or a second `tenantId`, gives 400 before the function. Each group asks only its own `CanAccess`, so the content group needs its own function. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The pause, resume, purge, and test data routes act on all tenants, so they ask nothing. The options are code only, with no configuration section:
 
 [//]: # (options: DeliveryEndpointOptions)
 | Option | Type | Default | Rule |
@@ -62,6 +62,8 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 
 - Breaking: `TrafficHubOptions.CanWatch` is `Func<ClaimsPrincipal, string?, string?, CancellationToken, ValueTask<bool>>`, and the hub awaits it, so a rule can read a database (D378).
 - Breaking: the delivery routes read the query values `createdFromUtc`, `createdToUtc`, and `dueBeforeUtc`, and the body values `finishedBeforeUtc`, `createdFromUtc`, `createdToUtc`, and `dueBeforeUtc` (D379).
+- Breaking: A query with two `tenantId` values gives 400 `ValidationFailed` before `CanAccess`. Version 0.15.0 read them as one text with a comma (D385).
+- Breaking: `POST {prefix}/channels/{channel}/resume` requires the content type `application/json`, and else gives 415, as the routes with a body do (D385).
 
 ### 0.15.0 (2026-12-02)
 

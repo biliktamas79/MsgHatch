@@ -20,6 +20,9 @@ internal interface IShapesApi
     [HttpCall("DELETE", "")]
     Task<Error?> DeleteAsync(string? tenantId);
 
+    [HttpCall("POST", "/items/{id:guid}/touch")]
+    Task<Error?> TouchAsync(Guid id, CancellationToken ct);
+
     [HttpCall("GET", "/lists")]
     Task<Error?> ListAsync(IReadOnlyList<Guid>? ids, IReadOnlyList<string> names, DateTime? from, CancellationToken ct);
 }

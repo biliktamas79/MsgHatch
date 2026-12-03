@@ -15,6 +15,7 @@ dotnet add package MsgHatch.Subscriptions.Api.Contracts
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the list body is `SubscriptionPageResponse` in place of a list of `SubscriptionResponse`, and the new `SubscriptionCountResponse` is the body of the counts (D377). `SubscriptionEndpointJson` has the two new types, and no member for a list of `SubscriptionResponse`.
+- Breaking: The JSON contexts read an enum value only as its name, so an integer, also an integer in a string, is invalid JSON and gives 400. A null value of a property that is not nullable is invalid JSON too (D385).
 
 ### 0.13.0 (2026-12-02)
 

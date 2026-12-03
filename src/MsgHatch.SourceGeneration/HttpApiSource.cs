@@ -131,6 +131,12 @@ internal static class HttpApiSource
                 .Append("        __request.Content = ").Append(_http).Append(".Json.JsonContent.Create(@").Append(body.Name).Append(", ")
                 .Append(context).Append(PropertyOf(json, body.Type)).AppendLine(");");
         }
+        else if (call.HttpMethod == "POST")
+        {
+            source
+                .Append("        __request.Content = new ").Append(_http)
+                .AppendLine(".StringContent(\"{}\", global::System.Text.Encoding.UTF8, \"application/json\");");
+        }
 
         var ct = call.Cancellation is { } cancellation ? "@" + cancellation.Name : "global::System.Threading.CancellationToken.None";
         return (call.ResponseProperty is { } response

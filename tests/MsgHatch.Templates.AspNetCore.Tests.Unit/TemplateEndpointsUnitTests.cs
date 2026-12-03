@@ -201,6 +201,24 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         await _host.Manager.Received(1).SaveTemplateAsync(_lookup, text, 0, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(8 * 1024 * 1024, HttpStatusCode.OK)]
+    [InlineData((8 * 1024 * 1024) + 1, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task PutTemplate_BodySize_GivesTheStatusOfTheSizeLimit_D385(int bytes, HttpStatusCode expected)
+    {
+        // Arrange
+        const string start = "{\"text\":\"";
+        const string end = "\",\"version\":0}";
+        var body = start + new string('a', bytes - start.Length - end.Length) + end; // H-9: the limit of a body is 8 MiB
+        await using var host = await TemplateEndpointHost.StartAsync(onKestrel: true);
+
+        // Act
+        var response = await host.Client.SendAsync(RequestOf("PUT", _path, body), Ct);
+
+        // Assert
+        Assert.Equal((bytes, expected), (bytes, response.StatusCode));
+    }
+
     [Fact]
     public async Task DeleteTemplate_NoError_Gives204()
     {

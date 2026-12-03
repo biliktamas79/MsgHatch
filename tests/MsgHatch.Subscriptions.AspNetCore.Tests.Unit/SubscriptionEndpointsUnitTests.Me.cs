@@ -1,5 +1,6 @@
 using System.Net;
 using MsgHatch.Channels.Email;
+using MsgHatch.Channels.SignalR;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Routing;
@@ -25,6 +26,12 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "create", "POST", "/subscriptions/me", _validDraft },
         { "update", "PUT", $"/subscriptions/me/{_anId}", _validDraft },
         { "delete", "DELETE", $"/subscriptions/me/{_anId}", null },
+    };
+
+    public static TheoryData<string, string, string> ChannelNotAllowedRows => new()
+    {
+        { "create", "POST", "/subscriptions/me" },
+        { "update", "PUT", $"/subscriptions/me/{Scenario.S6.Id}" },
     };
 
     public static TheoryData<string, string, string?> OtherOwnerRows => new()
@@ -317,17 +324,35 @@ public sealed partial class SubscriptionEndpointsUnitTests
     }
 
     [Fact]
-    public async Task GetChannels_Me_Gives200WithTheChannels()
+    public async Task GetChannels_Me_Gives200WithOnlyTheChannelsOfTheOptions_D385()
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
         host.Manager.GetChannelsAsync(Ct)
-            .ReturnsForAnyArgs(EndpointHost.Success<IReadOnlyList<ChannelDescriptor>>([EmailChannel.Descriptor, EmailChannel.Descriptor]));
+            .ReturnsForAnyArgs(EndpointHost.Success<IReadOnlyList<ChannelDescriptor>>([EmailChannel.Descriptor, SignalRChannel.Descriptor]));
 
         // Act
         var response = await host.GetAsync("/subscriptions/me/channels", user: "1");
 
         // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            (HttpStatusCode.OK, """[{"id":"Email","name":"Email","features":"Languages, RichText","description":null,"enabled":true}]"""),
+            (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Theory]
+    [MemberData(nameof(ChannelNotAllowedRows))]
+    public async Task MeRoute_ChannelThatTheOptionsDoNotAllow_Gives403AndChangesNothing_D385(string row, string method, string path)
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
+        host.Manager.GetSubscriptionAsync(Scenario.S6.Id, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(Scenario.S6));
+        const string body = """{"messageType":"B","kind":"Channel","channel":"SignalR","settings":{},"revision":1}"""; // SignalR is not in Channels
+
+        // Act
+        var response = await host.SendAsync(new HttpMethod(method), path, body, user: "1");
+
+        // Assert
+        Assert.Equal((row, (403, "Rejected"), ""), (row, await EndpointHost.ProblemOf(response), CallsOf(host.Manager)));
     }
 }

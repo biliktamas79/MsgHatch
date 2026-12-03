@@ -26,6 +26,8 @@ It also reads an outcome as a number, which the default JSON protocol of SignalR
 ### 0.16.0 (2026-12-02)
 
 - Breaking: each member of a UTC time of the delivery requests ends with `Utc`: `PurgeRequest.FinishedBeforeUtc`, and `CreatedFromUtc`, `CreatedToUtc`, and `DueBeforeUtc` of `InboxFilterRequest` and `OutboxFilterRequest`, also in the JSON (D379).
+- Breaking: The JSON contexts read an enum value only as its name, so an integer, also an integer in a string, is invalid JSON and gives 400. A null value of a property that is not nullable is invalid JSON too (D385).
+- `MessageCountResponse.ToCount` gives `Errors.SerializationFailed` for a status that is not known (D385).
 
 ### 0.11.0 (2026-12-01)
 

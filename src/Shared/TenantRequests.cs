@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
@@ -19,10 +20,11 @@ internal static class TenantRequests
     private static readonly Error _noRule = new(Errors.Rejected, "The host has no access rule, so the routes take no tenantId.");
     private static readonly Error _refused = new(Errors.Rejected, "The access rule of the host does not allow this tenant.");
     private static readonly Error _unknown = new(Errors.NotFound, "The tenant source of the host does not have this tenant.");
+    private static readonly Error _repeated = new(Errors.ValidationFailed, "A request has at most one tenantId.");
 
     /// <summary>
-    /// Gives the tenant key of a request. A <c>tenantId</c> that is not valid gives <see cref="Errors.ValidationFailed"/>
-    /// before the rule. With no rule, a <c>tenantId</c> gives <see cref="Errors.Rejected"/>. With a rule, each request asks
+    /// Gives the tenant key of a request. A <c>tenantId</c> that is not valid, or two <c>tenantId</c> values, give
+    /// <see cref="Errors.ValidationFailed"/> before the rule (D385). With no rule, a <c>tenantId</c> gives <see cref="Errors.Rejected"/>. With a rule, each request asks
     /// it, also a request with no tenant, and a refusal gives <see cref="Errors.Rejected"/>. A tenant that
     /// <see cref="ITenantSource.ContainsAsync"/> of the host does not find gives <see cref="Errors.NotFound"/>, and an error of
     /// the source gives that error.
@@ -62,14 +64,19 @@ internal static class TenantRequests
             : _unknown;
     }
 
-    private static ErrorOr<TenantId?> TenantOf(string? text)
+    private static ErrorOr<TenantId?> TenantOf(StringValues values)
     {
-        if (text is null)
+        if (values.Count > 1)
+        {
+            return _repeated;
+        }
+
+        if (values.Count == 0)
         {
             return (TenantId?)null;
         }
 
-        var tenant = TenantId.Create(text);
+        var tenant = TenantId.Create(values[0]);
         return tenant.IsError ? tenant.Error! : tenant.Value;
     }
 }

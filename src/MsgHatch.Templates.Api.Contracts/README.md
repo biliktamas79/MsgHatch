@@ -15,6 +15,7 @@ dotnet add package MsgHatch.Templates.Api.Contracts
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the `version` of `TemplateSaveRequest`, `TemplateEntryResponse`, and `TemplateResponse` is a JSON string, for example `"638000000000000001"`, because a JavaScript client rounds a number above 2^53 (D374). A request can also give it as a number. The C# type stays `long`.
+- Breaking: `TemplateEndpointJson` reads an enum value only as its name, so an integer, also an integer in a string, is invalid JSON and gives 400 (D385).
 
 ### 0.7.1 (2026-11-26)
 

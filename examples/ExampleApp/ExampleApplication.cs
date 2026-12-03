@@ -3,6 +3,8 @@ using ExampleApp.Traffic;
 using System.Security.Claims;
 using JasperFx.CodeGeneration;
 using MsgHatch.AspNetCore;
+using MsgHatch.Channels.Email;
+using MsgHatch.Channels.SignalR;
 using MsgHatch.Channels.Broker.Wolverine.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Channels.Email.DependencyInjection;
@@ -83,12 +85,20 @@ public static class ExampleApplication
         app.MapHub<TrafficSimulatorHub>(TrafficSimulatorNames.HubRoute);
         // ponytail: one policy for all subscription routes, add an administrator policy for the routes with no /me
         app.MapMsgHatchSubscriptions(SubscriptionsPrefix).RequireAuthorization();
-        app.MapMsgHatchMySubscriptions(static o => o.CurrentUser = CurrentUser, SubscriptionsPrefix).RequireAuthorization();
+        app.MapMsgHatchMySubscriptions(MeOptions, SubscriptionsPrefix).RequireAuthorization();
         app.MapMsgHatchDelivery(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);
         app.MapMsgHatchDeliveryContent(DeliveryPrefix).RequireAuthorization(DeliveryContent);
         app.MapMsgHatchRegistry(RegistryPrefix).RequireAuthorization(RegistryAdmin);
         app.MapMsgHatchTemplates(TemplatesPrefix).RequireAuthorization(TemplateAdmin);
         return app;
+    }
+
+    /// <summary>The <c>/me</c> routes: the user of the token, and the channels Email and SignalR, so an end user cannot name the broker (D385).</summary>
+    private static void MeOptions(MySubscriptionEndpointOptions options)
+    {
+        options.CurrentUser = CurrentUser;
+        options.Channels.Add(EmailChannel.Id);
+        options.Channels.Add(SignalRChannel.Id);
     }
 
     /// <summary>Gives the user id of a caller from the claim that <c>dotnet user-jwts create --name</c> sets (D158).</summary>

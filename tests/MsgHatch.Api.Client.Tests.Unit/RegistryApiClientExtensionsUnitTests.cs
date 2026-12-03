@@ -24,6 +24,8 @@ public sealed class RegistryApiClientExtensionsUnitTests
     {
         { "no base address", new() { [$"{_section}:Prefix"] = "/registry" }, "BaseAddress" },
         { "a relative base address", new() { [$"{_section}:BaseAddress"] = "api/registry" }, "BaseAddress" },
+        { "H-18: an http base address of another host", new() { [$"{_section}:BaseAddress"] = "http://api.example.com" }, "BaseAddress" },
+        { "H-18: a base address of another scheme", new() { [$"{_section}:BaseAddress"] = "ftp://api.example.com" }, "BaseAddress" },
         { "a timeout under 1 second", new() { [$"{_section}:BaseAddress"] = "https://api.example.com", [$"{_section}:Timeout"] = "00:00:00.500" }, "Timeout" },
         { "a timeout over 10 minutes", new() { [$"{_section}:BaseAddress"] = "https://api.example.com", [$"{_section}:Timeout"] = "00:10:01" }, "Timeout" },
     };
@@ -45,6 +47,25 @@ public sealed class RegistryApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal(("https://api.example.com/", "/registry"), (options.BaseAddress?.AbsoluteUri, options.Prefix));
+    }
+
+    [Theory]
+    [InlineData("https://api.example.com")]
+    [InlineData("http://localhost:5080")]
+    [InlineData("http://127.0.0.1:5080")]
+    [InlineData("http://[::1]:5080")]
+    public async Task UseRegistryApiClient_HttpsOrLoopbackBaseAddress_PassesTheStartupValidation_D385(string address)
+    {
+        // Arrange
+        var configuration = new Dictionary<string, string?> { [$"{_section}:BaseAddress"] = address };
+        await using var provider = TestHost.CreateServices(configuration: configuration)
+            .AddMsgHatch(static o => o.Roles = MsgHatchRoles.None).UseRegistryApiClient().Services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Null(exception);
     }
 
     [Theory]

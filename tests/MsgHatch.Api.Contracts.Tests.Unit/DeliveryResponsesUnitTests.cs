@@ -29,6 +29,7 @@ public sealed class DeliveryResponsesUnitTests
         { "a type that is not a name", AReport([ACount() with { Type = "1x" }]) },
         { "no type", AReport([ACount() with { Type = null! }]) },
         { "a channel that is not a name", AReport([ACount() with { Channel = "bad name" }]) },
+        { "H-14: a status that is not known", AReport([ACount() with { Status = (DeliveryStatus)99 }]) },
         { "a null row", AReport([null!]) },
         { "no inbox", AReport([]) with { Inbox = null! } },
         { "no outbox", AReport([]) with { Outbox = null! } },

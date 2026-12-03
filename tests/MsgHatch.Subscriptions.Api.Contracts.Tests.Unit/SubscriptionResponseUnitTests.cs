@@ -18,7 +18,6 @@ public sealed class SubscriptionResponseUnitTests(ScenarioRegistry scenario) : I
         { "a user id of a company owner", """{"level":"Company","companyId":"100","userId":"1"}""" },
         { "a message type that is not a name", """{"messageType":"1A"}""" },
         { "a channel that is not a name", """{"channel":"E-mail"}""" },
-        { "an unknown kind", """{"kind":7}""" },
         { "settings that the settings type cannot read", """{"settings":{"language":42}}""" },
         { "settings with no channel", """{"channel":null,"kind":"OptOut","settings":{"language":"hu"}}""" },
         { "named users with an empty user", """{"recipients":{"kind":"NamedUsers","users":[""]}}""" },
@@ -70,6 +69,19 @@ public sealed class SubscriptionResponseUnitTests(ScenarioRegistry scenario) : I
 
         // Assert
         Assert.Equal((row, Errors.SerializationFailed.Code), (row, subscription.Error?.Type.Code));
+    }
+
+    [Fact]
+    public void ToSubscription_UnknownKind_GivesSerializationFailed()
+    {
+        // Arrange
+        var response = SubscriptionResponse.From(Scenario.S6, scenario.Registry) with { Kind = (SubscriptionKind)7 }; // not a kind
+
+        // Act
+        var subscription = response.ToSubscription(scenario.Registry);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, subscription.Error?.Type);
     }
 
     private SubscriptionResponse ResponseWith(string change)

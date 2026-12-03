@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.Management;
@@ -14,7 +15,8 @@ public static class TemplateEndpoints
     /// (D231). Each route takes the optional query parameters <c>companyId</c> and <c>tenantId</c>, and uses the services of
     /// <see cref="TenantKey.For"/> that tenant, or of <see cref="TenantKey.None"/>, when
     /// <see cref="TemplateEndpointOptions.CanAccess"/> allows it (D369). The library adds no authorization, so the consumer
-    /// adds it on the returned group, for example with <c>.RequireAuthorization("TemplateAdmin")</c>.
+    /// adds it on the returned group, for example with <c>.RequireAuthorization("TemplateAdmin")</c>. A request body has at
+    /// most 8 MiB, and a larger body gives 413 (D385).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -27,8 +29,17 @@ public static class TemplateEndpoints
         ArgumentNullException.ThrowIfNull(prefix);
         var options = new TemplateEndpointOptions();
         configure?.Invoke(options);
-        var group = routes.MapGroup(prefix).WithMetadata(options);
+        var group = routes.MapGroup(prefix).WithMetadata(options, new BodySizeLimit());
         TemplateRoutes.MapTo(group);
         return group;
+    }
+
+    /// <summary>
+    /// 8 MiB holds the longest template text of 1,000,000 characters also when JSON escapes each character with 6 bytes
+    /// (H-9, D385). The routing applies the limit before a route reads the body.
+    /// </summary>
+    private sealed class BodySizeLimit : IRequestSizeLimitMetadata
+    {
+        public long? MaxRequestBodySize => 8 * 1024 * 1024;
     }
 }

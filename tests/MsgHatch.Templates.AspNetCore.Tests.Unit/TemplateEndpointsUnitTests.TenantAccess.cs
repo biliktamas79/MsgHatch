@@ -160,4 +160,24 @@ public sealed partial class TemplateEndpointsUnitTests
             (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
             (response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
     }
+
+    [Fact]
+    public async Task GetTemplates_RepeatedTenantId_Gives400AndAsksNoFunction_D385()
+    {
+        // Arrange
+        var asked = 0;
+        await using var host = await TemplateEndpointHost.StartAsync(o => o.CanAccess = (_, _, _) =>
+        {
+            asked++;
+            return ValueTask.FromResult(true);
+        });
+
+        // Act
+        var response = await host.Client.SendAsync(RequestOf("GET", "/templates?tenantId=t2&tenantId=t3", null), Ct); // two tenantId values
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
+            (response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
+    }
 }

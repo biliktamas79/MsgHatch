@@ -102,6 +102,24 @@ public sealed partial class SubscriptionEndpointsUnitTests
         Assert.Equal(((400, "ValidationFailed"), 0, 0), (problem, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
     }
 
+    [Fact]
+    public async Task GetChannels_RepeatedTenantId_Gives400AndAsksNoFunction_D385()
+    {
+        // Arrange
+        var asked = 0;
+        await using var host = await EndpointHost.StartAsync(configure: o => o.CanAccess = (_, _, _) =>
+        {
+            asked++;
+            return ValueTask.FromResult(true);
+        });
+
+        // Act
+        var problem = await EndpointHost.ProblemOf(await host.GetAsync("/subscriptions/channels?tenantId=t2&tenantId=t3")); // two tenantId values
+
+        // Assert
+        Assert.Equal(((400, "ValidationFailed"), 0, 0), (problem, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
+    }
+
     [Theory]
     [MemberData(nameof(SourceTenantRows))]
     public async Task GetChannels_TenantSourceOfTheHost_GivesTheStatusOfTheRowAndMakesNoServiceForAnUnknownTenant_D370(

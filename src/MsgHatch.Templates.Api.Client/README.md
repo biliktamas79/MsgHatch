@@ -25,7 +25,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 [//]: # (options: TemplateApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API. |
+| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/templates` | Required. The prefix of `MapMsgHatchTemplates` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
 
@@ -46,6 +46,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 - The client sends the `version` of a save as a JSON string, and reads a string or a number (D374). The API does not change.
 - Breaking: `TemplateApiClientOptionsValidator` is internal, because only the setup methods build it (D380). The setup validates the options at the start, as before.
+- Breaking: A `BaseAddress` with `http` fails the startup validation, except a loopback address, for example `http://localhost:5080/`, so a bearer token never goes as clear text over a network (D385).
 
 ### 0.9.0 (2026-11-26)
 

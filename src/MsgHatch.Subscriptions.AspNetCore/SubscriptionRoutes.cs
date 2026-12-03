@@ -19,10 +19,11 @@ namespace MsgHatch.Subscriptions.AspNetCore;
 /// <summary>
 /// The routes of one route group (section 4.17). With no signed-in user function, the routes serve each owner and take
 /// the tenant from the query parameter <c>tenantId</c>, when <see cref="SubscriptionEndpointOptions.CanAccess"/> allows it
-/// (D369). With it, they are the <c>/me</c> routes of the signed-in user, which take the tenant from their own options (D154).
+/// (D369). With it, they are the <c>/me</c> routes of the signed-in user, which take the tenant and the allowed channels
+/// from their own options (D154, D385).
 /// </summary>
 internal sealed class SubscriptionRoutes(
-    Func<ClaimsPrincipal, UserId?>? signedInUser, Func<ClaimsPrincipal, TenantId?>? signedInTenant)
+    Func<ClaimsPrincipal, UserId?>? signedInUser, Func<ClaimsPrincipal, TenantId?>? signedInTenant, IReadOnlySet<ChannelId>? signedInChannels)
 {
     private static readonly SubscriptionEndpointJson _json = SubscriptionEndpointJson.Default;
 
@@ -71,7 +72,7 @@ internal sealed class SubscriptionRoutes(
     private Task<IResult> GetChannelsAsync(HttpContext context) =>
         RunAsync(context, async caller => Json(
             await caller.Queries.GetChannelsAsync(context.RequestAborted),
-            static channels => [.. channels.Select(ChannelResponse.From)],
+            channels => [.. channels.Where(channel => caller.Allows(channel.Id)).Select(ChannelResponse.From)],
             _json.IReadOnlyListChannelResponse));
 
     private Task<IResult> GetMessageTypesAsync(HttpContext context, string? messageType, string? companyId, string? userId) =>
@@ -183,7 +184,8 @@ internal sealed class SubscriptionRoutes(
         }
 
         return signedInUser(context.User) is { } user
-            ? await action(new Caller(context.RequestServices, TenantKey.For(signedInTenant?.Invoke(context.User)), registry, user, QueryTenant: null))
+            ? await action(new Caller(
+                context.RequestServices, TenantKey.For(signedInTenant?.Invoke(context.User)), registry, user, QueryTenant: null, signedInChannels))
             : TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden);
     }
 

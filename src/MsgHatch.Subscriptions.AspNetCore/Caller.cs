@@ -12,10 +12,15 @@ namespace MsgHatch.Subscriptions.AspNetCore;
 /// <summary>
 /// The queries and the commands of the tenant of one request, and the signed-in user of a <c>/me</c> route (D231). A
 /// <c>/me</c> route uses only the user-level subscriptions of that user, and gives the same 404 for an unknown id and for
-/// another owner (D154).
+/// another owner (D154). It names only the channels of <see cref="MySubscriptionEndpointOptions.Channels"/> (D385).
 /// </summary>
 internal sealed record Caller(
-    IServiceProvider RequestServices, TenantKey Key, IContentTypeRegistry Registry, UserId? SignedInUser, TenantId? QueryTenant)
+    IServiceProvider RequestServices,
+    TenantKey Key,
+    IContentTypeRegistry Registry,
+    UserId? SignedInUser,
+    TenantId? QueryTenant,
+    IReadOnlySet<ChannelId>? AllowedChannels = null)
 {
     private static readonly Error _notStored = new(Errors.NotFound, "The subscription is not stored.");
 
@@ -81,9 +86,9 @@ internal sealed record Caller(
         var recipients = RequestValues.RecipientsOf(request.Recipients);
         var error = owner.Error ?? type.Error ?? channel.Error ?? recipients.Error
             ?? (Enum.IsDefined(request.Kind) ? null : new Error(Errors.ValidationFailed, $"The kind {request.Kind} is not known."));
-        if (error is not null)
+        if ((error ?? NotAllowedError(channel.Value)) is { } failed)
         {
-            return error;
+            return failed;
         }
 
         var settings = SettingsOf(request, channel.Value);
@@ -91,6 +96,16 @@ internal sealed record Caller(
             ? settings.Error
             : new SubscriptionDraft(owner.Value, type.Value, request.Kind, channel.Value, settings.Value, recipients.Value, request.Mandatory);
     }
+
+    public bool Allows(ChannelId channel) => AllowedChannels is null || AllowedChannels.Contains(channel);
+
+    private Error? NotAllowedError(ChannelId? channel) => channel is not { } id || Allows(id) ? null : new Error(
+        Errors.Rejected,
+        $"A subscription of the /me routes must name a channel of MySubscriptionEndpointOptions.Channels. The channel {id.Name} is not in this set, which {AllowedText()}.");
+
+    private string AllowedText() => AllowedChannels is { Count: > 0 } channels
+        ? $"has {string.Join(", ", channels.Select(static channel => channel.Name).Order(StringComparer.Ordinal))}"
+        : "is empty, so only an opt-out with no channel is allowed";
 
     public async Task<ErrorOr<Subscription>> GetOwnedAsync(Guid id, CancellationToken ct)
     {

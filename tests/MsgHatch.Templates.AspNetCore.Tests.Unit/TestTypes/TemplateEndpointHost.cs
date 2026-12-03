@@ -15,7 +15,8 @@ namespace MsgHatch.Templates.AspNetCore.Tests.Unit.TestTypes;
 /// <see cref="TenantKey.None"/> and for the tenant <c>t2</c>. Each substitute gives the entry of a save with the version
 /// 7, the text <c>Order of {{Name}}</c> with the version 5 for a read, two entries for a list, no error for a delete, one part
 /// with two engines, and two issues for a check. Each request has the caller <see cref="CallerName"/>, and with no
-/// options a <c>tenantId</c> gives 403 (D369).
+/// options a <c>tenantId</c> gives 403 (D369). With <c>onKestrel</c>, the application listens on a free port of
+/// <c>127.0.0.1</c> instead, because only Kestrel applies the body size limit of a route (H-9).
 /// </summary>
 public sealed class TemplateEndpointHost : IAsyncDisposable
 {
@@ -25,12 +26,12 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    private TemplateEndpointHost(WebApplication app, ITemplateManagement manager, ITemplateManagement t2Manager)
+    private TemplateEndpointHost(WebApplication app, ITemplateManagement manager, ITemplateManagement t2Manager, HttpClient client)
     {
         _app = app;
         Manager = manager;
         T2Manager = t2Manager;
-        Client = app.GetTestClient();
+        Client = client;
     }
 
     /// <summary>The manager of <see cref="TenantKey.None"/>.</summary>
@@ -47,10 +48,18 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
     public static void AllowEachTenant(TemplateEndpointOptions options) => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true);
 
     public static async Task<TemplateEndpointHost> StartAsync(
-        Action<TemplateEndpointOptions>? configure = null, Action<IServiceCollection>? services = null)
+        Action<TemplateEndpointOptions>? configure = null, Action<IServiceCollection>? services = null, bool onKestrel = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.UseTestServer();
+        if (onKestrel)
+        {
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+        }
+        else
+        {
+            builder.WebHost.UseTestServer();
+        }
+
         var manager = AManager();
         var t2Manager = AManager();
         AddBoth(builder.Services, TenantKey.None, manager);
@@ -64,7 +73,8 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
         });
         app.MapMsgHatchTemplates(configure: configure);
         await app.StartAsync(Ct);
-        return new TemplateEndpointHost(app, manager, t2Manager);
+        var client = onKestrel ? new HttpClient { BaseAddress = new Uri(app.Urls.Single()) } : app.GetTestClient();
+        return new TemplateEndpointHost(app, manager, t2Manager, client);
     }
 
     public async ValueTask DisposeAsync()

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Api.Contracts;
+using MsgHatch.Channels.Email;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Management;
@@ -93,9 +94,13 @@ public sealed class EndpointHost : IAsyncDisposable
         return new EndpointHost(app, manager, t2Manager, verifier, t2Verifier);
     }
 
-    /// <summary>The <c>/me</c> options of the tests: the user and the tenant of the claims that the headers give.</summary>
+    /// <summary>
+    /// The <c>/me</c> options of the tests: the user and the tenant of the claims that the headers give, and only the
+    /// channel <c>Email</c>.
+    /// </summary>
     public static void WithSignedInUser(MySubscriptionEndpointOptions options)
     {
+        options.Channels.Add(EmailChannel.Id);
         options.CurrentUser = static user => user.FindFirst(UserHeader)?.Value is { } id ? new UserId(id) : null;
         options.CurrentTenant = static user => user.FindFirst(TenantHeader)?.Value is { } tenant ? new TenantId(tenant) : null;
     }

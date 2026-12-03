@@ -9,10 +9,10 @@ namespace MsgHatch.Subscriptions.Api.Contracts.Tests.Unit;
 /// <summary>The mappings of a page and of the counts of the subscriptions in both directions (D228, D377).</summary>
 public sealed class SubscriptionPageAndCountResponseUnitTests(ScenarioRegistry scenario) : IClassFixture<ScenarioRegistry>
 {
-    public static TheoryData<string, string> InvalidPageRows => new()
+    public static TheoryData<string, SubscriptionPageResponse> InvalidPageRows => new()
     {
-        { "no list of items", """{"items":null,"next":null}""" },
-        { "a null item", """{"items":[null],"next":null}""" },
+        { "no list of items", new SubscriptionPageResponse(null!, null) },
+        { "a null item", new SubscriptionPageResponse([null!], null) },
     };
 
     public static TheoryData<string, SubscriptionCountResponse> InvalidCountRows => new()
@@ -37,11 +37,8 @@ public sealed class SubscriptionPageAndCountResponseUnitTests(ScenarioRegistry s
 
     [Theory]
     [MemberData(nameof(InvalidPageRows))]
-    public void ToPage_BodyThatTheContractDoesNotAllow_GivesSerializationFailed(string row, string json)
+    public void ToPage_BodyThatTheContractDoesNotAllow_GivesSerializationFailed(string row, SubscriptionPageResponse response)
     {
-        // Arrange
-        var response = JsonSerializer.Deserialize(json, SubscriptionEndpointJson.Default.SubscriptionPageResponse)!;
-
         // Act
         var page = response.ToPage(scenario.Registry);
 

@@ -5364,7 +5364,7 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
     - G-5: the SES and Resend options reject a control character in `SenderName`, and the clients quote a name with a special character.
 12. The names of the channels and the message types (B-8): `ChannelId.Create` and `MessageType.Create` give `ErrorOr`, as `UserId.Create` does. A name has at most 127 characters.
 13. The HTTP contract and the client addresses (D385):
-    - C-3: the `/me` routes accept only the channels and the settings that the host allows. A broker setting has at most 10 headers, the limit of SNS, and each header has a size limit.
+    - C-3: the `/me` routes accept only the channels of the new option `MySubscriptionEndpointOptions.Channels`, which is empty by default. Another channel gives 403 `Rejected`, and `GET /me/channels` gives only these channels. The settings validator of each channel checks the settings, as before. A broker setting has at most 10 headers, the limit of SNS, a header name has at most 256 characters, and a header value has at most 1,024 characters. The owner chose the channel list and these limits.
     - G-9: `POST .../resume` requires the content type `application/json`, as the routes with a body do.
     - H-9: the template routes have a request size limit of 8 MB.
     - H-14: the contracts use one set of JSON options with `RespectNullableAnnotations`. An enum value as an integer gives 400, and `ToCount` checks `Enum.IsDefined`.

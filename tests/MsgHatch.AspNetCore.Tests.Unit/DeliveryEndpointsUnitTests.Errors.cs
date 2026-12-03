@@ -49,7 +49,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
     [Theory]
     [InlineData("POST", "/delivery/channels/Test/pause", "{}")]
-    [InlineData("POST", "/delivery/channels/Test/resume", null)]
+    [InlineData("POST", "/delivery/channels/Test/resume", "{}")]
     [InlineData("POST", "/delivery/purge", """{"finishedBeforeUtc":"2030-01-01T00:00:00Z","maxCount":10}""")]
     [InlineData("DELETE", "/delivery/test-data", null)]
     public async Task GlobalRoute_TenantId_Gives400WithTheErrorTypeAndCallsNoService(string method, string path, string? body)
@@ -100,7 +100,7 @@ public sealed partial class DeliveryEndpointsUnitTests
         // Act
         var detail = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}", body: null), Ct)));
         var content = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}/content", body: null), Ct)));
-        var resume = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", body: null), Ct)));
+        var resume = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", body: "{}"), Ct)));
         var testData = StatusTitleAndCodeOf(await ProblemOf(await _host.Client.SendAsync(RequestOf("DELETE", "/delivery/test-data", body: null), Ct)));
 
         // Assert
@@ -179,6 +179,24 @@ public sealed partial class DeliveryEndpointsUnitTests
             (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
     }
 
+    [Theory]
+    [InlineData("no body", null)]
+    [InlineData("a text body", "text/plain")]
+    public async Task Resume_NoJsonContentType_Gives415AndCallsNoService_D385(string row, string? mediaType)
+    {
+        // Arrange
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/delivery/channels/Test/resume", UriKind.Relative))
+        {
+            Content = mediaType is null ? null : new StringContent("{}", Encoding.UTF8, mediaType), // G-9: a form of another site
+        };
+
+        // Act
+        var response = await _host.Client.SendAsync(request, Ct);
+
+        // Assert
+        Assert.Equal((row, HttpStatusCode.UnsupportedMediaType, 0), (row, response.StatusCode, _host.Calls.Count()));
+    }
+
     [Fact]
     public async Task Pause_BodyThatIsNotJson_Gives415AndCallsNoService()
     {
@@ -200,6 +218,21 @@ public sealed partial class DeliveryEndpointsUnitTests
     {
         // Act
         var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/purge", """{"finishedBeforeUtc":"2030-01-01T00:00:00Z"}"""), Ct);
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0),
+            (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
+    }
+
+    [Theory]
+    [InlineData("/delivery/inbox/retry", """{"status":2}""")]
+    [InlineData("/delivery/outbox/retry", """{"status":2}""")]
+    [InlineData("/delivery/outbox/retry", """{"targetKind":0,"targetId":"1"}""")]
+    public async Task Retry_EnumAsAnInteger_Gives400WithTheErrorTypeAndCallsNoService_D385(string path, string body)
+    {
+        // Act
+        var response = await _host.Client.SendAsync(RequestOf("POST", path, body), Ct);
 
         // Assert
         Assert.Equal(

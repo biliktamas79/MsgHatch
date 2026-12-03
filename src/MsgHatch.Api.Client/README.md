@@ -38,21 +38,21 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 [//]: # (options: RegistryApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API. |
+| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/registry` | Required. The prefix of `MapMsgHatchRegistry` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
 
 [//]: # (options: DeliveryApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API. |
+| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/delivery` | Required. The prefix of `MapMsgHatchDelivery` and `MapMsgHatchDeliveryContent` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
 
 [//]: # (options: TrafficApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the hub. |
+| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the hub, with `https`, or with `http` only for a loopback address. |
 | `HubPath` | `string` | `/hubs/traffic` | Required. The path of `MapMsgHatchTraffic` on the host. |
 | `AccessTokenProvider` | `Func<Task<string?>>?` | none | Only from code. Gives the token of each connection, or null for no token. |
 
@@ -81,6 +81,8 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 - Breaking: the delivery client sends the query values and the body values of a UTC time with the names of D379, so it needs the delivery routes of 0.16.0.
 - Breaking: `DeliveryApiClientOptionsValidator`, `RegistryApiClientOptionsValidator`, and `TrafficApiClientOptionsValidator` are internal, because only the setup methods build them (D380). The setup validates the options at the start, as before.
 - Breaking: The registry commands of a tenant key give the error of `DeliveryRules.CheckGlobalAction` with no HTTP call. The delivery and the registry clients run the new checks of `DeliveryRules` and `RegistryEntryRules` first (D385).
+- The clients send the body `{}` with the content type `application/json` for each `POST` with no body, for example the resume of a channel (D385).
+- Breaking: A `BaseAddress` with `http` fails the startup validation, except a loopback address, for example `http://localhost:5080/`, so a bearer token never goes as clear text over a network (D385).
 
 ### 0.11.0 (2026-12-01)
 

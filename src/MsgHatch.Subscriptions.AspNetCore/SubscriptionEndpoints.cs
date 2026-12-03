@@ -31,7 +31,7 @@ public static class SubscriptionEndpoints
         var options = new SubscriptionEndpointOptions();
         configure?.Invoke(options);
         var group = routes.MapGroup(prefix).WithMetadata(options);
-        new SubscriptionRoutes(signedInUser: null, signedInTenant: null).MapTo(group);
+        new SubscriptionRoutes(signedInUser: null, signedInTenant: null, signedInChannels: null).MapTo(group);
         SubscriptionRoutes.MapVerificationTo(group);
         return group;
     }
@@ -58,7 +58,8 @@ public static class SubscriptionEndpoints
         var currentUser = options.CurrentUser
             ?? throw new ArgumentException("MapMsgHatchMySubscriptions needs CurrentUser, which gives the signed-in user.", nameof(configure));
         var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me);
-        new SubscriptionRoutes(currentUser, options.CurrentTenant).MapTo(group);
+        HashSet<ChannelId> channels = [.. options.Channels];
+        new SubscriptionRoutes(currentUser, options.CurrentTenant, channels).MapTo(group);
         return group;
     }
 }

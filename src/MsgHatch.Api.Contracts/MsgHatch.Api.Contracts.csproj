@@ -10,4 +10,8 @@
     <ProjectReference Include="..\MsgHatch.Domain\MsgHatch.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\StrictEnumConverter.cs" Link="Shared\StrictEnumConverter.cs" />
+  </ItemGroup>
+
 </Project>
