@@ -23,8 +23,8 @@ public sealed class EntityFrameworkSubscriptionStoreIntegTests(MySqlFixture serv
         // Arrange
         var store = StoreOf(TenantKey.For(new TenantId(new string('€', 256))));
         var subscription = TestSubscriptions.A(
-            owner: SubscriptionOwner.ForCompany(new CompanyId(new string('€', 256))), type: new string('M', 256), kind: SubscriptionKind.OptOut,
-            channel: new ChannelId(new string('C', 256)));
+            owner: SubscriptionOwner.ForCompany(new CompanyId(new string('€', 256))), type: new string('M', 127), kind: SubscriptionKind.OptOut,
+            channel: new ChannelId(new string('C', 127)));
 
         // Act
         var first = await store.AddAsync(subscription, Ct);

@@ -1,10 +1,11 @@
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 
 namespace MsgHatch.Domain.Tests.Unit.Identity;
 
 public sealed class MessageTypeUnitTests
 {
-    public static TheoryData<string> ValidNames => ["OrderShipped", "Order_Shipped2", "A"];
+    public static TheoryData<string> ValidNames => ["OrderShipped", "Order_Shipped2", "A", new string('A', 126), new string('A', 127)];
 
     public static TheoryData<string?> InvalidNames => new()
     {
@@ -17,6 +18,7 @@ public sealed class MessageTypeUnitTests
         "Order Shipped",
         "Order:Shipped",
         "Ördér",
+        new string('A', 128), // B-8: a name has at most 127 characters
     };
 
     [Fact]
@@ -68,5 +70,27 @@ public sealed class MessageTypeUnitTests
 
         // Assert
         Assert.IsAssignableFrom<ArgumentException>(exception);
+    }
+
+    [Theory]
+    [MemberData(nameof(MessageTypeUnitTests.ValidNames))]
+    public void Create_ValidName_GivesTheIdWithTheName_B8(string name)
+    {
+        // Act
+        var type = MessageType.Create(name);
+
+        // Assert
+        Assert.Equal(name, type.Value.Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(MessageTypeUnitTests.InvalidNames))]
+    public void Create_InvalidName_GivesValidationFailed_B8(string? name)
+    {
+        // Act
+        var type = MessageType.Create(name);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, type.Error?.Type);
     }
 }

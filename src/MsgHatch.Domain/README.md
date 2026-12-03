@@ -238,6 +238,7 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 - Breaking: Each command of `IRegistryCommands` of a tenant key gives `Errors.ValidationFailed` of `DeliveryRules.CheckGlobalAction`, because the registry belongs to the whole system (D385).
 - Breaking: `DeliveryRules` refuses a time of the kind `DateTimeKind.Local`, and a filter `Type` or `Channel` that is the default of its id type. `DeliveryRules.CheckPurge` takes the finish time between the tenant key and the maximum count, and refuses a finish time of the kind `DateTimeKind.Local` (D385).
 - Breaking: `RegistryEntryRules` refuses an entry whose channel, message type, or disabled channel is the default of its id type (D385).
+- Breaking: A name of `ChannelId` or `MessageType`, and the name of a content type or a trace type, has at most 127 characters. `ChannelId.Create` and `MessageType.Create` check a name from outside, and give `Errors.ValidationFailed` for an invalid name, as `UserId.Create` does (B-8, D385).
 - In a host with no outbox store, for example with `Roles.None`, each call of the in-process `IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands` gives `Errors.NotFound`, which names `UseDeliveryApiClient` or `UseRegistryApiClient`. Before, the resolve threw `InvalidOperationException` (D385).
 
 ### 0.15.0 (2026-12-02)

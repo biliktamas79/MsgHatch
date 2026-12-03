@@ -687,8 +687,15 @@ The static class `Errors` has one `static readonly ErrorType` field for each row
 Identities (`MsgHatch.Domain.Identity`):
 
 ```csharp
-public readonly record struct MessageType(string Name);
-public readonly record struct ChannelId(string Name);
+public readonly record struct MessageType(string Name)
+{
+    public static ErrorOr<MessageType> Create(string? name);
+}
+
+public readonly record struct ChannelId(string Name)
+{
+    public static ErrorOr<ChannelId> Create(string? name);
+}
 
 public readonly record struct UserId
 {
@@ -725,7 +732,7 @@ public readonly record struct TenantKey
 }
 ```
 
-A message type name, a content type name, and a channel name contain only ASCII letters, ASCII digits, and `_`, and start with an ASCII letter. The registration rejects other names.
+A message type name, a content type name, and a channel name contain only ASCII letters, ASCII digits, and `_`, and start with an ASCII letter. The registration rejects other names. Each of these names, and the name of a trace type, has at most 127 characters. The constructor of `MessageType` or `ChannelId` throws `ArgumentException` for an invalid name, and `Create` gives `Errors.ValidationFailed`, as `UserId.Create` does (B-8, D385). The key columns of the stores keep their 256 characters.
 
 User ids, company ids, and tenant ids (D73, D114):
 - A `UserId`, a `CompanyId`, or a `TenantId` holds a string, so that each consumer keeps its own id type, for example `int`, `long`, `Guid`, or a string.

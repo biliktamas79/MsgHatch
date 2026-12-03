@@ -1,3 +1,4 @@
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 
 namespace MsgHatch.Domain.Tests.Unit.Identity;
@@ -42,5 +43,27 @@ public sealed class ChannelIdUnitTests
 
         // Assert
         Assert.IsAssignableFrom<ArgumentException>(exception);
+    }
+
+    [Theory]
+    [MemberData(nameof(MessageTypeUnitTests.ValidNames), MemberType = typeof(MessageTypeUnitTests))]
+    public void Create_ValidName_GivesTheIdWithTheName_B8(string name)
+    {
+        // Act
+        var channel = ChannelId.Create(name);
+
+        // Assert
+        Assert.Equal(name, channel.Value.Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(MessageTypeUnitTests.InvalidNames), MemberType = typeof(MessageTypeUnitTests))]
+    public void Create_InvalidName_GivesValidationFailed_B8(string? name)
+    {
+        // Act
+        var channel = ChannelId.Create(name);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, channel.Error?.Type);
     }
 }
