@@ -29,7 +29,7 @@ internal sealed class NotificationPipeline(
 
     public async ValueTask<ErrorOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
-        var found = FindRegistration<TEvent>();
+        var found = FindRegistration<TEvent>(context);
         if (found.IsError)
         {
             return found.Error;
@@ -57,7 +57,7 @@ internal sealed class NotificationPipeline(
     public async ValueTask<ErrorOr<NotificationResult>> ProcessAsync<TEvent>(
         TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
-        var found = FindRegistration<TEvent>();
+        var found = FindRegistration<TEvent>(context);
         if (found.IsError)
         {
             return found.Error;
@@ -191,7 +191,7 @@ internal sealed class NotificationPipeline(
     public async ValueTask<ErrorOr<IReadOnlyList<RouteResult>>> PreviewAsync<TEvent>(
         TEvent domainEvent, MessageContext context, IReadOnlyList<MessageRoute>? routes, CancellationToken ct)
     {
-        var found = FindRegistration<TEvent>();
+        var found = FindRegistration<TEvent>(context);
         if (found.IsError)
         {
             return found.Error;
@@ -206,8 +206,14 @@ internal sealed class NotificationPipeline(
             : ErrorOr<IReadOnlyList<RouteResult>>.ForValue(ToRouteResults(composed.Value.Routes, composed.Value.Outcomes));
     }
 
-    private ErrorOr<MessageRegistration<TEvent>> FindRegistration<TEvent>() =>
-        services.GetService<MessageRegistration<TEvent>>() is { } registration
+    /// <summary>
+    /// Finds the registration of the event type of an entry point. A context with the message id <see cref="Guid.Empty"/> or the
+    /// tenant <c>default(TenantId)</c> gives <see cref="Errors.ValidationFailed"/> first (D385).
+    /// </summary>
+    private ErrorOr<MessageRegistration<TEvent>> FindRegistration<TEvent>(MessageContext context) =>
+        context.MessageId == Guid.Empty ? new Error(Errors.ValidationFailed, "The message id of the context is not Guid.Empty.")
+        : context.Tenant is { Value: null } ? new Error(Errors.ValidationFailed, "The tenant of the context is not default(TenantId).")
+        : services.GetService<MessageRegistration<TEvent>>() is { } registration
             ? registration
             : new Error(Errors.NotFound, $"The event type {typeof(TEvent).Name} is not registered.");
 

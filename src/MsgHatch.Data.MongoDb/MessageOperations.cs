@@ -197,11 +197,19 @@ internal static class MessageOperations
         return _filter.And(filters);
     }
 
-    /// <summary>Reads one page newest first: the time of the add descending, then the id descending (D112). The page reads no content.</summary>
-    public static async Task<MessagePage<T>> PageAsync<T>(
+    /// <summary>
+    /// Reads one page newest first: the time of the add descending, then the id descending (D112). The page reads no content.
+    /// A limit below 1 gives <see cref="Errors.ValidationFailed"/>, because MongoDB reads each document for the limit 0 (F-6, D385).
+    /// </summary>
+    public static async Task<ErrorOr<MessagePage<T>>> PageAsync<T>(
         IMongoCollection<BsonDocument> documents, FilterDefinition<BsonDocument> filter, int limit, string[] content,
         Func<BsonDocument, T> summary, Func<T, DeliveryState> delivery, CancellationToken ct)
     {
+        if (limit < 1)
+        {
+            return new Error(Errors.ValidationFailed, "The limit of a page is at least 1.");
+        }
+
         var page = await documents.Find(filter)
             .Sort(Builders<BsonDocument>.Sort.Descending(CreatedAtTicks).Descending(MessageId))
             .Project(Builders<BsonDocument>.Projection.Combine(content.Select(static field => Builders<BsonDocument>.Projection.Exclude(field))))

@@ -6,7 +6,7 @@ namespace MsgHatch.Domain.Identity;
 
 /// <summary>
 /// The id of a tenant, as text (D73, D114). Two ids are equal when their texts are equal with ordinal comparison.
-/// The text is not empty, has at most 256 characters, and has no control characters.
+/// The text is not empty, has at most 256 characters, has no control characters, and is valid UTF-16, with no unpaired surrogate.
 /// </summary>
 public readonly record struct TenantId
 {
@@ -27,7 +27,7 @@ public readonly record struct TenantId
     public static ErrorOr<TenantId> Create(string? value) =>
         StringIds.IsValid(value)
             ? new TenantId(value)
-            : new Error(Errors.ValidationFailed, "An id is not empty, has at most 256 characters, and has no control characters.");
+            : new Error(Errors.ValidationFailed, StringIds.Rule);
 
     /// <summary>Maps an id of the consumer, for example an <see cref="int"/> or a <see cref="Guid"/>, with the invariant culture.</summary>
     /// <typeparam name="T">The type of the id of the consumer.</typeparam>

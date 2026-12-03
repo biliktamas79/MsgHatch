@@ -511,6 +511,38 @@ public sealed class InboxProcessorUnitTests
     }
 
     [Fact]
+    public async Task RunAsync_SecondCallWhileTheFirstRuns_ThrowsInvalidOperationException_D385()
+    {
+        // Arrange
+        await using var provider = Build();
+        var dispatcher = provider.GetRequiredService<IInboxProcessor>();
+        await using var running = new RunningLoop(dispatcher.RunAsync);
+        using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
+        using var guarded = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => dispatcher.RunAsync(guarded.Token).AsTask());
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+    }
+
+    [Fact]
+    public async Task RunAsync_CallAfterTheFirstStopped_RunsUntilItsTokenIsCancelled_D385()
+    {
+        // Arrange
+        await using var provider = Build();
+        var dispatcher = provider.GetRequiredService<IInboxProcessor>();
+        await new RunningLoop(dispatcher.RunAsync).StopAsync();
+
+        // Act
+        var exception = await Record.ExceptionAsync(async () => await new RunningLoop(dispatcher.RunAsync).StopAsync());
+
+        // Assert
+        Assert.Null(exception);
+    }
+
+    [Fact]
     public async Task RunAsync_NoPollingAndAFailWithANextTryTime_ClaimsAgainAtThatTimeWithNoSignal()
     {
         // Arrange

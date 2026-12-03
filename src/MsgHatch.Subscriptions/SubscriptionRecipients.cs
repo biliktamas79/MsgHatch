@@ -8,9 +8,14 @@ namespace MsgHatch.Subscriptions;
 /// their users are equal in the same order, so that a subscription read back from a store is equal to the stored one.
 /// </summary>
 /// <param name="Kind">The kind of the recipients.</param>
-/// <param name="Users">The named users, 1 to 100 different user ids, for <see cref="RecipientKind.NamedUsers"/>.</param>
+/// <param name="Users">
+/// The named users, 1 to 100 different user ids, for <see cref="RecipientKind.NamedUsers"/>. The value keeps a copy of the list.
+/// </param>
+/// <exception cref="ArgumentNullException">The list of the users is null.</exception>
 public sealed record SubscriptionRecipients(RecipientKind Kind, IReadOnlyList<UserId> Users)
 {
+    private readonly IReadOnlyList<UserId> _users = CopyOf(Users);
+
     /// <summary>The scope users of the owner.</summary>
     public static SubscriptionRecipients ScopeUsers { get; } = new(RecipientKind.ScopeUsers, []);
 
@@ -23,10 +28,15 @@ public sealed record SubscriptionRecipients(RecipientKind Kind, IReadOnlyList<Us
     /// <summary>Gives named users, in their order.</summary>
     /// <param name="users">The users. The value keeps a copy of the list.</param>
     /// <returns>The recipients.</returns>
-    public static SubscriptionRecipients ForUsers(IReadOnlyList<UserId> users)
+    /// <exception cref="ArgumentNullException">The list of the users is null.</exception>
+    public static SubscriptionRecipients ForUsers(IReadOnlyList<UserId> users) => new(RecipientKind.NamedUsers, users);
+
+    /// <summary>The named users. A <c>with</c> also keeps a copy of the list (C-12, D385).</summary>
+    /// <exception cref="ArgumentNullException">The list of the users is null.</exception>
+    public IReadOnlyList<UserId> Users
     {
-        ArgumentNullException.ThrowIfNull(users);
-        return new(RecipientKind.NamedUsers, [.. users]);
+        get => _users;
+        init => _users = CopyOf(value);
     }
 
     /// <inheritdoc />
@@ -44,5 +54,11 @@ public sealed record SubscriptionRecipients(RecipientKind Kind, IReadOnlyList<Us
         }
 
         return hash.ToHashCode();
+    }
+
+    private static UserId[] CopyOf(IReadOnlyList<UserId> users)
+    {
+        ArgumentNullException.ThrowIfNull(users, nameof(Users));
+        return [.. users];
     }
 }

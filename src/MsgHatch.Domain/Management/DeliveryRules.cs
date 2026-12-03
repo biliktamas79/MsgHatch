@@ -7,7 +7,8 @@ namespace MsgHatch.Domain.Management;
 /// The stateless rules of a delivery request (section 4.19, D292). A rule that fails gives
 /// <see cref="Errors.ValidationFailed"/>. The rules need no store and no clock, so a client runs them before a call (D234).
 /// The check that the finish time of a purge is not after the current time needs the clock of the server, so the delivery
-/// manager runs it after the rules.
+/// manager runs it after the rules. Each time is UTC, so a time of the kind <see cref="DateTimeKind.Local"/> fails, and a
+/// filter with the default of an id fails (D385).
 /// </summary>
 public static class DeliveryRules
 {
@@ -15,34 +16,42 @@ public static class DeliveryRules
     private const int _maxIds = 1000;
     private const int _maxNoteLength = 500;
 
-    /// <summary>Checks that the created times of a traffic query are in order.</summary>
+    /// <summary>Checks that the created times of a traffic query are not local times, and are in order.</summary>
     /// <param name="query">The query.</param>
     /// <returns>Null for a valid query, or the error of the first rule that fails.</returns>
     /// <exception cref="ArgumentNullException">The query is null.</exception>
     public static Error? Check(TrafficQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return CheckRange(query.CreatedFromUtc, query.CreatedToUtc);
+        return LocalTimeError(query.CreatedFromUtc, query.CreatedToUtc) ?? CheckRange(query.CreatedFromUtc, query.CreatedToUtc);
     }
 
-    /// <summary>Checks the limit of a page of the inbox, the ids, and the order of the created times.</summary>
+    /// <summary>
+    /// Checks the limit of a page of the inbox, the ids, the times, which are not local times and are in order, and the
+    /// message type, which is not the default of its type.
+    /// </summary>
     /// <param name="query">The query.</param>
     /// <returns>Null for a valid query, or the error of the first rule that fails.</returns>
     /// <exception cref="ArgumentNullException">The query is null.</exception>
     public static Error? Check(InboxQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return CheckPage(query.Ids, query.CreatedFromUtc, query.CreatedToUtc, query.Limit);
+        return CheckPage(query.Ids, query.CreatedFromUtc, query.CreatedToUtc, query.DueBeforeUtc, query.Limit)
+            ?? (query.Type is { Name: null } ? DefaultId() : null);
     }
 
-    /// <summary>Checks the limit of a page of the outbox, the ids, and the order of the created times.</summary>
+    /// <summary>
+    /// Checks the limit of a page of the outbox, the ids, the times, which are not local times and are in order, and the
+    /// message type and the channel, which are not the default of their type.
+    /// </summary>
     /// <param name="query">The query.</param>
     /// <returns>Null for a valid query, or the error of the first rule that fails.</returns>
     /// <exception cref="ArgumentNullException">The query is null.</exception>
     public static Error? Check(OutboxQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return CheckPage(query.Ids, query.CreatedFromUtc, query.CreatedToUtc, query.Limit);
+        return CheckPage(query.Ids, query.CreatedFromUtc, query.CreatedToUtc, query.DueBeforeUtc, query.Limit)
+            ?? (query is { Type.Name: null } or { Channel.Name: null } ? DefaultId() : null);
     }
 
     /// <summary>
@@ -89,19 +98,36 @@ public static class DeliveryRules
         CheckGlobalAction(key) ?? (note?.Length > _maxNoteLength ? Invalid($"The note has more than {_maxNoteLength} characters.") : null);
 
     /// <summary>
-    /// Checks a purge: an action on all tenants, with a maximum count of at least 1. The delivery manager also checks that the
-    /// finish time is not after the current time.
+    /// Checks a purge: an action on all tenants, with a finish time that is not a local time and a maximum count of at least 1.
+    /// The delivery manager also checks that the finish time is not after the current time.
     /// </summary>
     /// <param name="key">The tenant key of the service.</param>
+    /// <param name="finishedBeforeUtc">The finish time before which the purge deletes the messages.</param>
     /// <param name="maxCount">The maximum number of messages of each store.</param>
     /// <returns>Null for a valid purge, or the error of the first rule that fails.</returns>
-    public static Error? CheckPurge(TenantKey key, int maxCount) =>
-        CheckGlobalAction(key) ?? (maxCount < 1 ? Invalid("maxCount is less than 1.") : null);
+    public static Error? CheckPurge(TenantKey key, DateTime finishedBeforeUtc, int maxCount) =>
+        CheckGlobalAction(key) ?? LocalTimeError(finishedBeforeUtc) ?? (maxCount < 1 ? Invalid("maxCount is less than 1.") : null);
 
-    private static Error? CheckPage(IReadOnlyList<Guid>? ids, DateTime? createdFromUtc, DateTime? createdToUtc, int limit) =>
+    private static Error? CheckPage(
+        IReadOnlyList<Guid>? ids, DateTime? createdFromUtc, DateTime? createdToUtc, DateTime? dueBeforeUtc, int limit) =>
         limit is < 1 or > _maxLimit ? Invalid($"The limit is not 1 to {_maxLimit}.")
         : ids is { Count: 0 or > _maxIds } ? Invalid($"The ids are empty or more than {_maxIds}.")
-        : CheckRange(createdFromUtc, createdToUtc);
+        : LocalTimeError(createdFromUtc, createdToUtc, dueBeforeUtc) ?? CheckRange(createdFromUtc, createdToUtc);
+
+    private static Error? LocalTimeError(params ReadOnlySpan<DateTime?> times)
+    {
+        foreach (var time in times)
+        {
+            if (time?.Kind == DateTimeKind.Local)
+            {
+                return Invalid("A time of the API is UTC, so its kind is not DateTimeKind.Local.");
+            }
+        }
+
+        return null;
+    }
+
+    private static Error DefaultId() => Invalid("A filter is not the default of its id type.");
 
     private static Error? CheckRange(DateTime? createdFromUtc, DateTime? createdToUtc) =>
         createdFromUtc >= createdToUtc ? Invalid("createdFromUtc is not before createdToUtc.") : null;

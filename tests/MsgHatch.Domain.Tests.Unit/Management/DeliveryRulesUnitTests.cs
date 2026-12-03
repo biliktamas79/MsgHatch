@@ -12,6 +12,8 @@ public sealed class DeliveryRulesUnitTests
 {
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
     private static readonly DateTime _now = TestHost.Start.UtcDateTime;
+    private static readonly DateTime _local = DateTime.SpecifyKind(_now, DateTimeKind.Local);
+    private static readonly DateTime _unspecified = DateTime.SpecifyKind(_now, DateTimeKind.Unspecified);
 
     public static TheoryData<string, bool> RuleRows => new()
     {
@@ -35,6 +37,18 @@ public sealed class DeliveryRulesUnitTests
         { "inbox created from after created to", false },
         { "outbox created from at created to", false },
         { "outbox created from before created to", true },
+        { "inbox created from local", false },
+        { "inbox created to local", false },
+        { "inbox due before local", false },
+        { "outbox created from local", false },
+        { "outbox created to local", false },
+        { "outbox due before local", false },
+        { "outbox created from unspecified", true },
+        { "traffic created from local", false },
+        { "traffic created to local", false },
+        { "inbox type default", false },
+        { "outbox type default", false },
+        { "outbox channel default", false },
         { "inbox bulk action with only limit, cursor, and test flag", false },
         { "inbox bulk action with a status", true },
         { "inbox bulk action with limit 0", false },
@@ -50,6 +64,8 @@ public sealed class DeliveryRulesUnitTests
         { "purge max count 0", false },
         { "purge max count 1", true },
         { "purge of a tenant", false },
+        { "purge finished before local", false },
+        { "purge finished before unspecified", true },
     };
 
     public static TheoryData<string> OutboxFilterRows =>
@@ -114,6 +130,18 @@ public sealed class DeliveryRulesUnitTests
         "inbox created from after created to" => DeliveryRules.Check(new InboxQuery(CreatedFromUtc: _now, CreatedToUtc: _now.AddTicks(-1))),
         "outbox created from at created to" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _now, CreatedToUtc: _now)),
         "outbox created from before created to" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _now.AddTicks(-1), CreatedToUtc: _now)),
+        "inbox created from local" => DeliveryRules.Check(new InboxQuery(CreatedFromUtc: _local)), // B-12: a local time
+        "inbox created to local" => DeliveryRules.Check(new InboxQuery(CreatedToUtc: _local)), // B-12: a local time
+        "inbox due before local" => DeliveryRules.Check(new InboxQuery(DueBeforeUtc: _local)), // B-12: a local time
+        "outbox created from local" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _local)), // B-12: a local time
+        "outbox created to local" => DeliveryRules.Check(new OutboxQuery(CreatedToUtc: _local)), // B-12: a local time
+        "outbox due before local" => DeliveryRules.Check(new OutboxQuery(DueBeforeUtc: _local)), // B-12: a local time
+        "outbox created from unspecified" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _unspecified)),
+        "traffic created from local" => DeliveryRules.Check(new TrafficQuery(CreatedFromUtc: _local)), // B-12: a local time
+        "traffic created to local" => DeliveryRules.Check(new TrafficQuery(CreatedToUtc: _local)), // B-12: a local time
+        "inbox type default" => DeliveryRules.Check(new InboxQuery(Type: default(MessageType))), // B-13: a default id
+        "outbox type default" => DeliveryRules.Check(new OutboxQuery(Type: default(MessageType))), // B-13: a default id
+        "outbox channel default" => DeliveryRules.Check(new OutboxQuery(Channel: default(ChannelId))), // B-13: a default id
         "inbox bulk action with only limit, cursor, and test flag" =>
             DeliveryRules.CheckBulkAction(new InboxQuery(IncludeTest: true, Limit: 10, After: new MessageCursor(_now, Guid.NewGuid()))),
         "inbox bulk action with a status" => DeliveryRules.CheckBulkAction(new InboxQuery(Status: DeliveryStatus.Failed)),
@@ -128,9 +156,11 @@ public sealed class DeliveryRulesUnitTests
         "pause of a tenant" => DeliveryRules.CheckPause(_t1, note: null),
         "global action of no tenant" => DeliveryRules.CheckGlobalAction(TenantKey.None),
         "global action of a tenant" => DeliveryRules.CheckGlobalAction(_t1),
-        "purge max count 0" => DeliveryRules.CheckPurge(TenantKey.None, 0),
-        "purge max count 1" => DeliveryRules.CheckPurge(TenantKey.None, 1),
-        "purge of a tenant" => DeliveryRules.CheckPurge(_t1, 10),
+        "purge max count 0" => DeliveryRules.CheckPurge(TenantKey.None, _now, 0),
+        "purge max count 1" => DeliveryRules.CheckPurge(TenantKey.None, _now, 1),
+        "purge of a tenant" => DeliveryRules.CheckPurge(_t1, _now, 10),
+        "purge finished before local" => DeliveryRules.CheckPurge(TenantKey.None, _local, 1), // B-12: a local time
+        "purge finished before unspecified" => DeliveryRules.CheckPurge(TenantKey.None, _unspecified, 1),
         _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No rule has this row."),
     };
 

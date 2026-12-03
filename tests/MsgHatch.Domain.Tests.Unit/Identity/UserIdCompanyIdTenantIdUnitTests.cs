@@ -43,12 +43,19 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
         new string('a', 257), // I5: one above the maximum length
         "a\u0001b"); // I5: a control character
 
+    /// <summary>The texts that are not valid UTF-16 (B-7). The discovery does not serialize them, because a serializer can change a lone surrogate to U+FFFD.</summary>
+    public static TheoryData<IdKind, string?> UnpairedSurrogateTexts => ForEachKind<string?>(
+        "a\uD800b", // B-7: a high surrogate with no low surrogate
+        "a\uDC00", // B-7: a low surrogate at the end, with no high surrogate
+        "\uDC00\uD800"); // B-7: a pair in the wrong order
+
     public static TheoryData<IdKind, string> ValidTexts => ForEachKind<string>(
         new string('a', 256), // I5: at the maximum length
         "a", // one character, the minimum length
         "auth0|abc", // I5
         " ", // only whitespace is not a rule of the design
-        "Ősz-űr \"<&>\\"); // accented and special characters
+        "Ősz-űr \"<&>\\", // accented and special characters
+        "a\uD83D\uDE00"); // B-7: a surrogate pair is valid UTF-16
 
     [Theory]
     [MemberData(nameof(IntRows))]
@@ -131,6 +138,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
 
     [Theory]
     [MemberData(nameof(InvalidTexts))]
+    [MemberData(nameof(UnpairedSurrogateTexts), DisableDiscoveryEnumeration = true)]
     public void Create_InvalidText_ReturnsValidationFailed(IdKind kind, string? text)
     {
         // Act
@@ -154,6 +162,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
 
     [Theory]
     [MemberData(nameof(InvalidTexts))]
+    [MemberData(nameof(UnpairedSurrogateTexts), DisableDiscoveryEnumeration = true)]
     public void Constructor_InvalidText_ThrowsArgumentException(IdKind kind, string? text)
     {
         // Act

@@ -15,6 +15,7 @@ public interface IOutboxDispatcher
     /// </summary>
     /// <param name="ct">The token that stops the loops.</param>
     /// <returns>A task that completes when all loops stopped.</returns>
+    /// <exception cref="InvalidOperationException">A <c>RunAsync</c> of this dispatcher still runs (D385).</exception>
     ValueTask RunAsync(CancellationToken ct);
 
     /// <summary>Claims one batch for each published channel, and publishes each claimed message.</summary>

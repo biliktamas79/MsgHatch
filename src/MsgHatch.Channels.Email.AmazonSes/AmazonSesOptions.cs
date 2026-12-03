@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text;
 
 namespace MsgHatch.Channels.Email.AmazonSes;
 
@@ -21,8 +22,12 @@ public sealed class AmazonSesOptions
     [RegularExpression("^[ -~]+$")]
     public string SenderEmail { get; set; } = string.Empty;
 
-    /// <summary>The name of the sender, or null for no name.</summary>
+    /// <summary>
+    /// The name of the sender, or null for no name. A control character fails the startup validation, because it can start
+    /// another header (D385).
+    /// </summary>
     [MaxLength(100)]
+    [RegularExpression(@"^\P{Cc}*$")]
     public string? SenderName { get; set; }
 
     /// <summary>The AWS region of SES, for example <c>eu-west-1</c>, or null for the region of the AWS SDK configuration.</summary>
@@ -32,10 +37,14 @@ public sealed class AmazonSesOptions
     /// <summary>
     /// The sender address: <c>"{SenderName} &lt;{SenderEmail}&gt;"</c>, or only <see cref="SenderEmail"/> when the name is
     /// empty, or when <see cref="SenderEmail"/> already contains <c>&lt;</c> and <c>&gt;</c>. A name with letters outside
-    /// 7-bit ASCII is in the MIME encoded-word syntax of RFC 2047.
+    /// 7-bit ASCII is in the MIME encoded-word syntax of RFC 2047. An ASCII name with a special character is in double
+    /// quotes (D385).
     /// </summary>
     internal string SenderAddress =>
         string.IsNullOrWhiteSpace(SenderName) || (SenderEmail.Contains('<', StringComparison.Ordinal) && SenderEmail.Contains('>', StringComparison.Ordinal))
             ? SenderEmail
-            : $"{EncodedWords.Of(SenderName)} <{SenderEmail}>";
+            : $"{NameOf(SenderName)} <{SenderEmail}>";
+
+    private static string NameOf(string name) =>
+        Ascii.IsValid(name) ? DisplayNames.QuotedIfSpecial(name) : EncodedWords.Of(name);
 }

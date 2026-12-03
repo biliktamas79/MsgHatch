@@ -39,5 +39,5 @@ internal sealed class HttpDeliveryCommands(DeliveryApi api, TenantKey key) : IDe
         DeliveryRules.CheckGlobalAction(key) is { } invalid ? invalid : await api.DeleteTestDataAsync(ct);
 
     public async ValueTask<ErrorOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
-        DeliveryRules.CheckPurge(key, maxCount) is { } invalid ? invalid : await api.PurgeAsync(new PurgeRequest(finishedBeforeUtc, maxCount), ct);
+        DeliveryRules.CheckPurge(key, finishedBeforeUtc, maxCount) is { } invalid ? invalid : await api.PurgeAsync(new PurgeRequest(finishedBeforeUtc, maxCount), ct);
 }

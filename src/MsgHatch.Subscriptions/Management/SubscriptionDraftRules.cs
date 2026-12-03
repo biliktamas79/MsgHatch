@@ -22,10 +22,20 @@ public static class SubscriptionDraftRules
         ArgumentNullException.ThrowIfNull(draft);
         var recipients = draft.Recipients ?? SubscriptionRecipients.ScopeUsers;
         return !OwnerMatchesItsLevel(draft.Owner) ? Invalid("The owner does not match its level.")
+            : HasADefaultId(draft, recipients) ? Invalid("The message type, the channel, and each named user are not the default of their id type.")
             : draft.Kind == SubscriptionKind.OptOut ? OptOutError(draft, recipients)
             : draft.Channel is null || draft.Settings is null ? Invalid("A channel subscription has a channel and settings.")
+            : HasAnEmptyLanguage(draft.Settings) ? Invalid("The language of the settings is null or the name of a culture, and is not empty.")
             : RecipientsError(draft, recipients);
     }
+
+    /// <summary>The default of an id has no text, so a store or a resolution fails much later (B-13, D385).</summary>
+    private static bool HasADefaultId(SubscriptionDraft draft, SubscriptionRecipients recipients) =>
+        draft is { Type.Name: null } or { Channel.Name: null } || recipients.Users.Any(static user => user.Value is null);
+
+    /// <summary>An empty language is the invariant culture, which no template has (C-10, D385).</summary>
+    private static bool HasAnEmptyLanguage(ChannelSettings settings) =>
+        settings is ILanguageSettings { Language: { } language } && string.IsNullOrWhiteSpace(language);
 
     private static bool OwnerMatchesItsLevel(SubscriptionOwner owner) => owner.Level switch
     {

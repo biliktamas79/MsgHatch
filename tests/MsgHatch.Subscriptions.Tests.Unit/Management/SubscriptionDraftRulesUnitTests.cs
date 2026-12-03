@@ -53,6 +53,16 @@ public sealed class SubscriptionDraftRulesUnitTests
             "2.3.15: a subscription for named users with a Bcc address",
             Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(Bcc: ["copy@acme.example"]), recipients: NamedUsers("2")), 400
         },
+        { "B-13: the default message type", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings()) with { Type = default }, 400 },
+        { "B-13: the default channel", Draft(User("1"), "A", default(ChannelId), new EmailChannelSettings()), 400 },
+        { "B-13: an opt-out of the default channel", Draft(User("1"), "A", default(ChannelId), null, SubscriptionKind.OptOut), 400 },
+        {
+            "B-13: a default named user",
+            Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: SubscriptionRecipients.ForUsers([new UserId("2"), default])), 400
+        },
+        { "C-10: an empty language", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(Language: "")), 400 },
+        { "C-10: a language of white space", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(Language: " ")), 400 },
+        { "C-10: a language", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(Language: "de-DE")), null },
     };
 
     [Theory]

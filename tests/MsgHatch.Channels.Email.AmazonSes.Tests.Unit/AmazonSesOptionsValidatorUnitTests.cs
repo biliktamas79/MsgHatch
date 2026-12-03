@@ -35,6 +35,17 @@ public sealed class AmazonSesOptionsValidatorUnitTests
         { 101, [_senderName] },
     };
 
+    public static TheoryData<string, string[]> SenderNameTextRows => new()
+    {
+        { "Example Shop", [] },
+        { "Példa Kft.", [] },
+        { "Smith, John", [] },
+        { "Example\r\nBcc: other@example.com", [_senderName] },
+        { "Example\tShop", [_senderName] },
+        { "Example\u007F", [_senderName] },
+        { "Example\u0085", [_senderName] },
+    };
+
     public static TheoryData<string?, string[]> RegionRows => new()
     {
         { null, [] },
@@ -76,6 +87,20 @@ public sealed class AmazonSesOptionsValidatorUnitTests
     {
         // Arrange
         var options = new AmazonSesOptions { SenderEmail = "noreply@example.com", Region = value };
+
+        // Act
+        var result = _validator.Validate(null, options);
+
+        // Assert
+        Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
+    }
+
+    [Theory]
+    [MemberData(nameof(SenderNameTextRows))]
+    public void Validate_SenderNameWithAControlCharacter_Fails_D385(string value, string[] expectedFailedProperties)
+    {
+        // Arrange
+        var options = new AmazonSesOptions { SenderEmail = "noreply@example.com", SenderName = value }; // G-5: a control character can start another header
 
         // Act
         var result = _validator.Validate(null, options);

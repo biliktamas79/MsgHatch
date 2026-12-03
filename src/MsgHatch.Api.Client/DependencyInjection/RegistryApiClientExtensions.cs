@@ -45,7 +45,7 @@ public static class RegistryApiClientExtensions
         configureHttp?.Invoke(http);
         return builder
             .UseRegistryQueries(static (services, _) => new HttpRegistryQueries(ApiOf(services)), nameof(UseRegistryApiClient))
-            .UseRegistryCommands(static (services, _) => new HttpRegistryCommands(ApiOf(services)), nameof(UseRegistryApiClient));
+            .UseRegistryCommands(static (services, key) => new HttpRegistryCommands(ApiOf(services), key), nameof(UseRegistryApiClient));
     }
 
     /// <summary>Selects the HTTP client of the API at a base address for <see cref="IRegistryQueries"/> and <see cref="IRegistryCommands"/>.</summary>

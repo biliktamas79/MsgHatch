@@ -7,28 +7,32 @@ using MsgHatch.Domain.Routing;
 namespace MsgHatch.Api.Client;
 
 /// <summary>
-/// The registry commands over HTTP (D227, D283, D284). A save runs <see cref="RegistryEntryRules"/> first, and gives the
-/// error of a rule with no HTTP call (D285). A <see cref="ChannelId"/> is valid by its type, so the check and a reset run
-/// no rule before the call. Each tenant key acts on the same registry, because the registry belongs to the whole system
-/// (D269).
+/// The registry commands over HTTP (D227, D283, D284). The registry belongs to the whole system (D269), so each command of a
+/// tenant key gives the error of <see cref="DeliveryRules.CheckGlobalAction"/> with no HTTP call, as the in-process commands do
+/// (D385). A save runs <see cref="RegistryEntryRules"/> first, and gives the error of a rule with no HTTP call (D285).
 /// </summary>
 /// <param name="api">The generated client of the routes.</param>
-internal sealed class HttpRegistryCommands(RegistryApi api) : IRegistryCommands
+/// <param name="key">The tenant key of the service.</param>
+internal sealed class HttpRegistryCommands(RegistryApi api, TenantKey key) : IRegistryCommands
 {
     public async ValueTask<ErrorOr<ChannelCheck>> CheckChannelAsync(ChannelId channel, CancellationToken ct) =>
-        ApiResults.One(await api.CheckChannelAsync(channel.Name, ct), static body => body.ToCheck());
+        DeliveryRules.CheckGlobalAction(key) is { } invalid
+            ? invalid
+            : ApiResults.One(await api.CheckChannelAsync(channel.Name, ct), static body => body.ToCheck());
 
     public async ValueTask<ErrorOr<ChannelEntry>> SaveChannelAsync(ChannelEntry entry, CancellationToken ct) =>
-        RegistryEntryRules.Check(entry) is { } invalid
+        (DeliveryRules.CheckGlobalAction(key) ?? RegistryEntryRules.Check(entry)) is { } invalid
             ? invalid
             : ApiResults.One(await api.SaveChannelAsync(entry.Channel.Name, ChannelEntryRequest.From(entry), ct), static body => body.ToEntry());
 
     public async ValueTask<ErrorOr<MessageTypeEntry>> SaveMessageTypeAsync(MessageTypeEntry entry, CancellationToken ct) =>
-        RegistryEntryRules.Check(entry) is { } invalid
+        (DeliveryRules.CheckGlobalAction(key) ?? RegistryEntryRules.Check(entry)) is { } invalid
             ? invalid
             : ApiResults.One(await api.SaveMessageTypeAsync(entry.Type.Name, MessageTypeEntryRequest.From(entry), ct), static body => body.ToEntry());
 
-    public async ValueTask<Error?> ResetChannelAsync(ChannelId channel, CancellationToken ct) => await api.ResetChannelAsync(channel.Name, ct);
+    public async ValueTask<Error?> ResetChannelAsync(ChannelId channel, CancellationToken ct) =>
+        DeliveryRules.CheckGlobalAction(key) ?? await api.ResetChannelAsync(channel.Name, ct);
 
-    public async ValueTask<Error?> ResetMessageTypeAsync(MessageType type, CancellationToken ct) => await api.ResetMessageTypeAsync(type.Name, ct);
+    public async ValueTask<Error?> ResetMessageTypeAsync(MessageType type, CancellationToken ct) =>
+        DeliveryRules.CheckGlobalAction(key) ?? await api.ResetMessageTypeAsync(type.Name, ct);
 }

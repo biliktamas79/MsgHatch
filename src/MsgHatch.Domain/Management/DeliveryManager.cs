@@ -231,7 +231,7 @@ internal sealed class DeliveryManager(
 
     public async ValueTask<ErrorOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
-        if ((DeliveryRules.CheckPurge(key, maxCount) ?? FinishTimeError(finishedBeforeUtc)) is { } error)
+        if ((DeliveryRules.CheckPurge(key, finishedBeforeUtc, maxCount) ?? FinishTimeError(finishedBeforeUtc)) is { } error)
         {
             return error;
         }

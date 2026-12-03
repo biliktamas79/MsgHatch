@@ -23,6 +23,7 @@ public abstract class RegistryCommandsTestsBase<T>
     where T : class, IRegistryCommands
 {
     private static readonly Error _unavailable = new(Errors.Unavailable, "The provider is not available.");
+    private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
 
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -263,6 +264,34 @@ public abstract class RegistryCommandsTestsBase<T>
 
         // Assert
         Assert.Equal(Errors.ValidationFailed.Code, saved.Error?.Type.Code);
+    }
+
+    [Fact]
+    public async Task CheckChannelAsync_ServiceOfATenant_GivesValidationFailedAndAddsNoRow_D385()
+    {
+        // Arrange
+        await using var host = await StartWithACheckAsync(error: new Error(Errors.Unavailable));
+
+        // Act
+        var check = await host.Service(_t1).CheckChannelAsync(TestChannel.Id, Ct); // a channel is global (D106)
+
+        // Assert
+        Assert.Equal((Errors.ValidationFailed.Code, ""), (check.Error?.Type.Code, await RowsAsync(host)));
+    }
+
+    [Theory]
+    [MemberData(nameof(RegistryTestHost.EntryCommandRows), MemberType = typeof(RegistryTestHost))]
+    public async Task EntryCommand_ServiceOfATenant_GivesValidationFailedAndCallsNoWriter_D385(string command)
+    {
+        // Arrange
+        var writer = Substitute.For<IRegistryWriter>();
+        await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton(writer));
+
+        // Act
+        var error = await RegistryTestHost.RunEntryCommandAsync(host.Service(_t1), command, Ct); // the registry is global (D106)
+
+        // Assert
+        Assert.Equal((Errors.ValidationFailed.Code, 0), (error?.Type.Code, writer.ReceivedCalls().Count()));
     }
 
     [Fact]

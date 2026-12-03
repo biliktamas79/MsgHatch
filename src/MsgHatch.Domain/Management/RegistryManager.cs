@@ -17,15 +17,17 @@ namespace MsgHatch.Domain.Management;
 /// store is the error of the query. The channel check runs the health check of the transport of the host, and records a
 /// new state with the store methods of D277, as the outbox loop does (D283). A save runs <see cref="RegistryEntryRules"/>
 /// first, and then calls the writer. With no writer, each save and each reset gives <see cref="Errors.NotFound"/> (D284).
+/// The registry belongs to the whole system, so each command of a tenant key gives the error of
+/// <see cref="DeliveryRules.CheckGlobalAction"/> first (D385).
 /// </summary>
 internal sealed class RegistryManager(
-    IMessageRegistry registry, IRegistryWriter? writer, IOutboxDispatchStore outbox, IEnumerable<ITransport> transports,
+    TenantKey key, IMessageRegistry registry, IRegistryWriter? writer, IOutboxDispatchStore outbox, IEnumerable<ITransport> transports,
     IOptionsMonitor<ChannelDownOptions> downOptions, IDispatchSignal signal, TimeProvider time)
     : IRegistryQueries, IRegistryCommands
 {
-    public static RegistryManager Create(IServiceProvider services) =>
+    public static RegistryManager Create(IServiceProvider services, TenantKey key) =>
         new(
-            services.GetRequiredService<IMessageRegistry>(), services.GetService<IRegistryWriter>(),
+            key, services.GetRequiredService<IMessageRegistry>(), services.GetService<IRegistryWriter>(),
             services.GetRequiredService<IOutboxDispatchStore>(), services.GetServices<ITransport>(),
             services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>(), services.GetRequiredService<IDispatchSignal>(),
             services.GetRequiredService<TimeProvider>());
@@ -83,6 +85,11 @@ internal sealed class RegistryManager(
 
     public async ValueTask<ErrorOr<ChannelCheck>> CheckChannelAsync(ChannelId channel, CancellationToken ct)
     {
+        if (DeliveryRules.CheckGlobalAction(key) is { } global)
+        {
+            return global;
+        }
+
         if (registry.FindChannel(channel) is null)
         {
             return new Error(Errors.NotFound, "The channel is not registered.");
@@ -104,20 +111,20 @@ internal sealed class RegistryManager(
     }
 
     public async ValueTask<ErrorOr<ChannelEntry>> SaveChannelAsync(ChannelEntry entry, CancellationToken ct) =>
-        RegistryEntryRules.Check(entry) is { } invalid ? invalid
+        (DeliveryRules.CheckGlobalAction(key) ?? RegistryEntryRules.Check(entry)) is { } invalid ? invalid
         : writer is null ? NoWriter()
         : await writer.SaveChannelAsync(entry, ct);
 
     public async ValueTask<ErrorOr<MessageTypeEntry>> SaveMessageTypeAsync(MessageTypeEntry entry, CancellationToken ct) =>
-        RegistryEntryRules.Check(entry) is { } invalid ? invalid
+        (DeliveryRules.CheckGlobalAction(key) ?? RegistryEntryRules.Check(entry)) is { } invalid ? invalid
         : writer is null ? NoWriter()
         : await writer.SaveMessageTypeAsync(entry, ct);
 
     public async ValueTask<Error?> ResetChannelAsync(ChannelId channel, CancellationToken ct) =>
-        writer is null ? NoWriter() : await writer.ResetChannelAsync(channel, ct);
+        DeliveryRules.CheckGlobalAction(key) ?? (writer is null ? NoWriter() : await writer.ResetChannelAsync(channel, ct));
 
     public async ValueTask<Error?> ResetMessageTypeAsync(MessageType type, CancellationToken ct) =>
-        writer is null ? NoWriter() : await writer.ResetMessageTypeAsync(type, ct);
+        DeliveryRules.CheckGlobalAction(key) ?? (writer is null ? NoWriter() : await writer.ResetMessageTypeAsync(type, ct));
 
     /// <summary>The error of a save or a reset in a host with no registry writer, for example a setup in code (D284).</summary>
     private static Error NoWriter() =>

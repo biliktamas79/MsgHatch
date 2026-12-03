@@ -61,6 +61,7 @@ services.AddMsgHatch()
 
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
 - Breaking: `MongoDbDispatchSignal` and `MongoDbStoreOptionsValidator` are internal, because only the setup methods build them (D380). A host selects the signal with `UseMongoDbDispatchSignal`, and the setup validates the options at the start, as before.
+- Breaking: `QueryAsync` of the inbox store and of the outbox store gives `Errors.ValidationFailed` for a limit below 1. Before, MongoDB read each document of the tenant for the limit 0 (D385).
 
 ### 0.15.0 (2026-12-02)
 

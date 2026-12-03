@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\AwsRetryAfter.cs" Link="Shared\AwsRetryAfter.cs" />
+    <Compile Include="..\Shared\DisplayNames.cs" Link="Shared\DisplayNames.cs" />
   </ItemGroup>
 
 </Project>

@@ -5355,7 +5355,7 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
     - A-15: a second `RunAsync` of one dispatcher, while the first one runs, throws `InvalidOperationException`.
     - B-7: the ids reject a text that is not valid UTF-16, for example an unpaired surrogate.
     - B-9: the registry commands of a tenant reject a change of global state, as `CheckGlobalAction` of the delivery commands does.
-    - B-10: the setup validator reports each management interface with no selection, also with `Roles.None`.
+    - B-10: in a host with no outbox store, for example with `Roles.None`, each call of the in-process delivery and registry managers gives `Errors.NotFound` with the name of the setup method of the API client. The setup check does not change, so the documented setup with only `UseSubscriptionApiClient` still starts. The owner chose this over a setup check that reports each management interface with no selection.
     - B-12: `DeliveryRules` rejects a time of the kind `DateTimeKind.Local`.
     - B-13: the entry points reject a default id, for example `default(UserId)`.
     - C-10: the subscription rules reject an empty language.

@@ -690,7 +690,7 @@ A state row is one `insertOne`, and a duplicate key of the unique index means th
 - `MongoDbInboxStore` and `MongoDbOutboxStore` are the dispatch stores. `For(key)` gives the tenant store of a key.
 - The tenant is the field `tenant`, with null for no tenant. A unique index treats null as one value, so the store needs no empty text for no tenant.
 - `AddAsync` is one unordered `insertMany` with no transaction, which skips each document whose key is stored (D186). So a second add of a key changes nothing, also from a parallel caller, and the stores work on a server with no replica set. A server failure can store a part of a batch. The next add of the same messages adds the rest.
-- A query is one `find` with the filters, the sort `delivery.createdAtUtc.t` descending and `delivery.id` descending (D112), and a projection with no content. A retry is one `updateMany` with a pipeline that gives a failed message new tries with `$cond` (D111).
+- A query is one `find` with the filters, the sort `delivery.createdAtUtc.t` descending and `delivery.id` descending (D112), and a projection with no content. A limit below 1 gives `Errors.ValidationFailed`, because MongoDB reads each document for the limit 0 (D385). A retry is one `updateMany` with a pipeline that gives a failed message new tries with `$cond` (D111).
 - A purge reads the finished documents in the order of their finish time, `$ifNull` of `lastTryAtUtc.t` and `createdAtUtc.t`, up to `maxCount`, and deletes these documents with a filter that they are still finished (D128). A count is one aggregation with `$group` by the message type, the channel, the status, and the test flag, and `$min` of the due time of the pending documents (D164).
 
 ### 5.6 Subscription store

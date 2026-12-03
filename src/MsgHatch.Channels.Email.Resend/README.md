@@ -31,7 +31,7 @@ services.AddMsgHatch()
 |---|---|---|---|
 | `ApiKey` | `string` | none | Required. An API key with the permission "sending access" is enough. Keep it in a secret store, not in `appsettings.json`. |
 | `SenderEmail` | `string` | none | Required. The sender address of each email with no address of its own. Its domain must be verified in Resend. |
-| `SenderName` | `string?` | none | At most 100 characters. |
+| `SenderName` | `string?` | none | At most 100 characters, with no control character. A name with one of the characters `,;<>()[]:`, a double quote, or a backslash is sent in double quotes. |
 
 [//]: # (snippet: options)
 ```json
@@ -52,6 +52,7 @@ The example has no `ApiKey`, because the key comes from a secret store, for exam
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `ResendOptionsValidator` is internal, because only `UseResend` builds it (D380). The setup validates the options at the start, as before.
+- Breaking: A `SenderName` with a control character fails the startup validation, because it can start another header. A sender name with one of the characters `,;<>()[]:`, a double quote, or a backslash is sent in double quotes (D385).
 
 ### 0.13.0 (2026-12-02)
 

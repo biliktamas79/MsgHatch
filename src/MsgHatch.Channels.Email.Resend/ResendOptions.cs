@@ -24,16 +24,21 @@ public sealed class ResendOptions
     [EmailAddress]
     public string SenderEmail { get; set; } = string.Empty;
 
-    /// <summary>The name of the sender, or null for no name.</summary>
+    /// <summary>
+    /// The name of the sender, or null for no name. A control character fails the startup validation, because it can start
+    /// another header (D385).
+    /// </summary>
     [MaxLength(100)]
+    [RegularExpression(@"^\P{Cc}*$")]
     public string? SenderName { get; set; }
 
     /// <summary>
     /// The sender address: <c>"{SenderName} &lt;{SenderEmail}&gt;"</c>, or only <see cref="SenderEmail"/> when the name is
-    /// empty, or when <see cref="SenderEmail"/> already contains <c>&lt;</c> and <c>&gt;</c>.
+    /// empty, or when <see cref="SenderEmail"/> already contains <c>&lt;</c> and <c>&gt;</c>. A name with a special
+    /// character is in double quotes (D385).
     /// </summary>
     internal string SenderAddress =>
         string.IsNullOrWhiteSpace(SenderName) || (SenderEmail.Contains('<', StringComparison.Ordinal) && SenderEmail.Contains('>', StringComparison.Ordinal))
             ? SenderEmail
-            : $"{SenderName} <{SenderEmail}>";
+            : $"{DisplayNames.QuotedIfSpecial(SenderName)} <{SenderEmail}>";
 }

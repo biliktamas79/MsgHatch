@@ -85,18 +85,28 @@ public static class ServiceCollectionExtensions
                 inner, Loggers.For<OutboxDispatcherLoggingWrapper>(services), services.GetRequiredService<TimeProvider>())));
         return new MsgHatchBuilder(services, setup)
             .AddDefaultTenantService<IRegistryQueries>(
-                ServiceLifetime.Scoped, static (tenantServices, _) => RegistryManager.Create(tenantServices), RegistryQueriesLoggingWrapper.Wrap)
+                ServiceLifetime.Scoped,
+                static (tenantServices, key) => HasOutboxStore(tenantServices) ? RegistryManager.Create(tenantServices, key) : NoOutboxStoreRegistry.Instance,
+                RegistryQueriesLoggingWrapper.Wrap)
             .AddDefaultTenantService<IRegistryCommands>(
-                ServiceLifetime.Scoped, static (tenantServices, _) => RegistryManager.Create(tenantServices), RegistryCommandsLoggingWrapper.Wrap)
+                ServiceLifetime.Scoped,
+                static (tenantServices, key) => HasOutboxStore(tenantServices) ? RegistryManager.Create(tenantServices, key) : NoOutboxStoreRegistry.Instance,
+                RegistryCommandsLoggingWrapper.Wrap)
             .AddDefaultTenantService<IDeliveryQueries>(
-                ServiceLifetime.Scoped, static (tenantServices, key) => DeliveryManager.Create(tenantServices, key), DeliveryQueriesLoggingWrapper.Wrap)
+                ServiceLifetime.Scoped,
+                static (tenantServices, key) => HasOutboxStore(tenantServices) ? DeliveryManager.Create(tenantServices, key) : NoOutboxStoreDelivery.Instance,
+                DeliveryQueriesLoggingWrapper.Wrap)
             .AddDefaultTenantService<IDeliveryCommands>(
-                ServiceLifetime.Scoped, static (tenantServices, key) => DeliveryManager.Create(tenantServices, key), DeliveryCommandsLoggingWrapper.Wrap)
+                ServiceLifetime.Scoped,
+                static (tenantServices, key) => HasOutboxStore(tenantServices) ? DeliveryManager.Create(tenantServices, key) : NoOutboxStoreDelivery.Instance,
+                DeliveryCommandsLoggingWrapper.Wrap)
             .AddDefaultTenantService<ITrafficQueries>(
                 ServiceLifetime.Singleton,
                 static (tenantServices, _) => tenantServices.GetService<TrafficMonitor>() ?? (ITrafficQueries)TrafficMonitoringOff.Instance,
                 TrafficQueriesLoggingWrapper.Wrap);
     }
+
+    private static bool HasOutboxStore(IServiceProvider tenantServices) => tenantServices.GetService<IOutboxStore>() is not null;
 
     private static void AddCoreOptions(IServiceCollection services, MsgHatchSetup setup)
     {

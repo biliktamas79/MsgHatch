@@ -239,6 +239,22 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         TestMessages.AReceivedMessage(numbers, T1.Tenant, contentVersion: 1, delivery: TestMessages.ADeliveryState() with { CreatedAtUtc = Now })
             with { Type = new MessageType("NumbersEvent") };
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task QueryAsync_LimitBelowOne_GivesValidationFailed_D385(int limit)
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        var query = new InboxQuery(Limit: limit); // F-6: MongoDB reads each document for the limit 0
+
+        // Act
+        var page = await TenantStore(T1).QueryAsync(query, Ct);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, page.Error?.Type);
+    }
+
     private Task<List<BsonDocument>> DocumentsAsync() => Database.DocumentsAsync(MongoDbInboxStore.CollectionName, Ct);
 
     private Task ChangeAsync(ReceivedMessage message, BsonDocument update) =>

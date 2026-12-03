@@ -14,7 +14,7 @@ internal static class SesAddresses
     public static string Of(string text) =>
         Ascii.IsValid(text) || !MailAddress.TryCreate(text, out var address) || AsciiAddressOf(address) is not { } ascii ? text
         : address.DisplayName.Length == 0 ? ascii
-        : Ascii.IsValid(address.DisplayName) ? $"{QuotedName(address.DisplayName)} <{ascii}>"
+        : Ascii.IsValid(address.DisplayName) ? $"{DisplayNames.Quoted(address.DisplayName)} <{ascii}>"
         : $"{EncodedWords.Of(address.DisplayName)} <{ascii}>";
 
     public static List<string>? Of(IReadOnlyList<string>? addresses) => addresses is null ? null : [.. addresses.Select(Of)];
@@ -30,7 +30,4 @@ internal static class SesAddresses
             return null;
         }
     }
-
-    private static string QuotedName(string name) =>
-        $"\"{name.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
 }

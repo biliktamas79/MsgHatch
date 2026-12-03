@@ -13,4 +13,8 @@
     <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\DisplayNames.cs" Link="Shared\DisplayNames.cs" />
+  </ItemGroup>
+
 </Project>

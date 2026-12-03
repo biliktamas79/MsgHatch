@@ -354,6 +354,22 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     private PublishTry ATransientErrorTry(OutgoingMessage message) =>
         new(message.Delivery.Id, 1, Now, Now.AddSeconds(1), PublishOutcome.TransientError, ProviderMessageId: null, 429, "RateLimited", ErrorMessage: null);
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task QueryAsync_LimitBelowOne_GivesValidationFailed_D385(int limit)
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        var query = new OutboxQuery(Limit: limit); // F-6: MongoDB reads each document for the limit 0
+
+        // Act
+        var page = await TenantStore(T1).QueryAsync(query, Ct);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, page.Error?.Type);
+    }
+
     private Task<List<BsonDocument>> DocumentsAsync() => Database.DocumentsAsync(MongoDbOutboxStore.CollectionName, Ct);
 
     private Task ChangeAsync(OutgoingMessage message, BsonDocument update) =>

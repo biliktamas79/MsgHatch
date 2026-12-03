@@ -32,7 +32,7 @@ services.AddMsgHatch()
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `SenderEmail` | `string` | none | Required. The sender address of each email with no address of its own. Only 7-bit ASCII, so a domain with other letters must be in Punycode. |
-| `SenderName` | `string?` | none | At most 100 characters. |
+| `SenderName` | `string?` | none | At most 100 characters, with no control character. A name with one of the characters `,;<>()[]:`, a double quote, or a backslash is sent in double quotes. |
 | `Region` | `string?` | the region of the AWS SDK configuration | An AWS region, for example `eu-west-1`. |
 
 [//]: # (snippet: options)
@@ -57,6 +57,7 @@ Each address of an email is the address only, or `Name <address>`. SES accepts o
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `AmazonSesOptionsValidator` is internal, because only `UseAmazonSes` builds it (D380). The setup validates the options at the start, as before.
+- Breaking: A `SenderName` with a control character fails the startup validation, because it can start another header. A sender name with one of the characters `,;<>()[]:`, a double quote, or a backslash is sent in double quotes (D385).
 
 ### 0.13.0 (2026-12-02)
 

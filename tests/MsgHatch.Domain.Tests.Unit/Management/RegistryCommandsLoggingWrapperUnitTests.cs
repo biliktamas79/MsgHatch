@@ -30,18 +30,18 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(_t1).CheckChannelAsync(TestChannel.Id, Ct);
+        await scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None).CheckChannelAsync(TestChannel.Id, Ct);
 
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            (LogLevel.Information, 2915, "Test", "Unavailable", "True", "t1"),
+            (LogLevel.Information, 2915, "Test", "Unavailable", "True", (string?)null),
             (record.Level, record.Id.Id, record.GetStructuredStateValue("Channel"), record.GetStructuredStateValue("CheckErrorName"),
                 record.GetStructuredStateValue("Changed"), record.GetStructuredStateValue("Tenant")));
     }
 
     [Fact]
-    public async Task CheckChannelAsync_Error_LogsOneRecordWithTheErrorTypeAndTheChannel()
+    public async Task CheckChannelAsync_Error_LogsOneRecordWithTheErrorTypeTheChannelAndTheTenant()
     {
         // Arrange
         const string unknown = "Unknown";
@@ -49,50 +49,51 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None).CheckChannelAsync(new ChannelId(unknown), Ct);
+        await scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(_t1).CheckChannelAsync(new ChannelId(unknown), Ct);
 
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            (2916, Errors.NotFound.Code.ToString(CultureInfo.InvariantCulture), unknown),
-            (record.Id.Id, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Channel")));
+            (2916, Errors.ValidationFailed.Code.ToString(CultureInfo.InvariantCulture), unknown, "t1"),
+            (record.Id.Id, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Channel"), record.GetStructuredStateValue("Tenant")));
     }
 
     [Theory]
     [MemberData(nameof(RegistryTestHost.EntryCommandRows), MemberType = typeof(RegistryTestHost))]
-    public async Task EntryCommand_Success_LogsOneInformationRecordWithTheEntryTheRevisionAndTheTenant(string command)
+    public async Task EntryCommand_Success_LogsOneInformationRecordWithTheEntryTheRevisionAndNoTenant(string command)
     {
         // Arrange
         await using var provider = AProvider(checkError: null, storedRegistry: true);
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        var error = await RegistryTestHost.RunEntryCommandAsync(scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(_t1), command, Ct);
+        var error = await RegistryTestHost.RunEntryCommandAsync(scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None), command, Ct);
 
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            ((Error?)null, LogLevel.Information, 2917, command, EntryOf(command), command.StartsWith("Save", StringComparison.Ordinal) ? "1" : null, "t1"),
+            ((Error?)null, LogLevel.Information, 2917, command, EntryOf(command), command.StartsWith("Save", StringComparison.Ordinal) ? "1" : null, (string?)null),
             (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Entry"),
                 record.GetStructuredStateValue("Revision"), record.GetStructuredStateValue("Tenant")));
     }
 
     [Theory]
     [MemberData(nameof(RegistryTestHost.EntryCommandRows), MemberType = typeof(RegistryTestHost))]
-    public async Task EntryCommand_Error_LogsOneRecordWithTheErrorTypeAndTheEntry(string command)
+    public async Task EntryCommand_Error_LogsOneRecordWithTheErrorTypeTheEntryAndTheTenant(string command)
     {
         // Arrange
         await using var provider = AProvider(checkError: null);
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await RegistryTestHost.RunEntryCommandAsync(scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None), command, Ct);
+        await RegistryTestHost.RunEntryCommandAsync(scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(_t1), command, Ct);
 
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            (2918, Errors.NotFound.Code.ToString(CultureInfo.InvariantCulture), command, EntryOf(command)),
-            (record.Id.Id, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Entry")));
+            (2918, Errors.ValidationFailed.Code.ToString(CultureInfo.InvariantCulture), command, EntryOf(command), "t1"),
+            (record.Id.Id, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Entry"),
+                record.GetStructuredStateValue("Tenant")));
     }
 
     [Fact]
@@ -101,7 +102,7 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
         // Arrange
         await using var provider = AProvider(checkError: null, storedRegistry: true);
         await using var scope = provider.CreateAsyncScope();
-        var commands = scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(_t1);
+        var commands = scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None);
 
         // Act
         await commands.SaveChannelAsync(RegistryTestHost.AChannelEntry(displayName: "Secret name", description: "Secret description"), Ct);

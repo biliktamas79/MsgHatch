@@ -232,6 +232,13 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 - Breaking: `IInboxDispatchStore.CompleteAsync` and `FailAsync` change a received message only when its stored `LeaseUntilUtc` equals the one of the claimed message, and else give `Errors.Conflict` (D373). An inbox store of the host must make the same check. `InboxWork` reads a `Conflict` as a lost lease: it logs the Information event 1405, and counts no result. The logging wrapper of the store logs such a `Conflict` at the level Information. So a late result of a worker after its lease never sets a message of a second claim back to `Pending`.
 - Breaking: `ChannelState.ChangeAsync` takes `CancellationToken ct`, and gives it to the read and the insert (D379).
 - Breaking: `ChannelDownOptionsValidator`, `DispatchOptionsValidator`, `MsgHatchOptionsValidator`, `RegistryOptionsValidator`, `RetryOptionsValidator`, `TestDeliveryOptionsValidator`, `TrafficOptionsValidator`, `TenantInboxDispatchStore`, and `TenantOutboxDispatchStore` are internal, because only the setup methods build them (D380). The setup validates the options at the start, and selects the dispatch stores of each tenant, as before.
+- Breaking: `INotificationService.AcceptAsync`, `ProcessAsync`, and `PreviewAsync` give `Errors.ValidationFailed` for a context with the message id `Guid.Empty` or the tenant `default(TenantId)`, and call no store and no router (D385).
+- Breaking: A second `RunAsync` of one `IInboxProcessor` or `IOutboxDispatcher`, while the first one runs, throws `InvalidOperationException` (D385).
+- Breaking: `UserId`, `CompanyId`, and `TenantId` refuse a text that is not valid UTF-16, for example an unpaired surrogate (D385).
+- Breaking: Each command of `IRegistryCommands` of a tenant key gives `Errors.ValidationFailed` of `DeliveryRules.CheckGlobalAction`, because the registry belongs to the whole system (D385).
+- Breaking: `DeliveryRules` refuses a time of the kind `DateTimeKind.Local`, and a filter `Type` or `Channel` that is the default of its id type. `DeliveryRules.CheckPurge` takes the finish time between the tenant key and the maximum count, and refuses a finish time of the kind `DateTimeKind.Local` (D385).
+- Breaking: `RegistryEntryRules` refuses an entry whose channel, message type, or disabled channel is the default of its id type (D385).
+- In a host with no outbox store, for example with `Roles.None`, each call of the in-process `IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands` gives `Errors.NotFound`, which names `UseDeliveryApiClient` or `UseRegistryApiClient`. Before, the resolve threw `InvalidOperationException` (D385).
 
 ### 0.15.0 (2026-12-02)
 

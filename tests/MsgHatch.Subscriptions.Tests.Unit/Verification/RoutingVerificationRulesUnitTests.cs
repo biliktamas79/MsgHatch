@@ -19,6 +19,8 @@ public sealed class RoutingVerificationRulesUnitTests
         { "X8: 100 test users and 20 languages", new RoutingVerificationRequest(Users(100), Languages(20)), null },
         { "X8: 101 test users", new RoutingVerificationRequest(Users(101), ["en"]), 400 },
         { "X8: 21 languages", new RoutingVerificationRequest([new UserId("1")], Languages(21)), 400 },
+        { "B-13: a default test user", new RoutingVerificationRequest([new UserId("1"), default], ["en"]), 400 },
+        { "B-13: the default message type", new RoutingVerificationRequest([new UserId("1")], ["en"], default(MessageType)), 400 },
     };
 
     [Theory]

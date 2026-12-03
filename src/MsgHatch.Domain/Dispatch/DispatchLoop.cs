@@ -21,6 +21,7 @@ internal sealed class DispatchLoop<T>(
     private CancellationTokenSource? _wake;
     private DateTime? _wakeDueUtc;
     private volatile Channel<T>? _queue;
+    private int _running;
 
     private enum Wake
     {
@@ -32,7 +33,26 @@ internal sealed class DispatchLoop<T>(
     /// <summary>The messages in the work queue of the running loop, for the gauge <c>msghatch.queue.length</c>.</summary>
     public int QueueLength => _queue?.Reader.Count ?? 0;
 
+    /// <summary>Runs the loop until the token is cancelled. A second call while the loop runs throws (D385).</summary>
+    /// <exception cref="InvalidOperationException">The loop runs already.</exception>
     public async ValueTask RunAsync(CancellationToken ct)
+    {
+        if (Interlocked.Exchange(ref _running, 1) == 1)
+        {
+            throw new InvalidOperationException("The dispatch loop runs already. A dispatcher runs one RunAsync at a time.");
+        }
+
+        try
+        {
+            await RunQueueAsync(ct);
+        }
+        finally
+        {
+            Volatile.Write(ref _running, 0);
+        }
+    }
+
+    private async Task RunQueueAsync(CancellationToken ct)
     {
         var queue = Channel.CreateBounded<T>(new BoundedChannelOptions(options.QueueCapacity) { SingleWriter = true });
         _queue = queue;

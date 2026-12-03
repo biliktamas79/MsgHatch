@@ -46,6 +46,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 - Breaking: `GetSubscriptionsAsync` reads a page with the query values `limit` and `after`, and the new `CountSubscriptionsAsync` reads the route `/counts` (D377). The client checks the limit of a page, and the counts of the test users and the languages of a verification, before the HTTP call.
 - Breaking: `SubscriptionApiClientOptionsValidator` is internal, because only the setup methods build it (D380). The setup validates the options at the start, as before.
+- Breaking: The client runs the new checks of `SubscriptionDraftRules`, `SubscriptionQueryRules`, and `RoutingVerificationRules` first, and gives their error with no HTTP call (D385).
 
 ### 0.9.0 (2026-11-26)
 

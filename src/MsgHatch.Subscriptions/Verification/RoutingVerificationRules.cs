@@ -14,7 +14,8 @@ public static class RoutingVerificationRules
 
     /// <summary>
     /// Checks a request: the test users and the languages are lists, no language is null, empty, or white space, and the
-    /// request has at most 100 test users and 20 languages (D377).
+    /// request has at most 100 test users and 20 languages (D377). No test user and no message type is the default of its id
+    /// type (D385).
     /// </summary>
     /// <param name="request">The request.</param>
     /// <returns>Null, or <see cref="Errors.ValidationFailed"/>.</returns>
@@ -26,6 +27,8 @@ public static class RoutingVerificationRules
             ? new Error(Errors.ValidationFailed, "A verification needs the test users and the languages, and no language is empty.")
             : request.TestUsers.Count > _maxTestUsers || request.Languages.Count > _maxLanguages
                 ? new Error(Errors.ValidationFailed, $"A verification has at most {_maxTestUsers} test users and {_maxLanguages} languages.")
-                : null;
+                : request.TestUsers.Any(static user => user.Value is null) || request.Type is { Name: null }
+                    ? new Error(Errors.ValidationFailed, "A test user and the message type are not the default of their id type.")
+                    : null;
     }
 }

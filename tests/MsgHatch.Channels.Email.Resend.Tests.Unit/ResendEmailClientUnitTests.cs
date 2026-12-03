@@ -93,6 +93,11 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         { "a sender name of only whitespace", "noreply@example.com", "   ", "noreply@example.com" },
         { "a sender name", "noreply@example.com", "Example", "Example <noreply@example.com>" },
         { "a sender name with accented letters", "noreply@example.com", "Példa Kft.", "Példa Kft. <noreply@example.com>" },
+        { "G-5: a sender name with a comma", "noreply@example.com", "Smith, John", "\"Smith, John\" <noreply@example.com>" },
+        { "G-5: a sender name with each special character", "noreply@example.com", "a;b<c>d(e)f[g]h:i", "\"a;b<c>d(e)f[g]h:i\" <noreply@example.com>" },
+        { "G-5: a sender name with a quote and a backslash", "noreply@example.com", "The \"Best\\\" Shop", "\"The \\\"Best\\\\\\\" Shop\" <noreply@example.com>" },
+        { "G-5: a sender name with a dot and no special character", "noreply@example.com", "Example Kft.", "Example Kft. <noreply@example.com>" },
+        { "G-5: a sender name with accented letters and a comma", "noreply@example.com", "Példa, Kft.", "\"Példa, Kft.\" <noreply@example.com>" },
         { "an address with < and >", "Example <noreply@example.com>", "Other", "Example <noreply@example.com>" },
     };
 

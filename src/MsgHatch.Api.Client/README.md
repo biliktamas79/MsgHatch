@@ -80,6 +80,7 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 
 - Breaking: the delivery client sends the query values and the body values of a UTC time with the names of D379, so it needs the delivery routes of 0.16.0.
 - Breaking: `DeliveryApiClientOptionsValidator`, `RegistryApiClientOptionsValidator`, and `TrafficApiClientOptionsValidator` are internal, because only the setup methods build them (D380). The setup validates the options at the start, as before.
+- Breaking: The registry commands of a tenant key give the error of `DeliveryRules.CheckGlobalAction` with no HTTP call. The delivery and the registry clients run the new checks of `DeliveryRules` and `RegistryEntryRules` first (D385).
 
 ### 0.11.0 (2026-12-01)
 

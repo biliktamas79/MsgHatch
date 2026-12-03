@@ -37,6 +37,36 @@ public sealed class RegistryEntryRulesUnitTests
         { "revision -1", [], null, null, -1, false },
     };
 
+    public static TheoryData<string, MessageTypeEntry> DefaultIdRows => new()
+    {
+        { "B-13: the default message type", AMessageTypeEntry() with { Type = default } },
+        { "B-13: a default disabled channel", AMessageTypeEntry(disabledChannels: [new ChannelId("Third"), default]) },
+    };
+
+    [Fact]
+    public void Check_ChannelEntryOfTheDefaultChannel_GivesValidationFailed_D385()
+    {
+        // Arrange
+        var entry = AChannelEntry() with { Channel = default }; // B-13: the default channel
+
+        // Act
+        var error = RegistryEntryRules.Check(entry);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed.Code, error?.Type.Code);
+    }
+
+    [Theory]
+    [MemberData(nameof(DefaultIdRows))]
+    public void Check_MessageTypeEntryWithADefaultId_GivesValidationFailed_D385(string row, MessageTypeEntry entry)
+    {
+        // Act
+        var error = RegistryEntryRules.Check(entry);
+
+        // Assert
+        Assert.Equal((row, Errors.ValidationFailed.Code), (row, error?.Type.Code));
+    }
+
     [Theory]
     [MemberData(nameof(ChannelEntryRows))]
     public void Check_ChannelEntry_GivesValidationFailedOnlyForAnInvalidEntry(

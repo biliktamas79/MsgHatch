@@ -31,6 +31,44 @@ public sealed class SubscriptionRecipientsUnitTests
     }
 
     [Fact]
+    public void Constructor_NullUsers_ThrowsArgumentNullException_D385()
+    {
+        // Act
+        var exception = Record.Exception(() => new SubscriptionRecipients(RecipientKind.NamedUsers, null!)); // C-12: no list
+
+        // Assert
+        Assert.IsType<ArgumentNullException>(exception);
+    }
+
+    [Fact]
+    public void Constructor_ListChangedLater_KeepsTheUsersOfTheCall_D385()
+    {
+        // Arrange
+        var users = new List<UserId> { new("1") };
+        var recipients = new SubscriptionRecipients(RecipientKind.NamedUsers, users);
+
+        // Act
+        users.Add(new UserId("2"));
+
+        // Assert
+        Assert.Equal([new UserId("1")], recipients.Users);
+    }
+
+    [Fact]
+    public void With_ListChangedLater_KeepsTheUsersOfTheCall_D385()
+    {
+        // Arrange
+        var users = new List<UserId> { new("3") };
+        var recipients = SubscriptionRecipients.ForUsers([new UserId("1")]) with { Users = users };
+
+        // Act
+        users.Add(new UserId("4"));
+
+        // Assert
+        Assert.Equal([new UserId("3")], recipients.Users);
+    }
+
+    [Fact]
     public void ForUsers_ListChangedLater_KeepsTheUsersOfTheCall()
     {
         // Arrange

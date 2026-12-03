@@ -15,6 +15,7 @@ public interface IInboxProcessor
     /// </summary>
     /// <param name="ct">The token that stops the loop.</param>
     /// <returns>A task that completes when the loop stopped.</returns>
+    /// <exception cref="InvalidOperationException">A <c>RunAsync</c> of this processor still runs (D385).</exception>
     ValueTask RunAsync(CancellationToken ct);
 
     /// <summary>Claims one batch of the inbox, and processes each claimed message.</summary>
