@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using ExampleApp.Channels;
@@ -23,6 +24,7 @@ using MsgHatch.Subscriptions.DependencyInjection;
 using MsgHatch.Subscriptions.Management;
 using MsgHatch.Templates;
 using MsgHatch.Templates.Management;
+using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
@@ -158,10 +160,10 @@ public sealed class ExampleSetupUnitTests : IDisposable
     public async Task AddExampleTelemetry_OneAcceptedEvent_GivesAProcessSpanAndASendSpanInANewTraceWithALinkToIt()
     {
         // Arrange
-        List<Activity> spans = [];
+        var spans = new ConcurrentQueue<Activity>();
         var services = CreateServices(_database, _time);
         services.AddExampleMsgHatch().UseEmailClient<LogEmailClient>();
-        services.AddExampleTelemetry().WithTracing(tracing => tracing.AddInMemoryExporter(spans));
+        services.AddExampleTelemetry().WithTracing(tracing => tracing.AddProcessor(new EndedSpans(spans)));
         await using var provider = services.Build();
         _ = provider.GetRequiredService<TracerProvider>();
         await provider.SeedScenarioAsync(TenantKey.None);
@@ -321,5 +323,10 @@ public sealed class ExampleSetupUnitTests : IDisposable
         }
 
         return $"{name}: {string.Join(' ', bounds.Distinct())}";
+    }
+
+    private sealed class EndedSpans(ConcurrentQueue<Activity> spans) : BaseProcessor<Activity>
+    {
+        public override void OnEnd(Activity data) => spans.Enqueue(data);
     }
 }
