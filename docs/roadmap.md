@@ -5504,7 +5504,7 @@ Starting point: the commits of phase 64, the API freeze. When phases 61 to 64 ea
 - I-5: `LiquidSegments.cs:58-69` loops over each html span for each text span, and `LiquidTemplateEditor.razor:6-9` finds the issues 3 times in each render. The package has its own tokenizer, `LiquidTokenizer`, and no reference to Fluid, so the move to Fluid 3 of phase 62 does not change it.
 - D-15: `SqliteInboxStore`, `SqliteOutboxStore`, `SqliteRegistrySettingsStore`, and `SqliteSubscriptionStore` take `ct` and never use it. A busy database makes a call wait up to the busy timeout (`SqliteSchema.cs:76-81`).
 - The admin pages pass `CancellationToken.None` 60 times: 38 times in `MsgHatch.AdminUI`, 12 times in `MsgHatch.Subscriptions.AdminUI`, and 10 times in `MsgHatch.Templates.AdminUI`. Of the routed pages, only `LiveTrafficPage` is disposable, and the pages share no base class. `LiveTrafficPage.razor:168-193` starts a watch after `GetScopesAsync`, also when the page closed during that call (I-2). No page reads `RendererInfo`, so a prerender runs each load a second time (I-9).
-- A-5 and A-6: `OutboxChannelWork.cs:182` reads each `Errors.OperationCancelled` of a send as a stop of the host, with no check of `ct`. `RecordAsync` (`OutboxChannelWork.cs:238-242`) records the try of a finished send with the stop token of `IOutboxDispatcher.RunAsync`. No option holds a grace time, and `DispatchOptions` is public.
+- A-5 and A-6: `OutboxChannelWork.cs:182` reads each `Errors.OperationCancelled` of a send as a stop of the host, with no check of `ct`. `RecordAsync` (`OutboxChannelWork.cs:238-242`) records the try of a finished send with the stop token of `IOutboxDispatcher.RunAsync`. No option holds a grace time, and `DispatchOptions` is public. `RecordAsync` of the inbox (`InboxWork.cs:87-98`) also completes or fails a received message after a finished pipeline with the stop token, so a stop after the pipeline runs the pipeline again after the lease (the owner, 2 December 2026).
 - F-13: the MongoDB, PostgreSQL, and RabbitMQ signals cancel their loops in `Dispose`, and do not wait for them (`MongoDbDispatchSignal.cs:97`, `PostgreSqlDispatchSignal.cs:90`, and `RabbitMqDispatchSignal.cs:62`). `UseDispatchSignal` registers each signal as a singleton of `IDispatchSignal` (`MsgHatchBuilder.cs:553-558`), so the container disposes it.
 - F-12: `PipeWriter.Dispose` sets `_client` to null while the write loop reads it (`PipeWriter.cs:45-50` and `73-80`).
 - The Low items of the admin UIs:
@@ -5525,9 +5525,12 @@ Starting point: the commits of phase 64, the API freeze. When phases 61 to 64 ea
 4. The live traffic page (I-4): `TrafficHistory` computes its groups one time for each change of its seconds or its interval, and each member reads that snapshot. The page renders at most one time each second, and one time after the backfill. The public members of `TrafficHistory` do not change.
 5. The Liquid editor (I-5): `LiquidSegments` merges the text spans and the html spans in one pass, and tokenizes a text one time. The editor finds the issues of a text one time, and keeps them until the text changes.
 6. The SQLite stores (D-15): each method of the 4 stores checks the token before it opens a connection, and passes the token to each asynchronous call of `Microsoft.Data.Sqlite`.
-7. The try of a finished send (A-5, A-6, D383):
+7. The record of a finished send or pipeline (A-5, A-6, D383):
    - An `Errors.OperationCancelled` of a send counts as a stop of the host only when the stop token is cancelled. Otherwise the send gives a transient try.
    - The try of a finished send records with its own token, which cancels 5 seconds after the stop token. When the record fails, the message goes again after its lease, as before.
+   - The inbox completes or fails a received message after a finished pipeline with the same kind of token. A stop during the pipeline still records nothing, as before (D11).
+   - Each loop run has one source of this token, and starts its time limit when the stop token cancels. So a record allocates no timer, and the tests of the loop that read each wait of the fake clock see no extra wait before the stop.
+   - Each call that gets this token in place of `ct` has a comment that says that this is on purpose (D383), so that a later review does not report it as a missing `ct`. The owner asked for this comment.
 8. The disposal of the dispatch signals (F-13, F-12):
    - The MongoDB, PostgreSQL, and RabbitMQ signals implement `IAsyncDisposable`. `DisposeAsync` cancels the loops, and waits until they end.
    - `Dispose` stays for a container that disposes synchronously, and only cancels.
@@ -5641,6 +5644,7 @@ Tests:
 - I-4: a bUnit test gives the page a backfill of 600 seconds, and the page renders at most 2 times. I-5: the existing tests of the editor pass, and a probe with a text of 2,000 lines measures one keystroke before and after.
 - D-15: each of the 4 SQLite stores with a cancelled token gives the cancelled result, and writes nothing.
 - `OutboxDispatcherUnitTests`: a stop after a finished send still records the try. A store that does not answer for more than 5 seconds of the fake clock gets a cancelled record. A transport that gives `OperationCancelled` with no stop gives a transient try.
+- `InboxProcessorUnitTests`: a stop right after a pipeline that succeeds still completes the message, with a token that the stop does not cancel. A complete that does not answer for more than 5 seconds of the fake clock gets a cancelled token.
 - The RabbitMQ and PostgreSQL signals: the TCP listener of the test process sees the closed connection when `DisposeAsync` returns. The MongoDB signal gets the same test in its integration project. A dispose of `PipeWriter` during a write gives no exception.
 - bUnit tests of the admin pages:
   - A page that closes during a load gives a cancelled token to its doubled query, and shows no error.
@@ -5666,7 +5670,7 @@ Commits:
 4. "Render the live traffic from one snapshot at most once a second"
 5. "Merge the segments of the Liquid editor in one pass"
 6. "Pass the token to the SQLite stores"
-7. "Record the try of a finished send after a stop"
+7. "Record a finished send or pipeline after a stop"
 8. "Wait for the loops of a disposed dispatch signal"
 9. "Cancel the calls of an admin page when it closes"
 10. "Load the admin pages only in an interactive render"
