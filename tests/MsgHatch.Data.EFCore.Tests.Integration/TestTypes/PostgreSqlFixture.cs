@@ -24,6 +24,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     /// <summary>The maximum count of connections of each pool of a test database.</summary>
     public const int MaxPoolSize = 10;
 
+    /// <summary>The seconds after which a pool closes a connection with no use.</summary>
+    public const int IdleSeconds = 1;
+
     private const string _testDatabases = "SELECT datname FROM pg_database WHERE left(datname, length(@prefix)) = @prefix";
 
     private readonly string _prefix = PrefixOf(Assembly.GetEntryAssembly()!.GetName().Name!);
@@ -93,10 +96,19 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     /// <summary>
     /// The connection string of a database, with a pool of at most <see cref="MaxPoolSize"/> connections. PostgreSQL allows
     /// 100 connections by default, and each test database has its own pools, so the default pool of 100 connections of
-    /// Npgsql makes the parallel tests fail with the error 53300.
+    /// Npgsql makes the parallel tests fail with the error 53300. A pool also closes a connection after
+    /// <see cref="IdleSeconds"/> with no use. Npgsql keeps an idle connection for 300 seconds by default, which is longer
+    /// than a run, so the server kept each connection of each test that ended until the end of the run, and the dispatch
+    /// signal tests, which make a database for each test, then failed with the error 53300.
     /// </summary>
     private string ConnectionStringOf(string database) =>
-        new NpgsqlConnectionStringBuilder(_server) { Database = database, MaxPoolSize = MaxPoolSize }.ConnectionString;
+        new NpgsqlConnectionStringBuilder(_server)
+        {
+            Database = database,
+            MaxPoolSize = MaxPoolSize,
+            ConnectionIdleLifetime = IdleSeconds,
+            ConnectionPruningInterval = IdleSeconds,
+        }.ConnectionString;
 
     /// <summary>Drops each database whose name starts with the prefix of the test project, and gives the version of the server.</summary>
     private async Task<(string Version, int Dropped)> DropTestDatabasesAsync(CancellationToken ct)
