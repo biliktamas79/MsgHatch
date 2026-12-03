@@ -207,6 +207,7 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 - A reader opens a state file with `FileShare.Read | FileShare.Delete`. Windows renames a file through a handle with delete access, so a reader that does not share delete gets a sharing violation on the file that a parallel insert just named.
 - On Unix, `File.Move` with no overwrite is not enough. .NET does it as `lstat` of the target and then `rename`, and `rename` replaces a file that another caller created between the two calls. An error of `link()` other than `EEXIST`, for example on a file system with no hard links, gives `Errors.Unavailable`.
 - `TryStartChannelCheckAsync` moves the next check time of the latest file while it holds the file open with no sharing. So of two parallel callers, only one starts the health check of the channel.
+- Each state row file has `schemaVersion` as its first property (D376). A file with no version is version 1, and a newer version gives `Errors.UnsupportedVersion`.
 - A golden-file sample `ChannelState.v1.json` of the file store tests keeps the row format, with camelCase names, enum values as strings, and `previousDuration` as a `TimeSpan` text.
 
 ### 2.5 Two parts and the tenant field
@@ -231,14 +232,15 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 
 `FileSystemRegistrySettingsStore` keeps one file for each entry under `{RootPath}/registry` (section 4.20 of the design). `UseFileStores` registers it.
 
-- The file holds the entry as one JSON document with camelCase names, for example `{"channel":"Email","displayName":"Shop email","description":null,"enabled":false,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}`. A message type file also has `disabledChannels` as an array of channel names.
+- The file holds the entry as one JSON document with camelCase names, for example `{"schemaVersion":1,"channel":"Email","displayName":"Shop email","description":null,"enabled":false,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}`. A message type file also has `disabledChannels` as an array of channel names.
 - A new entry, with the revision 1, is a file that the store creates with `FileMode.CreateNew`. So of two writers only one creates it, and the other gets `Errors.Conflict`.
 - A change opens the file with `FileShare.None`, reads the stored revision, and writes the entry into the same open file. A change while another caller holds the file gives `Errors.Unavailable`.
 - A file with invalid JSON, the JSON null, or an invalid channel or message type name gives `Errors.SerializationFailed` for the whole read.
+- A file with no `schemaVersion` is version 1. A newer version gives `Errors.UnsupportedVersion` for a read and for a change, so an older instance never writes its format over a newer file (D376).
 
 ### 2.8 Versioning and limits
 
-- Each message document has `schemaVersion` and `contentVersion`, and each subscription file has `schemaVersion` and `settingsVersion`.
+- Each message document has `schemaVersion` and `contentVersion`, each subscription file has `schemaVersion` and `settingsVersion`, and each state row file and registry file has `schemaVersion` (D376).
 - The folder must allow an atomic rename, and on Linux and macOS also hard links. A network share often does not (section 6 of the design).
 - The file stores suit a small volume and one machine. The file subscription store has the comment `ponytail: one file for each subscription and a folder lock suit small subscription sets, use a database store for many owners`.
 
@@ -329,7 +331,7 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 - Each operation opens its own connection. `Microsoft.Data.Sqlite` pools the connections.
 - The first operation in the process sets `PRAGMA journal_mode = WAL`, and creates the tables with `CREATE TABLE IF NOT EXISTS`, one time for each connection string.
 - A busy database waits through the command timeout, the `Default Timeout` of the connection string, 30 seconds by default (checked fact of phase 8). Each open of a connection sets `PRAGMA busy_timeout` to the command timeout, so SQLite waits for the lock with sleeps of 1 to 100 ms, and a writer gets the lock soon after it is free (D342). Without the pragma, `Microsoft.Data.Sqlite` sleeps 150 ms before each new try, and a writer can lose the lock many times in a row. After the command timeout, the store gives `Errors.Unavailable`.
-- The version of the store schema is in `MsgHatchSchema`. The version of each message is in the columns `SchemaVersion` and `ContentVersion`, and the version of a route trace is in `TraceType`.
+- The version of the store schema is in `MsgHatchSchema`. The first connection of the process to a database reads its highest version before it creates the tables. A version that is newer than the code gives `Errors.UnsupportedVersion` for each operation, and the next operation reads the version again (D376). The subscription store reads `MsgHatchSubscriptionSchema` in the same way. The version of each message is in the columns `SchemaVersion` and `ContentVersion`, and the version of a route trace is in `TraceType`.
 - The database file must be on a local disk. The stores do not create the folder of the file. SQLite works only for processes on one machine.
 
 ### 3.9 A file for each tenant

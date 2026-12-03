@@ -21,7 +21,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            $$"""{"channel":"{{Email.Name}}","displayName":"{{displayName}}","description":null,"enabled":false,"revision":{{entry.Revision}},"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
+            $$"""{"schemaVersion":1,"channel":"{{Email.Name}}","displayName":"{{displayName}}","description":null,"enabled":false,"revision":{{entry.Revision}},"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
             await File.ReadAllTextAsync(Path.Combine(Store.RootPath, "registry", "channels", $"{Email.Name}.json"), Ct));
     }
 
@@ -36,7 +36,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            """{"type":"A","displayName":null,"description":null,"enabled":true,"disabledChannels":["SignalR","Email"],"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
+            """{"schemaVersion":1,"type":"A","displayName":null,"description":null,"enabled":true,"disabledChannels":["SignalR","Email"],"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
             await File.ReadAllTextAsync(Path.Combine(Store.RootPath, "registry", "message-types", "A.json"), Ct));
     }
 
@@ -62,6 +62,55 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
 
         // Assert
         Assert.Equal(Errors.SerializationFailed, entries.Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("channels", """{"schemaVersion":2,"channel":"X","enabled":true,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""")]
+    [InlineData("message-types", """{"schemaVersion":2,"type":"X","enabled":true,"disabledChannels":[],"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""")]
+    public async Task GetEntriesAsync_FileOfANewerSchemaVersion_GivesUnsupportedVersion_D376(string folder, string content)
+    {
+        // Arrange
+        Directory.CreateDirectory(Path.Combine(Store.RootPath, "registry", folder));
+        await File.WriteAllTextAsync(Path.Combine(Store.RootPath, "registry", folder, "X.json"), content, Ct); // the version 2 is newer than the code
+
+        // Act
+        var entries = await Store.GetEntriesAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.UnsupportedVersion, entries.Error?.Type);
+    }
+
+    [Fact]
+    public async Task GetEntriesAsync_FileWithNoSchemaVersion_GivesTheEntry_D376()
+    {
+        // Arrange
+        var entry = AChannelEntry(Email, displayName: null);
+        Directory.CreateDirectory(Path.Combine(Store.RootPath, "registry", "channels"));
+        await File.WriteAllTextAsync(
+            Path.Combine(Store.RootPath, "registry", "channels", "Email.json"),
+            $$"""{"channel":"{{Email.Name}}","displayName":null,"description":null,"enabled":true,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""", Ct);
+
+        // Act
+        var entries = await Store.GetEntriesAsync(Ct);
+
+        // Assert
+        Assert.Equal([entry], entries.Value.Channels);
+    }
+
+    [Fact]
+    public async Task SaveChannelEntryAsync_UpdateOfAFileOfANewerSchemaVersion_GivesUnsupportedVersionAndKeepsTheFile_D376()
+    {
+        // Arrange
+        const string newer = """{"schemaVersion":2,"channel":"Email","enabled":true,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""";
+        var path = Path.Combine(Store.RootPath, "registry", "channels", "Email.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, newer, Ct);
+
+        // Act
+        var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2), Ct);
+
+        // Assert
+        Assert.Equal((Errors.UnsupportedVersion, newer), (error?.Type, await File.ReadAllTextAsync(path, Ct)));
     }
 
     [Fact]

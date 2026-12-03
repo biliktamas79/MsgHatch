@@ -211,13 +211,37 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var rows = await Store.GetChannelStatesAsync(DateTime.MinValue, Ct);
 
         // Assert
-        Assert.Equal(
-            [
-                new ChannelState(
-                    TestChannel.Id, 3, ChannelStateKind.Down, Now.AddHours(1), ChannelStateKind.Up, TimeSpan.FromMinutes(50), ChannelDownReason.Operator, null,
-                    null, null, "maintenance"),
-            ],
-            rows.Value);
+        Assert.Equal([TheRowOfTheSample()], rows.Value);
+    }
+
+    [Fact]
+    public async Task GetChannelStatesAsync_GoldenSampleWithNoSchemaVersion_GivesTheSampleRow_D376()
+    {
+        // Arrange
+        var sample = JsonNode.Parse(ReadSample("ChannelState.v1.json"))!.AsObject();
+        sample.Remove("schemaVersion"); // a file of the version 0.15.0
+        WriteChannelFile(Path.Combine("states", "0000000003.json"), sample.ToJsonString());
+
+        // Act
+        var rows = await Store.GetChannelStatesAsync(DateTime.MinValue, Ct);
+
+        // Assert
+        Assert.Equal([TheRowOfTheSample()], rows.Value);
+    }
+
+    [Fact]
+    public async Task GetChannelStatesAsync_StateFileOfANewerSchemaVersion_GivesUnsupportedVersion_D376()
+    {
+        // Arrange
+        var sample = JsonNode.Parse(ReadSample("ChannelState.v1.json"))!.AsObject();
+        sample["schemaVersion"] = 2; // newer than the code
+        WriteChannelFile(Path.Combine("states", "0000000003.json"), sample.ToJsonString());
+
+        // Act
+        var rows = await Store.GetChannelStatesAsync(DateTime.MinValue, Ct);
+
+        // Assert
+        Assert.Equal(Errors.UnsupportedVersion, rows.Error?.Type);
     }
 
     [Fact]
@@ -268,6 +292,10 @@ public sealed class FileSystemOutboxStoreUnitTests()
             (true, "0000000001.json,0000000002.json,0000000003.json"),
             (added.Value, string.Join(',', Directory.GetFiles(Path.Combine(Store.RootPath, "outbox", "Test", "states")).Select(Path.GetFileName).Order(StringComparer.Ordinal))));
     }
+
+    private ChannelState TheRowOfTheSample() =>
+        new(TestChannel.Id, 3, ChannelStateKind.Down, Now.AddHours(1), ChannelStateKind.Up, TimeSpan.FromMinutes(50), ChannelDownReason.Operator, null, null, null,
+            "maintenance");
 
     private static string ReadSample(string fileName)
     {

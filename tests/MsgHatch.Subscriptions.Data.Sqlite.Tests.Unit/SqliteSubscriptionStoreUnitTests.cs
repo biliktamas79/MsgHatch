@@ -33,6 +33,22 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
     };
 
     [Fact]
+    public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_GivesUnsupportedVersionAndCreatesNoTable_D376()
+    {
+        // Arrange
+        TestDatabases.Execute(
+            Store.ConnectionString, "CREATE TABLE MsgHatchSubscriptionSchema (Version INTEGER); INSERT INTO MsgHatchSubscriptionSchema (Version) VALUES (2);"); // newer than the code
+
+        // Act
+        var error = await Store.AddAsync(Scenario.S1, Ct);
+
+        // Assert
+        Assert.Equal(
+            ((int?)426, false),
+            (CodeOf(error), TestDatabases.Rows(Store.ConnectionString, "SELECT name FROM sqlite_master WHERE name = 'MsgHatchSubscription'").Count > 0));
+    }
+
+    [Fact]
     public async Task AddAsync_SettingsOfAnUnregisteredChannel_GivesSerializationFailedAndStoresNothing()
     {
         // Arrange

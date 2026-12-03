@@ -77,6 +77,7 @@ services.AddMsgHatch()
 ### 0.16.0 (2026-12-02)
 
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
+- The stores read the highest version of `MsgHatchSchema` at the first use, and give `Errors.UnsupportedVersion` for a version that is newer than the code (D376).
 
 ### 0.12.0 (2026-12-01)
 

@@ -313,7 +313,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     private bool TryAddState(ChannelState row) =>
         MessageFiles.TryCreate(
             Path.Combine(_root, row.Channel.Name, _statesFolderName, string.Create(CultureInfo.InvariantCulture, $"{row.Version:D10}.json")),
-            JsonSerializer.SerializeToUtf8Bytes(row, FileStoreJsonContext.Default.ChannelState));
+            VersionedFile.Write(row, FileStoreJsonContext.Default.ChannelState));
 
     /// <summary>
     /// Moves the next check time of the latest state row while its file is open with <see cref="FileShare.None"/>, so of two
@@ -338,13 +338,13 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
 
         using (stream)
         {
-            var latest = JsonSerializer.Deserialize(stream, FileStoreJsonContext.Default.ChannelState);
+            var latest = VersionedFile.Read(stream, FileStoreJsonContext.Default.ChannelState, path);
             var due = latest is { Kind: ChannelStateKind.Down, Reason: ChannelDownReason.Errors } && latest.NextCheckAtUtc <= nowUtc;
             if (due)
             {
                 stream.SetLength(0);
                 stream.Position = 0;
-                JsonSerializer.Serialize(stream, latest! with { NextCheckAtUtc = nextCheckAtUtc }, FileStoreJsonContext.Default.ChannelState);
+                stream.Write(VersionedFile.Write(latest with { NextCheckAtUtc = nextCheckAtUtc }, FileStoreJsonContext.Default.ChannelState));
             }
 
             return due;
@@ -371,8 +371,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     private static ChannelState ReadStateFile(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        return JsonSerializer.Deserialize(stream, FileStoreJsonContext.Default.ChannelState)
-            ?? throw new JsonException($"The state file {path} holds null.");
+        return VersionedFile.Read(stream, FileStoreJsonContext.Default.ChannelState, path);
     }
 
     private static OutgoingMessage Leased(OutgoingMessage message, DateTime leaseUntilUtc) =>

@@ -65,9 +65,14 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
 
     private static IEnumerable<T> ReadAll<T>(string folder, JsonTypeInfo<T> json) =>
         Directory.Exists(folder)
-            ? [.. Directory.EnumerateFiles(folder, "*.json").Select(path => JsonSerializer.Deserialize(File.ReadAllBytes(path), json)
-                ?? throw new JsonException($"The registry file {Path.GetFileName(path)} is the JSON null."))]
+            ? [.. Directory.EnumerateFiles(folder, "*.json").Select(path => ReadFile(path, json))]
             : [];
+
+    private static T ReadFile<T>(string path, JsonTypeInfo<T> json)
+    {
+        using var stream = File.OpenRead(path);
+        return VersionedFile.Read(stream, json, Path.GetFileName(path));
+    }
 
     private static Error? Save<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf) =>
         revision == 1 ? Create(path, entry, json) : Replace(path, entry, revision, json, revisionOf);
@@ -78,7 +83,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         try
         {
             using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            JsonSerializer.Serialize(stream, entry, json);
+            stream.Write(VersionedFile.Write(entry, json));
             return null;
         }
         catch (IOException) when (File.Exists(path))
@@ -95,7 +100,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         }
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var stored = revisionOf(JsonSerializer.Deserialize(stream, json) ?? throw new JsonException($"The registry file {Path.GetFileName(path)} is the JSON null."));
+        var stored = revisionOf(VersionedFile.Read(stream, json, Path.GetFileName(path)));
         if (stored != revision - 1)
         {
             return Conflict(revision);
@@ -103,7 +108,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
 
         stream.SetLength(0);
         stream.Position = 0;
-        JsonSerializer.Serialize(stream, entry, json);
+        stream.Write(VersionedFile.Write(entry, json));
         return null;
     }
 

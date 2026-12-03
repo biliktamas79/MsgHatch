@@ -8,7 +8,8 @@ namespace MsgHatch.Data.Sqlite;
 /// The boundary of the database operations of the stores: a store returns an <see cref="Error"/>, and does not throw. A
 /// SQLite failure, for example a busy database after the command timeout, gives <see cref="Errors.Unavailable"/>. A
 /// down state or a subscription that a person changed into an invalid value gives
-/// <see cref="Errors.SerializationFailed"/>.
+/// <see cref="Errors.SerializationFailed"/>. A schema version that is newer than the code gives
+/// <see cref="Errors.UnsupportedVersion"/> (D376).
 /// </summary>
 internal static class SqliteFailures
 {
@@ -40,6 +41,7 @@ internal static class SqliteFailures
     {
         SqliteException => new Error(Errors.Unavailable, exception.Message, exception),
         FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, exception.Message, exception),
+        InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };
 }

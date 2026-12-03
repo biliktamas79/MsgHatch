@@ -1,23 +1,26 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Data.Sqlite;
 
 /// <summary>
-/// The schema of a SQLite store (section 4.5, D55, D56). The first connection to a database in the process runs the
-/// create script of the schema, one time for each connection string. <see cref="Core"/> is the schema of the inbox and
-/// the outbox: it sets the WAL journal and creates the tables, with the table and column names of the C# properties and
-/// the schema version 1. A store with tables of its own, for example the subscription store, has its own schema with
-/// its own version table, so the stores can share one database file.
+/// The schema of a SQLite store (section 4.5, D55, D56). The first connection to a database in the process sets the WAL
+/// journal, reads the highest version of the version table of the schema, and then runs the create script of the schema,
+/// one time for each connection string. A version that is newer than the code gives <see cref="Errors.UnsupportedVersion"/>
+/// through <see cref="SqliteFailures"/>, and the next connection reads the version again (D376). <see cref="Core"/> is
+/// the schema of the inbox and the outbox, with the table and column names of the C# properties and the schema version 1.
+/// A store with tables of its own, for example the subscription store, has its own schema with its own version table, so
+/// the stores can share one database file.
 /// </summary>
+/// <param name="versionTable">The table of the schema version. A new table gets the version 1.</param>
 /// <param name="create">The create script. Each statement in it can run again with no change.</param>
-internal sealed class SqliteSchema(string create)
+internal sealed class SqliteSchema(string versionTable, string create)
 {
-    public static readonly SqliteSchema Core = new("""
-        PRAGMA journal_mode = WAL;
-        CREATE TABLE IF NOT EXISTS MsgHatchSchema (Version INTEGER);
-        INSERT INTO MsgHatchSchema (Version) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM MsgHatchSchema);
+    private const long _currentVersion = 1;
+
+    public static readonly SqliteSchema Core = new("MsgHatchSchema", """
         CREATE TABLE IF NOT EXISTS MsgHatchInbox (
             Sequence INTEGER PRIMARY KEY, TenantId TEXT, Id TEXT, Status TEXT, TryCount INTEGER, MaxTryCount INTEGER,
             CreatedAtUtc TEXT, LastTryAtUtc TEXT, NextTryAtUtc TEXT, LeaseUntilUtc TEXT, ExpiresAtUtc TEXT, LastError TEXT,
@@ -87,8 +90,29 @@ internal sealed class SqliteSchema(string create)
             return;
         }
 
+        ThrowWhenTheStoredVersionIsNewer(connection);
         using var command = connection.Command(create);
         command.ExecuteNonQuery();
         _created.TryAdd(connectionString, true);
+    }
+
+    /// <exception cref="InvalidDataException">The version table has a version that is newer than the code.</exception>
+    private void ThrowWhenTheStoredVersionIsNewer(SqliteConnection connection)
+    {
+        using (var journal = connection.Command("PRAGMA journal_mode = WAL;"))
+        {
+            journal.ExecuteNonQuery();
+        }
+
+        using var command = connection.Command($"""
+            CREATE TABLE IF NOT EXISTS {versionTable} (Version INTEGER);
+            INSERT INTO {versionTable} (Version) SELECT {_currentVersion} WHERE NOT EXISTS (SELECT 1 FROM {versionTable});
+            SELECT MAX(Version) FROM {versionTable};
+            """);
+        if (command.ExecuteScalar() is long stored && stored > _currentVersion)
+        {
+            throw new InvalidDataException(
+                string.Create(CultureInfo.InvariantCulture, $"The schema version {stored} of {versionTable} is newer than the code, which knows the version {_currentVersion}."));
+        }
     }
 }

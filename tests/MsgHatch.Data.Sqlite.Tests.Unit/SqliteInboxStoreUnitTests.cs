@@ -53,6 +53,21 @@ public sealed class SqliteInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_ReturnsUnsupportedVersionAndCreatesNoTable_D376()
+    {
+        // Arrange
+        TestDatabases.Execute(Store.ConnectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema (Version) VALUES (1), (2);"); // the version 2 is newer than the code
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal(
+            (Errors.UnsupportedVersion, false),
+            (error?.Type, TestDatabases.Rows(Store.ConnectionString, "SELECT name FROM sqlite_master WHERE name = 'MsgHatchInbox'").Count > 0));
+    }
+
+    [Fact]
     public async Task AddAsync_DatabaseInAFolderThatDoesNotExist_ReturnsUnavailable()
     {
         // Arrange

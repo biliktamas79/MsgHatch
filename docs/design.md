@@ -1303,7 +1303,7 @@ SQLite schema (D55, D56, D57). The table and column names are the C# property na
 - The partial index `(NextTryAtUtc) WHERE Status = 'Pending'` in `MsgHatchInbox`, and `(Channel, NextTryAtUtc) WHERE Status = 'Pending'` in `MsgHatchOutbox` (D104). So a claim index holds only the backlog and the claimed messages.
 - From phase 16: `MsgHatchChannelEntry` and `MsgHatchMessageTypeEntry`, the registry settings (section 4.20).
 - For the delivery management (section 4.19): an index on `(TenantId, CreatedAtUtc, Id)` in each message table, and on `(TenantId, TargetKind, TargetId, CreatedAtUtc)` and `(SourceMessageId)` in `MsgHatchOutbox`.
-- `MsgHatchSchema(Version INTEGER)` holds the schema version 1.
+- `MsgHatchSchema(Version INTEGER)` holds the schema version 1. The first operation in the process reads its highest version before it creates the tables, and a version that is newer than the code gives `Errors.UnsupportedVersion` for each operation (D376).
 - Enum values are text. Times are ISO 8601 text in UTC, for example `2026-10-31T08:00:00.0000000Z` (D57).
 
 SQLite store rules:
@@ -2321,7 +2321,7 @@ Exceptions stay at the edges:
 | Persisted type | Owner | Version field |
 |---|---|---|
 | `ReceivedMessage`, `OutgoingMessage`, `DeliveryState`, `PublishTry`, `EmailMessage`, `SignalREnvelope<TPayload>`, and `BrokerEnvelope<TPayload>` | Library | `SchemaVersion` of the received or outgoing message |
-| `ChannelDown`, `ChannelEntry`, and `MessageTypeEntry` | Library | The schema version of the store, for example `MsgHatchSchema` in SQLite |
+| `ChannelDown`, `ChannelEntry`, and `MessageTypeEntry` | Library | The schema version of the store, for example `MsgHatchSchema` in SQLite, or `schemaVersion` of each state row file and registry file of the file store (D376) |
 | `Subscription` | `MsgHatch.Subscriptions` | The schema version of the subscription store, for example `MsgHatchSubscriptionSchema` in SQLite |
 | Domain events | Consumer | `ContentVersion` of the received message |
 | Template payloads in a SignalR or broker envelope | Consumer | `ContentVersion` of the outgoing message |
@@ -2344,7 +2344,7 @@ A change that breaks one of these rules is a breaking change (D25):
 
 Before the first publish to nuget.org, a persisted type of the library changes with no new version (D353). For example, `EmailMessage.To` became a list with the version 1, and its golden sample changed with it, because no host stores an email of an earlier version in production. From the first publish on, each change obeys the rules above.
 
-A record with a version that is newer than the code knows gives `Errors.UnsupportedVersion`. This error is transient, so a newer instance processes the record during a rolling deployment.
+A record with a version that is newer than the code knows gives `Errors.UnsupportedVersion`. The SQLite stores read the version of their schema table at the first use, and the file store reads `schemaVersion` of each state row file and registry file, where a file with no version is version 1 (D376). This error is transient, so a newer instance processes the record during a rolling deployment.
 
 A person can edit a stored record in the tools of its storage. The edit must obey the same rules. An invalid edit fails at read time with `Errors.SerializationFailed`.
 
