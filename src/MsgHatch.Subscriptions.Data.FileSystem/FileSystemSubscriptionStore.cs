@@ -165,11 +165,11 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     {
         try
         {
-            return ReadDocument(path).ToSubscription(_settingsJson);
+            return FileFailures.ReadJson(path, () => ReadDocument(path).ToSubscription(_settingsJson)).InFile(path);
         }
         catch (ArgumentException exception)
         {
-            return new Error(Errors.SerializationFailed, exception.Message, exception);
+            return FileFailures.InFile(new Error(Errors.SerializationFailed, exception.Message, exception), path);
         }
     }
 
@@ -188,7 +188,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     /// <summary>The rules 2.4.1 to 2.4.3 of the subscription domain, under the lock of the owner folder (D385).</summary>
     private bool ConflictsWithASubscriptionOfTheOwner(Subscription subscription) =>
         FilesOf(OwnerFolder(subscription.Type, subscription.Owner))
-            .Select(ReadDocument)
+            .Select(path => FileFailures.ReadJson(path, () => ReadDocument(path)))
             .Any(stored => stored.Id != subscription.Id && ConflictsWith(stored, subscription));
 
     private static bool ConflictsWith(SubscriptionFile stored, Subscription subscription) =>
@@ -200,7 +200,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
 
     private static SubscriptionFile ReadDocument(string path) =>
         JsonSerializer.Deserialize(File.ReadAllBytes(path), SubscriptionFileJson.Default.SubscriptionFile)
-        ?? throw new JsonException($"A subscription file must hold a JSON object. The file {Path.GetFileName(path)} holds the JSON null.");
+        ?? throw new JsonException("A subscription file must hold a JSON object, not the JSON null.");
 
     private static Error ConflictWithTheOwner(Subscription subscription) =>
         new(Errors.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");

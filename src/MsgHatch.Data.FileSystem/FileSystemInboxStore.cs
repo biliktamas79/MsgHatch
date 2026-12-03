@@ -113,7 +113,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
 
     private ErrorOr<ReceivedMessage?> Get(TenantKey key, Guid id) =>
         PathOf(key, id) is { } path
-            ? _json.DeserializeReceived(File.ReadAllBytes(path)).ThenIfSuccess(static message => ErrorOr<ReceivedMessage?>.ForValue(message))
+            ? _json.DeserializeReceived(File.ReadAllBytes(path)).InFile(path).ThenIfSuccess(static message => ErrorOr<ReceivedMessage?>.ForValue(message))
             : ErrorOr<ReceivedMessage?>.ForValue(null);
 
     private IReadOnlyList<MessageCount> Count(TenantKey key, TrafficQuery query)
@@ -193,7 +193,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
                 return new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
             }
 
-            var stored = _json.DeserializeReceived(File.ReadAllBytes(path));
+            var stored = _json.DeserializeReceived(File.ReadAllBytes(path)).InFile(path);
             if (stored.IsSuccess && stored.Value.Delivery.LeaseUntilUtc != message.Delivery.LeaseUntilUtc)
             {
                 return new Error(Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.");

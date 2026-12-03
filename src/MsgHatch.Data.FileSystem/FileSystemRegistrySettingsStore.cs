@@ -76,7 +76,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
     private static T ReadFile<T>(string path, JsonTypeInfo<T> json)
     {
         using var stream = File.OpenRead(path);
-        return VersionedFile.Read(stream, json, Path.GetFileName(path));
+        return VersionedFile.Read(stream, json, path);
     }
 
     private static Error? Save<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf) =>
@@ -105,7 +105,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         }
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var stored = revisionOf(VersionedFile.Read(stream, json, Path.GetFileName(path)));
+        var stored = revisionOf(VersionedFile.Read(stream, json, path));
         if (stored != revision - 1)
         {
             return Conflict(revision);

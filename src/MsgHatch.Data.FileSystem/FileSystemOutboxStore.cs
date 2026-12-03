@@ -157,7 +157,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         }
 
         var content = File.ReadAllBytes(path);
-        var message = _json.DeserializeOutgoing(content);
+        var message = _json.DeserializeOutgoing(content).InFile(path);
         if (message.IsError)
         {
             return message.Error;
@@ -168,7 +168,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             return ErrorOr<OutgoingMessageHistory?>.ForValue(null);
         }
 
-        var tries = OutboxFile.ReadTries(id, content);
+        var tries = OutboxFile.ReadTries(id, content).InFile(path);
         return tries.IsError ? tries.Error : new OutgoingMessageHistory(message.Value, tries.Value);
     }
 
@@ -262,7 +262,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         }
 
         var oldContent = File.ReadAllBytes(path);
-        var stored = _json.DeserializeOutgoing(oldContent);
+        var stored = _json.DeserializeOutgoing(oldContent).InFile(path);
         if (stored.IsError || stored.Value.Delivery.TryCount != publishTry.TryNumber - 1)
         {
             return stored.Error;

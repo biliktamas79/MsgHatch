@@ -54,6 +54,7 @@ services.AddMsgHatch()
 - Breaking: the folder of a channel in the outbox and the file of a registry entry have the escaped name of the channel or the message type, for example `^email` for `Email`, so `Email` and `email` never share a folder on Windows or macOS. The layout has no new format version, because no version of the package was published (D353, D385).
 - A file or folder name of more than 255 characters, for example of a long tenant id, gives `ValidationFailed` and not `Unavailable`, so a sender does not try again (D385).
 - The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.
+- The error of a file that the store cannot read names the path of the file. A file with invalid JSON also gets the fix: correct the file, or move it out of the folder of the store. An access failure states that the user of the process must have read and write access to the folder of the store.
 
 ### 0.15.0 (2026-12-02)
 

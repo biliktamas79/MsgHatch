@@ -26,21 +26,21 @@ internal static class VersionedFile
 
     /// <exception cref="JsonException">The file holds no JSON object, or a version that is not a number.</exception>
     /// <exception cref="InvalidDataException">The version of the file is newer than the code.</exception>
-    public static T Read<T>(Stream stream, JsonTypeInfo<T> json, string fileName)
+    public static T Read<T>(Stream stream, JsonTypeInfo<T> json, string path) => FileFailures.ReadJson(path, () =>
     {
-        var file = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException($"The file {fileName} must hold a JSON object.");
-        var version = VersionOf(file, fileName);
+        var file = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException("The file must hold a JSON object.");
+        var version = VersionOf(file);
         return version > _currentSchemaVersion
             ? throw new InvalidDataException(string.Create(
                 CultureInfo.InvariantCulture,
-                $"The schema version of the file {fileName} must be at most {_currentSchemaVersion}, the version of this code. It is {version}. Update the MsgHatch packages to the version that wrote the file."))
+                $"The schema version of the file {path} must be at most {_currentSchemaVersion}, the version of this code. It is {version}. Update the MsgHatch packages to the version that wrote the file."))
             : file.Deserialize(json)!;
-    }
+    });
 
-    private static int VersionOf(JsonObject file, string fileName) => file[_schemaVersion] switch
+    private static int VersionOf(JsonObject file) => file[_schemaVersion] switch
     {
         null => 1,
         JsonValue value when value.TryGetValue(out int version) => version,
-        _ => throw new JsonException($"The {_schemaVersion} of the file {fileName} must be a whole number."),
+        _ => throw new JsonException($"The {_schemaVersion} of the file must be a whole number."),
     };
 }
