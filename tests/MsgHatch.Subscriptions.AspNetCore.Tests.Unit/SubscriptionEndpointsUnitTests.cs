@@ -33,6 +33,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "channels", "GET", "/subscriptions/channels", null, nameof(ISubscriptionQueries.GetChannelsAsync) },
         { "message types", "GET", "/subscriptions/message-types", null, nameof(ISubscriptionQueries.GetMessageTypesAsync) },
         { "list", "GET", "/subscriptions", null, nameof(ISubscriptionQueries.GetSubscriptionsAsync) },
+        { "counts", "GET", "/subscriptions/counts", null, nameof(ISubscriptionQueries.CountSubscriptionsAsync) },
         { "read", "GET", $"/subscriptions/{_anId}", null, nameof(ISubscriptionQueries.GetSubscriptionAsync) },
         { "create", "POST", "/subscriptions", _validDraft, nameof(ISubscriptionCommands.CreateAsync) },
         { "update", "PUT", $"/subscriptions/{_anId}", _validDraft, nameof(ISubscriptionCommands.UpdateAsync) },
@@ -47,6 +48,11 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "list: unknown level", "/subscriptions?level=Owner" },
         { "list: level as a number", "/subscriptions?level=1" },
         { "list: level in lower case", "/subscriptions?level=user" },
+        { "list: limit that is not a number", "/subscriptions?limit=abc" },
+        { "list: negative limit", "/subscriptions?limit=-1" },
+        { "list: cursor that is not a GUID", "/subscriptions?after=x" },
+        { "counts: message type with '-'", "/subscriptions/counts?messageType=B-1" },
+        { "counts: unknown level", "/subscriptions/counts?level=Owner" },
         { "message types: message type of only whitespace", "/subscriptions/message-types?messageType=%20" },
         { "message types: company id with a control character", "/subscriptions/message-types?companyId=%01" },
         { "message types: empty user id", "/subscriptions/message-types?userId=" },
@@ -142,14 +148,14 @@ public sealed partial class SubscriptionEndpointsUnitTests
         await using var host = await EndpointHost.StartAsync();
         var query = new SubscriptionQuery(new MessageType("B"), Scenario.Acme, new UserId("1"), SubscriptionLevel.User);
         host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>())
-            .Returns(EndpointHost.Success<IReadOnlyList<Subscription>>([Scenario.S4, Scenario.S11]));
+            .Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S4, Scenario.S11], Next: null)));
 
         // Act
         var response = await host.GetAsync("/subscriptions?messageType=B&companyId=100&userId=1&level=User");
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.OK, $"[{ExpectedJson.S4},{ExpectedJson.S11}]"),
+            (HttpStatusCode.OK, $$"""{"items":[{{ExpectedJson.S4}},{{ExpectedJson.S11}}],"next":null}"""),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
     }
 
@@ -159,13 +165,49 @@ public sealed partial class SubscriptionEndpointsUnitTests
         // Arrange
         await using var host = await EndpointHost.StartAsync();
         host.Manager.GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>())
-            .Returns(EndpointHost.Success<IReadOnlyList<Subscription>>([]));
+            .Returns(EndpointHost.Success(new SubscriptionPage([], Next: null)));
 
         // Act
         var response = await host.GetAsync("/subscriptions");
 
         // Assert
-        Assert.Equal((HttpStatusCode.OK, "[]"), (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+        Assert.Equal((HttpStatusCode.OK, """{"items":[],"next":null}"""), (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task GetSubscriptions_LimitAndCursor_GivesThemToTheManagerAnd200WithTheCursorOfTheNextPage()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        var query = new SubscriptionQuery(Limit: 1, After: Scenario.S2.Id);
+        host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>())
+            .Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S4], Next: Scenario.S4.Id)));
+
+        // Act
+        var response = await host.GetAsync($"/subscriptions?limit=1&after={Scenario.S2.Id}");
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.OK, $$"""{"items":[{{ExpectedJson.S4}}],"next":"{{Scenario.S4.Id}}"}"""),
+            (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task CountSubscriptions_Filters_GivesTheFiltersToTheManagerAnd200WithTheCounts()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        var query = new SubscriptionQuery(new MessageType("B"), Scenario.Acme, Level: SubscriptionLevel.Company);
+        host.Manager.CountSubscriptionsAsync(query, Arg.Any<CancellationToken>())
+            .Returns(EndpointHost.Success<IReadOnlyList<SubscriptionCount>>([new SubscriptionCount(new MessageType("B"), SubscriptionLevel.Company, 2)]));
+
+        // Act
+        var response = await host.GetAsync("/subscriptions/counts?messageType=B&companyId=100&level=Company");
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.OK, """[{"messageType":"B","level":"Company","count":2}]"""),
+            (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
     }
 
     [Fact]

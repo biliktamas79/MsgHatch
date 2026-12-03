@@ -15,6 +15,8 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
     private static readonly Subscription _subscription = TestSubscriptions.A();
     private static readonly IReadOnlyList<Subscription> _subscriptions = [_subscription, TestSubscriptions.A(type: "B")];
+    private static readonly SubscriptionPage _page = new(_subscriptions, Next: null);
+    private static readonly IReadOnlyList<SubscriptionCount> _counts = [new(new MessageType("A"), SubscriptionLevel.Default, 1)];
     private static readonly CompanyId[] _companies = [new("100")];
     private static readonly UserId[] _users = [new("1")];
 
@@ -23,7 +25,8 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     public static TheoryData<string, object?> SuccessRows => new()
     {
         { "FindForDelivery", _subscriptions },
-        { "Query", _subscriptions },
+        { "Query", _page },
+        { "Count", _counts },
         { "Get", _subscription },
         { "Add", null },
         { "Update", null },
@@ -34,6 +37,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     {
         { "FindForDelivery", 1100 },
         { "Query", 1102 },
+        { "Count", 1140 },
         { "Get", 1104 },
         { "Add", 1106 },
         { "Update", 1108 },
@@ -45,7 +49,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         get
         {
             var rows = new TheoryData<string, int, LogLevel, int>();
-            foreach (var (operation, eventId) in new[] { ("FindForDelivery", 1101), ("Query", 1103), ("Get", 1105), ("Add", 1107), ("Update", 1109), ("Delete", 1111) })
+            foreach (var (operation, eventId) in new[] { ("FindForDelivery", 1101), ("Query", 1103), ("Count", 1141), ("Get", 1105), ("Add", 1107), ("Update", 1109), ("Delete", 1111) })
             {
                 rows.Add(operation, Errors.Unavailable.Code, LogLevel.Warning, eventId);
                 rows.Add(operation, Errors.Conflict.Code, LogLevel.Error, eventId);
@@ -56,7 +60,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         }
     }
 
-    public static TheoryData<string> Operations => ["FindForDelivery", "Query", "Get", "Add", "Update", "Delete"];
+    public static TheoryData<string> Operations => ["FindForDelivery", "Query", "Count", "Get", "Add", "Update", "Delete"];
 
     [Theory]
     [MemberData(nameof(SuccessRows))]
@@ -165,7 +169,8 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         store.FindForDeliveryAsync(default, default!, default!, default)
             .ReturnsForAnyArgs(error is null ? ErrorOr<IReadOnlyList<Subscription>>.ForValue(_subscriptions) : error);
         store.QueryAsync(default!, default)
-            .ReturnsForAnyArgs(error is null ? ErrorOr<IReadOnlyList<Subscription>>.ForValue(_subscriptions) : error);
+            .ReturnsForAnyArgs(error is null ? ErrorOr<SubscriptionPage>.ForValue(_page) : error);
+        store.CountAsync(default!, default).ReturnsForAnyArgs(error is null ? ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(_counts) : error);
         store.GetAsync(default, default).ReturnsForAnyArgs(error is null ? ErrorOr<Subscription?>.ForValue(_subscription) : error);
         store.AddAsync(default!, default).ReturnsForAnyArgs(error);
         store.UpdateAsync(default!, default, default).ReturnsForAnyArgs(error);
@@ -177,6 +182,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     {
         "FindForDelivery" => Of(await store.FindForDeliveryAsync(new MessageType("A"), _companies, _users, Ct)),
         "Query" => Of(await store.QueryAsync(new SubscriptionQuery(), Ct)),
+        "Count" => Of(await store.CountAsync(new SubscriptionQuery(), Ct)),
         "Get" => Of(await store.GetAsync(_subscription.Id, Ct)),
         "Add" => (null, await store.AddAsync(_subscription, Ct)),
         "Update" => (null, await store.UpdateAsync(_subscription with { Revision = 2 }, 1, Ct)),
@@ -192,6 +198,9 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
                 break;
             case "Query":
                 await inner.Received(1).QueryAsync(new SubscriptionQuery(), Ct);
+                break;
+            case "Count":
+                await inner.Received(1).CountAsync(new SubscriptionQuery(), Ct);
                 break;
             case "Get":
                 await inner.Received(1).GetAsync(_subscription.Id, Ct);

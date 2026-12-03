@@ -168,6 +168,6 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         // Assert
         Assert.Equal(
             ((UserId?)user, (CompanyId?)company),
-            (Assert.Single(found.Item1.Value).Owner.User, Assert.Single(found.Item2.Value).Owner.Company));
+            (Assert.Single(found.Item1.Value.Items).Owner.User, Assert.Single(found.Item2.Value.Items).Owner.Company));
     }
 }

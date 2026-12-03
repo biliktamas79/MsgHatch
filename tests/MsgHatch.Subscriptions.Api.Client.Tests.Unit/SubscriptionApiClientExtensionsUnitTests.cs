@@ -85,7 +85,7 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
     public async Task UseSubscriptionApiClient_OptionsFromTheConfiguration_SendsEachRequestToTheBaseAddressAndThePrefix()
     {
         // Arrange
-        var handler = new StubHandler(HttpStatusCode.OK, "[]");
+        var handler = new StubHandler(HttpStatusCode.OK, """{"items":[],"next":null}""");
         var configuration = new Dictionary<string, string?>
         {
             [$"{_section}:BaseAddress"] = "https://api.example.com/api/",
@@ -99,7 +99,7 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
         var subscriptions = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
 
         // Assert
-        Assert.Equal((0, "https://api.example.com/api/admin/subscriptions"), (subscriptions.Value.Count, Assert.Single(handler.Uris).AbsoluteUri));
+        Assert.Equal((0, "https://api.example.com/api/admin/subscriptions?limit=100"), (subscriptions.Value.Items.Count, Assert.Single(handler.Uris).AbsoluteUri));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Api.Contracts;
@@ -22,6 +23,14 @@ internal static class RequestValues
         var parsed = parse(value);
         return parsed.IsError ? parsed.Error : parsed.Value;
     }
+
+    public static ErrorOr<int> LimitOf(string text) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var limit)
+            ? limit
+            : new Error(Errors.ValidationFailed, "The limit is not an integer.");
+
+    public static ErrorOr<Guid> CursorOf(string text) =>
+        Guid.TryParse(text, out var after) ? after : new Error(Errors.ValidationFailed, "The cursor is not a GUID.");
 
     public static ErrorOr<MessageType> MessageTypeOf(string name) => NameOf(name, static valid => new MessageType(valid));
 

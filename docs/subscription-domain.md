@@ -149,14 +149,15 @@ An opt-out that applies gives an opt-out decision instead of a delivery: the tar
 |---|---|---|---|---|---|
 | A1 List channels | An administrator or a settings UI | none | The channel descriptors | none | M1 |
 | A2 List message types | An administrator, a company administrator, or a user | Optional message type, company, user | Each message type with a scope function, with its channels and its applied subscriptions: for each channel, the subscription or the opt-out that applies, each with the level that it comes from | `NotFound` for an unknown user | M2 to M6, M19 |
-| A3 List subscriptions | An administrator | Optional message type, company, user, level | The stored subscriptions that match all filters | none | M7 to M9 |
+| A3 List subscriptions | An administrator | Optional message type, company, user, level. The limit of the page, 1 to 500, by default 100. The cursor: the id of the last subscription of the page before. | One page of the stored subscriptions that match all filters, in the order of the id, with the cursor of the next page when the page is full | `ValidationFailed` for a limit that is not 1 to 500 | M7 to M9, M28 to M30 |
 | A4 Read a subscription | An administrator | Subscription id | The subscription | `NotFound` | M18 |
 | A5 Create a subscription | An administrator, a company administrator, or a user for the own user level | A draft: owner, message type, kind, channel, settings, recipients, mandatory flag | The new subscription, with revision 1 | `ValidationFailed`, `Conflict` | M10 to M15, M20 to M27 |
 | A6 Update a subscription | The same actors as A5 | Subscription id, expected revision, draft | The changed subscription, with the next revision | `ValidationFailed`, `Conflict`, `NotFound` | M16, M17 |
 | A7 Delete a subscription | The same actors as A5 | Subscription id | none | none. An unknown id succeeds. | M18 |
 | A8 Resolve the deliveries of an event | The subscription router | Message type, scope | The effective subscriptions: target, channel, settings, language, address, template scope, and resolution trace. The opt-out decisions. | none. The email composer fails a delivery with no address. | R1 to R22, P1 to P7, T1 to T9 |
-| A9 Verify the routing | A test job or an administrator | Test users, languages, optional message type | One report row for each message type, test case, test user, language, and channel | none. A failed check is a row, not an error. | X1 to X7 |
+| A9 Verify the routing | A test job or an administrator | Test users, languages, optional message type | One report row for each message type, test case, test user, language, and channel | `ValidationFailed` for more than 100 test users or more than 20 languages. A failed check is a row, not an error. | X1 to X8 |
 | A10 Delete the test data | A test job | none | The numbers of deleted inbox and outbox messages | none | Design section 4.18 |
+| A11 Count subscriptions | An administrator | Optional message type, company, user, level | The number of the stored subscriptions that match all filters, for each message type and level with a subscription. The page of the query has no effect. | none | M31 |
 
 `MsgHatch.Subscriptions` does not check who the actor is. The consumer protects the management API with its own authorization. The `/me` routes of the HTTP endpoints let a signed-in user change only the own user-level subscriptions.
 
@@ -316,6 +317,10 @@ Each example uses the scenario of section 4, `ISubscriptionQueries`, and `ISubsc
 | M25 | A5 | Two rows: user 1, A, channel `Email`, recipients scope users, a `To` address. Company Acme, D, channel `Email`, named user 2, a `Bcc` address. | `Errors.ValidationFailed` for each row (rule 2.3.15) |
 | M26 | A5 | Company Acme, B, channel `Email`, recipients addresses, the `To` text `a@acme.example, b@acme.example` | `Errors.ValidationFailed` (rule 2.3.7), because `MailAddress` reads the text as one address with `@` in its name (design D355) |
 | M27 | A5 | User 1, A, channel `Email`, `ReplyTo` `Support <support@acme.example>` | A new subscription with the `ReplyTo` list, because `ReplyTo` is allowed for each recipient kind |
+| M28 | A3 | The limit 0, then 501, then -1 | `Errors.ValidationFailed` for each (design D377) |
+| M29 | A3 | The limit 1, then 500 | #1 with the cursor #1, because the page is full. Then all twelve in the order of the id with no cursor. |
+| M30 | A3 | Company Acme, the limit 2, and the cursor #4 | #5 and #10 with the cursor #10 |
+| M31 | A11 | Message type B | `B Company 2`, `B Default 1`, and `B User 1` |
 
 ### 5.6 Store
 
@@ -336,6 +341,10 @@ Each example runs on each subscription store, through `SubscriptionStoreTestsBas
 | S11 | An empty store | `AddAsync` of #4 and of #10. Then `AddAsync` of a second subscription for Acme, B, `Email`, recipients company. Then `AddAsync` of #11, and `GetAsync` of its id. | Success two times, because #4 and #10 differ in their channel and in their recipient kind: #4 is an opt-out for all channels. Then `Errors.Conflict`. Then #11 with its named user 2 unchanged. |
 | S12 | The empty stores of the keys `TenantKey.None` and `"t2"`, on one storage | `AddAsync` of #6 to the first store, and of a copy of #6 with a new id to the store of `"t2"`. Then `FindForDeliveryAsync` with B and the user 1 on each store. | Success two times, because the two stores are apart. Then only #6. Then only the copy. |
 | S13 | An empty store | `AddAsync` of #10, then `AddAsync` of a copy of #10 with a new id and the recipients scope users | Success two times, because the two subscriptions differ only in their recipient kind. |
+| S14 | The scenario | `QueryAsync` with no filter and the limit 5, then 12, then 13 | #1 to #5 in this order with the cursor #5. All twelve in the order of the id with the cursor #12, because the page is full. All twelve with no cursor. |
+| S15 | The scenario | `QueryAsync` with the cursor #5 and the limit 3, then with the cursor #12, then with the message type B and the cursor #4 | #6, #7, and #8 with the cursor #8. An empty page with no cursor. #6 and #10 with no cursor. |
+| S16 | An empty store | `AddAsync` of the ids `00000000-0000-0000-0000-000000000001`, `00000001-0000-0000-0000-000000000000`, and `01000000-0000-0000-0000-000000000000`. Then `QueryAsync` with the limit 2, and then with the limit 2 and the cursor of that page. | The first two ids in this order with the cursor of the second id. Then the third id with no cursor. The order is the order of the id as text, also on a storage that sorts a GUID in another byte order. |
+| S17 | The scenario | `CountAsync` with no filter, with the message type D, with the company Acme, with the level `User`, and with the limit 1 and the cursor #5 | `A Default 1, B Company 2, B Default 1, B User 1, C Default 1, D Company 3, D User 1, E Company 1, E User 1`. `D Company 3, D User 1`. `B Company 2, D Company 1, E Company 1`. `B User 1, D User 1, E User 1`. The first result again, because the page has no effect on a count. |
 
 ### 5.7 Directory
 
@@ -361,6 +370,7 @@ Each example runs `IRoutingVerifier.VerifyAsync` on the scenario of section 4, w
 | X5 | The scenario | Type D, test user 1 only | `basic / Company Acme / u:2 / Email / hu / Passed` two times, one for each variation. The fixed #11 sends to user 2 in the UI language of user 2. Three `Skipped` rows show #8 and #9 of Globex, because no test user of Globex took part, and #12 of user 2, because user 2 is not a test user. |
 | X6 | Type C has no test case | Type C, test user 1 | One `Skipped` row for C |
 | X7 | The scenario | All types, test users 1 and 3 | The outbox store gets no `AddAsync` call, and no transport gets a call. `Failed` is 0, because each template exists and Acme has an email address. |
+| X8 | The scenario | Type A, 101 test users. Then type A, test user 1, and 21 languages. | `Errors.ValidationFailed` for each request, before a read of the store. 100 test users and 20 languages are allowed (design D377). |
 
 ### 5.9 Resolution traces
 

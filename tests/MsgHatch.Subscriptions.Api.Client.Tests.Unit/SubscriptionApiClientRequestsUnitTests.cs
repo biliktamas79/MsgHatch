@@ -43,6 +43,11 @@ public sealed class SubscriptionApiClientRequestsUnitTests
                 Guid.NewGuid(), 1, Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsers("2", "2")), Ct)).Error,
         ["a verification with an empty language"] = static async services =>
             (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(new RoutingVerificationRequest([new UserId("1")], [""]), Ct)).Error,
+        ["a verification with 101 test users"] = static async services =>
+            (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(
+                new RoutingVerificationRequest([.. Enumerable.Range(1, 101).Select(static n => new UserId($"u{n}"))], ["en"]), Ct)).Error,
+        ["a page limit of 501"] = static async services =>
+            (await services.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(Limit: 501), Ct)).Error,
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -94,7 +99,26 @@ public sealed class SubscriptionApiClientRequestsUnitTests
 
         // Assert
         Assert.Equal(
-            "/subscriptions/channels, /subscriptions?messageType=B&level=User&tenantId=t2",
+            "/subscriptions/channels, /subscriptions?messageType=B&level=User&limit=100&tenantId=t2",
+            string.Join(", ", handler.Uris.Select(static uri => uri.PathAndQuery)));
+    }
+
+    [Fact]
+    public async Task GetSubscriptionsAndCountSubscriptionsAsync_Query_SendTheFiltersThePageAndTheRouteOfEachCall()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, "[]");
+        await using var provider = ClientOn(handler);
+        await using var scope = provider.CreateAsyncScope();
+        var queries = scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>();
+
+        // Act
+        await queries.GetSubscriptionsAsync(new SubscriptionQuery(Company: new CompanyId("100"), Limit: 2, After: Scenario.S6.Id), Ct);
+        await queries.CountSubscriptionsAsync(new SubscriptionQuery(new MessageType("B"), Level: SubscriptionLevel.Company, Limit: 2), Ct);
+
+        // Assert
+        Assert.Equal(
+            $"/subscriptions?companyId=100&limit=2&after={Scenario.S6.Id}, /subscriptions/counts?messageType=B&level=Company",
             string.Join(", ", handler.Uris.Select(static uri => uri.PathAndQuery)));
     }
 

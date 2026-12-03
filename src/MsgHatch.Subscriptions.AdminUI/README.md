@@ -23,6 +23,10 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- The subscription list reads one page of the API at a time, with the buttons Previous and Next (D377). The store applies the level and the message type. The page applies the other filters to the items of each page, so a page can show fewer rows than the API gave. The column "Subscriptions" of the message types page reads the counts with one call.
+
 ### 0.13.0 (2026-12-02)
 
 - The subscription editor saves the recipient kind `Addresses`, and shows that the address lists are in the settings JSON (D351). The list shows the text `Addresses` for it.

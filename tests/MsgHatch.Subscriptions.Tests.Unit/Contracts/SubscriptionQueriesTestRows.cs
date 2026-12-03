@@ -20,4 +20,17 @@ public static class SubscriptionQueriesTestRows
         { "M8: message type B", "B", null, null, "#10, #2, #4, #6" },
         { "M9: level User", null, null, SubscriptionLevel.User, "#12, #6, #7" },
     };
+
+    public static TheoryData<string, int> InvalidLimitRows => new()
+    {
+        { "M28: limit 0", 0 },
+        { "M28: limit 501", 501 },
+        { "M28: limit -1", -1 },
+    };
+
+    public static TheoryData<string, int, string> LimitRows => new()
+    {
+        { "M29: limit 1", 1, "[#1] next #1" },
+        { "M29: limit 500", 500, "[#1 #2 #3 #4 #5 #6 #7 #8 #9 #10 #11 #12] next none" },
+    };
 }

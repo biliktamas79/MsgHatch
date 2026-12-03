@@ -1,0 +1,50 @@
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Persistence;
+
+namespace MsgHatch.Subscriptions.Api.Contracts;
+
+/// <summary>One page of the subscriptions in the body of <c>GET {prefix}</c> (D377).</summary>
+/// <param name="Items">The subscriptions of the page, in the order of the id.</param>
+/// <param name="Next">The id of the last subscription, the cursor of the next page, or null for the last page.</param>
+public sealed record SubscriptionPageResponse(IReadOnlyList<SubscriptionResponse> Items, Guid? Next)
+{
+    /// <summary>Gives the body of a page (D228).</summary>
+    /// <param name="page">The page.</param>
+    /// <param name="registry">The content type registry, which gives the JSON of the settings types.</param>
+    /// <returns>The body.</returns>
+    public static SubscriptionPageResponse From(SubscriptionPage page, IContentTypeRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(registry);
+        return new SubscriptionPageResponse([.. page.Items.Select(subscription => SubscriptionResponse.From(subscription, registry))], page.Next);
+    }
+
+    /// <summary>
+    /// Gives the page of the body. No list, a null item, or an item that is not valid gives
+    /// <see cref="Errors.SerializationFailed"/> (D228).
+    /// </summary>
+    /// <param name="registry">The content type registry, which gives the settings types of the channels.</param>
+    /// <returns>The page, or an error.</returns>
+    public ErrorOr<SubscriptionPage> ToPage(IContentTypeRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        if (Items is null)
+        {
+            return WireValues.Invalid("A page has a list of items.");
+        }
+
+        var items = new Subscription[Items.Count];
+        for (var index = 0; index < items.Length; index++)
+        {
+            var subscription = Items[index] is { } item ? item.ToSubscription(registry) : WireValues.Invalid("A page has a null item.");
+            if (subscription.IsError)
+            {
+                return subscription.Error;
+            }
+
+            items[index] = subscription.Value;
+        }
+
+        return new SubscriptionPage(items, Next);
+    }
+}

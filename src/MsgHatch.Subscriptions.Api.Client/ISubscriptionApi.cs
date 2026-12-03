@@ -20,7 +20,12 @@ internal interface ISubscriptionApi
         string? messageType, string? companyId, string? userId, string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.Subscriptions)]
-    Task<ErrorOr<IReadOnlyList<SubscriptionResponse>>> GetSubscriptionsAsync(
+    Task<ErrorOr<SubscriptionPageResponse>> GetSubscriptionsAsync(
+        string? messageType, string? companyId, string? userId, SubscriptionLevel? level, int limit, Guid? after, string? tenantId,
+        CancellationToken ct);
+
+    [HttpCall("GET", SubscriptionApiRoutes.Counts)]
+    Task<ErrorOr<IReadOnlyList<SubscriptionCountResponse>>> CountSubscriptionsAsync(
         string? messageType, string? companyId, string? userId, SubscriptionLevel? level, string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.Subscription)]

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -67,17 +68,37 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    [SuppressMessage("Globalization", "CA1309", Justification = "EF Core translates string.Compare to SQL, where the binary collation compares ordinally.")]
+    public async ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var level = query.Level?.ToString();
-        return ReadAllAsync(
+        var after = query.After?.ToString("D");
+        var page = await ReadAllAsync(
             rows =>
             {
-                rows = query.Type is { } type ? rows.Where(row => row.MessageType == type.Name) : rows;
-                rows = query.Company is { } company ? rows.Where(row => row.CompanyId == company.Value) : rows;
-                rows = query.User is { } user ? rows.Where(row => row.UserId == user.Value) : rows;
-                return level is null ? rows : rows.Where(row => row.Level == level);
+                rows = Filtered(rows, query);
+                rows = after is null ? rows : rows.Where(row => string.Compare(row.Id, after) > 0);
+                return rows.OrderBy(static row => row.Id).Take(query.Limit);
+            },
+            ct);
+        return page.ThenIfSuccess(subscriptions => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(subscriptions, query)));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return _contexts.RunAsync<IReadOnlyList<SubscriptionCount>>(
+            async context =>
+            {
+                var groups = await Filtered(Rows(context), query)
+                    .GroupBy(static row => new { row.MessageType, row.Level })
+                    .Select(static group => new { group.Key.MessageType, group.Key.Level, Count = group.Count() })
+                    .ToListAsync(ct);
+                return ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue([
+                    .. groups.Select(static group => new SubscriptionCount(
+                        new MessageType(group.MessageType), Enum.Parse<SubscriptionLevel>(group.Level), group.Count)),
+                ]);
             },
             ct);
     }
@@ -184,6 +205,15 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                 }
             },
             ct);
+
+    private static IQueryable<SubscriptionRow> Filtered(IQueryable<SubscriptionRow> rows, SubscriptionQuery query)
+    {
+        var level = query.Level?.ToString();
+        rows = query.Type is { } type ? rows.Where(row => row.MessageType == type.Name) : rows;
+        rows = query.Company is { } company ? rows.Where(row => row.CompanyId == company.Value) : rows;
+        rows = query.User is { } user ? rows.Where(row => row.UserId == user.Value) : rows;
+        return level is null ? rows : rows.Where(row => row.Level == level);
+    }
 
     private IQueryable<SubscriptionRow> Rows(MsgHatchSubscriptionDbContext context) =>
         context.Subscriptions.AsNoTracking().Where(row => row.TenantId == _tenant);

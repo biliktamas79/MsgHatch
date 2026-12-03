@@ -15,7 +15,11 @@ public sealed class PerfSubscriptionStore : ISubscriptionStore
     public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct) => _subscriptions;
 
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => _subscriptions;
+    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) =>
+        ValueTask.FromResult(ErrorOr<SubscriptionPage>.ForValue(new SubscriptionPage(PerfSubscriptions.Subscriptions, Next: null)));
+
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) =>
+        ValueTask.FromResult(ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue([]));
 
     public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => ValueTask.FromResult(ErrorOr<Subscription?>.ForValue(null));
 

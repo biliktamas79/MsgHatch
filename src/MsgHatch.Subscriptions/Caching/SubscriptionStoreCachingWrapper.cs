@@ -42,7 +42,9 @@ internal sealed class SubscriptionStoreCachingWrapper(
         return missing is null ? found : await ReadMissingOwnersAsync(type, missing, found, ct);
     }
 
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => inner.QueryAsync(query, ct);
+    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => inner.QueryAsync(query, ct);
+
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) => inner.CountAsync(query, ct);
 
     public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => inner.GetAsync(id, ct);
 

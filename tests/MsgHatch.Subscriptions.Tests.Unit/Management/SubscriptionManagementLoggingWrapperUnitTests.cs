@@ -25,6 +25,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         { "GetChannels", 1120 },
         { "GetMessageTypes", 1122 },
         { "GetSubscriptions", 1124 },
+        { "CountSubscriptions", 1142 },
         { "GetSubscription", 1126 },
         { "Create", 1128 },
         { "Update", 1130 },
@@ -35,6 +36,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     {
         { "GetMessageTypes", 1123 },
         { "GetSubscriptions", 1125 },
+        { "CountSubscriptions", 1143 },
         { "GetSubscription", 1127 },
         { "Create", 1129 },
         { "Update", 1131 },
@@ -150,13 +152,14 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     }
 
     private static List<FakeLogRecord> ManagerRecords(IServiceProvider provider) =>
-        [.. provider.LogRecords().Where(static record => record.Id.Id is >= 1120 and <= 1133)];
+        [.. provider.LogRecords().Where(static record => record.Id.Id is (>= 1120 and <= 1133) or 1142 or 1143)];
 
     private static ISubscriptionStore AFailingStore(Error error)
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(error);
         store.QueryAsync(default!, default).ReturnsForAnyArgs(error);
+        store.CountAsync(default!, default).ReturnsForAnyArgs(error);
         store.GetAsync(default, default).ReturnsForAnyArgs(error);
         store.AddAsync(default!, default).ReturnsForAnyArgs(error);
         store.UpdateAsync(default!, default, default).ReturnsForAnyArgs(error);
@@ -176,6 +179,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
             "GetChannels" => (await queries.GetChannelsAsync(Ct)).Error,
             "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(), Ct)).Error,
             "GetSubscriptions" => (await queries.GetSubscriptionsAsync(new SubscriptionQuery(), Ct)).Error,
+            "CountSubscriptions" => (await queries.CountSubscriptionsAsync(new SubscriptionQuery(), Ct)).Error,
             "GetSubscription" => (await queries.GetSubscriptionAsync(Scenario.S6.Id, Ct)).Error,
             "Create" => (await commands.CreateAsync(draft with { Type = new MessageType("A") }, Ct)).Error,
             "Update" => (await commands.UpdateAsync(Scenario.S6.Id, 1, draft, Ct)).Error,

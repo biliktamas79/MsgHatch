@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
@@ -5,6 +6,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Channels.Email;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Subscriptions.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
@@ -194,6 +196,41 @@ public abstract class RoutingVerifierTestsBase<T>
             Rows(report.Value));
     }
 
+    [Fact]
+    public async Task VerifyAsync_DefaultSubscriptionAfterAFullPageOfTheStore_GivesTheRowsOfX1AndARowForEachOtherCompany_D377()
+    {
+        // Arrange
+        Subscription[] subscriptions = [.. AFullPageOfOtherCompaniesForA(), .. Scenario.Subscriptions];
+        await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
+            _ => ScenarioDoubles.AStore(subscriptions), static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
+
+        // Act
+        var report = await VerifyAsync(host, ["1"], "A");
+
+        // Assert
+        var rows = Rows(report.Value);
+        Assert.Equal(
+            ("A / basic / Default / u:1 / Email / en / Passed|A / basic / Default / u:1 / Email / hu / Passed", 502),
+            (string.Join('|', rows.Where(static row => row.Contains(" / u:1 / ", StringComparison.Ordinal))), rows.Length));
+    }
+
+    [Fact]
+    public async Task VerifyAsync_101TestUsers_GivesTheErrorOfTheRuleAndReadsNoStore_X8()
+    {
+        // Arrange
+        var store = Substitute.For<ISubscriptionStore>();
+        await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
+            _ => store, static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
+        var request = new RoutingVerificationRequest(
+            [.. Enumerable.Range(1, 101).Select(static id => new UserId(id.ToString(CultureInfo.InvariantCulture)))], ["en"]); // more than 100 test users
+
+        // Act
+        var report = await host.Service(TenantKey.None).VerifyAsync(request, Ct);
+
+        // Assert
+        Assert.Equal((400, 0), (report.Error?.Type.Code, store.ReceivedCalls().Count()));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
@@ -229,6 +266,13 @@ public abstract class RoutingVerifierTestsBase<T>
     /// <param name="addServices">Adds the services of the host with the store, the directory, the templates, and the outbox.</param>
     /// <returns>The started host.</returns>
     protected abstract ValueTask<IManagementTestHost<T>> StartAsync(Action<IServiceCollection> addServices);
+
+    /// <summary>500 subscriptions of A for other companies, whose ids come before each id of the scenario, so the store gives them as one full page.</summary>
+    private static IEnumerable<Subscription> AFullPageOfOtherCompaniesForA() =>
+        Enumerable.Range(1, 500).Select(static index => TestSubscriptions.A(
+            new Guid(string.Create(CultureInfo.InvariantCulture, $"00000000-0000-0000-0000-{index:x12}")),
+            SubscriptionOwner.ForCompany(new CompanyId(string.Create(CultureInfo.InvariantCulture, $"other-{index}"))),
+            channel: EmailChannel.Id, settings: new EmailChannelSettings()));
 
     private ValueTask<IManagementTestHost<T>> AHostAsync(
         string testEventTypes = "ABCDE", string templatePrefix = SubscriptionHost.TemplatePrefix, IRecipientDirectory? directory = null) =>

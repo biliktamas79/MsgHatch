@@ -171,7 +171,10 @@ public sealed partial class SubscriptionExtensionsUnitTests
             MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public ValueTask<Domain.Failures.ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public ValueTask<Domain.Failures.ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();

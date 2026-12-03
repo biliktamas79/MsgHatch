@@ -114,6 +114,7 @@ The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`:
 ### 0.16.0 (2026-12-02)
 
 - The package depends on `MsgHatch.Data.EFCore` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
+- The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
 
 ### 0.13.0 (2026-12-02)
 

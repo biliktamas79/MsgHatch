@@ -91,7 +91,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<Subscription>>(Errors.Unavailable));
+        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<SubscriptionPage>(Errors.Unavailable));
 
         // Act
         var cut = Render<SubscriptionListPage>();
@@ -105,7 +105,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     public void Render_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<Subscription>>(Errors.Rejected));
+        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<SubscriptionPage>(Errors.Rejected));
 
         // Act
         var cut = Render<SubscriptionListPage>();
@@ -233,18 +233,18 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     public async Task Change_LevelWhileAnEarlierQueryRuns_ShowsOnlyTheAnswerOfTheLastQuery()
     {
         // Arrange
-        var earlier = new TaskCompletionSource<ErrorOr<IReadOnlyList<Subscription>>>();
+        var earlier = new TaskCompletionSource<ErrorOr<SubscriptionPage>>();
         GivenSubscriptions();
         Queries.GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>())
-            .Returns(new ValueTask<ErrorOr<IReadOnlyList<Subscription>>>(earlier.Task));
+            .Returns(new ValueTask<ErrorOr<SubscriptionPage>>(earlier.Task));
         Queries.GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.User), Arg.Any<CancellationToken>())
-            .Returns(Ok<IReadOnlyList<Subscription>>([Subscription(channel: Pager)]));
+            .Returns(Ok(new SubscriptionPage([Subscription(channel: Pager)], Next: null)));
         var cut = Render<SubscriptionListPage>();
 
         // Act
         cut.Find("#msghatch-subscription-level").Change("Company");
         cut.Find("#msghatch-subscription-level").Change("User");
-        await cut.InvokeAsync(() => earlier.SetResult(ErrorOr<IReadOnlyList<Subscription>>.ForValue([Subscription()])));
+        await cut.InvokeAsync(() => earlier.SetResult(ErrorOr<SubscriptionPage>.ForValue(new SubscriptionPage([Subscription()], Next: null))));
 
         // Assert
         Assert.Equal(["Pager"], cut.FindAll("tr[data-row]").Select(static row => row.Children[3].TextContent));
@@ -556,6 +556,97 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public void Render_FirstPageWithACursor_EnablesOnlyNext_D377()
+    {
+        // Arrange
+        GivenTwoPages();
+
+        // Act
+        var cut = Render<SubscriptionListPage>();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            (_onFirstPage.Owner.Company?.Value, true, false),
+            (OwnerCompanyOf(cut), IsDisabled(cut, "previous"), IsDisabled(cut, "next"))));
+    }
+
+    [Fact]
+    public void Click_Next_ReadsThePageAfterTheCursorAndEnablesOnlyPrevious_D377()
+    {
+        // Arrange
+        GivenTwoPages();
+        var cut = Render<SubscriptionListPage>();
+        cut.WaitForAssertion(() => Assert.False(IsDisabled(cut, "next")));
+
+        // Act
+        cut.Find("button[data-page=next]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            (_onSecondPage.Owner.Company?.Value, false, true),
+            (OwnerCompanyOf(cut), IsDisabled(cut, "previous"), IsDisabled(cut, "next"))));
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(After: _onFirstPage.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void Click_PreviousOnTheSecondPage_ReadsTheFirstPageAgain_D377()
+    {
+        // Arrange
+        GivenTwoPages();
+        var cut = Render<SubscriptionListPage>();
+        cut.WaitForAssertion(() => Assert.False(IsDisabled(cut, "next")));
+        cut.Find("button[data-page=next]").Click();
+        cut.WaitForAssertion(() => Assert.False(IsDisabled(cut, "previous")));
+
+        // Act
+        cut.Find("button[data-page=previous]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            (_onFirstPage.Owner.Company?.Value, true, false),
+            (OwnerCompanyOf(cut), IsDisabled(cut, "previous"), IsDisabled(cut, "next"))));
+        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void Change_FilterOnTheSecondPage_ReadsTheFirstPageOfTheFilter_D377()
+    {
+        // Arrange
+        GivenTwoPages();
+        var cut = Render<SubscriptionListPage>();
+        cut.WaitForAssertion(() => Assert.False(IsDisabled(cut, "next")));
+        cut.Find("button[data-page=next]").Click();
+        cut.WaitForAssertion(() => Assert.False(IsDisabled(cut, "previous")));
+
+        // Act
+        cut.Find("#msghatch-subscription-level").Change("Company");
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.True(IsDisabled(cut, "previous")));
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>());
+    }
+
+    private static readonly Subscription _onFirstPage =
+        Subscription(SubscriptionOwner.ForCompany(new CompanyId("41")), id: Guid.Parse("00000000-0000-0000-0000-000000000001"));
+
+    private static readonly Subscription _onSecondPage =
+        Subscription(SubscriptionOwner.ForCompany(new CompanyId("42")), id: Guid.Parse("00000000-0000-0000-0000-000000000002"));
+
+    private void GivenTwoPages()
+    {
+        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Ok(new SubscriptionPage([_onFirstPage], Next: _onFirstPage.Id)));
+        Queries.GetSubscriptionsAsync(new SubscriptionQuery(After: _onFirstPage.Id), Arg.Any<CancellationToken>())
+            .Returns(Ok(new SubscriptionPage([_onSecondPage], Next: null)));
+    }
+
+    private static string OwnerCompanyOf(IRenderedComponent<SubscriptionListPage> cut) =>
+        Assert.Single(cut.FindAll("tr[data-row]")).Children[0].TextContent["Company ".Length..];
+
+    private static bool IsDisabled(IRenderedComponent<SubscriptionListPage> cut, string page) =>
+        cut.Find($"button[data-page={page}]").HasAttribute("disabled");
+
     private void GivenSubscriptions(params Subscription[] subscriptions) =>
-        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<Subscription>>(subscriptions));
+        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Ok(new SubscriptionPage(subscriptions, Next: null)));
 }

@@ -10,6 +10,7 @@ internal static class SubscriptionApiRoutes
     public const string MessageTypes = "/message-types";
     public const string Subscriptions = "";
     public const string Subscription = "/{id:guid}";
+    public const string Counts = "/counts";
     public const string Verification = "/verification";
     public const string Me = "/me";
 }

@@ -53,20 +53,23 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
             .. companies.Select(SubscriptionOwner.ForCompany),
             .. users.Select(SubscriptionOwner.ForUser),
         ];
-        return Read(owners.Distinct().SelectMany(owner => FilesOf(OwnerFolder(type, owner))), static _ => true);
+        return ValueTask.FromResult(Read(owners.Distinct().SelectMany(owner => FilesOf(OwnerFolder(type, owner))), static _ => true));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return Read(
-            FilesOf(_tenantFolder, SearchOption.AllDirectories),
-            subscription =>
-                (query.Type is null || subscription.Type == query.Type)
-                && (query.Company is null || subscription.Owner.Company == query.Company)
-                && (query.User is null || subscription.Owner.User == query.User)
-                && (query.Level is null || subscription.Owner.Level == query.Level));
+        return ValueTask.FromResult(Read(FilesOf(_tenantFolder, SearchOption.AllDirectories), query.Matches)
+            .ThenIfSuccess(matching => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(matching, query))));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return ValueTask.FromResult(Read(FilesOf(_tenantFolder, SearchOption.AllDirectories), query.Matches)
+            .ThenIfSuccess(static matching => ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(matching))));
     }
 
     /// <inheritdoc />
@@ -135,8 +138,8 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
             return change();
         });
 
-    private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> Read(IEnumerable<string> files, Func<Subscription, bool> match) =>
-        ValueTask.FromResult(FileFailures.Run<IReadOnlyList<Subscription>>(() =>
+    private ErrorOr<IReadOnlyList<Subscription>> Read(IEnumerable<string> files, Func<Subscription, bool> match) =>
+        FileFailures.Run<IReadOnlyList<Subscription>>(() =>
         {
             var subscriptions = new List<Subscription>();
             foreach (var path in files)
@@ -154,7 +157,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
             }
 
             return subscriptions;
-        }));
+        });
 
     private ErrorOr<Subscription> ReadFile(string path)
     {

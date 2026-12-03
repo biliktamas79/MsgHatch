@@ -131,7 +131,7 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     private static ISubscriptionStore AFailingStore(Error error)
     {
         var store = Substitute.For<ISubscriptionStore>();
-        store.QueryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<Subscription>>.ForError(error)));
+        store.QueryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<SubscriptionPage>.ForError(error)));
         return store;
     }
 }

@@ -48,12 +48,25 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
             OR (Level = 'User' AND UserId IN (SELECT value FROM json_each(@users))))
         """;
 
+    private const string _filters = """
+        AND (@messageType IS NULL OR MessageType = @messageType)
+        AND (@companyId IS NULL OR CompanyId = @companyId)
+        AND (@userId IS NULL OR UserId = @userId)
+        AND (@level IS NULL OR Level = @level)
+        """;
+
     private const string _query = $"""
         {_select}
-            AND (@messageType IS NULL OR MessageType = @messageType)
-            AND (@companyId IS NULL OR CompanyId = @companyId)
-            AND (@userId IS NULL OR UserId = @userId)
-            AND (@level IS NULL OR Level = @level)
+        {_filters}
+        AND (@after IS NULL OR Id > @after)
+        ORDER BY Id
+        LIMIT @limit
+        """;
+
+    private const string _count = $"""
+        SELECT MessageType, Level, COUNT(*) FROM MsgHatchSubscription WHERE TenantId = @tenantId
+        {_filters}
+        GROUP BY MessageType, Level
         """;
 
     private const string _exists = "SELECT 1 FROM MsgHatchSubscription WHERE TenantId = @tenantId AND Id = @id";
@@ -96,21 +109,39 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
     {
         ArgumentNullException.ThrowIfNull(companies);
         ArgumentNullException.ThrowIfNull(users);
-        return ReadAll(_findForDelivery, command => command
+        return ValueTask.FromResult(ReadAll(_findForDelivery, command => command
             .With("@messageType", type.Name)
             .With("@companies", IdsOf(companies.Select(static company => company.Value)))
-            .With("@users", IdsOf(users.Select(static user => user.Value))));
+            .With("@users", IdsOf(users.Select(static user => user.Value)))));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return ReadAll(_query, command => command
-            .With("@messageType", query.Type?.Name)
-            .With("@companyId", query.Company?.Value)
-            .With("@userId", query.User?.Value)
-            .With("@level", query.Level?.ToString()));
+        return ValueTask.FromResult(ReadAll(_query, command => WithFilters(command, query)
+                .With("@after", query.After is { } after ? SqliteValues.Id(after) : null)
+                .With("@limit", query.Limit))
+            .ThenIfSuccess(page => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(page, query))));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return ValueTask.FromResult(SqliteFailures.Run<IReadOnlyList<SubscriptionCount>>(() =>
+        {
+            using var connection = _schema.Open(ConnectionString);
+            using var command = WithFilters(connection.Command(_count).With("@tenantId", _tenant), query);
+            using var row = command.ExecuteReader();
+            var counts = new List<SubscriptionCount>();
+            while (row.Read())
+            {
+                counts.Add(new SubscriptionCount(new MessageType(row.GetString(0)), Enum.Parse<SubscriptionLevel>(row.GetString(1)), row.GetInt32(2)));
+            }
+
+            return counts;
+        }));
     }
 
     /// <inheritdoc />
@@ -203,8 +234,14 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         return command.ExecuteScalar() is not null;
     }
 
-    private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> ReadAll(string sql, Func<SqliteCommand, SqliteCommand> withFilters) =>
-        ValueTask.FromResult(SqliteFailures.Run<IReadOnlyList<Subscription>>(() =>
+    private static SqliteCommand WithFilters(SqliteCommand command, SubscriptionQuery query) => command
+        .With("@messageType", query.Type?.Name)
+        .With("@companyId", query.Company?.Value)
+        .With("@userId", query.User?.Value)
+        .With("@level", query.Level?.ToString());
+
+    private ErrorOr<IReadOnlyList<Subscription>> ReadAll(string sql, Func<SqliteCommand, SqliteCommand> withFilters) =>
+        SqliteFailures.Run<IReadOnlyList<Subscription>>(() =>
         {
             using var connection = _schema.Open(ConnectionString);
             using var command = withFilters(connection.Command(sql).With("@tenantId", _tenant));
@@ -222,7 +259,7 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
             }
 
             return subscriptions;
-        }));
+        });
 
     /// <exception cref="ArgumentException">A column has an invalid id, name, or enum value.</exception>
     /// <exception cref="FormatException">A column has an invalid id or time, or a required column is NULL.</exception>

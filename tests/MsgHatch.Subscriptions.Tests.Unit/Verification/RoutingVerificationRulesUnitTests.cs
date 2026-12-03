@@ -1,9 +1,10 @@
+using System.Globalization;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Verification;
 
 namespace MsgHatch.Subscriptions.Tests.Unit.Verification;
 
-/// <summary>The rules of a routing verification request that need no state (D248), with a row for each rule.</summary>
+/// <summary>The rules of a routing verification request that need no state (D248, D377), with a row for each rule.</summary>
 public sealed class RoutingVerificationRulesUnitTests
 {
     public static TheoryData<string, RoutingVerificationRequest, int?> RequestRows => new()
@@ -15,6 +16,9 @@ public sealed class RoutingVerificationRulesUnitTests
         { "a null language", new RoutingVerificationRequest([new UserId("1")], [null!]), 400 },
         { "no list of languages", new RoutingVerificationRequest([new UserId("1")], null!), 400 },
         { "no list of test users", new RoutingVerificationRequest(null!, ["en"]), 400 },
+        { "X8: 100 test users and 20 languages", new RoutingVerificationRequest(Users(100), Languages(20)), null },
+        { "X8: 101 test users", new RoutingVerificationRequest(Users(101), ["en"]), 400 },
+        { "X8: 21 languages", new RoutingVerificationRequest([new UserId("1")], Languages(21)), 400 },
     };
 
     [Theory]
@@ -37,4 +41,8 @@ public sealed class RoutingVerificationRulesUnitTests
         // Assert
         Assert.Equal("request", Assert.IsType<ArgumentNullException>(exception).ParamName);
     }
+
+    private static UserId[] Users(int count) => [.. Enumerable.Range(1, count).Select(static id => new UserId(id.ToString(CultureInfo.InvariantCulture)))];
+
+    private static string[] Languages(int count) => [.. Enumerable.Range(1, count).Select(static index => string.Create(CultureInfo.InvariantCulture, $"l{index}"))];
 }

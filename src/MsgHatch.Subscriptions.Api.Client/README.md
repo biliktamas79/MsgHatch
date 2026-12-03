@@ -42,6 +42,10 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `GetSubscriptionsAsync` reads a page with the query values `limit` and `after`, and the new `CountSubscriptionsAsync` reads the route `/counts` (D377). The client checks the limit of a page, and the counts of the test users and the languages of a verification, before the HTTP call.
+
 ### 0.9.0 (2026-11-26)
 
 - The package compiles only the half of the internal error mapping that its generated HTTP calls use, so it has no code that it does not call. The API and the behavior do not change.

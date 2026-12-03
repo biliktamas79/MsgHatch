@@ -58,6 +58,11 @@ A default or company subscription with the recipients `SubscriptionRecipients.Ad
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: `ISubscriptionQueries.GetSubscriptionsAsync` and `ISubscriptionStore.QueryAsync` give a `SubscriptionPage` of at most `SubscriptionQuery.Limit` items, 100 by default and at most 500, in the ordinal order of the id text, with the cursor `Next` for the query value `After` (D377). A store of the host implements the page and the new `ISubscriptionStore.CountAsync`.
+- The new `ISubscriptionQueries.CountSubscriptionsAsync` gives a `SubscriptionCount` for each message type and level of the subscriptions that match the filters, with no page (D377). The routing verifier reads each page of the store, and accepts at most 100 test users and 20 languages (`RoutingVerificationRules`).
+
 ### 0.13.0 (2026-12-02)
 
 - Breaking: `RecipientKind` has the new member `Addresses` at the end, with `SubscriptionRecipients.Addresses` (D351). A switch on the kind needs one more case.

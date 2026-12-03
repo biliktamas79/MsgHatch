@@ -1,0 +1,29 @@
+using MsgHatch.Domain.Failures;
+
+namespace MsgHatch.Subscriptions.Api.Contracts;
+
+/// <summary>One count in the body of <c>GET {prefix}/counts</c> (D377).</summary>
+/// <param name="MessageType">The message type.</param>
+/// <param name="Level">The level of the owner.</param>
+/// <param name="Count">The number of subscriptions, at least 1.</param>
+public sealed record SubscriptionCountResponse(string MessageType, SubscriptionLevel Level, int Count)
+{
+    /// <summary>Gives the body of a count (D228).</summary>
+    /// <param name="count">The count.</param>
+    /// <returns>The body.</returns>
+    public static SubscriptionCountResponse From(SubscriptionCount count)
+    {
+        ArgumentNullException.ThrowIfNull(count);
+        return new SubscriptionCountResponse(count.Type.Name, count.Level, count.Count);
+    }
+
+    /// <summary>Gives the count of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <returns>The count, or an error.</returns>
+    public ErrorOr<SubscriptionCount> ToCount()
+    {
+        var type = WireValues.MessageTypeOf(MessageType);
+        var level = WireValues.EnumOf(Level, "level");
+        return type.Error ?? level.Error ?? (Count < 1 ? WireValues.Invalid("A count is at least 1.") : null)
+            ?? (ErrorOr<SubscriptionCount>)new SubscriptionCount(type.Value, Level, Count);
+    }
+}

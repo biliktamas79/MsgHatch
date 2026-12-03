@@ -8,7 +8,7 @@ using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 namespace MsgHatch.Subscriptions.Tests.Unit.Contracts;
 
 /// <summary>
-/// The use cases of <see cref="ISubscriptionQueries"/> with the examples M1 to M9 of <c>docs/subscription-domain.md</c>,
+/// The use cases of <see cref="ISubscriptionQueries"/> with the examples M1 to M9 and M28 to M31 of <c>docs/subscription-domain.md</c>,
 /// on the in-memory store with the shared scenario and a directory substitute (section 4.17, D231). Each implementation
 /// gets them with one subclass that only builds it.
 /// </summary>
@@ -109,7 +109,63 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
         var subscriptions = await Queries.GetSubscriptionsAsync(query, Ct);
 
         // Assert
-        Assert.Equal((example, expected), (example, Labels(subscriptions.Value)));
+        Assert.Equal((example, expected), (example, Labels(subscriptions.Value.Items)));
+    }
+
+    [Theory]
+    [MemberData(nameof(SubscriptionQueriesTestRows.InvalidLimitRows), MemberType = typeof(SubscriptionQueriesTestRows))]
+    public async Task GetSubscriptionsAsync_LimitThatIsNot1To500_GivesValidationFailed(string example, int limit)
+    {
+        // Arrange
+        var query = new SubscriptionQuery(Limit: limit); // the limit is not 1 to 500
+
+        // Act
+        var page = await Queries.GetSubscriptionsAsync(query, Ct);
+
+        // Assert
+        Assert.Equal((example, 400), (example, page.Error?.Type.Code));
+    }
+
+    [Theory]
+    [MemberData(nameof(SubscriptionQueriesTestRows.LimitRows), MemberType = typeof(SubscriptionQueriesTestRows))]
+    public async Task GetSubscriptionsAsync_LimitAtTheEndsOfTheRange_GivesAPageInTheOrderOfTheId(string example, int limit, string expected)
+    {
+        // Arrange
+        var query = new SubscriptionQuery(Limit: limit);
+
+        // Act
+        var page = await Queries.GetSubscriptionsAsync(query, Ct);
+
+        // Assert
+        Assert.Equal((example, expected), (example, PageOf(page.Value)));
+    }
+
+    [Fact]
+    public async Task GetSubscriptionsAsync_FilterLimitAndCursor_GivesTheNextSubscriptionsThatMatch_M30()
+    {
+        // Arrange
+        var query = new SubscriptionQuery(Company: Scenario.Acme, Limit: 2, After: Scenario.S4.Id);
+
+        // Act
+        var page = await Queries.GetSubscriptionsAsync(query, Ct);
+
+        // Assert
+        Assert.Equal("[#5 #10] next #10", PageOf(page.Value));
+    }
+
+    [Fact]
+    public async Task CountSubscriptionsAsync_MessageType_GivesTheCountOfEachLevel_M31()
+    {
+        // Arrange
+        var query = new SubscriptionQuery(new MessageType("B"));
+
+        // Act
+        var counts = await Queries.CountSubscriptionsAsync(query, Ct);
+
+        // Assert
+        Assert.Equal(
+            "B Company 2, B Default 1, B User 1",
+            string.Join(", ", counts.Value.Select(static count => $"{count.Type.Name} {count.Level} {count.Count}").Order(StringComparer.Ordinal)));
     }
 
     [Fact]
@@ -139,14 +195,17 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetMessageTypesAndGetSubscriptionsAsync_NullQuery_ThrowArgumentNullException()
+    public async Task GetMessageTypesGetSubscriptionsAndCountSubscriptionsAsync_NullQuery_ThrowArgumentNullException()
     {
         // Act
         var messageTypes = await Record.ExceptionAsync(async () => await Queries.GetMessageTypesAsync(null!, Ct));
         var subscriptions = await Record.ExceptionAsync(async () => await Queries.GetSubscriptionsAsync(null!, Ct));
+        var counts = await Record.ExceptionAsync(async () => await Queries.CountSubscriptionsAsync(null!, Ct));
 
         // Assert
-        Assert.Equal((typeof(ArgumentNullException), typeof(ArgumentNullException)), (messageTypes?.GetType(), subscriptions?.GetType()));
+        Assert.Equal(
+            (typeof(ArgumentNullException), typeof(ArgumentNullException), typeof(ArgumentNullException)),
+            (messageTypes?.GetType(), subscriptions?.GetType(), counts?.GetType()));
     }
 
     /// <summary>Starts a host of the implementation on the services of a test.</summary>
@@ -160,4 +219,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
 
     private static string Labels(IReadOnlyList<Subscription> subscriptions) =>
         string.Join(", ", subscriptions.Select(static subscription => Scenario.Label(subscription.Id)).Order(StringComparer.Ordinal));
+
+    private static string PageOf(SubscriptionPage page) =>
+        $"[{string.Join(' ', page.Items.Select(static subscription => Scenario.Label(subscription.Id)))}] next {(page.Next is { } next ? Scenario.Label(next) : "none")}";
 }

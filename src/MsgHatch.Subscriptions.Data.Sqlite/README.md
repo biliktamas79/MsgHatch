@@ -43,6 +43,7 @@ The options are `SqliteStoreOptions` of `MsgHatch.Data.Sqlite`:
 
 - The package depends on `MsgHatch.Data.Sqlite` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
 - The store reads the highest version of `MsgHatchSubscriptionSchema` at the first use, and gives `Errors.UnsupportedVersion` for a version that is newer than the code (D376).
+- The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
 
 ### 0.13.0 (2026-12-02)
 

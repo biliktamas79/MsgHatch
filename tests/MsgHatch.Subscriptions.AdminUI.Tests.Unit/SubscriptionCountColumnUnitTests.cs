@@ -31,10 +31,7 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
     public void Render_StoredSubscriptions_ShowsTheCountOfEachLevelAlsoForZero()
     {
         // Arrange
-        GivenSubscriptions(
-            Subscription(SubscriptionOwner.ForCompany(new CompanyId("42"))),
-            Subscription(SubscriptionOwner.ForCompany(new CompanyId("43"))),
-            Subscription(SubscriptionOwner.ForUser(new UserId("7"))));
+        GivenCounts(new SubscriptionCount(Requests, SubscriptionLevel.Company, 2), new SubscriptionCount(Requests, SubscriptionLevel.User, 1));
 
         // Act
         var cut = Render<MessageTypeListPage>();
@@ -43,14 +40,15 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
         Assert.Equal(
             ["Default 0|Company 2|User 1", "Default 0|Company 0|User 0"],
             cut.FindAll("tr[data-row]").Select(static row => string.Join('|', row.QuerySelectorAll("td[data-column=Subscriptions] [data-item]").Select(static item => item.TextContent))));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.DidNotReceiveWithAnyArgs().GetSubscriptionsAsync(default!, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public void Render_Counts_LinkEachCountToTheSubscriptionListWithItsMessageTypeAndLevel()
     {
         // Arrange
-        GivenSubscriptions();
+        GivenCounts();
 
         // Act
         var cut = Render<MessageTypeListPage>();
@@ -63,14 +61,14 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
                 "msghatch/subscriptions?type=Requests&level=User",
             ],
             cut.FindAll("tr[data-row]")[0].QuerySelectorAll("td[data-column=Subscriptions] a[data-item]").Select(static link => link.GetAttribute("href")));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public void Render_SubscriptionsUnavailable_ShowsTheErrorOfTheColumnAboveTheList()
     {
         // Arrange
-        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<Subscription>>(Errors.Unavailable));
+        Queries.CountSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<SubscriptionCount>>(Errors.Unavailable));
 
         // Act
         var cut = Render<MessageTypeListPage>();
@@ -79,14 +77,14 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
         Assert.Equal(
             ($"Subscriptions: {AdminErrors.UnavailableText}", 2),
             (cut.Find("[data-column-error=Subscriptions]").TextContent, cut.FindAll("tr[data-row]").Count));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public void Render_RegisteredMessageTypesThatTheColumnCannotRead_ShowsTheErrorOfTheColumn()
     {
         // Arrange
-        GivenSubscriptions();
+        GivenCounts();
         _registry.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(
             Ok<IReadOnlyList<RegistryMessageType>>([new RegistryMessageType(Requests, null, null, [Fax], Enabled: true, [], Revision: 0)]),
             Fail<IReadOnlyList<RegistryMessageType>>(Errors.Rejected));
@@ -97,9 +95,9 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
         // Assert
         Assert.Equal($"Subscriptions: {AdminErrors.RejectedText}", cut.Find("[data-column-error=Subscriptions]").TextContent);
         _registry.Received(2).GetMessageTypesAsync(Arg.Any<CancellationToken>());
-        Queries.DidNotReceiveWithAnyArgs().GetSubscriptionsAsync(default!, Arg.Any<CancellationToken>());
+        Queries.DidNotReceiveWithAnyArgs().CountSubscriptionsAsync(default!, Arg.Any<CancellationToken>());
     }
 
-    private void GivenSubscriptions(params Subscription[] subscriptions) =>
-        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<Subscription>>(subscriptions));
+    private void GivenCounts(params SubscriptionCount[] counts) =>
+        Queries.CountSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<SubscriptionCount>>(counts));
 }

@@ -387,9 +387,9 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
     {
         var subscriptions = await Store.QueryAsync(new SubscriptionQuery(new MessageType(type)), Ct);
         var resolution = SubscriptionResolver.Resolve(
-            Scenario.ChannelsOf(type), Scenario.ScopeOf(scope), subscriptions.Value, Scenario.Users, Scenario.Companies, "en");
+            Scenario.ChannelsOf(type), Scenario.ScopeOf(scope), subscriptions.Value.Items, Scenario.Users, Scenario.Companies, "en");
         return string.Join("; ", resolution.Deliveries.Select(Scenario.Describe).Order(StringComparer.Ordinal));
     }
 
-    private async Task<int> StoredCountAsync() => (await Store.QueryAsync(new SubscriptionQuery(), Ct)).Value.Count;
+    private async Task<int> StoredCountAsync() => (await Store.QueryAsync(new SubscriptionQuery(), Ct)).Value.Items.Count;
 }

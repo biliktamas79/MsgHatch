@@ -429,6 +429,25 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         await ReceivedOneReadOfUser1Async(inner, operation);
     }
 
+    [Fact]
+    public async Task CountAsync_AnyQuery_ReturnsTheCountsOfTheStoreAndUsesNoCache()
+    {
+        // Arrange
+        var inner = AStore(_user1);
+        var backend = ABackend();
+        await using var provider = BuildWith(inner, backend);
+        var store = StoreOf(provider);
+
+        // Act
+        var counts = await store.CountAsync(new SubscriptionQuery(), Ct);
+
+        // Assert
+        Assert.Equal(
+            ($"{_user1.Type.Name} {_user1.Owner.Level} 1", 0),
+            (string.Join(", ", counts.Value.Select(static count => $"{count.Type.Name} {count.Level} {count.Count}")), backend.ReceivedCalls().Count()));
+        await inner.Received(1).CountAsync(new SubscriptionQuery(), Ct);
+    }
+
     private static ISubscriptionStore StoreOf(IServiceProvider provider) => provider.GetRequiredKeyedService<ISubscriptionStore>(_keyT1);
 
     private static ServiceProvider BuildWith(ISubscriptionStore store, ISubscriptionCacheBackend backend, Action<SubscriptionCacheOptions>? configure = null)
@@ -442,7 +461,8 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<Subscription>>.ForValue(subscriptions));
-        store.QueryAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<Subscription>>.ForValue(subscriptions));
+        store.QueryAsync(default!, default).ReturnsForAnyArgs(ErrorOr<SubscriptionPage>.ForValue(new SubscriptionPage(subscriptions, Next: null)));
+        store.CountAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(subscriptions)));
         store.GetAsync(default, default).ReturnsForAnyArgs(ErrorOr<Subscription?>.ForValue(subscriptions.FirstOrDefault()));
         return store;
     }
@@ -492,7 +512,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
 
     private static async Task<string> ReadNamesAsync(ISubscriptionStore store, string operation) => operation switch
     {
-        "Query" => Names((await store.QueryAsync(new SubscriptionQuery(), Ct)).Value),
+        "Query" => Names((await store.QueryAsync(new SubscriptionQuery(), Ct)).Value.Items),
         _ => Names([(await store.GetAsync(_user1.Id, Ct)).Value!]),
     };
 

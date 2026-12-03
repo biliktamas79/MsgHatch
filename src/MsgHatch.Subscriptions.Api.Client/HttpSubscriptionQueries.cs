@@ -29,12 +29,20 @@ internal sealed class HttpSubscriptionQueries(SubscriptionApi api, TenantKey key
             state => state.ToMessageTypeState(registry));
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<ErrorOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct) =>
+        SubscriptionQueryRules.Check(query) is { } invalid
+            ? invalid
+            : ApiResults.One(
+                await api.GetSubscriptionsAsync(
+                    query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, query.Limit, query.After, Tenant, ct),
+                page => page.ToPage(registry));
+
+    public async ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ApiResults.All(
-            await api.GetSubscriptionsAsync(query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, Tenant, ct),
-            subscription => subscription.ToSubscription(registry));
+            await api.CountSubscriptionsAsync(query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, Tenant, ct),
+            static count => count.ToCount());
     }
 
     public async ValueTask<ErrorOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct) =>

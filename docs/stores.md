@@ -226,6 +226,7 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 - The path is `{RootPath}/subscriptions/{tenantFolder}/{MessageType}/{level}/{ownerId}/{id}.json`. The level folder is `default`, `company`, or `user`, and `default` is also the owner folder of the default level.
 - The file holds `schemaVersion` 1, `tenant`, the fields of `Subscription`, and the channel settings as the object `settings` with `settingsType` and `settingsVersion`.
 - `FindForDeliveryAsync` reads only the folders of the requested owners.
+- `QueryAsync` and `CountAsync` read each file of the tenant, and make the page or the counts in memory, in the ordinal order of the id text (D377). So a list reads each subscription of the tenant, and the file store suits a small number of subscriptions.
 - A file lock on the owner folder serializes the changes of one owner. A change while another caller holds the lock gives `Errors.Unavailable`.
 
 ### 2.7 Registry settings store
@@ -317,6 +318,7 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 - The unique index on `(TenantId, MessageType, Level, CompanyId, UserId, Channel, Recipients)` stops a duplicate, and also serves `FindForDeliveryAsync`. So the table has no second index (checked fact of phase 10).
 - The store writes an empty text for a missing tenant, company, user, or channel, because SQLite treats each NULL as a different value in a unique index.
 - `UpdateAsync` uses `WHERE Id = @id AND Revision = @expected`. A changed row count of 0 gives `Errors.Conflict`.
+- `QueryAsync` reads one page with `Id > @after`, `ORDER BY Id`, and `LIMIT @limit`. `CountAsync` uses `GROUP BY MessageType, Level` (D377). `Id` is the primary key, and SQLite compares text with the binary collation, so the order is the ordinal order of the id text.
 
 ### 3.7 Registry settings store
 
@@ -480,6 +482,7 @@ The outbox claim first reads the latest state row of its channel. With a down ro
 - The key compares bytes, which is the rule of the binary collations of the dialects. A host that sets a `TextCollation` that ignores case gets one owner for each spelling of an id.
 - `AddAsync` inserts the row with EF Core. A failed insert gives `Errors.Conflict` when another row has the id or the same owner, message type, channel, and recipient kind.
 - `UpdateAsync` is one `ExecuteUpdateAsync` with the id and the expected revision. A changed row count of 0 gives `Errors.Conflict` for a stored id, and `Errors.NotFound` else. A change into the key of another row gives `Errors.Conflict`.
+- `QueryAsync` reads one page with `Id` greater than the cursor, ordered by `Id`, with `Take(Limit)`. `CountAsync` groups by `MessageType` and `Level` (D377). The binary collation of the dialects gives the ordinal order of the id text. The test S16 checks it on SQL Server, PostgreSQL, and MySQL.
 - `UseEntityFrameworkSubscriptionStore` shares `EntityFrameworkStoreOptions` with `UseEntityFrameworkStores` (D59), and registers its own pooled context factory.
 
 ### 4.7 Registry settings store
@@ -699,6 +702,7 @@ A state row is one `insertOne`, and a duplicate key of the unique index means th
 - The unique index `UX_MsgHatchSubscription_Owner` on `(tenant, type, level, company, user, channel, recipients)` stops a duplicate, and also serves `FindForDeliveryAsync`. A unique index treats null as one value, so a second default subscription of one message type, channel, and recipient kind collides with the first.
 - `AddAsync` is an `insertOne`. A duplicate key, of the id or of the owner index, gives `Errors.Conflict`.
 - `UpdateAsync` is one `replaceOne` with the tenant, the id, and the expected revision. No matched document gives `Errors.Conflict` for a stored id, and `Errors.NotFound` else. A change into the key of another document gives `Errors.Conflict`.
+- `QueryAsync` finds with `_id` greater than the cursor, the sort `{ _id: 1 }`, and the limit. `CountAsync` is an aggregation with `$match` and `$group` on `type` and `level` (D377). `_id` is the id text in the format D, so the order is the ordinal order of the text.
 - `UseMongoDbSubscriptionStore` shares `MongoDbStoreOptions` and the `IMongoClient` with `UseMongoDbStores` (D59). A value in code in both setup methods fails the startup validation, and the message names both methods (D150).
 
 ### 5.7 Registry settings store

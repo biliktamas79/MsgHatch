@@ -133,20 +133,56 @@ public sealed partial class SubscriptionEndpointsUnitTests
     }
 
     [Fact]
+    public async Task GetSubscriptions_MeLimitAndCursor_GivesThePageOfTheSignedInUser()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
+        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User, Limit: 1, After: Scenario.S2.Id);
+        host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>())
+            .Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S6], Next: Scenario.S6.Id)));
+
+        // Act
+        var response = await host.GetAsync($"/subscriptions/me?limit=1&after={Scenario.S2.Id}", user: "1");
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.OK, $$"""{"items":[{{ExpectedJson.S6}}],"next":"{{Scenario.S6.Id}}"}"""),
+            (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task CountSubscriptions_Me_CountsOnlyTheUserLevelOfTheSignedInUser()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
+        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User);
+        host.Manager.CountSubscriptionsAsync(query, Arg.Any<CancellationToken>())
+            .Returns(EndpointHost.Success<IReadOnlyList<SubscriptionCount>>([new SubscriptionCount(new MessageType("B"), SubscriptionLevel.User, 1)]));
+
+        // Act
+        var response = await host.GetAsync("/subscriptions/me/counts?companyId=100&level=Company", user: "1");
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.OK, """[{"messageType":"B","level":"User","count":1}]"""),
+            (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Fact]
     public async Task GetSubscriptions_Me_GivesOnlyTheUserLevelOfTheSignedInUser()
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
         var query = new SubscriptionQuery(new MessageType("B"), User: new UserId("1"), Level: SubscriptionLevel.User);
         host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>())
-            .Returns(EndpointHost.Success<IReadOnlyList<Subscription>>([Scenario.S6, Scenario.S6]));
+            .Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S6, Scenario.S6], Next: null)));
 
         // Act
         var response = await host.GetAsync("/subscriptions/me?messageType=B&companyId=100&userId=2&level=Company", user: "1");
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.OK, $"[{ExpectedJson.S6},{ExpectedJson.S6}]"),
+            (HttpStatusCode.OK, $$"""{"items":[{{ExpectedJson.S6}},{{ExpectedJson.S6}}],"next":null}"""),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
     }
 

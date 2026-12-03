@@ -38,7 +38,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.QueryAsync(query, ct);
@@ -52,7 +52,26 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         }
         else
         {
-            logger.QuerySucceeded(result.Value.Count, Tenant, elapsedMs);
+            logger.QuerySucceeded(result.Value.Items.Count, Tenant, elapsedMs);
+        }
+
+        return result;
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var result = await inner.CountAsync(query, ct);
+        var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
+        if (result.IsError)
+        {
+            var level = ErrorLogLevels.For(result.Error);
+            logger.CountFailed(level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+        }
+        else
+        {
+            logger.CountSucceeded(result.Value.Count, Tenant, elapsedMs);
         }
 
         return result;

@@ -33,6 +33,8 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
 
     private static readonly FilterDefinitionBuilder<BsonDocument> _filter = Builders<BsonDocument>.Filter;
 
+    private static readonly SortDefinition<BsonDocument> _byId = Builders<BsonDocument>.Sort.Ascending(_id);
+
     private readonly MongoDbStorage _storage;
     private readonly BsonValue _tenantId;
     private readonly ChannelSettingsJson _settingsJson;
@@ -74,15 +76,35 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var filter = _filter.Empty;
-        filter = query.Type is { } type ? filter & _filter.Eq(_type, type.Name) : filter;
-        filter = query.Company is { } company ? filter & _filter.Eq(_company, company.Value) : filter;
-        filter = query.User is { } user ? filter & _filter.Eq(_user, user.Value) : filter;
-        filter = query.Level is { } level ? filter & _filter.Eq(_level, level.ToString()) : filter;
-        return ReadAllAsync(filter, ct);
+        var filter = query.After is { } after ? FilterOf(query) & _filter.Gt(_id, after.ToString("D")) : FilterOf(query);
+        var page = await ReadAllAsync(filter, ct, _byId, query.Limit);
+        return page.ThenIfSuccess(subscriptions => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(subscriptions, query)));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return _storage.RunAsync<IReadOnlyList<SubscriptionCount>>(
+            async () =>
+            {
+                var groups = await _storage.Documents.Aggregate()
+                    .Match(OfTenant(FilterOf(query)))
+                    .Group(new BsonDocument
+                    {
+                        { _id, new BsonDocument { { _type, "$" + _type }, { _level, "$" + _level } } },
+                        { "count", new BsonDocument("$sum", 1) },
+                    })
+                    .ToListAsync(ct);
+                return ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue([
+                    .. groups.Select(static group => new SubscriptionCount(
+                        new MessageType(group[_id][_type].AsString), Enum.Parse<SubscriptionLevel>(group[_id][_level].AsString), group["count"].AsInt32)),
+                ]);
+            },
+            ct);
     }
 
     /// <inheritdoc />
@@ -160,13 +182,23 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
             },
             ct);
 
+    private static FilterDefinition<BsonDocument> FilterOf(SubscriptionQuery query)
+    {
+        var filter = _filter.Empty;
+        filter = query.Type is { } type ? filter & _filter.Eq(_type, type.Name) : filter;
+        filter = query.Company is { } company ? filter & _filter.Eq(_company, company.Value) : filter;
+        filter = query.User is { } user ? filter & _filter.Eq(_user, user.Value) : filter;
+        return query.Level is { } level ? filter & _filter.Eq(_level, level.ToString()) : filter;
+    }
+
     private FilterDefinition<BsonDocument> OfTenant(FilterDefinition<BsonDocument> filter) => _filter.Eq(_tenant, _tenantId) & filter;
 
-    private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> ReadAllAsync(FilterDefinition<BsonDocument> filter, CancellationToken ct) =>
+    private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> ReadAllAsync(
+        FilterDefinition<BsonDocument> filter, CancellationToken ct, SortDefinition<BsonDocument>? sort = null, int? limit = null) =>
         _storage.RunAsync<IReadOnlyList<Subscription>>(
             async () =>
             {
-                var documents = await _storage.Documents.Find(OfTenant(filter)).ToListAsync(ct);
+                var documents = await _storage.Documents.Find(OfTenant(filter)).Sort(sort).Limit(limit).ToListAsync(ct);
                 var subscriptions = new List<Subscription>(documents.Count);
                 foreach (var document in documents)
                 {

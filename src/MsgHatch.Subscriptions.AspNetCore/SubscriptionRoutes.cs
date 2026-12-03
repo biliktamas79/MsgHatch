@@ -32,6 +32,7 @@ internal sealed class SubscriptionRoutes(
         group.MapGet(SubscriptionApiRoutes.MessageTypes, GetMessageTypesAsync);
         group.MapGet(SubscriptionApiRoutes.Subscriptions, GetSubscriptionsAsync);
         group.MapGet(SubscriptionApiRoutes.Subscription, GetSubscriptionAsync);
+        group.MapGet(SubscriptionApiRoutes.Counts, CountSubscriptionsAsync);
         group.MapPost(SubscriptionApiRoutes.Subscriptions, (Delegate)CreateAsync);
         group.MapPut(SubscriptionApiRoutes.Subscription, UpdateAsync);
         group.MapDelete(SubscriptionApiRoutes.Subscription, DeleteAsync);
@@ -84,14 +85,25 @@ internal sealed class SubscriptionRoutes(
         });
 
     private Task<IResult> GetSubscriptionsAsync(
+        HttpContext context, string? messageType, string? companyId, string? userId, string? level, string? limit, string? after) =>
+        RunAsync(context, async caller =>
+        {
+            var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level, limit, after);
+            return query.IsError ? Problem(query.Error) : Json(
+                await caller.Queries.GetSubscriptionsAsync(query.Value, context.RequestAborted),
+                page => SubscriptionPageResponse.From(page, caller.Registry),
+                _json.SubscriptionPageResponse);
+        });
+
+    private Task<IResult> CountSubscriptionsAsync(
         HttpContext context, string? messageType, string? companyId, string? userId, string? level) =>
         RunAsync(context, async caller =>
         {
             var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level);
             return query.IsError ? Problem(query.Error) : Json(
-                await caller.Queries.GetSubscriptionsAsync(query.Value, context.RequestAborted),
-                subscriptions => [.. subscriptions.Select(subscription => SubscriptionResponse.From(subscription, caller.Registry))],
-                _json.IReadOnlyListSubscriptionResponse);
+                await caller.Queries.CountSubscriptionsAsync(query.Value, context.RequestAborted),
+                static counts => [.. counts.Select(SubscriptionCountResponse.From)],
+                _json.IReadOnlyListSubscriptionCountResponse);
         });
 
     private Task<IResult> GetSubscriptionAsync(HttpContext context, Guid id) =>

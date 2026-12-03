@@ -34,6 +34,17 @@ internal static partial class Log
         this ILogger logger, LogLevel level, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
+        EventId = 1140, Level = LogLevel.Debug,
+        Message = "Subscription store count gave {GroupCount} groups of tenant {Tenant} in {ElapsedMs} ms")]
+    public static partial void CountSucceeded(this ILogger logger, int groupCount, string? tenant, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 1141,
+        Message = "Subscription store count of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void CountFailed(
+        this ILogger logger, LogLevel level, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+
+    [LoggerMessage(
         EventId = 1104, Level = LogLevel.Debug,
         Message = "Subscription store read subscription {SubscriptionId} of tenant {Tenant}, found {Found}, in {ElapsedMs} ms")]
     public static partial void GetSucceeded(this ILogger logger, Guid subscriptionId, string? tenant, bool found, double elapsedMs);

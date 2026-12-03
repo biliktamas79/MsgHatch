@@ -28,11 +28,23 @@ public interface ISubscriptionQueries
     /// <returns>The message types, or an error.</returns>
     ValueTask<ErrorOr<IReadOnlyList<MessageTypeState>>> GetMessageTypesAsync(MessageTypeQuery query, CancellationToken ct);
 
-    /// <summary>Gives the stored subscriptions that match all given filters.</summary>
+    /// <summary>
+    /// Gives one page of the stored subscriptions that match all given filters, in the order of the id (D377). A limit that
+    /// is not 1 to 500 gives <see cref="Errors.ValidationFailed"/> (<see cref="SubscriptionQueryRules"/>).
+    /// </summary>
+    /// <param name="query">The filters and the page. A null filter matches each value.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The page, or an error.</returns>
+    ValueTask<ErrorOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct);
+
+    /// <summary>
+    /// Gives the number of the stored subscriptions that match all given filters, for each message type and owner level
+    /// (D377). It ignores the limit and the cursor of the query.
+    /// </summary>
     /// <param name="query">The filters. A null filter matches each value.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The subscriptions, or an error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<Subscription>>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct);
+    /// <returns>One count for each message type and owner level with a subscription, in no given order, or an error.</returns>
+    ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct);
 
     /// <summary>Gives one subscription, or <see cref="Errors.NotFound"/>.</summary>
     /// <param name="id">The id.</param>

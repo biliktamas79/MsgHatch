@@ -35,14 +35,23 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return Matching(subscription =>
-            (query.Type is null || subscription.Type == query.Type)
-            && (query.Company is null || subscription.Owner.Company == query.Company)
-            && (query.User is null || subscription.Owner.User == query.User)
-            && (query.Level is null || subscription.Owner.Level == query.Level));
+        lock (_lock)
+        {
+            return ValueTask.FromResult(ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(_subscriptions.FindAll(query.Matches), query)));
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        lock (_lock)
+        {
+            return ValueTask.FromResult(ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(_subscriptions.FindAll(query.Matches))));
+        }
     }
 
     /// <inheritdoc />

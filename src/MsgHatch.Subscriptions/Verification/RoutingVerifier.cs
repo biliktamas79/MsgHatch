@@ -27,6 +27,8 @@ internal sealed class RoutingVerifier(
     IServiceProvider services)
     : IRoutingVerifier
 {
+    private const int _pageLimit = 500;
+
     public async ValueTask<ErrorOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct)
     {
         if (RoutingVerificationRules.Check(request) is { } invalid)
@@ -34,7 +36,7 @@ internal sealed class RoutingVerifier(
             return invalid;
         }
 
-        var subscriptions = await store.QueryAsync(new SubscriptionQuery(request.Type), ct);
+        var subscriptions = await AllSubscriptionsAsync(new SubscriptionQuery(request.Type, Limit: _pageLimit), ct);
         if (subscriptions.IsError)
         {
             return subscriptions.Error;
@@ -64,6 +66,28 @@ internal sealed class RoutingVerifier(
         }
 
         return run.Report();
+    }
+
+    /// <summary>Reads each page of the query, because a verification needs each subscription of its message types (D377).</summary>
+    private async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> AllSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    {
+        var all = new List<Subscription>();
+        while (true)
+        {
+            var page = await store.QueryAsync(query, ct);
+            if (page.IsError)
+            {
+                return page.Error;
+            }
+
+            all.AddRange(page.Value.Items);
+            if (page.Value.Next is not { } next)
+            {
+                return all;
+            }
+
+            query = query with { After = next };
+        }
     }
 
     /// <summary>Checks each test case, test user, and language of one message type, and gives back only a cancellation.</summary>

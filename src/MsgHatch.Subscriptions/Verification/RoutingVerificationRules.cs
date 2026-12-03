@@ -9,7 +9,13 @@ namespace MsgHatch.Subscriptions.Verification;
 /// </summary>
 public static class RoutingVerificationRules
 {
-    /// <summary>Checks a request: the test users and the languages are lists, and no language is null, empty, or white space.</summary>
+    private const int _maxTestUsers = 100;
+    private const int _maxLanguages = 20;
+
+    /// <summary>
+    /// Checks a request: the test users and the languages are lists, no language is null, empty, or white space, and the
+    /// request has at most 100 test users and 20 languages (D377).
+    /// </summary>
     /// <param name="request">The request.</param>
     /// <returns>Null, or <see cref="Errors.ValidationFailed"/>.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
@@ -18,6 +24,8 @@ public static class RoutingVerificationRules
         ArgumentNullException.ThrowIfNull(request);
         return request.TestUsers is null || request.Languages is null || request.Languages.Any(string.IsNullOrWhiteSpace)
             ? new Error(Errors.ValidationFailed, "A verification needs the test users and the languages, and no language is empty.")
-            : null;
+            : request.TestUsers.Count > _maxTestUsers || request.Languages.Count > _maxLanguages
+                ? new Error(Errors.ValidationFailed, $"A verification has at most {_maxTestUsers} test users and {_maxLanguages} languages.")
+                : null;
     }
 }

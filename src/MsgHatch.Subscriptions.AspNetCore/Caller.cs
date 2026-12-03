@@ -41,24 +41,30 @@ internal sealed record Caller(
         return company.Error ?? owner.Error ?? (ErrorOr<MessageTypeQuery>)new MessageTypeQuery(type.Value, company.Value, owner.Value);
     }
 
-    public ErrorOr<SubscriptionQuery> SubscriptionQueryOf(string? messageType, string? companyId, string? userId, string? level)
+    public ErrorOr<SubscriptionQuery> SubscriptionQueryOf(
+        string? messageType, string? companyId, string? userId, string? level, string? limit = null, string? after = null)
     {
         var type = RequestValues.Optional(messageType, RequestValues.MessageTypeOf);
-        if (type.IsError)
+        var pageLimit = RequestValues.Optional(limit, RequestValues.LimitOf);
+        var cursor = RequestValues.Optional(after, RequestValues.CursorOf);
+        if ((type.Error ?? pageLimit.Error ?? cursor.Error) is { } error)
         {
-            return type.Error;
+            return error;
         }
 
-        if (SignedInUser is { } user)
-        {
-            return new SubscriptionQuery(type.Value, User: user, Level: SubscriptionLevel.User);
-        }
+        var query = SignedInUser is { } user
+            ? new SubscriptionQuery(type.Value, User: user, Level: SubscriptionLevel.User)
+            : OwnersQueryOf(type.Value, companyId, userId, level);
+        return query.IsError ? query.Error : query.Value with { Limit = pageLimit.Value ?? query.Value.Limit, After = cursor.Value };
+    }
 
+    private static ErrorOr<SubscriptionQuery> OwnersQueryOf(MessageType? type, string? companyId, string? userId, string? level)
+    {
         var company = RequestValues.Optional(companyId, CompanyId.Create);
         var owner = RequestValues.Optional(userId, UserId.Create);
         var ownerLevel = RequestValues.Optional(level, RequestValues.LevelOf);
         return company.Error ?? owner.Error ?? ownerLevel.Error
-            ?? (ErrorOr<SubscriptionQuery>)new SubscriptionQuery(type.Value, company.Value, owner.Value, ownerLevel.Value);
+            ?? (ErrorOr<SubscriptionQuery>)new SubscriptionQuery(type, company.Value, owner.Value, ownerLevel.Value);
     }
 
     public ErrorOr<SubscriptionDraft> DraftOf(ErrorOr<SubscriptionRequest> read)

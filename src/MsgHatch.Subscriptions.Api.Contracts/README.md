@@ -12,6 +12,10 @@ dotnet add package MsgHatch.Subscriptions.Api.Contracts
 
 ## Version history
 
+### 0.16.0 (2026-12-02)
+
+- Breaking: the list body is `SubscriptionPageResponse` in place of a list of `SubscriptionResponse`, and the new `SubscriptionCountResponse` is the body of the counts (D377). `SubscriptionEndpointJson` has the two new types, and no member for a list of `SubscriptionResponse`.
+
 ### 0.13.0 (2026-12-02)
 
 - `SubscriptionRecipientsBody` reads the recipient kind `Addresses` with no users (D351). The address lists stay in the settings JSON.

@@ -109,7 +109,7 @@ public sealed class ExampleApplicationUnitTests : IDisposable
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         Assert.Equal(
             (HttpStatusCode.OK, "B E"),
-            (response.StatusCode, string.Join(' ', body.RootElement.EnumerateArray().Select(static s => s.GetProperty("messageType").GetString()).Order())));
+            (response.StatusCode, string.Join(' ', body.RootElement.GetProperty("items").EnumerateArray().Select(static s => s.GetProperty("messageType").GetString()).Order())));
     }
 
     [Theory]

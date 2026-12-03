@@ -66,7 +66,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         var found = await dotsStore.QueryAsync(new SubscriptionQuery(), Ct);
 
         // Assert
-        Assert.Empty(found.Value);
+        Assert.Empty(found.Value.Items);
     }
 
     [Fact]

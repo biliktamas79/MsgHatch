@@ -22,11 +22,24 @@ public interface ISubscriptionStore
     ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct);
 
-    /// <summary>Gives the subscriptions that match all given filters. A null filter matches each value.</summary>
+    /// <summary>
+    /// Gives one page of the subscriptions that match all given filters, in the order of the id as the text of the format
+    /// D, compared ordinal, after the cursor of the query (D377). A null filter matches each value.
+    /// <see cref="SubscriptionPage.Of"/> makes the page for a store that reads the subscriptions into memory.
+    /// </summary>
+    /// <param name="query">The filters and the page. The caller checked the limit.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The page, or an error.</returns>
+    ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct);
+
+    /// <summary>
+    /// Gives the number of the subscriptions that match all given filters, for each message type and owner level (D377).
+    /// It ignores the limit and the cursor of the query.
+    /// </summary>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The subscriptions, or an error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<Subscription>>> QueryAsync(SubscriptionQuery query, CancellationToken ct);
+    /// <returns>One count for each message type and owner level with a subscription, in no given order, or an error.</returns>
+    ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct);
 
     /// <summary>Gives one subscription, or null for an unknown id.</summary>
     /// <param name="id">The id.</param>

@@ -32,6 +32,10 @@ app.MapMsgHatchMySubscriptions(o =>
 }).RequireAuthorization();
 ```
 
+## Pages and counts
+
+The list route `GET {prefix}` gives one page of the subscriptions in the order of their ids, as `{ "items": [...], "next": "..." }` (D377). The query value `limit` sets the size of the page, from 1 to 500, and is 100 by default. `next` is the id of the last item of a full page, and null on the last page. The next request gives it as the query value `after`. The route `GET {prefix}/counts` takes the same filters with no `limit` and no `after`, and gives the count of the subscriptions of each message type and level, as `[{ "messageType": "B", "level": "Company", "count": 2 }]`. The `/me` group has both routes for the signed-in user.
+
 ## Tenants
 
 An administrator route uses the data of the tenant of the query value `tenantId` only when the host allows it (D369). `MapMsgHatchSubscriptions` takes options with `CanAccess`, a function of the caller, the tenant or null, and a cancellation token:
@@ -61,6 +65,10 @@ The options of both map methods are code only, with no configuration section:
 | `CurrentTenant` | `Func<ClaimsPrincipal, TenantId?>?` | none | Gives the tenant of the signed-in user for the `/me` routes. With no function, the `/me` routes use no tenant. |
 
 ## Version history
+
+### 0.16.0 (2026-12-02)
+
+- Breaking: the list route gives `{ "items": [...], "next": ... }` in place of a JSON array, and takes the query values `limit` and `after` (D377). The new route `GET {prefix}/counts`, also in the `/me` group, gives the count of each message type and level.
 
 ### 0.15.0 (2026-12-02)
 

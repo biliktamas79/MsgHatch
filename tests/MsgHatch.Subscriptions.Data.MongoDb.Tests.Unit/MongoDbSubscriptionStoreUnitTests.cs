@@ -52,6 +52,10 @@ public sealed class MongoDbSubscriptionStoreUnitTests
         { "a company", new SubscriptionQuery(Company: new CompanyId("c1")), "{ tenant: null, company: 'c1' }" },
         { "a user", new SubscriptionQuery(User: new UserId("u1")), "{ tenant: null, user: 'u1' }" },
         { "a level", new SubscriptionQuery(Level: SubscriptionLevel.Company), "{ tenant: null, level: 'Company' }" },
+        {
+            "a cursor", new SubscriptionQuery(After: new Guid("00000000-0000-0000-0000-000000000005")),
+            "{ tenant: null, _id: { $gt: '00000000-0000-0000-0000-000000000005' } }"
+        },
     };
 
     [Theory]
@@ -121,6 +125,43 @@ public sealed class MongoDbSubscriptionStoreUnitTests
         // Assert
         var find = Assert.Single(_database.FindsOf(_subscriptions));
         Assert.Equal((row, BsonDocument.Parse(expected).ToJson()), (row, DoubledDatabase.Rendered(find.Filter).ToJson()));
+    }
+
+    [Fact]
+    public async Task QueryAsync_Limit_FindsInTheOrderOfTheIdWithTheLimit()
+    {
+        // Arrange
+        _database.Finds(_subscriptions);
+
+        // Act
+        await Store().QueryAsync(new SubscriptionQuery(Limit: 2), Ct);
+
+        // Assert
+        var find = Assert.Single(_database.FindsOf(_subscriptions));
+        Assert.Equal((BsonDocument.Parse("{ _id: 1 }").ToJson(), (int?)2), (DoubledDatabase.Rendered(find.Options.Sort).ToJson(), find.Options.Limit));
+    }
+
+    [Fact]
+    public async Task CountAsync_Filters_GroupsTheMatchingDocumentsByTypeAndLevel()
+    {
+        // Arrange
+        _database.Aggregates(_subscriptions, BsonDocument.Parse("{ _id: { type: 'EventA', level: 'Company' }, count: 2 }"));
+
+        // Act
+        var counts = await Store().CountAsync(new SubscriptionQuery(Type: new MessageType("EventA")), Ct);
+
+        // Assert
+        Assert.Equal(
+            (
+                "EventA Company 2",
+                new BsonArray
+                {
+                    BsonDocument.Parse("{ $match: { tenant: null, type: 'EventA' } }"),
+                    BsonDocument.Parse("{ $group: { _id: { type: '$type', level: '$level' }, count: { $sum: 1 } } }"),
+                }.ToJson()),
+            (
+                string.Join(", ", counts.Value.Select(static count => $"{count.Type.Name} {count.Level} {count.Count}")),
+                new BsonArray(Assert.Single(_database.AggregationsOf(_subscriptions))).ToJson()));
     }
 
     [Fact]

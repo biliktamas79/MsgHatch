@@ -49,7 +49,7 @@ public sealed class ExampleStartupUnitTests : IDisposable
         var inbox = await provider.GetRequiredService<IInboxDispatchStore>().ClaimDueAsync(100, _time.UtcNow, TimeSpan.FromMinutes(1), Ct);
         Assert.Equal(
             (12, "A B C D E F C A B C D E F C"),
-            (subscriptions.Value.Count, string.Join(' ', inbox.Value.Messages.Select(static message => message.Type.Name))));
+            (subscriptions.Value.Items.Count, string.Join(' ', inbox.Value.Messages.Select(static message => message.Type.Name))));
     }
 
     [Fact]

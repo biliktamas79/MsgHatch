@@ -61,10 +61,13 @@ internal sealed class SubscriptionManager(
         return states;
     }
 
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<ErrorOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct) =>
+        SubscriptionQueryRules.Check(query) is { } invalid ? ValueTask.FromResult<ErrorOr<SubscriptionPage>>(invalid) : store.QueryAsync(query, ct);
+
+    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return store.QueryAsync(query, ct);
+        return store.CountAsync(query, ct);
     }
 
     public async ValueTask<ErrorOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct)
