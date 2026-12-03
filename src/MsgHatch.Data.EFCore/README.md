@@ -191,6 +191,7 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
 - Breaking: `ScriptMsgHatchMigrations` is synchronous and takes no token, in place of `ScriptMsgHatchMigrationsAsync`, and `MigrateMsgHatchAsync` returns `ValueTask` (D379).
 - Breaking: `EntityFrameworkStoreOptionsValidator` is internal, because only the setup methods build it (D380). The setup validates the options at the start, as before.
+- The model has the new indexes `IX_Inbox_Purge` and `IX_Outbox_Purge` for the purge, and `IX_Outbox_Pending` for the pending count of all tenants (D385). A host with migrations of its own, or with the inbox in its context through `MapMsgHatchInbox`, adds a migration.
 
 ### 0.9.0 (2026-11-26)
 

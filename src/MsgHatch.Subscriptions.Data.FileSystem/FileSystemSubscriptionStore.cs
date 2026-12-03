@@ -53,7 +53,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
             .. companies.Select(SubscriptionOwner.ForCompany),
             .. users.Select(SubscriptionOwner.ForUser),
         ];
-        return ValueTask.FromResult(Read(owners.Distinct().SelectMany(owner => FilesOf(OwnerFolder(type, owner))), static _ => true));
+        return ValueTask.FromResult(Read(owners.Distinct().SelectMany(owner => FilesOf(OwnerFolder(type, owner))), subscription => subscription.Type == type));
     }
 
     /// <inheritdoc />
@@ -134,6 +134,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     private Error? ChangeOwner(Subscription subscription, Func<Error?> change) =>
         FileFailures.Run(() =>
         {
+            FileFailures.ThrowIfANameIsTooLong(PathOf(subscription));
             using var ownerLock = LockFolder(OwnerFolder(subscription.Type, subscription.Owner));
             return change();
         });
@@ -205,9 +206,9 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
 
     private string OwnerFolder(MessageType type, SubscriptionOwner owner) => owner.Level switch
     {
-        SubscriptionLevel.Default => Path.Combine(_tenantFolder, type.Name, "default", "default"),
-        SubscriptionLevel.Company => Path.Combine(_tenantFolder, type.Name, "company", FileNames.Escape(owner.Company!.Value.Value)),
-        _ => Path.Combine(_tenantFolder, type.Name, "user", FileNames.Escape(owner.User!.Value.Value)),
+        SubscriptionLevel.Default => Path.Combine(_tenantFolder, FileNames.Escape(type.Name), "default", "default"),
+        SubscriptionLevel.Company => Path.Combine(_tenantFolder, FileNames.Escape(type.Name), "company", FileNames.Escape(owner.Company!.Value.Value)),
+        _ => Path.Combine(_tenantFolder, FileNames.Escape(type.Name), "user", FileNames.Escape(owner.User!.Value.Value)),
     };
 
     private static IEnumerable<string> FilesOf(string folder, SearchOption search = SearchOption.TopDirectoryOnly, string pattern = _jsonPattern) =>

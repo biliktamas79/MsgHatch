@@ -173,8 +173,8 @@ public sealed class MsgHatchDbContextUnitTests
 
         // Assert
         Assert.Equal(
-            ["IX_Inbox_Created", "IX_Inbox_Due", "IX_Inbox_Flags", "IX_Outbox_Created", "IX_Outbox_Due", "IX_Outbox_Flags", "IX_Outbox_Source",
-                "IX_Outbox_Target", "PK_ChannelEntry", "PK_ChannelState", "PK_Inbox", "PK_MessageTypeEntry", "PK_Outbox", "UX_Inbox_Key", "UX_Outbox_Id"],
+            ["IX_Inbox_Created", "IX_Inbox_Due", "IX_Inbox_Flags", "IX_Inbox_Purge", "IX_Outbox_Created", "IX_Outbox_Due", "IX_Outbox_Flags",
+                "IX_Outbox_Pending", "IX_Outbox_Purge", "IX_Outbox_Source", "IX_Outbox_Target", "PK_ChannelEntry", "PK_ChannelState", "PK_Inbox", "PK_MessageTypeEntry", "PK_Outbox", "UX_Inbox_Key", "UX_Outbox_Id"],
             names);
     }
 
@@ -208,6 +208,28 @@ public sealed class MsgHatchDbContextUnitTests
         // Assert
         Assert.Equal(
             [("IX_Inbox_Due", null, "Status,NextTryAtUtc,Sequence"), ("IX_Outbox_Due", null, "Channel,Status,NextTryAtUtc,Sequence")],
+            indexes);
+    }
+
+    [Fact]
+    public async Task Model_IndexesOfThePurgeAndOfThePendingCount_StartWithTheStatusAndHoldTheColumnsOfTheirQueries_D385()
+    {
+        // Arrange
+        await using var context = await new SqliteTestDatabase().Contexts.CreateDbContextAsync(Ct);
+
+        // Act
+        var indexes = context.Model.GetEntityTypes().SelectMany(static type => type.GetIndexes())
+            .Where(static index => index.GetDatabaseName() is "IX_Inbox_Purge" or "IX_Outbox_Purge" or "IX_Outbox_Pending")
+            .Select(static index => (index.GetDatabaseName(), index.GetFilter(), string.Join(',', index.Properties.Select(static property => property.Name))))
+            .Order();
+
+        // Assert
+        Assert.Equal(
+            [
+                ("IX_Inbox_Purge", null, "Status,LastTryAtUtc,CreatedAtUtc"),
+                ("IX_Outbox_Pending", null, "Status,Channel,MessageType,Flags,NextTryAtUtc"),
+                ("IX_Outbox_Purge", null, "Status,LastTryAtUtc,CreatedAtUtc"),
+            ],
             indexes);
     }
 }

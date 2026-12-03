@@ -29,6 +29,8 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
 
     private const string _user = nameof(SubscriptionLevel.User);
 
+    private const int _idsPerBatch = 1_000;
+
     private readonly StoreContexts<MsgHatchSubscriptionDbContext> _contexts;
     private readonly string _tenant;
     private readonly ChannelSettingsJson _settingsJson;
@@ -53,19 +55,43 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    /// <remarks>
+    /// The store reads the ids in batches of 1,000 ids of each list, because EF Core gives each id its own SQL parameter,
+    /// and SQL Server allows at most 2,100 parameters in one command (E-8 of D385). Only the first batch reads the default
+    /// level, so each subscription comes one time.
+    /// </remarks>
+    public async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
         ArgumentNullException.ThrowIfNull(users);
-        string[] companyIds = [.. companies.Select(static company => company.Value)];
-        string[] userIds = [.. users.Select(static user => user.Value)];
-        return ReadAllAsync(
-            rows => rows.Where(row => row.MessageType == type.Name && (row.Level == _default
-                || (row.Level == _company && companyIds.Contains(row.CompanyId))
-                || (row.Level == _user && userIds.Contains(row.UserId)))),
-            ct);
+        var companyBatches = Batches(companies.Select(static company => company.Value));
+        var userBatches = Batches(users.Select(static user => user.Value));
+        var found = new List<Subscription>();
+        for (var batch = 0; batch < Math.Max(1, Math.Max(companyBatches.Length, userBatches.Length)); batch++)
+        {
+            var withDefault = batch == 0;
+            var companyIds = BatchAt(companyBatches, batch);
+            var userIds = BatchAt(userBatches, batch);
+            var subscriptions = await ReadAllAsync(
+                rows => rows.Where(row => row.MessageType == type.Name && ((withDefault && row.Level == _default)
+                    || (row.Level == _company && companyIds.Contains(row.CompanyId))
+                    || (row.Level == _user && userIds.Contains(row.UserId)))),
+                ct);
+            if (subscriptions.IsError)
+            {
+                return subscriptions.Error;
+            }
+
+            found.AddRange(subscriptions.Value);
+        }
+
+        return found;
     }
+
+    private static string[][] Batches(IEnumerable<string> ids) => [.. ids.Distinct(StringComparer.Ordinal).Chunk(_idsPerBatch)];
+
+    private static string[] BatchAt(string[][] batches, int index) => index < batches.Length ? batches[index] : [];
 
     /// <inheritdoc />
     [SuppressMessage("Globalization", "CA1309", Justification = "EF Core translates string.Compare to SQL, where the binary collation compares ordinally.")]

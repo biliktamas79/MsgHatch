@@ -40,6 +40,8 @@ internal sealed class SqliteSchema(string versionTable, string create)
         CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Created ON MsgHatchOutbox (TenantId, CreatedAtUtc, Id);
         CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Target ON MsgHatchOutbox (TenantId, TargetKind, TargetId, CreatedAtUtc);
         CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Source ON MsgHatchOutbox (SourceMessageId);
+        CREATE INDEX IF NOT EXISTS IX_MsgHatchOutbox_Purge ON MsgHatchOutbox (COALESCE(LastTryAtUtc, CreatedAtUtc))
+            WHERE Status IN ('Done', 'Failed', 'Cancelled');
         CREATE TABLE IF NOT EXISTS MsgHatchChannelState (
             Channel TEXT, Version INTEGER, Kind TEXT, SinceUtc TEXT, PreviousKind TEXT, PreviousDurationMs INTEGER, Reason TEXT,
             NextCheckAtUtc TEXT, ErrorCode INTEGER, ErrorName TEXT, Note TEXT, PRIMARY KEY (Channel, Version));

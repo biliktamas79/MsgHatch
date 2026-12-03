@@ -52,7 +52,9 @@ public sealed class MsgHatchSubscriptionDbContext : DbContext
             subscription.Property(static row => row.Recipients).IsEnum();
             subscription.Property(static row => row.OwnerKey).HasMaxLength(SHA256.HashSizeInBytes).IsFixedLength();
             subscription.HasIndex(static row => row.OwnerKey).IsUnique().HasDatabaseName("UX_Subscription_Owner");
-            subscription.HasIndex(static row => new { row.TenantId, row.MessageType }).HasDatabaseName("IX_Subscription_Type");
+            subscription.HasIndex(static row => new { row.TenantId, row.MessageType, row.Level }).HasDatabaseName("IX_Subscription_Type");
+            subscription.HasIndex(static row => new { row.TenantId, row.MessageType, row.CompanyId }).HasDatabaseName("IX_Subscription_Company");
+            subscription.HasIndex(static row => new { row.TenantId, row.MessageType, row.UserId }).HasDatabaseName("IX_Subscription_User");
         });
         StoreModel.PlaceTables(modelBuilder, _storeOptions);
     }

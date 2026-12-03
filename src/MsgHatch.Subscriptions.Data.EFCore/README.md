@@ -115,6 +115,8 @@ The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`:
 
 - The package depends on `MsgHatch.Data.EFCore` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
 - The store gives the subscriptions in pages in the ordinal order of the id text, and counts them for each message type and level (D377).
+- `FindForDeliveryAsync` reads the companies and the users in batches of 1,000 ids of each list, so a delivery to more users than the parameter limit of the provider, for example 2,100 on SQL Server, no longer fails (D385).
+- The index `IX_Subscription_Type` adds `Level`, and the new indexes `IX_Subscription_Company` and `IX_Subscription_User` serve the companies and the users of `FindForDeliveryAsync` (D385). A host with migrations of its own adds a migration.
 
 ### 0.13.0 (2026-12-02)
 

@@ -79,6 +79,7 @@ services.AddMsgHatch()
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.
 - The stores read the highest version of `MsgHatchSchema` at the first use, and give `Errors.UnsupportedVersion` for a version that is newer than the code (D376).
 - Breaking: `SqliteStoreOptionsValidator` and `SqliteTenantStoreOptionsValidator` are internal, because only the setup methods build them (D380). The setup validates the options at the start, as before.
+- The outbox has the new partial index `IX_MsgHatchOutbox_Purge`, which gives the finished messages in the order of the purge. The schema creates it at the first connection, so an existing database gets it with no step of the host (D385).
 
 ### 0.12.0 (2026-12-01)
 

@@ -21,6 +21,25 @@ public sealed class SqliteOutboxStoreUnitTests()
     private const string _firstWriterChange = "UPDATE MsgHatchOutbox SET LastError = 'first writer'";
 
     [Fact]
+    public async Task AddAsync_FirstConnection_CreatesThePartialIndexThatGivesTheFinishedMessagesInTheOrderOfThePurge_D385()
+    {
+        // Arrange
+        const string planOfThePurgeOrder = """
+            EXPLAIN QUERY PLAN SELECT Sequence FROM MsgHatchOutbox
+            WHERE Status IN ('Done', 'Failed', 'Cancelled') AND COALESCE(LastTryAtUtc, CreatedAtUtc) < '2030-01-02'
+            ORDER BY COALESCE(LastTryAtUtc, CreatedAtUtc) LIMIT 10
+            """;
+
+        // Act
+        await TenantStore(T1).AddAsync([AMessage(T1)], Ct);
+
+        // Assert
+        Assert.Equal(
+            ["SEARCH MsgHatchOutbox USING INDEX IX_MsgHatchOutbox_Purge (<expr><?)"],
+            TestDatabases.Rows(Store.ConnectionString, planOfThePurgeOrder).Select(static row => row[3]));
+    }
+
+    [Fact]
     public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheTimesAndTheEnumValuesAsTextAndAnEmptyTenant()
     {
         // Arrange

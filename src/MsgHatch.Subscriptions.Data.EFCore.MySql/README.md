@@ -51,6 +51,7 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 
 - The package depends on `MsgHatch.Data.EFCore.MySql` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
+- The new migration `QueryIndexes` adds `Level` to the index `IX_Subscription_Type`, and adds the indexes `IX_Subscription_Company` and `IX_Subscription_User`. `MigrateMsgHatchAsync` applies it (D385).
 
 ### 0.7.1 (2026-11-26)
 

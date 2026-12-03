@@ -24,6 +24,61 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         { "newer settings version", "\"settingsVersion\": 1", "\"settingsVersion\": 2", 426 },
     };
 
+    public static TheoryData<string, string> UserOfAFolderNameOf255CharactersRows => new()
+    {
+        { "127 capital letters and a small letter", new string('A', 127) + "a" },
+        { "255 small letters", new string('a', 255) },
+    };
+
+    public static TheoryData<string, string> UserOfAFolderNameAbove255CharactersRows => new()
+    {
+        { "128 capital letters", new string('A', 128) },
+        { "256 small letters", new string('a', 256) },
+    };
+
+    [Theory]
+    [MemberData(nameof(UserOfAFolderNameOf255CharactersRows))]
+    public async Task AddAsync_UserWhoseFolderNameHas255Characters_StoresTheSubscription_D385(string row, string user)
+    {
+        // Arrange
+        var subscription = Scenario.S6 with { Owner = SubscriptionOwner.ForUser(new UserId(user)) };
+
+        // Act
+        var error = await Store.AddAsync(subscription, Ct);
+
+        // Assert
+        Assert.Equal((row, (int?)null, subscription), (row, CodeOf(error), (await Store.GetAsync(subscription.Id, Ct)).Value));
+    }
+
+    [Theory]
+    [MemberData(nameof(UserOfAFolderNameAbove255CharactersRows))]
+    public async Task AddAsync_UserWhoseFolderNameHasMoreThan255Characters_GivesValidationFailedAndWritesNoFile_D385(string row, string user)
+    {
+        // Arrange
+        var subscription = Scenario.S6 with { Owner = SubscriptionOwner.ForUser(new UserId(user)) }; // the folder name has 256 characters
+
+        // Act
+        var error = await Store.AddAsync(subscription, Ct);
+
+        // Assert
+        Assert.Equal((row, (int?)400, 0), (row, CodeOf(error), FilesUnder(Store.RootPath)));
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_TypesThatDifferOnlyInCase_GivesOnlyTheSubscriptionOfTheType_D385()
+    {
+        // Arrange
+        var lower = Scenario.S7 with { Id = new Guid("5b0d7c1e-2f4a-4c8b-9e6d-3a1f0b7c2d94"), Type = new MessageType("e") };
+        await Store.AddAsync(Scenario.S7, Ct);
+
+        // Act
+        var error = await Store.AddAsync(lower, Ct);
+        var found = await Store.FindForDeliveryAsync(Scenario.S7.Type, [], [new UserId("1")], Ct);
+
+        // Assert
+        Assert.Equal(((int?)null, Scenario.S7), (CodeOf(error), Assert.Single(found.Value)));
+    }
+
     [Fact]
     public async Task AddAsync_SettingsOfAnUnregisteredChannel_GivesSerializationFailedAndStoresNothing()
     {
@@ -49,7 +104,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
 
         // Assert
         Assert.Equal(
-            (Path.Combine("subscriptions", "no-tenant", "B", "user", "auth0%7^cabc", $"{subscription.Id:D}.json"), subscription),
+            (Path.Combine("subscriptions", "no-tenant", "^b", "user", "auth0%7^cabc", $"{subscription.Id:D}.json"), subscription),
             (Path.GetRelativePath(Store.RootPath, Assert.Single(SubscriptionFiles())), Assert.Single(found.Value)));
     }
 
@@ -81,7 +136,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
 
         // Assert
         Assert.Equal(
-            Path.Combine("subscriptions", "tenants", "%2E%2E", "B", "user", "bob%2E", $"{subscription.Id:D}.json"),
+            Path.Combine("subscriptions", "tenants", "%2E%2E", "^b", "user", "bob%2E", $"{subscription.Id:D}.json"),
             Path.GetRelativePath(Store.RootPath, Assert.Single(SubscriptionFiles())));
     }
 
@@ -98,7 +153,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
 
         // Assert
         Assert.Equal(
-            Path.Combine("subscriptions", "no-tenant", "B", "user", "2", $"{moved.Id:D}.json"),
+            Path.Combine("subscriptions", "no-tenant", "^b", "user", "2", $"{moved.Id:D}.json"),
             Path.GetRelativePath(Store.RootPath, Assert.Single(files)));
     }
 
@@ -106,7 +161,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
     public async Task AddAsync_AnotherCallerHoldsTheLockOfTheOwnerFolder_GivesUnavailable()
     {
         // Arrange
-        var ownerFolder = Path.Combine(Store.RootPath, "subscriptions", "no-tenant", "B", "user", "1");
+        var ownerFolder = Path.Combine(Store.RootPath, "subscriptions", "no-tenant", "^b", "user", "1");
         Directory.CreateDirectory(ownerFolder);
         await using var heldLock = new FileStream(Path.Combine(ownerFolder, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
@@ -149,4 +204,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
     }
 
     private string[] SubscriptionFiles() => Directory.GetFiles(Store.RootPath, "*.json", SearchOption.AllDirectories);
+
+    private static int FilesUnder(string rootPath) =>
+        Directory.Exists(rootPath) ? Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories).Length : 0;
 }

@@ -37,7 +37,7 @@ public sealed class EntityFrameworkMySqlSubscriptionStoreExtensionsIntegTests(My
     }
 
     [Fact]
-    public async Task MigrateMsgHatchAsync_BothPackages_GivesTheSubscriptionTheHashKeyAndTheIndexOfTheDeliveryRead()
+    public async Task MigrateMsgHatchAsync_BothPackages_GivesTheSubscriptionTheHashKeyAndAnIndexForEachLevelOfTheDeliveryRead_D385()
     {
         // Arrange
         var database = server.Database("indexes", MigratedSubscriptionStores.TablePrefix);
@@ -48,8 +48,12 @@ public sealed class EntityFrameworkMySqlSubscriptionStoreExtensionsIntegTests(My
 
         // Assert
         Assert.Equal(
-            [["IX_Subscription_Type", "1", "1", "TenantId"], ["IX_Subscription_Type", "1", "2", "MessageType"], ["PRIMARY", "0", "1", "Id"],
-                ["UX_Subscription_Owner", "0", "1", "OwnerKey"], ["binary(32)"]],
+            [["IX_Subscription_Company", "1", "1", "TenantId"], ["IX_Subscription_Company", "1", "2", "MessageType"],
+                ["IX_Subscription_Company", "1", "3", "CompanyId"], ["IX_Subscription_Type", "1", "1", "TenantId"],
+                ["IX_Subscription_Type", "1", "2", "MessageType"], ["IX_Subscription_Type", "1", "3", "Level"],
+                ["IX_Subscription_User", "1", "1", "TenantId"], ["IX_Subscription_User", "1", "2", "MessageType"],
+                ["IX_Subscription_User", "1", "3", "UserId"], ["PRIMARY", "0", "1", "Id"], ["UX_Subscription_Owner", "0", "1", "OwnerKey"],
+                ["binary(32)"]],
             [.. await database.RowsAsync(
                 """
                 SELECT INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME FROM information_schema.STATISTICS

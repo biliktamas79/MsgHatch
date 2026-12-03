@@ -177,6 +177,8 @@ Other rules:
 - The outbox has a folder for each channel, so a claim reads only the files of its channel (D104).
 - The status folder of a file is its status: `pending`, `claimed`, `done`, `failed`, or `cancelled`. An add writes a file into the folder of its status, so a message that is added as `Cancelled` is never claimed.
 - `{tenantFolder}` is `no-tenant` for no tenant, and `tenants/{tenant name}` for a tenant.
+- From phase 64, the folder of a channel and the file of a registry entry have the name of the channel or the message type escaped as an id, for example `^email` for `Email`, because Windows and macOS ignore the case of a name (D385). So `Email` and `email` have two folders. A store reads the channel or the message type from the content of a file, and never from its name.
+- A file or folder name has at most 255 characters, the limit of NTFS, ext4, and APFS. A store checks each path of an id before it writes, and a longer name gives `Errors.ValidationFailed` and not `Errors.Unavailable`, because a retry cannot store it (D385). Windows gives a plain `IOException` for such a name, so the check is in the store (checked fact). The longest name of the inbox is the temporary file `{name}.{32 hex digits}.tmp` of a message file, so a tenant whose escaped name has more than 147 characters gives this error. In the outbox, the folder of the marker is the escaped tenant, so the limit is 255 characters.
 
 ### 2.2 Message format
 
@@ -225,13 +227,17 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 
 - The path is `{RootPath}/subscriptions/{tenantFolder}/{MessageType}/{level}/{ownerId}/{id}.json`. The level folder is `default`, `company`, or `user`, and `default` is also the owner folder of the default level.
 - The file holds `schemaVersion` 1, `tenant`, the fields of `Subscription`, and the channel settings as the object `settings` with `settingsType` and `settingsVersion`.
-- `FindForDeliveryAsync` reads only the folders of the requested owners.
+- From phase 64, the folder of the message type is the escaped name of the message type (D385).
+- `FindForDeliveryAsync` reads only the folders of the requested owners, and keeps only the subscriptions of the message type (D385).
+- A company or a user whose escaped id has more than 255 characters gives `Errors.ValidationFailed` before the store locks a folder (D385).
 - `QueryAsync` and `CountAsync` read each file of the tenant, and make the page or the counts in memory, in the ordinal order of the id text (D377). So a list reads each subscription of the tenant, and the file store suits a small number of subscriptions.
 - A file lock on the owner folder serializes the changes of one owner. A change while another caller holds the lock gives `Errors.Unavailable`.
 
 ### 2.7 Registry settings store
 
 `FileSystemRegistrySettingsStore` keeps one file for each entry under `{RootPath}/registry` (section 4.20 of the design). `UseFileStores` registers it.
+
+- The name of a file is the escaped name of the channel or the message type, and `.json` (D385). A name of 126 characters or more with only capital letters gives a file name of more than 255 characters, and `Errors.ValidationFailed`.
 
 - The file holds the entry as one JSON document with camelCase names, for example `{"schemaVersion":1,"channel":"Email","displayName":"Shop email","description":null,"enabled":false,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}`. A message type file also has `disabledChannels` as an array of channel names.
 - A new entry, with the revision 1, is a file that the store creates with `FileMode.CreateNew`. So of two writers only one creates it, and the other gets `Errors.Conflict`.
@@ -264,6 +270,7 @@ The table and column names are the C# property names (D56):
 
 - The partial index `(NextTryAtUtc) WHERE Status = 'Pending'` of the inbox and `(Channel, NextTryAtUtc) WHERE Status = 'Pending'` of the outbox hold only the backlog and the claimed messages (D104).
 - An index on `Flags` serves `DeleteTestDataAsync`.
+- From phase 64, the partial index `IX_MsgHatchOutbox_Purge` on `(COALESCE(LastTryAtUtc, CreatedAtUtc)) WHERE Status IN ('Done', 'Failed', 'Cancelled')` gives the finished messages of the outbox in the order of the purge, so the purge reads only the oldest finished messages and needs no sort (D385). With no index, SQLite scans the table and sorts in a temporary B-tree (checked fact). The inbox has no such index.
 - The index `(TenantId, CreatedAtUtc, Id)` of each message table serves the pages of a query. The indexes `(TenantId, TargetKind, TargetId, CreatedAtUtc)` and `(SourceMessageId)` of the outbox serve the filters of a target and of an event. They come with `CREATE INDEX IF NOT EXISTS`, so the schema version stays 1.
 - A query is one `SELECT` with `ORDER BY CreatedAtUtc DESC, Id DESC LIMIT @limit`, and the cursor in the `WHERE` clause. A retry and a cancel are each one `UPDATE` of the rows of the ids, and the cancel of the outbox adds its try with `json_insert`.
 - A purge is one `DELETE` of the finished rows, in the order of their finish time, with `LIMIT @maxCount`. A count is one `SELECT` with `GROUP BY MessageType, Channel, Status, Flags = 'Test'`.
@@ -392,7 +399,7 @@ The JSON type of the column is a choice between the check of each write and the 
 - MySQL: the dialect gives no JSON type, so the columns are `longtext`. The type `json` sorts the keys and drops duplicate keys, as `jsonb` does, so a host selects it only with the option.
 - The stores write a document one time and read it whole, so a text type is faster: `json` parses each write, and `jsonb` also converts each read.
 
-The indexes have the names of the model with no prefix. The due indexes have no filter, so each provider can use them: `IX_Inbox_Due` on `(Status, NextTryAtUtc, Sequence)` and `IX_Outbox_Due` on `(Channel, Status, NextTryAtUtc, Sequence)` (D104). `Sequence` is the last column, so the index gives the claim order. The other indexes are the indexes of section 3.1: the unique `(TenantId, Id)` of the inbox and `Id` of the outbox, `Flags`, `(TenantId, CreatedAtUtc, Id)`, `(TenantId, TargetKind, TargetId, CreatedAtUtc)`, and `SourceMessageId`.
+The indexes have the names of the model with no prefix. The due indexes have no filter, so each provider can use them: `IX_Inbox_Due` on `(Status, NextTryAtUtc, Sequence)` and `IX_Outbox_Due` on `(Channel, Status, NextTryAtUtc, Sequence)` (D104). `Sequence` is the last column, so the index gives the claim order. The other indexes are the indexes of section 3.1: the unique `(TenantId, Id)` of the inbox and `Id` of the outbox, `Flags`, `(TenantId, CreatedAtUtc, Id)`, `(TenantId, TargetKind, TargetId, CreatedAtUtc)`, and `SourceMessageId`. From phase 64, `IX_Inbox_Purge` and `IX_Outbox_Purge` on `(Status, LastTryAtUtc, CreatedAtUtc)` hold the columns of the purge, so the purge reads no pending row and no content. `IX_Outbox_Pending` on `(Status, Channel, MessageType, Flags, NextTryAtUtc)` holds each column of the pending count of all tenants of the channel page, so the count reads only the index (D385). The order of the purge is `COALESCE(LastTryAtUtc, CreatedAtUtc)`, and an index on an expression differs for each provider, so the database still sorts the finished rows of the index.
 
 ### 4.2 Message format
 
@@ -478,7 +485,8 @@ The outbox claim first reads the latest state row of its channel. With a down ro
 
 - The unique index `UX_Subscription_Owner` on the column `OwnerKey` stops a duplicate (D327). `OwnerKey` is a binary column of 32 bytes: the SHA-256 of `TenantId`, `MessageType`, `Level`, `CompanyId`, `UserId`, `Channel`, and `Recipients`, each as its UTF-8 byte count in 4 bytes little-endian and then its UTF-8 bytes. So two keys that differ only at the border of two values, for example `ab` and `c` against `a` and `bc`, give two hashes. The store calculates the hash in C# before each insert and each update, and writes an empty text for a missing tenant, company, user, or channel.
 - The 7 key columns have 1,344 characters, and no MySQL index key can hold them in `utf8mb4`. On SQL Server, the declared key of the old index had 2,112 bytes, but a real key has at most 1,553 bytes, below the limit of 1,700 bytes, because an owner has a company id or a user id, never both (checked fact of phase 52). The hash has the same size on each provider.
-- The index `IX_Subscription_Type` on `(TenantId, MessageType)` is not unique, and serves `FindForDeliveryAsync`.
+- From phase 64, the indexes `IX_Subscription_Type` on `(TenantId, MessageType, Level)`, `IX_Subscription_Company` on `(TenantId, MessageType, CompanyId)`, and `IX_Subscription_User` on `(TenantId, MessageType, UserId)` are not unique, and serve the three levels of `FindForDeliveryAsync` (D385). A key with `Level` and a company or user id has 3,200 bytes on MySQL, more than the limit of 3,072 bytes, so the indexes of the companies and the users have no `Level`.
+- `FindForDeliveryAsync` reads the companies and the users in batches of 1,000 ids of each list, with one query for each batch (D385). EF Core 10 gives each value of a list its own parameter, and SQL Server allows at most 2,100 parameters and SQLite at most 32,766, so before phase 64 a delivery to 40,000 users failed on SQLite with `Errors.Unavailable` (checked fact). Only the first batch reads the default level, so each subscription comes one time. `EF.Parameter` sends a list as one JSON parameter, but the MySQL provider refuses it unless the host turns on its primitive collections, which its docs call a risk of a crash of MySQL Server (checked fact).
 - The key compares bytes, which is the rule of the binary collations of the dialects. A host that sets a `TextCollation` that ignores case gets one owner for each spelling of an id.
 - `AddAsync` inserts the row with EF Core. A failed insert gives `Errors.Conflict` when another row has the id or the same owner, message type, channel, and recipient kind.
 - `UpdateAsync` is one `ExecuteUpdateAsync` with the id and the expected revision. A changed row count of 0 gives `Errors.Conflict` for a stored id, and `Errors.NotFound` else. A change into the key of another row gives `Errors.Conflict`.
@@ -602,7 +610,7 @@ An app with its own `DbContext` adds an event to the inbox in the transaction of
 | Collection | Documents | Indexes |
 |---|---|---|
 | `MsgHatchInbox` | One document for each received message | `UX_MsgHatchInbox_Key`, unique on `(tenant, delivery.id)`. `IX_MsgHatchInbox_Due` on `(delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"` (D104). `IX_MsgHatchInbox_Flags` on `flags`. `IX_MsgHatchInbox_Created` on `(tenant, delivery.createdAtUtc.t, delivery.id)`. |
-| `MsgHatchOutbox` | One document for each outgoing message | `UX_MsgHatchOutbox_Id`, unique on `delivery.id`. `IX_MsgHatchOutbox_Due` on `(channel, delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"`. `IX_MsgHatchOutbox_Flags`, `IX_MsgHatchOutbox_Created`, `IX_MsgHatchOutbox_Target` on `(tenant, target.kind, target.id, delivery.createdAtUtc.t)`, and `IX_MsgHatchOutbox_Source` on `sourceMessageId`. |
+| `MsgHatchOutbox` | One document for each outgoing message | `UX_MsgHatchOutbox_Id`, unique on `delivery.id`. `IX_MsgHatchOutbox_Due` on `(channel, delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"`. `IX_MsgHatchOutbox_Flags`, `IX_MsgHatchOutbox_Created`, `IX_MsgHatchOutbox_Target` on `(tenant, target.kind, target.id, delivery.createdAtUtc.t)`, and `IX_MsgHatchOutbox_Source` on `sourceMessageId`. From phase 64, `IX_MsgHatchOutbox_Purge` on `(delivery.status, delivery.lastTryAtUtc.t)` serves the purge (D385). |
 | `MsgHatchChannelState` | One document for each state row, with the ObjectId of `SinceUtc` as `_id`, and `channel`, `version`, `kind`, `sinceUtc`, `previousKind`, `previousDurationMs` (a 64-bit integer), `reason`, `nextCheckAtUtc`, `errorCode`, `errorName`, and `note` (D277) | `UX_MsgHatchChannelState_Version`, unique on `(channel, version)` |
 | `MsgHatchChannelEntry`, `MsgHatchMessageTypeEntry` | One document for each registry entry, with the name as `_id` (section 4.20 of the design) | Only `_id` |
 | `msghatch_signals` | One document for each notification of the dispatch signal of section 5.9, with `topic`, `sender`, and `createdAtUtc` as a BSON date (D304) | `IX_msghatch_signals_Created` on `createdAtUtc`, a TTL index of one minute |

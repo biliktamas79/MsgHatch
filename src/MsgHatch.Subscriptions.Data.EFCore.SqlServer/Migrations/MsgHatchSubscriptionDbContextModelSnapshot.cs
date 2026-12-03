@@ -126,8 +126,14 @@ namespace MsgHatch.Subscriptions.Data.EFCore.SqlServer.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Subscription_Owner");
 
-                    b.HasIndex("TenantId", "MessageType")
+                    b.HasIndex("TenantId", "MessageType", "CompanyId")
+                        .HasDatabaseName("IX_Subscription_Company");
+
+                    b.HasIndex("TenantId", "MessageType", "Level")
                         .HasDatabaseName("IX_Subscription_Type");
+
+                    b.HasIndex("TenantId", "MessageType", "UserId")
+                        .HasDatabaseName("IX_Subscription_User");
 
                     b.ToTable("Subscription", Schema);
                 });

@@ -183,6 +183,9 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Inbox_Key");
 
+                    b.HasIndex("Status", "LastTryAtUtc", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Inbox_Purge");
+
                     b.HasIndex("Status", "NextTryAtUtc", "Sequence")
                         .HasDatabaseName("IX_Inbox_Due");
 
@@ -343,6 +346,9 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.HasIndex("SourceMessageId")
                         .HasDatabaseName("IX_Outbox_Source");
 
+                    b.HasIndex("Status", "LastTryAtUtc", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Outbox_Purge");
+
                     b.HasIndex("TenantId", "CreatedAtUtc", "Id")
                         .HasDatabaseName("IX_Outbox_Created");
 
@@ -351,6 +357,9 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
 
                     b.HasIndex("TenantId", "TargetKind", "TargetId", "CreatedAtUtc")
                         .HasDatabaseName("IX_Outbox_Target");
+
+                    b.HasIndex("Status", "Channel", "MessageType", "Flags", "NextTryAtUtc")
+                        .HasDatabaseName("IX_Outbox_Pending");
 
                     b.ToTable("MsgHatchOutbox", (string)null);
                 });

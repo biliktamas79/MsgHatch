@@ -349,6 +349,18 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
             (due["key"].AsBsonDocument, due["partialFilterExpression"].AsBsonDocument));
     }
 
+    [Fact]
+    public async Task ClaimDueAsync_FirstClaim_CreatesThePurgeIndexOfTheStatusAndTheLastTry_D385()
+    {
+        // Act
+        await ClaimAsync();
+
+        // Assert
+        var indexes = await (await Database.Collection(MongoDbOutboxStore.CollectionName).Indexes.ListAsync(Ct)).ToListAsync(Ct);
+        var purge = Assert.Single(indexes, static index => index["name"] == "IX_MsgHatchOutbox_Purge");
+        Assert.Equal(new BsonDocument { { "delivery.status", 1 }, { "delivery.lastTryAtUtc.t", 1 } }, purge["key"].AsBsonDocument);
+    }
+
     private static BsonDocument TimeOf(DateTime time) => new() { { "d", new BsonDateTime(time) }, { "t", time.Ticks } };
 
     private PublishTry ATransientErrorTry(OutgoingMessage message) =>

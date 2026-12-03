@@ -118,7 +118,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
 
     private ErrorOr<ClaimResult<OutgoingMessage>> Claim(ChannelId channel, int maxCount, DateTime nowUtc, DateTime leaseUntilUtc)
     {
-        string[] folders = [Path.Combine(_root, channel.Name), Path.Combine(_testRoot, channel.Name)];
+        string[] folders = [ChannelFolder(_root, channel), ChannelFolder(_testRoot, channel)];
         var claimed = new List<OutgoingMessage>();
         foreach (var path in _files.ClaimDue(folders, maxCount, nowUtc, leaseUntilUtc))
         {
@@ -255,7 +255,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
 
     private Error? RecordTry(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc)
     {
-        var path = MessageFiles.Find(Path.Combine(RootOf(message.Flags), message.Channel.Name), MessageFiles.KeyOf(message.Delivery.Id, tenant: null));
+        var path = MessageFiles.Find(ChannelFolder(RootOf(message.Flags), message.Channel), MessageFiles.KeyOf(message.Delivery.Id, tenant: null));
         if (path is null)
         {
             return new Error(Errors.NotFound, "The outgoing message is not stored.");
@@ -298,7 +298,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
 
                 var root = RootOf(message.Flags);
                 _files.Add(
-                    MessageFiles.MarkerOf(root, message.Tenant, message.Delivery.Id), Path.Combine(root, message.Channel.Name),
+                    MessageFiles.MarkerOf(root, message.Tenant, message.Delivery.Id), ChannelFolder(root, message.Channel),
                     message.Delivery, MessageFiles.KeyOf(message.Delivery.Id, tenant: null), content.Value);
             }
 
@@ -307,12 +307,12 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     }
 
     private ChannelState? LatestStateOf(ChannelId channel) =>
-        StateFilesOf(Path.Combine(_root, channel.Name)).LastOrDefault() is { } path ? ReadStateFile(path) : null;
+        StateFilesOf(ChannelFolder(_root, channel)).LastOrDefault() is { } path ? ReadStateFile(path) : null;
 
     /// <summary>Adds a state row as a new file of its version. A stored version keeps its file, and gives false.</summary>
     private bool TryAddState(ChannelState row) =>
         MessageFiles.TryCreate(
-            Path.Combine(_root, row.Channel.Name, _statesFolderName, string.Create(CultureInfo.InvariantCulture, $"{row.Version:D10}.json")),
+            Path.Combine(ChannelFolder(_root, row.Channel), _statesFolderName, string.Create(CultureInfo.InvariantCulture, $"{row.Version:D10}.json")),
             VersionedFile.Write(row, FileStoreJsonContext.Default.ChannelState));
 
     /// <summary>
@@ -321,7 +321,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     /// </summary>
     private bool TryMoveNextCheck(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc)
     {
-        if (StateFilesOf(Path.Combine(_root, channel.Name)).LastOrDefault() is not { } path)
+        if (StateFilesOf(ChannelFolder(_root, channel)).LastOrDefault() is not { } path)
         {
             return false;
         }
@@ -350,6 +350,8 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             return due;
         }
     }
+
+    private static string ChannelFolder(string root, ChannelId channel) => Path.Combine(root, FileNames.Escape(channel.Name));
 
     private IEnumerable<string> ChannelFolders() => Directory.Exists(_root) ? Directory.EnumerateDirectories(_root) : [];
 

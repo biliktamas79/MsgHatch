@@ -23,7 +23,10 @@ internal static class MessageModel
         inbox.HasIndex(static row => new { row.Status, row.NextTryAtUtc, row.Sequence }).HasDatabaseName("IX_Inbox_Due");
     }
 
-    /// <summary>The table name, the key, the column rules, and the indexes that the two message tables share.</summary>
+    /// <summary>
+    /// The table name, the key, the column rules, and the indexes that the two message tables share. The purge index holds
+    /// the status and the two times of the order of the purge, so the purge reads no pending row and no content (D385).
+    /// </summary>
     /// <param name="message">The entity type of a message table.</param>
     /// <param name="table">The table name with no prefix.</param>
     /// <param name="jsonColumnType">The JSON type of the options or the dialect, or null for the text type of the provider.</param>
@@ -41,5 +44,6 @@ internal static class MessageModel
         message.Property(static row => row.Content).IsJson(jsonColumnType);
         message.HasIndex(static row => row.Flags).HasDatabaseName($"IX_{table}_Flags");
         message.HasIndex(static row => new { row.TenantId, row.CreatedAtUtc, row.Id }).HasDatabaseName($"IX_{table}_Created");
+        message.HasIndex(static row => new { row.Status, row.LastTryAtUtc, row.CreatedAtUtc }).HasDatabaseName($"IX_{table}_Purge");
     }
 }

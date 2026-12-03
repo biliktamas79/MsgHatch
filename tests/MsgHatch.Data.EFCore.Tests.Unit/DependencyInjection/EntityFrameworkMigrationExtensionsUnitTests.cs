@@ -44,7 +44,7 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
         Assert.Equal(
             [["ChannelEntry"], ["ChannelState"], ["Inbox"], ["MessageTypeEntry"], ["Outbox"], ["__StoreMigrations"]],
             _database.Rows(_tables).Where(static row => row[0] != "__EFMigrationsLock"));
-        Assert.Equal([MigrationId()], _database.Rows("SELECT MigrationId FROM __StoreMigrations").Select(static row => row[0]));
+        Assert.Equal(MigrationIds(), _database.Rows("SELECT MigrationId FROM __StoreMigrations ORDER BY MigrationId").Select(static row => row[0]));
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
         var failure = Assert.Single(Assert.IsType<OptionsValidationException>(exception).Failures);
         Assert.Equal(
             (true, true),
-            (failure.Contains(nameof(MsgHatchDbContext), StringComparison.Ordinal), failure.Contains(MigrationId(), StringComparison.Ordinal)));
+            (failure.Contains(nameof(MsgHatchDbContext), StringComparison.Ordinal), failure.Contains(MigrationIds()[0], StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -190,10 +190,10 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
         Assert.Null(exception);
     }
 
-    private static string MigrationId() =>
-        typeof(SqliteHostMigrations).Assembly.GetTypes().Select(static type => type.GetCustomAttributes(typeof(Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute), false))
+    private static string[] MigrationIds() =>
+        [.. typeof(SqliteHostMigrations).Assembly.GetTypes().Select(static type => type.GetCustomAttributes(typeof(Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute), false))
             .Where(static attributes => attributes.Length > 0).Select(static attributes => ((Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute)attributes[0]).Id)
-            .Single();
+            .Order(StringComparer.Ordinal)];
 
     private static List<string?[]> SchemaOf(SqliteTestDatabase database) =>
         [.. database.Rows("SELECT type, name, sql FROM sqlite_master ORDER BY type, name"), .. database.Rows("SELECT * FROM __StoreMigrations")];

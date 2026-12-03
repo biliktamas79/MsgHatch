@@ -60,6 +60,8 @@ public sealed class MsgHatchDbContext : DbContext
             outbox.HasIndex(static row => new { row.TenantId, row.TargetKind, row.TargetId, row.CreatedAtUtc })
                 .HasDatabaseName("IX_Outbox_Target");
             outbox.HasIndex(static row => row.SourceMessageId).HasDatabaseName("IX_Outbox_Source");
+            outbox.HasIndex(static row => new { row.Status, row.Channel, row.MessageType, row.Flags, row.NextTryAtUtc })
+                .HasDatabaseName("IX_Outbox_Pending");
         });
         modelBuilder.Entity<ChannelStateRow>(static state =>
         {

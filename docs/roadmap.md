@@ -5374,7 +5374,7 @@ Starting point: the commits of phase 63, the urgent fixes of the pre-publish rev
     - D-4: a file store gives `ValidationFailed` for an id whose file name is longer than 255 characters.
     - D-13: the file stores escape the names of the channels and the message types with `FileNames.Escape`. `FindForDeliveryAsync` of the file subscription store filters by the message type.
     - D-16: the SQLite outbox gets a partial index for the order of the purge.
-    - E-7 and E-8: the EF Core stores get indexes for the pending count of all tenants, for the order of the purge, and for `FindForDeliveryAsync`, with a migration of each provider. `FindForDeliveryAsync` passes its ids with `EF.Parameter`.
+    - E-7 and E-8: the EF Core stores get indexes for the pending count of all tenants, for the order of the purge, and for `FindForDeliveryAsync`, with a migration of each provider. `FindForDeliveryAsync` reads its ids in batches of 1,000 ids of each list, with no `EF.Parameter`, because the MySQL provider refuses it. The owner chose the batches.
     - F-2: the MongoDB outbox gets the index `{delivery.status, lastTryAtUtc}`.
 15. The contracts of the stores and the setup (D385):
     - C-5: each subscription store checks the rules 2.4.2 and 2.4.3 in its transaction, and gives `Conflict`. The resolution reads the rows in the order of their id.

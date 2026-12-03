@@ -1,4 +1,5 @@
 using MongoDB.Bson;
+using MongoDB.Driver;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -8,6 +9,7 @@ using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
+using NSubstitute;
 
 namespace MsgHatch.Data.MongoDb.Tests.Unit;
 
@@ -183,7 +185,25 @@ public sealed class MongoDbOutboxStoreUnitTests
             downs.Value);
     }
 
+    [Fact]
+    public async Task QueryAsync_FirstCall_CreatesThePurgeIndexOfTheStatusAndTheLastTry_D385()
+    {
+        // Act
+        await Store().For(_t1).QueryAsync(new OutboxQuery(), Ct);
+
+        // Assert
+        var purge = Assert.Single(IndexesCreated(), static index => index.Options.Name == "IX_MsgHatchOutbox_Purge");
+        Assert.Equal(
+            new BsonDocument { { "delivery.status", 1 }, { "delivery.lastTryAtUtc.t", 1 } },
+            ((BsonDocumentIndexKeysDefinition<BsonDocument>)purge.Keys).Document);
+    }
+
     private MongoDbOutboxStore Store() => new(_database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+    private IEnumerable<CreateIndexModel<BsonDocument>> IndexesCreated() =>
+        _database.Collection(_outbox).Indexes.ReceivedCalls()
+            .Where(static call => call.GetMethodInfo().Name == nameof(IMongoIndexManager<>.CreateManyAsync))
+            .SelectMany(static call => (IEnumerable<CreateIndexModel<BsonDocument>>)call.GetArguments()[0]!);
 
     private IReadOnlyList<BsonDocument> StateInserts() =>
         [.. _database.CallsOf(_states, "InsertOneAsync").Select(static arguments => (BsonDocument)arguments[0]!)];

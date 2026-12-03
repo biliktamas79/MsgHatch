@@ -3,6 +3,15 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Contracts;
 /// <summary>The data rows of <see cref="SubscriptionStoreTestsBase{TStore}"/>, apart from the generic class.</summary>
 public static class SubscriptionStoreTestRows
 {
+    public static TheoryData<string, int, int> ManyOwnersRows => new()
+    {
+        { "998 more companies and users", 998, 998 },
+        { "999 more companies and users", 999, 999 },
+        { "1000 more companies and users", 1_000, 1_000 },
+        { "40000 more companies", 40_000, 0 },
+        { "40000 more users", 0, 40_000 },
+    };
+
     public static TheoryData<string, string?, string?, string?, SubscriptionLevel?, string> QueryRows => new()
     {
         { "S7: message type B", "B", null, null, null, "#10, #2, #4, #6" },

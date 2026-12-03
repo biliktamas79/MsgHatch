@@ -5,6 +5,22 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Contracts;
 
 public abstract partial class SubscriptionStoreTestsBase<TStore>
 {
+    [Theory]
+    [MemberData(nameof(SubscriptionStoreTestRows.ManyOwnersRows), MemberType = typeof(SubscriptionStoreTestRows))]
+    public async Task FindForDeliveryAsync_ManyOwnersWithTheMatchesLast_GivesTheSubscriptionsOfTheOwnersOnce_S8(
+        string row, int moreCompanies, int moreUsers)
+    {
+        // Arrange
+        CompanyId[] companies = [.. Enumerable.Range(0, moreCompanies).Select(static number => new CompanyId($"c{number}")), Scenario.Acme];
+        UserId[] users = [.. Enumerable.Range(0, moreUsers).Select(static number => new UserId($"u{number}")), new UserId("1"), new UserId("2")];
+
+        // Act
+        var subscriptions = await SeededStore.FindForDeliveryAsync(new MessageType("B"), companies, users, Ct);
+
+        // Assert
+        Assert.Equal((row, "#10, #2, #4, #6"), (row, Labels(subscriptions)));
+    }
+
     [Fact]
     public async Task FindForDeliveryAsync_BForAcmeAndUsers1And2_GivesTheDefaultsAndTheSubscriptionsOfTheOwners_S8()
     {

@@ -112,6 +112,7 @@ With `RequireCurrentSchema`, the start of the service fails when a migration is 
 ### 0.16.0 (2026-12-02)
 
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
+- The new migration `QueryIndexes` adds the indexes `IX_Inbox_Purge`, `IX_Outbox_Purge`, and `IX_Outbox_Pending`, and `MigrateMsgHatchAsync` applies it (D385).
 
 ### 0.9.0 (2026-11-26)
 

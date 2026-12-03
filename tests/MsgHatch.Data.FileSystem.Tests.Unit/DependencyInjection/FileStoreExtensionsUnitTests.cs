@@ -58,7 +58,7 @@ public sealed class FileStoreExtensionsUnitTests : IDisposable
         // Assert
         Assert.Equal([1200, 1202, 1300, 1304], provider.LogRecords().Select(static record => record.Id.Id).Order());
         Assert.Equal(
-            [(received.Delivery.Id, Path.Combine("inbox", "claimed")), (outgoing.Delivery.Id, Path.Combine("outbox", "Test", "claimed"))],
+            [(received.Delivery.Id, Path.Combine("inbox", "claimed")), (outgoing.Delivery.Id, Path.Combine("outbox", "^test", "claimed"))],
             [(Assert.Single(inbox.Value.Messages).Delivery.Id, ClaimedFolderOf("inbox")), (Assert.Single(outbox.Value.Messages).Delivery.Id, ClaimedFolderOf("outbox"))]);
     }
 

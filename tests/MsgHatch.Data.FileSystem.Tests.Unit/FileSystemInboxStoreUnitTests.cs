@@ -15,6 +15,46 @@ public sealed class FileSystemInboxStoreUnitTests()
         static (store, key) => store.For(key),
         static store => new FileSystemInboxStoreTestData(store))
 {
+    public static TheoryData<string, string> TenantOfATemporaryNameOf255CharactersRows => new()
+    {
+        { "147 small letters", new string('a', 147) },
+        { "73 capital letters and a small letter", new string('A', 73) + "a" },
+    };
+
+    public static TheoryData<string, string> TenantOfATemporaryNameAbove255CharactersRows => new()
+    {
+        { "148 small letters", new string('a', 148) },
+        { "74 capital letters, the example of the review", new string('A', 74) },
+    };
+
+    [Theory]
+    [MemberData(nameof(TenantOfATemporaryNameOf255CharactersRows))]
+    public async Task AddAsync_TenantWhoseTemporaryFileNameHas255Characters_StoresTheMessage_D385(string row, string tenant)
+    {
+        // Arrange
+        var key = TenantKey.For(new TenantId(tenant));
+
+        // Act
+        var error = await TenantStore(key).AddAsync(AMessage(key), Ct);
+
+        // Assert
+        Assert.Equal((row, (ErrorType?)null, 1), (row, error?.Type, StoreFolders.MessageFiles(Store.RootPath, "inbox").Count()));
+    }
+
+    [Theory]
+    [MemberData(nameof(TenantOfATemporaryNameAbove255CharactersRows))]
+    public async Task AddAsync_TenantWhoseTemporaryFileNameHasMoreThan255Characters_GivesValidationFailedAndWritesNoFile_D385(string row, string tenant)
+    {
+        // Arrange
+        var key = TenantKey.For(new TenantId(tenant)); // the temporary file name has 256 characters
+
+        // Act
+        var error = await TenantStore(key).AddAsync(AMessage(key), Ct);
+
+        // Assert
+        Assert.Equal((row, (ErrorType?)Errors.ValidationFailed, 0), (row, error?.Type, FilesUnder(Store.RootPath)));
+    }
+
     [Fact]
     public async Task AddAsync_MessageAndTestMessage_StoresTheTestMessageUnderTheTestFolder()
     {
@@ -262,4 +302,7 @@ public sealed class FileSystemInboxStoreUnitTests()
     private static string NewerVersionOf(ReceivedMessage message) =>
         Encoding.UTF8.GetString(new MsgHatchJson(TestContentTypes.ARegistry()).Serialize(message).Value)
             .Replace("\"contentVersion\":2", "\"contentVersion\":3", StringComparison.Ordinal);
+
+    private static int FilesUnder(string rootPath) =>
+        Directory.Exists(rootPath) ? Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories).Length : 0;
 }

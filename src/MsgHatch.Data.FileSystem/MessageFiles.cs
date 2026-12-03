@@ -40,6 +40,7 @@ internal sealed class MessageFiles
     public bool Add(string marker, string folder, DeliveryState delivery, string key, byte[] content)
     {
         var path = Path.Combine(folder, StatusFolderOf(delivery.Status), NewName(delivery.NextTryAtUtc, key));
+        FileFailures.ThrowIfANameIsTooLong(marker);
         var temporary = WriteTemporary(path, content);
         if (!TryCreateMarker(marker))
         {
@@ -300,8 +301,9 @@ internal sealed class MessageFiles
 
     private static string WriteTemporary(string path, byte[] content)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+        FileFailures.ThrowIfANameIsTooLong(temporary);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(temporary, content);
         return temporary;
     }

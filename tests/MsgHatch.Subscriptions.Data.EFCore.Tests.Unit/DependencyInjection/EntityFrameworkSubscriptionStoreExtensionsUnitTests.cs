@@ -136,11 +136,11 @@ public sealed class EntityFrameworkSubscriptionStoreExtensionsUnitTests
 
         // Assert
         Assert.Equal([$"{schema}.Subscription", $"{schema}.__SubscriptionMigrations"], tables);
-        Assert.Equal(["IX_Subscription_Type", "PK_Subscription", "UX_Subscription_Owner"], names);
+        Assert.Equal(["IX_Subscription_Company", "IX_Subscription_Type", "IX_Subscription_User", "PK_Subscription", "UX_Subscription_Owner"], names);
     }
 
     [Fact]
-    public async Task UseEntityFrameworkSubscriptionStore_Model_HasTheOwnerKeyOf32BytesAsTheUniqueKeyAndTheTenantAndTheTypeAsTheIndexOfTheDeliveryRead()
+    public async Task UseEntityFrameworkSubscriptionStore_Model_HasTheOwnerKeyOf32BytesAsTheUniqueKeyAndAnIndexForEachLevelOfTheDeliveryRead_D385()
     {
         // Arrange
         await using var provider = Build(o => o.UseSqlite(_database.ConnectionString));
@@ -154,7 +154,14 @@ public sealed class EntityFrameworkSubscriptionStoreExtensionsUnitTests
         var ownerKey = subscription.FindProperty("OwnerKey");
 
         // Assert
-        Assert.Equal(["IX_Subscription_Type unique False: TenantId, MessageType", "UX_Subscription_Owner unique True: OwnerKey"], indexes);
+        Assert.Equal(
+            [
+                "IX_Subscription_Company unique False: TenantId, MessageType, CompanyId",
+                "IX_Subscription_Type unique False: TenantId, MessageType, Level",
+                "IX_Subscription_User unique False: TenantId, MessageType, UserId",
+                "UX_Subscription_Owner unique True: OwnerKey",
+            ],
+            indexes);
         Assert.Equal((typeof(byte[]), 32, true, false), (ownerKey?.ClrType, ownerKey?.GetMaxLength(), ownerKey?.IsFixedLength(), ownerKey?.IsNullable));
     }
 

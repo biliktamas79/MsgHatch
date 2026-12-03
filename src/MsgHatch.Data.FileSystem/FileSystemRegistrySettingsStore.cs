@@ -61,7 +61,12 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
     public ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() => Delete(PathOf(_messageTypes, type.Name))));
 
-    private static string PathOf(string folder, string name) => Path.Combine(folder, $"{name}.json");
+    private static string PathOf(string folder, string name)
+    {
+        var path = Path.Combine(folder, $"{FileNames.Escape(name)}.json");
+        FileFailures.ThrowIfANameIsTooLong(path);
+        return path;
+    }
 
     private static IEnumerable<T> ReadAll<T>(string folder, JsonTypeInfo<T> json) =>
         Directory.Exists(folder)

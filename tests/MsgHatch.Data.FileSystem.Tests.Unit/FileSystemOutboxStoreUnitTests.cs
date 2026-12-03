@@ -21,6 +21,63 @@ public sealed class FileSystemOutboxStoreUnitTests()
 {
     private static readonly string _firstStateFile = Path.Combine("states", "0000000001.json");
 
+    public static TheoryData<string, string> TenantOfAMarkerFolderOf255CharactersRows => new()
+    {
+        { "127 capital letters and a small letter", new string('A', 127) + "a" },
+        { "255 small letters", new string('a', 255) },
+    };
+
+    public static TheoryData<string, string> TenantOfAMarkerFolderAbove255CharactersRows => new()
+    {
+        { "128 capital letters", new string('A', 128) },
+        { "256 small letters", new string('a', 256) },
+    };
+
+    [Theory]
+    [MemberData(nameof(TenantOfAMarkerFolderOf255CharactersRows))]
+    public async Task AddAsync_TenantWhoseMarkerFolderHas255Characters_StoresTheMessage_D385(string row, string tenant)
+    {
+        // Arrange
+        var key = TenantKey.For(new TenantId(tenant));
+
+        // Act
+        var error = await TenantStore(key).AddAsync([AMessage(key)], Ct);
+
+        // Assert
+        Assert.Equal((row, (ErrorType?)null, 1), (row, error?.Type, StoreFolders.MessageFiles(Store.RootPath, "outbox").Count()));
+    }
+
+    [Theory]
+    [MemberData(nameof(TenantOfAMarkerFolderAbove255CharactersRows))]
+    public async Task AddAsync_TenantWhoseMarkerFolderHasMoreThan255Characters_GivesValidationFailedAndWritesNoFile_D385(string row, string tenant)
+    {
+        // Arrange
+        var key = TenantKey.For(new TenantId(tenant)); // the folder of the marker has 256 characters
+
+        // Act
+        var error = await TenantStore(key).AddAsync([AMessage(key)], Ct);
+
+        // Assert
+        Assert.Equal((row, (ErrorType?)Errors.ValidationFailed, 0), (row, error?.Type, FilesUnder(Store.RootPath)));
+    }
+
+    [Fact]
+    public async Task AddAsync_ChannelsThatDifferOnlyInCase_StoresThemInTwoFolders_D385()
+    {
+        // Arrange
+        var upper = AMessage(T1, channel: new ChannelId("Test"));
+        var lower = AMessage(T1, channel: new ChannelId("test"));
+
+        // Act
+        await AddAsync(upper);
+        await AddAsync(lower);
+
+        // Assert
+        Assert.Equal(
+            [Path.Combine("outbox", "^test", "pending"), Path.Combine("outbox", "test", "pending")],
+            StoreFolders.MessageFiles(Store.RootPath, "outbox").Select(path => StoreFolders.RelativeFolderOf(Store.RootPath, path)));
+    }
+
     [Fact]
     public async Task RecordTryAsync_PermanentError_MovesTheFileToTheFailedFolderOfItsChannel()
     {
@@ -35,7 +92,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            [Path.Combine("outbox", "Test", "failed"), Path.Combine("outbox", "Second", "pending")],
+            [Path.Combine("outbox", "^test", "failed"), Path.Combine("outbox", "^second", "pending")],
             StoreFolders.MessageFiles(Store.RootPath, "outbox").Select(path => StoreFolders.RelativeFolderOf(Store.RootPath, path)));
     }
 
@@ -51,7 +108,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(message.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
-        Assert.True(File.Exists(Path.Combine(Store.RootPath, "outbox", "Test", "failed", "20300101000030000_0000000000_unreadable.json")));
+        Assert.True(File.Exists(Path.Combine(Store.RootPath, "outbox", "^test", "failed", "20300101000030000_0000000000_unreadable.json")));
     }
 
     [Fact]
@@ -109,7 +166,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            [Path.Combine("outbox", "Test", "pending"), Path.Combine("test", "outbox", "Test", "pending")],
+            [Path.Combine("outbox", "^test", "pending"), Path.Combine("test", "outbox", "^test", "pending")],
             StoreFolders.MessageFiles(Store.RootPath, "outbox").Select(path => StoreFolders.RelativeFolderOf(Store.RootPath, path)));
     }
 
@@ -124,7 +181,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal((0, (DateTime?)Now.AddSeconds(30)), (result.Value.Messages.Count, result.Value.NextDueAtUtc));
-        Assert.True(File.Exists(Path.Combine(Store.RootPath, "outbox", "Test", "claimed", "20300101000030000_0000000000_newer.json")));
+        Assert.True(File.Exists(Path.Combine(Store.RootPath, "outbox", "^test", "claimed", "20300101000030000_0000000000_newer.json")));
     }
 
     [Fact]
@@ -258,7 +315,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         // Assert
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse(ReadSample("ChannelState.v1.json")),
-            JsonNode.Parse(File.ReadAllText(Path.Combine(Store.RootPath, "outbox", "Test", "states", "0000000003.json")))));
+            JsonNode.Parse(File.ReadAllText(Path.Combine(Store.RootPath, "outbox", "^test", "states", "0000000003.json")))));
     }
 
     [Theory]
@@ -290,7 +347,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         // Assert
         Assert.Equal(
             (true, "0000000001.json,0000000002.json,0000000003.json"),
-            (added.Value, string.Join(',', Directory.GetFiles(Path.Combine(Store.RootPath, "outbox", "Test", "states")).Select(Path.GetFileName).Order(StringComparer.Ordinal))));
+            (added.Value, string.Join(',', Directory.GetFiles(Path.Combine(Store.RootPath, "outbox", "^test", "states")).Select(Path.GetFileName).Order(StringComparer.Ordinal))));
     }
 
     private ChannelState TheRowOfTheSample() =>
@@ -309,7 +366,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         new(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
 
     private FileStream HoldTheFirstStateFileOpen() =>
-        new(Path.Combine(Store.RootPath, "outbox", "Test", _firstStateFile), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        new(Path.Combine(Store.RootPath, "outbox", "^test", _firstStateFile), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
     /// <summary>
     /// Holds the first state file as a rename of Windows holds the file that it just named: with delete access, and shared
@@ -317,7 +374,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
     /// </summary>
     private SafeFileHandle HoldTheFirstStateFileWithDeleteAccess() =>
         File.OpenHandle(
-            Path.Combine(Store.RootPath, "outbox", "Test", _firstStateFile), FileMode.Open, FileAccess.Read,
+            Path.Combine(Store.RootPath, "outbox", "^test", _firstStateFile), FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete, FileOptions.DeleteOnClose);
 
     private static string NewerVersionOf(OutgoingMessage message) =>
@@ -326,8 +383,11 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
     private void WriteChannelFile(string relativePath, string text)
     {
-        var path = Path.Combine(Store.RootPath, "outbox", "Test", relativePath);
+        var path = Path.Combine(Store.RootPath, "outbox", "^test", relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
     }
+
+    private static int FilesUnder(string rootPath) =>
+        Directory.Exists(rootPath) ? Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories).Length : 0;
 }

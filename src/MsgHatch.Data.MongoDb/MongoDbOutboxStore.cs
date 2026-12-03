@@ -65,6 +65,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 Index("IX_MsgHatchOutbox_Created", new BsonDocument { { Tenant, 1 }, { CreatedAtTicks, 1 }, { MessageId, 1 } }),
                 Index("IX_MsgHatchOutbox_Target", new BsonDocument { { Tenant, 1 }, { "target.kind", 1 }, { "target.id", 1 }, { CreatedAtTicks, 1 } }),
                 Index("IX_MsgHatchOutbox_Source", new BsonDocument("sourceMessageId", 1)),
+                Index("IX_MsgHatchOutbox_Purge", new BsonDocument { { Status, 1 }, { $"{LastTryAtUtc}.t", 1 } }),
             ]);
         _states = new MongoDbStorage(
             database, ChannelStateCollectionName,

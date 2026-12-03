@@ -140,6 +140,7 @@ With `RequireCurrentSchema`, the start of the service fails when a migration is 
 
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
 - Breaking: `PostgreSqlDispatchSignal` is internal, because only `UsePostgreSqlDispatchSignal` builds it (D380). A host selects the signal with `UsePostgreSqlDispatchSignal`, as before.
+- The new migration `QueryIndexes` adds the indexes `IX_Inbox_Purge`, `IX_Outbox_Purge`, and `IX_Outbox_Pending`, and `MigrateMsgHatchAsync` applies it (D385).
 
 ### 0.10.0 (2026-11-27)
 

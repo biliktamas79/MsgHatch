@@ -1,5 +1,6 @@
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Tests.Unit.Contracts;
 
 namespace MsgHatch.Data.FileSystem.Tests.Unit;
@@ -9,6 +10,61 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         new FileSystemRegistrySettingsStore(StoreFolders.New()),
         static store => new FileSystemRegistrySettingsStoreTestData(store))
 {
+    public static TheoryData<string, string> ChannelOfAFileNameOf255CharactersRows => new()
+    {
+        { "125 capital letters", new string('A', 125) },
+        { "124 capital letters and 2 small letters", new string('A', 124) + "aa" },
+    };
+
+    public static TheoryData<string, string> ChannelOfAFileNameAbove255CharactersRows => new()
+    {
+        { "125 capital letters and a small letter", new string('A', 125) + "a" },
+        { "127 capital letters", new string('A', 127) },
+    };
+
+    [Theory]
+    [MemberData(nameof(ChannelOfAFileNameOf255CharactersRows))]
+    public async Task SaveChannelEntryAsync_ChannelWhoseFileNameHas255Characters_SavesTheEntry_D385(string row, string channel)
+    {
+        // Arrange
+        var entry = AChannelEntry(new ChannelId(channel));
+
+        // Act
+        var error = await Store.SaveChannelEntryAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal((row, (ErrorType?)null, entry), (row, error?.Type, Assert.Single((await Store.GetEntriesAsync(Ct)).Value.Channels)));
+    }
+
+    [Theory]
+    [MemberData(nameof(ChannelOfAFileNameAbove255CharactersRows))]
+    public async Task SaveChannelEntryAsync_ChannelWhoseFileNameHasMoreThan255Characters_GivesValidationFailedAndWritesNoFile_D385(string row, string channel)
+    {
+        // Arrange
+        var entry = AChannelEntry(new ChannelId(channel)); // the file name has more than 255 characters
+
+        // Act
+        var error = await Store.SaveChannelEntryAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal((row, (ErrorType?)Errors.ValidationFailed, 0), (row, error?.Type, FilesUnder(Store.RootPath)));
+    }
+
+    [Fact]
+    public async Task SaveChannelEntryAsync_ChannelsThatDifferOnlyInCase_KeepsBothEntries_D385()
+    {
+        // Arrange
+        var upper = AChannelEntry(new ChannelId("Test"));
+        var lower = AChannelEntry(new ChannelId("test"));
+
+        // Act
+        await Store.SaveChannelEntryAsync(upper, Ct);
+        await Store.SaveChannelEntryAsync(lower, Ct);
+
+        // Assert
+        Assert.Equal([upper, lower], (await Store.GetEntriesAsync(Ct)).Value.Channels);
+    }
+
     [Fact]
     public async Task SaveChannelEntryAsync_NewEntry_WritesTheFileOfTheChannelWithCamelCaseNames()
     {
@@ -22,7 +78,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         // Assert
         Assert.Equal(
             $$"""{"schemaVersion":1,"channel":"{{Email.Name}}","displayName":"{{displayName}}","description":null,"enabled":false,"revision":{{entry.Revision}},"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
-            await File.ReadAllTextAsync(Path.Combine(Store.RootPath, "registry", "channels", $"{Email.Name}.json"), Ct));
+            await File.ReadAllTextAsync(Path.Combine(Store.RootPath, "registry", "channels", "^email.json"), Ct));
     }
 
     [Fact]
@@ -37,7 +93,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         // Assert
         Assert.Equal(
             """{"schemaVersion":1,"type":"A","displayName":null,"description":null,"enabled":true,"disabledChannels":["SignalR","Email"],"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
-            await File.ReadAllTextAsync(Path.Combine(Store.RootPath, "registry", "message-types", "A.json"), Ct));
+            await File.ReadAllTextAsync(Path.Combine(Store.RootPath, "registry", "message-types", "^a.json"), Ct));
     }
 
     public static TheoryData<string, string> UnreadableFileRows => new()
@@ -87,7 +143,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var entry = AChannelEntry(Email, displayName: null);
         Directory.CreateDirectory(Path.Combine(Store.RootPath, "registry", "channels"));
         await File.WriteAllTextAsync(
-            Path.Combine(Store.RootPath, "registry", "channels", "Email.json"),
+            Path.Combine(Store.RootPath, "registry", "channels", "^email.json"),
             $$"""{"channel":"{{Email.Name}}","displayName":null,"description":null,"enabled":true,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""", Ct);
 
         // Act
@@ -102,7 +158,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
     {
         // Arrange
         const string newer = """{"schemaVersion":2,"channel":"Email","enabled":true,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""";
-        var path = Path.Combine(Store.RootPath, "registry", "channels", "Email.json");
+        var path = Path.Combine(Store.RootPath, "registry", "channels", "^email.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, newer, Ct);
 
@@ -118,7 +174,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
     {
         // Arrange
         Directory.CreateDirectory(Path.Combine(Store.RootPath, "registry", "channels"));
-        await File.WriteAllTextAsync(Path.Combine(Store.RootPath, "registry", "channels", "Email.json"), "null", Ct);
+        await File.WriteAllTextAsync(Path.Combine(Store.RootPath, "registry", "channels", "^email.json"), "null", Ct);
 
         // Act
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2), Ct);
@@ -133,7 +189,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         // Arrange
         await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 1), Ct);
         await using var held = new FileStream(
-            Path.Combine(Store.RootPath, "registry", "channels", "Email.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Path.Combine(Store.RootPath, "registry", "channels", "^email.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
         // Act
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2), Ct);
@@ -154,4 +210,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         // Assert
         Assert.Equal(Errors.Unavailable, error?.Type);
     }
+
+    private static int FilesUnder(string rootPath) =>
+        Directory.Exists(rootPath) ? Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories).Length : 0;
 }
