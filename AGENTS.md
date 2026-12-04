@@ -219,7 +219,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 - Read each setting only through a typed options class with data validation attributes and a source-generated validator. The analyzer rule `RS0030` blocks the `IConfiguration` indexer.
 - Only `AddMsgHatch` sets the root of the configuration sections, with `configSectionPath` (D328). Each other options class has a `const string SectionKey` under the root, and its setup method binds `builder.SectionPathOf(...)` with its own `BindConfiguration` call, with no path parameter (D329).
 - A logging wrapper never logs a channel address, a payload value, rendered text, or a domain event. A span attribute or a metric tag never holds them either, and the metrics have no tenant tag.
-- A log event holds the tenant id where the code has it. A tenant id is not secret or personal data, and an investigation needs it.
+- A log event holds the meaningless ids of the logged fact where the code has them, for example the tenant id, the user id, and the company id (D37). Such an id holds no personal data of its own, and an investigation needs it. A metric tag holds no id.
 - `UserId`, `CompanyId`, and `TenantId` hold strings. Map a consumer id with `From<T>`, and check a string from outside with `Create`.
 - A user id and a company id are unique only inside one tenant. A tenant service is a keyed DI service with a `TenantKey` key, and its methods have no tenant parameter. The data keeps the tenant: the message context, the received message, and each outgoing message. Each cache key and SignalR name carries the tenant.
 - A test message carries `MessageFlags.Test` from the inbox to each outgoing message and each log record. Its default test delivery is `Suppress`.
