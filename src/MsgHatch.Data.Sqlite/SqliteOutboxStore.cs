@@ -145,7 +145,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
                     ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
                     : SqliteClaim.Run(
                         connection, _claim, channel.Name, maxCount, nowUtc, nowUtc + lease, document => _json.DeserializeOutgoing(document)));
-            }));
+            }, ct));
 
     /// <inheritdoc />
     public ValueTask<Error?> RecordTryAsync(
@@ -153,7 +153,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
     {
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(publishTry);
-        return ValueTask.FromResult(SqliteFailures.Run(() => RecordTry(message, publishTry, nextTryAtUtc)));
+        return ValueTask.FromResult(SqliteFailures.Run(() => RecordTry(message, publishTry, nextTryAtUtc), ct));
     }
 
     /// <inheritdoc />
@@ -161,41 +161,41 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
     {
         ArgumentNullException.ThrowIfNull(query);
         return ValueTask.FromResult(SqliteFailures.Run(() =>
-            ErrorOr<IReadOnlyList<MessageCount>>.ForValue(SqliteManagement.Outbox.Count(ConnectionString, query, tenant: null))));
+            ErrorOr<IReadOnlyList<MessageCount>>.ForValue(SqliteManagement.Outbox.Count(ConnectionString, query, tenant: null)), ct));
     }
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : SqliteFailures.Run(() => ErrorOr<int>.ForValue(SqliteManagement.Outbox.Purge(ConnectionString, finishedBeforeUtc, maxCount))));
+            : SqliteFailures.Run(() => ErrorOr<int>.ForValue(SqliteManagement.Outbox.Purge(ConnectionString, finishedBeforeUtc, maxCount)), ct));
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
-        ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<int>.ForValue(Execute(_deleteTestData, static command => command))));
+        ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<int>.ForValue(Execute(_deleteTestData, static command => command)), ct));
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(
-            () => ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([.. ReadStates(_downStates, static command => command).Select(static row => row.ToDown()!)])));
+            () => ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([.. ReadStates(_downStates, static command => command).Select(static row => row.ToDown()!)]), ct));
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(down);
         return ValueTask.FromResult(SqliteFailures.Run(
-            () => ChannelState.Change(() => ReadLatestState(down.Channel), latest => ChannelState.AfterDown(latest, down), TryAddState)));
+            () => ChannelState.Change(() => ReadLatestState(down.Channel), latest => ChannelState.AfterDown(latest, down), TryAddState), ct));
     }
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<IReadOnlyList<ChannelState>>.ForValue(
-            ReadStates(_statesFrom, command => command.With("@fromUtc", SqliteValues.Time(fromUtc))))));
+            ReadStates(_statesFrom, command => command.With("@fromUtc", SqliteValues.Time(fromUtc)))), ct));
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() => ChannelState.Change(
-            () => ReadLatestState(channel), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc), TryAddState)));
+            () => ReadLatestState(channel), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc), TryAddState), ct));
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
@@ -204,7 +204,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
             Execute(_startCheck, command => command
                 .With("@channel", channel.Name)
                 .With("@nowUtc", SqliteValues.Time(nowUtc))
-                .With("@nextCheckAtUtc", SqliteValues.Time(nextCheckAtUtc))) > 0)));
+                .With("@nextCheckAtUtc", SqliteValues.Time(nextCheckAtUtc))) > 0), ct));
 
     private Error? RecordTry(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc)
     {
@@ -232,7 +232,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
         return (long)isStored.ExecuteScalar()! == 0 ? new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id}.") : null;
     }
 
-    private Error? Add(TenantKey key, IReadOnlyList<OutgoingMessage> messages)
+    private Error? Add(TenantKey key, IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         if (messages.Any(message => message.Tenant != key.Tenant))
@@ -277,7 +277,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
 
             transaction.Commit();
             return null;
-        });
+        }, ct);
     }
 
     private int Execute(string sql, Func<SqliteCommand, SqliteCommand> withValues)
@@ -382,24 +382,24 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
     private sealed class TenantStore(SqliteOutboxStore store, TenantKey key) : IOutboxStore
     {
         public ValueTask<Error?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) =>
-            ValueTask.FromResult(store.Add(key, messages));
+            ValueTask.FromResult(store.Add(key, messages, ct));
 
         public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query))));
+            ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query)), ct));
 
         public ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) =>
-            ValueTask.FromResult(SqliteFailures.Run(() => store.Get(key, id)));
+            ValueTask.FromResult(SqliteFailures.Run(() => store.Get(key, id), ct));
 
         public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
             ValueTask.FromResult(SqliteFailures.Run(() =>
-                ErrorOr<IReadOnlyList<MessageCount>>.ForValue(SqliteManagement.Outbox.Count(store.ConnectionString, query, key))));
+                ErrorOr<IReadOnlyList<MessageCount>>.ForValue(SqliteManagement.Outbox.Count(store.ConnectionString, query, key)), ct));
 
         public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
             ValueTask.FromResult(SqliteFailures.Run(() =>
-                ErrorOr<int>.ForValue(SqliteManagement.Outbox.Retry(store.ConnectionString, key, ids, nowUtc, addedTries))));
+                ErrorOr<int>.ForValue(SqliteManagement.Outbox.Retry(store.ConnectionString, key, ids, nowUtc, addedTries)), ct));
 
         public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
             ValueTask.FromResult(SqliteFailures.Run(() =>
-                ErrorOr<int>.ForValue(SqliteManagement.Outbox.Cancel(store.ConnectionString, key, ids, nowUtc))));
+                ErrorOr<int>.ForValue(SqliteManagement.Outbox.Cancel(store.ConnectionString, key, ids, nowUtc)), ct));
     }
 }

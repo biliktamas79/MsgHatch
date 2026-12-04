@@ -9,12 +9,19 @@ namespace MsgHatch.Data.Sqlite;
 /// SQLite failure, for example a busy database after the command timeout, gives <see cref="Errors.Unavailable"/>. A
 /// down state or a subscription that a person changed into an invalid value gives
 /// <see cref="Errors.SerializationFailed"/>. A schema version that is newer than the code gives
-/// <see cref="Errors.UnsupportedVersion"/> (D376).
+/// <see cref="Errors.UnsupportedVersion"/> (D376). A cancelled token gives <see cref="Errors.OperationCancelled"/> before
+/// the operation opens a connection. Microsoft.Data.Sqlite does not stop a busy wait when the token cancels, so a call
+/// that waits for a busy database ends at the busy timeout.
 /// </summary>
 internal static class SqliteFailures
 {
-    public static Error? Run(Func<Error?> operation)
+    public static Error? Run(Func<Error?> operation, CancellationToken ct)
     {
+        if (ct.IsCancellationRequested)
+        {
+            return new Error(Errors.OperationCancelled);
+        }
+
         try
         {
             return operation();
@@ -25,8 +32,13 @@ internal static class SqliteFailures
         }
     }
 
-    public static ErrorOr<T> Run<T>(Func<ErrorOr<T>> operation)
+    public static ErrorOr<T> Run<T>(Func<ErrorOr<T>> operation, CancellationToken ct)
     {
+        if (ct.IsCancellationRequested)
+        {
+            return new Error(Errors.OperationCancelled);
+        }
+
         try
         {
             return operation();

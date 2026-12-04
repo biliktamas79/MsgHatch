@@ -44,6 +44,8 @@ services.AddMsgHatch()
 }
 ```
 
+A call of a store with a cancelled token gives `Errors.OperationCancelled`, and opens no connection. A write that finds the database busy waits in SQLite for the command timeout of the connection string (`Default Timeout`, 30 seconds by default). `Microsoft.Data.Sqlite` does not stop this wait when the token cancels, so a stop of the host can wait up to this timeout.
+
 ## One database file for each tenant
 
 `UseSqliteTenantStores<TTenantSource>` keeps the messages of each tenant in a file of its own. The tenant source of the host gives the tenants that the dispatch loops ask. The management routes ask its `ContainsAsync` for one tenant, so a source that reads a database overrides it with a query of one tenant. The system file keeps the messages with no tenant, the down states of the channels, and the registry settings.
@@ -73,6 +75,10 @@ services.AddMsgHatch()
 ```
 
 ## Version history
+
+### 0.16.1 (2026-12-03)
+
+- The inbox, outbox, and registry settings stores give `Errors.OperationCancelled` for a cancelled token, and open no connection (D-15). `Microsoft.Data.Sqlite` does not stop the wait for a busy database when the token cancels, so a stop can wait up to the command timeout. The section Options says so.
 
 ### 0.16.0 (2026-12-02)
 

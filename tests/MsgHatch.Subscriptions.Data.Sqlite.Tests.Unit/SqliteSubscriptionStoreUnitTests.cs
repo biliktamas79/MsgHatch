@@ -33,6 +33,20 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
     };
 
     [Fact]
+    public async Task AddAsync_CancelledToken_GivesOperationCancelledAndStoresNothing()
+    {
+        // Arrange
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancelled.CancelAsync();
+
+        // Act
+        var error = await Store.AddAsync(Scenario.S1, cancelled.Token);
+
+        // Assert
+        Assert.Equal((Errors.OperationCancelled, (Subscription?)null), (error?.Type, (await Store.GetAsync(Scenario.S1.Id, Ct)).Value));
+    }
+
+    [Fact]
     public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_GivesUnsupportedVersionAndCreatesNoTable_D376()
     {
         // Arrange

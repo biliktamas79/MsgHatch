@@ -12,6 +12,21 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
     private const string _isoTime = "2030-01-01T00:00:00.0000000Z";
 
     [Fact]
+    public async Task SaveChannelEntryAsync_CancelledToken_ReturnsOperationCancelledAndWritesNothing()
+    {
+        // Arrange
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancelled.CancelAsync();
+
+        // Act
+        var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email), cancelled.Token);
+
+        // Assert
+        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Empty((await Store.GetEntriesAsync(Ct)).Value.Channels);
+    }
+
+    [Fact]
     public async Task SaveChannelEntryAsync_NewEntry_WritesTheColumnsAsTextAndIntegers()
     {
         // Arrange

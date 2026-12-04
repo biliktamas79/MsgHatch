@@ -37,7 +37,13 @@ The options are `SqliteStoreOptions` of `MsgHatch.Data.Sqlite`:
 }
 ```
 
+A call of the store with a cancelled token gives `Errors.OperationCancelled`, and opens no connection. A write that finds the database busy waits in SQLite for the command timeout of the connection string (`Default Timeout`, 30 seconds by default). `Microsoft.Data.Sqlite` does not stop this wait when the token cancels, so a stop of the host can wait up to this timeout.
+
 ## Version history
+
+### 0.16.1 (2026-12-03)
+
+- The store gives `Errors.OperationCancelled` for a cancelled token, and opens no connection (D-15). `Microsoft.Data.Sqlite` does not stop the wait for a busy database when the token cancels, so a stop can wait up to the command timeout. The section Options says so.
 
 ### 0.16.0 (2026-12-02)
 

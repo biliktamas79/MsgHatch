@@ -64,7 +64,7 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
             return ErrorOr<RegistryEntries>.ForValue(new RegistryEntries(
                 ReadAll(connection, $"SELECT {_channelColumns} FROM MsgHatchChannelEntry ORDER BY Channel", ChannelEntryOf),
                 ReadAll(connection, $"SELECT {_messageTypeColumns} FROM MsgHatchMessageTypeEntry ORDER BY Type", MessageTypeEntryOf)));
-        }));
+        }, ct));
 
     /// <inheritdoc />
     public ValueTask<Error?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
@@ -72,7 +72,8 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(Save(
             entry.Revision == 1 ? _insertChannel : _updateChannel,
-            command => WithEntry(command, entry.Channel.Name, entry.DisplayName, entry.Description, entry.Enabled, entry.Revision, entry.LastModifiedAtUtc)));
+            command => WithEntry(command, entry.Channel.Name, entry.DisplayName, entry.Description, entry.Enabled, entry.Revision, entry.LastModifiedAtUtc),
+            ct));
     }
 
     /// <inheritdoc />
@@ -82,18 +83,19 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
         return ValueTask.FromResult(Save(
             entry.Revision == 1 ? _insertMessageType : _updateMessageType,
             command => WithEntry(command, entry.Type.Name, entry.DisplayName, entry.Description, entry.Enabled, entry.Revision, entry.LastModifiedAtUtc)
-                .With("@disabledChannels", ChannelNamesJson(entry.DisabledChannels))));
+                .With("@disabledChannels", ChannelNamesJson(entry.DisabledChannels)),
+            ct));
     }
 
     /// <inheritdoc />
     public ValueTask<Error?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
-        ValueTask.FromResult(Delete("DELETE FROM MsgHatchChannelEntry WHERE Channel = @name", channel.Name));
+        ValueTask.FromResult(Delete("DELETE FROM MsgHatchChannelEntry WHERE Channel = @name", channel.Name, ct));
 
     /// <inheritdoc />
     public ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
-        ValueTask.FromResult(Delete("DELETE FROM MsgHatchMessageTypeEntry WHERE Type = @name", type.Name));
+        ValueTask.FromResult(Delete("DELETE FROM MsgHatchMessageTypeEntry WHERE Type = @name", type.Name, ct));
 
-    private Error? Save(string sql, Func<SqliteCommand, SqliteCommand> withValues) =>
+    private Error? Save(string sql, Func<SqliteCommand, SqliteCommand> withValues, CancellationToken ct) =>
         SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
@@ -101,16 +103,16 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
             return command.ExecuteNonQuery() == 1
                 ? null
                 : new Error(Errors.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
-        });
+        }, ct);
 
-    private Error? Delete(string sql, string name) =>
+    private Error? Delete(string sql, string name, CancellationToken ct) =>
         SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
             using var command = connection.Command(sql).With("@name", name);
             command.ExecuteNonQuery();
             return null;
-        });
+        }, ct);
 
     private static List<T> ReadAll<T>(SqliteConnection connection, string sql, Func<SqliteDataReader, T> entryOf)
     {

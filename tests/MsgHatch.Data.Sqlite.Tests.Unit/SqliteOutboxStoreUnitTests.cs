@@ -21,6 +21,21 @@ public sealed class SqliteOutboxStoreUnitTests()
     private const string _firstWriterChange = "UPDATE MsgHatchOutbox SET LastError = 'first writer'";
 
     [Fact]
+    public async Task AddAsync_CancelledToken_ReturnsOperationCancelledAndWritesNothing()
+    {
+        // Arrange
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancelled.CancelAsync();
+
+        // Act
+        var error = await TenantStore(T1).AddAsync([AMessage(T1)], cancelled.Token);
+
+        // Assert
+        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Empty(await TestData.GetStoredAsync(Ct));
+    }
+
+    [Fact]
     public async Task AddAsync_FirstConnection_CreatesThePartialIndexThatGivesTheFinishedMessagesInTheOrderOfThePurge_D385()
     {
         // Arrange

@@ -16,6 +16,21 @@ public sealed class SqliteInboxStoreUnitTests()
         static store => new SqliteInboxStoreTestData(store))
 {
     [Fact]
+    public async Task AddAsync_CancelledToken_ReturnsOperationCancelledAndWritesNothing()
+    {
+        // Arrange
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancelled.CancelAsync();
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(AMessage(T1), cancelled.Token);
+
+        // Assert
+        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Empty(await TestData.GetStoredAsync(Ct));
+    }
+
+    [Fact]
     public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoNumberedRowsWithTheTenantTheTimeTheStatusAsTextAndTheFlagsAsAnInteger_D375()
     {
         // Arrange
