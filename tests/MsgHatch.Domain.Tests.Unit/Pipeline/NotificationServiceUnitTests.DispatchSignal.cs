@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -126,6 +127,49 @@ public sealed partial class NotificationServiceUnitTests
 
         // Assert
         Assert.Equal((1, LogLevel.Warning), (result.Value.Stored, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1010).Level));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_NotifyErrorOfAMessageOfATenant_LogsTheIdsOfTheReceivedMessage_D37()
+    {
+        // Arrange
+        _doubles.Routes = [ARoute("u1")];
+        var signal = Substitute.For<IDispatchSignal>();
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
+        var context = AContext(_tenant);
+
+        // Act
+        await ProcessAsync(provider, context);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1010);
+        Assert.Equal(
+            (context.MessageId.ToString(), "TestEvent", _tenant.Value, "None"),
+            (record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Tenant"),
+                record.GetStructuredStateValue("MessageFlags")));
+        _ = signal.Received(1).NotifyAsync(DispatchTopic.ForChannel(TestChannel.Id), Ct);
+    }
+
+    [Fact]
+    public async Task AcceptAsync_NotifyError_LogsTheIdsOfTheReceivedMessage_D37()
+    {
+        // Arrange
+        var signal = Substitute.For<IDispatchSignal>();
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
+        var context = AContext(_tenant, MessageFlags.Test);
+
+        // Act
+        await AcceptAsync(provider, new TestEvent("text"), context);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1010);
+        Assert.Equal(
+            (context.MessageId.ToString(), "TestEvent", _tenant.Value, "Test"),
+            (record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Tenant"),
+                record.GetStructuredStateValue("MessageFlags")));
+        _ = signal.Received(1).NotifyAsync(DispatchTopic.Inbox, Ct);
     }
 
     [Fact]

@@ -76,8 +76,10 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1010, Level = LogLevel.Warning,
-        Message = "Dispatch signal notify of the topic {Topic} failed: {ErrorCode} {ErrorName} {ErrorMessage}")]
-    public static partial void NotifyFailed(this ILogger logger, string topic, int errorCode, string errorName, string? errorMessage);
+        Message = "Dispatch signal notify of the topic {Topic} for message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} failed: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void NotifyFailed(
+        this ILogger logger, string topic, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, int errorCode,
+        string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 1011, Level = LogLevel.Information,
@@ -87,14 +89,15 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1012, Level = LogLevel.Debug,
-        Message = "Skipped the route of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} on the disabled channel {Channel}")]
+        Message = "Skipped the route of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} for the user {UserId} and the company {CompanyId} on the disabled channel {Channel}")]
     public static partial void RouteSkipped(
-        this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, string channel);
+        this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, string? userId, string? companyId,
+        string channel);
 
     [LoggerMessage(
         EventId = 1013, Level = LogLevel.Warning,
-        Message = "Route of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} on the channel {Channel} failed: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Route of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} for the user {UserId} and the company {CompanyId} on the channel {Channel} failed: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void RouteOfAChannelFailed(
-        this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, string channel, int errorCode,
-        string errorName, string? errorMessage);
+        this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, string? userId, string? companyId,
+        string channel, int errorCode, string errorName, string? errorMessage);
 }

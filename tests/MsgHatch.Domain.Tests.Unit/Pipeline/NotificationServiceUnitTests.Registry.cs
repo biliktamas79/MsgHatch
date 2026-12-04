@@ -98,7 +98,8 @@ public sealed partial class NotificationServiceUnitTests
     public async Task ProcessAsync_SkippedRoute_LogsADebugRecordWithTheChannel()
     {
         // Arrange
-        _doubles.Routes = [ARoute("u1")];
+        var route = ARoute("u1");
+        _doubles.Routes = [route];
         var disabled = new ChannelEntry(TestChannel.Id, null, null, Enabled: false, Revision: 1, TestHost.Start.UtcDateTime);
         var context = AContext(_tenant);
         await using var provider = _doubles.Build(_time, enableLogging: false, more: b => b.UseRegistrySettingsStore(_ => StoreWith(disabled)).UseStoredRegistry());
@@ -109,8 +110,9 @@ public sealed partial class NotificationServiceUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal(
-            (LogLevel.Debug, 1012, "Test", "t1"),
-            (record.Level, record.Id.Id, record.GetStructuredStateValue("Channel"), record.GetStructuredStateValue("Tenant")));
+            (LogLevel.Debug, 1012, "Test", "t1", route.Target.Id, (string?)null),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Channel"), record.GetStructuredStateValue("Tenant"),
+                record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
         _ = _doubles.Router(_t1).Received(1).RouteAsync(ReceivedMessageOf(context), Ct);
         _ = _doubles.Composer(_t1).DidNotReceiveWithAnyArgs().ComposeAsync(default!, default, Ct);
         _ = _doubles.Store(_t1).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);

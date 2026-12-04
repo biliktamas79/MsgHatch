@@ -23,10 +23,11 @@ public static class TestMessages
         string targetId = "u1",
         int contentVersion = 1,
         DeliveryState? delivery = null,
-        ChannelId? channel = null) =>
+        ChannelId? channel = null,
+        DeliveryTargetKind targetKind = DeliveryTargetKind.User) =>
         new(
             SchemaVersion: 1, delivery ?? ADeliveryState(id), SourceMessageId: Guid.NewGuid(), tenant,
-            new MessageType("TestEvent"), channel ?? new ChannelId("Test"), new DeliveryTarget(DeliveryTargetKind.User, targetId),
+            new MessageType("TestEvent"), channel ?? new ChannelId("Test"), new DeliveryTarget(targetKind, targetId),
             "Test:TestEnvelope", contentVersion, flags, TraceParent: null, trace, envelope ?? new TestEnvelope("text"));
 
     public static ReceivedMessage<TEvent> AReceivedMessage<TEvent>(

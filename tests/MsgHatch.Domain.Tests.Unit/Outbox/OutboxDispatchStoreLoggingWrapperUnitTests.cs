@@ -7,6 +7,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 
@@ -258,6 +259,48 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal(("t1", "Test"), (record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("MessageFlags")));
         Assert.False(record.ContainsText(_address));
+        _ = inner.Received(1).RecordTryAsync(message, ATry(message), null, Ct);
+    }
+
+    [Fact]
+    public async Task RecordTryAsync_SuccessForAUser_LogsTheReceivedMessageTheTypeAndTheTarget_D37()
+    {
+        // Arrange
+        var inner = AStoreOf(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var message = TestMessages.AnOutgoingMessage(targetKind: DeliveryTargetKind.User, targetId: "u7");
+
+        // Act
+        await store.RecordTryAsync(message, ATry(message), nextTryAtUtc: null, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1306, message.SourceMessageId.ToString(), message.Type.Name, message.Target.Id, (string?)null),
+            (record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType"),
+                record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
+        _ = inner.Received(1).RecordTryAsync(message, ATry(message), null, Ct);
+    }
+
+    [Fact]
+    public async Task RecordTryAsync_ErrorForACompany_LogsTheReceivedMessageTheTypeAndTheTarget_D37()
+    {
+        // Arrange
+        var inner = AStoreOf(new Error(Errors.Unavailable));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var message = TestMessages.AnOutgoingMessage(targetKind: DeliveryTargetKind.Company, targetId: "c7");
+
+        // Act
+        await store.RecordTryAsync(message, ATry(message), nextTryAtUtc: null, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1307, message.SourceMessageId.ToString(), message.Type.Name, (string?)null, message.Target.Id),
+            (record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType"),
+                record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
         _ = inner.Received(1).RecordTryAsync(message, ATry(message), null, Ct);
     }
 

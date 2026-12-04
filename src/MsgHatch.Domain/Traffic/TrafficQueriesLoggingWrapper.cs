@@ -26,7 +26,7 @@ internal sealed class TrafficQueriesLoggingWrapper(
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (result.IsError)
         {
-            LogFailed(nameof(GetScopesAsync), key.Tenant?.Value, result.Error, elapsedMs);
+            LogFailed(nameof(GetScopesAsync), key.Tenant?.Value, company: null, result.Error, elapsedMs);
         }
         else
         {
@@ -48,7 +48,7 @@ internal sealed class TrafficQueriesLoggingWrapper(
             {
                 if (item.IsError)
                 {
-                    LogFailed(nameof(WatchAsync), tenant, item.Error, time.GetElapsedTime(started).TotalMilliseconds);
+                    LogFailed(nameof(WatchAsync), tenant, company, item.Error, time.GetElapsedTime(started).TotalMilliseconds);
                 }
                 else
                 {
@@ -65,9 +65,9 @@ internal sealed class TrafficQueriesLoggingWrapper(
         }
     }
 
-    private void LogFailed(string operation, string? tenant, Error error, double elapsedMs)
+    private void LogFailed(string operation, string? tenant, string? company, Error error, double elapsedMs)
     {
         var level = ErrorLogLevels.For(error);
-        logger.OperationFailed(level, operation, tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+        logger.OperationFailed(level, operation, tenant, company, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
     }
 }

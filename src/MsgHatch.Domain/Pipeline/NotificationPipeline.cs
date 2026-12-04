@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
@@ -27,6 +28,11 @@ internal sealed class NotificationPipeline(
     /// <summary>The outcome of a checked route until the composer of its channel writes the outgoing message or the error.</summary>
     private static readonly Error _waitsForItsComposer = new(Errors.Uninitialized, "The route passed the check, and waits for the composer of its channel.");
 
+    private ILogger? _logger;
+
+    /// <summary>The logger, which the pipeline resolves at its first record, so a scope with no record makes no lookup.</summary>
+    private ILogger Logger => _logger ??= Loggers.For<NotificationPipeline>(services);
+
     public async ValueTask<ErrorOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
         var found = FindRegistration<TEvent>(context);
@@ -50,7 +56,7 @@ internal sealed class NotificationPipeline(
             return error;
         }
 
-        await NotifyAsync(DispatchTopic.Inbox, ct);
+        await NotifyAsync(DispatchTopic.Inbox, received, ct);
         return context.MessageId;
     }
 
@@ -123,7 +129,7 @@ internal sealed class NotificationPipeline(
         var descriptor = registry.FindMessageType(registration.Type);
         if (descriptor is { Enabled: false })
         {
-            Loggers.For<NotificationPipeline>(services).MessageTypeDisabled(
+            Logger.MessageTypeDisabled(
                 received.Delivery.Id, registration.Type.Name, received.Tenant?.Value, received.Flags);
             return new NotificationResult(0, 0, []);
         }
@@ -141,7 +147,7 @@ internal sealed class NotificationPipeline(
             return transient;
         }
 
-        return await StoreAsync(registration, composed.Value.Key, composed.Value.Outcomes, composed.Value.Skipped, ct);
+        return await StoreAsync(registration, received, composed.Value.Key, composed.Value.Outcomes, composed.Value.Skipped, ct);
     }
 
     /// <summary>Waits for the first read of the stored registry, so that its settings apply after a restart too (D168).</summary>
@@ -158,8 +164,10 @@ internal sealed class NotificationPipeline(
             if (IsOnADisabledChannel(type, route))
             {
                 enabled ??= [.. routes.Take(position)];
-                Loggers.For<NotificationPipeline>(services).RouteSkipped(
-                    received.Delivery.Id, received.Type.Name, received.Tenant?.Value, received.Flags, route.Channel.Name);
+                var target = TargetLogIds.Of(route.Target);
+                Logger.RouteSkipped(
+                    received.Delivery.Id, received.Type.Name, received.Tenant?.Value, received.Flags, target.UserId, target.CompanyId,
+                    route.Channel.Name);
             }
             else
             {
@@ -180,11 +188,12 @@ internal sealed class NotificationPipeline(
             var outcome = outcomes[position];
             if (outcome.IsError)
             {
-                var (channel, error) = (routes[position].Channel, outcome.Error!);
-                metrics.RecordRouteFailed(received.Type, channel, error);
-                Loggers.For<NotificationPipeline>(services).RouteOfAChannelFailed(
-                    received.Delivery.Id, received.Type.Name, received.Tenant?.Value, received.Flags, channel.Name, error.Type.Code,
-                    error.Type.Name, error.Message);
+                var (route, error) = (routes[position], outcome.Error!);
+                var target = TargetLogIds.Of(route.Target);
+                metrics.RecordRouteFailed(received.Type, route.Channel, error);
+                Logger.RouteOfAChannelFailed(
+                    received.Delivery.Id, received.Type.Name, received.Tenant?.Value, received.Flags, target.UserId, target.CompanyId,
+                    route.Channel.Name, error.Type.Code, error.Type.Name, error.Message);
             }
         }
     }
@@ -399,7 +408,8 @@ internal sealed class NotificationPipeline(
     }
 
     private async ValueTask<ErrorOr<NotificationResult>> StoreAsync<TEvent>(
-        MessageRegistration<TEvent> registration, TenantKey key, ErrorOr<OutgoingMessage>[] outcomes, int skipped, CancellationToken ct)
+        MessageRegistration<TEvent> registration, ReceivedMessage received, TenantKey key, ErrorOr<OutgoingMessage>[] outcomes, int skipped,
+        CancellationToken ct)
     {
         var (messages, errors) = SplitByOutcome(outcomes);
         if (messages.Length > 0)
@@ -411,7 +421,7 @@ internal sealed class NotificationPipeline(
             }
 
             RecordStored(messages);
-            await NotifyEachChannelOneTimeAsync(registration, messages, ct);
+            await NotifyEachChannelOneTimeAsync(registration, received, messages, ct);
         }
 
         return new NotificationResult(messages.Length, errors.Length, errors, skipped);
@@ -446,11 +456,11 @@ internal sealed class NotificationPipeline(
 
     /// <summary>Notifies the topic of each channel with a stored message one time, in the order of the first stored message of the channel.</summary>
     private async ValueTask NotifyEachChannelOneTimeAsync<TEvent>(
-        MessageRegistration<TEvent> registration, OutgoingMessage[] messages, CancellationToken ct)
+        MessageRegistration<TEvent> registration, ReceivedMessage received, OutgoingMessage[] messages, CancellationToken ct)
     {
         var first = messages[0].Channel;
         List<ChannelId>? others = null;
-        await NotifyAsync(registration.FindChannel(first)!.Topic, ct);
+        await NotifyAsync(registration.FindChannel(first)!.Topic, received, ct);
         foreach (var message in messages)
         {
             if (message.Channel == first || others?.Contains(message.Channel) == true)
@@ -459,7 +469,7 @@ internal sealed class NotificationPipeline(
             }
 
             (others ??= []).Add(message.Channel);
-            await NotifyAsync(registration.FindChannel(message.Channel)!.Topic, ct);
+            await NotifyAsync(registration.FindChannel(message.Channel)!.Topic, received, ct);
         }
     }
 
@@ -467,7 +477,7 @@ internal sealed class NotificationPipeline(
     /// Notifies one topic. The outgoing messages are already stored, so a signal that fails or throws only writes a log record,
     /// and the dispatcher finds the messages with its next poll (D102, A-18).
     /// </summary>
-    private async ValueTask NotifyAsync(DispatchTopic topic, CancellationToken ct)
+    private async ValueTask NotifyAsync(DispatchTopic topic, ReceivedMessage received, CancellationToken ct)
     {
         Error? error;
         try
@@ -481,7 +491,9 @@ internal sealed class NotificationPipeline(
 
         if (error is not null)
         {
-            Loggers.For<NotificationPipeline>(services).NotifyFailed(topic.Name, error.Type.Code, error.Type.Name, error.Message);
+            Logger.NotifyFailed(
+                topic.Name, received.Delivery.Id, received.Type.Name, received.Tenant?.Value, received.Flags, error.Type.Code, error.Type.Name,
+                error.Message);
         }
     }
 

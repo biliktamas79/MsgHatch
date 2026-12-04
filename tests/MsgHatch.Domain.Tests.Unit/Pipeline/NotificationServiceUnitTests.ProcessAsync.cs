@@ -379,7 +379,8 @@ public sealed partial class NotificationServiceUnitTests
     public async Task ProcessAsync_InnerComposerErrorForOneRoute_LogsTheFailedRouteAtWarning_A7()
     {
         // Arrange
-        _doubles.Routes = [ARoute("u1"), ARoute("u2")];
+        var failed = ARoute("u2");
+        _doubles.Routes = [ARoute("u1"), failed];
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
             .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue(
                 [new TestEnvelope("first"), new Error(Errors.ValidationFailed)])));
@@ -389,7 +390,10 @@ public sealed partial class NotificationServiceUnitTests
         await ProcessAsync(provider, AContext());
 
         // Assert
-        Assert.Equal(LogLevel.Warning, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1013).Level);
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1013);
+        Assert.Equal(
+            (LogLevel.Warning, failed.Target.Id, (string?)null),
+            (record.Level, record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
     }
 
     [Fact]

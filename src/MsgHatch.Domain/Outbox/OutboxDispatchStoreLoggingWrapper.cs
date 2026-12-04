@@ -5,6 +5,7 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Domain.Routing;
 
 namespace MsgHatch.Domain.Outbox;
 
@@ -122,18 +123,21 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
 
     private void LogRecordTry(OutgoingMessage message, PublishTry publishTry, Error? error, double elapsedMs)
     {
+        var target = TargetLogIds.Of(message.Target);
         if (error is null)
         {
             logger.RecordTrySucceeded(
-                publishTry.TryNumber, publishTry.Outcome, message.Delivery.Id, message.Channel.Name,
-                message.Tenant?.Value, message.Flags, elapsedMs);
+                publishTry.TryNumber, publishTry.Outcome, message.Delivery.Id, message.SourceMessageId, message.Type.Name,
+                message.Channel.Name, message.Tenant?.Value, target.UserId, target.CompanyId,
+                message.Flags, elapsedMs);
         }
         else
         {
             var level = ErrorLogLevels.For(error);
             logger.RecordTryFailed(
-                level, publishTry.TryNumber, publishTry.Outcome, message.Delivery.Id, message.Channel.Name,
-                message.Tenant?.Value, message.Flags, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                level, publishTry.TryNumber, publishTry.Outcome, message.Delivery.Id, message.SourceMessageId, message.Type.Name,
+                message.Channel.Name, message.Tenant?.Value, target.UserId, target.CompanyId,
+                message.Flags, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
     }
 

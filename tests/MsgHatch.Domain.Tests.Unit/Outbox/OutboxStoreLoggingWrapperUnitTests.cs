@@ -6,6 +6,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 
@@ -123,7 +124,10 @@ public sealed class OutboxStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((LogLevel.Debug, "0"), (record.Level, record.GetStructuredStateValue("Count")));
+        Assert.Equal(
+            (LogLevel.Debug, "0", (string?)null, (string?)null),
+            (record.Level, record.GetStructuredStateValue("Count"), record.GetStructuredStateValue("MessageId"),
+                record.GetStructuredStateValue("MessageType")));
         _ = inner.Received(1).AddAsync(messages, Ct);
     }
 
@@ -142,6 +146,48 @@ public sealed class OutboxStoreLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal((LogLevel.Debug, 1300), (record.Level, record.Id.Id));
+        _ = inner.Received(1).AddAsync(messages, Ct);
+    }
+
+    [Fact]
+    public async Task AddAsync_Success_LogsTheReceivedMessageAndItsType_D37()
+    {
+        // Arrange
+        var inner = AStore(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IOutboxStore>(_t1);
+        var first = AMessage();
+        OutgoingMessage[] messages = [first, AMessage()];
+
+        // Act
+        await store.AddAsync(messages, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1300, first.SourceMessageId.ToString(), first.Type.Name),
+            (record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType")));
+        _ = inner.Received(1).AddAsync(messages, Ct);
+    }
+
+    [Fact]
+    public async Task AddAsync_Error_LogsTheReceivedMessageAndItsType_D37()
+    {
+        // Arrange
+        var inner = AStore(new Error(Errors.Rejected));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IOutboxStore>(_t1);
+        var first = AMessage();
+        OutgoingMessage[] messages = [first, AMessage()];
+
+        // Act
+        await store.AddAsync(messages, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1301, first.SourceMessageId.ToString(), first.Type.Name),
+            (record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType")));
         _ = inner.Received(1).AddAsync(messages, Ct);
     }
 
@@ -257,6 +303,67 @@ public sealed class OutboxStoreLoggingWrapperUnitTests
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal(((Error?)null, LogLevel.Debug, 1318, "t1"), (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
         AssertForwardedOnce(inner, member, ids);
+    }
+
+    [Fact]
+    public async Task QueryAsync_FiltersThatNameOneThing_LogsTheirIds_D37()
+    {
+        // Arrange
+        var inner = AManagedStore(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IOutboxStore>(_t1);
+        var query = new OutboxQuery(
+            Ids: [Guid.NewGuid()], Type: new MessageType("TestEvent"), Channel: TestChannel.Id,
+            Target: new DeliveryTarget(DeliveryTargetKind.User, "u7"), SourceMessageId: Guid.NewGuid());
+
+        // Act
+        await store.QueryAsync(query, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1318, query.Ids![0].ToString(), query.SourceMessageId.ToString(), query.Type!.Value.Name, query.Channel!.Value.Name,
+                query.Target!.Value.Id, (string?)null),
+            (record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId"), record.GetStructuredStateValue("MessageId"),
+                record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Channel"),
+                record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
+        _ = inner.Received(1).QueryAsync(query, Ct);
+    }
+
+    [Fact]
+    public async Task GetAsync_Error_LogsTheIdOfTheOutgoingMessage_D37()
+    {
+        // Arrange
+        var inner = AManagedStore(new Error(Errors.Unavailable));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IOutboxStore>(_t1);
+        var id = Guid.NewGuid();
+
+        // Act
+        await store.GetAsync(id, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((1319, id.ToString()), (record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId")));
+        _ = inner.Received(1).GetAsync(id, Ct);
+    }
+
+    [Fact]
+    public async Task CancelAsync_OneId_LogsTheIdOfTheOutgoingMessage_D37()
+    {
+        // Arrange
+        var inner = AManagedStore(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IOutboxStore>(_t1);
+        Guid[] ids = [Guid.NewGuid()];
+
+        // Act
+        await store.CancelAsync(ids, TestMessages.CreatedAtUtc, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((1318, ids[0].ToString()), (record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId")));
+        _ = inner.Received(1).CancelAsync(ids, TestMessages.CreatedAtUtc, Ct);
     }
 
     [Fact]

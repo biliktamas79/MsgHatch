@@ -8,10 +8,10 @@ internal static partial class Log
 {
     [LoggerMessage(
         EventId = 1400, Level = LogLevel.Error,
-        Message = "Dispatch of outgoing message {OutgoingMessageId} on {Channel} of tenant {Tenant} with flags {MessageFlags} failed with an exception: {ErrorCode} {ErrorName}")]
+        Message = "Dispatch of outgoing message {OutgoingMessageId} of the received message {MessageId} of {MessageType} on {Channel} of tenant {Tenant} for the user {UserId} and the company {CompanyId} with flags {MessageFlags} failed with an exception: {ErrorCode} {ErrorName}")]
     public static partial void OutgoingMessageFailed(
-        this ILogger logger, Guid outgoingMessageId, string channel, string? tenant, MessageFlags messageFlags, int errorCode,
-        string errorName, Exception exception);
+        this ILogger logger, Guid outgoingMessageId, Guid messageId, string messageType, string channel, string? tenant, string? userId,
+        string? companyId, MessageFlags messageFlags, int errorCode, string errorName, Exception exception);
 
     [LoggerMessage(
         EventId = 1401, Level = LogLevel.Error,

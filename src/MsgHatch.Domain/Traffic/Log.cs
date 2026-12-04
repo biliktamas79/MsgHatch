@@ -25,10 +25,10 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 3402,
-        Message = "Traffic {Operation} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Traffic {Operation} of tenant {Tenant} and company {Company} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void OperationFailed(
-        this ILogger logger, LogLevel level, string operation, string? tenant, double elapsedMs, int errorCode, string errorName,
-        string? errorMessage);
+        this ILogger logger, LogLevel level, string operation, string? tenant, string? company, double elapsedMs, int errorCode,
+        string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 3403, Level = LogLevel.Debug,

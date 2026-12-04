@@ -7,6 +7,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Telemetry;
 using MsgHatch.Domain.Time;
 
@@ -95,10 +96,13 @@ internal sealed class OutboxChannelWork(
         }
     }
 
-    private void LogException(OutgoingMessage message, Exception exception) =>
+    private void LogException(OutgoingMessage message, Exception exception)
+    {
+        var target = TargetLogIds.Of(message.Target);
         logger.OutgoingMessageFailed(
-            message.Delivery.Id, message.Channel.Name, message.Tenant?.Value, message.Flags, Errors.Exception.Code,
-            Errors.Exception.Name, exception);
+            message.Delivery.Id, message.SourceMessageId, message.Type.Name, message.Channel.Name, message.Tenant?.Value, target.UserId,
+            target.CompanyId, message.Flags, Errors.Exception.Code, Errors.Exception.Name, exception);
+    }
 
     private async ValueTask CheckWhenDueAsync(ChannelDown down, CancellationToken ct)
     {

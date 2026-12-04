@@ -187,6 +187,64 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task QueryAsync_OneIdAndAType_LogsTheMessageAndTheType_D37()
+    {
+        // Arrange
+        var inner = AManagedStore(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
+        var query = new InboxQuery(Ids: [Guid.NewGuid()], Type: new MessageType("TestEvent"));
+
+        // Act
+        await store.QueryAsync(query, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1214, query.Ids![0].ToString(), query.Type!.Value.Name),
+            (record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType")));
+        _ = inner.Received(1).QueryAsync(query, Ct);
+    }
+
+    [Fact]
+    public async Task GetAsync_Error_LogsTheIdOfTheMessage_D37()
+    {
+        // Arrange
+        var inner = AManagedStore(new Error(Errors.Unavailable));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
+        var id = Guid.NewGuid();
+
+        // Act
+        await store.GetAsync(id, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((1215, id.ToString()), (record.Id.Id, record.GetStructuredStateValue("MessageId")));
+        _ = inner.Received(1).GetAsync(id, Ct);
+    }
+
+    [Theory]
+    [InlineData(new[] { "00000000-0000-0000-0000-000000000001" }, "00000000-0000-0000-0000-000000000001")]
+    [InlineData(new[] { "00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002" }, null)]
+    public async Task RetryAsync_IdsOfACount_LogsTheIdOfOneMessageOnly_D37(string[] texts, string? messageId)
+    {
+        // Arrange
+        var inner = AManagedStore(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
+        Guid[] ids = [.. texts.Select(Guid.Parse)];
+
+        // Act
+        await store.RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((texts.Length, 1214, messageId), (texts.Length, record.Id.Id, record.GetStructuredStateValue("MessageId")));
+        _ = inner.Received(1).RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct);
+    }
+
+    [Fact]
     public async Task RetryAsync_InnerCount_ReturnsTheCountUnchanged()
     {
         // Arrange

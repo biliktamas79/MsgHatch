@@ -12,8 +12,8 @@ namespace MsgHatch.Domain.Management;
 
 /// <summary>
 /// The logging wrapper of the delivery commands of one key (section 4.15, D289). It logs each change at the Information level
-/// with the action, the channel, the filters of the query, and the counts (section 4.19), with the event ids of the delivery
-/// management. It never logs an event, an envelope, an address, a note, or the id of a target.
+/// with the action, the channel, the filters of the query, the meaningless ids of the call (D37), and the counts
+/// (section 4.19), with the event ids of the delivery management. It never logs an event, an envelope, an address, or a note.
 /// </summary>
 internal sealed class DeliveryCommandsLoggingWrapper(
     IDeliveryCommands inner, TenantKey key, ILogger<DeliveryCommandsLoggingWrapper> logger, TimeProvider time) : IDeliveryCommands
@@ -45,7 +45,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.RetryReceivedAsync(query, ct);
-        LogMessagesChange(nameof(RetryReceivedAsync), FiltersOf(query), result, started);
+        LogMessagesChange(nameof(RetryReceivedAsync), query, result, started);
         return result;
     }
 
@@ -54,7 +54,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.CancelReceivedAsync(query, ct);
-        LogMessagesChange(nameof(CancelReceivedAsync), FiltersOf(query), result, started);
+        LogMessagesChange(nameof(CancelReceivedAsync), query, result, started);
         return result;
     }
 
@@ -63,7 +63,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.RetryOutgoingAsync(query, ct);
-        LogMessagesChange(nameof(RetryOutgoingAsync), FiltersOf(query), result, started);
+        LogMessagesChange(nameof(RetryOutgoingAsync), query, result, started);
         return result;
     }
 
@@ -72,7 +72,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.CancelOutgoingAsync(query, ct);
-        LogMessagesChange(nameof(CancelOutgoingAsync), FiltersOf(query), result, started);
+        LogMessagesChange(nameof(CancelOutgoingAsync), query, result, started);
         return result;
     }
 
@@ -103,21 +103,31 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         }
         else
         {
-            LogFailure(operation, error, elapsedMs);
+            LogFailure(operation, new MessageLogIds(Channel: channel.Name), error, elapsedMs);
         }
     }
 
-    private void LogMessagesChange(string operation, string filters, ErrorOr<DeliveryActionResult> result, long started)
+    private void LogMessagesChange(string operation, InboxQuery query, ErrorOr<DeliveryActionResult> result, long started) =>
+        LogMessagesChange(operation, MessageLogIds.Of(query), result, started, WritesTheChange(result) ? FiltersOf(query) : null);
+
+    private void LogMessagesChange(string operation, OutboxQuery query, ErrorOr<DeliveryActionResult> result, long started) =>
+        LogMessagesChange(operation, MessageLogIds.Of(query), result, started, WritesTheChange(result) ? FiltersOf(query) : null);
+
+    private bool WritesTheChange(ErrorOr<DeliveryActionResult> result) => !result.IsError && logger.IsEnabled(LogLevel.Information);
+
+    private void LogMessagesChange(
+        string operation, MessageLogIds ids, ErrorOr<DeliveryActionResult> result, long started, string? filters)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (result.IsError)
         {
-            LogFailure(operation, result.Error!, elapsedMs);
+            LogFailure(operation, ids, result.Error!, elapsedMs);
         }
-        else
+        else if (filters is not null)
         {
             logger.MessagesChanged(
-                operation, key.Tenant?.Value, filters, result.Value.Matched, result.Value.Changed, elapsedMs);
+                operation, key.Tenant?.Value, filters, ids.OutgoingMessageId, ids.MessageId, ids.MessageType, ids.Channel, ids.UserId,
+                ids.CompanyId, result.Value.Matched, result.Value.Changed, elapsedMs);
         }
     }
 
@@ -126,7 +136,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (result.IsError)
         {
-            LogFailure(operation, result.Error!, elapsedMs);
+            LogFailure(operation, default, result.Error!, elapsedMs);
         }
         else
         {
@@ -135,10 +145,12 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         }
     }
 
-    private void LogFailure(string operation, Error error, double elapsedMs)
+    private void LogFailure(string operation, MessageLogIds ids, Error error, double elapsedMs)
     {
         var level = ErrorLogLevels.For(error);
-        logger.OperationFailed(level, operation, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+        logger.OperationFailed(
+            level, operation, key.Tenant?.Value, ids.OutgoingMessageId, ids.MessageId, ids.MessageType, ids.Channel, ids.UserId,
+            ids.CompanyId, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
     }
 
     private static string FiltersOf(InboxQuery query) =>
@@ -149,7 +161,10 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         Describe(query.Ids, query.Status, query.Type, query.Channel, query.Target, query.SourceMessageId, query.CreatedFromUtc,
             query.CreatedToUtc, query.DueBeforeUtc, query.IncludeTest);
 
-    /// <summary>Describes the given filters. A target gives only its kind, because its id is a user id or a company id.</summary>
+    /// <summary>
+    /// Describes the given filters. A target gives only its kind, because the event holds the id of a user target or a company
+    /// target as its own property.
+    /// </summary>
     private static string Describe(
         IReadOnlyList<Guid>? ids, DeliveryStatus? status, MessageType? type, ChannelId? channel, DeliveryTarget? target,
         Guid? sourceMessageId, DateTime? createdFromUtc, DateTime? createdToUtc, DateTime? dueBeforeUtc, bool includeTest) =>

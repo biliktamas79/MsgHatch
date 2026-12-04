@@ -4,6 +4,7 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 
@@ -137,6 +138,53 @@ public sealed class TransportLoggingWrapperUnitTests
 
         // Assert
         Assert.Equal("t1", Assert.Single(provider.LogRecords()).GetStructuredStateValue("Tenant"));
+        _ = inner.Received(1).SendAsync(message, null, Ct);
+    }
+
+    [Theory]
+    [InlineData(DeliveryTargetKind.User, "u7", "u7", null)]
+    [InlineData(DeliveryTargetKind.Company, "c7", null, "c7")]
+    [InlineData(DeliveryTargetKind.Tenant, "", null, null)]
+    [InlineData(DeliveryTargetKind.Addresses, "c7", null, null)]
+    public async Task SendAsync_TargetOfAKind_LogsTheReceivedMessageAndTheUserOrTheCompany_D37(
+        DeliveryTargetKind kind, string targetId, string? userId, string? companyId)
+    {
+        // Arrange
+        var inner = TestTransports.For(TestChannel.Id);
+        await using var provider = BuildWith(inner);
+        var transport = provider.GetRequiredService<ITransport>();
+        var message = TestMessages.AnOutgoingMessage(targetKind: kind, targetId: targetId);
+
+        // Act
+        await transport.SendAsync(message, redirectTo: null, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (kind, 1350, message.SourceMessageId.ToString(), userId, companyId),
+            (kind, record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("UserId"),
+                record.GetStructuredStateValue("CompanyId")));
+        _ = inner.Received(1).SendAsync(message, null, Ct);
+    }
+
+    [Fact]
+    public async Task SendAsync_ErrorOfAMessageOfACompany_LogsTheReceivedMessageAndTheCompany_D37()
+    {
+        // Arrange
+        var inner = TestTransports.For(TestChannel.Id, new Error(Errors.Rejected));
+        await using var provider = BuildWith(inner);
+        var transport = provider.GetRequiredService<ITransport>();
+        var message = TestMessages.AnOutgoingMessage(targetKind: DeliveryTargetKind.Company, targetId: "c7");
+
+        // Act
+        await transport.SendAsync(message, redirectTo: null, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1351, message.SourceMessageId.ToString(), (string?)null, message.Target.Id),
+            (record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("UserId"),
+                record.GetStructuredStateValue("CompanyId")));
         _ = inner.Received(1).SendAsync(message, null, Ct);
     }
 

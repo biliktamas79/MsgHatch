@@ -9,16 +9,16 @@ internal static partial class Log
 {
     [LoggerMessage(
         EventId = 1300, Level = LogLevel.Debug,
-        Message = "Outbox AddAsync stored {Count} messages of tenant {Tenant} with flags {MessageFlags} in {ElapsedMs} ms")]
+        Message = "Outbox AddAsync stored {Count} messages of the received message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} in {ElapsedMs} ms")]
     public static partial void AddSucceeded(
-        this ILogger logger, int count, string? tenant, MessageFlags messageFlags, double elapsedMs);
+        this ILogger logger, int count, Guid? messageId, string? messageType, string? tenant, MessageFlags messageFlags, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1301,
-        Message = "Outbox AddAsync of {Count} messages of tenant {Tenant} with flags {MessageFlags} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Outbox AddAsync of {Count} messages of the received message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void AddFailed(
-        this ILogger logger, LogLevel level, int count, string? tenant, MessageFlags messageFlags, double elapsedMs,
-        int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, int count, Guid? messageId, string? messageType, string? tenant, MessageFlags messageFlags,
+        double elapsedMs, int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 1302, Level = LogLevel.Debug,
@@ -45,17 +45,18 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1306, Level = LogLevel.Debug,
-        Message = "Outbox RecordTryAsync recorded try {TryNumber} with the outcome {Outcome} of outgoing message {OutgoingMessageId} on {Channel} of tenant {Tenant} with flags {MessageFlags} in {ElapsedMs} ms")]
+        Message = "Outbox RecordTryAsync recorded try {TryNumber} with the outcome {Outcome} of outgoing message {OutgoingMessageId} of the received message {MessageId} of {MessageType} on {Channel} of tenant {Tenant} for the user {UserId} and the company {CompanyId} with flags {MessageFlags} in {ElapsedMs} ms")]
     public static partial void RecordTrySucceeded(
-        this ILogger logger, int tryNumber, PublishOutcome outcome, Guid outgoingMessageId, string channel, string? tenant,
-        MessageFlags messageFlags, double elapsedMs);
+        this ILogger logger, int tryNumber, PublishOutcome outcome, Guid outgoingMessageId, Guid messageId, string messageType,
+        string channel, string? tenant, string? userId, string? companyId, MessageFlags messageFlags, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1307,
-        Message = "Outbox RecordTryAsync of try {TryNumber} with the outcome {Outcome} of outgoing message {OutgoingMessageId} on {Channel} of tenant {Tenant} with flags {MessageFlags} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Outbox RecordTryAsync of try {TryNumber} with the outcome {Outcome} of outgoing message {OutgoingMessageId} of the received message {MessageId} of {MessageType} on {Channel} of tenant {Tenant} for the user {UserId} and the company {CompanyId} with flags {MessageFlags} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void RecordTryFailed(
-        this ILogger logger, LogLevel level, int tryNumber, PublishOutcome outcome, Guid outgoingMessageId, string channel,
-        string? tenant, MessageFlags messageFlags, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, int tryNumber, PublishOutcome outcome, Guid outgoingMessageId, Guid messageId,
+        string messageType, string channel, string? tenant, string? userId, string? companyId, MessageFlags messageFlags, double elapsedMs,
+        int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 1308, Level = LogLevel.Debug,
@@ -123,14 +124,16 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1318, Level = LogLevel.Debug,
-        Message = "Outbox {Operation} of tenant {Tenant} gave the count {Count} in {ElapsedMs} ms")]
+        Message = "Outbox {Operation} of tenant {Tenant} for the outgoing message {OutgoingMessageId}, the received message {MessageId}, the message type {MessageType}, the channel {Channel}, the user {UserId}, and the company {CompanyId} gave the count {Count} in {ElapsedMs} ms")]
     public static partial void TenantManagementSucceeded(
-        this ILogger logger, string operation, string? tenant, int count, double elapsedMs);
+        this ILogger logger, string operation, string? tenant, Guid? outgoingMessageId, Guid? messageId, string? messageType,
+        string? channel, string? userId, string? companyId, int count, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1319,
-        Message = "Outbox {Operation} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Outbox {Operation} of tenant {Tenant} for the outgoing message {OutgoingMessageId}, the received message {MessageId}, the message type {MessageType}, the channel {Channel}, the user {UserId}, and the company {CompanyId} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void TenantManagementFailed(
-        this ILogger logger, LogLevel level, string operation, string? tenant, double elapsedMs, int errorCode, string errorName,
+        this ILogger logger, LogLevel level, string operation, string? tenant, Guid? outgoingMessageId, Guid? messageId,
+        string? messageType, string? channel, string? userId, string? companyId, double elapsedMs, int errorCode, string errorName,
         string? errorMessage);
 }

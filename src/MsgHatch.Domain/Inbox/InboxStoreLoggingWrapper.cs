@@ -7,7 +7,10 @@ using MsgHatch.Domain.Management;
 
 namespace MsgHatch.Domain.Inbox;
 
-/// <summary>The logging wrapper of the inbox tenant store of one key (section 4.15). It logs the tenant of its key, and never the event.</summary>
+/// <summary>
+/// The logging wrapper of the inbox tenant store of one key (section 4.15). It logs the tenant of its key and the meaningless ids
+/// of a call (D37), and never the event.
+/// </summary>
 internal sealed class InboxStoreLoggingWrapper(
     IInboxStore inner, TenantKey key, ILogger<InboxStoreLoggingWrapper> logger, TimeProvider time) : IInboxStore
 {
@@ -25,7 +28,7 @@ internal sealed class InboxStoreLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.QueryAsync(query, ct);
-        LogManagement(nameof(QueryAsync), result.Error, result.IsError ? 0 : result.Value.Items.Count, started);
+        LogManagement(nameof(QueryAsync), MessageLogIds.Of(query), result.Error, result.IsError ? 0 : result.Value.Items.Count, started);
         return result;
     }
 
@@ -34,7 +37,7 @@ internal sealed class InboxStoreLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetAsync(id, ct);
-        LogManagement(nameof(GetAsync), result.Error, result.IsError || result.Value is null ? 0 : 1, started);
+        LogManagement(nameof(GetAsync), MessageLogIds.Received(id), result.Error, result.IsError || result.Value is null ? 0 : 1, started);
         return result;
     }
 
@@ -43,7 +46,7 @@ internal sealed class InboxStoreLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.CountAsync(query, ct);
-        LogManagement(nameof(CountAsync), result.Error, result.IsError ? 0 : result.Value.Count, started);
+        LogManagement(nameof(CountAsync), default, result.Error, result.IsError ? 0 : result.Value.Count, started);
         return result;
     }
 
@@ -52,7 +55,7 @@ internal sealed class InboxStoreLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.RetryAsync(ids, nowUtc, addedTries, ct);
-        LogManagement(nameof(RetryAsync), result.Error, result.IsError ? 0 : result.Value, started);
+        LogManagement(nameof(RetryAsync), MessageLogIds.Received(MessageLogIds.SingleOf(ids)), result.Error, result.IsError ? 0 : result.Value, started);
         return result;
     }
 
@@ -61,21 +64,23 @@ internal sealed class InboxStoreLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.CancelAsync(ids, nowUtc, ct);
-        LogManagement(nameof(CancelAsync), result.Error, result.IsError ? 0 : result.Value, started);
+        LogManagement(nameof(CancelAsync), MessageLogIds.Received(MessageLogIds.SingleOf(ids)), result.Error, result.IsError ? 0 : result.Value, started);
         return result;
     }
 
-    private void LogManagement(string operation, Error? error, int count, long started)
+    private void LogManagement(string operation, MessageLogIds ids, Error? error, int count, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
         {
-            logger.TenantManagementSucceeded(operation, key.Tenant?.Value, count, elapsedMs);
+            logger.TenantManagementSucceeded(operation, key.Tenant?.Value, ids.MessageId, ids.MessageType, count, elapsedMs);
         }
         else
         {
             var level = ErrorLogLevels.For(error);
-            logger.TenantManagementFailed(level, operation, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+            logger.TenantManagementFailed(
+                level, operation, key.Tenant?.Value, ids.MessageId, ids.MessageType, elapsedMs, error.Type.Code, error.Type.Name,
+                error.Message);
         }
     }
 

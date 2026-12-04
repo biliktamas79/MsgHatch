@@ -9,8 +9,8 @@ namespace MsgHatch.Domain.Management;
 
 /// <summary>
 /// The logging wrapper of the delivery queries of one key (section 4.15, D289). It logs each call with the event ids of the
-/// delivery management: the count at the Debug level, or the error. It never logs an event, an envelope, an address, or
-/// the JSON text of a content or a trace.
+/// delivery management: the count at the Debug level, or the error, with the meaningless ids of the call (D37). It never logs
+/// an event, an envelope, an address, or the JSON text of a content or a trace.
 /// </summary>
 internal sealed class DeliveryQueriesLoggingWrapper(
     IDeliveryQueries inner, TenantKey key, ILogger<DeliveryQueriesLoggingWrapper> logger, TimeProvider time) : IDeliveryQueries
@@ -24,7 +24,7 @@ internal sealed class DeliveryQueriesLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetChannelsAsync(ct);
-        LogRead(nameof(GetChannelsAsync), result.Error, result.IsError ? 0 : result.Value.Count, started);
+        LogRead(nameof(GetChannelsAsync), default, result.Error, result.IsError ? 0 : result.Value.Count, started);
         return result;
     }
 
@@ -33,7 +33,7 @@ internal sealed class DeliveryQueriesLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetTrafficAsync(query, ct);
-        LogRead(nameof(GetTrafficAsync), result.Error, result.IsError ? 0 : result.Value.Inbox.Count + result.Value.Outbox.Count, started);
+        LogRead(nameof(GetTrafficAsync), default, result.Error, result.IsError ? 0 : result.Value.Inbox.Count + result.Value.Outbox.Count, started);
         return result;
     }
 
@@ -42,7 +42,7 @@ internal sealed class DeliveryQueriesLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetReceivedMessagesAsync(query, ct);
-        LogRead(nameof(GetReceivedMessagesAsync), result.Error, result.IsError ? 0 : result.Value.Items.Count, started);
+        LogRead(nameof(GetReceivedMessagesAsync), MessageLogIds.Of(query), result.Error, result.IsError ? 0 : result.Value.Items.Count, started);
         return result;
     }
 
@@ -51,7 +51,7 @@ internal sealed class DeliveryQueriesLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetOutgoingMessagesAsync(query, ct);
-        LogRead(nameof(GetOutgoingMessagesAsync), result.Error, result.IsError ? 0 : result.Value.Items.Count, started);
+        LogRead(nameof(GetOutgoingMessagesAsync), MessageLogIds.Of(query), result.Error, result.IsError ? 0 : result.Value.Items.Count, started);
         return result;
     }
 
@@ -60,7 +60,7 @@ internal sealed class DeliveryQueriesLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetOutgoingMessageAsync(id, ct);
-        LogRead(nameof(GetOutgoingMessageAsync), result.Error, result.IsError ? 0 : 1, started);
+        LogRead(nameof(GetOutgoingMessageAsync), MessageLogIds.Outgoing(id), result.Error, result.IsError ? 0 : 1, started);
         return result;
     }
 
@@ -69,7 +69,7 @@ internal sealed class DeliveryQueriesLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetReceivedContentAsync(id, ct);
-        LogRead(nameof(GetReceivedContentAsync), result.Error, result.IsError ? 0 : 1, started);
+        LogRead(nameof(GetReceivedContentAsync), MessageLogIds.Received(id), result.Error, result.IsError ? 0 : 1, started);
         return result;
     }
 
@@ -78,21 +78,25 @@ internal sealed class DeliveryQueriesLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.GetOutgoingContentAsync(id, ct);
-        LogRead(nameof(GetOutgoingContentAsync), result.Error, result.IsError ? 0 : 1, started);
+        LogRead(nameof(GetOutgoingContentAsync), MessageLogIds.Outgoing(id), result.Error, result.IsError ? 0 : 1, started);
         return result;
     }
 
-    private void LogRead(string operation, Error? error, int count, long started)
+    private void LogRead(string operation, MessageLogIds ids, Error? error, int count, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
         {
-            logger.ReadSucceeded(operation, key.Tenant?.Value, count, elapsedMs);
+            logger.ReadSucceeded(
+                operation, key.Tenant?.Value, ids.OutgoingMessageId, ids.MessageId, ids.MessageType, ids.Channel, ids.UserId,
+                ids.CompanyId, count, elapsedMs);
         }
         else
         {
             var level = ErrorLogLevels.For(error);
-            logger.OperationFailed(level, operation, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+            logger.OperationFailed(
+                level, operation, key.Tenant?.Value, ids.OutgoingMessageId, ids.MessageId, ids.MessageType, ids.Channel, ids.UserId,
+                ids.CompanyId, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
     }
 }

@@ -2,11 +2,12 @@ using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Routing;
 
 namespace MsgHatch.Domain.Delivery;
 
 /// <summary>
-/// The logging wrapper of a transport (section 4.15). It logs the tenant of the message, and never the envelope or
+/// The logging wrapper of a transport (section 4.15). It logs the ids of the message, and never the envelope or
 /// the redirect address.
 /// </summary>
 internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<TransportLoggingWrapper> logger, TimeProvider time)
@@ -34,18 +35,20 @@ internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<Transpor
 
     private void LogSend(OutgoingMessage message, ErrorOr<PublishReceipt> result, double elapsedMs)
     {
+        var target = TargetLogIds.Of(message.Target);
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.SendFailed(
-                level, message.Delivery.Id, message.Type.Name, message.Channel.Name, message.Tenant?.Value,
-                message.Flags, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, message.Delivery.Id, message.SourceMessageId, message.Type.Name, message.Channel.Name, message.Tenant?.Value,
+                target.UserId, target.CompanyId, message.Flags, elapsedMs, result.Error.Type.Code,
+                result.Error.Type.Name, result.Error.Message);
         }
         else
         {
             logger.SendSucceeded(
-                message.Delivery.Id, message.Type.Name, message.Channel.Name, message.Tenant?.Value, message.Flags,
-                elapsedMs);
+                message.Delivery.Id, message.SourceMessageId, message.Type.Name, message.Channel.Name, message.Tenant?.Value,
+                target.UserId, target.CompanyId, message.Flags, elapsedMs);
         }
     }
 

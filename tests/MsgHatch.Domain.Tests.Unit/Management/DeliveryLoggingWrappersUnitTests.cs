@@ -124,7 +124,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task RetryOutgoingAsync_Filters_LogsTheFiltersAndTheCountsAndNoTargetId()
+    public async Task RetryOutgoingAsync_Filters_LogsTheFiltersTheCountsAndTheIdsOfTheFilters_D37()
     {
         // Arrange
         const string targetId = "user-42";
@@ -137,9 +137,130 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         // Assert
         var record = Assert.Single(ManagementRecords());
         Assert.Equal(
-            ("status: Failed, channel: Test, target: User", "1", "1"),
-            (record.GetStructuredStateValue("Filters"), record.GetStructuredStateValue("Matched"), record.GetStructuredStateValue("Changed")));
-        Assert.False(record.ContainsText(targetId));
+            ("status: Failed, channel: Test, target: User", "1", "1", TestChannel.Id.Name, targetId, (string?)null),
+            (record.GetStructuredStateValue("Filters"), record.GetStructuredStateValue("Matched"), record.GetStructuredStateValue("Changed"),
+                record.GetStructuredStateValue("Channel"), record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
+    }
+
+    [Fact]
+    public async Task RetryReceivedAsync_OneIdAndAType_LogsTheMessageAndTheType_D37()
+    {
+        // Arrange
+        ConfigureSuccess();
+        var query = new InboxQuery(Ids: [Guid.NewGuid()], Type: new MessageType("TestEvent"));
+
+        // Act
+        await Commands(T1).RetryReceivedAsync(query, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal(
+            (1803, query.Ids![0].ToString(), query.Type!.Value.Name),
+            (record.Id.Id, record.GetStructuredStateValue("MessageId"), record.GetStructuredStateValue("MessageType")));
+    }
+
+    [Fact]
+    public async Task RetryOutgoingAsync_ErrorWithOneId_LogsTheIdOfTheOutgoingMessage_D37()
+    {
+        // Arrange
+        _services.Outbox.QueryAsync(default!, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessagePage<OutgoingMessageSummary>>.ForError(new Error(Errors.Unavailable))));
+        var query = new OutboxQuery(Ids: [Guid.NewGuid()]);
+
+        // Act
+        await Commands(T1).RetryOutgoingAsync(query, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal((1801, query.Ids![0].ToString()), (record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId")));
+    }
+
+    [Fact]
+    public async Task PauseChannelAsync_Error_LogsTheChannel_D37()
+    {
+        // Arrange
+        ConfigureSuccess();
+        _services.OutboxDispatch.SetChannelDownAsync(default!, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(new Error(Errors.Unavailable))));
+
+        // Act
+        await Commands().PauseChannelAsync(TestChannel.Id, note: null, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal((1801, TestChannel.Id.Name), (record.Id.Id, record.GetStructuredStateValue("Channel")));
+    }
+
+    [Fact]
+    public async Task GetOutgoingMessagesAsync_FiltersOfACompany_LogsTheirIds_D37()
+    {
+        // Arrange
+        ConfigureSuccess();
+        var query = new OutboxQuery(
+            Type: new MessageType("TestEvent"), Channel: TestChannel.Id, Target: new(DeliveryTargetKind.Company, "c7"),
+            SourceMessageId: Guid.NewGuid());
+
+        // Act
+        await Queries(T1).GetOutgoingMessagesAsync(query, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal(
+            (1800, (string?)null, query.SourceMessageId.ToString(), query.Type!.Value.Name, TestChannel.Id.Name, (string?)null,
+                query.Target!.Value.Id),
+            (record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId"), record.GetStructuredStateValue("MessageId"),
+                record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Channel"),
+                record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
+    }
+
+    [Fact]
+    public async Task GetReceivedMessagesAsync_ErrorWithATypeFilter_LogsTheType_D37()
+    {
+        // Arrange
+        _services.Inbox.QueryAsync(default!, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessagePage<ReceivedMessageSummary>>.ForError(new Error(Errors.Unavailable))));
+        var query = new InboxQuery(Type: new MessageType("TestEvent"));
+
+        // Act
+        await Queries(T1).GetReceivedMessagesAsync(query, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal((1801, query.Type!.Value.Name), (record.Id.Id, record.GetStructuredStateValue("MessageType")));
+    }
+
+    [Fact]
+    public async Task GetOutgoingMessageAsync_Success_LogsTheIdOfTheOutgoingMessage_D37()
+    {
+        // Arrange
+        ConfigureSuccess();
+        var id = Guid.NewGuid();
+
+        // Act
+        await Queries(T1).GetOutgoingMessageAsync(id, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal(
+            (1800, id.ToString(), (string?)null),
+            (record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId"), record.GetStructuredStateValue("MessageId")));
+    }
+
+    [Fact]
+    public async Task GetReceivedContentAsync_Success_LogsTheIdOfTheReceivedMessage_D37()
+    {
+        // Arrange
+        ConfigureSuccess();
+        var id = Guid.NewGuid();
+
+        // Act
+        await Queries(T1).GetReceivedContentAsync(id, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal(
+            (1800, (string?)null, id.ToString()),
+            (record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId"), record.GetStructuredStateValue("MessageId")));
     }
 
     [Fact]

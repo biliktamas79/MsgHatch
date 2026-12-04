@@ -77,6 +77,24 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task WatchAsync_ErrorOfACompany_LogsTheTenantAndTheCompany_D37()
+    {
+        // Arrange
+        const string tenant = "north";
+        const string company = "100";
+        var inner = Substitute.For<ITrafficQueries>();
+        inner.WatchAsync(tenant, company, Ct).Returns(ItemsOf(_second, new Error(Errors.Unavailable), Ct));
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await ReadAllAsync(provider.GetRequiredService<ITrafficQueries>().WatchAsync(tenant, company, Ct));
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static record => record.Id.Id == 3402);
+        Assert.Equal((tenant, company), (record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("Company")));
+    }
+
+    [Fact]
     public async Task UseTrafficQueries_Selection_ReplacesTheDefaultForEachTenantKey()
     {
         // Arrange

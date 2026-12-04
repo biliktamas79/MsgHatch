@@ -456,7 +456,10 @@ public sealed partial class OutboxDispatcherUnitTests
         // Assert
         Assert.Equal(second, (await _doubles.NextRecordAsync()).Message);
         var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1400);
-        Assert.Equal((LogLevel.Error, "500"), (record.Level, record.GetStructuredStateValue("ErrorCode")));
+        Assert.Equal(
+            (LogLevel.Error, "500", first.SourceMessageId.ToString(), first.Type.Name, first.Target.Id, (string?)null),
+            (record.Level, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("MessageId"),
+                record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("CompanyId")));
         _ = transport.Received(1).SendAsync(first, null, Arg.Any<CancellationToken>());
         _ = transport.Received(1).SendAsync(second, null, Arg.Any<CancellationToken>());
         _ = _doubles.Store.Received(1).RecordTryAsync(

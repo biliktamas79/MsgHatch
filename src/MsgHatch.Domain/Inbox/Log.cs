@@ -86,14 +86,14 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1214, Level = LogLevel.Debug,
-        Message = "Inbox {Operation} of tenant {Tenant} gave the count {Count} in {ElapsedMs} ms")]
+        Message = "Inbox {Operation} of tenant {Tenant} for the message {MessageId} of {MessageType} gave the count {Count} in {ElapsedMs} ms")]
     public static partial void TenantManagementSucceeded(
-        this ILogger logger, string operation, string? tenant, int count, double elapsedMs);
+        this ILogger logger, string operation, string? tenant, Guid? messageId, string? messageType, int count, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1215,
-        Message = "Inbox {Operation} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Inbox {Operation} of tenant {Tenant} for the message {MessageId} of {MessageType} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void TenantManagementFailed(
-        this ILogger logger, LogLevel level, string operation, string? tenant, double elapsedMs, int errorCode, string errorName,
-        string? errorMessage);
+        this ILogger logger, LogLevel level, string operation, string? tenant, Guid? messageId, string? messageType, double elapsedMs,
+        int errorCode, string errorName, string? errorMessage);
 }
