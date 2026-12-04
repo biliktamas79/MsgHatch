@@ -175,17 +175,18 @@ Other rules:
 ```
 
 - The outbox has a folder for each channel, so a claim reads only the files of its channel (D104).
-- The status folder of a file is its status: `pending`, `claimed`, `done`, `failed`, or `cancelled`. An add writes a file into the folder of its status, so a message that is added as `Cancelled` is never claimed.
+- The status folder of a file is its status: `pending`, `claimed`, `done`, `failed`, or `cancelled`. An add writes a file into the folder of its status, so a message that is added as `Cancelled` is never claimed. An unknown status throws `ArgumentOutOfRangeException`, and the store writes no file (D-17 of D385).
+- A store writes each new content to a temporary file `{32 hex digits}.tmp` in the folder of its target, sends it to the disk with `Flush(flushToDisk: true)`, and then gives it its name with a rename (D-5 and D-6 of D385). So a crash leaves the old file or the new file whole, and at most a temporary file. This includes the state rows of the channels and the registry entries.
 - `{tenantFolder}` is `no-tenant` for no tenant, and `tenants/{tenant name}` for a tenant.
 - From phase 64, the folder of a channel and the file of a registry entry have the name of the channel or the message type escaped as an id, for example `^email` for `Email`, because Windows and macOS ignore the case of a name (D385). So `Email` and `email` have two folders. A store reads the channel or the message type from the content of a file, and never from its name.
-- A file or folder name has at most 255 characters, the limit of NTFS, ext4, and APFS. A store checks each path of an id before it writes, and a longer name gives `Errors.ValidationFailed` and not `Errors.Unavailable`, because a retry cannot store it (D385). Windows gives a plain `IOException` for such a name, so the check is in the store (checked fact). The longest name of the inbox is the temporary file `{name}.{32 hex digits}.tmp` of a message file, so a tenant whose escaped name has more than 147 characters gives this error. In the outbox, the folder of the marker is the escaped tenant, so the limit is 255 characters.
+- A file or folder name has at most 255 characters, the limit of NTFS, ext4, and APFS. A store checks each path of an id before it writes, and a longer name gives `Errors.ValidationFailed` and not `Errors.Unavailable`, because a retry cannot store it (D385). Windows gives a plain `IOException` for such a name, so the check is in the store (checked fact). The longest name of the inbox is the message file `{dueAtUtc}_{sequence}_{id}_{tenant}.json`, with 71 characters and the escaped tenant, so a tenant whose escaped name has more than 184 characters gives this error. In the outbox, the folder of the marker is the escaped tenant, so the limit is 255 characters.
 
 ### 2.2 Message format
 
 A file name is `{dueAtUtc:yyyyMMddHHmmssfff}_{sequence:D10}_{key}.json`:
 
 - `dueAtUtc` is the next try time. In `claimed`, it is the end of the lease.
-- `sequence` counts the files that one store instance adds with the same time prefix. So a sort by name keeps the add order of the messages with the same due time (D144).
+- `sequence` comes from one counter of the store instance, which `Interlocked.Increment` raises for each new file name (D-12 of D385). So a sort by name keeps the add order of the messages with the same due time, also when an add of another due time comes between them (D144). The counter starts at 1 in each instance, so the order holds for the adds of one instance in a row (D26).
 - The key of an outgoing message is its id. The key of a received message is its id and the name of its tenant.
 - A store finds the file of a key with the search pattern `*_{key}.json`, and takes only a file whose name has exactly the key after the time and the sequence. The pattern alone also finds the file of a tenant whose name is the id of a received message with no tenant, because the key of that file ends with `_{id}`.
 - The name of a tenant or another id in a name is escaped with `Uri.EscapeDataString`. Then each capital letter A to Z becomes `^` and the small letter, because Windows and macOS ignore the case of a name, but an id is case-sensitive. Each `.` becomes `%2E`, so that no id names the folder `.` or `..`, and Windows cannot remove a final dot (D359).
@@ -205,10 +206,12 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 - A rename is atomic. The first caller that moves a file wins, and the others skip that file. The claims of one store instance take turns.
 - On Windows, a rename goes through a handle of the source. So two processes on one folder can rarely claim one file in the same lease.
 - A claimed file that the code cannot read stays out of the claim. A file with a newer version stays in `claimed` for a newer instance. A file with a permanent error moves to `failed`.
+- The lease write of a claim goes through a temporary file and a rename. On Windows, a rename onto a file that a query of another process holds open fails. Such a file stays out of the claim, stays in `claimed`, and is due again at the end of the lease. The claim takes the other files (D-10 of D385).
 - Each state row of a channel is the file `{channel}/states/{version:D10}.json` (D277). `MessageFiles.TryCreate` writes the whole row to a temporary file, and gives it the path of its version with a call that fails when the file exists: `link()` on Linux and macOS, and `File.Move` with no overwrite on Windows (D312). So of two parallel inserts of one version, only the first succeeds, and a reader never sees half a file. The file with the highest version is the current state.
 - A reader opens a state file with `FileShare.Read | FileShare.Delete`. Windows renames a file through a handle with delete access, so a reader that does not share delete gets a sharing violation on the file that a parallel insert just named.
 - On Unix, `File.Move` with no overwrite is not enough. .NET does it as `lstat` of the target and then `rename`, and `rename` replaces a file that another caller created between the two calls. An error of `link()` other than `EEXIST`, for example on a file system with no hard links, gives `Errors.Unavailable`.
-- `TryStartChannelCheckAsync` moves the next check time of the latest file while it holds the file open with no sharing. So of two parallel callers, only one starts the health check of the channel.
+- `TryStartChannelCheckAsync` holds the lock file `{channel}/states/check.lock` open with no sharing. Then it reads the latest file, and writes the row with the new next check time through a temporary file and a rename (D-5 of D385). So of two parallel callers, only one starts the health check of the channel, and a crash leaves the old row whole. A caller that cannot take the lock, or cannot read the latest file, gets `false`. On Windows, a rename while a reader holds the latest file gives `Errors.Unavailable`, and the next try starts the check.
+- A store of version 0.16.0 holds the state file itself, and not the lock file. So when instances of 0.16.0 and 0.16.1 run on one folder, two instances can start the check of one channel.
 - Each state row file has `schemaVersion` as its first property (D376). A file with no version is version 1, and a newer version gives `Errors.UnsupportedVersion`.
 - A golden-file sample `ChannelState.v1.json` of the file store tests keeps the row format, with camelCase names, enum values as strings, and `previousDuration` as a `TimeSpan` text.
 
@@ -218,8 +221,8 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 - The tenant is the property `tenant` of the message document, and a part of the key of a received message.
 - Before it renames a new file into `pending`, a store creates the marker `ids/{tenantFolder}/{id}` with `FileMode.CreateNew`. A marker that already exists means that the key is stored, so `AddAsync` ignores the message.
 - A test message goes under `{RootPath}/test/inbox` or `{RootPath}/test/outbox`. `DeleteTestDataAsync` deletes the `test` folder of its store.
-- A query, a purge, and a count read each file of the matching status folders, and skip a file that the code cannot read (D167). A purge deletes the file and the marker of its key.
-- A retry and a cancel run while no claim of the same store instance runs. They write the file through a temporary file into the folder of its new status, for example `failed` to `pending` for a retry, or `pending` to `cancelled` for a cancel.
+- A query, a purge, and a count read each file of the matching status folders, and skip a file that the code cannot read (D167). They also skip a file that a claim renames during the read, or that another process holds open with no sharing (D-9 of D385). A purge deletes the file and the marker of its key.
+- A retry, a cancel, and a purge run while no claim and no other change of the same store instance runs (D-11 of D385). They write the file through a temporary file into the folder of its new status, for example `failed` to `pending` for a retry, or `pending` to `cancelled` for a cancel.
 
 ### 2.6 Subscription store
 
@@ -240,8 +243,9 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 - The name of a file is the escaped name of the channel or the message type, and `.json` (D385). A name of 126 characters or more with only capital letters gives a file name of more than 255 characters, and `Errors.ValidationFailed`.
 
 - The file holds the entry as one JSON document with camelCase names, for example `{"schemaVersion":1,"channel":"Email","displayName":"Shop email","description":null,"enabled":false,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}`. A message type file also has `disabledChannels` as an array of channel names.
-- A new entry, with the revision 1, is a file that the store creates with `FileMode.CreateNew`. So of two writers only one creates it, and the other gets `Errors.Conflict`.
-- A change opens the file with `FileShare.None`, reads the stored revision, and writes the entry into the same open file. A change while another caller holds the file gives `Errors.Unavailable`.
+- A new entry, with the revision 1, is a file that the store creates with `MessageFiles.TryCreate`, as a state row of a channel (section 2.4). So of two writers only one creates it, and the other gets `Errors.Conflict`.
+- A change and a delete hold the lock file `registry/write.lock` open with no sharing. A change reads the stored revision, and writes the entry through a temporary file and a rename (D-5 of D385). So a crash leaves the old entry or the new entry whole. A change or a delete while another caller holds the lock gives `Errors.Unavailable`. On Windows, a change while a reader holds the file of the entry also gives `Errors.Unavailable`.
+- A store of version 0.16.0 holds the file of the entry, and not the lock file. So when instances of 0.16.0 and 0.16.1 run on one folder, a change of the older instance can be lost with no `Errors.Conflict`. Stop each instance of 0.16.0 before the first instance of 0.16.1 starts.
 - A file with invalid JSON, the JSON null, or an invalid channel or message type name gives `Errors.SerializationFailed` for the whole read.
 - A file with no `schemaVersion` is version 1. A newer version gives `Errors.UnsupportedVersion` for a read and for a change, so an older instance never writes its format over a newer file (D376).
 
@@ -340,6 +344,8 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 - Each operation opens its own connection. `Microsoft.Data.Sqlite` pools the connections.
 - The first operation in the process sets `PRAGMA journal_mode = WAL`, and creates the tables with `CREATE TABLE IF NOT EXISTS`, one time for each connection string.
 - A busy database waits through the command timeout, the `Default Timeout` of the connection string, 30 seconds by default (checked fact of phase 8). Each open of a connection sets `PRAGMA busy_timeout` to the command timeout, so SQLite waits for the lock with sleeps of 1 to 100 ms, and a writer gets the lock soon after it is free (D342). Without the pragma, `Microsoft.Data.Sqlite` sleeps 150 ms before each new try, and a writer can lose the lock many times in a row. After the command timeout, the store gives `Errors.Unavailable`.
+- A SQLite error gives an error type by its primary result code (D-14 of D385). `SQLITE_READONLY`, `SQLITE_PERM`, and `SQLITE_AUTH` give `Errors.Rejected`. `SQLITE_CORRUPT` and `SQLITE_NOTADB` give `Errors.SerializationFailed`. Each other code, for example `SQLITE_BUSY`, gives `Errors.Unavailable`. So a sender does not try again an error that a retry cannot fix.
+- A null query or a null list of ids throws `ArgumentNullException` before the store opens a connection (D-14 of D385).
 - The version of the store schema is in `MsgHatchSchema`. The first connection of the process to a database reads its highest version before it creates the tables. A version that is newer than the code gives `Errors.UnsupportedVersion` for each operation, and the next operation reads the version again (D376). The subscription store reads `MsgHatchSubscriptionSchema` in the same way. The version of each message is in the columns `SchemaVersion` and `ContentVersion`, and the version of a route trace is in `TraceType`.
 - The database file must be on a local disk. The stores do not create the folder of the file. SQLite works only for processes on one machine.
 

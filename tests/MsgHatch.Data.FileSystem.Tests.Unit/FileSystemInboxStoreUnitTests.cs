@@ -3,6 +3,7 @@ using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.Contracts;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
@@ -15,21 +16,22 @@ public sealed class FileSystemInboxStoreUnitTests()
         static (store, key) => store.For(key),
         static store => new FileSystemInboxStoreTestData(store))
 {
-    public static TheoryData<string, string> TenantOfATemporaryNameOf255CharactersRows => new()
+    public static TheoryData<string, string> TenantOfAFileNameOf255CharactersRows => new()
     {
-        { "147 small letters", new string('a', 147) },
-        { "73 capital letters and a small letter", new string('A', 73) + "a" },
-    };
-
-    public static TheoryData<string, string> TenantOfATemporaryNameAbove255CharactersRows => new()
-    {
-        { "148 small letters", new string('a', 148) },
+        { "184 small letters", new string('a', 184) },
+        { "92 capital letters", new string('A', 92) },
         { "74 capital letters, the example of the review", new string('A', 74) },
     };
 
+    public static TheoryData<string, string> TenantOfAFileNameAbove255CharactersRows => new()
+    {
+        { "185 small letters", new string('a', 185) },
+        { "92 capital letters and a small letter", new string('A', 92) + "a" },
+    };
+
     [Theory]
-    [MemberData(nameof(TenantOfATemporaryNameOf255CharactersRows))]
-    public async Task AddAsync_TenantWhoseTemporaryFileNameHas255Characters_StoresTheMessage_D385(string row, string tenant)
+    [MemberData(nameof(TenantOfAFileNameOf255CharactersRows))]
+    public async Task AddAsync_TenantWhoseFileNameHasAtMost255Characters_StoresTheMessage_D385(string row, string tenant)
     {
         // Arrange
         var key = TenantKey.For(new TenantId(tenant));
@@ -42,11 +44,11 @@ public sealed class FileSystemInboxStoreUnitTests()
     }
 
     [Theory]
-    [MemberData(nameof(TenantOfATemporaryNameAbove255CharactersRows))]
-    public async Task AddAsync_TenantWhoseTemporaryFileNameHasMoreThan255Characters_GivesValidationFailedAndWritesNoFile_D385(string row, string tenant)
+    [MemberData(nameof(TenantOfAFileNameAbove255CharactersRows))]
+    public async Task AddAsync_TenantWhoseFileNameHasMoreThan255Characters_GivesValidationFailedAndWritesNoFile_D385(string row, string tenant)
     {
         // Arrange
-        var key = TenantKey.For(new TenantId(tenant)); // the temporary file name has 256 characters
+        var key = TenantKey.For(new TenantId(tenant)); // the message file name has 256 characters
 
         // Act
         var error = await TenantStore(key).AddAsync(AMessage(key), Ct);
@@ -258,6 +260,37 @@ public sealed class FileSystemInboxStoreUnitTests()
 
         // Assert
         Assert.Equal(added, result.Value.Messages.Select(static message => message.Delivery.Id));
+    }
+
+    [Fact]
+    public async Task QueryAsync_MessageFileThatAnotherProcessHoldsWithNoSharing_SkipsItAndGivesTheOtherMessage_D385()
+    {
+        // Arrange
+        var held = await AddAsync(AMessage(T1));
+        var free = await AddAsync(AMessage(T1));
+        await using var holder = StoreFolders.HoldMessageFile(Store.RootPath, "inbox", held.Delivery.Id, FileShare.None);
+
+        // Act
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery(), Ct);
+
+        // Assert
+        Assert.Equal([free.Delivery.Id], page.Value.Items.Select(static summary => summary.Delivery.Id));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_MessageFileThatAQueryOpensAfterItsRename_ClaimsTheOtherMessage_D385()
+    {
+        // Arrange
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses the replace of a file that another handle holds open.");
+        var held = await AddAsync(AMessage(T1, nextTryAtUtc: Now.AddSeconds(-2)));
+        var free = await AddAsync(AMessage(T1, nextTryAtUtc: Now.AddSeconds(-1)));
+        await using var holder = StoreFolders.HoldMessageFile(Store.RootPath, "inbox", held.Delivery.Id, FileShare.Read | FileShare.Delete);
+
+        // Act
+        var result = await ClaimAsync();
+
+        // Assert
+        Assert.Equal([free.Delivery.Id], result.Value.Messages.Select(static message => message.Delivery.Id));
     }
 
     private async Task FailInTheOtherOrderAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nextTryAtUtc)

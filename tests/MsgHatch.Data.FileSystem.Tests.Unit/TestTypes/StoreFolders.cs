@@ -13,6 +13,12 @@ public static class StoreFolders
             .Where(static path => Path.GetFileName(path) != "down.json")
             .OrderBy(Path.GetFileName, StringComparer.Ordinal);
 
+    /// <summary>Opens the message file of an id for a read, with the sharing of <paramref name="share"/>, as another process holds it.</summary>
+    public static FileStream HoldMessageFile(string rootPath, string store, Guid id, FileShare share) =>
+        new(
+            MessageFiles(rootPath, store).Single(path => path.Contains(id.ToString("D"), StringComparison.Ordinal)),
+            FileMode.Open, FileAccess.Read, share);
+
     /// <summary>The folder of a file, relative to the root folder, for example <c>inbox/pending</c>.</summary>
     public static string RelativeFolderOf(string rootPath, string path) => Path.GetRelativePath(rootPath, Path.GetDirectoryName(path)!);
 

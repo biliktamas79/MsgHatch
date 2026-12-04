@@ -215,6 +215,22 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task TryStartChannelCheckAsync_CheckLockThatAnotherCallerHolds_ReturnsFalse_D385()
+    {
+        // Arrange
+        await Store.SetChannelDownAsync(
+            new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct);
+        await using var checkLock = new FileStream(
+            Path.Combine(Store.RootPath, "outbox", "^test", "states", "check.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        // Act
+        var started = await Store.TryStartChannelCheckAsync(TestChannel.Id, Now, Now.AddSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal((true, false), (started.IsSuccess, started.Value));
+    }
+
+    [Fact]
     public async Task SetChannelUpAsync_LatestStateFileThatARenameStillHoldsWithDeleteAccess_AddsTheUpRow()
     {
         // Arrange
@@ -241,6 +257,51 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(Errors.SerializationFailed, history.Error?.Type);
+    }
+
+    [Fact]
+    public async Task QueryAsync_MessageFileThatAnotherProcessHoldsWithNoSharing_SkipsItAndGivesTheOtherMessage_D385()
+    {
+        // Arrange
+        var held = await AddAsync(AMessage(T1));
+        var free = await AddAsync(AMessage(T1));
+        await using var holder = StoreFolders.HoldMessageFile(Store.RootPath, "outbox", held.Delivery.Id, FileShare.None);
+
+        // Act
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
+
+        // Assert
+        Assert.Equal([free.Delivery.Id], page.Value.Items.Select(static summary => summary.Delivery.Id));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_MessageFileThatAQueryOpensAfterItsRename_ClaimsTheOtherMessage_D385()
+    {
+        // Arrange
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses the replace of a file that another handle holds open.");
+        var held = await AddAsync(AMessage(T1, nextTryAtUtc: Now.AddSeconds(-2)));
+        var free = await AddAsync(AMessage(T1, nextTryAtUtc: Now.AddSeconds(-1)));
+        await using var holder = StoreFolders.HoldMessageFile(Store.RootPath, "outbox", held.Delivery.Id, FileShare.Read | FileShare.Delete);
+
+        // Act
+        var result = await ClaimAsync();
+
+        // Assert
+        Assert.Equal([free.Delivery.Id], result.Value.Messages.Select(static message => message.Delivery.Id));
+    }
+
+    [Fact]
+    public async Task AddAsync_UnknownDeliveryStatus_ThrowsArgumentOutOfRangeExceptionAndWritesNoFile_D385()
+    {
+        // Arrange
+        var valid = AMessage(T1);
+        var message = valid with { Delivery = valid.Delivery with { Status = (DeliveryStatus)99 } }; // a status with no folder
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => TenantStore(T1).AddAsync([message], Ct).AsTask());
+
+        // Assert
+        Assert.Equal((typeof(ArgumentOutOfRangeException), 0), (exception?.GetType(), FilesUnder(Store.RootPath)));
     }
 
     [Fact]

@@ -50,7 +50,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => Claim(maxCount, nowUtc, nowUtc + lease)));
+            : FileFailures.Run(() => _files.WhileNoClaimRuns(() => Claim(maxCount, nowUtc, nowUtc + lease))));
 
     /// <inheritdoc />
     public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
@@ -83,7 +83,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => ErrorOr<int>.ForValue(Purge(finishedBeforeUtc, maxCount))));
+            : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
 
     private int Purge(DateTime finishedBeforeUtc, int maxCount)
     {
@@ -166,20 +166,40 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         var claimed = new List<ReceivedMessage>();
         foreach (var path in _files.ClaimDue(_folders, maxCount, nowUtc, leaseUntilUtc))
         {
+            if (LeaseOf(path, leaseUntilUtc) is { } leased)
+            {
+                claimed.Add(leased);
+            }
+        }
+
+        return new ClaimResult<ReceivedMessage>(claimed, MessageFiles.NextDueAtUtc(_folders));
+    }
+
+    /// <summary>
+    /// Writes the lease into a claimed file, and gives the leased message. It gives null for a file that it sets aside, and
+    /// for a file that a query of another process holds open, so the other files of the claim go on (D-10). Such a file
+    /// stays in <c>claimed</c>, and is due again at the end of the lease.
+    /// </summary>
+    private ReceivedMessage? LeaseOf(string path, DateTime leaseUntilUtc)
+    {
+        try
+        {
             var leased = _json.DeserializeReceived(File.ReadAllBytes(path))
                 .ThenIfSuccess(message => ErrorOr<ReceivedMessage>.ForValue(Leased(message, leaseUntilUtc)));
             var content = leased.ThenIfSuccess(_json.Serialize);
             if (content.IsError)
             {
                 SetAside(path, content.Error!);
-                continue;
+                return null;
             }
 
             MessageFiles.Overwrite(path, content.Value);
-            claimed.Add(leased.Value);
+            return leased.Value;
         }
-
-        return new ClaimResult<ReceivedMessage>(claimed, MessageFiles.NextDueAtUtc(_folders));
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private Error? Update(ReceivedMessage message, Func<DeliveryState, DeliveryState> change)

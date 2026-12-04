@@ -79,6 +79,8 @@ services.AddMsgHatch()
 ### 0.16.1 (2026-12-03)
 
 - The inbox, outbox, and registry settings stores give `Errors.OperationCancelled` for a cancelled token, and open no connection (D-15). `Microsoft.Data.Sqlite` does not stop the wait for a busy database when the token cancels, so a stop can wait up to the command timeout. The section Options says so.
+- A SQLite error gives an error type by its code (D-14): a read-only database or a refused permission gives `Rejected`, a corrupt file or a file that is not a database gives `SerializationFailed`, and each other error gives `Unavailable`. So a sender does not try again an error that a retry cannot fix.
+- A null query or a null list of ids throws `ArgumentNullException` before the store opens a connection. Before, it gave `SerializationFailed` (D-14).
 
 ### 0.16.0 (2026-12-02)
 

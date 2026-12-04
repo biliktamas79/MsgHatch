@@ -8,9 +8,9 @@ namespace MsgHatch.Data.FileSystem;
 /// <summary>
 /// The folder helper of the two file stores (section 4.5, D26). A message folder has the status folders
 /// <c>pending</c>, <c>claimed</c>, <c>done</c>, <c>failed</c>, and <c>cancelled</c>. A file name is
-/// <c>{dueAtUtc:yyyyMMddHHmmssfff}_{sequence}_{key}.json</c>. The sequence counts the files of one instance with the
-/// same due time, so a sort by name keeps the insert order of the messages with the same due time. A marker
-/// <c>ids/{tenantFolder}/{id}</c> under the root of a store records each stored key.
+/// <c>{dueAtUtc:yyyyMMddHHmmssfff}_{sequence}_{key}.json</c>. The sequence counts the files that one instance adds, and a
+/// change of the due time keeps it, so a sort by name keeps the add order of the messages with the same due time (D144,
+/// D-12). A marker <c>ids/{tenantFolder}/{id}</c> under the root of a store records each stored key.
 /// </summary>
 internal sealed class MessageFiles
 {
@@ -24,9 +24,7 @@ internal sealed class MessageFiles
     private static readonly string[] _dueFolders = [_pending, _claimed];
     private static readonly string[] _statusFolders = [_pending, _claimed, "done", "failed", "cancelled"];
 
-    private readonly Lock _lock = new();
     private readonly Lock _claimLock = new();
-    private string _lastTime = string.Empty;
     private int _sequence;
 
     /// <summary>
@@ -98,7 +96,8 @@ internal sealed class MessageFiles
 
     /// <summary>
     /// Runs a change of the files of one instance while no claim and no other change of the instance runs, so a retry,
-    /// a cancel, or a try record never moves a file that a claim or another change moves at the same time.
+    /// a cancel, a try record, a purge, or the lease write of a claim never moves or deletes a file that another of them
+    /// moves at the same time (D-11).
     /// </summary>
     public T WhileNoClaimRuns<T>(Func<T> change)
     {
@@ -194,14 +193,46 @@ internal sealed class MessageFiles
 
     /// <summary>
     /// Reads each file with its reader, and skips a file that the code cannot read, for example invalid JSON or a newer
-    /// version (D167).
+    /// version (D167). It also skips a file that a claim renamed or holds open after the list of the folder (D-9).
     /// </summary>
     // ponytail: a query reads each file, use a database store for a large outbox
     public static IEnumerable<(string Path, T Message)> ReadEach<T>(IEnumerable<string> paths, Func<byte[], ErrorOr<T>> read) =>
         from path in paths
-        let message = read(File.ReadAllBytes(path))
+        let content = ContentOrNull(path)
+        where content is not null
+        let message = read(content)
         where message.IsSuccess
         select (path, message.Value);
+
+    /// <summary>
+    /// Opens a lock file with <see cref="FileShare.None"/>, or gives null when another caller holds it. The open file is the
+    /// lock: Windows refuses a second open, and Linux and macOS take an exclusive advisory lock. The end of a process
+    /// releases the lock, and the empty lock file stays.
+    /// </summary>
+    public static FileStream? TryLock(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        try
+        {
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private static byte[]? ContentOrNull(string path)
+    {
+        try
+        {
+            return File.ReadAllBytes(path);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Deletes the file of a purged message and the marker of its key, so that its id is a new message when it comes again.</summary>
     public static void DeletePurged(string path, string marker)
@@ -226,13 +257,8 @@ internal sealed class MessageFiles
 
     private string NewName(DateTime dueAtUtc, string key)
     {
-        var time = TimeOf(dueAtUtc);
-        lock (_lock)
-        {
-            _sequence = string.Equals(time, _lastTime, StringComparison.Ordinal) ? _sequence + 1 : 0;
-            _lastTime = time;
-            return $"{time}_{_sequence.ToString("D10", CultureInfo.InvariantCulture)}_{key}.json";
-        }
+        var sequence = (uint)Interlocked.Increment(ref _sequence);
+        return $"{TimeOf(dueAtUtc)}_{sequence.ToString("D10", CultureInfo.InvariantCulture)}_{key}.json";
     }
 
     private static IEnumerable<DueFile> DueFiles(IReadOnlyList<string> folders, DateTime nowUtc) =>
@@ -301,10 +327,15 @@ internal sealed class MessageFiles
 
     private static string WriteTemporary(string path, byte[] content)
     {
-        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        FileFailures.ThrowIfANameIsTooLong(temporary);
+        var temporary = Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}.tmp");
+        FileFailures.ThrowIfANameIsTooLong(path);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(temporary, content);
+        using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(content);
+            stream.Flush(flushToDisk: true);
+        }
+
         return temporary;
     }
 
@@ -312,10 +343,12 @@ internal sealed class MessageFiles
 
     private static string StatusFolderOf(DeliveryStatus status) => status switch
     {
+        DeliveryStatus.Pending => _pending,
         DeliveryStatus.Done => "done",
         DeliveryStatus.Failed => "failed",
         DeliveryStatus.Cancelled => "cancelled",
-        _ => _pending,
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(status), status, $"A message file needs a known delivery status. The status {(int)status} has no folder."),
     };
 
     private static string WithDueAt(string name, DateTime dueAtUtc) => string.Concat(TimeOf(dueAtUtc), name.AsSpan(_timeFormat.Length));

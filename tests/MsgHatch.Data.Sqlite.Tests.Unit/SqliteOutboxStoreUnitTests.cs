@@ -4,6 +4,7 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.Contracts;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
@@ -19,6 +20,60 @@ public sealed class SqliteOutboxStoreUnitTests()
     private const string _isoTime = "2030-01-01T00:00:00.0000000Z";
 
     private const string _firstWriterChange = "UPDATE MsgHatchOutbox SET LastError = 'first writer'";
+
+    public static TheoryData<string, Func<IOutboxStore, CancellationToken, Task>> NullArgumentRows => new()
+    {
+        { "query", static (store, ct) => store.QueryAsync(null!, ct).AsTask() },
+        { "query", static (store, ct) => store.CountAsync(null!, ct).AsTask() },
+        { "ids", static (store, ct) => store.RetryAsync(null!, TestHost.Start.UtcDateTime, 0, ct).AsTask() },
+        { "ids", static (store, ct) => store.CancelAsync(null!, TestHost.Start.UtcDateTime, ct).AsTask() },
+    };
+
+    [Theory]
+    [MemberData(nameof(NullArgumentRows))]
+    public async Task TenantStoreMethod_NullArgument_ThrowsArgumentNullExceptionBeforeTheDatabase_D385(
+        string parameter, Func<IOutboxStore, CancellationToken, Task> call)
+    {
+        // Arrange
+        var store = TenantStore(T1);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => call(store, Ct));
+
+        // Assert
+        Assert.Equal(parameter, Assert.IsType<ArgumentNullException>(exception).ParamName);
+    }
+
+    [Fact]
+    public async Task AddAsync_ReadOnlyDatabase_GivesRejected_D385()
+    {
+        // Arrange
+        await TenantStore(T1).AddAsync([AMessage(T1)], Ct);
+        var readOnly = new SqliteOutboxStore(
+            $"{Store.ConnectionString};Mode=ReadOnly;Pooling=False", new MsgHatchJson(TestContentTypes.ARegistry())); // read-only
+
+        // Act
+        var error = await readOnly.For(T1).AddAsync([AMessage(T1)], Ct);
+
+        // Assert
+        Assert.Equal(Errors.Rejected, error?.Type);
+    }
+
+    [Fact]
+    public async Task AddAsync_FileThatIsNotADatabase_GivesSerializationFailed_D385()
+    {
+        // Arrange
+        using var folder = new TenantDatabaseFolder();
+        await File.WriteAllTextAsync(Path.Combine(folder.FolderPath, "text.db"), new string('x', 1024), Ct); // not a database
+        var store = new SqliteOutboxStore(
+            $"{folder.ConnectionStringOf("text.db")};Pooling=False", new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var error = await store.For(T1).AddAsync([AMessage(T1)], Ct);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, error?.Type);
+    }
 
     [Fact]
     public async Task AddAsync_CancelledToken_ReturnsOperationCancelledAndWritesNothing()

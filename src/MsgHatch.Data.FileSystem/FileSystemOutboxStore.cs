@@ -21,6 +21,7 @@ namespace MsgHatch.Data.FileSystem;
 public sealed class FileSystemOutboxStore : IOutboxDispatchStore
 {
     private const string _statesFolderName = "states";
+    private const string _checkLockName = "check.lock";
 
     private readonly MsgHatchJson _json;
     private readonly MessageFiles _files = new();
@@ -57,7 +58,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => LatestStateOf(channel)?.ToDown() is { } down
                 ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
-                : Claim(channel, maxCount, nowUtc, nowUtc + lease)));
+                : _files.WhileNoClaimRuns(() => Claim(channel, maxCount, nowUtc, nowUtc + lease))));
 
     /// <inheritdoc />
     public ValueTask<Error?> RecordTryAsync(
@@ -83,7 +84,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => ErrorOr<int>.ForValue(Purge(finishedBeforeUtc, maxCount))));
+            : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
@@ -122,6 +123,24 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         var claimed = new List<OutgoingMessage>();
         foreach (var path in _files.ClaimDue(folders, maxCount, nowUtc, leaseUntilUtc))
         {
+            if (LeaseOf(path, leaseUntilUtc) is { } leased)
+            {
+                claimed.Add(leased);
+            }
+        }
+
+        return new ClaimResult<OutgoingMessage>(claimed, MessageFiles.NextDueAtUtc(folders));
+    }
+
+    /// <summary>
+    /// Writes the lease into a claimed file, and gives the leased message. It gives null for a file that it sets aside, and
+    /// for a file that a query of another process holds open, so the other files of the claim go on (D-10). Such a file
+    /// stays in <c>claimed</c>, and is due again at the end of the lease.
+    /// </summary>
+    private OutgoingMessage? LeaseOf(string path, DateTime leaseUntilUtc)
+    {
+        try
+        {
             var oldContent = File.ReadAllBytes(path);
             var leased = _json.DeserializeOutgoing(oldContent)
                 .ThenIfSuccess(message => ErrorOr<OutgoingMessage>.ForValue(Leased(message, leaseUntilUtc)));
@@ -129,14 +148,16 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             if (content.IsError)
             {
                 SetAside(path, content.Error!);
-                continue;
+                return null;
             }
 
             MessageFiles.Overwrite(path, content.Value);
-            claimed.Add(leased.Value);
+            return leased.Value;
         }
-
-        return new ClaimResult<OutgoingMessage>(claimed, MessageFiles.NextDueAtUtc(folders));
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private MessagePage<OutgoingMessageSummary> Query(TenantKey key, OutboxQuery query)
@@ -316,38 +337,43 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             VersionedFile.Write(row, FileStoreJsonContext.Default.ChannelState));
 
     /// <summary>
-    /// Moves the next check time of the latest state row while its file is open with <see cref="FileShare.None"/>, so of two
-    /// parallel callers only one can start the check. A caller that cannot open the file does not start the check.
+    /// Moves the next check time of the latest state row while it holds the lock file <c>states/check.lock</c> of the
+    /// channel, so of two parallel callers only one can start the check. It writes the row through a temporary file and a
+    /// rename, so a crash never leaves half a row (D-5). A caller that cannot take the lock or open the row does not start the
+    /// check.
     /// </summary>
     private bool TryMoveNextCheck(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc)
     {
-        if (StateFilesOf(ChannelFolder(_root, channel)).LastOrDefault() is not { } path)
+        var folder = ChannelFolder(_root, channel);
+        if (StateFilesOf(folder).LastOrDefault() is not { } path
+            || MessageFiles.TryLock(Path.Combine(folder, _statesFolderName, _checkLockName)) is not { } checkLock)
         {
             return false;
         }
 
-        FileStream stream;
+        using (checkLock)
+        {
+            if (StateFileOrNull(path) is not { } latest
+                || latest is not { Kind: ChannelStateKind.Down, Reason: ChannelDownReason.Errors } || latest.NextCheckAtUtc > nowUtc)
+            {
+                return false;
+            }
+
+            MessageFiles.Overwrite(path, VersionedFile.Write(latest with { NextCheckAtUtc = nextCheckAtUtc }, FileStoreJsonContext.Default.ChannelState));
+            return true;
+        }
+    }
+
+    /// <summary>Reads a state file, or gives null when another caller holds it open with no sharing.</summary>
+    private static ChannelState? StateFileOrNull(string path)
+    {
         try
         {
-            stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return ReadStateFile(path);
         }
         catch (IOException)
         {
-            return false;
-        }
-
-        using (stream)
-        {
-            var latest = VersionedFile.Read(stream, FileStoreJsonContext.Default.ChannelState, path);
-            var due = latest is { Kind: ChannelStateKind.Down, Reason: ChannelDownReason.Errors } && latest.NextCheckAtUtc <= nowUtc;
-            if (due)
-            {
-                stream.SetLength(0);
-                stream.Position = 0;
-                stream.Write(VersionedFile.Write(latest with { NextCheckAtUtc = nextCheckAtUtc }, FileStoreJsonContext.Default.ChannelState));
-            }
-
-            return due;
+            return null;
         }
     }
 

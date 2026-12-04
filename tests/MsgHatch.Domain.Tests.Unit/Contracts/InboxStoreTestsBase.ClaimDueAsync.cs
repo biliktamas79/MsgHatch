@@ -57,6 +57,23 @@ public abstract partial class InboxStoreTestsBase<TStore>
     }
 
     [Fact]
+    public async Task ClaimDueAsync_TwoAddsOfOneDueTimeWithAnAddOfALaterDueTimeBetween_ReturnsTheTwoInTheOrderOfTheirAdd_D385()
+    {
+        // Arrange
+        var first = await AddAsync(AMessage(T1, id: new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff"), nextTryAtUtc: Now.AddSeconds(-2)));
+        var later = await AddAsync(AMessage(T1, nextTryAtUtc: Now.AddSeconds(-1)));
+        var second = await AddAsync(AMessage(T1, id: new Guid("00000000-0000-0000-0000-000000000001"), nextTryAtUtc: Now.AddSeconds(-2)));
+
+        // Act
+        var result = await ClaimAsync();
+
+        // Assert
+        Assert.Equal(
+            [first.Delivery.Id, second.Delivery.Id, later.Delivery.Id],
+            result.Value.Messages.Select(static message => message.Delivery.Id));
+    }
+
+    [Fact]
     public async Task ClaimDueAsync_MessageThatIsNotDueYet_ClaimsNothingAndGivesItsTimeAsNextDue()
     {
         // Arrange

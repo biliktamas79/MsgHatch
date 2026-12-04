@@ -46,6 +46,15 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- Each changed file goes to a temporary file in its folder, to the disk with `Flush(flushToDisk: true)`, and then a rename gives it its name: also a state row of a channel and a registry entry (D-5, D-6). So a crash leaves the old file or the new file whole. The temporary file has a short name, so a tenant of the inbox can have an escaped name of 184 characters, and not only of 147.
+- `TryStartChannelCheckAsync` takes the lock file `states/check.lock` of the channel, and a change or a delete of a registry entry takes the lock file `registry/write.lock` (D-5). An instance of 0.16.0 does not take these locks, so stop each instance of 0.16.0 on the folder before the first instance of 0.16.1 starts.
+- A query, a count, and a purge skip a message file that a claim renames or that another process holds open, and give the other messages, not `Unavailable` for the whole call (D-9). A claim leaves a file that a query holds open in `claimed` until the lease ends, and claims the other files (D-10).
+- A purge and the lease write of a claim run while no other change of the store instance runs, so a race no longer lists a message two times (D-11).
+- One counter of the store instance gives the sequence of each file name. So messages with the same due time are claimed in the order of their add, also when an add of another due time comes between them (D-12, D144).
+- A message with an unknown `DeliveryStatus` throws `ArgumentOutOfRangeException`, and the store writes no file. Before, the file went to `pending` (D-17).
+
 ### 0.16.0 (2026-12-02)
 
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.

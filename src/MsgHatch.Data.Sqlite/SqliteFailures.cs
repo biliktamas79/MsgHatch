@@ -1,13 +1,16 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using MsgHatch.Domain.Failures;
+using SQLitePCL;
 
 namespace MsgHatch.Data.Sqlite;
 
 /// <summary>
 /// The boundary of the database operations of the stores: a store returns an <see cref="Error"/>, and does not throw. A
-/// SQLite failure, for example a busy database after the command timeout, gives <see cref="Errors.Unavailable"/>. A
-/// down state or a subscription that a person changed into an invalid value gives
+/// SQLite failure gives an error type by its <see cref="SqliteException.SqliteErrorCode"/> (D-14 of D385): a read-only
+/// database or a refused permission gives <see cref="Errors.Rejected"/>, a corrupt file or a file that is not a database
+/// gives <see cref="Errors.SerializationFailed"/>, and each other code, for example a busy database after the command
+/// timeout, gives <see cref="Errors.Unavailable"/>. A down state or a subscription that a person changed into an invalid value gives
 /// <see cref="Errors.SerializationFailed"/>. A schema version that is newer than the code gives
 /// <see cref="Errors.UnsupportedVersion"/> (D376). A cancelled token gives <see cref="Errors.OperationCancelled"/> before
 /// the operation opens a connection. Microsoft.Data.Sqlite does not stop a busy wait when the token cancels, so a call
@@ -51,9 +54,16 @@ internal static class SqliteFailures
 
     private static Error? ErrorOf(Exception exception) => exception switch
     {
-        SqliteException => new Error(Errors.Unavailable, exception.Message, exception),
+        SqliteException sqlite => new Error(TypeOf(sqlite), exception.Message, exception),
         FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, exception.Message, exception),
         InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
         _ => null,
+    };
+
+    private static ErrorType TypeOf(SqliteException exception) => (exception.SqliteErrorCode & 0xFF) switch
+    {
+        raw.SQLITE_READONLY or raw.SQLITE_PERM or raw.SQLITE_AUTH => Errors.Rejected,
+        raw.SQLITE_CORRUPT or raw.SQLITE_NOTADB => Errors.SerializationFailed,
+        _ => Errors.Unavailable,
     };
 }

@@ -3,6 +3,7 @@ using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.Contracts;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
@@ -15,6 +16,29 @@ public sealed class SqliteInboxStoreUnitTests()
         static (store, key) => store.For(key),
         static store => new SqliteInboxStoreTestData(store))
 {
+    public static TheoryData<string, Func<IInboxStore, CancellationToken, Task>> NullArgumentRows => new()
+    {
+        { "query", static (store, ct) => store.QueryAsync(null!, ct).AsTask() },
+        { "query", static (store, ct) => store.CountAsync(null!, ct).AsTask() },
+        { "ids", static (store, ct) => store.RetryAsync(null!, TestHost.Start.UtcDateTime, 0, ct).AsTask() },
+        { "ids", static (store, ct) => store.CancelAsync(null!, TestHost.Start.UtcDateTime, ct).AsTask() },
+    };
+
+    [Theory]
+    [MemberData(nameof(NullArgumentRows))]
+    public async Task TenantStoreMethod_NullArgument_ThrowsArgumentNullExceptionBeforeTheDatabase_D385(
+        string parameter, Func<IInboxStore, CancellationToken, Task> call)
+    {
+        // Arrange
+        var store = TenantStore(T1);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => call(store, Ct));
+
+        // Assert
+        Assert.Equal(parameter, Assert.IsType<ArgumentNullException>(exception).ParamName);
+    }
+
     [Fact]
     public async Task AddAsync_CancelledToken_ReturnsOperationCancelledAndWritesNothing()
     {

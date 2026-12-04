@@ -184,6 +184,22 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
     }
 
     [Fact]
+    public async Task SaveChannelEntryAsync_UpdateWhileAnotherWriterHoldsTheWriteLock_GivesUnavailableAndKeepsTheEntry_D385()
+    {
+        // Arrange
+        var stored = AChannelEntry(Email, revision: 1);
+        await Store.SaveChannelEntryAsync(stored, Ct);
+        await using var writeLock = new FileStream(
+            Path.Combine(Store.RootPath, "registry", "write.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        // Act
+        var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2, displayName: "New"), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, stored), (error?.Type, Assert.Single((await Store.GetEntriesAsync(Ct)).Value.Channels)));
+    }
+
+    [Fact]
     public async Task SaveChannelEntryAsync_FileThatAnotherWriterHolds_GivesUnavailable()
     {
         // Arrange

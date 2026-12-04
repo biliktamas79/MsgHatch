@@ -9,13 +9,14 @@ namespace MsgHatch.Data.FileSystem;
 /// <summary>
 /// The registry settings in JSON files (section 4.20): one file for each entry, <c>{RootPath}/registry/channels/{channel}.json</c>
 /// and <c>{RootPath}/registry/message-types/{type}.json</c>. A new entry is a file that the store creates only when no
-/// file exists. A change opens the file with <see cref="FileShare.None"/>, checks the stored revision, and writes the
-/// entry in the same open file, so of two writers only one changes it.
+/// file exists. A change and a delete hold the lock file <c>{RootPath}/registry/write.lock</c>, so of two writers only one
+/// changes the entry. Each write goes through a temporary file and a rename, so a crash never leaves half an entry (D-5).
 /// </summary>
 public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
 {
     private readonly string _channels;
     private readonly string _messageTypes;
+    private readonly string _writeLock;
 
     /// <summary>Makes the store on a folder.</summary>
     /// <param name="rootPath">The root folder of the file stores. The entries are under <c>{rootPath}/registry</c>.</param>
@@ -25,6 +26,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         RootPath = rootPath;
         _channels = Path.Combine(rootPath, "registry", "channels");
         _messageTypes = Path.Combine(rootPath, "registry", "message-types");
+        _writeLock = Path.Combine(rootPath, "registry", "write.lock");
     }
 
     /// <summary>The root folder of the file stores.</summary>
@@ -79,46 +81,32 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         return VersionedFile.Read(stream, json, path);
     }
 
-    private static Error? Save<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf) =>
+    private Error? Save<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf) =>
         revision == 1 ? Create(path, entry, json) : Replace(path, entry, revision, json, revisionOf);
 
-    private static Error? Create<T>(string path, T entry, JsonTypeInfo<T> json)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        try
-        {
-            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            stream.Write(VersionedFile.Write(entry, json));
-            return null;
-        }
-        catch (IOException) when (File.Exists(path))
-        {
-            return Conflict(revision: 1);
-        }
-    }
+    private static Error? Create<T>(string path, T entry, JsonTypeInfo<T> json) =>
+        MessageFiles.TryCreate(path, VersionedFile.Write(entry, json)) ? null : Conflict(revision: 1);
 
-    private static Error? Replace<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf)
+    private Error? Replace<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf)
     {
+        using var writeLock = LockOrThrow();
         if (!File.Exists(path))
         {
             return Conflict(revision);
         }
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var stored = revisionOf(VersionedFile.Read(stream, json, path));
-        if (stored != revision - 1)
+        if (revisionOf(ReadFile(path, json)) != revision - 1)
         {
             return Conflict(revision);
         }
 
-        stream.SetLength(0);
-        stream.Position = 0;
-        stream.Write(VersionedFile.Write(entry, json));
+        MessageFiles.Overwrite(path, VersionedFile.Write(entry, json));
         return null;
     }
 
-    private static Error? Delete(string path)
+    private Error? Delete(string path)
     {
+        using var writeLock = LockOrThrow();
         if (File.Exists(path))
         {
             File.Delete(path);
@@ -126,6 +114,10 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
 
         return null;
     }
+
+    /// <summary>Takes the write lock of the registry, or throws <see cref="IOException"/>, which gives <see cref="Errors.Unavailable"/>.</summary>
+    private FileStream LockOrThrow() =>
+        MessageFiles.TryLock(_writeLock) ?? throw new IOException("Another writer of the registry holds its write lock. Save the entry again.");
 
     private static Error Conflict(int revision) =>
         new(Errors.Conflict, $"The save of the revision {revision} needs the stored revision {revision - 1}, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");

@@ -136,7 +136,6 @@ internal sealed class SqliteManagement(string table, string typeColumn, string c
     /// <param name="tenant">The key of a tenant store, or null for all tenants.</param>
     public IReadOnlyList<MessageCount> Count(string connectionString, TrafficQuery query, TenantKey? tenant)
     {
-        ArgumentNullException.ThrowIfNull(query);
         using var connection = SqliteSchema.Core.Open(connectionString);
         using var command = connection.Command(_count)
             .With("@tenantId", tenant is { } key ? SqliteValues.Tenant(key.Tenant) : null)
@@ -154,11 +153,8 @@ internal sealed class SqliteManagement(string table, string typeColumn, string c
         return counts;
     }
 
-    private static SqliteCommand WithIds(SqliteCommand command, TenantKey key, IReadOnlyList<Guid> ids)
-    {
-        ArgumentNullException.ThrowIfNull(ids);
-        return command.With("@tenantId", SqliteValues.Tenant(key.Tenant)).With("@ids", SqliteValues.Ids(ids));
-    }
+    private static SqliteCommand WithIds(SqliteCommand command, TenantKey key, IReadOnlyList<Guid> ids) =>
+        command.With("@tenantId", SqliteValues.Tenant(key.Tenant)).With("@ids", SqliteValues.Ids(ids));
 
     private static MessageCount CountOf(SqliteDataReader row) =>
         new(

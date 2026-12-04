@@ -345,7 +345,6 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
 
     private MessagePage<OutgoingMessageSummary> Query(TenantKey key, OutboxQuery query)
     {
-        ArgumentNullException.ThrowIfNull(query);
         using var connection = SqliteSchema.Core.Open(ConnectionString);
         using var command = SqliteManagement.WithFilters(
                 connection.Command(_query), key, query.Ids, query.Status, query.Type, query.CreatedFromUtc, query.CreatedToUtc,
@@ -384,22 +383,34 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
         public ValueTask<Error?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) =>
             ValueTask.FromResult(store.Add(key, messages, ct));
 
-        public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query)), ct));
+        public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            return ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query)), ct));
+        }
 
         public ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) =>
             ValueTask.FromResult(SqliteFailures.Run(() => store.Get(key, id), ct));
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(SqliteFailures.Run(() =>
+        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            return ValueTask.FromResult(SqliteFailures.Run(() =>
                 ErrorOr<IReadOnlyList<MessageCount>>.ForValue(SqliteManagement.Outbox.Count(store.ConnectionString, query, key)), ct));
+        }
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
-            ValueTask.FromResult(SqliteFailures.Run(() =>
+        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(ids);
+            return ValueTask.FromResult(SqliteFailures.Run(() =>
                 ErrorOr<int>.ForValue(SqliteManagement.Outbox.Retry(store.ConnectionString, key, ids, nowUtc, addedTries)), ct));
+        }
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-            ValueTask.FromResult(SqliteFailures.Run(() =>
+        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+        {
+            ArgumentNullException.ThrowIfNull(ids);
+            return ValueTask.FromResult(SqliteFailures.Run(() =>
                 ErrorOr<int>.ForValue(SqliteManagement.Outbox.Cancel(store.ConnectionString, key, ids, nowUtc)), ct));
+        }
     }
 }
