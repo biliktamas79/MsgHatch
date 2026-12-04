@@ -59,8 +59,8 @@
             <End>
                 @if (_message is not null)
                 {
-                    <button type="button" class="btn btn-outline-danger" data-action="cancel" @onclick="CancelAsync">Cancel</button>
-                    <button type="button" class="btn btn-primary" data-action="retry" @onclick="RetryAsync">Retry</button>
+                    <button type="button" class="btn btn-outline-danger" data-action="cancel" disabled="@_busy" @onclick="CancelAsync">Cancel</button>
+                    <button type="button" class="btn btn-primary" data-action="retry" disabled="@_busy" @onclick="RetryAsync">Retry</button>
                 }
             </End>
         </AdminActions>
@@ -72,6 +72,7 @@
     private ReceivedMessageSummary? _message;
     private Error? _loadError;
     private ErrorOr<DeliveryActionResult>? _result;
+    private bool _busy;
 
     /// <summary>The id of the received message, from the address.</summary>
     [Parameter]
@@ -105,13 +106,24 @@
 
     private Task<ErrorOr<MessageContent>> LoadContentAsync() => Queries.GetReceivedContentAsync(Id, _life.Token).AsTask();
 
-    private async Task RetryAsync() => await ShowResultAsync(await Commands.RetryReceivedAsync(OneMessage, _life.Token));
+    private Task RetryAsync() => RunAsync(() => Commands.RetryReceivedAsync(OneMessage, _life.Token));
 
-    private async Task CancelAsync() => await ShowResultAsync(await Commands.CancelReceivedAsync(OneMessage, _life.Token));
+    private Task CancelAsync() => RunAsync(() => Commands.CancelReceivedAsync(OneMessage, _life.Token));
 
-    private async Task ShowResultAsync(ErrorOr<DeliveryActionResult> result)
+    /// <summary>
+    /// Runs a retry or a cancel with both buttons disabled, and shows its result. A second click before the page shows the
+    /// disabled buttons makes no second call (I-13).
+    /// </summary>
+    private async Task RunAsync(Func<ValueTask<ErrorOr<DeliveryActionResult>>> action)
     {
-        _result = result;
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _result = await action();
+        _busy = false;
         await LoadAsync();
     }
 

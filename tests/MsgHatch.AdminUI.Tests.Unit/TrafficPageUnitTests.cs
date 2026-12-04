@@ -267,6 +267,24 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void ConfirmPurge_SecondClickWhileThePurgeRuns_MakesNoSecondCall_I13()
+    {
+        // Arrange
+        DeliveryCommands.PurgeAsync(default, default, Arg.Any<CancellationToken>())
+            .ReturnsForAnyArgs(new ValueTask<ErrorOr<DeletedMessages>>(new TaskCompletionSource<ErrorOr<DeletedMessages>>().Task));
+        var cut = Render<TrafficPage>();
+        cut.Find("[data-action=purge]").Click();
+        cut.Find("[data-action=confirm-purge]").Click();
+
+        // Act
+        cut.Find("[data-action=confirm-purge]").Click();
+
+        // Assert
+        Assert.True(cut.Find("[data-action=confirm-purge]").HasAttribute("disabled"));
+        DeliveryCommands.ReceivedWithAnyArgs(1).PurgeAsync(default, default, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void ConfirmPurge_MaximumZero_ShowsValidationFailedInTheDialogAndPurgesNothing()
     {
         // Arrange

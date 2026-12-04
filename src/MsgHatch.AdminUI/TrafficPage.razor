@@ -94,7 +94,7 @@
         <button type="button" class="btn btn-outline-secondary" data-action="back" @onclick="() => _purgeOpen = false">Back</button>
     </Start>
     <End>
-        <button type="button" class="btn btn-danger" data-action="confirm-purge" @onclick="PurgeAsync">Purge</button>
+        <button type="button" class="btn btn-danger" data-action="confirm-purge" disabled="@_purging" @onclick="PurgeAsync">Purge</button>
     </End>
 </AdminDialog>
 
@@ -109,6 +109,7 @@
     private DateTime? _purgeBefore;
     private int _purgeMaxCount = _defaultMaxCount;
     private Error? _purgeError;
+    private bool _purging;
 
     private IDeliveryQueries Queries => Services.GetRequiredKeyedService<IDeliveryQueries>(TenantKey.None);
 
@@ -153,15 +154,23 @@
         (_purgeBefore, _purgeMaxCount, _purgeError, _purgeOpen) = (now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)), _defaultMaxCount, null, true);
     }
 
+    /// <summary>Purges once: a second click before the page shows the disabled button makes no second call (I-13).</summary>
     private async Task PurgeAsync()
     {
+        if (_purging)
+        {
+            return;
+        }
+
         _purgeError = _purgeBefore is null ? new Error(Errors.ValidationFailed, "The purge must have a finish time. Set the field Finished before (UTC).") : DeliveryRules.CheckPurge(TenantKey.None, _purgeBefore.Value, _purgeMaxCount);
         if (_purgeError is not null)
         {
             return;
         }
 
+        _purging = true;
         var deleted = await Commands.PurgeAsync(DateTime.SpecifyKind(_purgeBefore!.Value, DateTimeKind.Utc), _purgeMaxCount, _life.Token);
+        _purging = false;
         if (deleted.IsError)
         {
             _purgeError = deleted.Error;

@@ -127,6 +127,27 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
         DeliveryQueries.Received(2).GetReceivedMessagesAsync(Arg.Is<InboxQuery>(query => IsOneMessage(query)), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("retry")]
+    [InlineData("cancel")]
+    public void Click_SecondClickWhileTheActionRuns_MakesNoSecondCall_I13(string action)
+    {
+        // Arrange
+        GivenMessage(Summary());
+        var running = new ValueTask<ErrorOr<DeliveryActionResult>>(new TaskCompletionSource<ErrorOr<DeliveryActionResult>>().Task);
+        DeliveryCommands.RetryReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
+        DeliveryCommands.CancelReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
+        var cut = RenderPage();
+        cut.Find($"[data-action={action}]").Click();
+
+        // Act
+        cut.Find($"[data-action={action}]").Click();
+
+        // Assert
+        Assert.Equal([true, true], cut.FindAll("[data-action=retry], [data-action=cancel]").Select(static button => button.HasAttribute("disabled")));
+        Assert.Single(DeliveryCommands.ReceivedCalls());
+    }
+
     [Fact]
     public void ClickCancel_ChangedZero_ShowsThatTheMessageDidNotChange()
     {

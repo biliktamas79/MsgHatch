@@ -35,6 +35,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 - Each page and dialog that calls an API cancels its calls when it closes, and makes no navigation and no callback after a call that its close cancelled (D384). The page Live traffic starts no watch after its close (I-2).
 - A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call, and the page loads its data one time (I-9).
 - The page Live traffic reads the scopes again each 5 seconds while it can watch no scope, so a tenant that starts later shows with no reload of the page (I-11). `TrafficHistory.Interval` keeps a value below 1 as 1 (I-12).
+- Purge on the page Traffic, and Retry and Cancel on the pages of an outgoing and a received message, are disabled while their call runs, and a second click makes no second call (I-13).
 
 ### 0.16.0 (2026-12-02)
 
