@@ -42,6 +42,11 @@ The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- `UseMongoDbSubscriptionStore` has `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because the MongoDB driver is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.
+- The package depends on `MsgHatch.Data.MongoDb` with the exact version 0.19.0 (D372), which marks its setup methods with `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400). Update the two packages together.
+
 ### 0.18.0 (2026-12-04)
 
 - The package depends on `MsgHatch.Data.MongoDb` with the exact version 0.18.0 (D372), which keeps the response of the provider with each publish try (D409). Update the two packages together.

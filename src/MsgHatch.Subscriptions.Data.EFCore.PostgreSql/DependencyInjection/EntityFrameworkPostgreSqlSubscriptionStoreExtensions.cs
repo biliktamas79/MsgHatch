@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using MsgHatch.Data.EFCore.PostgreSql.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Subscriptions.Data.EFCore.DependencyInjection;
@@ -19,6 +20,8 @@ public static class EntityFrameworkPostgreSqlSubscriptionStoreExtensions
     /// <param name="connectionString">The connection string of the PostgreSQL database.</param>
     /// <param name="configureNpgsql">An optional change of the Npgsql options, for example a retry on a transient failure.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkPostgreSqlSubscriptionStore(
         this MsgHatchBuilder builder, string connectionString, Action<NpgsqlDbContextOptionsBuilder>? configureNpgsql = null)
     {

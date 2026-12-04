@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +23,8 @@ public static class EntityFrameworkMigrationExtensions
     /// </param>
     /// <param name="ct">The cancel token.</param>
     /// <returns>The task of the migration.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static async ValueTask MigrateMsgHatchAsync(
         this IServiceProvider services, Action<DbContextOptionsBuilder>? configure = null, CancellationToken ct = default)
     {
@@ -38,6 +41,8 @@ public static class EntityFrameworkMigrationExtensions
     /// </summary>
     /// <param name="services">The services of a host with a setup method of the EF Core stores.</param>
     /// <returns>The script.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static string ScriptMsgHatchMigrations(this IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);

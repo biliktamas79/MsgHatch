@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using MsgHatch.Data.EFCore.Model;
 
@@ -15,6 +16,8 @@ public static class EntityFrameworkStoreDialectExtensions
     /// <param name="builder">The options of a context.</param>
     /// <param name="dialect">The dialect.</param>
     /// <returns>The options.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static DbContextOptionsBuilder UseEntityFrameworkStoreDialect(this DbContextOptionsBuilder builder, IEntityFrameworkStoreDialect dialect)
     {
         ArgumentNullException.ThrowIfNull(builder);

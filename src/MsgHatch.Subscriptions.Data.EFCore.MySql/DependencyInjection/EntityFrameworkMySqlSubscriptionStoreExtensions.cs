@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MsgHatch.Data.EFCore.MySql.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
@@ -19,6 +20,8 @@ public static class EntityFrameworkMySqlSubscriptionStoreExtensions
     /// <param name="connectionString">The connection string of the MySQL database.</param>
     /// <param name="configureMySql">An optional change of the MySQL options, for example a retry on a transient failure.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkMySqlSubscriptionStore(
         this MsgHatchBuilder builder, string connectionString, Action<MySqlDbContextOptionsBuilder>? configureMySql = null)
     {

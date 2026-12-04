@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Data.EFCore;
@@ -26,6 +27,8 @@ public static class EntityFrameworkSubscriptionStoreExtensions
     /// <param name="builder">The builder of the setup.</param>
     /// <param name="configure">The options of the contexts, with the provider and its connection.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkSubscriptionStore(this MsgHatchBuilder builder, Action<DbContextOptionsBuilder> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);

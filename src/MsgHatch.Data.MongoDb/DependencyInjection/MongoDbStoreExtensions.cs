@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -25,6 +26,8 @@ public static class MongoDbStoreExtensions
     /// <param name="builder">The builder of the setup.</param>
     /// <param name="configure">An optional change of the options in code.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.MongoDb)]
+    [RequiresDynamicCode(NotTrimSafe.MongoDb)]
     public static MsgHatchBuilder UseMongoDbStores(this MsgHatchBuilder builder, Action<MongoDbStoreOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(builder);

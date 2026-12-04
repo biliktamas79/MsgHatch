@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using MsgHatch.Data.EFCore.Messages;
 using MsgHatch.Data.EFCore.Model;
@@ -20,6 +21,8 @@ public static class MsgHatchModelBuilderExtensions
     /// <param name="modelBuilder">The model of the context of the host.</param>
     /// <param name="context">The context of the host, which gives its MsgHatch options.</param>
     /// <returns>The model builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static ModelBuilder MapMsgHatchInbox(this ModelBuilder modelBuilder, DbContext context)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

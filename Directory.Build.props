@@ -83,6 +83,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ReadmeCheck.cs" Link="Shared/ReadmeCheck.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/PublicRecordsCheck.cs" Link="Shared/PublicRecordsCheck.cs"
       Condition="'$(PackageUnderTest)' != '' And Exists('$(MSBuildThisFileDirectory)src/$(PackageUnderTest)')" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/AotAttributesCheck.cs" Link="Shared/AotAttributesCheck.cs"
+      Condition="'$(PackageUnderTest)' != '' And Exists('$(MSBuildThisFileDirectory)src/$(PackageUnderTest)')" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/EntityFrameworkTestHost.cs" Link="Shared/EntityFrameworkTestHost.cs"
       Condition="$(MSBuildProjectName.Contains('.Data.EFCore.'))" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/EntityFrameworkHostContext.cs" Link="Shared/EntityFrameworkHostContext.cs"

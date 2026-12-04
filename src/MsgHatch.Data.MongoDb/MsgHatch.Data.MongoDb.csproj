@@ -17,4 +17,8 @@
     <InternalsVisibleTo Include="MsgHatch.Subscriptions.Data.MongoDb" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\NotTrimSafe.cs" Link="Shared\NotTrimSafe.cs" />
+  </ItemGroup>
+
 </Project>

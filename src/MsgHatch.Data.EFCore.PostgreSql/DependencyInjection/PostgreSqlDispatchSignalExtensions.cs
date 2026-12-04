@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,8 @@ public static class PostgreSqlDispatchSignalExtensions
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UsePostgreSqlDispatchSignal(this MsgHatchBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -36,6 +39,8 @@ public static class PostgreSqlDispatchSignalExtensions
     /// <param name="dataSource">The data source of the database of the stores.</param>
     /// <returns>The builder.</returns>
     /// <exception cref="ArgumentException">The data source has multiplexing.</exception>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UsePostgreSqlDispatchSignal(this MsgHatchBuilder builder, NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(builder);

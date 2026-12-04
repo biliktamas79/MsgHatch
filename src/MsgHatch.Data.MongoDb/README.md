@@ -63,6 +63,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- `UseMongoDbStores` and `UseMongoDbDispatchSignal` have `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because the MongoDB driver is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.
+
 ### 0.18.0 (2026-12-04)
 
 - Each publish try in the array `tries` has `providerResponse`, the text of the reply of the provider for a success, or null (D409). A cancel writes it as null. A try of an earlier version with no `providerResponse` reads as null, so the documents keep their format version.

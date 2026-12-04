@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -32,6 +33,8 @@ public static class EntityFrameworkMySqlStoreExtensions
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <param name="configureMySql">An optional change of the MySQL options, for example a retry on a transient failure.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkMySqlStores(
         this MsgHatchBuilder builder, string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions = null,
         Action<MySqlDbContextOptionsBuilder>? configureMySql = null)
@@ -55,6 +58,8 @@ public static class EntityFrameworkMySqlStoreExtensions
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <param name="configureMySql">An optional change of the MySQL options of the store contexts.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkMySqlStores<TContext>(
         this MsgHatchBuilder builder, string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions = null,
         Action<MySqlDbContextOptionsBuilder>? configureMySql = null)
