@@ -49,6 +49,39 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task VerifyAsync_SuccessForAType_LogsTheType_D37()
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime());
+        await provider.SeedScenarioAsync();
+        await using var scope = provider.CreateAsyncScope();
+        var request = _request with { Type = new MessageType("A") };
+
+        // Act
+        await scope.ServiceProvider.GetRequiredService<IRoutingVerifier>().VerifyAsync(request, Ct);
+
+        // Assert
+        var record = Assert.Single(VerifierRecords(provider));
+        Assert.Equal((1136, request.Type!.Value.Name), (record.Id.Id, record.GetStructuredStateValue("MessageType")));
+    }
+
+    [Fact]
+    public async Task VerifyAsync_ErrorOfTheStoreForAType_LogsTheType_D37()
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(Errors.Unavailable)));
+        await using var scope = provider.CreateAsyncScope();
+        var request = _request with { Type = new MessageType("A") };
+
+        // Act
+        await scope.ServiceProvider.GetRequiredService<IRoutingVerifier>().VerifyAsync(request, Ct);
+
+        // Assert
+        var record = Assert.Single(VerifierRecords(provider));
+        Assert.Equal((1137, request.Type!.Value.Name), (record.Id.Id, record.GetStructuredStateValue("MessageType")));
+    }
+
+    [Fact]
     public async Task VerifyAsync_ErrorOfTheStore_ReturnsItAndLogsAWarningWithItsEventId()
     {
         // Arrange

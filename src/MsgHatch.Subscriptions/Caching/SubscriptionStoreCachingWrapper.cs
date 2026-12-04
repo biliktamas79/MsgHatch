@@ -107,7 +107,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         var cached = await backend.TryGetAsync(keys.Key(type, owner), ct);
         if (cached.IsError)
         {
-            LogBackendFailure(nameof(backend.TryGetAsync), cached.Error);
+            LogBackendFailure(nameof(backend.TryGetAsync), type, owner, cached.Error);
         }
 
         if (cached.IsError || cached.Value is null)
@@ -169,7 +169,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         var error = await backend.SetAsync(keys.Key(type, owner), subscriptions, [keys.TenantTag, keys.OwnerTag(owner)], expiration, ct);
         if (error is not null)
         {
-            LogBackendFailure(nameof(backend.SetAsync), error);
+            LogBackendFailure(nameof(backend.SetAsync), type, owner, error);
         }
     }
 
@@ -178,10 +178,12 @@ internal sealed class SubscriptionStoreCachingWrapper(
         var error = await backend.RemoveByTagAsync(keys.OwnerTag(owner), ct);
         if (error is not null)
         {
-            LogBackendFailure(nameof(backend.RemoveByTagAsync), error);
+            LogBackendFailure(nameof(backend.RemoveByTagAsync), type: null, owner, error);
         }
     }
 
-    private void LogBackendFailure(string operation, Error error) =>
-        logger.BackendFailed(operation, key.Tenant?.Value, error.Type.Code, error.Type.Name, error.Message);
+    private void LogBackendFailure(string operation, MessageType? type, SubscriptionOwner owner, Error error) =>
+        logger.BackendFailed(
+            operation, type?.Name, owner.Company?.Value, owner.User?.Value, key.Tenant?.Value, error.Type.Code, error.Type.Name,
+            error.Message);
 }

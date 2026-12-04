@@ -216,17 +216,21 @@ public sealed partial class SubscriptionRouterUnitTests
     }
 
     [Fact]
-    public async Task ProcessAsync_OptOutThatApplies_LogsADebugRecordWithTheOptOut()
+    public async Task ProcessAsync_OptOutThatApplies_LogsADebugRecordWithTheOptOutAndTheUserOfTheTarget_D37()
     {
         // Arrange
+        const string user = "2";
         await using var provider = BuildScenarioHost();
 
         // Act
-        await provider.ProcessAsync(new EventB(["2"]));
+        await provider.ProcessAsync(new EventB([user]));
 
         // Assert
         var record = Assert.Single(provider.LogRecords(), static record => record.Id.Id == 1118);
-        Assert.Equal((LogLevel.Debug, Scenario.S4.Id.ToString()), (record.Level, record.GetStructuredStateValue("SubscriptionId")));
+        Assert.Equal(
+            (LogLevel.Debug, Scenario.S4.Id.ToString(), user, (string?)null),
+            (record.Level, record.GetStructuredStateValue("SubscriptionId"), record.GetStructuredStateValue("UserId"),
+                record.GetStructuredStateValue("CompanyId")));
     }
 
     [Fact]

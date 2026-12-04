@@ -88,6 +88,11 @@ The result of a resolution has one route and one trace for each user. Each furth
 
 ## Version history
 
+### 0.17.1 (2026-12-04)
+
+- The log events hold the meaningless ids of their fact (D37). The events of a subscription (1104, 1106 to 1109, 1126, 1128 to 1131) hold its `MessageType`, its `Channel`, and the `CompanyId` and the `UserId` of its owner. A query and a count of the store and of the manager (1102, 1103, 1122 to 1125, 1140 to 1143) hold the message type, the company, and the user of their filters. The events of a company of the recipient directory (1114 to 1117) hold the `CompanyId`. An opt-out that the router applies (1118) holds the user or the company of its target. A failed call of the cache backend (1135) holds the type and the owner, and never the cache key. A failed company lookup of the traffic (1138) holds the `UserId`. The routing verifier (1136, 1137) holds the message type of the request, and never the list of the test users.
+- The router reads its opt-outs with an index for the event 1118, so the loop allocates no enumerator.
+
 ### 0.16.1 (2026-12-03)
 
 - A resolution indexes the subscriptions of its run by owner one time, so each user and channel reads only the subscriptions of its owners (C-6). A scope with 10,000 users that each own a subscription resolves in about 15 ms, and no longer in about 2 s.

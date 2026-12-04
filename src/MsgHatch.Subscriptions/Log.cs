@@ -5,7 +5,9 @@ namespace MsgHatch.Subscriptions;
 
 /// <summary>
 /// The log events of the subscription store, the recipient directory, and the subscription router, with event ids of the
-/// subscriptions area 1100 to 1199 (section 4.16). No event holds a user id, a company id, an address, or a domain event (D37).
+/// subscriptions area 1100 to 1199 (section 4.16). An event holds the meaningless ids of its fact (D37): the tenant, the
+/// subscription, the message, the message type, the channel, and the company and the user of an owner, a filter, or a target.
+/// No event holds an address, a language of a profile, channel settings, or a domain event.
 /// </summary>
 internal static partial class Log
 {
@@ -24,30 +26,36 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1102, Level = LogLevel.Debug,
-        Message = "Subscription store query gave {SubscriptionCount} subscriptions of tenant {Tenant} in {ElapsedMs} ms")]
-    public static partial void QuerySucceeded(this ILogger logger, int subscriptionCount, string? tenant, double elapsedMs);
+        Message = "Subscription store query of {MessageType} for the company {CompanyId} and the user {UserId} gave {SubscriptionCount} subscriptions of tenant {Tenant} in {ElapsedMs} ms")]
+    public static partial void QuerySucceeded(
+        this ILogger logger, string? messageType, string? companyId, string? userId, int subscriptionCount, string? tenant, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1103,
-        Message = "Subscription store query of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Subscription store query of {MessageType} for the company {CompanyId} and the user {UserId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void QueryFailed(
-        this ILogger logger, LogLevel level, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string? messageType, string? companyId, string? userId, string? tenant, double elapsedMs,
+        int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 1140, Level = LogLevel.Debug,
-        Message = "Subscription store count gave {GroupCount} groups of tenant {Tenant} in {ElapsedMs} ms")]
-    public static partial void CountSucceeded(this ILogger logger, int groupCount, string? tenant, double elapsedMs);
+        Message = "Subscription store count of {MessageType} for the company {CompanyId} and the user {UserId} gave {GroupCount} groups of tenant {Tenant} in {ElapsedMs} ms")]
+    public static partial void CountSucceeded(
+        this ILogger logger, string? messageType, string? companyId, string? userId, int groupCount, string? tenant, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1141,
-        Message = "Subscription store count of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Subscription store count of {MessageType} for the company {CompanyId} and the user {UserId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void CountFailed(
-        this ILogger logger, LogLevel level, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string? messageType, string? companyId, string? userId, string? tenant, double elapsedMs,
+        int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 1104, Level = LogLevel.Debug,
-        Message = "Subscription store read subscription {SubscriptionId} of tenant {Tenant}, found {Found}, in {ElapsedMs} ms")]
-    public static partial void GetSucceeded(this ILogger logger, Guid subscriptionId, string? tenant, bool found, double elapsedMs);
+        Message = "Subscription store read subscription {SubscriptionId} of {MessageType} on {Channel} for the company {CompanyId} and the user {UserId} of tenant {Tenant}, found {Found}, in {ElapsedMs} ms")]
+    public static partial void GetSucceeded(
+        this ILogger logger, Guid subscriptionId, string? messageType, string? channel, string? companyId, string? userId, string? tenant,
+        bool found, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1105,
@@ -58,28 +66,31 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1106, Level = LogLevel.Debug,
-        Message = "Subscription store added subscription {SubscriptionId} of {MessageType} at level {Level} of tenant {Tenant} in {ElapsedMs} ms")]
+        Message = "Subscription store added subscription {SubscriptionId} of {MessageType} on {Channel} at level {Level} for the company {CompanyId} and the user {UserId} of tenant {Tenant} in {ElapsedMs} ms")]
     public static partial void AddSucceeded(
-        this ILogger logger, Guid subscriptionId, string messageType, SubscriptionLevel level, string? tenant, double elapsedMs);
+        this ILogger logger, Guid subscriptionId, string messageType, string? channel, SubscriptionLevel level, string? companyId,
+        string? userId, string? tenant, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1107,
-        Message = "Subscription store add of subscription {SubscriptionId} of {MessageType} at level {Level} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Subscription store add of subscription {SubscriptionId} of {MessageType} on {Channel} at level {Level} for the company {CompanyId} and the user {UserId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void AddFailed(
-        this ILogger logger, LogLevel logLevel, Guid subscriptionId, string messageType, SubscriptionLevel level, string? tenant,
-        double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel logLevel, Guid subscriptionId, string messageType, string? channel, SubscriptionLevel level,
+        string? companyId, string? userId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 1108, Level = LogLevel.Debug,
-        Message = "Subscription store updated subscription {SubscriptionId} to revision {Revision} of tenant {Tenant} in {ElapsedMs} ms")]
-    public static partial void UpdateSucceeded(this ILogger logger, Guid subscriptionId, int revision, string? tenant, double elapsedMs);
+        Message = "Subscription store updated subscription {SubscriptionId} of {MessageType} on {Channel} for the company {CompanyId} and the user {UserId} to revision {Revision} of tenant {Tenant} in {ElapsedMs} ms")]
+    public static partial void UpdateSucceeded(
+        this ILogger logger, Guid subscriptionId, string messageType, string? channel, string? companyId, string? userId, int revision,
+        string? tenant, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1109,
-        Message = "Subscription store update of subscription {SubscriptionId} from revision {ExpectedRevision} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Subscription store update of subscription {SubscriptionId} of {MessageType} on {Channel} for the company {CompanyId} and the user {UserId} from revision {ExpectedRevision} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void UpdateFailed(
-        this ILogger logger, LogLevel level, Guid subscriptionId, int expectedRevision, string? tenant, double elapsedMs, int errorCode,
-        string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, Guid subscriptionId, string messageType, string? channel, string? companyId, string? userId,
+        int expectedRevision, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 1110, Level = LogLevel.Debug,
@@ -107,30 +118,32 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1114, Level = LogLevel.Debug,
-        Message = "Recipient directory gave {ProfileCount} profiles of the users of a company of tenant {Tenant} in {ElapsedMs} ms")]
-    public static partial void GetCompanyUsersSucceeded(this ILogger logger, int profileCount, string? tenant, double elapsedMs);
+        Message = "Recipient directory gave {ProfileCount} profiles of the users of the company {CompanyId} of tenant {Tenant} in {ElapsedMs} ms")]
+    public static partial void GetCompanyUsersSucceeded(this ILogger logger, int profileCount, string companyId, string? tenant, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1115,
-        Message = "Recipient directory read of the users of a company of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Recipient directory read of the users of the company {CompanyId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void GetCompanyUsersFailed(
-        this ILogger logger, LogLevel level, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage);
 
     [LoggerMessage(
         EventId = 1116, Level = LogLevel.Debug,
-        Message = "Recipient directory read a company of tenant {Tenant}, found {Found}, in {ElapsedMs} ms")]
-    public static partial void GetCompanySucceeded(this ILogger logger, string? tenant, bool found, double elapsedMs);
+        Message = "Recipient directory read the company {CompanyId} of tenant {Tenant}, found {Found}, in {ElapsedMs} ms")]
+    public static partial void GetCompanySucceeded(this ILogger logger, string companyId, string? tenant, bool found, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1117,
-        Message = "Recipient directory read of a company of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Recipient directory read of the company {CompanyId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void GetCompanyFailed(
-        this ILogger logger, LogLevel level, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage);
 
     [LoggerMessage(
         EventId = 1118, Level = LogLevel.Debug,
-        Message = "Subscription router applied opt-out {SubscriptionId} at level {Level} on channel {Channel} for message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags}")]
+        Message = "Subscription router applied opt-out {SubscriptionId} at level {Level} on channel {Channel} for the user {UserId} and the company {CompanyId} for message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags}")]
     public static partial void OptOutApplied(
-        this ILogger logger, Guid messageId, string messageType, string channel, Guid subscriptionId, SubscriptionLevel level, string? tenant,
-        MessageFlags messageFlags);
+        this ILogger logger, Guid messageId, string messageType, string channel, Guid subscriptionId, SubscriptionLevel level, string? userId,
+        string? companyId, string? tenant, MessageFlags messageFlags);
 }

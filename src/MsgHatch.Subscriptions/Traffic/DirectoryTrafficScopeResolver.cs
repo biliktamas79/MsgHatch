@@ -87,12 +87,12 @@ internal sealed class DirectoryTrafficScopeResolver(
                 return profiles.Value;
             }
 
-            logger.TrafficCompanyLookupFailed(tenant.Tenant?.Value, profiles.Error.Type.Code, profiles.Error.Type.Name, exception: null);
+            logger.TrafficCompanyLookupFailed(user.Value, tenant.Tenant?.Value, profiles.Error.Type.Code, profiles.Error.Type.Name, exception: null);
             return null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            logger.TrafficCompanyLookupFailed(tenant.Tenant?.Value, Errors.Exception.Code, Errors.Exception.Name, exception);
+            logger.TrafficCompanyLookupFailed(user.Value, tenant.Tenant?.Value, Errors.Exception.Code, Errors.Exception.Name, exception);
             return null;
         }
     }

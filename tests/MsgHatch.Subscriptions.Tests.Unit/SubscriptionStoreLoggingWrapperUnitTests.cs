@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -129,6 +130,95 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         await ReceivedOneCallAsync(inner, operation);
     }
 
+    [Theory]
+    [InlineData("Query", 1102)]
+    [InlineData("Count", 1140)]
+    public async Task QueryOrCount_InnerSuccessWithFilters_LogsTheIdsOfTheFilters_D37(string operation, int eventId)
+    {
+        // Arrange
+        var inner = AStore(error: null);
+        await using var provider = BuildWith(inner);
+        var query = new SubscriptionQuery(new MessageType("A"), new CompanyId("100"), new UserId("1"));
+
+        // Act
+        await CallWithQueryAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation, query);
+
+        // Assert
+        AssertFilterIds(operation, eventId, query, Assert.Single(provider.LogRecords()));
+    }
+
+    [Theory]
+    [InlineData("Query", 1103)]
+    [InlineData("Count", 1141)]
+    public async Task QueryOrCount_InnerErrorWithFilters_LogsTheIdsOfTheFilters_D37(string operation, int eventId)
+    {
+        // Arrange
+        var inner = AStore(new Error(Errors.Unavailable));
+        await using var provider = BuildWith(inner);
+        var query = new SubscriptionQuery(new MessageType("A"), new CompanyId("100"), new UserId("1"));
+
+        // Act
+        await CallWithQueryAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation, query);
+
+        // Assert
+        AssertFilterIds(operation, eventId, query, Assert.Single(provider.LogRecords()));
+    }
+
+    [Fact]
+    public async Task GetAsync_SubscriptionOfAUser_LogsItsTypeItsChannelAndItsOwner_D37()
+    {
+        // Arrange
+        var subscription = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")));
+        var inner = AStore(error: null);
+        inner.GetAsync(default, Ct).ReturnsForAnyArgs(ErrorOr<Subscription?>.ForValue(subscription));
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await provider.GetRequiredKeyedService<ISubscriptionStore>(_t1).GetAsync(subscription.Id, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1104, subscription.Type.Name, subscription.Channel!.Value.Name, (string?)null, subscription.Owner.User!.Value.Value),
+            (record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Channel"),
+                record.GetStructuredStateValue("CompanyId"), record.GetStructuredStateValue("UserId")));
+        await inner.Received(1).GetAsync(subscription.Id, Ct);
+    }
+
+    [Theory]
+    [InlineData("Add", 1106)]
+    [InlineData("Update", 1108)]
+    public async Task AddOrUpdate_InnerSuccessForACompany_LogsTheTypeTheChannelAndTheOwner_D37(string operation, int eventId)
+    {
+        // Arrange
+        var subscription = TestSubscriptions.A(owner: SubscriptionOwner.ForCompany(new CompanyId("100")));
+        var inner = AStore(error: null);
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await CallWithSubscriptionAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation, subscription);
+
+        // Assert
+        AssertSubscriptionIds(operation, eventId, subscription, Assert.Single(provider.LogRecords()));
+    }
+
+    [Theory]
+    [InlineData("Add", 1107)]
+    [InlineData("Update", 1109)]
+    public async Task AddOrUpdate_InnerErrorForAUser_LogsTheTypeTheChannelAndTheOwner_D37(string operation, int eventId)
+    {
+        // Arrange
+        var subscription = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")));
+        var inner = AStore(new Error(Errors.Conflict));
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await CallWithSubscriptionAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation, subscription);
+
+        // Assert
+        AssertSubscriptionIds(operation, eventId, subscription, Assert.Single(provider.LogRecords()));
+    }
+
     [Fact]
     public async Task FindForDeliveryAsync_StoreOfNoTenant_LogsNoTenant()
     {
@@ -216,6 +306,28 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
                 break;
         }
     }
+
+    private static async Task CallWithQueryAsync(ISubscriptionStore store, string operation, SubscriptionQuery query) =>
+        _ = operation == "Query" ? (await store.QueryAsync(query, Ct)).Error : (await store.CountAsync(query, Ct)).Error;
+
+    private static async Task CallWithSubscriptionAsync(ISubscriptionStore store, string operation, Subscription subscription) =>
+        _ = operation == "Add" ? await store.AddAsync(subscription, Ct) : await store.UpdateAsync(subscription, 1, Ct);
+
+    /// <summary>Asserts that the record holds the message type, the company, and the user of the filters of the query.</summary>
+    private static void AssertFilterIds(string operation, int eventId, SubscriptionQuery query, FakeLogRecord record) =>
+        Assert.Equal(
+            (operation, eventId, query.Type!.Value.Name, query.Company!.Value.Value, query.User!.Value.Value),
+            (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("CompanyId"),
+                record.GetStructuredStateValue("UserId")));
+
+    /// <summary>Asserts that the record holds the message type, the channel, and the company and the user of the owner of the subscription.</summary>
+    private static void AssertSubscriptionIds(
+        string operation, int eventId, Subscription subscription, FakeLogRecord record) =>
+        Assert.Equal(
+            (operation, eventId, subscription.Type.Name, subscription.Channel!.Value.Name, subscription.Owner.Company?.Value,
+                subscription.Owner.User?.Value),
+            (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Channel"),
+                record.GetStructuredStateValue("CompanyId"), record.GetStructuredStateValue("UserId")));
 
     private static (object? Value, Error? Error) Of<T>(ErrorOr<T> result) => result.IsError ? (null, result.Error) : (result.Value, null);
 

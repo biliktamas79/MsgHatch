@@ -6,8 +6,8 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Subscriptions;
 
 /// <summary>
-/// The logging wrapper of a subscription store (section 4.15). It logs the tenant of its key, ids, message types,
-/// levels, and counts, and never a user id, a company id, or channel settings (D37).
+/// The logging wrapper of a subscription store (section 4.15). It logs the tenant of its key, the meaningless ids of the
+/// call and of its subscription (D37), message types, levels, and counts, and never channel settings.
 /// </summary>
 internal sealed class SubscriptionStoreLoggingWrapper(
     ISubscriptionStore inner, TenantKey key, ILogger<SubscriptionStoreLoggingWrapper> logger, TimeProvider time)
@@ -47,12 +47,12 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.QueryFailed(
-                level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Error.Type.Code,
+                result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.QuerySucceeded(result.Value.Items.Count, Tenant, elapsedMs);
+            logger.QuerySucceeded(query.Type?.Name, query.Company?.Value, query.User?.Value, result.Value.Items.Count, Tenant, elapsedMs);
         }
 
         return result;
@@ -67,11 +67,13 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.CountFailed(level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.CountFailed(
+                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Error.Type.Code,
+                result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.CountSucceeded(result.Value.Count, Tenant, elapsedMs);
+            logger.CountSucceeded(query.Type?.Name, query.Company?.Value, query.User?.Value, result.Value.Count, Tenant, elapsedMs);
         }
 
         return result;
@@ -92,7 +94,10 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         }
         else
         {
-            logger.GetSucceeded(id, Tenant, result.Value is not null, elapsedMs);
+            var found = result.Value;
+            logger.GetSucceeded(
+                id, found?.Type.Name, found?.Channel?.Name, found?.Owner.Company?.Value, found?.Owner.User?.Value, Tenant, found is not null,
+                elapsedMs);
         }
 
         return result;
@@ -106,14 +111,17 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
         {
-            logger.AddSucceeded(subscription.Id, subscription.Type.Name, subscription.Owner.Level, Tenant, elapsedMs);
+            logger.AddSucceeded(
+                subscription.Id, subscription.Type.Name, subscription.Channel?.Name, subscription.Owner.Level,
+                subscription.Owner.Company?.Value, subscription.Owner.User?.Value, Tenant, elapsedMs);
         }
         else
         {
             var level = ErrorLogLevels.For(error);
             logger.AddFailed(
-                level, subscription.Id, subscription.Type.Name, subscription.Owner.Level, Tenant,
-                elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                level, subscription.Id, subscription.Type.Name, subscription.Channel?.Name, subscription.Owner.Level,
+                subscription.Owner.Company?.Value, subscription.Owner.User?.Value, Tenant, elapsedMs, error.Type.Code, error.Type.Name,
+                error.Message);
         }
 
         return error;
@@ -127,14 +135,16 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
         {
-            logger.UpdateSucceeded(subscription.Id, subscription.Revision, Tenant, elapsedMs);
+            logger.UpdateSucceeded(
+                subscription.Id, subscription.Type.Name, subscription.Channel?.Name, subscription.Owner.Company?.Value,
+                subscription.Owner.User?.Value, subscription.Revision, Tenant, elapsedMs);
         }
         else
         {
             var level = ErrorLogLevels.For(error);
             logger.UpdateFailed(
-                level, subscription.Id, expectedRevision, Tenant, elapsedMs, error.Type.Code,
-                error.Type.Name, error.Message);
+                level, subscription.Id, subscription.Type.Name, subscription.Channel?.Name, subscription.Owner.Company?.Value,
+                subscription.Owner.User?.Value, expectedRevision, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
 
         return error;

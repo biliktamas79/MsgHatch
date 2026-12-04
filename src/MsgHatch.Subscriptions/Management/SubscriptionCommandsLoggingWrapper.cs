@@ -6,8 +6,8 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Subscriptions.Management;
 
 /// <summary>
-/// The logging wrapper of the subscription commands (section 4.15). It logs the tenant of its key, ids, revisions,
-/// message types, and levels, and never a user id, a company id, or channel settings (D37).
+/// The logging wrapper of the subscription commands (section 4.15). It logs the tenant of its key, the meaningless ids of the
+/// subscription and of its owner (D37), revisions, message types, and levels, and never channel settings.
 /// </summary>
 internal sealed class SubscriptionCommandsLoggingWrapper(
     ISubscriptionCommands inner, TenantKey key, ILogger<SubscriptionCommandsLoggingWrapper> logger, TimeProvider time)
@@ -25,12 +25,14 @@ internal sealed class SubscriptionCommandsLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.CreateFailed(
-                level, draft.Type.Name, draft.Owner.Level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                level, draft.Type.Name, draft.Channel?.Name, draft.Owner.Level, draft.Owner.Company?.Value, draft.Owner.User?.Value, Tenant,
+                elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.CreateSucceeded(result.Value.Id, draft.Type.Name, draft.Owner.Level, Tenant, elapsedMs);
+            logger.CreateSucceeded(
+                result.Value.Id, draft.Type.Name, draft.Channel?.Name, draft.Owner.Level, draft.Owner.Company?.Value, draft.Owner.User?.Value,
+                Tenant, elapsedMs);
         }
 
         return result;
@@ -46,11 +48,14 @@ internal sealed class SubscriptionCommandsLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.UpdateFailed(
-                level, id, expectedRevision, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, id, draft.Type.Name, draft.Channel?.Name, draft.Owner.Company?.Value, draft.Owner.User?.Value, expectedRevision, Tenant,
+                elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.UpdateSucceeded(id, result.Value.Revision, Tenant, elapsedMs);
+            logger.UpdateSucceeded(
+                id, draft.Type.Name, draft.Channel?.Name, draft.Owner.Company?.Value, draft.Owner.User?.Value, result.Value.Revision, Tenant,
+                elapsedMs);
         }
 
         return result;

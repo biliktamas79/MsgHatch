@@ -14,6 +14,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
 {
     private const string _userEmail = "client1@acme.example";
     private const string _companyEmail = "admin@acme.example";
+    private const string _companyId = "100";
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
     private static readonly IReadOnlyList<UserProfile> _users =
         [TestSubscriptions.AUser("1", email: _userEmail), TestSubscriptions.AUser("2", uiLanguage: "hu")];
@@ -145,6 +146,44 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         await ReceivedOneCallAsync(inner, operation);
     }
 
+    [Theory]
+    [InlineData("GetCompanyUsers", 1114)]
+    [InlineData("GetCompany", 1116)]
+    public async Task CompanyOperation_InnerSuccess_LogsTheCompanyId_D37(string operation, int eventId)
+    {
+        // Arrange
+        var inner = ADirectory(error: null);
+        await using var provider = BuildWith(inner);
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallAsync(scope.ServiceProvider.GetRequiredKeyedService<IRecipientDirectory>(_t1), operation);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((operation, eventId, _companyId), (operation, record.Id.Id, record.GetStructuredStateValue("CompanyId")));
+        await ReceivedOneCallAsync(inner, operation);
+    }
+
+    [Theory]
+    [InlineData("GetCompanyUsers", 1115)]
+    [InlineData("GetCompany", 1117)]
+    public async Task CompanyOperation_InnerError_LogsTheCompanyId_D37(string operation, int eventId)
+    {
+        // Arrange
+        var inner = ADirectory(new Error(Errors.Unavailable));
+        await using var provider = BuildWith(inner);
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallAsync(scope.ServiceProvider.GetRequiredKeyedService<IRecipientDirectory>(_t1), operation);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((operation, eventId, _companyId), (operation, record.Id.Id, record.GetStructuredStateValue("CompanyId")));
+        await ReceivedOneCallAsync(inner, operation);
+    }
+
     [Fact]
     public async Task GetUsersAsync_DirectoryOfNoTenant_LogsNoTenant()
     {
@@ -196,8 +235,8 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         operation switch
         {
             "GetUsers" => Of(await directory.GetUsersAsync(_userIds, Ct)),
-            "GetCompanyUsers" => Of(await directory.GetCompanyUsersAsync(new CompanyId("100"), Ct)),
-            _ => Of(await directory.GetCompanyAsync(new CompanyId("100"), Ct)),
+            "GetCompanyUsers" => Of(await directory.GetCompanyUsersAsync(new CompanyId(_companyId), Ct)),
+            _ => Of(await directory.GetCompanyAsync(new CompanyId(_companyId), Ct)),
         };
 
     private static async Task ReceivedOneCallAsync(IRecipientDirectory inner, string operation)
@@ -208,10 +247,10 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
                 await inner.Received(1).GetUsersAsync(_userIds, Ct);
                 break;
             case "GetCompanyUsers":
-                await inner.Received(1).GetCompanyUsersAsync(new CompanyId("100"), Ct);
+                await inner.Received(1).GetCompanyUsersAsync(new CompanyId(_companyId), Ct);
                 break;
             default:
-                await inner.Received(1).GetCompanyAsync(new CompanyId("100"), Ct);
+                await inner.Received(1).GetCompanyAsync(new CompanyId(_companyId), Ct);
                 break;
         }
     }

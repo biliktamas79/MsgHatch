@@ -17,6 +17,11 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Management;
 public sealed class SubscriptionManagementLoggingWrapperUnitTests
 {
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
+    private static readonly SubscriptionDraft _draft = new(
+        SubscriptionOwner.ForUser(new UserId("1")), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id,
+        new EmailChannelSettings("en", EmailFormat.Html));
+
+    private static readonly (MessageType Type, CompanyId Company, UserId User) _filters = (new("A"), new("100"), new("1"));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -101,6 +106,94 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         Assert.Equal((errorCode, level, 1125), (errorCode, record.Level, record.Id.Id));
     }
 
+    [Theory]
+    [InlineData("GetMessageTypes", 1122)]
+    [InlineData("GetSubscriptions", 1124)]
+    [InlineData("CountSubscriptions", 1142)]
+    public async Task QueryWithFilters_Success_LogsTheIdsOfTheFilters_D37(string operation, int eventId)
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime());
+        await provider.SeedScenarioAsync();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallWithFiltersAsync(scope.ServiceProvider, operation);
+
+        // Assert
+        AssertFilterIds(operation, eventId, Assert.Single(ManagerRecords(provider)));
+    }
+
+    [Theory]
+    [InlineData("GetMessageTypes", 1123)]
+    [InlineData("GetSubscriptions", 1125)]
+    [InlineData("CountSubscriptions", 1143)]
+    public async Task QueryWithFilters_ErrorOfTheStore_LogsTheIdsOfTheFilters_D37(string operation, int eventId)
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(Errors.Unavailable)));
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallWithFiltersAsync(scope.ServiceProvider, operation);
+
+        // Assert
+        AssertFilterIds(operation, eventId, Assert.Single(ManagerRecords(provider)));
+    }
+
+    [Fact]
+    public async Task GetSubscriptionAsync_Success_LogsTheTypeTheChannelAndTheOwner_D37()
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime());
+        await provider.SeedScenarioAsync();
+        await using var scope = provider.CreateAsyncScope();
+        var stored = Scenario.S6;
+
+        // Act
+        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionAsync(stored.Id, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagerRecords(provider));
+        Assert.Equal(
+            (1126, stored.Type.Name, stored.Channel?.Name, stored.Owner.Company?.Value, stored.Owner.User?.Value),
+            (record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Channel"),
+                record.GetStructuredStateValue("CompanyId"), record.GetStructuredStateValue("UserId")));
+    }
+
+    [Theory]
+    [InlineData("Create", 1128, "A")]
+    [InlineData("Update", 1130, "B")]
+    public async Task Command_Success_LogsTheTypeTheChannelAndTheOwnerOfTheDraft_D37(string operation, int eventId, string type)
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime());
+        await provider.SeedScenarioAsync();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallAsync(scope.ServiceProvider, operation);
+
+        // Assert
+        AssertDraftIds(operation, eventId, type, Assert.Single(ManagerRecords(provider)));
+    }
+
+    [Theory]
+    [InlineData("Create", 1129, "A")]
+    [InlineData("Update", 1131, "B")]
+    public async Task Command_ErrorOfTheStore_LogsTheTypeTheChannelAndTheOwnerOfTheDraft_D37(string operation, int eventId, string type)
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(Errors.Unavailable)));
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallAsync(scope.ServiceProvider, operation);
+
+        // Assert
+        AssertDraftIds(operation, eventId, type, Assert.Single(ManagerRecords(provider)));
+    }
+
     [Fact]
     public async Task GetSubscriptionsAsync_QueriesOfAKey_LogsTheTenantOfTheKey()
     {
@@ -151,6 +244,32 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         Assert.Equal((2, false), (ManagerRecords(provider).Count, provider.LogRecords().Any(static record => record.ContainsText("@"))));
     }
 
+    /// <summary>Asserts that the record holds the message type, the company, and the user of the filters of <see cref="CallWithFiltersAsync"/>.</summary>
+    private static void AssertFilterIds(string operation, int eventId, FakeLogRecord record) =>
+        Assert.Equal(
+            (operation, eventId, _filters.Type.Name, _filters.Company.Value, _filters.User.Value),
+            (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("CompanyId"),
+                record.GetStructuredStateValue("UserId")));
+
+    /// <summary>Asserts that the record holds the given message type, and the channel and the owner of the draft of <see cref="CallAsync"/>.</summary>
+    private static void AssertDraftIds(string operation, int eventId, string type, FakeLogRecord record) =>
+        Assert.Equal(
+            (operation, eventId, type, _draft.Channel!.Value.Name, (string?)null, _draft.Owner.User!.Value.Value),
+            (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Channel"),
+                record.GetStructuredStateValue("CompanyId"), record.GetStructuredStateValue("UserId")));
+
+    private static async Task CallWithFiltersAsync(IServiceProvider services, string operation)
+    {
+        var queries = services.GetRequiredService<ISubscriptionQueries>();
+        var query = new SubscriptionQuery(_filters.Type, _filters.Company, _filters.User);
+        _ = operation switch
+        {
+            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(_filters.Type, _filters.Company, _filters.User), Ct)).Error,
+            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(query, Ct)).Error,
+            _ => (await queries.CountSubscriptionsAsync(query, Ct)).Error,
+        };
+    }
+
     private static List<FakeLogRecord> ManagerRecords(IServiceProvider provider) =>
         [.. provider.LogRecords().Where(static record => record.Id.Id is (>= 1120 and <= 1133) or 1142 or 1143)];
 
@@ -171,9 +290,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     {
         var queries = services.GetRequiredService<ISubscriptionQueries>();
         var commands = services.GetRequiredService<ISubscriptionCommands>();
-        var draft = new SubscriptionDraft(
-            SubscriptionOwner.ForUser(new UserId("1")), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id,
-            new EmailChannelSettings("en", EmailFormat.Html));
+        var draft = _draft;
         return operation switch
         {
             "GetChannels" => (await queries.GetChannelsAsync(Ct)).Error,

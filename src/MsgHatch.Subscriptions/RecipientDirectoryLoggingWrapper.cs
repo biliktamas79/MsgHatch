@@ -6,8 +6,8 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Subscriptions;
 
 /// <summary>
-/// The logging wrapper of the recipient directory (section 4.15). It logs the tenant of its key and counts, and never a
-/// user id, a company id, a language, or an address of a profile (D37).
+/// The logging wrapper of the recipient directory (section 4.15). It logs the tenant of its key, the company id of a call
+/// (D37), and counts, and never a language or an address of a profile.
 /// </summary>
 internal sealed class RecipientDirectoryLoggingWrapper(
     IRecipientDirectory inner, TenantKey key, ILogger<RecipientDirectoryLoggingWrapper> logger, TimeProvider time)
@@ -46,12 +46,11 @@ internal sealed class RecipientDirectoryLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.GetCompanyUsersFailed(
-                level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                level, company.Value, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.GetCompanyUsersSucceeded(result.Value.Count, Tenant, elapsedMs);
+            logger.GetCompanyUsersSucceeded(result.Value.Count, company.Value, Tenant, elapsedMs);
         }
 
         return result;
@@ -67,12 +66,11 @@ internal sealed class RecipientDirectoryLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.GetCompanyFailed(
-                level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                level, company.Value, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.GetCompanySucceeded(Tenant, result.Value is not null, elapsedMs);
+            logger.GetCompanySucceeded(company.Value, Tenant, result.Value is not null, elapsedMs);
         }
 
         return result;

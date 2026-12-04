@@ -303,6 +303,27 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
                 .Select(static record => (record.Level, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Tenant"))));
     }
 
+    [Theory]
+    [InlineData(nameof(ISubscriptionCacheBackend.TryGetAsync), "A/-/-, A/100/-, A/-/1")]
+    [InlineData(nameof(ISubscriptionCacheBackend.SetAsync), "A/-/-, A/100/-, A/-/1")]
+    [InlineData(nameof(ISubscriptionCacheBackend.RemoveByTagAsync), "-/-/1")]
+    public async Task Operation_BackendError_LogsTheTypeAndTheOwnerOfEachFailedCall_D37(string operation, string expected)
+    {
+        // Arrange
+        await using var provider = BuildWith(AStore(_default, _user1), ABackendThatFailsIn(operation));
+        var store = StoreOf(provider);
+
+        // Act
+        await store.FindForDeliveryAsync(_a, [_acmeId], [_user1Id], Ct);
+        await store.AddAsync(_user1, Ct);
+
+        // Assert
+        Assert.Equal(
+            expected,
+            string.Join(", ", provider.LogRecords().Where(static record => record.Id.Id == 1135).Select(static record =>
+                $"{record.GetStructuredStateValue("MessageType") ?? "-"}/{record.GetStructuredStateValue("CompanyId") ?? "-"}/{record.GetStructuredStateValue("UserId") ?? "-"}")));
+    }
+
     [Fact]
     public async Task FindForDeliveryAsync_TwoHitsAndOneMiss_LogsTheCountsAtTheDebugLevel()
     {

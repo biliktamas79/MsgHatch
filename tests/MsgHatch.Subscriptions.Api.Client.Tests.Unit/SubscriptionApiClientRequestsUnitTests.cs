@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Testing;
 using MsgHatch.Channels.Email;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -196,7 +197,7 @@ public sealed class SubscriptionApiClientRequestsUnitTests
     }
 
     [Fact]
-    public async Task Operations_UserIdAndCompanyId_NoLogRecordOfTheClientHostHoldsThem()
+    public async Task Operations_UserIdAndCompanyId_OnlyTheEventsOfTheLoggingWrapperHoldThem_D37()
     {
         // Arrange
         const string companyId = "acme-secret";
@@ -214,11 +215,14 @@ public sealed class SubscriptionApiClientRequestsUnitTests
 
         // Assert
         var records = ((HttpManagementHost<ISubscriptionQueries>)host).Client.LogRecords();
+        FakeLogRecord[] http =
+            [.. records.Where(static record => record.Category?.StartsWith("System.Net.Http.HttpClient.MsgHatch.SubscriptionApi", StringComparison.Ordinal) == true)];
+        FakeLogRecord[] wrapper = [.. records.Where(static record => record.Id.Id is >= 1120 and <= 1199)];
         Assert.Equal(
-            (true, true, false),
-            (records.Any(static record => record.Category?.StartsWith("System.Net.Http.HttpClient.MsgHatch.SubscriptionApi", StringComparison.Ordinal) == true),
-                records.Any(static record => record.Id.Id is >= 1120 and <= 1199),
-                records.Any(static record => record.ContainsText(companyId) || record.ContainsText(userId))));
+            (true, false, true, true),
+            (http.Length > 0, http.Any(static record => record.ContainsText(companyId) || record.ContainsText(userId)),
+                wrapper.Any(static record => record.GetStructuredStateValue("CompanyId") == companyId),
+                wrapper.Any(static record => record.GetStructuredStateValue("UserId") == userId)));
     }
 
     private static ServiceProvider ClientOn(StubHandler handler)

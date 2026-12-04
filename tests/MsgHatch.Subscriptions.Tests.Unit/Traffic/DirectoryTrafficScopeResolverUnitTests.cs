@@ -126,7 +126,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     }
 
     [Fact]
-    public async Task CompanyOfAsync_DirectoryError_GivesNoCompanyAndOneWarning()
+    public async Task CompanyOfAsync_DirectoryError_GivesNoCompanyAndOneWarningWithTheUser_D37()
     {
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
@@ -138,7 +138,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
 
         // Assert
         Assert.Null(company);
-        Assert.Equal([LogLevel.Warning], ResolverRecordsOf(provider));
+        Assert.Equal([(LogLevel.Warning, (string?)_user.Id)], ResolverRecordsOf(provider));
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     }
 
     [Fact]
-    public async Task CompanyOfAsync_DirectoryThrows_GivesNoCompanyAndOneWarning()
+    public async Task CompanyOfAsync_DirectoryThrows_GivesNoCompanyAndOneWarningWithTheUser_D37()
     {
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
@@ -173,7 +173,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
 
         // Assert
         Assert.Null(company);
-        Assert.Equal([LogLevel.Warning], ResolverRecordsOf(provider));
+        Assert.Equal([(LogLevel.Warning, (string?)_user.Id)], ResolverRecordsOf(provider));
     }
 
     [Fact]
@@ -232,6 +232,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         return services.Build();
     }
 
-    private static List<LogLevel> ResolverRecordsOf(IServiceProvider provider) =>
-        [.. provider.LogRecords().Where(static record => record.Id.Id == 1138).Select(static record => record.Level)];
+    private static List<(LogLevel Level, string? UserId)> ResolverRecordsOf(IServiceProvider provider) =>
+        [.. provider.LogRecords().Where(static record => record.Id.Id == 1138)
+            .Select(static record => (record.Level, record.GetStructuredStateValue("UserId")))];
 }

@@ -192,10 +192,14 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
 
     private void LogOptOuts(MessageType type, MessageContext context, IReadOnlyList<OptOutDecision> optOuts)
     {
-        foreach (var decision in optOuts)
+        for (var position = 0; position < optOuts.Count; position++)
         {
+            var decision = optOuts[position];
+            var target = decision.Target;
+            var userId = target.Kind == DeliveryTargetKind.User ? target.Id : null;
+            var companyId = target.Kind == DeliveryTargetKind.Company ? target.Id : null;
             _logger.OptOutApplied(
-                context.MessageId, type.Name, decision.Channel.Name, decision.OptOut.Id, decision.OptOut.Owner.Level,
+                context.MessageId, type.Name, decision.Channel.Name, decision.OptOut.Id, decision.OptOut.Owner.Level, userId, companyId,
                 context.Tenant?.Value, context.Flags);
         }
     }

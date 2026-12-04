@@ -6,8 +6,8 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Subscriptions.Verification;
 
 /// <summary>
-/// The logging wrapper of the routing verifier (section 4.15). It logs the tenant of its key and the counts of the report,
-/// and never a row, a user id, or an address (D37).
+/// The logging wrapper of the routing verifier (section 4.15). It logs the tenant of its key, the message type of the request
+/// (D37), and the counts of the report, and never a row, the list of the test users, or an address.
 /// </summary>
 internal sealed class RoutingVerifierLoggingWrapper(
     IRoutingVerifier inner, TenantKey key, ILogger<RoutingVerifierLoggingWrapper> logger, TimeProvider time)
@@ -22,12 +22,14 @@ internal sealed class RoutingVerifierLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.VerifyFailed(level, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.VerifyFailed(
+                level, request.Type?.Name, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
         }
         else
         {
             var report = result.Value;
-            logger.VerifySucceeded(report.Checks.Count, report.Passed, report.Failed, report.Skipped, key.Tenant?.Value, elapsedMs);
+            logger.VerifySucceeded(
+                report.Checks.Count, request.Type?.Name, report.Passed, report.Failed, report.Skipped, key.Tenant?.Value, elapsedMs);
         }
 
         return result;
