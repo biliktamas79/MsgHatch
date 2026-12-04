@@ -50,14 +50,17 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
         }
     }
 
-    /// <summary>Closes each idle connection with no QUIT. A connection that a call uses closes with QUIT when the call gives it back.</summary>
+    /// <summary>
+    /// Closes each idle connection with QUIT, and waits for each reply. A connection that a call uses closes with QUIT when
+    /// the call gives it back.
+    /// </summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             while (_idle.TryPop(out var idle))
             {
-                idle.Connection.Dispose();
+                Close(idle.Connection);
             }
         }
     }
@@ -129,22 +132,34 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
         }
     }
 
+    private static void Close(SmtpClient connection)
+    {
+        using (connection)
+        {
+            try
+            {
+                connection.Disconnect(quit: true, CancellationToken.None);
+            }
+            catch (Exception exception) when (IsAFailedQuit(exception))
+            {
+            }
+        }
+    }
+
     private static async Task CloseAsync(SmtpClient connection)
     {
         using (connection)
         {
-            await QuitAndIgnoreAFailureAsync(connection);
+            try
+            {
+                await connection.DisconnectAsync(quit: true, CancellationToken.None);
+            }
+            catch (Exception exception) when (IsAFailedQuit(exception))
+            {
+            }
         }
     }
 
-    private static async Task QuitAndIgnoreAFailureAsync(SmtpClient connection)
-    {
-        try
-        {
-            await connection.DisconnectAsync(quit: true, CancellationToken.None);
-        }
-        catch (Exception exception) when (exception is IOException or TimeoutException or MailKit.ProtocolException or MailKit.CommandException)
-        {
-        }
-    }
+    private static bool IsAFailedQuit(Exception exception) =>
+        exception is IOException or TimeoutException or MailKit.ProtocolException or MailKit.CommandException;
 }

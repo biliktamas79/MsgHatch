@@ -617,6 +617,36 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     }
 
     [Fact]
+    public async Task Dispose_IdleConnection_ClosesItWithQuitAndASecondDisposeDoesNothing_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        Client.Dispose();
+        var second = Record.Exception(Client.Dispose);
+
+        // Assert
+        var session = Assert.Single(Server.Sessions);
+        Assert.Equal((true, 1, (Exception?)null), (session.Quit, session.Commands.Count(static command => command == "QUIT"), second));
+    }
+
+    [Fact]
+    public async Task Dispose_ServerThatDoesNotAnswerQuit_GivesNoExceptionAfterTheTimeout_D406()
+    {
+        // Arrange
+        var client = ClientOf(Server, static o => o.Timeout = TimeSpan.FromSeconds(1));
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        Server.HangsAt("QUIT");
+
+        // Act
+        var exception = Record.Exception(client.Dispose);
+
+        // Assert
+        Assert.Equal(((Exception?)null, true), (exception, Assert.Single(Server.Sessions).Quit));
+    }
+
+    [Fact]
     public async Task DisposeAsync_ConnectionThatASendUses_ClosesWithQuitAtTheEndOfTheSend_D406()
     {
         // Arrange

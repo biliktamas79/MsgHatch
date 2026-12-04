@@ -154,7 +154,7 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task UseSmtp_DisposeOfTheProvider_DisposesTheClientWithNoException_D406()
+    public async Task UseSmtp_DisposeOfTheProvider_ClosesTheIdleConnectionWithQuitAndNoException_D406()
     {
         // Arrange
         var services = TestHost.CreateServices();
@@ -166,7 +166,7 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
         var exception = Record.Exception(provider.Dispose);
 
         // Assert
-        Assert.Null(exception);
+        Assert.Equal(((Exception?)null, true), (exception, Assert.Single(_server.Sessions).Quit));
     }
 
     [Fact]

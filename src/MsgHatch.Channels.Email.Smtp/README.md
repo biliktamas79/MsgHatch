@@ -24,7 +24,7 @@ services.AddMsgHatch()
     .UseSmtp(o => o.SenderName = "Example Shop");
 ```
 
-The client is a singleton of DI, so DI disposes it at the stop of the host.
+The client is a singleton of DI, so DI disposes it at the stop of the host. The dispose sends QUIT on each idle connection, and a connection that a send uses gets QUIT at the end of the send. The sync dispose waits at most `Timeout` for each reply.
 
 ## Options
 
@@ -163,4 +163,4 @@ A refused login, a failed token source, and a failed TLS come from the account o
 
 ### 0.18.0 (2026-12-04)
 
-- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password or with an OAuth2 access token of `ISmtpAccessTokenSource` and `UseSmtp<TTokenSource>` (D408), a pool of the connections with `MaxConnections` and `IdleTimeout`, with one more try on a new connection when the server closed an idle connection (D406), the error mapping of D407 with the error types `Unauthenticated` and `CredentialsUnavailable` of D440 and the Critical events 3500, 3501, and 3502, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).
+- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password or with an OAuth2 access token of `ISmtpAccessTokenSource` and `UseSmtp<TTokenSource>` (D408), a pool of the connections with `MaxConnections` and `IdleTimeout`, with one more try on a new connection when the server closed an idle connection, and QUIT at the sync and the async dispose (D406), the error mapping of D407 with the error types `Unauthenticated` and `CredentialsUnavailable` of D440 and the Critical events 3500, 3501, and 3502, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).

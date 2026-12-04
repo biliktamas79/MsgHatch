@@ -97,7 +97,10 @@ public sealed class SmtpEmailClient(
         }
     }
 
-    /// <summary>Closes each idle connection with no QUIT. A connection that a send uses closes with QUIT at the end of the send.</summary>
+    /// <summary>
+    /// Closes each idle connection with QUIT, and waits at most <see cref="SmtpOptions.Timeout"/> for each reply. A connection
+    /// that a send uses closes with QUIT at the end of the send. A second dispose has no effect.
+    /// </summary>
     public void Dispose() => _pool?.Dispose();
 
     /// <summary>
