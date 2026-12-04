@@ -73,11 +73,24 @@
     {
         if (firstRender)
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/MsgHatch.Templates.AdminUI/highlightedTextArea.js");
+            _module = await ImportOrNullAsync();
             if (_module is not null)
             {
                 await _module.InvokeVoidAsync("syncScroll", _input, _layer);
             }
+        }
+    }
+
+    /// <summary>The module that keeps the scroll of the layers in step, or null when its import fails, so the text area works with no sync of the scroll (I-14).</summary>
+    private async Task<IJSObjectReference?> ImportOrNullAsync()
+    {
+        try
+        {
+            return await JS.InvokeAsync<IJSObjectReference>("import", "./_content/MsgHatch.Templates.AdminUI/highlightedTextArea.js");
+        }
+        catch (JSException)
+        {
+            return null;
         }
     }
 

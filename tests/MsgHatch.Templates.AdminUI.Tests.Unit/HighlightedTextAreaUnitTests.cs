@@ -1,4 +1,7 @@
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+using NSubstitute;
 
 namespace MsgHatch.Templates.AdminUI.Tests.Unit;
 
@@ -77,6 +80,26 @@ public sealed class HighlightedTextAreaUnitTests : BunitContext
     {
         // Arrange
         JSInterop.Mode = JSRuntimeMode.Loose;
+        const string newText = "ab";
+        var texts = new List<string>();
+        var cut = Render<HighlightedTextArea>(p => p.Add(x => x.Text, "a").Add(x => x.Segments, [new TextSegment(0, 1, "a")])
+            .Add(x => x.TextChanged, texts.Add));
+
+        // Act
+        cut.Find("textarea").Input(newText);
+
+        // Assert
+        Assert.Equal([newText], texts);
+    }
+
+    [Fact]
+    public void Input_ImportOfTheModuleFailed_GivesTheTextToTextChanged_I14()
+    {
+        // Arrange
+        var js = Substitute.For<IJSRuntime>();
+        js.InvokeAsync<IJSObjectReference>("import", Arg.Any<object?[]?>())
+            .Returns(ValueTask.FromException<IJSObjectReference>(new JSException("The module was not found.")));
+        Services.AddSingleton(js);
         const string newText = "ab";
         var texts = new List<string>();
         var cut = Render<HighlightedTextArea>(p => p.Add(x => x.Text, "a").Add(x => x.Segments, [new TextSegment(0, 1, "a")])
