@@ -6,6 +6,9 @@ public static class Errors
     /// <summary>Invalid input or configuration at run time.</summary>
     public static readonly ErrorType ValidationFailed = new(400, nameof(ValidationFailed), false);
 
+    /// <summary>A provider refused the credentials of a channel, for example a refused login (D440).</summary>
+    public static readonly ErrorType Unauthenticated = new(401, nameof(Unauthenticated), true);
+
     /// <summary>A provider rejected the message.</summary>
     public static readonly ErrorType Rejected = new(403, nameof(Rejected), false);
 
@@ -23,6 +26,9 @@ public static class Errors
 
     /// <summary>A template with a syntax error or an unknown placeholder.</summary>
     public static readonly ErrorType TemplateInvalid = new(422, nameof(TemplateInvalid), false);
+
+    /// <summary>The credential source of a channel gave no credentials, for example a failed access token source (D440).</summary>
+    public static readonly ErrorType CredentialsUnavailable = new(424, nameof(CredentialsUnavailable), true);
 
     /// <summary>A stored version that is newer than the code. A newer instance can read it.</summary>
     public static readonly ErrorType UnsupportedVersion = new(426, nameof(UnsupportedVersion), true);
@@ -48,12 +54,14 @@ public static class Errors
     public static ErrorType? Find(int code) => code switch
     {
         400 => ValidationFailed,
+        401 => Unauthenticated,
         403 => Rejected,
         404 => NotFound,
         409 => Conflict,
         410 => Expired,
         415 => SerializationFailed,
         422 => TemplateInvalid,
+        424 => CredentialsUnavailable,
         426 => UnsupportedVersion,
         429 => RateLimited,
         460 => OperationCancelled,

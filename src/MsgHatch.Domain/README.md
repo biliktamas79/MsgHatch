@@ -311,6 +311,7 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 ### 0.18.0 (2026-12-04)
 
 - `PublishReceipt` and `PublishTry` have the init property `ProviderResponse`: the text of the reply of the provider for a success, with no status code, or null (D409). Their constructors and their deconstruction do not change. The dispatch copies the response from the receipt to the try, and `MsgHatchJson.DeserializeTries` reads a try with no `providerResponse` as null.
+- `Errors` has two new transient types (D440): `Unauthenticated` (401), when a provider refuses the credentials of a channel, and `CredentialsUnavailable` (424), when the credential source of a channel gives no credentials. `Errors.Find` knows both codes.
 
 ### 0.17.1 (2026-12-04)
 

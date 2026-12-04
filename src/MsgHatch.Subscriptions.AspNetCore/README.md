@@ -68,6 +68,10 @@ The options of both map methods are code only, with no configuration section:
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- An error of the new types `Errors.Unauthenticated` and `Errors.CredentialsUnavailable` of `MsgHatch.Domain` gives the status 503 with its `errorType` (D440). A 401 tells a client that the server refused its own token, so the credential errors of a channel never give 401.
+
 ### 0.16.1 (2026-12-03)
 
 - A request body with the content type `application/json` and a charset that .NET does not know, for example `charset=bogus`, gives 415 and calls no service (H-10). Before, it gave 500.

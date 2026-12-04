@@ -9,12 +9,14 @@ public sealed class ErrorProblemsUnitTests
     public static TheoryData<string, int> StatusRows => new()
     {
         { nameof(Errors.ValidationFailed), 400 },
+        { nameof(Errors.Unauthenticated), 503 },
         { nameof(Errors.Rejected), 403 },
         { nameof(Errors.NotFound), 404 },
         { nameof(Errors.Conflict), 409 },
         { nameof(Errors.Expired), 410 },
         { nameof(Errors.SerializationFailed), 500 },
         { nameof(Errors.TemplateInvalid), 422 },
+        { nameof(Errors.CredentialsUnavailable), 503 },
         { nameof(Errors.UnsupportedVersion), 500 },
         { nameof(Errors.RateLimited), 429 },
         { nameof(Errors.OperationCancelled), 500 },

@@ -66,12 +66,14 @@ public sealed partial class DeliveryEndpointsUnitTests
     public static TheoryData<int, HttpStatusCode> ErrorRows => new()
     {
         { 400, HttpStatusCode.BadRequest },
+        { 401, HttpStatusCode.ServiceUnavailable },
         { 403, HttpStatusCode.Forbidden },
         { 404, HttpStatusCode.NotFound },
         { 409, HttpStatusCode.Conflict },
         { 410, HttpStatusCode.Gone },
         { 415, HttpStatusCode.InternalServerError },
         { 422, HttpStatusCode.UnprocessableEntity },
+        { 424, HttpStatusCode.ServiceUnavailable },
         { 429, HttpStatusCode.TooManyRequests },
         { 500, HttpStatusCode.InternalServerError },
         { 503, HttpStatusCode.ServiceUnavailable },

@@ -11,12 +11,14 @@ public sealed class ErrorsUnitTests
         ErrorType[] expected =
         [
             new(400, "ValidationFailed", false),
+            new(401, "Unauthenticated", true),
             new(403, "Rejected", false),
             new(404, "NotFound", false),
             new(409, "Conflict", false),
             new(410, "Expired", false),
             new(415, "SerializationFailed", false),
             new(422, "TemplateInvalid", false),
+            new(424, "CredentialsUnavailable", true),
             new(426, "UnsupportedVersion", true),
             new(429, "RateLimited", true),
             new(460, "OperationCancelled", true),
@@ -29,12 +31,14 @@ public sealed class ErrorsUnitTests
         ErrorType[] actual =
         [
             Errors.ValidationFailed,
+            Errors.Unauthenticated,
             Errors.Rejected,
             Errors.NotFound,
             Errors.Conflict,
             Errors.Expired,
             Errors.SerializationFailed,
             Errors.TemplateInvalid,
+            Errors.CredentialsUnavailable,
             Errors.UnsupportedVersion,
             Errors.RateLimited,
             Errors.OperationCancelled,
@@ -57,12 +61,12 @@ public sealed class ErrorsUnitTests
         ErrorType?[] found = [.. fields.Select(static type => Errors.Find(type.Code))];
 
         // Assert
-        Assert.Equal((13, true), (fields.Length, fields.Zip(found).All(static pair => ReferenceEquals(pair.First, pair.Second))));
+        Assert.Equal((15, true), (fields.Length, fields.Zip(found).All(static pair => ReferenceEquals(pair.First, pair.Second))));
     }
 
     [Theory]
     [InlineData(0)]
-    [InlineData(401)]
+    [InlineData(402)]
     [InlineData(1000)]
     public void Find_UnknownCode_GivesNull(int code)
     {

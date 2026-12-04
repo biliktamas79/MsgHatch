@@ -15,7 +15,10 @@ internal static partial class ErrorProblems
 {
     private const string _serverErrorDetail = "The request failed on the server. The log of the server has the cause.";
 
-    /// <summary>Gives the status of a type: 400, 403, 404, 409, 410, 422, 429, or 503, and 500 for each other type.</summary>
+    /// <summary>
+    /// Gives the status of a type: 400, 403, 404, 409, 410, 422, 429, or 503, and 500 for each other type. The credential
+    /// errors of a channel give 503, because a 401 tells a client that the server refused its own token (D440).
+    /// </summary>
     public static int StatusCodeOf(ErrorType type) =>
         type == Errors.ValidationFailed ? 400
         : type == Errors.Rejected ? 403
@@ -24,7 +27,7 @@ internal static partial class ErrorProblems
         : type == Errors.Expired ? 410
         : type == Errors.TemplateInvalid ? 422
         : type == Errors.RateLimited ? 429
-        : type == Errors.Unavailable ? 503
+        : type == Errors.Unavailable || type == Errors.Unauthenticated || type == Errors.CredentialsUnavailable ? 503
         : 500;
 
     /// <summary>

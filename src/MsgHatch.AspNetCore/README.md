@@ -66,6 +66,10 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- An error of the new types `Errors.Unauthenticated` and `Errors.CredentialsUnavailable` of `MsgHatch.Domain` gives the status 503 with its `errorType` (D440). A 401 tells a client that the server refused its own token, so the credential errors of a channel never give 401.
+
 ### 0.17.0 (2026-12-04)
 
 - `MapMsgHatchTenants(prefix = "/tenants")` maps `GET {prefix}` with `limit` and `after`, and `GET`, `PUT`, and `DELETE {prefix}/{tenant}`, on `ITenantQueries` and `ITenantCommands` of `TenantKey.None` (D394). The routes take no `tenantId` and ask no `CanAccess`. The errors are problem details with `errorType`, as in the other routes. A route reads the tenant id from the raw request target of Kestrel, because the server keeps an escaped `/` of a route value as `%2F`.
