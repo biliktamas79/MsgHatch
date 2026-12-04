@@ -182,7 +182,8 @@ A tenant registry store keeps the tenants of the whole system (D391, section 4.2
 ├── subscriptions/  (the subscription store, section 2.6)
 └── registry/       (the registry settings store, section 2.7)
     ├── channels/{channel}.json
-    └── message-types/{type}.json
+    ├── message-types/{type}.json
+    └── tenants/{tenant}.json   (the tenant registry store, section 2.7.1)
 ```
 
 - The outbox has a folder for each channel, so a claim reads only the files of its channel (D104).
@@ -259,6 +260,16 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 - A store of version 0.16.0 holds the file of the entry, and not the lock file. So when instances of 0.16.0 and 0.16.1 run on one folder, a change of the older instance can be lost with no `Errors.Conflict`. Stop each instance of 0.16.0 before the first instance of 0.16.1 starts.
 - A file with invalid JSON, the JSON null, or an invalid channel or message type name gives `Errors.SerializationFailed` for the whole read.
 - A file with no `schemaVersion` is version 1. A newer version gives `Errors.UnsupportedVersion` for a read and for a change, so an older instance never writes its format over a newer file (D376).
+
+### 2.7.1 Tenant registry store
+
+`FileSystemTenantRegistryStore` keeps one file for each tenant under `{RootPath}/registry/tenants` (section 1.12, D391). `UseFileStores` registers it.
+
+- The name of a file is the escaped tenant id and `.json`, with `FileNames.Escape` (D359): for example `^north%2Ecom.json` for `North.com`. So two ids that differ only in case are two files. An escaped name of more than 255 characters gives `Errors.ValidationFailed`.
+- The file holds the entry as one JSON document with camelCase names, for example `{"schemaVersion":1,"tenant":"North.com","displayName":"North shops","description":null,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}`.
+- A new entry is a file that the store creates with `MessageFiles.TryCreate`, so of two writers only one creates it. A change and a delete hold the lock file `registry/tenants/write.lock`, and a change writes through a temporary file and a rename (D-5 of D385). A change or a delete while another caller holds the lock gives `Errors.Unavailable`.
+- `GetTenantAsync` reads only the file of the escaped id. `GetTenantsAsync` reads each file of the folder, and orders the entries by the ordinal order of the ids.
+- A file with invalid JSON, the JSON null, or an invalid tenant id gives `Errors.SerializationFailed`. A newer `schemaVersion` gives `Errors.UnsupportedVersion` (D376).
 
 ### 2.8 Versioning and limits
 

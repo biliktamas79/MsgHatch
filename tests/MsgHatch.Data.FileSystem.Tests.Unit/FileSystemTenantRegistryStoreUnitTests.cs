@@ -1,0 +1,92 @@
+using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Tests.Unit.Contracts;
+
+namespace MsgHatch.Data.FileSystem.Tests.Unit;
+
+public sealed class FileSystemTenantRegistryStoreUnitTests()
+    : TenantRegistryStoreTestsBase<FileSystemTenantRegistryStore>(
+        new FileSystemTenantRegistryStore(StoreFolders.New()),
+        static store => new FileSystemTenantRegistryStoreTestData(store))
+{
+    [Fact]
+    public async Task SaveTenantAsync_NewEntry_WritesTheEscapedFileOfTheTenantWithTheSchemaVersion_D391()
+    {
+        // Arrange
+        var entry = ATenantEntry(new TenantId("North.com"), displayName: "North shops");
+
+        // Act
+        await Store.SaveTenantAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal(
+            """{"schemaVersion":1,"tenant":"North.com","displayName":"North shops","description":null,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
+            await File.ReadAllTextAsync(TenantFile("^north%2Ecom.json"), Ct));
+    }
+
+    [Fact]
+    public async Task SaveTenantAsync_TenantWhoseFileNameHasMoreThan255Characters_GivesValidationFailedAndWritesNoFile_D385()
+    {
+        // Arrange
+        var entry = ATenantEntry(new TenantId(new string('A', 126))); // the file name has 257 characters
+
+        // Act
+        var error = await Store.SaveTenantAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal((Errors.ValidationFailed, false), (error?.Type, Directory.Exists(Path.Combine(Store.RootPath, "registry", "tenants"))));
+    }
+
+    [Fact]
+    public async Task GetTenantAsync_FileOfANewerSchemaVersion_GivesUnsupportedVersion_D376()
+    {
+        // Arrange
+        await WriteTenantFileAsync("north.json", """{"schemaVersion":2,"tenant":"north","revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}"""); // the version 2 is newer than the code
+
+        // Act
+        var entry = await Store.GetTenantAsync(North, Ct);
+
+        // Assert
+        Assert.Equal(Errors.UnsupportedVersion, entry.Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("null")]
+    [InlineData("""{"schemaVersion":1,"tenant":"","revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""")]
+    public async Task GetTenantsAsync_FileThatTheCodeCannotRead_GivesSerializationFailed(string content)
+    {
+        // Arrange
+        await WriteTenantFileAsync("x.json", content);
+
+        // Act
+        var tenants = await Store.GetTenantsAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, tenants.Error?.Type);
+    }
+
+    [Fact]
+    public async Task SaveTenantAsync_UpdateWhileAnotherWriterHoldsTheWriteLock_GivesUnavailableAndKeepsTheEntry()
+    {
+        // Arrange
+        var stored = ATenantEntry(revision: 1);
+        await Store.SaveTenantAsync(stored, Ct);
+        await using var writeLock = new FileStream(TenantFile("write.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        // Act
+        var error = await Store.SaveTenantAsync(ATenantEntry(revision: 2, displayName: "New"), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, stored), (error?.Type, await StoredAsync(North)));
+    }
+
+    private string TenantFile(string name) => Path.Combine(Store.RootPath, "registry", "tenants", name);
+
+    private async Task WriteTenantFileAsync(string name, string content)
+    {
+        Directory.CreateDirectory(Path.Combine(Store.RootPath, "registry", "tenants"));
+        await File.WriteAllTextAsync(TenantFile(name), content, Ct);
+    }
+}

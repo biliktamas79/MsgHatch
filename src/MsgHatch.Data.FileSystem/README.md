@@ -1,6 +1,6 @@
 # MsgHatch.Data.FileSystem
 
-The JSON file stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, and `IRegistrySettingsStore` of `MsgHatch.Domain` as JSON files in one folder: the inbox under `{RootPath}/inbox`, the outbox under `{RootPath}/outbox`, and the registry settings under `{RootPath}/registry`.
+The JSON file stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` as JSON files in one folder: the inbox under `{RootPath}/inbox`, the outbox under `{RootPath}/outbox`, the registry settings under `{RootPath}/registry`, and the tenants under `{RootPath}/registry/tenants`. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the files are the tenant source.
 
 The stores depend on an atomic rename of a file. On Linux and macOS, they also need hard links in the folder. Some network file systems do not guarantee them, so use a database store there.
 
@@ -45,6 +45,10 @@ services.AddMsgHatch()
 ```
 
 ## Version history
+
+### 0.17.0 (2026-12-04)
+
+- `UseFileStores` registers `FileSystemTenantRegistryStore`, the tenant registry of D391: one file `{RootPath}/registry/tenants/{escaped id}.json` for each tenant, with `schemaVersion` 1, written through a temporary file and a rename. The name of a file is the id escaped with `FileNames.Escape` (D359), so two ids that differ only in case are two files.
 
 ### 0.16.1 (2026-12-03)
 

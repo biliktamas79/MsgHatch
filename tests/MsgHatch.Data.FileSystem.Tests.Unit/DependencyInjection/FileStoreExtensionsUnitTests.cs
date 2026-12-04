@@ -5,6 +5,7 @@ using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
@@ -140,6 +141,19 @@ public sealed class FileStoreExtensionsUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task UseFileStores_LoggingDisabled_TheTenantRegistryStoreIsTheFileStoreOnTheSameRootPath_D391()
+    {
+        // Arrange
+        await using var provider = Build(enableLogging: false);
+
+        // Act
+        var store = provider.GetRequiredService<ITenantRegistryStore>();
+
+        // Assert
+        Assert.Equal(_rootPath, Assert.IsType<FileSystemTenantRegistryStore>(store).RootPath);
+    }
+
+    [Fact]
     public async Task UseFileStores_AfterUseInMemoryStores_NamesBothSetupMethodsForEachStoreInterface()
     {
         // Arrange
@@ -153,7 +167,7 @@ public sealed class FileStoreExtensionsUnitTests : IDisposable
 
         // Assert
         Assert.Equal(
-            ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore", "IRegistrySettingsStore"],
+            ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore", "IRegistrySettingsStore", "ITenantRegistryStore"],
             Assert.IsType<OptionsValidationException>(exception).Failures
                 .Where(static failure => failure.StartsWith(names, StringComparison.Ordinal))
                 .Select(static failure => failure[names.Length..failure.IndexOf('.', StringComparison.Ordinal)])

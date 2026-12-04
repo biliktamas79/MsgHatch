@@ -12,8 +12,9 @@ public static class FileStoreExtensions
     /// <summary>
     /// Selects the JSON file stores (D26): <see cref="FileSystemInboxStore"/> under <c>{RootPath}/inbox</c> and
     /// <see cref="FileSystemOutboxStore"/> under <c>{RootPath}/outbox</c>, each with its two parts and their logging
-    /// wrappers, and <see cref="FileSystemRegistrySettingsStore"/> under <c>{RootPath}/registry</c> with its logging
-    /// wrapper. The options bind from the section <c>FileStores</c> under the root of <c>AddMsgHatch</c>, by default
+    /// wrappers, and <see cref="FileSystemRegistrySettingsStore"/> under <c>{RootPath}/registry</c> and
+    /// <see cref="FileSystemTenantRegistryStore"/> under <c>{RootPath}/registry/tenants</c>, each with its logging wrapper
+    /// (D391). The options bind from the section <c>FileStores</c> under the root of <c>AddMsgHatch</c>, by default
     /// <c>MsgHatch:FileStores</c>, and a value from code wins.
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -26,8 +27,10 @@ public static class FileStoreExtensions
         builder.Services.TryAddSingleton(static services => new FileSystemInboxStore(RootPathOf(services), services.GetRequiredService<MsgHatchJson>()));
         builder.Services.TryAddSingleton(static services => new FileSystemOutboxStore(RootPathOf(services), services.GetRequiredService<MsgHatchJson>()));
         builder.Services.TryAddSingleton(static services => new FileSystemRegistrySettingsStore(RootPathOf(services)));
+        builder.Services.TryAddSingleton(static services => new FileSystemTenantRegistryStore(RootPathOf(services)));
         return builder
             .UseRegistrySettingsStore(static services => services.GetRequiredService<FileSystemRegistrySettingsStore>(), nameof(UseFileStores))
+            .UseTenantRegistryStore(static services => services.GetRequiredService<FileSystemTenantRegistryStore>(), nameof(UseFileStores))
             .UseInboxStore(static (services, key) => services.GetRequiredService<FileSystemInboxStore>().For(key), nameof(UseFileStores))
             .UseInboxDispatchStore(static services => services.GetRequiredService<FileSystemInboxStore>(), nameof(UseFileStores))
             .UseOutboxStore(static (services, key) => services.GetRequiredService<FileSystemOutboxStore>().For(key), nameof(UseFileStores))
