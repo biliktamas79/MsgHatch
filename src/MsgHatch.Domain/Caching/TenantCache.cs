@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
 
 namespace MsgHatch.Domain.Caching;
@@ -55,6 +56,8 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
         Interlocked.Increment(ref _generation);
         return backend.RemoveAsync(Key, ct);
     }
+
+    public ValueTask<Error?> InvalidateAsync(TenantId tenant, CancellationToken ct) => InvalidateAsync(ct);
 
     private void LogFailure(string operation, Error? error)
     {

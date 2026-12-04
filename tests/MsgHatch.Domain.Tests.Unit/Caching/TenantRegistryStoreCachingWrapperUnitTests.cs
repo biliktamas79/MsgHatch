@@ -334,6 +334,21 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     }
 
     [Fact]
+    public async Task InvalidateAsync_OneTenant_RemovesTheListOfAllTenants()
+    {
+        // Arrange
+        var backend = ABackendWith(_north, _south);
+        await using var provider = BuildWith(AStoreOf(_north, _south), backend);
+
+        // Act
+        var error = await provider.GetRequiredService<ITenantCache>().InvalidateAsync(_south.Tenant, Ct);
+
+        // Assert
+        Assert.Null(error);
+        await backend.Received(1).RemoveAsync(_key, Ct);
+    }
+
+    [Fact]
     public async Task UseTenantRegistryStore_NoTenantCache_ReadsTheStoreForEachCall()
     {
         // Arrange

@@ -1,4 +1,5 @@
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 
 namespace MsgHatch.Domain.Caching;
 
@@ -12,4 +13,13 @@ public interface ITenantCache
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error of the cache backend.</returns>
     ValueTask<Error?> InvalidateAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Removes the cached data of one tenant, so the next read loads it from the store. The cache keeps one list of all
+    /// tenants, so it removes that list. A cache with one entry for each tenant removes only the entry of the tenant.
+    /// </summary>
+    /// <param name="tenant">The tenant that changed.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>Null, or an error of the cache backend.</returns>
+    ValueTask<Error?> InvalidateAsync(TenantId tenant, CancellationToken ct);
 }
