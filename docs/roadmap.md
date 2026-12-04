@@ -6288,13 +6288,28 @@ Open points for the owner:
 - The SNS integration tests did not run, because they need the topic and the queue of the owner.
 - `pwsh ./coverage.ps1` and `pwsh ./pack.ps1` did not run.
 
+### Phase 73: The error type Unauthenticated for the SES, Resend, and SNS clients
+
+Starting point: phase 67 added `Errors.Unauthenticated` and `Errors.CredentialsUnavailable` (D440), and the SMTP client uses them. The SES, Resend, and SNS clients still give `Errors.Unavailable` for refused credentials. The owner placed this phase before the release 1.0.0 (2026-12-04). It has no detailed plan yet, and its plan needs the approval of the owner before the code.
+
+Goal: each client of a provider account gives `Errors.Unauthenticated` for refused credentials, so the history of the publish tries tells a refused key from a failed network (D440).
+
+Items for the plan:
+1. SES: the AWS error codes of refused credentials, for example `InvalidClientTokenId`, `SignatureDoesNotMatch`, and `UnrecognizedClientException`, give `Unauthenticated`.
+2. Resend: the replies that mean a refused API key, for example 401, give `Unauthenticated`. The plan checks each such reply in the docs of Resend.
+3. SNS: the AWS error codes of item 1 give `Unauthenticated`.
+4. A credential source of the host that fails, if a client has one, gives `Errors.CredentialsUnavailable`, as the token source of SMTP does.
+5. The unit tests of each mapping, the error tables of the READMEs, the design rows of the error mapping of each client, and the version raise of the rules for each phase.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes.
+
 ### Release 1.0.0
 
 The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
 
 Goal: the 45 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phases 65 to 68, and of each phase that the owner adds before the publish (D356, D366, D371, D382, D396, D398, D399). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+Starting point: the commits of phases 65 to 68, and of each phase that the owner adds before the publish, for example phase 73 (D356, D366, D371, D382, D396, D398, D399, D440). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
@@ -6467,7 +6482,6 @@ Done when: the build has no errors and no warnings, all unit tests pass, `pwsh .
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
-- The SES, Resend, and SNS clients give `Errors.Unauthenticated` for refused credentials, for example a refused API key, in place of `Unavailable` (D440).
 - A template store in a database, for example SQLite, EF Core, or MongoDB, with `ITemplateWriter` (D218), so that a written template survives a deployment that replaces the template folder.
 - Pages for the partials of the Liquid engine in the template admin UI (D365): a list of the partials of a store, and the editor for a new or a saved partial, with a field for its name.
 - A general block builder for HTML email templates, as an editor package that knows no engine (D240), for example `MsgHatch.Templates.Builder.AdminUI`:
