@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email.Tests.Unit.Contracts;
 using MsgHatch.Domain.Failures;
@@ -9,7 +10,9 @@ internal sealed class SmtpTestDriver : IEmailClientTestDriver, IAsyncDisposable
 {
     public FakeSmtpServer Server { get; } = new(offersAuth: false);
 
-    public SmtpEmailClient NewClient(Action<SmtpOptions>? configure = null) => new(Options.Create(SmtpTestOptions.For(Server, configure)));
+    public FakeLogger<SmtpEmailClient> Logger { get; } = new();
+
+    public SmtpEmailClient NewClient() => new(Options.Create(SmtpTestOptions.For(Server)), Logger);
 
     public void Accepts(string providerMessageId) => Server.Replies(FakeSmtpServer.End, $"250 2.0.0 Ok: queued as {providerMessageId}");
 

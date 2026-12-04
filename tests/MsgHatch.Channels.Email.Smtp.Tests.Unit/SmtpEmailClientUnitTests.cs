@@ -1,9 +1,13 @@
 using System.Text;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using MsgHatch.Channels.Email.Smtp.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.Contracts;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Failures;
+using SmtpConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Smtp.SmtpEmailClient>;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Smtp.Tests.Unit;
@@ -35,6 +39,23 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         { "the SMTP interface of Amazon SES", "250 Ok 0100018c5e0f4c2f-7d2e4b1a-000000", "0100018c5e0f4c2f-7d2e4b1a-000000", "Ok 0100018c5e0f4c2f-7d2e4b1a-000000" },
         { "a form that no source confirms", "250 2.0.0 OK <a1@example.com> [Hostname=AM0PR01MB1234]", null, "2.0.0 OK <a1@example.com> [Hostname=AM0PR01MB1234]" },
         { "a reply with no id", "250 2.0.0 Ok: queued", null, "2.0.0 Ok: queued" },
+    };
+
+    public static TheoryData<string, string, string, int> ErrorReplyRows => new()
+    {
+        { "D407: a refused recipient fails the whole email", "RCPT", "550 5.1.1 <zoe@example.com> Unknown user", 403 },
+        { "a 452 to RCPT TO", "RCPT", "452 4.5.3 Too many recipients", 503 },
+        { "a 451 to MAIL FROM", "MAIL", "451 4.3.0 Try again later", 503 },
+        { "a 554 to the end of the email", FakeSmtpServer.End, "554 5.6.0 Message rejected", 403 },
+        { "a 421 to the end of the email", FakeSmtpServer.End, "421 4.4.2 Timeout", 503 },
+    };
+
+    public static TheoryData<string, string, string[], string?> RefusedLoginRows => new()
+    {
+        { "a 535 to AUTH", "AUTH", ["535 5.7.8 Bad credentials", "535 5.7.8 Bad credentials"], "shop" },
+        { "a 550 to AUTH of Exchange Online with Basic authentication", "AUTH", ["550 5.7.30 Basic authentication is not supported for Client Submission", "550 5.7.30 Basic authentication is not supported for Client Submission"], "shop" },
+        { "a 530 to MAIL FROM with no login", "MAIL", ["530 5.7.0 Authentication required"], null },
+        { "a 535 to MAIL FROM", "MAIL", ["535 5.7.8 Authentication credentials invalid"], null },
     };
 
     public static TheoryData<string, string?, string?, string> BodyRows => new()
@@ -242,8 +263,154 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         Assert.Equal((0, 1), (session.Commands.Count(static command => command.StartsWith("AUTH", StringComparison.Ordinal)), session.Data.Count));
     }
 
-    private static SmtpEmailClient ClientOf(FakeSmtpServer server, Action<SmtpOptions>? configure = null) =>
-        new(Options.Create(SmtpTestOptions.For(server, configure)));
+    [Theory]
+    [MemberData(nameof(ErrorReplyRows))]
+    public async Task SendAsync_ErrorReply_GivesTheErrorOfItsClassWithNoTextOfTheReply_D407(string row, string verb, string reply, int expectedCode)
+    {
+        // Arrange
+        Server.Replies(verb, reply);
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((row, expectedCode, false), (row, result.Error?.Type.Code, result.Error?.Message?.Contains('@', StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task SendAsync_RefusedRecipient_SendsNoData_D407()
+    {
+        // Arrange
+        var email = TestMessages.AnEmail(to: [An("ann@example.com"), An("bob@example.com")]);
+        Server.Replies("RCPT", "250 2.1.5 Ok", "550 5.1.1 Unknown user");
+
+        // Act
+        await Client.SendAsync(_messageId, email, Ct);
+
+        // Assert
+        var session = Assert.Single(Server.Sessions);
+        Assert.Equal((0, 0), (session.Data.Count, session.Commands.Count(static command => command == "DATA")));
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusedLoginRows))]
+    public async Task SendAsync_RefusedLogin_GivesUnavailableAndTheCriticalEvent3500_D407(string row, string verb, string[] replies, string? userName)
+    {
+        // Arrange
+        using var certificate = TestCertificates.ASelfSignedServerCertificate();
+        await using var server = new FakeSmtpServer(certificate, offersStartTls: true);
+        server.Replies(verb, replies);
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(server, o => WithLogin(o, certificate, userName), logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((row, Errors.Unavailable, 3500, LogLevel.Critical), (row, result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerWithNoStartTls_GivesUnavailableAndTheCriticalEvent3501_D404()
+    {
+        // Arrange
+        await using var server = new FakeSmtpServer(offersAuth: false);
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(server, static o => o.Tls = SmtpTls.StartTls, logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(
+            (Errors.Unavailable, 3501, LogLevel.Critical, 0),
+            (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Assert.Single(server.Sessions).Data.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_CertificateThatTheTrustStoreDoesNotHave_GivesUnavailableAndTheCriticalEvent3501_D405()
+    {
+        // Arrange
+        using var certificate = TestCertificates.ASelfSignedServerCertificate();
+        await using var server = new FakeSmtpServer(certificate, offersStartTls: true, offersAuth: false);
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(server, static o => o.Tls = SmtpTls.StartTls, logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, 3501, 0), (result.Error?.Type, logger.LatestRecord.Id.Id, Assert.Single(server.Sessions).Data.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerClosesTheConnection_GivesUnavailable_D407()
+    {
+        // Arrange
+        Server.ClosesAt("MAIL");
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerThatDoesNotAnswer_GivesUnavailableAfterTheTimeout_D407()
+    {
+        // Arrange
+        await using var server = new FakeSmtpServer(offersAuth: false);
+        server.HangsAt("MAIL");
+        var client = ClientOf(server, static o => o.Timeout = TimeSpan.FromSeconds(1));
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+    }
+
+    [Fact]
+    public async Task SendAsync_ClassifierOfTheHost_WinsOverTheBuiltInMapping_D141()
+    {
+        // Arrange
+        Server.Replies("RCPT", "550 5.1.1 Unknown user");
+        var client = new SmtpEmailClient(Options.Create(SmtpTestOptions.For(Server)), classifiers: [new SmtpConflictClassifier()]);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(Errors.Conflict, result.Error?.Type);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_RefusedLogin_GivesUnavailable_D407()
+    {
+        // Arrange
+        using var certificate = TestCertificates.ASelfSignedServerCertificate();
+        await using var server = new FakeSmtpServer(certificate, offersStartTls: true);
+        server.Replies("AUTH", "535 5.7.8 Bad credentials", "535 5.7.8 Bad credentials");
+        var client = ClientOf(server, o => WithLogin(o, certificate, "shop"));
+
+        // Act
+        var error = await client.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    private static void WithLogin(SmtpOptions options, System.Security.Cryptography.X509Certificates.X509Certificate2 certificate, string? userName)
+    {
+        options.Tls = SmtpTls.StartTls;
+        options.ServerCertificateThumbprint = TestCertificates.ThumbprintOf(certificate);
+        options.UserName = userName;
+        options.Password = userName is null ? null : "secret";
+    }
+
+    private static SmtpEmailClient ClientOf(FakeSmtpServer server, Action<SmtpOptions>? configure = null, ILogger<SmtpEmailClient>? logger = null) =>
+        new(Options.Create(SmtpTestOptions.For(server, configure)), logger);
 
     private static (string? Name, string Address)[] MailboxesOf(InternetAddressList list) =>
         [.. list.Mailboxes.Select(static mailbox => (string.IsNullOrEmpty(mailbox.Name) ? null : mailbox.Name, mailbox.Address))];

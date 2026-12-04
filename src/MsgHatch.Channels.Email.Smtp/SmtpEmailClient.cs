@@ -5,6 +5,8 @@ using System.Security.Cryptography.X509Certificates;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using MsgHatch.Domain.Delivery;
@@ -16,11 +18,23 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// The SMTP implementation of <see cref="IEmailClient"/>, on <c>SmtpClient</c> of MailKit (D403). It gives each email to
 /// one SMTP server, and converts each failure into an <see cref="Error"/>, and does not throw (section 4.12). The header
 /// Message-ID of an email is <c>&lt;{outgoing message id}@{domain of the sender}&gt;</c>, so each try of one message
-/// has the same Message-ID (D409).
+/// has the same Message-ID (D409). The message of an error has only the status code and the error code of MailKit, or
+/// the name of the exception type, because the text of a reply can contain an address (D407).
 /// </summary>
 /// <param name="options">The settings.</param>
-public sealed class SmtpEmailClient(IOptions<SmtpOptions> options) : IEmailClient
+/// <param name="logger">The logger of the failed logins and the failed TLS, or null for no log.</param>
+/// <param name="classifiers">
+/// The exception classifiers of the host (D141). The client asks them after a cancelled token and before its built-in
+/// mapping. Null means none.
+/// </param>
+public sealed class SmtpEmailClient(
+    IOptions<SmtpOptions> options,
+    ILogger<SmtpEmailClient>? logger = null,
+    IEnumerable<IExceptionClassifier<SmtpEmailClient>>? classifiers = null)
+    : IEmailClient
 {
+    private readonly IExceptionClassifier<SmtpEmailClient>[] _classifiers = [.. classifiers ?? []];
+    private readonly ILogger _logger = logger ?? NullLogger<SmtpEmailClient>.Instance;
     private MailboxAddress? _sender;
 
     private SmtpOptions Options => options.Value;
@@ -114,14 +128,38 @@ public sealed class SmtpEmailClient(IOptions<SmtpOptions> options) : IEmailClien
 
     private static string DomainOf(MailboxAddress address) => new IdnMapping().GetAscii(address.Domain);
 
-    private static Error ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    private Error ErrorOf(Exception exception, CancellationToken ct) => exception switch
     {
         OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
-        SmtpCommandException { StatusCode: < (SmtpStatusCode)500 } command => SmtpError(Errors.Unavailable, command),
-        SmtpCommandException command => SmtpError(Errors.Rejected, command),
-        _ => new Error(Errors.Exception, $"SMTP: {exception.GetType().Name}", exception),
+        _ when _classifiers.Classify(exception) is { } type => new Error(type, MessageOf(exception), exception),
+        AuthenticationException or SmtpServiceNotAuthenticatedException => LoginError(exception, status: null),
+        SmtpCommandException command when IsARefusedLogin(command.StatusCode) => LoginError(exception, (int)command.StatusCode),
+        SslHandshakeException or NotSupportedException => TlsError(exception),
+        SmtpCommandException { StatusCode: < (SmtpStatusCode)500 } => new Error(Errors.Unavailable, MessageOf(exception), exception),
+        SmtpCommandException => new Error(Errors.Rejected, MessageOf(exception), exception),
+        SmtpProtocolException or IOException or TimeoutException or ServiceNotConnectedException or System.Net.Sockets.SocketException =>
+            new Error(Errors.Unavailable, MessageOf(exception), exception),
+        _ => new Error(Errors.Exception, MessageOf(exception), exception),
     };
 
-    private static Error SmtpError(ErrorType type, SmtpCommandException exception) =>
-        new(type, string.Create(CultureInfo.InvariantCulture, $"SMTP: {(int)exception.StatusCode} {exception.ErrorCode}"), exception);
+    private static bool IsARefusedLogin(SmtpStatusCode status) =>
+        status is SmtpStatusCode.AuthenticationRequired or (SmtpStatusCode)534 or SmtpStatusCode.AuthenticationInvalidCredentials or (SmtpStatusCode)538;
+
+    private Error LoginError(Exception exception, int? status)
+    {
+        var reason = exception is SmtpCommandException command ? command.ErrorCode.ToString() : exception.GetType().Name;
+        _logger.AuthenticationFailed(status, reason);
+        return new Error(Errors.Unavailable, MessageOf(exception), exception);
+    }
+
+    private Error TlsError(Exception exception)
+    {
+        var reason = exception.GetType().Name;
+        _logger.TlsFailed(reason);
+        return new Error(Errors.Unavailable, MessageOf(exception), exception);
+    }
+
+    private static string MessageOf(Exception exception) => exception is SmtpCommandException command
+        ? string.Create(CultureInfo.InvariantCulture, $"SMTP: {(int)command.StatusCode} {command.ErrorCode}")
+        : $"SMTP: {exception.GetType().Name}";
 }

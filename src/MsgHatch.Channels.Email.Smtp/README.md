@@ -82,8 +82,23 @@ The header Message-ID is `<{outgoing message id}@{domain of the sender}>`, with 
 | The SMTP interface of Amazon SES | `250 Ok 0100018c5e0f4c2f-...-000000` | `0100018c5e0f4c2f-...-000000` |
 | Each other server | any other text | null |
 
+## Errors
+
+The client returns an `Error` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<SmtpEmailClient, TClassifier>()` adds. Then the built-in mapping applies:
+
+| Failure | Error | Log event |
+|---|---|---|
+| A refused login, or a reply 530, 534, 535, or 538 to a later command | `Unavailable` | 3500, Critical |
+| A failed TLS: no STARTTLS, or a certificate that fails the check | `Unavailable` | 3501, Critical |
+| Each other reply 4xx | `Unavailable` | |
+| Each other reply 5xx, for example a refused recipient | `Rejected` | |
+| A lost connection, a timeout, or an error of the protocol or the network | `Unavailable` | |
+| Each other exception | `Exception` | |
+
+A refused login and a failed TLS come from the account or the configuration, so the messages stay pending and the channel goes down after `ErrorThreshold` errors. Exchange Online refuses a login with a password with the reply `550 5.7.30` when the tenant turned off Basic authentication, so the send gives `Unavailable` and the event 3500. A refused recipient fails the whole email with `Rejected`, and the client sends no data. The message of an error has only the status code and the error code of MailKit, for example `SMTP: 550 RecipientNotAccepted`, or the name of the exception type, because the text of a reply can contain an address. A reply of SMTP gives no wait, so `RetryAfter` is null. A classifier of the host can give `RateLimited` for the throttle reply of its provider.
+
 ## Version history
 
 ### 0.18.0 (2026-12-04)
 
-- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).
+- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password, the error mapping of D407 with the Critical events 3500 and 3501, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).
