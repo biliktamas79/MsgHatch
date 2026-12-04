@@ -5906,18 +5906,153 @@ Open points for the owner:
 
 ### Phase 67: SMTP email client
 
-Goal: one email client sends through each provider that speaks SMTP, with the pattern of the SES and Resend clients (D398).
+Goal: one email client sends through each provider that speaks SMTP, for example Office 365, the SMTP endpoint of Amazon SES, a relay of the host, and other email services. It follows the pattern of the SES and Resend clients (D398, D403 to D411).
 
-Starting point: the commits of phase 66. This phase has no detailed plan yet. Its plan comes before its code, and the owner approves it.
+Starting point: the commits of phase 66. The owner wrote: "Add the Smtp email client as phase 67 and make the release to an undefined phase, because there are so much to include before the release" (D398). The owner approved the plan of phase 67 with D403 to D411: "Approve the plan". The facts of the code below are from `94de4e0`, at the version 0.16.1:
+- `IEmailClient` has `SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)`, which gives `ErrorOr<PublishReceipt>`, and `CheckHealthAsync`, which gives `Error?`. A client returns an `Error` for each failure, and does not throw (section 4.12).
+- `UseEmailClient` wraps the client in `EmailClientLoggingWrapper`, and registers `EmailTransport`. With the logging on, DI holds the wrapper, so DI does not dispose the client.
+- `UseAmazonSes` and `UseResend` bind their options under the root of `AddMsgHatch` (D329), add the source-generated validator (D64), and call `ValidateOnStart`. The sender of the options applies when `EmailMessage.From` is null. A `SenderName` has at most 100 characters and no control character (D385).
+- `Errors.Rejected` is permanent. `Unavailable`, `RateLimited`, and `Exception` are transient, and each transient error of a send counts toward `ErrorThreshold` of the channel (D86).
+- `PublishReceipt` has only `ProviderMessageId`. `PublishTry` has `ProviderMessageId`, `ErrorCode`, `ErrorName`, and `ErrorMessage`, and no text for a success. Each store keeps the tries of an outgoing message as a JSON array with these names, and writes each try in its own code: `OutboxFile` of the file store, the SQL texts of `SqliteOutboxStore` and `SqliteManagement`, `PublishTries` of the EF Core stores into the JSON column `Tries`, and `TryDocument` of the MongoDB outbox store. `MsgHatchJson.DeserializeTries` reads the array for each store. `OutgoingMessageDetailResponse` of `MsgHatch.Api.Contracts` has the list of `PublishTry`, and `OutgoingMessagePage` of `MsgHatch.AdminUI` shows `ProviderMessageId`.
+- `EmailClientTestsBase<TClient>` of `MsgHatch.Channels.Email.Tests.Unit` has the use cases of each client, with an `IEmailClientTestDriver` for each provider. The Resend unit tests drive a fake HTTP handler, so they need no network.
+- The log events of SES have the ids 2100 to 2199, and the log events of Resend 3000 to 3099. No event has an id from 3500 to 3599.
+- `pack.ps1` expects a package for each packable project under `src/`, so the new project needs no change of the script.
 
-Items:
-- The client implements `IEmailClient` on MailKit, with one `UseSmtp` setup method (D60). It returns an `Error` for each failure, and does not throw. A 5xx reply of the server is a permanent error. A 4xx reply, a timeout, and a lost connection are transient errors.
-- The options are the host, the port, the TLS mode, the user name, the password, and the sender. As in the SES client, the sender of the options applies when `EmailMessage.From` is null.
-- An optional callback of the host gives an OAuth2 access token for SMTP AUTH. Office 365 needs it, because Exchange Online turns off Basic authentication for SMTP AUTH by default for existing tenants at the end of December 2026. The package references no identity library, so the host gets the token, for example with `Azure.Identity`.
-- One client reaches each provider that speaks SMTP: Office 365, the SMTP endpoint of Amazon SES, a relay of the host, and other email services.
-- The integration tests send to an SMTP catcher that Testcontainers starts, for example Mailpit, and read each received email through the HTTP API of the catcher. They need no account and no secret. The phase checks the license of MailKit and of the image.
-- The phase adds the package `MsgHatch.Channels.Email.Smtp`, so `pack.ps1` checks 43 packages, and the texts of the release phase name 43 packages.
-- `VersionPrefix` raises the minor, because the phase adds a feature.
+Checked facts (2026-12-04, from the API of nuget.org, the local NuGet cache, the docs of MailKit and Mailpit through Context7, GitHub, Docker Hub, and a web search):
+
+| Fact | Source |
+|---|---|
+| MailKit 5.0.0 and MimeKit.Core 5.0.0 came out on 2026-11-10 with the MIT license. On net10.0, MailKit 5.0.0 depends only on `MimeKit.Core` 5.0.0 and on `System.Formats.Asn1` 10.0.0 or later. `MimeKit.Core` 5.0.0 has no dependency. | The registration API of nuget.org |
+| MailKit 5 removed its last use of BouncyCastle. Its package test publishes and runs a native AOT probe, and fails when the core dependency graph has BouncyCastle. A host that needs S/MIME, DKIM, or ARC adds `MimeKit.Cryptography`. | The README and the release notes 5.0.0 of MailKit |
+| MailKit 4.18.2 of 2026-10-23 depends on MimeKit 4.18.2, which depends on `BouncyCastle.Cryptography` 2.7.0. The local NuGet cache has MailKit 4.13.0 to 4.15.1 and no MailKit 5, so a build with MailKit 5 needs a download. | nuget.org, the local cache |
+| The net10.0 assemblies of MailKit 4.15.1 and MimeKit 4.15.1 have the metadata `IsTrimmable` and `IsAotCompatible`. The assembly of `BouncyCastle.Cryptography` 2.6.2 has neither. | The bytes of the cached assemblies |
+| `SecureSocketOptions` has `None`, `Auto`, `SslOnConnect`, `StartTls`, and `StartTlsWhenAvailable`. `Auto` and `StartTlsWhenAvailable` continue with no encryption when the server has no TLS. `StartTls` throws `NotSupportedException` when the server has no STARTTLS. | `SecureSocketOptions.cs` of MailKit |
+| After an `SmtpCommandException` or a `ServiceNotAuthenticatedException` of a send, `SmtpClient` sends RSET and keeps the connection. After each other exception of a send, it disconnects. | `AsyncSmtpClient.cs` of MailKit |
+| `SmtpClient.Timeout` sets the read timeout and the write timeout of the stream of the connection. | `SmtpClient.cs` of MailKit |
+| `SmtpClient` throws `SmtpCommandException` when the server refuses a recipient, unless a send request of the caller changes this. In MailKit 5, a send returns `SendResult`, with the text of the last reply in `ResponseText`. | The README and the porting guide of MailKit 5 |
+| When the server has no SMTPUTF8, MailKit 5 writes each domain in its IDN form (Punycode). | The release notes 5.0.0 of MailKit |
+| `SaslMechanismOAuth2` logs in with a user name and an access token. The guide of MailKit for Exchange Online connects to `smtp.office365.com` on the port 587 with `StartTls`. | The README and `ExchangeOAuth2.md` of MailKit |
+| Microsoft does not recommend `System.Net.Mail.SmtpClient` for new development, because it does not support many modern protocols, and names MailKit. | The page of the class on learn.microsoft.com |
+| Mailpit v1.34.1 of 2026-11-30 has the MIT license. The image `axllent/mailpit` takes SMTP on the port 1025, and the web UI and the REST API on the port 8025. Mailpit has STARTTLS and implicit TLS with a certificate file, a login that accepts each user, and Chaos: an error code from 400 to 599 at the sender, the recipients, or the login, with a probability, from the start options or through the API. A message summary of the API has the list `Bcc`. | The docs of Mailpit, GitHub, Docker Hub |
+| The local machine has no Mailpit image, so the first run pulls it. `Testcontainers` 4.17.0 is in the local cache. `Testcontainers.Mailpit` 4.17.0 (MIT) exists, depends only on `Testcontainers`, and is not in the local cache. | `docker images`, the local cache, nuget.org |
+| Secondary sources say that Exchange Online turns off Basic authentication of SMTP AUTH by default from December 2026, and holds the final removal until 2027. A refused Basic login gives the reply `550 5.7.30`. Microsoft's own page was not confirmed. | A web search, summaries of the message center notice MC786329 |
+
+1. The package `MsgHatch.Channels.Email.Smtp` (D403, D411):
+   - The project references `MsgHatch.Channels.Email` and `MailKit`. `Directory.Packages.props` gets `MailKit` with the version `5.*` in its own item group (D317).
+   - The project sets `IsAotCompatible`, the `Description` "The SMTP client of the MsgHatch email channel, on MailKit.", and the `PackageTags` `messaging;email;smtp`. It links `src/Shared/DisplayNames.cs`, as the Resend package does.
+   - `MsgHatch.slnx` gets the project and its two test projects.
+2. The options `SmtpOptions`, with the section key `Smtp`, so the default section is `MsgHatch:Smtp` (D329), and the internal source-generated validator `SmtpOptionsValidator` (D64). The rules across properties are in `IValidatableObject.Validate`, and each failure text follows D397:
+
+   | Option | Type | Default | Rule |
+   |---|---|---|---|
+   | `Host` | `string` | none | `[Required]`. The name or the address of the SMTP server, for example `smtp.office365.com`. |
+   | `Port` | `int?` | none: 587 for `StartTls`, 465 for `Implicit`, and 25 for `None` | `[Range(1, 65535)]` when it has a value. |
+   | `Tls` | `SmtpTls` | `StartTls` | `StartTls`, `Implicit`, or `None` (D404). |
+   | `UserName` | `string?` | none | Required with `Password`, and with a token source (D408). Not allowed with `Tls` `None` (D404). |
+   | `Password` | `string?` | none | Needs `UserName`. Not allowed with a token source. The README tells the host to keep it in a secret store. |
+   | `ServerCertificateThumbprint` | `string?` | none | 64 hexadecimal characters: the SHA-256 thumbprint of one certificate (D405). |
+   | `SenderEmail` | `string` | none | `[Required]`, `[EmailAddress]`. |
+   | `SenderName` | `string?` | none | `[MaxLength(100)]`, and no control character (D385). |
+   | `Timeout` | `TimeSpan` | 30 seconds | From 1 second to 5 minutes. The read timeout and the write timeout of each command. |
+   | `MaxConnections` | `int` | 2 | From 1 to 100 (D406). |
+   | `IdleTimeout` | `TimeSpan` | 30 seconds | From 1 second to 10 minutes (D406). |
+
+   The sender address follows `ResendOptions`: `"{SenderName} <{SenderEmail}>"`, with the name in double quotes when it has a special character. MimeKit writes a name with letters outside 7-bit ASCII in the encoded-word syntax of RFC 2047. The README tells the host to keep `Timeout` much shorter than `Lease` of the dispatch (section 6).
+3. The connection (D404, D405): the client gives MailKit `StartTls`, `SslOnConnect`, or `None` for the three values of `SmtpTls`, and sets `SmtpClient.Timeout` from `Timeout`. .NET checks the certificate of the server against the trust store of the operating system. With `ServerCertificateThumbprint`, the client also accepts the one certificate with that thumbprint.
+4. The login (D408): with no `UserName`, the client sends no AUTH. With `UserName` and `Password`, MailKit selects a SASL mechanism that the server offers. With a token source, the client asks `ISmtpAccessTokenSource.GetAccessTokenAsync` for a token for each new connection, and logs in with XOAUTH2.
+5. The email (D409): the client builds a `MimeMessage` from the `EmailMessage`:
+   - `From` is the address of the email, or else the sender of the options. The email gets the addresses of `To`, `Cc`, and `ReplyTo` in their headers, and the subject.
+   - MailKit sends each address of `Bcc` in a RCPT TO command, and writes no Bcc header.
+   - An email with a text body and an HTML body is `multipart/alternative`. An email with one body has only that part.
+   - The header Message-ID is `<{outgoing message id}@{domain of the sender}>`, with the domain in Punycode.
+   - `PublishReceipt.ProviderResponse` holds the text of the reply to the end of the email, with no status code. `ProviderMessageId` holds the id of a known form of that text, or null. The known forms are only the forms that the checks before the code confirm.
+6. The response of the provider (D409), in the core and the stores:
+   - `PublishReceipt` and `PublishTry` of `MsgHatch.Domain` get the init property `string? ProviderResponse`, so their constructors and their deconstruction do not change. `OutboxChannelWork` copies it from the receipt to the try of a success. The in-memory outbox keeps it.
+   - The file store, the SQLite stores, the EF Core stores, and the MongoDB stores write `providerResponse` into the JSON of each try. `MsgHatchJson.DeserializeTries` reads a try with no `providerResponse` as null. The stored format keeps its version (section 4.13), and the EF Core packages need no migration, because the tries are in a JSON column.
+   - The HTTP body `OutgoingMessageDetailResponse` has the new member through the type `PublishTry`. `OutgoingMessagePage` of `MsgHatch.AdminUI` shows the response under the id of the provider.
+   - The SES, Resend, SNS, Wolverine, and SignalR clients give no response.
+7. The pool of the connections (D406): the internal pool lives in the client. The client implements `IAsyncDisposable`, closes each idle connection with QUIT at its dispose, and accepts a second dispose with no effect.
+8. The errors and the health check (D407):
+   - The mapping of D407, with the classifiers of the host first (D141), and the error texts of D397.
+   - `CheckHealthAsync` takes or opens a connection, and sends NOOP. A reply 250 gives null. Each failure gives `Unavailable`, and a cancelled token gives `OperationCancelled`.
+   - The log events in the new range 3500 to 3599: 3500 `AuthenticationFailed` and 3501 `TlsFailed`, both Critical, with the status code or the name of the exception type as the reason. They never log an address, the user name, the password, or a token.
+9. The setup (D60, D61): `UseSmtp(Action<SmtpOptions>? configure = null)`, and `UseSmtp<TTokenSource>(Action<SmtpOptions>? configure = null)` of D408, which registers the token source of the host as a singleton. Each one binds the options with `BindConfiguration`, adds the validator, calls `ValidateOnStart`, and registers `SmtpEmailClient` as a singleton of its own, so that DI disposes it. Then it selects the client with the factory overload of `UseEmailClient`. A host classifies more exceptions with `AddExceptionClassifier<SmtpEmailClient, TClassifier>()` (D141).
+10. The integration test project `tests/MsgHatch.Channels.Email.Smtp.Tests.Integration` (D410):
+    - `appsettings.json` describes the keys `MailpitIntegration:SmtpPort` and `MailpitIntegration:ApiAddress`. `Directory.Packages.props` gets `Testcontainers` with the version `4.*` in the item group of the integration tests.
+    - The fixture of the plain tests uses the Mailpit of the settings, or else starts `axllent/mailpit:v1.34.1`. The fixtures of TLS, the login, and Chaos always start their own container, with a test certificate that the fixture makes and copies into the container.
+    - A machine with no image of the Ryuk container of Testcontainers sets `TESTCONTAINERS_RYUK_DISABLED=true` for its run (D177).
+11. The design and the docs:
+    - Section 3 keeps D403 to D411. Section 4.2 gets the project, section 4.4 gets the options table and `ProviderResponse` of `PublishReceipt` and `PublishTry`, section 4.5 gets `providerResponse` in the JSON example of an outgoing message, and section 4.7 gets the setup methods.
+    - `docs/stores.md` gets `providerResponse` in the tries of an outgoing message, with the rule that a try with no `providerResponse` reads as null.
+    - Section 4.12 adds the SMTP client to the clients that ask the classifiers. Section 4.15 adds the SMTP client to the wrapper of `IEmailClient`. Section 4.16 gets the range 3500 to 3599.
+    - Section 5.1 gets the folders, section 5.3 gets the package in the list of the AOT packages (D411), and section 5.5 gets the two test projects.
+    - Section 5.6 has 43 packages. Section 6 adds SMTP to the risk "Duplicate emails": SMTP has no idempotency key, and the Message-ID of D409 lets a receiver find a duplicate.
+    - The package README has the setup, the options table, the TLS modes, the login with a password and with a token source, the receipt, and the error mapping. Its examples show Office 365 with a token source, the SMTP endpoint of Amazon SES, and a relay with no TLS on the same machine. The token source of the example calls a method of the host, and names `Azure.Identity` only in its text, so the tests need no identity package.
+    - The root `README.md` gets the package. The README of `MsgHatch.Channels.Email` names the SMTP client in its list of client packages. That change is only in the README, so that package gets no entry of a version.
+    - `AGENTS.md` gets the project in the table of the projects, the command of the integration tests with its settings, and 43 packages in the text of the pack check.
+12. `VersionPrefix` raises the minor of the version of phase 66, because this phase adds a feature. When phase 66 has the version of its plan, the version is 0.18.0. The README of the new package starts its version history with 0.18.0. The README of each package that item 6 changes gets an entry: `MsgHatch.Domain`, `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.MongoDb`, `MsgHatch.Api.Contracts`, and `MsgHatch.AdminUI`. The texts of the version in the release phase become this version, and the texts of the release phase name 43 packages. The plan of phase 68 gets the SMTP package in its counts (D411).
+
+Not in this phase:
+- Attachments, DKIM, S/MIME, and `MimeKit.Cryptography`. The provider signs the email.
+- A direct send to the mail server of each recipient. The client gives each email to one SMTP server.
+- A send to the recipients that the server accepts when it refuses one recipient (D407).
+- A limit of the life of a connection, or of the number of emails on one connection.
+- The name of the client in EHLO, a proxy, and a client certificate.
+- An idempotency key. SMTP has none, so a lost reply after the end of an email can give a duplicate (section 6).
+- An SMTP client in `ExampleApp`, which keeps its log client and needs no server.
+- A test against a real provider in the integration project.
+- A response of the provider from the SES, Resend, SNS, Wolverine, and SignalR clients.
+
+Checks before the code:
+- With the owner's yes for the download of MailKit 5.0.0 and MimeKit.Core 5.0.0: their net10.0 assemblies have `IsAotCompatible`, and a build of the package with `IsAotCompatible` gives no warning (D411). When a warning comes from MimeKit, D411 goes back to the owner.
+- The members of MailKit 5 that the code uses: the send of a `MimeMessage` and its `SendResult`, whether `ResponseText` has the status code, the properties `StatusCode` and `ErrorCode` of `SmtpCommandException`, and the exceptions of a refused login, of a server with no STARTTLS, and of a certificate that fails the check.
+- The default send of MailKit 5 writes no Bcc header.
+- What MailKit does with a local part with letters outside 7-bit ASCII when the server has no SMTPUTF8, and which error of D407 it gives.
+- With the owner's yes for the image pull: Mailpit v1.34.1 takes a certificate file that Testcontainers copies into the container, the Chaos API changes the triggers between two tests, and a message summary lists a recipient of the envelope that no header has in `Bcc`.
+- Whether the refused Basic login of Exchange Online (`550 5.7.30`) comes as a failure of the login step. With no Office 365 account, a unit test covers a reply 550 to AUTH, and the README states the expected error.
+- The forms of the reply to the end of an email that hold the id of the provider (D409): Postfix and Mailpit from their docs or a test, and Amazon SES and Exchange Online from their docs, or from a real send with an account of the owner when the owner allows it. A form that no source confirms stays out of the reader, and gives a null `ProviderMessageId`.
+- The source-generated JSON contexts of `MsgHatch.Domain` and `MsgHatch.Api.Contracts` write and read the init property `ProviderResponse`, which is not a parameter of the constructor of `PublishTry`.
+
+Tests, each one failed first:
+- `SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailClient>` with `SmtpTestDriver` on `FakeSmtpServer`: a scripted SMTP server on a TCP listener of the loopback address in the test process (D330). It has STARTTLS and implicit TLS through `SslStream`, with a self-signed certificate that the test makes with `CertificateRequest`. The class also covers:
+  - The email: the data of the fake server has the sender of the options when `EmailMessage.From` is null, the To, Cc, and Reply-To headers, no Bcc header, each Bcc address in a RCPT TO command, a display name with accented letters in RFC 2047, the two bodies in `multipart/alternative`, and the Message-ID of D409.
+  - The receipt (D409): `ProviderResponse` is the text of the reply to the end of the email. `ProviderMessageId` is the id of each confirmed form of the reply, and null for an unknown form.
+  - The errors of D407: a reply 550 to RCPT TO gives `Rejected` and sends no data, a reply 451 to MAIL FROM gives `Unavailable`, a reply 535 or 550 to AUTH gives `Unavailable` and the event 3500, and a reply 530 to MAIL FROM gives `Unavailable` and the event 3500.
+  - TLS (D404, D405): a server with no STARTTLS gives `Unavailable` and the event 3501, a certificate that is not in the trust store gives `Unavailable` and the event 3501, and the same certificate with its thumbprint in `ServerCertificateThumbprint` sends the email.
+  - More errors: a closed connection gives `Unavailable`, a server that does not answer gives `Unavailable` after `Timeout`, a classifier of the host wins over the built-in mapping, and no error message has a text of a reply.
+  - The pool (D406): two sends one after the other use one connection. `MaxConnections` 1 and two sends at the same time use one connection one after the other. A connection with no send for `IdleTimeout` on the `FakeTimeProvider` closes with QUIT, and the next send opens a new one. A reply 550 to RCPT TO keeps the connection, and a lost connection is not taken again. The dispose sends QUIT on each idle connection, and a second dispose does nothing.
+  - The token (D408): the client asks the token source for each new connection and not for a connection from the pool. The fake server gets XOAUTH2 with the user name and the token. A source that gives an error and a source that throws give `Unavailable` and the event 3500.
+  - `CheckHealthAsync`: a reply 250 to NOOP gives null, and a reply 535 to AUTH gives `Unavailable`.
+- `SmtpOptionsValidatorUnitTests`: each rule of the table of item 2, and the rules across the properties.
+- `SmtpExtensionsUnitTests`: the bind of `{root}:Smtp`, a value from code that wins, the default port of each TLS value, the token source of D408 with a `Password` or with no `UserName` that fails at startup, and the dispose of the client by DI.
+- `PublicSurfaceUnitTests`, `PublicRecordsUnitTests`, and `ReadmeUnitTests` of the new package.
+- The response of the provider (D409):
+  - `OutboxStoreTestsBase.RecordTryAsync`: a try with a `ProviderResponse` reads back with it, in each subclass of the memory, file, SQLite, and EF Core stores on SQLite in the unit tests, and of the EF Core stores on SQL Server, PostgreSQL, and MySQL and of the MongoDB stores in the integration projects.
+  - `MsgHatchJsonUnitTests`: a try with no `providerResponse` reads as null. The sample `OutgoingMessage.v1.json` stays as it is, so its golden test covers the data of earlier versions.
+  - `OutboxDispatcherUnitTests`: the `ProviderResponse` of a receipt reaches the recorded try.
+  - The tests of the contracts: the JSON of `OutgoingMessageDetailResponse` has `providerResponse`. The bUnit test of `OutgoingMessagePage` shows it.
+  - The README tests of each package of item 12.
+- `SmtpEmailClientIntegTests` on Mailpit:
+  - An email with accented letters in the subject, the bodies, and the display names arrives with the same values. The receipt has the reply of Mailpit in `ProviderResponse`, and the id that Mailpit gives the email in `ProviderMessageId` when the checks confirm the form of its reply.
+  - The To and Cc addresses arrive in their headers, and the Bcc address arrives only as a recipient of the envelope. The Message-ID of D409 arrives.
+  - STARTTLS with a login arrives on a Mailpit with a test certificate and its thumbprint. Implicit TLS arrives on a Mailpit that requires TLS.
+  - Chaos: `Recipient:550:100` gives `Rejected`, `Sender:451:100` gives `Unavailable`, and `Authentication:535:100` gives `Unavailable` for a send and for `CheckHealthAsync`.
+  - `CheckHealthAsync` gives null on each Mailpit with no Chaos trigger.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 67 with D403 to D411 of the SMTP email client"
+2. "Keep the response of the provider with each publish try" (D409, item 6)
+3. "Add the SMTP email client package with its options and setup" (D403, D404, D405, D409, D411)
+4. "Map the SMTP replies and exceptions to errors" (D407)
+5. "Keep a pool of the SMTP connections" (D406)
+6. "Log in to SMTP with an OAuth2 access token of the host" (D408)
+7. "Test the SMTP client against Mailpit" (D410)
+8. "Describe the SMTP client in the design, the READMEs, and AGENTS.md"
+9. "Raise the version to 0.18.0"
+10. "Record the commits and the checked facts of phase 67 in the plan"
+11. "Record phase 67 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 43 packages of the version of item 12. When the owner allows the image pull, `SmtpEmailClientIntegTests` passes on Mailpit. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new case of `RecordTryAsync` on the local containers. When the owner wants it, the owner sends one email through a real provider, for example Office 365 with a token source or the SMTP endpoint of Amazon SES.
 
 ### Phase 68: AOT for the other packages
 

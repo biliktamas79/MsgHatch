@@ -8,7 +8,7 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D412), architecture, and conventions.
+- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D413), architecture, and conventions.
 - `docs/roadmap.md` is the single source for the order of the phases, and for the items, tests, and commits of each phase.
 
 Read the current phase in the roadmap, and the design sections that it refers to, before you write code.
@@ -36,7 +36,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 | API clients | `MsgHatch.Api.Client`, `MsgHatch.Subscriptions.Api.Client`, `MsgHatch.Templates.Api.Client` |
 | Admin UIs | `MsgHatch.AdminUI`, `MsgHatch.Subscriptions.AdminUI`, `MsgHatch.Templates.AdminUI`, `MsgHatch.Templates.Liquid.AdminUI` |
 
-The release 1.0.0 has a detailed plan with no phase number, and waits for the approval of the owner. It gets the next free number when it starts (D398). Its plan had the number 57, so no phase has the number 57, and the texts of phases 58 and 59 call it phase 57. Phases 58 and 59 came before it: phase 58 changed no package, and phase 59 added the traffic monitoring, so the release 1.0.0 has it. Phase 60, the fixes of the pre-publish review, is done. Phase 61, the email address lists, is done. Phase 62, the partials of the Liquid engine, is done. Phase 63, the urgent fixes of the pre-publish review, is done. Phase 64, the API freeze, is done. Phase 65, the quality fixes of the pre-publish review, is done. Phases 61 to 65 come before the release (D356, D366, D371, D382), and the owner can add more phases before the publish. Phase 66, the tenant registry, is done. Phase 67, the SMTP email client, comes after phase 66, and has no detailed plan yet (D398). Phase 68, AOT for the other packages, has a detailed plan that the owner approved (D399 to D402). The two come before the release. The section "Later phases" of the roadmap lists the next items.
+The release 1.0.0 has a detailed plan with no phase number, and waits for the approval of the owner. It gets the next free number when it starts (D398). Its plan had the number 57, so no phase has the number 57, and the texts of phases 58 and 59 call it phase 57. Phases 58 and 59 came before it: phase 58 changed no package, and phase 59 added the traffic monitoring, so the release 1.0.0 has it. Phase 60, the fixes of the pre-publish review, is done. Phase 61, the email address lists, is done. Phase 62, the partials of the Liquid engine, is done. Phase 63, the urgent fixes of the pre-publish review, is done. Phase 64, the API freeze, is done. Phase 65, the quality fixes of the pre-publish review, is done. Phases 61 to 65 come before the release (D356, D366, D371, D382), and the owner can add more phases before the publish. Phase 66, the tenant registry, is done. Phase 67, the SMTP email client, has a detailed plan that the owner approved. It comes after phase 66 (D398, D403 to D411). Phase 68, AOT for the other packages, has a detailed plan that the owner approved (D399 to D402). The two come before the release. The section "Later phases" of the roadmap lists the next items.
 
 ## Commands
 
