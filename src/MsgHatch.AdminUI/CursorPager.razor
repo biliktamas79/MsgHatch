@@ -2,10 +2,10 @@
 <nav aria-label="Pages">
     <ul class="pagination mb-0">
         <li class="page-item @(HasNewer ? null : "disabled")">
-            <button type="button" class="page-link" data-page="newer" disabled="@(!HasNewer)" @onclick="() => Newer.InvokeAsync()">Newer</button>
+            <button type="button" class="page-link" data-page="newer" disabled="@(!HasNewer)" @onclick="() => Newer.InvokeAsync()">@NewerText</button>
         </li>
         <li class="page-item @(HasOlder ? null : "disabled")">
-            <button type="button" class="page-link" data-page="older" disabled="@(!HasOlder)" @onclick="() => Older.InvokeAsync()">Older</button>
+            <button type="button" class="page-link" data-page="older" disabled="@(!HasOlder)" @onclick="() => Older.InvokeAsync()">@OlderText</button>
         </li>
     </ul>
 </nav>
@@ -26,4 +26,12 @@
     /// <summary>Runs when the user goes to the older page.</summary>
     [Parameter]
     public EventCallback Older { get; set; }
+
+    /// <summary>The text of the button of the page before, by default Newer.</summary>
+    [Parameter]
+    public string NewerText { get; set; } = "Newer";
+
+    /// <summary>The text of the button of the page after, by default Older.</summary>
+    [Parameter]
+    public string OlderText { get; set; } = "Older";
 }

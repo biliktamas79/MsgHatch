@@ -17,7 +17,8 @@ namespace MsgHatch.AdminUI.Tests.Unit.TestTypes;
 /// that gives the channels Email, Sms, and Fax, and the message types Requests on Email and Sms, Notices on Email (disabled),
 /// and Invoices on Email (disabled on Email). <see cref="IRegistryCommands"/> of <see cref="TenantKey.None"/> is a
 /// substitute too. <see cref="IDeliveryQueries"/> of <see cref="TenantKey.None"/> is a substitute that gives an empty page of
-/// the outbox and of the inbox, and <see cref="IDeliveryCommands"/> is a substitute too, for the delivery pages. The pages
+/// the outbox and of the inbox, and <see cref="IDeliveryCommands"/> is a substitute too, for the delivery pages.
+/// <see cref="ITenantQueries"/> and <see cref="ITenantCommands"/> of <see cref="TenantKey.None"/> are substitutes, for the tenant pages. The pages
 /// render as in an interactive render on the server. The module of the dialogs answers each call (I-8).
 /// </summary>
 public abstract class RegistryPageContext : BunitContext
@@ -41,6 +42,8 @@ public abstract class RegistryPageContext : BunitContext
         DeliveryQueries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<ChannelStatus>>([]));
         Services.AddKeyedSingleton(TenantKey.None, DeliveryQueries);
         Services.AddKeyedSingleton(TenantKey.None, DeliveryCommands);
+        Services.AddKeyedSingleton(TenantKey.None, TenantQueries);
+        Services.AddKeyedSingleton(TenantKey.None, TenantCommands);
         Services.AddSingleton<TimeProvider>(Time);
         Services.AddMsgHatchAdminUI();
     }
@@ -67,11 +70,16 @@ public abstract class RegistryPageContext : BunitContext
 
     protected IDeliveryCommands DeliveryCommands { get; } = Substitute.For<IDeliveryCommands>();
 
+    protected ITenantQueries TenantQueries { get; } = Substitute.For<ITenantQueries>();
+
+    protected ITenantCommands TenantCommands { get; } = Substitute.For<ITenantCommands>();
+
     protected NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
     /// <summary>The count of the calls of the doubled APIs of the pages.</summary>
     protected int ApiCalls =>
-        Queries.ReceivedCalls().Count() + Commands.ReceivedCalls().Count() + DeliveryQueries.ReceivedCalls().Count() + DeliveryCommands.ReceivedCalls().Count();
+        Queries.ReceivedCalls().Count() + Commands.ReceivedCalls().Count() + DeliveryQueries.ReceivedCalls().Count() + DeliveryCommands.ReceivedCalls().Count()
+        + TenantQueries.ReceivedCalls().Count() + TenantCommands.ReceivedCalls().Count();
 
     /// <summary>Renders the next pages as a prerender does: a static render, which is not interactive (I-9).</summary>
     protected void Prerender() => _rendererInfo = new RendererInfo("Static", isInteractive: false);

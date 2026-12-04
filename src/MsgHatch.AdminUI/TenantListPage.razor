@@ -1,0 +1,81 @@
+@attribute [Route(TenantAdminRoutes.Tenants)]
+@implements IDisposable
+@inject IServiceProvider Services
+@* The tenants of the tenant registry (D394), in the ordinal order of the ids, with pages of the cursor of the server (D377), and a link to the edit page of each tenant and to the page of a new tenant. *@
+
+<AdminListPage Title="Tenants">
+    <Links>
+        <a class="btn btn-primary" data-action="new" href="@TenantAdminRoutes.NewTenant.TrimStart('/')">New tenant</a>
+    </Links>
+    <ChildContent>
+        <AdminList TItem="TenantEntry" Items="_tenants" EmptyText="There are no tenants." PageSize="PageSize">
+            <Head>
+                <tr><th>Tenant</th><th>Display name</th><th>Description</th><th>Revision</th><th>Last change</th><th></th></tr>
+            </Head>
+            <Row Context="tenant">
+                <tr data-row>
+                    <td data-cell="tenant">@tenant.Tenant.Value</td>
+                    <td data-cell="display-name">@tenant.DisplayName</td>
+                    <td data-cell="description">@tenant.Description</td>
+                    <td data-cell="revision">@tenant.Revision</td>
+                    <td class="text-nowrap" data-cell="last-change">@DeliveryTexts.TimeOf(tenant.LastModifiedAtUtc)</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary" data-action="edit" href="@TenantAdminRoutes.TenantEdit(tenant.Tenant).TrimStart('/')">Edit</a></td>
+                </tr>
+            </Row>
+            <Pager>
+                <CursorPager HasNewer="_cursors.Count > 1" HasOlder="_next is not null" Newer="PreviousAsync" Older="NextAsync" NewerText="Previous" OlderText="Next" />
+            </Pager>
+        </AdminList>
+    </ChildContent>
+</AdminListPage>
+
+@code {
+    /// <summary>The number of tenants of a page.</summary>
+    private const int PageSize = 25;
+
+    private readonly CancellationTokenSource _life = new();
+
+    /// <summary>The cursor of each page from the first page to the shown page. The first page has no cursor.</summary>
+    private readonly List<TenantId?> _cursors = [null];
+
+    private ErrorOr<IReadOnlyList<TenantEntry>>? _tenants;
+    private TenantId? _next;
+
+    private ITenantQueries Queries => Services.GetRequiredKeyedService<ITenantQueries>(TenantKey.None);
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => RendererInfo.IsInteractive ? ReadAsync() : Task.CompletedTask;
+
+    private async Task ReadAsync()
+    {
+        var page = await Queries.GetTenantsAsync(new TenantQuery(PageSize, _cursors[^1]), _life.Token);
+        (_tenants, _next) = page.IsError
+            ? (ErrorOr<IReadOnlyList<TenantEntry>>.ForError(page.Error!), null)
+            : (ErrorOr<IReadOnlyList<TenantEntry>>.ForValue(page.Value.Items), page.Value.Next);
+    }
+
+    private Task NextAsync()
+    {
+        if (_next is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        _cursors.Add(_next);
+        return ReadAsync();
+    }
+
+    private Task PreviousAsync()
+    {
+        if (_cursors.Count < 2)
+        {
+            return Task.CompletedTask;
+        }
+
+        _cursors.RemoveAt(_cursors.Count - 1);
+        return ReadAsync();
+    }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
+}

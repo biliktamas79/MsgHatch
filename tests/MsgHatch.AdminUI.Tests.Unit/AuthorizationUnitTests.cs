@@ -11,7 +11,7 @@ public sealed class AuthorizationUnitTests
     {
         // Act
         var policies = typeof(AdminErrors).Assembly.GetTypes()
-            .Where(static type => type.GetCustomAttribute<RouteAttribute>() is not null)
+            .Where(static type => type.GetCustomAttributes<RouteAttribute>().Any())
             .Select(static type => type.GetCustomAttribute<AuthorizeAttribute>()?.Policy)
             .Distinct();
 

@@ -3181,6 +3181,9 @@ The pages and their route builders:
 | `/msghatch/channels/{channel}/edit` | `ChannelEditPage` | `RegistryAdminRoutes.ChannelEdit(ChannelId)` |
 | `/msghatch/message-types` | `MessageTypeListPage` | `RegistryAdminRoutes.MessageTypes` |
 | `/msghatch/message-types/{type}/edit` | `MessageTypeEditPage` | `RegistryAdminRoutes.MessageTypeEdit(MessageType)` |
+| `/msghatch/tenants` | `TenantListPage` | `TenantAdminRoutes.Tenants` |
+| `/msghatch/tenants/new` | `TenantEditPage` of a new tenant | `TenantAdminRoutes.NewTenant` |
+| `/msghatch/tenants/{tenant}/edit` | `TenantEditPage` | `TenantAdminRoutes.TenantEdit(TenantId)` |
 | `/msghatch/traffic` | `TrafficPage` | `DeliveryAdminRoutes.Traffic` |
 | `/msghatch/live-traffic` | `LiveTrafficPage` | `DeliveryAdminRoutes.LiveTraffic` |
 | `/msghatch/outbox?status=&type=&channel=&targetKind=&targetId=&source=&from=&to=&test=` | `OutboxListPage` | `DeliveryAdminRoutes.Outbox`, `DeliveryAdminRoutes.OutboxOf(...)` |
@@ -3410,6 +3413,8 @@ HTTP endpoints and client (D394). `MapMsgHatchTenants(this IEndpointRouteBuilder
 - The errors are problem details with `ErrorProblems` (D233). A `limit` that is not a whole number, two values of `limit` or `after`, a tenant id that is not valid, a body that is not valid JSON, and a body with no `revision` give 400. A content type that is not JSON gives 415.
 - The client escapes the tenant id of the path with `Uri.EscapeDataString`. A route reads the tenant from the last segment of the raw request target, unescaped one time. Checked fact of phase 66: Kestrel and the test server keep an escaped `/` of a route value as `%2F`, but unescape `%25`, so the route value `a%2Fb` can be the id `a/b` or the id `a%2Fb`. Kestrel sets the raw target, and the test server does not, so the tests of an escaped id run on Kestrel at the loopback address. A server with no raw target gives the route value.
 - `UseTenantApiClient` in `MsgHatch.Api.Client` selects the HTTP client through `UseTenantQueries` and `UseTenantCommands`, with `TenantApiClientOptions` (`BaseAddress`, `Prefix` `/tenants`, and `Timeout`) of the section `TenantApiClient`, the shared setup source of H-15, and the internal interface `ITenantApi` with `[HttpApi]`. Its adapters run `TenantEntryRules` first, and a command of a tenant key gives `Rejected` of `TenantEntryRules.CheckChange`, with no HTTP call.
+
+Admin UI (D394, D395). `MsgHatch.AdminUI` has the list page `TenantListPage` at `/msghatch/tenants` with `AdminListPage`, 25 tenants on a page, and `CursorPager` with the texts Previous and Next over the cursor of the server. `TenantEditPage` with `AdminEditPage` is the page of a new tenant at `/msghatch/tenants/new`, with the field of the tenant id, and the edit page at `/msghatch/tenants/{tenant}/edit`. A save sends the revision of the last read, or 0 for a new tenant, and a saved new tenant goes to its edit page. A conflict reads the tenant again. The delete asks in `DeleteDialog`, which tells that the delete removes the entry only, and that with a storage for each tenant the pending messages of the tenant wait until the tenant is added again. The pages follow the rules of phases 64 and 65: sealed components, the life of a page of D384, and `NavigationLock` of I-21. `TenantAdminRoutes.TenantEdit` escapes the tenant id as one segment of the path.
 
 ## 5. Repository and conventions
 

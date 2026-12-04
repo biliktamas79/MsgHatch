@@ -8,9 +8,9 @@ namespace MsgHatch.AdminUI.DependencyInjection;
 public static class AdminUIExtensions
 {
     /// <summary>
-    /// Adds the registry pages, the delivery pages, and the live traffic page of the core admin UI. The pages use
-    /// <c>IRegistryQueries</c>, <c>IRegistryCommands</c>, <c>IDeliveryQueries</c>, <c>IDeliveryCommands</c>, and
-    /// <c>ITrafficQueries</c> of <c>TenantKey.None</c>, so the host selects the clients or the in-process implementations in
+    /// Adds the registry pages, the delivery pages, the live traffic page, and the tenant pages of the core admin UI. The
+    /// pages use <c>IRegistryQueries</c>, <c>IRegistryCommands</c>, <c>IDeliveryQueries</c>, <c>IDeliveryCommands</c>,
+    /// <c>ITrafficQueries</c>, <c>ITenantQueries</c>, and <c>ITenantCommands</c> of <c>TenantKey.None</c> (D394), so the host selects the clients or the in-process implementations in
     /// its setup (D235, D269, D295, D348). The host adds the
     /// authorization, and maps the pages with the assembly of <see cref="RegistryAdminRoutes"/> as an additional assembly of
     /// its router. The method keeps the pages in a trimmed host (D250). The channel pages read the time from
@@ -29,6 +29,8 @@ public static class AdminUIExtensions
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ReceivedMessagePage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TrafficPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(LiveTrafficPage))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TenantListPage))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TenantEditPage))]
     public static IServiceCollection AddMsgHatchAdminUI(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

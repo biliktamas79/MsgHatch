@@ -1,0 +1,196 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.JSInterop
+@attribute [Route(TenantAdminRoutes.NewTenant)]
+@attribute [Route(TenantAdminRoutes.TenantEditTemplate)]
+@implements IDisposable
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@* The page of a new tenant, and the edit page of one tenant of the tenant registry (D394): the display name and the description, and for a new tenant also its id. Delete removes the entry after a question that tells what stays (D395). *@
+
+<NavigationLock OnBeforeInternalNavigation="AskBeforeTheLossOfTheChangesAsync" ConfirmExternalNavigation="HasChanges" />
+<AdminEditPage>
+    <Header>
+        <h1 class="h3">@(IsNew ? "New tenant" : "Edit tenant")</h1>
+        @if (_tenant is { } shown)
+        {
+            <p class="text-secondary mb-2"><span data-field="id">@shown.Tenant.Value</span>, revision <span data-field="revision">@shown.Revision</span></p>
+        }
+    </Header>
+    <ChildContent>
+        @if (_loadError is not null)
+        {
+            <ErrorAlert Error="_loadError" />
+        }
+        else if (!IsNew && _tenant is null)
+        {
+            <p class="text-secondary" role="status" data-state="loading">Loading.</p>
+        }
+        else
+        {
+            <div class="row g-3" data-form="tenant">
+                @if (IsNew)
+                {
+                    <div class="col-md-6">
+                        <label class="form-label" for="msghatch-tenant-id">Tenant id</label>
+                        <input id="msghatch-tenant-id" class="form-control" data-field="tenant" maxlength="256" disabled="@_busy" @bind="_id" @bind:event="oninput" />
+                    </div>
+                }
+                <div class="col-md-6">
+                    <label class="form-label" for="msghatch-tenant-name">Display name</label>
+                    <input id="msghatch-tenant-name" class="form-control" data-field="display-name" maxlength="200" disabled="@_busy" @bind="_displayName" @bind:event="oninput" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="msghatch-tenant-description">Description</label>
+                    <textarea id="msghatch-tenant-description" class="form-control" data-field="description" rows="3" maxlength="2000" disabled="@_busy" @bind="_description" @bind:event="oninput"></textarea>
+                </div>
+            </div>
+        }
+    </ChildContent>
+    <Actions>
+        <AdminActions>
+            <Start><a class="btn btn-outline-secondary" data-action="back" href="@TenantAdminRoutes.Tenants.TrimStart('/')">Back to the tenants</a></Start>
+            <Middle>
+                <ErrorAlert Error="_formError" Class="mb-0 py-1 px-2" />
+                @if (_saved && _loadError is null)
+                {
+                    <div class="alert alert-success mb-0 py-1 px-2" role="status" data-state="saved">The tenant is saved.</div>
+                }
+            </Middle>
+            <End>
+                @if (_loadError is null && (IsNew || _tenant is not null))
+                {
+                    if (_tenant is not null)
+                    {
+                        <button type="button" class="btn btn-outline-danger" data-action="delete" disabled="@_busy" @onclick="() => _confirmDelete = true">Delete</button>
+                    }
+                    <button type="button" class="btn btn-primary" data-action="save" disabled="@_busy" @onclick="SaveAsync">Save</button>
+                }
+            </End>
+        </AdminActions>
+    </Actions>
+</AdminEditPage>
+
+@if (_tenant is { } asked)
+{
+    <DeleteDialog Open="_confirmDelete" Question="@($"Do you want to delete the tenant {asked.Tenant.Value}?")" Confirmed="() => DeleteAsync(asked)" Cancelled="() => _confirmDelete = false">
+        <Details>
+            <p class="small text-secondary mb-0" data-delete-effect>
+                The delete removes the entry of the tenant only. The messages, the subscriptions, and the templates of the tenant stay in their storage. With a storage for each tenant, the dispatch loops no longer read the storage of the tenant, so its pending messages wait until you add the tenant again.
+            </p>
+        </Details>
+    </DeleteDialog>
+}
+
+@code {
+    private readonly CancellationTokenSource _life = new();
+    private TenantEntry? _tenant;
+    private string _id = string.Empty;
+    private string _displayName = string.Empty;
+    private string _description = string.Empty;
+    private bool _busy;
+    private bool _saved;
+    private bool _confirmDelete;
+    private Error? _loadError;
+    private Error? _formError;
+
+    /// <summary>The id of the tenant, from the address, or empty for a new tenant.</summary>
+    [Parameter]
+    public string TenantName { get; set; } = string.Empty;
+
+    private bool IsNew => string.IsNullOrEmpty(TenantName);
+
+    private ITenantQueries Queries => Services.GetRequiredKeyedService<ITenantQueries>(TenantKey.None);
+
+    private ITenantCommands Commands => Services.GetRequiredKeyedService<ITenantCommands>(TenantKey.None);
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        (_saved, _formError, _confirmDelete, _loadError, _tenant) = (false, null, false, null, null);
+        (_id, _displayName, _description) = (string.Empty, string.Empty, string.Empty);
+        if (!IsNew && RendererInfo.IsInteractive)
+        {
+            await ReadAsync();
+        }
+    }
+
+    /// <summary>Reads the tenant, and fills the fields with its stored values.</summary>
+    private async Task ReadAsync()
+    {
+        var id = TenantId.Create(TenantName);
+        var tenant = id.IsError ? id.Error! : await Queries.GetTenantAsync(id.Value, _life.Token);
+        if (tenant.IsError)
+        {
+            (_tenant, _loadError) = (null, tenant.Error);
+            return;
+        }
+
+        _tenant = tenant.Value;
+        (_displayName, _description) = (_tenant.DisplayName ?? string.Empty, _tenant.Description ?? string.Empty);
+    }
+
+    /// <summary>
+    /// Saves the fields with the revision of the last read, or 0 for a new tenant. A saved new tenant goes to its edit page. A
+    /// conflict of an edit reads the stored values again.
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        var id = _tenant is { } stored ? stored.Tenant : TenantId.Create(_id);
+        if (id.IsError)
+        {
+            _formError = id.Error;
+            return;
+        }
+
+        (_busy, _saved, _formError) = (true, false, null);
+        var entry = new TenantEntry(id.Value, StoredValueOf(_displayName), StoredValueOf(_description), _tenant?.Revision ?? 0, default);
+        var saved = await Commands.SaveTenantAsync(entry, _life.Token);
+        _formError = saved.Error;
+        if (saved.IsSuccess && IsNew)
+        {
+            (_tenant, _id, _displayName, _description, _busy) = (saved.Value, string.Empty, string.Empty, string.Empty, false);
+            Navigation.NavigateTo(TenantAdminRoutes.TenantEdit(saved.Value.Tenant).TrimStart('/'));
+            return;
+        }
+
+        if (saved.IsSuccess || (saved.Error?.Type == Errors.Conflict && !IsNew))
+        {
+            await ReadAsync();
+        }
+
+        (_saved, _busy) = (saved.IsSuccess, false);
+    }
+
+    /// <summary>Deletes the entry of the tenant, and goes back to the list (D395).</summary>
+    private async Task DeleteAsync(TenantEntry tenant)
+    {
+        (_confirmDelete, _busy, _saved) = (false, true, false);
+        _formError = await Commands.DeleteTenantAsync(tenant.Tenant, _life.Token);
+        _busy = false;
+        if (_formError is null)
+        {
+            (_tenant, _displayName, _description) = (null, string.Empty, string.Empty);
+            Navigation.NavigateTo(TenantAdminRoutes.Tenants.TrimStart('/'));
+        }
+    }
+
+    private static string? StoredValueOf(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+    private bool HasChanges =>
+        IsNew
+            ? _id.Length > 0 || _displayName.Length > 0 || _description.Length > 0
+            : _tenant is { } tenant && (StoredValueOf(_displayName) != tenant.DisplayName || StoredValueOf(_description) != tenant.Description);
+
+    /// <summary>Asks before a navigation that loses the changes that are not saved (I-21).</summary>
+    private async Task AskBeforeTheLossOfTheChangesAsync(LocationChangingContext context)
+    {
+        if (HasChanges && !await JS.InvokeAsync<bool>("confirm", "The page has changes that are not saved. Do you want to leave the page?"))
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
+}

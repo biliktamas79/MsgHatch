@@ -30,4 +30,6 @@ public sealed partial class OutboxListPage;
 public sealed partial class OutgoingMessagePage;
 public sealed partial class ReceivedMessagePage;
 public sealed partial class RegistryEntryFields;
+public sealed partial class TenantEditPage;
+public sealed partial class TenantListPage;
 public sealed partial class TrafficPage;
