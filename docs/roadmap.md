@@ -6201,8 +6201,11 @@ Commits, in the order of the work:
 9. `4979c76` "Check the AOT packages and their dependencies in the workflow", item 6 of the plan
 10. `425202b` "Record why the other packages are not AOT-compatible", item 8 of the plan
 11. `cbecd47` "Download no runtime pack in a normal build of the probe app" (D445)
-12. "Record the commits and the checked facts of phase 68 in the plan"
-13. "Record phase 68 as done in README and AGENTS.md"
+12. `df86ae8` "Record the commits and the checked facts of phase 68 in the plan"
+13. `ddb2e0a` "Record phase 68 as done in README and AGENTS.md"
+14. `9b8919e` "Read the probe references with both path separators on Linux"
+15. `d4634a0` "Merge pull request #2 from biliktamas79/claude/phase-68-8932da", with the annotated tag `phase-68`
+16. "Record the CI run of phase 68 in the plan"
 
 Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404:
 
@@ -6218,6 +6221,7 @@ Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404
 | Each new test and each changed build failed first. Commit 2: a call of `Type.GetType(string)` in `MsgHatch.Caching.Hybrid` gave IL2057. Commit 3: the flag with no attribute gave IL2091 in each of the 3 packages. Commit 4: the flag with no suppression gave IL2026 in both packages, and with no `MaxLength` the row with 101 characters failed in both. Commit 5: no generator gave the 54 warnings, and no `AddJsonProtocol` failed only the 3 new hub tests. Commit 6: the 11 tests `AotAttributesUnitTests` failed with the list of the methods with no attributes. Commit 9: a removed flag, the flag on `MsgHatch.Templates.Liquid`, a removed reference of the probe app, and a removed allowed entry each failed the script. | The break runs |
 | The unit tests of the changed projects passed: SignalR 72, AmazonSns 131, Data.FileSystem 426, Subscriptions.Data.FileSystem 84, Subscriptions.Data.Sqlite 85, NamedPipes 34 with 2 skipped, RabbitMq 38, the 4 cache packages 33, 31, 19, and 19, Email 205, Broker 72, Data.Sqlite 429, AmazonSes 106, Resend 94, Smtp 141, AspNetCore 223, Wolverine 43, Data.EFCore 877, its SQL Server, PostgreSQL, and MySQL packages 31, 53, and 29, Subscriptions.Data.EFCore 92, its providers 9, 9, and 11, MongoDb 128, Subscriptions.Data.MongoDb 37, and Liquid 166. | The test runs, one project at a time |
 | After the last code commit, `dotnet build MsgHatch.slnx` has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,040 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passed with 45 packages of the version 0.19.0, with only the 4 warnings of the example projects. `pwsh ./aot-check.ps1` passed with 34 packages at 22:18 UTC. These runs downloaded no package, and the WindowsDesktop pack did not come back. | The runs of 2026-12-04 |
+| The first CI run on `ubuntu-latest`, of `ddb2e0a`, failed in the AOT step with 68 failures of the reference check. On Linux, `GetFileNameWithoutExtension` splits only on the slash, and the probe file writes its references with backslashes, so each name kept its whole path. The checks of the flags and of the trimmer roots passed, and the publish did not run. With `9b8919e`, the push run and the pull request run passed: a line coverage of 96.5 %, 45 packages of the version `0.19.0-ci.65`, and the AOT step with 34 packages and only the allowed warnings, so the 5 allowed entries also hold on linux-x64. | The GitHub Actions runs 47438442703, 47440590892, and 47440594516 |
 
 The implementation changed the plan in these points:
 - 34 AOT packages in place of 31: the two packages of the tenant cache (D442), and the Wolverine broker client, because Wolverine 6 supports native AOT (D443, which replaces D401). So 19 packages get the flag in this phase, and 11 packages keep no flag.
@@ -6229,10 +6233,10 @@ The implementation changed the plan in these points:
 - `LiquidTemplates.Engine` is a property, so its getter gets the attributes.
 - The break run of `MsgHatch.Templates.Liquid` in the list of the script fails at the check of the flags, before the publish. So a removed allowed entry is the break run of the publish.
 - The probe app sets `PublishTrimmed` only for a build with a runtime identifier, and the script passes `DisableTransitiveFrameworkReferenceDownloads` (D445).
+- The branch came into `main` through pull request 2 as a merge commit, so the commit ids of this record stay valid.
 - The packages with an exact dependency on a changed package (D372) got their entries: `MsgHatch.Subscriptions.Data.FileSystem` and `MsgHatch.Subscriptions.Data.Sqlite` with their own change, and the 5 subscription store packages of EF Core and MongoDB with the attributes.
 
 Open points for the owner:
-- The CI run of the last commit did not run, because the branch is not pushed. On `ubuntu-latest`, the publish downloads the runtime packs for linux-x64, and the allowed warnings are checked only on win-x64.
 - `pwsh ./coverage.ps1 -IncludeIntegration` did not run.
 - D442 to D445 have the numbers after D441 of the plan of phase 72. The merge renumbers them when another plan takes them.
 - The checked fact of phase 67 that no run downloaded a package used the same count of the package ids, so it does not show a new version of a package that the cache already had.
