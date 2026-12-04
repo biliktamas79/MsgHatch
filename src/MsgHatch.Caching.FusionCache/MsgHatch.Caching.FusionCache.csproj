@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>The FusionCache backend of the MsgHatch tenant cache.</Description>
+    <PackageTags>messaging;tenants;caching;fusioncache</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MsgHatch.Domain\MsgHatch.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ZiggyCreatures.FusionCache" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\TenantCacheFormat.cs" Link="Shared\TenantCacheFormat.cs" />
+  </ItemGroup>
+
+</Project>

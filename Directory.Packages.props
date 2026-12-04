@@ -58,7 +58,7 @@
     <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.*" />
   </ItemGroup>
 
-  <ItemGroup Label="MsgHatch.Subscriptions.Caching.FusionCache">
+  <ItemGroup Label="MsgHatch.Subscriptions.Caching.FusionCache, MsgHatch.Caching.FusionCache">
     <PackageVersion Include="ZiggyCreatures.FusionCache" Version="2.*" />
   </ItemGroup>
 
