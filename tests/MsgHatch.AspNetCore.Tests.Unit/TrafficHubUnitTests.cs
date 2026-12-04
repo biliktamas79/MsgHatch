@@ -215,6 +215,57 @@ public sealed class TrafficHubUnitTests
     }
 
     [Fact]
+    public async Task GetScopes_OnlyTheJsonOfTheHub_GivesTheScopesOfTheRules_D399()
+    {
+        // Arrange
+        await using var host = await StartAsync(onlyTheJsonOfTheHub: true);
+        await host.RecordTryAsync(AnOutgoingMessage("north", DeliveryTargetKind.Company, "100"));
+        await host.RecordTryAsync(AnOutgoingMessage("south", DeliveryTargetKind.Company, "200"));
+        await host.AdvanceAsync("north", 2);
+        await using var client = await host.ConnectAsync(Operator);
+
+        // Act
+        var scopes = await client.InvokeAsync<IReadOnlyList<TrafficScope>>("GetScopes", Ct);
+
+        // Assert
+        Assert.Equal(
+            "north:True:100|south:True:200",
+            string.Join('|', scopes.Select(static scope => $"{scope.Tenant}:{scope.CanWatchTenant}:{string.Join(',', scope.Companies)}")));
+    }
+
+    [Fact]
+    public async Task GetScopes_OnlyTheJsonOfTheHubAndNoCanWatch_GivesNoScope_D399()
+    {
+        // Arrange
+        await using var host = await StartAsync(configure: static _ => { }, onlyTheJsonOfTheHub: true);
+        await host.RecordTryAsync(AnOutgoingMessage("north", DeliveryTargetKind.Company, "100"));
+        await host.AdvanceAsync("north", 2);
+        await using var client = await host.ConnectAsync(Operator);
+
+        // Act
+        var scopes = await client.InvokeAsync<IReadOnlyList<TrafficScope>>("GetScopes", Ct);
+
+        // Assert
+        Assert.Empty(scopes);
+    }
+
+    [Fact]
+    public async Task Watch_OnlyTheJsonOfTheHub_StreamsTheKeptSeconds_D399()
+    {
+        // Arrange
+        await using var host = await StartAsync(onlyTheJsonOfTheHub: true);
+        await host.RecordTryAsync(AnOutgoingMessage("north", DeliveryTargetKind.Company, "100", type: "A"));
+        await host.AdvanceAsync("north", 2);
+        await using var client = await host.ConnectAsync(Operator);
+
+        // Act
+        var second = await NextAsync(client, "north", null);
+
+        // Assert
+        Assert.Equal((SecondOf(0), "A"), (second.SecondUtc, string.Join(',', second.Outgoing.Select(static row => row.MessageType))));
+    }
+
+    [Fact]
     public async Task Connect_NoSignedInCaller_Gives401()
     {
         // Arrange
