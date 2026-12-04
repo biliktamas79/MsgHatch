@@ -2,6 +2,8 @@
 
 The Liquid template editor of the template admin pages of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The editor highlights the Liquid syntax, and shows the problems of the template check of the API host at their line and column.
 
+The editor runs in the render mode of the template pages, so the host sets an interactive render mode for the whole app, as the README of `MsgHatch.Templates.AdminUI` describes (I-10).
+
 ## Install
 
 ```shell
@@ -24,6 +26,7 @@ services.AddMsgHatchTemplatesAdminUI()
 
 - The Liquid editor tokenizes a text one time, merges the text spans and the HTML spans in one pass, and finds the issues of a text one time until the text changes (I-5). One keystroke in a Liquid email of 2,000 lines takes about 0.17 s, and no longer about 21 s.
 - The Liquid editor shows the delimiters and the filter names in the colors `--bs-info-text-emphasis` and `--bs-success-text-emphasis` of Bootstrap, in place of `--bs-purple` and `--bs-teal`, which had a contrast of about 2.1:1 to 2.4:1. The new colors have enough contrast in the light and the dark mode (I-15, D266).
+- The README says that the host sets an interactive render mode for the whole app, because a page sets no render mode (I-10).
 
 ### 0.16.0 (2026-12-02)
 

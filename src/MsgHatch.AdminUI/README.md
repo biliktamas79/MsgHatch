@@ -2,7 +2,7 @@
 
 The Blazor admin pages of [MsgHatch](https://github.com/biliktamas79/MsgHatch): the pages of the channels and the message types, with their edit pages, the check, the pause, and the resume of a channel, the delivery pages of the traffic, the outbox, and the inbox, and the live traffic page with its stacked bars of each second. It also has the shared parts of all MsgHatch admin pages: the list and edit layouts, the pager, the dialogs, and the text of each error type.
 
-The pages call `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, `IDeliveryCommands`, and `ITrafficQueries` of the host, usually the clients of `MsgHatch.Api.Client`. A page sets no render mode, so the host selects Interactive Server or WebAssembly. The pages use the CSS classes and the color variables of Bootstrap 5, which the host loads, so the host also selects the dark mode.
+The pages call `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, `IDeliveryCommands`, and `ITrafficQueries` of the host, usually the clients of `MsgHatch.Api.Client`. A page sets no render mode (D239), so the host sets Interactive Server or Interactive WebAssembly for the whole app, for example `<Routes @rendermode="InteractiveServer" />` in `App.razor`. When the host sets a render mode only on its own pages, the admin pages render as static HTML, and their buttons do nothing. A page loads its data only in an interactive render: a prerender makes no API call, and a host with no interactive render mode shows no data (I-9, I-10). The pages use the CSS classes and the color variables of Bootstrap 5, which the host loads, so the host also selects the dark mode.
 
 ## Install
 
@@ -38,6 +38,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 - Purge on the page Traffic, and Retry and Cancel on the pages of an outgoing and a received message, are disabled while their call runs, and a second click makes no second call (I-13).
 - The filters Message type and Channel of the delivery pages check a name with `MessageType.Create` and `ChannelId.Create`, so the error text of a name that breaks the rule is the text of the domain (I-19).
 - The pages Edit channel and Edit message type have a `NavigationLock`: before a navigation that loses the changes that are not saved, the page asks with the `confirm` function of the browser, and the browser asks before a reload or a close of the tab (I-21).
+- The README says that the host sets an interactive render mode for the whole app, because a page sets no render mode (I-10).
 
 ### 0.16.0 (2026-12-02)
 

@@ -2,7 +2,7 @@
 
 The Blazor admin pages of the subscriptions of [MsgHatch.Subscriptions](https://github.com/biliktamas79/MsgHatch): the list and the edit page of a subscription, the page of the routing verification, and a column "Subscriptions" of the message types page of `MsgHatch.AdminUI`.
 
-The pages call `ISubscriptionQueries`, `ISubscriptionCommands`, and `IRoutingVerifier` of the host, usually the HTTP client of `MsgHatch.Subscriptions.Api.Client`. The pages use the layout of `MsgHatch.AdminUI`.
+The pages call `ISubscriptionQueries`, `ISubscriptionCommands`, and `IRoutingVerifier` of the host, usually the HTTP client of `MsgHatch.Subscriptions.Api.Client`. The pages use the layout of `MsgHatch.AdminUI`. A page sets no render mode (D239), so the host sets Interactive Server or Interactive WebAssembly for the whole app, for example `<Routes @rendermode="InteractiveServer" />` in `App.razor`. When the host sets a render mode only on its own pages, the admin pages render as static HTML, and their buttons do nothing. A page loads its data only in an interactive render: a prerender makes no API call, and a host with no interactive render mode shows no data (I-9, I-10).
 
 ## Install
 
@@ -29,6 +29,7 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 - A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call, and the page loads its data one time (I-9).
 - The page Routing verification uses the layout of an admin page: Back on the left, and "Run the verification" on the right of its actions (D261, D264, I-18).
 - The edit page of a subscription has a `NavigationLock`: before a navigation that loses the changes that are not saved, the page asks with the `confirm` function of the browser, and the browser asks before a reload or a close of the tab. A confirmed delete opens the list with no second question (I-21).
+- The README says that the host sets an interactive render mode for the whole app, because a page sets no render mode (I-10).
 
 ### 0.16.0 (2026-12-02)
 

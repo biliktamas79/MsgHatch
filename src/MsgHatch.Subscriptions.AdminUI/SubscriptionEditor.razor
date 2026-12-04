@@ -333,15 +333,15 @@
         }
     }
 
+    /// <summary>The yellow border of a field whose value is not the stored value, or null for a field with no change.</summary>
+    private string? ChangedClass(Func<SubscriptionForm, object?> field) =>
+        _form is { } form && _stored is { } stored && !Equals(field(form), field(stored)) ? "border-warning" : null;
+
     /// <summary>
     /// Gives the message of a <see cref="Errors.Conflict"/> of a create, for example that the owner already has a subscription
     /// for the message type, the channel, and the recipient kind. A create loads no stored version, so the fixed text of
     /// <see cref="AdminErrors.ConflictText"/> does not apply.
     /// </summary>
-    /// <summary>The yellow border of a field whose value is not the stored value, or null for a field with no change.</summary>
-    private string? ChangedClass(Func<SubscriptionForm, object?> field) =>
-        _form is { } form && _stored is { } stored && !Equals(field(form), field(stored)) ? "border-warning" : null;
-
     private string? CreateConflictText(Error? error) => Id is null && error?.Type == Errors.Conflict ? error.Message : null;
 
     private IEnumerable<string> TypeOptions(SubscriptionForm form) =>
