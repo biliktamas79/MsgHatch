@@ -5891,13 +5891,81 @@ Items:
 - The phase adds the package `MsgHatch.Channels.Email.Smtp`, so `pack.ps1` checks 43 packages, and the texts of the release phase name 43 packages.
 - `VersionPrefix` raises the minor, because the phase adds a feature.
 
+### Phase 68: AOT for the other packages
+
+Goal: each package outside the API boundary whose code and dependencies allow it is AOT-compatible, and a check in the workflow keeps it so. The design records why each other package is not (D237, D399 to D402).
+
+Starting point: the commits of phase 67. The owner asked: "Investigate and report which packages would be ready for AOT and which ones would need only small changes to make them AOT ready", then "Yes, plan phase 68", and then "does AOT ready packages have a unit or other test ensuring they stay AOT ready, so protecting from a regression?". Today the build is the only guard: `IsAotCompatible` turns on the analyzers, and `TreatWarningsAsErrors` makes each warning an error. No check reads the dependencies, and no check finds a removed flag.
+
+Checked facts (2026-12-04, on a copy of `9efa408` in a temporary folder, with the local NuGet cache as the only source):
+
+| Fact | Source |
+|---|---|
+| A build of the 27 packages outside the API boundary with `IsAotCompatible=true` gives warnings in 10 packages: `MsgHatch.AspNetCore` 46, `MsgHatch.Data.EFCore` 21, `MsgHatch.Templates.Liquid` 4, `MsgHatch.Subscriptions.Data.EFCore` 2, and 1 each in `MsgHatch.Channels.Email`, `MsgHatch.Channels.Broker`, `MsgHatch.Channels.Email.AmazonSes`, `MsgHatch.Channels.Email.Resend`, `MsgHatch.Data.MongoDb`, and `MsgHatch.Data.Sqlite`. | The probe build |
+| A trimmed, self-contained publish of a probe app that roots the 27 packages gives IL2104 for Fluid, Parlot, MongoDB.Driver, MongoDB.Bson, Microsoft.EntityFrameworkCore, Microsoft.EntityFrameworkCore.Relational, Microsoft.EntityFrameworkCore.SqlServer, Microsoft.Data.SqlClient, System.Configuration.ConfigurationManager, Npgsql.EntityFrameworkCore.PostgreSQL, Microting.EntityFrameworkCore.MySql, and Microsoft.Extensions.Caching.Hybrid. The AWS SDK, RabbitMQ.Client, FusionCache, Microsoft.Data.Sqlite, and the Wolverine code that the broker client reaches give none. | The probe publish |
+| The IL2104 of HybridCache comes from its default JSON serializer. `UseHybridSubscriptionCache` adds its own serializer for its entries. | The probe publish, `HybridSubscriptionCacheExtensions.cs` |
+| With the fixes of items 2 to 4, the 6 packages build with 0 warnings. With the attribute of item 2 removed again, the build gives IL2091. | The probe build |
+| A build with a global `IsAotCompatible=true` runs the analyzer with no rule on, unless the restore of the project had the same property. So a probe restores and builds with the same properties. | The probe build |
+| The native AOT compile needs the C++ linker of Visual Studio on Windows. The trimmed publish needs no linker. | The probe publish |
+| The core routes read and write each body with a `JsonTypeInfo`, so the request delegate generator is enough for them. The host calls `AddSignalR` for the traffic hub, so the JSON context of the hub belongs to the setup of the host. | `DeliveryRoutes.cs`, `RegistryRoutes.cs`, `TrafficEndpoints.cs` |
+
+1. The packages that are ready set `IsAotCompatible` `true` in their own project files (D399): `MsgHatch.Channels.SignalR`, `MsgHatch.Channels.Broker.AmazonSns`, `MsgHatch.Data.FileSystem`, `MsgHatch.Subscriptions.Data.FileSystem`, `MsgHatch.Subscriptions.Data.Sqlite`, `MsgHatch.Dispatch.NamedPipes`, `MsgHatch.Dispatch.RabbitMq`, `MsgHatch.Subscriptions.Caching.FusionCache`, and `MsgHatch.Subscriptions.Caching.Hybrid`.
+2. `UseEmailClient<TClient>`, `UseBrokerClient<TClient>`, and `UseSqliteTenantStores<TTenantSource>` give their type parameter `[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]`, as the rule of `AGENTS.md` asks for a type parameter that reaches `ActivatorUtilities`. `MsgHatch.Channels.Email`, `MsgHatch.Channels.Broker`, and `MsgHatch.Data.Sqlite` then set the flag.
+3. `SenderName` of `AmazonSesOptions` and of `ResendOptions` gets the suppression of IL2026 with the justification of `TestDeliveryOptions.RedirectTo`: the source-generated validator checks `MaxLength` with no reflection. `MsgHatch.Channels.Email.AmazonSes` and `MsgHatch.Channels.Email.Resend` then set the flag.
+4. `MsgHatch.AspNetCore` sets `EnableRequestDelegateGenerator` `true`, as the other two `.AspNetCore` packages do, and then sets the flag. Its README shows the setup of the traffic hub for an AOT host: `AddSignalR().AddJsonProtocol(...)` with `TrafficHubJson.Default` first in the resolver chain.
+5. The other packages keep no flag, and section 5.3 lists each one with its cause (D400, D401): the 8 EF Core packages, the 2 MongoDB packages, `MsgHatch.Templates.Liquid`, and `MsgHatch.Channels.Broker.Wolverine`.
+   - Each public setup method of the 8 EF Core packages, the 2 MongoDB packages, and `MsgHatch.Templates.Liquid` gets `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` (D400). The message names the dependency and the cause, for example "The MongoDB driver is not trim-safe, so the MongoDB stores of MsgHatch do not support trimming or native AOT."
+   - `MsgHatch.Channels.Broker.Wolverine` gets no attribute, because its own code and the Wolverine code that it reaches give no trim warning (D401).
+6. The check (D402): the script `aot-check.ps1` and the probe app `tests/AotProbe`:
+   - The script has the list of the AOT packages: the 15 packages of the API boundary and the 15 packages of items 1 to 4.
+   - It fails when a package of the list has no `IsAotCompatible` `true`, or when a package outside the list sets it. It reads the property with `dotnet msbuild -getProperty`.
+   - It fails when the references of the probe app differ from the list. The probe app references each package of the list, and roots it with `TrimmerRootAssembly`.
+   - It publishes the probe app trimmed and self-contained for the runtime identifier of the machine, and fails on each IL warning that its list of allowed warnings does not have. That list has one entry: IL2104 of `Microsoft.Extensions.Caching.Hybrid`, with the reason of the checked facts.
+   - The workflow runs the script after `pack.ps1`. The first local run downloads the runtime packs of the SDK, so it needs the owner's yes.
+   - `tests/AotProbe` is in `MsgHatch.slnx`, is not packable, and has no test.
+7. The design: D237 and the list of section 5.3 get the 15 packages, and section 5.6 gets the script and its step of the workflow. `AGENTS.md` gets the list of the AOT packages in the rule of the API boundary, and the command of the script.
+8. `VersionPrefix` raises the minor of the version of phase 67, because 15 packages become AOT-compatible, and 11 packages get the attributes of item 5. When phases 66 and 67 have the versions of their plans, the version is 0.19.0. The README of each of the 15 packages of items 1 to 4 and of the 11 packages with the attributes of item 5 gets an entry.
+9. The texts of the version in the release phase become the version of this phase.
+
+Not in this phase:
+- AOT for the packages of item 5. A later phase can replace a dependency, for example the Liquid engine, or follow a version of EF Core with full AOT support.
+- A native AOT publish in the workflow (D402).
+
+Checks before the code:
+- Whether WolverineFx makes its handler code at run time, and whether its documentation names native AOT (D401).
+- Whether the request delegate generator changes a status code or a body of an endpoint of `MsgHatch.AspNetCore`. The endpoint tests of the package show it.
+- Whether the traffic hub sends each of its messages when the resolver chain has only `TrafficHubJson.Default` and the reflection of System.Text.Json is off.
+
+Tests, each one failed first:
+- The build is the test of items 1 to 4. With the attribute of item 2, the suppression of item 3, or the switch of item 4 removed, the build of the package fails with IL2091, IL2026, or IL2026 and IL3050.
+- `aot-check.ps1`: a package of the list with its flag removed fails the script, and `MsgHatch.Templates.Liquid` added to the list fails the publish with IL2104 of Fluid. These changes are not committed.
+- The endpoint tests of `MsgHatch.AspNetCore` pass with the request delegate generator.
+- The options validator of the SES client and of the Resend client gives `ValidationFailed` for a `SenderName` of 101 characters, with the suppression in place.
+- A unit test of each package with the attributes of item 5 checks that each public method of its setup classes has both attributes.
+- The README tests of the 26 changed packages.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 68 with D399 to D402 of AOT for the other packages"
+2. "Make the packages with clean dependencies AOT-compatible"
+3. "Annotate the type parameters of the client and tenant source setups for AOT"
+4. "Suppress the MaxLength warning of the email sender names"
+5. "Generate the request delegates of the delivery and registry routes"
+6. "Check the AOT packages and their dependencies in the workflow"
+7. "Mark the setup methods of the packages that a dependency blocks from AOT" (D400)
+8. "Record why the other packages are not AOT-compatible"
+9. "Raise the version to 0.19.0"
+10. "Record the commits and the checked facts of phase 68 in the plan"
+11. "Record phase 68 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 43 packages of the version of item 8, `pwsh ./aot-check.ps1` passes, and the CI run of the last commit passes with the new step.
+
 ### Release 1.0.0
 
 The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
 
 Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phase 65, of phase 66, of phase 67, and of each phase that the owner adds before the publish (D356, D366, D371, D382, D396, D398). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+Starting point: the commits of phases 65 to 68, and of each phase that the owner adds before the publish (D356, D366, D371, D382, D396, D398, D399). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
@@ -5957,7 +6025,6 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The signal sends its wakes through Redis pub/sub. Pub/sub keeps no message, so a process that is not connected loses the wake. The poll stays required (D190), so a lost wake only delays a dispatch until the next poll.
   - The item adds no Redis store. A store in Redis cannot share the transaction of the host (D331), and by default Redis writes its data to disk only in periodic snapshots.
   - The client is `StackExchange.Redis`. The phase checks the license of each server that it supports: Redis 7.4 and later is RSALv2 or SSPLv1, Redis 8 also offers AGPLv3, and the fork Valkey is BSD.
-- AOT for the other packages (D237): each package outside the API boundary sets `IsAotCompatible` when its dependencies allow it, or the design records why not.
 - An opt-in tenant tag on the metrics, as D133 allows, for the dashboards of a host with few tenants:
   - An option of the telemetry, off by default, adds the tag `msghatch.tenant` to each instrument that has a message. A message with no tenant gets no tag. The default stays as D133 says, so the option is no breaking change, and the version raises the minor.
   - The OTel .NET SDK keeps at most 2,000 tag combinations for each metric by default, and merges the rest into one overflow series with no error. The README of the option names this limit, and gives the number of tenants that it allows for the instruments of the host.
