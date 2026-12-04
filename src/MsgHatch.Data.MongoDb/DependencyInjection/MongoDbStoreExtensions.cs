@@ -10,6 +10,9 @@ namespace MsgHatch.Data.MongoDb.DependencyInjection;
 /// <summary>The setup method of the MongoDB stores (section 4.7, D60).</summary>
 public static class MongoDbStoreExtensions
 {
+    private static readonly Func<IServiceProvider, IMongoClient> _clientOfTheSetup =
+        static services => new MongoClient(services.GetRequiredService<IOptions<MongoDbStoreOptions>>().Value.ConnectionString);
+
     /// <summary>
     /// Selects the MongoDB stores (D121): <see cref="MongoDbInboxStore"/> and <see cref="MongoDbOutboxStore"/>, each with
     /// its two parts and their logging wrappers, and <see cref="MongoDbRegistrySettingsStore"/> with its logging wrapper,
@@ -40,19 +43,21 @@ public static class MongoDbStoreExtensions
     /// Registers the shared <see cref="MongoDbStoreOptions"/> of a setup method of the MongoDB stores (D59): the binding of
     /// the section <c>MongoDb</c> under the root of <c>AddMsgHatch</c>, by default <c>MsgHatch:MongoDb</c>, the
     /// validation, and a value in code through <c>ConfigureSharedOptions</c> (D150). It also registers an
-    /// <see cref="IMongoClient"/> for the connection string with <c>TryAdd</c>, so a client of the host stays (D60).
+    /// <see cref="IMongoClient"/> for the connection string with <c>TryAdd</c>, so a client of the host stays (D60). The
+    /// connection string is required only when the setup makes the client (F-4 of D385).
     /// </summary>
     internal static void AddOptionsAndClient(MsgHatchBuilder builder, string setupMethod, Action<MongoDbStoreOptions>? configure)
     {
         builder.Services.AddOptions<MongoDbStoreOptions>().BindConfiguration(builder.SectionPathOf(MongoDbStoreOptions.SectionKey)).ValidateOnStart();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MongoDbStoreOptions>, MongoDbStoreOptionsValidator>());
+        builder.Services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<MongoDbStoreOptions>>(new MongoDbClientValidator(builder.Services, _clientOfTheSetup)));
         if (configure is not null)
         {
             builder.ConfigureSharedOptions(setupMethod, configure);
         }
 
-        builder.Services.TryAddSingleton<IMongoClient>(
-            static services => new MongoClient(services.GetRequiredService<IOptions<MongoDbStoreOptions>>().Value.ConnectionString));
+        builder.Services.TryAddSingleton(_clientOfTheSetup);
     }
 
     /// <summary>The database of the stores, from the shared client and options.</summary>

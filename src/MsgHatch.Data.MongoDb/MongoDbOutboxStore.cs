@@ -45,6 +45,9 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
 
     private static readonly string[] _content = ["trace", "envelope", _tries];
 
+    /// <summary>The fields that a claim reads: each field but the history of the tries, which a claim does not use (F-11 of D385).</summary>
+    private static readonly ProjectionDefinition<BsonDocument, BsonDocument> _readByAClaim = new BsonDocument(_tries, 0);
+
     private readonly MongoDbStorage _storage;
     private readonly MongoDbStorage _states;
     private readonly MsgHatchJson _json;
@@ -85,7 +88,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             : await _storage.RunAsync(
                 async () => (await LatestStateAsync(channel, ct))?.ToDown() is { } down
                     ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
-                    : await ClaimAsync(_storage.Documents, _filter.Eq(_channel, channel.Name), maxCount, nowUtc, lease, Read, ct),
+                    : await ClaimAsync(_storage.Documents, _filter.Eq(_channel, channel.Name), maxCount, nowUtc, lease, _readByAClaim, Read, ct),
                 ct);
 
     /// <inheritdoc />

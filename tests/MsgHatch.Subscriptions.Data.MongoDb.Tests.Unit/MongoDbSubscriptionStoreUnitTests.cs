@@ -1,4 +1,5 @@
 using MongoDB.Bson;
+using MongoDB.Driver;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
@@ -177,6 +178,18 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
                 "{ tenant: null, type: 'EventA', $or: [{ level: 'Default' }, { level: 'Company', company: { $in: ['c1'] } }, "
                 + "{ level: 'User', user: { $in: ['u1', 'u2'] } }] }").ToJson(),
             DoubledDatabase.Rendered(find.Filter).ToJson());
+    }
+
+    [Fact]
+    public void Constructor_EachCollection_ReadsThePrimaryAndWritesWithTheMajority_F1()
+    {
+        // Act
+        _ = Store();
+
+        // Assert
+        Assert.Equal(
+            [(_subscriptions, ReadPreference.Primary, WriteConcern.WMajority), ("MsgHatchSubscriptionGuard", ReadPreference.Primary, WriteConcern.WMajority)],
+            _database.CollectionsGot());
     }
 
     private MongoDbSubscriptionStore Store() => new(_database.Database, TenantKey.None, ScenarioContentTypes.SettingsJson);

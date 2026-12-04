@@ -10,19 +10,9 @@ public sealed class MongoDbStoreOptionsValidatorUnitTests
     private static readonly IValidateOptions<MongoDbStoreOptions> _validator =
         OptionsFailures.ValidatorOf<MongoDbStoreOptions>(static builder => builder.UseMongoDbStores());
 
-    private const string _connectionString = nameof(MongoDbStoreOptions.ConnectionString);
-
     private const string _databaseName = nameof(MongoDbStoreOptions.DatabaseName);
 
     private const string _server = "mongodb://localhost:27017";
-
-    public static TheoryData<string?, string[]> ConnectionStringRows => new()
-    {
-        { null, [_connectionString] },
-        { "", [_connectionString] },
-        { "   ", [_connectionString] },
-        { _server, [] },
-    };
 
     public static TheoryData<string?, string[]> DatabaseNameRows => new()
     {
@@ -41,7 +31,7 @@ public sealed class MongoDbStoreOptionsValidatorUnitTests
     };
 
     [Fact]
-    public void Validate_DefaultOptions_FailsOnlyOnTheConnectionStringAndHasTheDatabaseNameMsghatch()
+    public void Validate_DefaultOptions_PassesWithNoConnectionStringAndHasTheDatabaseNameMsghatch_F4()
     {
         // Arrange
         var options = new MongoDbStoreOptions();
@@ -50,22 +40,7 @@ public sealed class MongoDbStoreOptionsValidatorUnitTests
         var result = _validator.Validate(null, options);
 
         // Assert
-        Assert.Equal([_connectionString], OptionsFailures.FailedProperties(result));
-        Assert.Equal("msghatch", options.DatabaseName);
-    }
-
-    [Theory]
-    [MemberData(nameof(ConnectionStringRows))]
-    public void Validate_ConnectionString_FailsWhenItIsMissing(string? value, string[] expectedFailedProperties)
-    {
-        // Arrange
-        var options = new MongoDbStoreOptions { ConnectionString = value! };
-
-        // Act
-        var result = _validator.Validate(null, options);
-
-        // Assert
-        Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
+        Assert.Equal(([], "msghatch"), (OptionsFailures.FailedProperties(result), options.DatabaseName));
     }
 
     [Theory]

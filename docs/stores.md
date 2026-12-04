@@ -611,7 +611,7 @@ An app with its own `DbContext` adds an event to the inbox in the transaction of
 
 | Option | Default | Rule |
 |---|---|---|
-| `ConnectionString` | none | Required. The setup method makes the `IMongoClient` from it with `TryAdd`, so a client that the host registered stays (D60). |
+| `ConnectionString` | none | Required when the host registers no `IMongoClient`, and then it must be a MongoDB connection string. The setup method makes the `IMongoClient` from it with `TryAdd`, so a client that the host registered stays (D60), and the stores do not read the connection string (F-4 of D385). |
 | `DatabaseName` | `msghatch` | Required. Only ASCII letters, digits, `_`, and `-`, and at most 63 characters, because MongoDB 8.3.7 rejects a longer name (checked fact of phase 19). |
 
 | Collection | Documents | Indexes |
@@ -623,6 +623,8 @@ An app with its own `DbContext` adds an event to the inbox in the transaction of
 | `msghatch_signals` | One document for each notification of the dispatch signal of section 5.9, with `topic`, `sender`, and `createdAtUtc` as a BSON date (D304) | `IX_msghatch_signals_Created` on `createdAtUtc`, a TTL index of one minute |
 
 - A store creates the indexes of its collection before its first operation, one time for each database in the process. The creation is idempotent, so two processes can do it at the same time. A failed creation is tried again at the next operation.
+- A collection that a person drops while the process runs comes back at the next write with only the index `_id_`. It gets its indexes again at the next start of the process (F-9 of D385). MongoDB 8.3.7 gives no error, also no `NamespaceNotFound`, for a find, an update, a delete, an aggregation, a count, or an insert on a dropped collection, so the store cannot see the drop (checked fact of phase 65).
+- Each collection reads the primary and writes with the write concern `majority`, whatever the client of the host sets (F-1 of D385). So a claim reads the state of the last write, and an update gives its counts. With the write concern `w: 0`, the driver 3.14.1 throws `NotSupportedException` at a read of `MatchedCount` or `DeletedCount` (checked fact of phase 65).
 - The claim index has `_id` as its last key. On MongoDB 8.3.7, a claim with the index on `(channel, delivery.nextTryAtUtc.t)` only has a `SORT` stage that reads each due document, and with `_id` as the last key, the plan stops after the `LIMIT` with no sort (checked fact of phase 19).
 - No collection keeps a schema version of the store. Each message document has `schemaVersion` and `contentVersion`, and each index has a name, so a later version can change an index by its name.
 
@@ -689,11 +691,11 @@ The claim is a loop of `findOneAndUpdate` calls, one for each message, until `ma
 db.MsgHatchOutbox.findOneAndUpdate(
   { "delivery.status": "Pending", channel: channel, "delivery.nextTryAtUtc.t": { $lte: nowTicks } },
   { $set: { "delivery.nextTryAtUtc": leaseEnd, "delivery.leaseUntilUtc": leaseEnd } },
-  { sort: { "delivery.nextTryAtUtc.t": 1, _id: 1 }, returnDocument: "after" })
+  { sort: { "delivery.nextTryAtUtc.t": 1, _id: 1 }, returnDocument: "after", projection: { tries: 0 } })
 ```
 
 1. The outbox claim first reads the latest state document of its channel. With a down document, it claims nothing, and returns its down state as `ClaimResult.Down` (D106).
-2. Each call takes the due message with the earliest due time, and of these the one with the lowest `_id` (D144, D187). It sets the due time and the lease end to the end of the lease (D103). Each call is atomic, so two parallel claims get different messages.
+2. Each call takes the due message with the earliest due time, and of these the one with the lowest `_id` (D144, D187). It sets the due time and the lease end to the end of the lease (D103). Each call is atomic, so two parallel claims get different messages. The outbox claim reads no `tries`, because the claim does not use the history of the tries (F-11 of D385).
 3. A stop between two calls leaves only the messages that the store already claimed leased, so no message waits for more than one lease.
 4. A claimed document that the code cannot read stays out of the result. A transient error, for example a newer version, keeps it leased for a newer instance. A permanent error sets the status `Failed`, ends the lease, and writes `{ErrorName}: {message}` into `lastError`.
 5. When the claim takes fewer than `maxCount` documents, a query reads the earliest due time of the pending documents as `NextDueAtUtc`. Else `NextDueAtUtc` is now.
@@ -733,7 +735,9 @@ A state row is one `insertOne`, and a duplicate key of the unique index means th
 ### 5.8 Connections, errors, and limits
 
 - The stores share one `IMongoClient`, which pools the connections, so they are thread-safe singletons (D130).
-- A server failure gives `Errors.Unavailable`, also a server that the driver cannot select in its timeout. A field with another BSON type, a missing field, an invalid name, or invalid JSON gives `Errors.SerializationFailed`. A cancelled token gives `Errors.OperationCancelled`.
+- The stores need MongoDB 5.0 or later (F-10 of D385).
+- A refused permission or login gives `Errors.Rejected`: the codes 13 (`Unauthorized`) and 18 (`AuthenticationFailed`), and a `MongoAuthenticationException`. A document that the validator of a collection refuses, the code 121 (`DocumentValidationFailure`), gives `Errors.ValidationFailed`. The dispatcher does not try these errors again (F-10 of D385).
+- Each other server failure gives `Errors.Unavailable`, also a server that the driver cannot select in its timeout. A login that fails in the server selection comes as that timeout, so it gives `Errors.Unavailable`. A field with another BSON type, a missing field, an invalid name, or invalid JSON gives `Errors.SerializationFailed`. A cancelled token gives `Errors.OperationCancelled`.
 - The message and registry stores use no transaction and no change stream, so they work on a server with no replica set. The subscription store of section 5.6 and the dispatch signal of section 5.9 need a replica set. The integration tests run on MongoDB 8.3.7: on the server of `appsettings.Local.json`, for example the local container dev-mongo, a replica set with one member, or else in a container of the image `mongo:8.3` through Testcontainers, also as a replica set with one member (D183).
 
 ### 5.9 Dispatch signal
@@ -741,6 +745,7 @@ A state row is one `insertOne`, and a duplicate key of the unique index means th
 `UseMongoDbDispatchSignal()` selects `MongoDbDispatchSignal`, which wakes the dispatch loops of each host that uses the same database, also on another machine (D303). Section 4.9 of the design describes it.
 
 - One change stream on the database of the stores sees each insert into `MsgHatchInbox`, `MsgHatchOutbox`, and `msghatch_signals`. A filter of the server gives only the inserts, and only the fields `ns.coll`, `fullDocument.channel`, and `fullDocument.topic`. The stores keep each tenant in the same database (section 5.5), so the watch sees the messages of each tenant.
+- The signal adds a topic only for the name of the inbox topic or of the topic of a valid channel, with the check of the RabbitMQ and PostgreSQL signals (F-8 of D385). So a foreign document in `msghatch_signals` wakes no wait, and an outbox document with a channel name that is not valid does not end the watch.
 - `NotifyAsync` inserts the topic into `msghatch_signals` in the background (D304). The TTL index deletes a document about one minute later, so the collection stays small.
 - A change stream needs a replica set, for example a replica set with one member. The message and registry stores work with no replica set.
 - The signal has no options. It uses the `IMongoClient` and the `DatabaseName` of `UseMongoDbStores`, so the startup validation fails with no `UseMongoDbStores`.

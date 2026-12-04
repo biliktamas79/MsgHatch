@@ -16,9 +16,9 @@ public sealed class MongoDbStoreOptions
 
     /// <summary>
     /// The connection string of the MongoDB server, for example <c>mongodb://127.0.0.1:27017</c>. The setup method makes
-    /// the <c>IMongoClient</c> from it when the host has not registered one.
+    /// the <c>IMongoClient</c> from it when the host registers none, and then the startup validation requires a valid
+    /// connection string. With a client of the host, the stores do not read it (F-4 of D385).
     /// </summary>
-    [Required]
     public string ConnectionString { get; set; } = string.Empty;
 
     /// <summary>

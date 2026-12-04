@@ -46,6 +46,13 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
         : base(host.Signal) =>
         (_connectionString, _database, _time, _host) = (connectionString, database, time, host);
 
+    public static TheoryData<string, string, BsonDocument, string> DocumentThatIsNoTopicRows => new()
+    {
+        { "a notification of an unknown topic", _signalCollection, ANotificationOfAnotherSignal("unknown"), "unknown" },
+        { "a notification of a channel name that is not valid", _signalCollection, ANotificationOfAnotherSignal("outbox:not valid"), "outbox:not valid" },
+        { "an outgoing message of a channel name that is not valid", MongoDbOutboxStore.CollectionName, AnOutboxDocument("not valid"), "outbox:not valid" },
+    };
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public void Dispose() => _host.Dispose();
@@ -185,6 +192,23 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
         Assert.Null(await CompletedAsync(wait));
     }
 
+    [Theory]
+    [MemberData(nameof(DocumentThatIsNoTopicRows))]
+    public async Task WaitAsync_InsertOfADocumentThatIsNoTopic_DoesNotCompleteTheWaitOfItsName_F8(
+        string row, string collection, BsonDocument document, string topicName)
+    {
+        // Arrange
+        await OpenTheWatchAsync();
+        var wait = Signal.WaitAsync(new DispatchTopic(topicName), Ct).AsTask();
+
+        // Act
+        await Collection(collection).InsertOneAsync(document, cancellationToken: Ct);
+
+        // Assert
+        await WaitUntilTheWatchHandledTheChangesBeforeAsync();
+        Assert.False(wait.IsCompleted, row);
+    }
+
     [Fact]
     public async Task WaitAsync_OwnNotificationInTheSignalCollection_DoesNotCompleteASecondWait()
     {
@@ -256,6 +280,8 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
     }
 
     private IMongoCollection<BsonDocument> Collection(string name) => _database.Collection(name);
+
+    private static BsonDocument ANotificationOfAnotherSignal(string topic) => new() { { "topic", topic }, { "sender", "another signal" } };
 
     /// <summary>Waits until the signal collection holds a number of documents, because a signal inserts them in the background.</summary>
     private async Task<List<BsonDocument>> StoredSignalsAsync(int count)

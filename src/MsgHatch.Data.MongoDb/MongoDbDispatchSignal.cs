@@ -133,10 +133,21 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
         return change["ns"]["coll"].AsString switch
         {
             MongoDbInboxStore.CollectionName => DispatchTopic.Inbox,
-            MongoDbOutboxStore.CollectionName => TextOf(document, _channel) is { } channel ? DispatchTopic.ForChannel(new ChannelId(channel)) : null,
-            _ => TextOf(document, _topic) is { } topic ? new DispatchTopic(topic) : null,
+            MongoDbOutboxStore.CollectionName => TextOf(document, _channel) is { } channel && ChannelId.Create(channel) is { IsSuccess: true } id
+                ? DispatchTopic.ForChannel(id.Value)
+                : null,
+            _ => TextOf(document, _topic) is { } name && IsTopic(name) ? new DispatchTopic(name) : null,
         };
     }
+
+    /// <summary>
+    /// Whether a name is the topic of the inbox or of a channel, as the RabbitMQ and PostgreSQL signals check it. So a
+    /// foreign document adds no topic, and a channel name that is not valid does not end the watch (F-8 of D385).
+    /// </summary>
+    private static bool IsTopic(string name) =>
+        name == DispatchTopic.Inbox.Name
+        || (ChannelId.Create(name[(name.IndexOf(':', StringComparison.Ordinal) + 1)..]) is { IsSuccess: true } channel
+            && DispatchTopic.ForChannel(channel.Value).Name == name);
 
     private static string? TextOf(BsonDocument document, string field) =>
         document.TryGetValue(field, out var value) && value.IsString ? value.AsString : null;

@@ -22,6 +22,42 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
     private TestDatabase Database => server.Database("inbox");
 
     [Fact]
+    public async Task CompleteAsync_ClientOfTheHostWithNoAcknowledgedWrite_CompletesTheMessage_F1()
+    {
+        // Arrange
+        var settings = MongoClientSettings.FromConnectionString(server.ConnectionString);
+        settings.WriteConcern = WriteConcern.Unacknowledged; // the client of the host gets no counts of a write
+        using var client = new MongoClient(settings);
+        var store = new MongoDbInboxStore(client.GetDatabase(Database.Database.DatabaseNamespace.DatabaseName), new MsgHatchJson(TestContentTypes.ARegistry()));
+        await AddAsync(AMessage(T1));
+        var claimed = Assert.Single((await store.ClaimDueAsync(10, Now, TimeSpan.FromMinutes(1), Ct)).Value.Messages);
+
+        // Act
+        var error = await store.CompleteAsync(claimed, Now, Ct);
+
+        // Assert
+        Assert.Equal(((ErrorType?)null, DeliveryStatus.Done), (error?.Type, (await StoredAsync(claimed)).Delivery.Status));
+    }
+
+    [Fact]
+    public async Task AddAsync_CollectionWithAValidatorThatRefusesTheDocument_ReturnsValidationFailed_F10()
+    {
+        // Arrange
+        var database = server.Database($"valid{Guid.NewGuid():N}"[..14]).Database;
+        await database.CreateCollectionAsync(
+            MongoDbInboxStore.CollectionName,
+            new CreateCollectionOptions<BsonDocument> { Validator = BsonDocument.Parse("{ $jsonSchema: { required: ['neverWritten'] } }") },
+            Ct);
+        var store = new MongoDbInboxStore(database, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, error?.Type);
+    }
+
+    [Fact]
     public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoDocumentsWithTheTenantTheStatusAsTextAndTheFlagsAsAnInt64_D375()
     {
         // Arrange

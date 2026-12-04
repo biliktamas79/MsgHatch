@@ -77,7 +77,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                     },
                     new CreateIndexOptions { Name = "UX_MsgHatchSubscription_Owner", Unique = true }),
             ]);
-        _guards = database.GetCollection<BsonDocument>(GuardCollectionName);
+        _guards = MongoDbStorage.CollectionOf(database, GuardCollectionName);
         _tenantId = BsonDocuments.Text(key.Tenant?.Value);
         _settingsJson = settingsJson;
     }

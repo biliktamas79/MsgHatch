@@ -80,6 +80,11 @@ public sealed partial class MongoDbInboxStoreUnitTests
         { "InvalidCastException", new InvalidCastException(), 415 },
         { "KeyNotFoundException", new KeyNotFoundException(), 415 },
         { "BsonException", new BsonException("The value is not valid."), 415 },
+        { "MongoCommandException with the code Unauthorized", CommandException(13), 403 },
+        { "MongoCommandException with the code AuthenticationFailed", CommandException(18), 403 },
+        { "MongoCommandException with the code DocumentValidationFailure", CommandException(121), 400 },
+        { "MongoCommandException with the code InterruptedAtShutdown", CommandException(11600), 503 },
+        { "MongoAuthenticationException", new MongoAuthenticationException(AConnection(), "The login failed."), 403 },
     };
 
     [Theory]
@@ -296,6 +301,12 @@ public sealed partial class MongoDbInboxStoreUnitTests
         _database.Finds(_inbox, document);
         return message;
     }
+
+    private static ConnectionId AConnection() => new(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017)));
+
+    /// <summary>The exception of a command that the server refuses with the code, as the driver gives it.</summary>
+    private static MongoCommandException CommandException(int code) =>
+        new(AConnection(), "The command failed.", new BsonDocument("insert", "MsgHatchInbox"), new BsonDocument { { "ok", 0 }, { "code", code } });
 
     private void InsertThrows(Exception exception) =>
         _database.Collection(_inbox)

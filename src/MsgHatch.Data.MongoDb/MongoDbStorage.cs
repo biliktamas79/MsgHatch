@@ -8,13 +8,20 @@ namespace MsgHatch.Data.MongoDb;
 
 /// <summary>
 /// The boundary of the database operations of a MongoDB store on one collection. Before its first operation, it creates
-/// the indexes of the collection, one time for each database in the process. An operation returns an
-/// <see cref="Error"/> in place of an exception: a server failure gives <see cref="Errors.Unavailable"/>, a stored value
-/// that a person changed into an invalid value gives <see cref="Errors.SerializationFailed"/>, and a cancelled token
-/// gives <see cref="Errors.OperationCancelled"/>.
+/// the indexes of the collection, one time for each database in the process. So a collection that a person drops while
+/// the process runs comes back with no index but <c>_id_</c>, and gets its indexes at the next start (F-9 of D385). An
+/// operation returns an <see cref="Error"/> in place of an exception: a refused permission or login gives
+/// <see cref="Errors.Rejected"/>, a document that the validator of the collection refuses gives
+/// <see cref="Errors.ValidationFailed"/>, and each other server failure gives <see cref="Errors.Unavailable"/> (F-10 of
+/// D385). A stored value that a person changed into an invalid value gives <see cref="Errors.SerializationFailed"/>, and
+/// a cancelled token gives <see cref="Errors.OperationCancelled"/>.
 /// </summary>
 internal sealed class MongoDbStorage
 {
+    private const int _unauthorized = 13;
+    private const int _authenticationFailed = 18;
+    private const int _documentValidationFailure = 121;
+
     private static readonly ConcurrentDictionary<string, Task> _indexedCollections = new(StringComparer.Ordinal);
 
     private readonly IReadOnlyList<CreateIndexModel<BsonDocument>> _indexes;
@@ -28,7 +35,7 @@ internal sealed class MongoDbStorage
     {
         ArgumentNullException.ThrowIfNull(database);
         Database = database;
-        Documents = database.GetCollection<BsonDocument>(collection);
+        Documents = CollectionOf(database, collection);
         _indexes = indexes;
         _indexKey = $"{string.Join(',', database.Client.Settings.Servers)}/{database.DatabaseNamespace.DatabaseName}.{collection}";
     }
@@ -36,6 +43,14 @@ internal sealed class MongoDbStorage
     public IMongoDatabase Database { get; }
 
     public IMongoCollection<BsonDocument> Documents { get; }
+
+    /// <summary>
+    /// A collection of the stores with the read preference <c>Primary</c> and the write concern <c>WMajority</c>, whatever
+    /// the client of the host sets (F-1 of D385). So a claim reads the state of the last write, and a write gives its
+    /// counts: a write with no acknowledgement gives none, and a read of a secondary can be behind.
+    /// </summary>
+    public static IMongoCollection<BsonDocument> CollectionOf(IMongoDatabase database, string name) =>
+        database.GetCollection<BsonDocument>(name, new MongoCollectionSettings { ReadPreference = ReadPreference.Primary, WriteConcern = WriteConcern.WMajority });
 
     public async ValueTask<ErrorOr<T>> RunAsync<T>(Func<ValueTask<ErrorOr<T>>> operation, CancellationToken ct)
     {
@@ -121,9 +136,28 @@ internal sealed class MongoDbStorage
 
     private static Error? ErrorOf(Exception exception) => exception switch
     {
-        MongoException or TimeoutException => new Error(Errors.Unavailable, exception.Message, exception),
+        MongoException mongo => new Error(ErrorTypeOf(mongo), exception.Message, exception),
+        TimeoutException => new Error(Errors.Unavailable, exception.Message, exception),
         FormatException or ArgumentException or JsonException or InvalidCastException or KeyNotFoundException or BsonException =>
             new Error(Errors.SerializationFailed, exception.Message, exception),
+        _ => null,
+    };
+
+    /// <summary>The permanent error types of the codes that no retry fixes, so the dispatcher does not try them again (D322).</summary>
+    private static ErrorType ErrorTypeOf(MongoException exception) => exception is MongoAuthenticationException
+        ? Errors.Rejected
+        : CodeOf(exception) switch
+        {
+            _unauthorized or _authenticationFailed => Errors.Rejected,
+            _documentValidationFailure => Errors.ValidationFailed,
+            _ => Errors.Unavailable,
+        };
+
+    private static int? CodeOf(MongoException exception) => exception switch
+    {
+        MongoCommandException command => command.Code,
+        MongoWriteException write => write.WriteError?.Code,
+        MongoBulkWriteException { WriteErrors: [var first, ..] } => first.Code,
         _ => null,
     };
 }

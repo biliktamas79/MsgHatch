@@ -45,6 +45,14 @@ internal sealed class DoubledDatabase
             .AggregateAsync(Arg.Any<PipelineDefinition<BsonDocument, BsonDocument>>(), Arg.Any<AggregateOptions>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<IAsyncCursor<BsonDocument>>(new DocumentCursor(documents)));
 
+    /// <summary>The name, the read preference, and the write concern of each collection that the code got, in the order of the calls.</summary>
+    public IReadOnlyList<(string Name, ReadPreference? ReadPreference, WriteConcern? WriteConcern)> CollectionsGot() =>
+        [.. Database.ReceivedCalls()
+            .Where(static call => call.GetMethodInfo().Name == nameof(IMongoDatabase.GetCollection))
+            .Select(static call => call.GetArguments() is [string name, MongoCollectionSettings settings]
+                ? (name, settings.ReadPreference, settings.WriteConcern)
+                : ((string)call.GetArguments()[0]!, null, null))];
+
     /// <summary>The arguments of each call of a method of a collection, in the order of the calls.</summary>
     public IReadOnlyList<object?[]> CallsOf(string collection, string method) =>
         [.. Collection(collection).ReceivedCalls().Where(call => call.GetMethodInfo().Name == method).Select(static call => call.GetArguments())];

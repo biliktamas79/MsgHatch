@@ -16,7 +16,7 @@ services.AddMsgHatch()
     .UseMongoDbStores();
 ```
 
-`UseMongoDbStores` binds `MongoDbStoreOptions` from the section `MongoDb` under the root of `AddMsgHatch`, by default `MsgHatch:MongoDb`, and validates them at the start of the host. It registers an `IMongoClient` for the connection string when the host has not registered one. A value from code wins over the configuration:
+`UseMongoDbStores` binds `MongoDbStoreOptions` from the section `MongoDb` under the root of `AddMsgHatch`, by default `MsgHatch:MongoDb`, and validates them at the start of the host. It registers an `IMongoClient` for the connection string when the host has not registered one. With a client of the host, the stores do not read the connection string. A value from code wins over the configuration:
 
 [//]: # (snippet: setup-code)
 ```csharp
@@ -29,7 +29,7 @@ services.AddMsgHatch()
 [//]: # (options: MongoDbStoreOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `ConnectionString` | `string` | none | Required. The connection string of the MongoDB server. |
+| `ConnectionString` | `string` | none | Required when the host registers no `IMongoClient`. The connection string of the MongoDB server. |
 | `DatabaseName` | `string` | `msghatch` | Required. Only ASCII letters, digits, `_`, and `-`, and at most 63 characters. |
 
 [//]: # (snippet: options)
@@ -43,6 +43,12 @@ services.AddMsgHatch()
   }
 }
 ```
+
+## Server
+
+The stores need MongoDB 5.0 or later. Each collection reads the primary and writes with the write concern `majority`, whatever the client of the host sets. A refused permission or login gives `Errors.Rejected`, and a document that the validator of a collection refuses gives `Errors.ValidationFailed`. The dispatcher does not try these errors again. Each other server failure gives `Errors.Unavailable`.
+
+A store creates the indexes of its collection before its first operation, one time for each database in the process. A collection that a person drops while the host runs comes back with no index but `_id_`. It gets its indexes again at the next start of the host.
 
 ## Dispatch signal between hosts
 
@@ -60,6 +66,12 @@ services.AddMsgHatch()
 ### 0.16.1 (2026-12-03)
 
 - The signal implements `IAsyncDisposable`: `DisposeAsync` stops the watch and the inserts, and returns when both ended, so no loop uses the client after the container disposed the signal (F-13). Before, the dispose only cancelled. `Dispose` still only cancels, for a container that disposes synchronously.
+- Each collection of the stores reads the primary and writes with the write concern `majority`, whatever the client of the host sets (F-1). Before, the collections used the settings of the client of the host, so a client with no acknowledged write broke the complete of a received message, and a client that reads a secondary could claim from an old state.
+- `ConnectionString` is required only when the setup makes the `IMongoClient` (F-4). With a client of the host, the startup validation needs no connection string. With no client of the host, it also refuses a text that is not a MongoDB connection string.
+- The signal adds a topic only for the name of the inbox topic or of the topic of a valid channel, as the RabbitMQ and PostgreSQL signals do (F-8). Before, each text in the field `topic` of `msghatch_signals` woke the waits of that name, and an outbox document with a channel name that is not valid ended the watch.
+- The codes 13 (`Unauthorized`) and 18 (`AuthenticationFailed`) and a failed login give `Errors.Rejected`, and the code 121 (`DocumentValidationFailure`) gives `Errors.ValidationFailed`, so the dispatcher does not try them again (F-10). Before, they gave `Errors.Unavailable`. A login that fails in the server selection of the driver comes as its timeout, and still gives `Errors.Unavailable`.
+- The outbox claim reads no `tries` of a document, because the claim does not use the history of the tries (F-11).
+- The README names MongoDB 5.0 as the minimum (F-10), and tells how a dropped collection gets its indexes again (F-9).
 
 ### 0.16.0 (2026-12-02)
 

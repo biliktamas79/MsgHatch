@@ -34,7 +34,7 @@ public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
     public MongoDbRegistrySettingsStore(IMongoDatabase database)
     {
         _channels = new MongoDbStorage(database, ChannelEntryCollectionName, indexes: []);
-        _messageTypes = database.GetCollection<BsonDocument>(MessageTypeEntryCollectionName);
+        _messageTypes = MongoDbStorage.CollectionOf(database, MessageTypeEntryCollectionName);
     }
 
     /// <inheritdoc />

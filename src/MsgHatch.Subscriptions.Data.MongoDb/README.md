@@ -42,6 +42,12 @@ The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The collections `MsgHatchSubscription` and `MsgHatchSubscriptionGuard` read the primary and write with the write concern `majority`, whatever the client of the host sets (F-1).
+- `ConnectionString` of the shared `MongoDbStoreOptions` is required only when the setup makes the `IMongoClient` (F-4).
+- A refused permission or login gives `Errors.Rejected`, and a document that the validator of a collection refuses gives `Errors.ValidationFailed` (F-10). Before, they gave `Errors.Unavailable`.
+
 ### 0.16.0 (2026-12-02)
 
 - The package depends on `MsgHatch.Data.MongoDb` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.

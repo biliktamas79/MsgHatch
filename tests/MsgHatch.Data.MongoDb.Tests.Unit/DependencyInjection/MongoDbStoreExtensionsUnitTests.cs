@@ -20,6 +20,17 @@ public sealed class MongoDbStoreExtensionsUnitTests
 
     private const string _databaseNameKey = "MsgHatch:MongoDb:DatabaseName";
 
+    private const string _connectionStringProperty = "ConnectionString";
+
+    public static TheoryData<string?, string[]> ConnectionStringWithNoClientOfTheHostRows => new()
+    {
+        { null, [_connectionStringProperty] },
+        { "", [_connectionStringProperty] },
+        { "   ", [_connectionStringProperty] },
+        { "not a connection string", [_connectionStringProperty] },
+        { _connectionString, [] },
+    };
+
     [Fact]
     public async Task UseMongoDbStores_ConfigSectionPath_BindsTheOptionsUnderTheRoot()
     {
@@ -105,6 +116,38 @@ public sealed class MongoDbStoreExtensionsUnitTests
         Assert.Same(client, resolved);
     }
 
+    [Theory]
+    [MemberData(nameof(ConnectionStringWithNoClientOfTheHostRows))]
+    public async Task UseMongoDbStores_NoClientOfTheHost_ValidatesTheConnectionString_F4(string? connectionString, string[] expectedFailedProperties)
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { [_connectionStringKey] = connectionString });
+        services.AddMsgHatch().UseMongoDbStores();
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(() => provider.GetRequiredService<IOptions<MongoDbStoreOptions>>().Value);
+
+        // Assert
+        Assert.Equal(expectedFailedProperties, FailedProperties(exception));
+    }
+
+    [Fact]
+    public async Task UseMongoDbStores_ClientOfTheHostAfterTheSetupAndNoConnectionString_PassesTheValidation_F4()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseMongoDbStores();
+        services.AddSingleton(Substitute.For<IMongoClient>());
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(() => provider.GetRequiredService<IOptions<MongoDbStoreOptions>>().Value);
+
+        // Assert
+        Assert.Null(exception);
+    }
+
     [Fact]
     public async Task UseMongoDbStores_AfterUseInMemoryStores_NamesBothSetupMethodsForEachStoreInterface()
     {
@@ -125,6 +168,9 @@ public sealed class MongoDbStoreExtensionsUnitTests
                 .Select(static failure => failure[names.Length..failure.IndexOf('.', StringComparison.Ordinal)])
                 .Order(StringComparer.Ordinal));
     }
+
+    private static string[] FailedProperties(Exception? exception) =>
+        [.. ((exception as OptionsValidationException)?.Failures ?? []).Select(static failure => failure[..failure.IndexOf(':', StringComparison.Ordinal)])];
 
     private static Dictionary<string, string?> Section(string databaseName) =>
         new() { [_connectionStringKey] = _connectionString, [_databaseNameKey] = databaseName };

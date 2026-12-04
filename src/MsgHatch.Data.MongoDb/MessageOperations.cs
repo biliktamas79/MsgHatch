@@ -122,12 +122,12 @@ internal static class MessageOperations
     /// </summary>
     public static async ValueTask<ErrorOr<ClaimResult<T>>> ClaimAsync<T>(
         IMongoCollection<BsonDocument> documents, FilterDefinition<BsonDocument> scope, int maxCount, DateTime nowUtc, TimeSpan lease,
-        Func<BsonDocument, ErrorOr<T>> read, CancellationToken ct)
+        ProjectionDefinition<BsonDocument, BsonDocument>? projection, Func<BsonDocument, ErrorOr<T>> read, CancellationToken ct)
     {
         var leaseEnd = BsonDocuments.Time(nowUtc + lease);
         var due = _filter.And(scope, _filter.Eq(Status, Pending), _filter.Lte(NextTryAtTicks, nowUtc.Ticks));
         var update = Builders<BsonDocument>.Update.Set(NextTryAtUtc, leaseEnd).Set(LeaseUntilUtc, leaseEnd);
-        var options = new FindOneAndUpdateOptions<BsonDocument> { Sort = ClaimOrder, ReturnDocument = ReturnDocument.After };
+        var options = new FindOneAndUpdateOptions<BsonDocument> { Sort = ClaimOrder, ReturnDocument = ReturnDocument.After, Projection = projection };
         var messages = new List<T>(maxCount);
         var claimed = 0;
         while (claimed < maxCount && await documents.FindOneAndUpdateAsync(due, update, options, ct) is { } document)

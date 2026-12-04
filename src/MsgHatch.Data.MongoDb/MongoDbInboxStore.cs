@@ -57,7 +57,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
         maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _storage.RunAsync(
-                () => ClaimAsync(_storage.Documents, _filter.Empty, maxCount, nowUtc, lease, Read, ct),
+                () => ClaimAsync(_storage.Documents, _filter.Empty, maxCount, nowUtc, lease, projection: null, Read, ct),
                 ct);
 
     /// <inheritdoc />

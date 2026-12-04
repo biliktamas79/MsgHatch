@@ -199,6 +199,29 @@ public sealed class MongoDbOutboxStoreUnitTests
     }
 
     [Fact]
+    public void Constructor_EachCollection_ReadsThePrimaryAndWritesWithTheMajority_F1()
+    {
+        // Act
+        _ = Store();
+
+        // Assert
+        Assert.Equal(
+            [(_outbox, ReadPreference.Primary, WriteConcern.WMajority), (_states, ReadPreference.Primary, WriteConcern.WMajority)],
+            _database.CollectionsGot());
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_ClaimOfADocument_ReadsNoTriesOfTheDocument_F11()
+    {
+        // Act
+        await Store().ClaimDueAsync(_email, maxCount: 1, _from, TimeSpan.FromMinutes(1), Ct);
+
+        // Assert
+        var claim = Assert.Single(_database.CallsOf(_outbox, nameof(IMongoCollection<>.FindOneAndUpdateAsync)));
+        Assert.Equal(new BsonDocument("tries", 0), DoubledDatabase.Rendered(((FindOneAndUpdateOptions<BsonDocument>)claim[2]!).Projection));
+    }
+
+    [Fact]
     public async Task QueryAsync_FirstCall_CreatesTheIndexesOfTheOutboxWithNoIndexOnTheFlags_D375()
     {
         // Act
