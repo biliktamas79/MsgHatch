@@ -5001,7 +5001,7 @@ Starting point: the commits of the fix phase 60, at the version 0.12.0. The fact
    - The design gets D351 to D356 in the sections 4.4, 4.8, 4.10, and 4.17, and in the table of `DeliveryTargetKind`. Section 4.13 gets the note of D353: before the first publish, a persisted type of the library changes with no new version.
    - `docs/architecture.md` does not change, because the flow does not change.
 7. `VersionPrefix` raises the minor of the version of phase 60, from 0.12.0 to 0.13.0, because a new feature and a breaking change before 1.0.0 raise the minor. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the change of `EmailMessage.To` and for the new member of each public enum. The README of `MsgHatch.Channels.Email` shows the sender options and the address lists of the settings, as snippets that a test runs.
-8. The texts of the version 0.11.0 in the release phase 67 become the version of this phase (D356, D366).
+8. The texts of the version 0.11.0 in the release phase become the version of this phase (D356, D366).
 
 Not in this phase:
 - `From` in the settings of a subscription (D354).
@@ -5120,7 +5120,7 @@ Starting point: the commits of phase 61. The owner asked for this phase after a 
    - The README of `MsgHatch.Templates.Liquid` shows a layout partial, as a snippet that a test runs, and says that the engine has no `include` (D390).
    - The item "Partials of the Liquid engine" leaves the section "Later phases". A new later item adds pages for partials to the template admin UI.
 6. `VersionPrefix` raises the minor of the version of phase 61, because partials are a new feature, and the reserved name `Partials` and the move to Fluid 3 are breaking changes before 1.0.0. The README of each changed package gets an entry for that version. The entry starts with "Breaking:" for the reserved name and for Fluid 3.
-7. The texts of the version 0.13.0 of phase 61 in the release phase 67 become the version of this phase (D366).
+7. The texts of the version 0.13.0 of phase 61 in the release phase become the version of this phase (D366).
 
 Not in this phase:
 - Pages for partials in the template admin UI (D365).
@@ -5232,7 +5232,7 @@ Starting point: the commits of phase 62, the partials of the Liquid engine with 
 5. Known tenants (D370): when the host registers `ITenantSource`, a `tenantId` that is not in its list gives 404 `NotFound` before the keyed resolve. So it makes no service and no file. An error of the source gives its error with the detail of item 1. The summary of `ITenantSource` names the management routes as callers.
 6. The key of a message file (D-3): `MessageFiles.Find` keeps its search pattern, and takes only a file whose name has exactly the key after the time and the sequence. So the inbox and the outbox of the file store find only the file of their key. `docs/stores.md` gets the rule.
 7. `VersionPrefix` raises the minor of the version of phase 62, because item 4 is a new feature and a breaking change before 1.0.0. Phase 62 has the version 0.14.0, so the version is 0.15.0. The README of each changed package gets an entry for that version: `MsgHatch.Domain`, `MsgHatch.AspNetCore`, `MsgHatch.Subscriptions.AspNetCore`, `MsgHatch.Templates.AspNetCore`, `MsgHatch.Data.MongoDb`, and `MsgHatch.Data.FileSystem`. The entries of the three `.AspNetCore` packages start with "Breaking:" for a `tenantId` with no `CanAccess`.
-8. The texts of the version of phase 62 in the release phase 67 become the version of this phase (D371, D382).
+8. The texts of the version of phase 62 in the release phase become the version of this phase (D371, D382).
 
 Not in this phase:
 - The text of a store error in `LastError` and in the records of the logging wrappers. Only an administrator of the delivery reads `LastError`, and the operator needs the cause in the log.
@@ -5659,7 +5659,7 @@ Starting point: the commits of phase 64, the API freeze. When phases 61 to 64 ea
     - I-6: the highlight layer of `HighlightedTextArea` has `scrollbar-gutter: stable`, and syncs after each render.
     - I-8: `AdminDialog` is a `<dialog>` with `showModal`, so it has the focus, closes with Escape, and makes the background inert.
 20. The packages (D385): CA2007 is on for the client packages, because they can run in a desktop app (X-3). The copyright is `2025-2026` (X-4).
-21. The texts of the version of phase 64 in the release phase 67 become the version of this phase.
+21. The texts of the version of phase 64 in the release phase become the version of this phase.
 22. `VersionPrefix` raises the patch of the version of phase 64, because the phase has only fixes. When phases 61 to 64 each raise the minor, the version is 0.16.1. The README of each changed package gets an entry for that version.
 
 Not in this phase:
@@ -5796,7 +5796,7 @@ Open points for the owner:
 
 Goal: a host with tenants needs no tenant source of its own. MsgHatch keeps the tenants as data in each store package, which an administrator changes through an HTTP API and an admin page, or reads a fixed list of tenants from the configuration. The checks of the management routes (D370) and the storage for each tenant use that list (D391 to D396).
 
-Starting point: the commits of phase 65, at the version 0.16.1. After the plan of phase 63 had `ITenantSource.ContainsAsync` (D370), the owner wrote: "We shouldn't rely on each host to implement it", and then "A and B, plan the new phase before the 1.0 release". A is a tenant registry in the stores, and B is a configured list. This phase comes after phase 65 and before the release phase 67 (D396). The facts below are from the working tree of phase 63, at the version 0.15.0:
+Starting point: the commits of phase 65, at the version 0.16.1. After the plan of phase 63 had `ITenantSource.ContainsAsync` (D370), the owner wrote: "We shouldn't rely on each host to implement it", and then "A and B, plan the new phase before the 1.0 release". A is a tenant registry in the stores, and B is a configured list. This phase comes after phase 65 and before the release phase (D396). The facts below are from the working tree of phase 63, at the version 0.15.0:
 - `ITenantSource` has `GetTenantsAsync`, whose order is the order of the turns of the dispatch composites (`TenantDispatch.cs`), and `ContainsAsync`, whose default reads the whole list (D370). The host implements it. Only `UseStorageForEachTenant<TTenantSource>` and its factory overload select it (`MsgHatchBuilder.cs:461` to `514`), and a second selection of one service type fails at startup (D62).
 - Only `UseSqliteTenantStores<TTenantSource>` of `MsgHatch.Data.Sqlite` keeps a storage for each tenant. The file, EF Core, and MongoDB stores keep all tenants in one storage with a tenant field, so they select no source. `src/Shared/TenantRequests.cs` checks a `tenantId` against the source only when the host registers one.
 - The registry settings are the model of this phase. `IRegistrySettingsStore` is a singleton of the whole system (D114), with one implementation in each store package, a save with the revision rule of D79, and the contract base `RegistrySettingsStoreTestsBase<T>`. `IRegistryQueries` and `IRegistryCommands` have the routes of `MapMsgHatchRegistry`, the client of `UseRegistryApiClient`, and the pages Channels and Message types of `MsgHatch.AdminUI`. The events of the registry administration have the ids 2900 to 2918.
@@ -5832,7 +5832,7 @@ Starting point: the commits of phase 65, at the version 0.16.1. After the plan o
 11. The examples: `ExampleApp` calls `UseStoredTenants()`, adds the tenants `north` and `south` of the traffic simulator at startup when they are missing, and maps `MapMsgHatchTenants` with the policy `TenantRegistryAdmin`. `AdminUiExample` calls `UseTenantApiClient`, and its token needs the role `TenantRegistryAdmin` for the page Tenants. `examples/ExampleApp/README.md` and `start-admin-ui.ps1` name the role.
 12. The design gets section 4.26 "Tenant registry", and sections 4.15, 4.16, and 4.24 get the wrapper, the events, and the pages. Each package README gets the setup and the options table of its change.
 13. `VersionPrefix` raises the minor of the version of phase 65, because this phase adds a feature. When phases 64 and 65 have the versions of their plans, the version is 0.17.0. The README of each changed package gets an entry: `MsgHatch.Domain`, `MsgHatch.AspNetCore`, `MsgHatch.Api.Contracts`, `MsgHatch.Api.Client`, `MsgHatch.AdminUI`, `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.EFCore.SqlServer`, `MsgHatch.Data.EFCore.PostgreSql`, `MsgHatch.Data.EFCore.MySql`, and `MsgHatch.Data.MongoDb`.
-14. The texts of the version in the release phase 67 become the version of this phase (D396).
+14. The texts of the version in the release phase become the version of this phase (D396).
 
 Not in this phase:
 - A list of the tenants from the stored messages, the subscriptions, or the SQLite files, because a purge removes a tenant and a new tenant has no data.
@@ -5876,11 +5876,28 @@ Commits, one for each concern, with its tests and its README entries:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 13. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new contract tests on the local containers, and the owner sees the page Tenants in `AdminUiExample`.
 
-### Phase 67: Release 1.0.0
+### Phase 67: SMTP email client
+
+Goal: one email client sends through each provider that speaks SMTP, with the pattern of the SES and Resend clients (D398).
+
+Starting point: the commits of phase 66. This phase has no detailed plan yet. Its plan comes before its code, and the owner approves it.
+
+Items:
+- The client implements `IEmailClient` on MailKit, with one `UseSmtp` setup method (D60). It returns an `Error` for each failure, and does not throw. A 5xx reply of the server is a permanent error. A 4xx reply, a timeout, and a lost connection are transient errors.
+- The options are the host, the port, the TLS mode, the user name, the password, and the sender. As in the SES client, the sender of the options applies when `EmailMessage.From` is null.
+- An optional callback of the host gives an OAuth2 access token for SMTP AUTH. Office 365 needs it, because Exchange Online turns off Basic authentication for SMTP AUTH by default for existing tenants at the end of December 2026. The package references no identity library, so the host gets the token, for example with `Azure.Identity`.
+- One client reaches each provider that speaks SMTP: Office 365, the SMTP endpoint of Amazon SES, a relay of the host, and other email services.
+- The integration tests send to an SMTP catcher that Testcontainers starts, for example Mailpit, and read each received email through the HTTP API of the catcher. They need no account and no secret. The phase checks the license of MailKit and of the image.
+- The phase adds the package `MsgHatch.Channels.Email.Smtp`, so `pack.ps1` checks 43 packages, and the texts of the release phase name 43 packages.
+- `VersionPrefix` raises the minor, because the phase adds a feature.
+
+### Release 1.0.0
+
+The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
 
 Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of phase 65 and of phase 66, and of each phase that the owner adds before the publish (D356, D366, D371, D382, D396). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
+Starting point: the commits of phase 65, of phase 66, of phase 67, and of each phase that the owner adds before the publish (D356, D366, D371, D382, D396, D398). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
@@ -5911,11 +5928,11 @@ Tests: the phase changes no library code, so it adds no test. The README tests a
 Commits:
 1. "Set the first stable version 1.0.0"
 2. "Describe the compatibility promise and the release steps of 1.0.0"
-3. "Record the commits and the checked facts of phase 67 in the plan"
-4. "Record phase 67 as done in README and AGENTS.md"
+3. "Record the commits and the checked facts of phase N in the plan"
+4. "Record phase N as done in README and AGENTS.md"
 5. "Compare each pack with the published 1.0.0"
 
-The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-67` goes on commit 5.
+The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-N` goes on commit 5.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
@@ -5932,12 +5949,6 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The edit page offers the builder and the raw editor for one part, so the extension point of D240 changes from one editor for each engine to a choice of editors.
   - The markers are needed only in the text of the template store. An email client can remove them from a sent email, because the builder never reads a sent email.
   - The phase checks the license of each JavaScript library that it uses.
-- An SMTP email client, for example `MsgHatch.Channels.Email.Smtp`, with the pattern of the SES and Resend clients:
-  - The client implements `IEmailClient` on MailKit, with one `UseSmtp` setup method (D60). It returns an `Error` for each failure, and does not throw. A 5xx reply of the server is a permanent error. A 4xx reply, a timeout, and a lost connection are transient errors.
-  - The options are the host, the port, the TLS mode, the user name, the password, and the sender. As in the SES client, the sender of the options applies when `EmailMessage.From` is null.
-  - An optional callback of the host gives an OAuth2 access token for SMTP AUTH. Office 365 needs it, because Exchange Online turns off Basic authentication for SMTP AUTH by default for existing tenants at the end of December 2026. The package references no identity library, so the host gets the token, for example with `Azure.Identity`.
-  - One client reaches each provider that speaks SMTP: Office 365, the SMTP endpoint of Amazon SES, a relay of the host, and other email services.
-  - The integration tests send to an SMTP catcher that Testcontainers starts, for example Mailpit, and read each received email through the HTTP API of the catcher. They need no account and no secret. The phase checks the license of MailKit and of the image.
 - SMS and push channels.
 - Batched try records: one store call records the tries of several sent messages, for more throughput on one channel.
 - More direct broker clients, one for each SDK, with the same pattern as SNS: `Azure.Messaging.ServiceBus`, `Confluent.Kafka`, and `RabbitMQ.Client`.
@@ -5952,14 +5963,14 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The OTel .NET SDK keeps at most 2,000 tag combinations for each metric by default, and merges the rest into one overflow series with no error. The README of the option names this limit, and gives the number of tenants that it allows for the instruments of the host.
   - The tenant id then goes to the metrics backend of the host. The README tells this before the host turns the option on.
   - The metrics get no company tag and no user tag. The company is not on the messages, so a tag needs a lookup in the recipient directory for each try. A user id or a company id makes the number of series grow with no limit, and sends customer ids to the backend. A view of one company uses the traffic wrappers of phase 58 and the access rules of the host.
-- The give-back of the claimed messages that did not start, at a stop of the host. Today, each dispatch loop keeps up to `QueueCapacity` claimed messages (16 by default) that no worker started, and these messages stay leased until their lease ends (`Lease`, 60 seconds by default). The item needs no breaking change (item 2 of phase 67), so a minor version after 1.0.0 can add it:
+- The give-back of the claimed messages that did not start, at a stop of the host. Today, each dispatch loop keeps up to `QueueCapacity` claimed messages (16 by default) that no worker started, and these messages stay leased until their lease ends (`Lease`, 60 seconds by default). The item needs no breaking change (item 2 of the release phase), so a minor version after 1.0.0 can add it:
   - `IInboxDispatchStore` and `IOutboxDispatchStore` get `ReleaseAsync(messages, nowUtc, ct)`. For each message whose stored lease end equals the lease end of its claim (D373), the store sets `NextTryAtUtc` to `nowUtc` and ends the lease. It adds no try, and keeps `TryCount`, `LastTryAtUtc`, `LastError`, and the status. A message was due at its claim, so the release makes it due again at once.
   - The default implementation of `ReleaseAsync` does nothing. So a store of another storage keeps the behavior of today: the message is due again when its lease ends.
   - The logging wrappers, the traffic wrappers, and the tenant dispatch stores forward the call, as `TenantSourceLoggingWrapper` forwards `ContainsAsync`. With no forward, the default hides the release of the inner store. The tenant dispatch stores group the messages by tenant.
   - The memory, file, SQLite, EF Core, and MongoDB stores implement it, and `docs/stores.md` gets the rule. The memory outbox puts each message back into its index of A-17 (phase 65).
   - At a stop, `DispatchLoop` releases in one call each message that `ProcessAsync` did not get: the messages in the work queue, and a message that a worker took after the stop. `RunOnceAsync` releases each message that `Parallel.ForAsync` did not start. A message whose pipeline or send started is never released.
   - The call uses the token of D383 (phase 65), because the stop cancels the token of the loop.
-  - Check before the code: whether the package validation with a baseline accepts a new interface member with a default implementation (the first check of phase 67).
+  - Check before the code: whether the package validation with a baseline accepts a new interface member with a default implementation (the first check of the release phase).
   - Tests, each one failed first:
     - `InboxStoreTestsBase` and `OutboxStoreTestsBase`: a release makes the message due at `nowUtc` with the same try count, and a release after a second claim changes nothing.
     - `InboxProcessorUnitTests` and `OutboxDispatcherUnitTests`: a stop with a full work queue releases each queued message, and no started message.
