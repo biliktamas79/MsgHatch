@@ -131,6 +131,38 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task UseSmtp_DisposeAsyncOfTheProvider_ClosesTheIdleConnectionWithQuit_D406()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseSmtp(o => Configure(o, _server));
+        var provider = services.Build();
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Act
+        await provider.DisposeAsync();
+
+        // Assert
+        Assert.True(Assert.Single(_server.Sessions).Quit);
+    }
+
+    [Fact]
+    public async Task UseSmtp_DisposeOfTheProvider_DisposesTheClientWithNoException_D406()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseSmtp(o => Configure(o, _server));
+        var provider = services.Build();
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Act
+        var exception = Record.Exception(provider.Dispose);
+
+        // Assert
+        Assert.Null(exception);
+    }
+
+    [Fact]
     public async Task Validate_NoHost_ThrowsOptionsValidationExceptionForTheHost()
     {
         // Arrange

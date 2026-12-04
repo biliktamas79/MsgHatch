@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -7,6 +8,7 @@ using MsgHatch.Channels.Email.Smtp.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.Contracts;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
+using DomainTestHost = MsgHatch.Domain.Tests.Unit.TestTypes.TestHost;
 using SmtpConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Smtp.SmtpEmailClient>;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
@@ -48,6 +50,12 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         { "a 451 to MAIL FROM", "MAIL", "451 4.3.0 Try again later", 503 },
         { "a 554 to the end of the email", FakeSmtpServer.End, "554 5.6.0 Message rejected", 403 },
         { "a 421 to the end of the email", FakeSmtpServer.End, "421 4.4.2 Timeout", 503 },
+    };
+
+    public static TheoryData<string, string, int, bool> IdleRows => new()
+    {
+        { "1 tick less than the idle timeout keeps the connection", "00:00:59.9999999", 1, false },
+        { "the idle timeout closes the connection with QUIT", "00:01:00", 2, true },
     };
 
     public static TheoryData<string, string, string[], string?> RefusedLoginRows => new()
@@ -401,6 +409,132 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         Assert.Equal(Errors.Unavailable, error?.Type);
     }
 
+    [Fact]
+    public async Task SendAsync_TwoSendsOneAfterTheOther_UseOneConnection_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var session = Assert.Single(Server.Sessions);
+        Assert.Equal((false, 2, false), (result.IsError, session.Data.Count, session.Quit));
+    }
+
+    [Fact]
+    public async Task SendAsync_TwoSendsAtTheSameTimeWithOneConnection_UseTheConnectionOneAfterTheOther_D406()
+    {
+        // Arrange
+        var client = ClientOf(Server, static o => o.MaxConnections = 1);
+        var hold = Server.HoldsAt(FakeSmtpServer.End);
+        var first = client.SendAsync(_messageId, TestMessages.AnEmail(), Ct).AsTask();
+        await hold.Reached.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        var second = client.SendAsync(_messageId, TestMessages.AnEmail(), Ct).AsTask();
+        hold.Release();
+        var results = await Task.WhenAll(first, second);
+
+        // Assert
+        var session = Assert.Single(Server.Sessions);
+        Assert.Equal((false, false, 2), (results[0].IsError, results[1].IsError, session.Data.Count));
+    }
+
+    [Theory]
+    [MemberData(nameof(IdleRows))]
+    public async Task SendAsync_ConnectionWithNoSendForTheIdleTimeout_ClosesWithQuitAndTheNextSendOpensANewOne_D406(
+        string row, string idle, int expectedSessions, bool expectedQuit)
+    {
+        // Arrange
+        var time = DomainTestHost.NewFakeTime();
+        var client = ClientOf(Server, static o => o.IdleTimeout = TimeSpan.FromMinutes(1), timeProvider: time);
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        time.Advance(TimeSpan.Parse(idle, CultureInfo.InvariantCulture));
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((row, false, expectedSessions, expectedQuit), (row, result.IsError, Server.Sessions.Count, Server.Sessions[0].Quit));
+    }
+
+    [Fact]
+    public async Task SendAsync_RefusedRecipient_KeepsTheConnectionForTheNextSend_D406()
+    {
+        // Arrange
+        Server.Replies("RCPT", "550 5.1.1 Unknown user");
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var session = Assert.Single(Server.Sessions);
+        Assert.Equal((false, 1), (result.IsError, session.Data.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_LostConnection_IsNotTakenAgainAndTheNextSendOpensANewOne_D406()
+    {
+        // Arrange
+        Server.ClosesAt("MAIL");
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((false, 2), (result.IsError, Server.Sessions.Count));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_AfterASend_SendsNoopOnTheConnectionOfThePool_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        var error = await Client.CheckHealthAsync(Ct);
+
+        // Assert
+        var session = Assert.Single(Server.Sessions);
+        Assert.Equal(((Error?)null, true), (error, session.Commands.Contains("NOOP")));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_IdleConnection_ClosesItWithQuitAndASecondDisposeDoesNothing_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        await Client.DisposeAsync();
+        var second = await Record.ExceptionAsync(async () => await Client.DisposeAsync());
+
+        // Assert
+        var session = Assert.Single(Server.Sessions);
+        Assert.Equal((true, 1, (Exception?)null), (session.Quit, session.Commands.Count(static command => command == "QUIT"), second));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_ConnectionThatASendUses_ClosesWithQuitAtTheEndOfTheSend_D406()
+    {
+        // Arrange
+        var hold = Server.HoldsAt(FakeSmtpServer.End);
+        var send = Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct).AsTask();
+        await hold.Reached.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        await Client.DisposeAsync();
+        hold.Release();
+        var result = await send;
+
+        // Assert
+        Assert.Equal((false, true), (result.IsError, Assert.Single(Server.Sessions).Quit));
+    }
+
     private static void WithLogin(SmtpOptions options, System.Security.Cryptography.X509Certificates.X509Certificate2 certificate, string? userName)
     {
         options.Tls = SmtpTls.StartTls;
@@ -409,8 +543,9 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         options.Password = userName is null ? null : "secret";
     }
 
-    private static SmtpEmailClient ClientOf(FakeSmtpServer server, Action<SmtpOptions>? configure = null, ILogger<SmtpEmailClient>? logger = null) =>
-        new(Options.Create(SmtpTestOptions.For(server, configure)), logger);
+    private static SmtpEmailClient ClientOf(
+        FakeSmtpServer server, Action<SmtpOptions>? configure = null, ILogger<SmtpEmailClient>? logger = null, TimeProvider? timeProvider = null) =>
+        new(Options.Create(SmtpTestOptions.For(server, configure)), logger, timeProvider: timeProvider);
 
     private static (string? Name, string Address)[] MailboxesOf(InternetAddressList list) =>
         [.. list.Mailboxes.Select(static mailbox => (string.IsNullOrEmpty(mailbox.Name) ? null : mailbox.Name, mailbox.Address))];

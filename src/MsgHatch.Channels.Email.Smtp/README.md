@@ -24,6 +24,8 @@ services.AddMsgHatch()
     .UseSmtp(o => o.SenderName = "Example Shop");
 ```
 
+The client is a singleton of DI, so DI disposes it at the stop of the host.
+
 ## Options
 
 [//]: # (options: SmtpOptions)
@@ -38,6 +40,8 @@ services.AddMsgHatch()
 | `SenderEmail` | `string` | none | Required. The sender address of each email with no address of its own. |
 | `SenderName` | `string?` | none | At most 100 characters, with no control character. |
 | `Timeout` | `TimeSpan` | 30 seconds | From 1 second to 5 minutes. The read timeout and the write timeout of each command. |
+| `MaxConnections` | `int` | 2 | From 1 to 100. The most open connections of the client. |
+| `IdleTimeout` | `TimeSpan` | 30 seconds | From 1 second to 10 minutes. A connection with no send for this time closes with QUIT at its next use. |
 
 [//]: # (snippet: options)
 ```json
@@ -57,6 +61,8 @@ services.AddMsgHatch()
 The example has no `Password`, because the password comes from a secret store, for example the user secrets or an environment variable `MsgHatch__Smtp__Password`.
 
 Keep `Timeout` much shorter than the lease of the dispatch, so that a send that does not get an answer ends before another publisher instance can claim the message again.
+
+Keep `IdleTimeout` shorter than the idle time after which the server closes a connection. When the server closes an idle connection first, the next send on it gives `Unavailable`, and the send after it opens a new connection.
 
 ## TLS
 
@@ -101,4 +107,4 @@ A refused login and a failed TLS come from the account or the configuration, so 
 
 ### 0.18.0 (2026-12-04)
 
-- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password, the error mapping of D407 with the Critical events 3500 and 3501, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).
+- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password, a pool of the connections with `MaxConnections` and `IdleTimeout` (D406), the error mapping of D407 with the Critical events 3500 and 3501, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).

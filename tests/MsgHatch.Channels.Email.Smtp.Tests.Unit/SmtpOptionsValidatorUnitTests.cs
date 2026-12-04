@@ -4,7 +4,7 @@ using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.Smtp.Tests.Unit;
 
-/// <summary>The rules of the SMTP options (D404, D405, D408), each one with the values below, at, and above its limits.</summary>
+/// <summary>The rules of the SMTP options (D404, D405, D406, D408), each one with the values below, at, and above its limits.</summary>
 public sealed class SmtpOptionsValidatorUnitTests
 {
     private static readonly IValidateOptions<SmtpOptions> _validator =
@@ -19,6 +19,8 @@ public sealed class SmtpOptionsValidatorUnitTests
     private const string _senderEmail = nameof(SmtpOptions.SenderEmail);
     private const string _senderName = nameof(SmtpOptions.SenderName);
     private const string _timeout = nameof(SmtpOptions.Timeout);
+    private const string _maxConnections = nameof(SmtpOptions.MaxConnections);
+    private const string _idleTimeout = nameof(SmtpOptions.IdleTimeout);
 
     public static TheoryData<string?, string[]> HostRows => new()
     {
@@ -92,6 +94,24 @@ public sealed class SmtpOptionsValidatorUnitTests
         { "00:00:01", [] },
         { "00:05:00", [] },
         { "00:05:00.001", [_timeout] },
+    };
+
+    public static TheoryData<int, string[]> MaxConnectionsRows => new()
+    {
+        { -1, [_maxConnections] },
+        { 0, [_maxConnections] },
+        { 1, [] },
+        { 100, [] },
+        { 101, [_maxConnections] },
+    };
+
+    public static TheoryData<string, string[]> IdleTimeoutRows => new()
+    {
+        { "00:00:00", [_idleTimeout] },
+        { "00:00:00.999", [_idleTimeout] },
+        { "00:00:01", [] },
+        { "00:10:00", [] },
+        { "00:10:00.001", [_idleTimeout] },
     };
 
     [Theory]
@@ -198,6 +218,34 @@ public sealed class SmtpOptionsValidatorUnitTests
     {
         // Arrange
         var options = AnOptions(o => o.Timeout = TimeSpan.Parse(value, System.Globalization.CultureInfo.InvariantCulture));
+
+        // Act
+        var result = _validator.Validate(null, options);
+
+        // Assert
+        Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
+    }
+
+    [Theory]
+    [MemberData(nameof(MaxConnectionsRows))]
+    public void Validate_MaxConnections_FailsOutsideOneTo100_D406(int value, string[] expectedFailedProperties)
+    {
+        // Arrange
+        var options = AnOptions(o => o.MaxConnections = value);
+
+        // Act
+        var result = _validator.Validate(null, options);
+
+        // Assert
+        Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
+    }
+
+    [Theory]
+    [MemberData(nameof(IdleTimeoutRows))]
+    public void Validate_IdleTimeout_FailsOutsideOneSecondToTenMinutes_D406(string value, string[] expectedFailedProperties)
+    {
+        // Arrange
+        var options = AnOptions(o => o.IdleTimeout = TimeSpan.Parse(value, System.Globalization.CultureInfo.InvariantCulture));
 
         // Act
         var result = _validator.Validate(null, options);

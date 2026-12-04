@@ -19,7 +19,9 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// one SMTP server, and converts each failure into an <see cref="Error"/>, and does not throw (section 4.12). The header
 /// Message-ID of an email is <c>&lt;{outgoing message id}@{domain of the sender}&gt;</c>, so each try of one message
 /// has the same Message-ID (D409). The message of an error has only the status code and the error code of MailKit, or
-/// the name of the exception type, because the text of a reply can contain an address (D407).
+/// the name of the exception type, because the text of a reply can contain an address (D407). The client keeps its
+/// connections open for the next send, at most <see cref="SmtpOptions.MaxConnections"/>, and closes a connection with no
+/// send for <see cref="SmtpOptions.IdleTimeout"/> (D406). Its dispose closes each idle connection.
 /// </summary>
 /// <param name="options">The settings.</param>
 /// <param name="logger">The logger of the failed logins and the failed TLS, or null for no log.</param>
@@ -27,17 +29,23 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// The exception classifiers of the host (D141). The client asks them after a cancelled token and before its built-in
 /// mapping. Null means none.
 /// </param>
+/// <param name="timeProvider">The clock of the idle time of a connection, or null for the system clock.</param>
 public sealed class SmtpEmailClient(
     IOptions<SmtpOptions> options,
     ILogger<SmtpEmailClient>? logger = null,
-    IEnumerable<IExceptionClassifier<SmtpEmailClient>>? classifiers = null)
-    : IEmailClient
+    IEnumerable<IExceptionClassifier<SmtpEmailClient>>? classifiers = null,
+    TimeProvider? timeProvider = null)
+    : IEmailClient, IDisposable, IAsyncDisposable
 {
     private readonly IExceptionClassifier<SmtpEmailClient>[] _classifiers = [.. classifiers ?? []];
     private readonly ILogger _logger = logger ?? NullLogger<SmtpEmailClient>.Instance;
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private SmtpConnectionPool? _pool;
     private MailboxAddress? _sender;
 
     private SmtpOptions Options => options.Value;
+
+    private SmtpConnectionPool Pool => LazyInitializer.EnsureInitialized(ref _pool, NewPool);
 
     /// <inheritdoc />
     public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
@@ -46,9 +54,7 @@ public sealed class SmtpEmailClient(
         try
         {
             using var email = EmailOf(messageId, message);
-            using var connection = await ConnectAsync(ct);
-            var sent = await connection.SendAsync(email, ct);
-            await connection.DisconnectAsync(quit: true, ct);
+            var sent = await Pool.UseAsync(ConnectAsync, (connection, token) => connection.SendAsync(email, token), ct);
             return SmtpReplies.ReceiptOf(sent.ResponseText);
         }
         catch (Exception exception)
@@ -57,16 +63,18 @@ public sealed class SmtpEmailClient(
         }
     }
 
-    /// <summary>Opens a connection, logs in, and sends NOOP. A reply 250 gives null.</summary>
+    /// <summary>Takes a connection of the pool or opens one, and sends NOOP. A reply 250 gives null.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null when the server accepts commands, else <see cref="Errors.Unavailable"/>.</returns>
     public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
     {
         try
         {
-            using var connection = await ConnectAsync(ct);
-            await connection.NoOpAsync(ct);
-            await connection.DisconnectAsync(quit: true, ct);
+            await Pool.UseAsync(ConnectAsync, static async (connection, token) =>
+            {
+                await connection.NoOpAsync(token);
+                return true;
+            }, ct);
             return null;
         }
         catch (Exception exception)
@@ -75,6 +83,18 @@ public sealed class SmtpEmailClient(
             return error.Type == Errors.OperationCancelled ? error : error with { Type = Errors.Unavailable };
         }
     }
+
+    /// <summary>Closes each idle connection with no QUIT. A connection that a send uses closes with QUIT at the end of the send.</summary>
+    public void Dispose() => _pool?.Dispose();
+
+    /// <summary>
+    /// Closes each idle connection with QUIT. A connection that a send uses closes with QUIT at the end of the send. A second
+    /// dispose has no effect.
+    /// </summary>
+    /// <returns>A task that completes when each idle connection is closed.</returns>
+    public ValueTask DisposeAsync() => _pool?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+    private SmtpConnectionPool NewPool() => new(Options.MaxConnections, Options.IdleTimeout, _timeProvider);
 
     private async Task<SmtpClient> ConnectAsync(CancellationToken ct)
     {
