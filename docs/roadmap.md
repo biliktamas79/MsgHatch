@@ -6064,8 +6064,14 @@ Commits 1 to 11 hold items 1 to 12 in the order of the plan:
 7. `3fdf90b` "Test the SMTP client against Mailpit"
 8. `460925a` "Describe the SMTP client in the design, the READMEs, and AGENTS.md"
 9. `2ff5c67` "Raise the version to 0.18.0"
-10. "Record the commits and the checked facts of phase 67 in the plan"
-11. "Record phase 67 as done in README and AGENTS.md"
+10. `bcb620b` "Record the commits and the checked facts of phase 67 in the plan"
+11. `56275d8` "Record phase 67 as done in README and AGENTS.md"
+
+Commits 12 to 15 come from the review of the owner (2026-12-04):
+12. `e531a27` "Expect providerResponse in the stored try of the MongoDB store"
+13. `289ce17` "Send again on a new connection when the server closed the idle connection"
+14. `ff9ee59` "Log a failed token source with its own event 3502"
+15. "Record the review of phase 67 in the plan"
 
 Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404:
 
@@ -6076,13 +6082,15 @@ Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404
 | `SendResult.ResponseText` holds the text of the reply with no status code, for example `2.0.0 Ok: queued as 4FQX2`. MailKit 5 writes no Bcc header. When the server offers `AUTH PLAIN LOGIN XOAUTH2`, a login with a password uses PLAIN. | The unit tests on `FakeSmtpServer` |
 | A refused login (535, 550, or 454) gives `AuthenticationException` after MailKit tries PLAIN and then LOGIN, so a test scripts the reply to AUTH two times. A reply 530 to MAIL FROM gives `SmtpServiceNotAuthenticatedException`. A server with no STARTTLS gives `NotSupportedException`, and a certificate that fails the check gives `SslHandshakeException`. A closed connection gives `SmtpProtocolException`, and a server that does not answer gives `TimeoutException`. Both disconnect. A reply 550 to RCPT TO gives `SmtpCommandException` with `RecipientNotAccepted`, keeps the connection, and sends no DATA. A local part with letters outside 7-bit ASCII goes to a server with no SMTPUTF8 with no error. | Probe tests on `FakeSmtpServer` |
 | A client that reads `IOptions<SmtpOptions>.Value` in its constructor makes the startup validation fail two times, because the setup validation of MsgHatch resolves the client. So the client reads the options at each call, as the Resend client does. | The startup test |
-| When the server closes an idle connection of the pool, the next send on it gives `Unavailable` (`SMTP: IOException`). The send after it opens a new connection. | A probe test |
+| A server that closes an idle connection of the pool with no reply gives `IOException` at the next send, and a reply 421 to MAIL FROM gives `SmtpCommandException` 421 `SenderNotAccepted`. MailKit disconnects in both cases. A closed connection with no reset gives `SmtpProtocolException`. MailKit 5 has no `OnSenderAccepted`, so the client cannot see how far a send went. | Probe tests on `FakeSmtpServer`, and the metadata of `MailKit.dll` 5.0.0 |
 | The reply to the end of an email: Postfix and Mailpit give `250 2.0.0 Ok: queued as {id}`, with the id of the Mailpit database. The SMTP interface of Amazon SES gives `250 Ok {message id}`. No Microsoft page confirms the form of Exchange Online, so it gives a null id. Microsoft confirms the reply `550 5.7.30 Basic authentication is not supported for Client Submission`. | The source of Mailpit, the docs of Amazon SES, and a blog post of Microsoft |
 | Mailpit v1.34.1 gives STARTTLS and implicit TLS with the PEM certificate and the PKCS #8 EC key that Testcontainers copies into the container. `/readyz` answers when Mailpit is ready. `MP_SMTP_AUTH_ACCEPT_ANY` keeps the user name of the login in `Username`. `PUT /api/v1/chaos` changes the triggers between two tests. `MessageID` has no angle brackets. The text and the HTML arrive with no change. | `SmtpEmailClientIntegTests` |
 | Mailpit writes each recipient of the envelope that no To or Cc header has into a Bcc header of its stored copy. So the integration test cannot see a Bcc header of the client, and the unit test on `FakeSmtpServer` checks the data. | A probe test |
 | The source-generated `DeliveryEndpointJson` writes and reads the init property `PublishTry.ProviderResponse`. | The test of the contracts, which fails with `[JsonIgnore]` |
-| Each new test failed before its change or in a break run. The break runs failed only the targeted tests: 16 in commit 3, 15 in commit 4, 23 in commit 5, 20 in commit 6, 8 on Mailpit in commit 7, and the README check in commit 8. | The break runs |
+| Each new test failed before its change or in a break run. The break runs failed only the targeted tests: 16 in commit 3, 15 in commit 4, 23 in commit 5, 20 in commit 6, 8 on Mailpit in commit 7, and the README check in commit 8. In the review, a store with no `providerResponse` failed the shape test and the contract case on MongoDB. The 4 break runs of the retry in commit 13 failed 4, 1, 1, and 5 tests, and the 2 break runs of the event 3502 in commit 14 failed 2 and 4 tests. | The break runs |
 | The build of the solution has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,007 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passed with 45 packages of the version 0.18.0. Its only warnings are the 4 warnings of the example projects with no packaging, as before phase 67. No run downloaded a package: the cache had 1,172 package folders before and after each run. `SmtpEmailClientIntegTests` passed with 12 tests on Mailpit v1.34.1. | The runs of 2026-12-04 |
+| The integration projects of the stores ran on the local containers: the EF Core base project passed 1,008 tests, SQL Server 789, PostgreSQL 810, and MySQL 459. MongoDB failed 1 of 407 tests, because the test of the stored shape of a try did not expect `providerResponse`. With commit 12, MongoDB passed 407 tests. Each image was local, so Testcontainers needed no download. | The runs of 2026-12-04, in the review |
+| After the review, a build of the solution with no incremental step has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,013 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. The SMTP unit project has 138 tests. `pwsh ./pack.ps1` passed with 45 packages of the version 0.18.0, with only the 4 warnings of the example projects. `SmtpEmailClientIntegTests` passed with 12 tests. No run downloaded a package: the cache had 1,172 package folders before and after. | The runs of 2026-12-04, in the review |
 
 The implementation changed the plan in these points:
 - 45 packages in place of 43, because phase 66 added the cache packages `MsgHatch.Caching.Hybrid` and `MsgHatch.Caching.FusionCache` after the plan (D412, D413). The version 0.18.0 follows 0.17.1 of phase 69.
@@ -6090,16 +6098,17 @@ The implementation changed the plan in these points:
 - A `UserName` with no `Password` and no token source fails at startup, because the table of item 2 has no rule for a user name alone.
 - `UseSmtp` sets the default port of `Tls` with `PostConfigure`, so `IOptions<SmtpOptions>` gives the port.
 - The client also implements `IDisposable`, as the dispatch signals do, so a sync dispose of the service provider does not throw. The sync dispose closes the idle connections with no QUIT.
-- The client gets the token before the connect, so a failed token source opens no connection. An exception of the source goes to the classifiers of the host first (D407). The event 3500 has the message "The login of the SMTP account failed", so it also fits a failed source.
+- The client gets the token before the connect, so a failed token source opens no connection. An exception of the source goes to the classifiers of the host first (D407).
+- The owner changed two decisions in the review. A send or a health check uses a new connection one time when the server closed an idle connection (D406). A failed token source gives the Critical event 3502 with its own message, in place of the event 3500 of a refused login (D407, D408). The error type stays `Unavailable`, because the outbox reads only `IsTransient`, and a new error type changes the API of `MsgHatch.Domain`.
 - The open step of the pool gives `ErrorOr<SmtpClient>`, so an error of the token source reaches the send with no exception type of its own.
 - The README examples of Office 365, of the SMTP interface of Amazon SES, and of a relay came with commits 6 and 8.
 - The four subscription store packages with an exact dependency on a changed data package get no README entry, as in phase 66, because item 12 does not list them.
 
 Open points for the owner:
-- When the server closes an idle connection of the pool, the next send gives one `Unavailable`. A retry on a new connection when the first command on a connection of the pool fails is not in the plan.
 - The integration tests have no test of XOAUTH2, because the Mailpit tests log in with a password. The unit tests on `FakeSmtpServer` cover the token source.
-- The integration projects of the EF Core and MongoDB stores did not run the new case of `RecordTryAsync`, because they need the yes of the owner. They build with no warning.
 - `pwsh ./coverage.ps1 -IncludeIntegration` did not run, and no email went through a real provider.
+- The sync dispose closes the idle connections with no QUIT, but RFC 5321 asks for QUIT before a close. MailKit 5 keeps a sync `Disconnect(bool, CancellationToken)`, so the sync dispose can send QUIT, and wait at most `Timeout` for each idle connection. `DisposeAsync` already sends QUIT.
+- The 4 subscription store packages with an exact dependency (D372) on `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, and `MsgHatch.Data.MongoDb` have no entry 0.18.0. Phase 65 gave such a package an entry for its dependency, and phase 66 did not.
 
 ### Phase 68: AOT for the other packages
 
