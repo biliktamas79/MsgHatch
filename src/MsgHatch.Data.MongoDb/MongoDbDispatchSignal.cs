@@ -23,8 +23,12 @@ namespace MsgHatch.Data.MongoDb;
 /// inserts, but not the own ones. So a retry, a resume, or a channel check wakes the loops of each host. Many
 /// notifications before one insert become one document for each topic.
 /// </para>
+/// <para>
+/// <see cref="DisposeAsync"/> stops the watch and the inserts, and returns when both ended. A container that disposes
+/// synchronously calls <see cref="Dispose"/>, which only stops them (F-13).
+/// </para>
 /// </summary>
-internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable
+internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
 {
     /// <summary>The name of the collection of the notifications (D304).</summary>
     public const string SignalCollectionName = "msghatch_signals";
@@ -51,8 +55,10 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable
     private readonly Channel<bool> _insertWaits =
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
     private Error? _lastInsertError;
+    private readonly Task _inserting;
     private CancellationTokenSource _watchWorks = new();
     private int _watchStarted;
+    private Task? _watching;
     private bool _broken;
 
     /// <summary>Makes the signal on the database of the MongoDB stores.</summary>
@@ -67,7 +73,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable
         (_database, _time, _logger) = (database, time, logger);
         _insertsOfOthers = InsertsOfMessagesAndOfOtherSignals(_id);
         _signals = new MongoDbStorage(database, SignalCollectionName, [_expiry]);
-        _ = InsertTheTopicsUntilDisposedAsync();
+        _inserting = InsertTheTopicsUntilDisposedAsync();
     }
 
     /// <summary>
@@ -93,8 +99,16 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable
         return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
     }
 
-    /// <summary>Stops the watch.</summary>
+    /// <summary>Stops the watch and the inserts.</summary>
     public void Dispose() => _stop.Cancel();
+
+    /// <summary>Stops the watch and the inserts, and returns when both ended.</summary>
+    /// <returns>A task that completes when both ended.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        await Task.WhenAll(_inserting, Volatile.Read(ref _watching) ?? Task.CompletedTask).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
 
     private static PipelineDefinition<ChangeStreamDocument<BsonDocument>, BsonDocument> InsertsOfMessagesAndOfOtherSignals(string id) =>
         PipelineDefinition<ChangeStreamDocument<BsonDocument>, BsonDocument>.Create(
@@ -161,7 +175,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable
     {
         if (Interlocked.Exchange(ref _watchStarted, 1) == 0)
         {
-            _ = WatchUntilDisposedAsync();
+            Volatile.Write(ref _watching, WatchUntilDisposedAsync());
         }
     }
 

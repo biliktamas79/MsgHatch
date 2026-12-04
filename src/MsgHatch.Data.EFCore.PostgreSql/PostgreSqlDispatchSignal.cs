@@ -24,8 +24,12 @@ namespace MsgHatch.Data.EFCore.PostgreSql;
 /// <c>{sender}:{topic}</c>, so the signal skips its own notifications. Many notifications before one write become one
 /// notification for each topic.
 /// </para>
+/// <para>
+/// <see cref="DisposeAsync"/> stops the writer and the listening connection, and returns when both ended. A container
+/// that disposes synchronously calls <see cref="Dispose"/>, which only stops them (F-13).
+/// </para>
 /// </summary>
-internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
+internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
 {
     private const string _listen = "LISTEN msghatch_dispatch";
     private const string _notify = "SELECT pg_notify('msghatch_dispatch', @payload)";
@@ -45,8 +49,10 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
     private readonly Channel<bool> _writeWaits =
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
     private Error? _lastWriteError;
+    private readonly Task _writing;
     private CancellationTokenSource _listenWorks = new();
     private int _listenStarted;
+    private Task? _listening;
     private bool _broken;
 
     /// <summary>Makes the signal on the database of the PostgreSQL stores. It opens no connection.</summary>
@@ -77,7 +83,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         (_newConnection, _newListenConnection, _time, _logger) = (newConnection, newListenConnection, time, logger);
-        _ = WriteTheTopicsUntilDisposedAsync();
+        _writing = WriteTheTopicsUntilDisposedAsync();
     }
 
     /// <summary>
@@ -105,6 +111,14 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
 
     /// <summary>Stops the listening connection and the writer.</summary>
     public void Dispose() => _stop.Cancel();
+
+    /// <summary>Stops the listening connection and the writer, and returns when both ended.</summary>
+    /// <returns>A task that completes when both ended.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        await Task.WhenAll(_writing, Volatile.Read(ref _listening) ?? Task.CompletedTask).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
 
     private static Func<NpgsqlConnection> ListenConnectionsOf(string connectionString)
     {
@@ -161,7 +175,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable
     {
         if (Interlocked.Exchange(ref _listenStarted, 1) == 0)
         {
-            _ = ListenUntilDisposedAsync();
+            Volatile.Write(ref _listening, ListenUntilDisposedAsync());
         }
     }
 

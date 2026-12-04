@@ -19,14 +19,17 @@ public sealed class SignalHosts : IAsyncDisposable
 
     public FakeTimeProvider Time { get; } = TestHost.NewFakeTime();
 
-    public IDispatchSignal NewSignal(Uri? broker = null)
+    public IDispatchSignal NewSignal(Uri? broker = null) => NewHost(broker).GetRequiredService<IDispatchSignal>();
+
+    /// <summary>A new container with its signal, for a test that disposes the container itself.</summary>
+    public ServiceProvider NewHost(Uri? broker = null)
     {
         var services = TestHost.CreateServices(Time);
         services.AddMsgHatch().UseInMemoryStores()
             .UseRabbitMqDispatchSignal(o => (o.Uri, o.ExchangeName) = (broker ?? RabbitMqBroker.Uri, ExchangeName));
         var host = services.Build();
         _hosts.Add(host);
-        return host.GetRequiredService<IDispatchSignal>();
+        return host;
     }
 
     public async ValueTask DisposeAsync()

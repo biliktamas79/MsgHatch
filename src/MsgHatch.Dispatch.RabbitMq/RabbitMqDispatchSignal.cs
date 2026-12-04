@@ -18,10 +18,11 @@ namespace MsgHatch.Dispatch.RabbitMq;
 /// its own exclusive queue with a name from the server, and gives each topic of another signal instance to the local
 /// signal. While the signal has no connection, <see cref="WaitAsync"/> and <see cref="NotifyAsync"/> return
 /// <see cref="Errors.Unavailable"/>, so the loop uses its fallback wait (D102, D103). The signal connects again after
-/// <see cref="_reconnectPause"/>.
+/// <see cref="_reconnectPause"/>. <see cref="DisposeAsync"/> stops the connection, and returns when it is closed. A
+/// container that disposes synchronously calls <see cref="Dispose"/>, which only stops it (F-13).
 /// </summary>
 internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, TimeProvider time, ILogger<RabbitMqDispatchSignal> logger)
-    : IDispatchSignal, IDisposable
+    : IDispatchSignal, IDisposable, IAsyncDisposable
 {
     private static readonly TimeSpan _reconnectPause = TimeSpan.FromSeconds(5);
 
@@ -60,6 +61,21 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
     }
 
     public void Dispose() => _stop.Cancel();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        Task? run;
+        lock (_gate)
+        {
+            run = _run;
+        }
+
+        if (run is not null)
+        {
+            await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
 
     /// <summary>
     /// The token of the connection attempt, which is cancelled when the attempt fails or its connection is lost. It is null

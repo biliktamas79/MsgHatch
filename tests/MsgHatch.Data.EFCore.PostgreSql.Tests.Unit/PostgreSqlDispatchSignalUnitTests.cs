@@ -125,6 +125,22 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task DisposeAsync_WhileItConnects_ClosesTheConnectionBeforeItReturns_F13()
+    {
+        // Arrange
+        using var database = new SilentListener();
+        var host = HostOn(ConnectionStringOf(database.Port), TestHost.NewFakeTime());
+        await StartTheListenAsync(host.Signal);
+        await UntilAsync(() => database.Connections == 1);
+
+        // Act
+        await host.DisposeAsync();
+
+        // Assert
+        Assert.True(database.EachConnectionIsClosed());
+    }
+
+    [Fact]
     public async Task WaitAsync_CallerCancelsWhileItConnects_ReturnsOperationCancelled()
     {
         // Arrange
@@ -186,6 +202,9 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
 
     private static DispatchSignalHost HostOn(NpgsqlDataSource dataSource, string connectionStringOfTheStores, FakeTimeProvider time) =>
         new(EntityFrameworkTestHost.CreateServices(time), builder => builder.UseEntityFrameworkPostgreSqlStores(connectionStringOfTheStores).UsePostgreSqlDispatchSignal(dataSource));
+
+    /// <summary>Starts the listening connection: a wait with a cancelled token starts it, and returns at once.</summary>
+    private static async Task StartTheListenAsync(IDispatchSignal signal) => _ = await signal.WaitAsync(_topic, new CancellationToken(canceled: true));
 
     private static string ConnectionStringOf(int port) => $"Host=127.0.0.1;Port={port};Database=signal";
 

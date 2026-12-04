@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Dispatch.RabbitMq.Tests.Integration.TestTypes;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -18,6 +19,9 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
     private static readonly DispatchTopic _topic = DispatchTopic.ForChannel(TestChannel.Id);
     private static readonly TimeSpan _reconnectPause = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _gapBetweenNotifications = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>A real time in which a signal that ends its connection after the dispose sends its close frames.</summary>
+    private static readonly TimeSpan _timeForALateClose = TimeSpan.FromMilliseconds(300);
 
     private readonly SignalHosts _hosts = new();
 
@@ -92,6 +96,23 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         Assert.Equal((Errors.Unavailable, (Error?)null), (inThePause?.Type, error));
     }
 
+    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    public async Task DisposeAsync_ConnectedSignal_EndsItsConnectionBeforeItReturns_F13()
+    {
+        // Arrange
+        using var network = NetworkToTheBroker();
+        var host = _hosts.NewHost(ThroughThe(network));
+        await ConnectedAsync(host.GetRequiredService<IDispatchSignal>(), _hosts.NewSignal());
+
+        // Act
+        await host.DisposeAsync();
+        var bytesAtTheReturn = network.BytesFromTheClients;
+        await Task.Delay(_timeForALateClose, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(bytesAtTheReturn, network.BytesFromTheClients);
+    }
+
     private static TcpForwarder NetworkToTheBroker()
     {
         Assert.SkipWhen(RabbitMqBroker.Uri.Scheme == "amqps", "The forwarder of the test gives the broker another host name, which breaks TLS.");
@@ -107,9 +128,11 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
     /// Gives a signal of a new container that is connected to the broker: an inbox notification of another signal reached
     /// it. The tests then use the topic of a channel, so a late inbox notification changes no wait of a test.
     /// </summary>
-    private async Task<IDispatchSignal> ConnectedSignalAsync(Uri broker, IDispatchSignal notifier)
+    private Task<IDispatchSignal> ConnectedSignalAsync(Uri broker, IDispatchSignal notifier) =>
+        ConnectedAsync(_hosts.NewSignal(broker), notifier);
+
+    private static async Task<IDispatchSignal> ConnectedAsync(IDispatchSignal signal, IDispatchSignal notifier)
     {
-        var signal = _hosts.NewSignal(broker);
         Assert.Null(await NotifyUntilCompletedAsync(notifier, DispatchTopic.Inbox, signal.WaitAsync(DispatchTopic.Inbox, Ct)));
         return signal;
     }

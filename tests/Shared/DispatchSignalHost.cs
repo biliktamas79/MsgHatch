@@ -8,9 +8,10 @@ namespace MsgHatch.Tests.Shared;
 
 /// <summary>
 /// The dispatch signal of a public setup method, and its log records, because the signal type of a package is internal
-/// (D380). The host disposes the signal. Each test project of the PostgreSQL and the MongoDB signal links this file.
+/// (D380). The host disposes the signal, synchronously or asynchronously. Each test project of the PostgreSQL and the
+/// MongoDB signal links this file.
 /// </summary>
-internal sealed class DispatchSignalHost : IDisposable
+internal sealed class DispatchSignalHost : IDisposable, IAsyncDisposable
 {
     private readonly ServiceProvider _services;
 
@@ -27,4 +28,6 @@ internal sealed class DispatchSignalHost : IDisposable
         [.. _services.LogRecords().Where(record => record.Category == Signal.GetType().FullName)];
 
     public void Dispose() => _services.Dispose();
+
+    public ValueTask DisposeAsync() => _services.DisposeAsync();
 }

@@ -10,7 +10,8 @@ namespace MsgHatch.Dispatch.NamedPipes;
 /// notifications before one write one byte. A notification that finds no server is lost, and only delays a send until
 /// the next poll (D102, D190). After <see cref="_failedConnectsBeforeWarning"/> failed connects in a row, the writer
 /// logs one Warning, and at the next connect one Information, so that a process of another OS user or with another
-/// prefix shows in the log (D191).
+/// prefix shows in the log (D191). The write loop owns its connection, and closes it when it ends, so a dispose during
+/// a write does not close the connection under the write (F-12).
 /// </summary>
 internal sealed class PipeWriter : IDisposable
 {
@@ -46,7 +47,6 @@ internal sealed class PipeWriter : IDisposable
     {
         _stop.Cancel();
         _pending.Writer.TryComplete();
-        Interlocked.Exchange(ref _client, null)?.Dispose();
     }
 
     private async Task WriteAllAsync()
@@ -63,6 +63,13 @@ internal sealed class PipeWriter : IDisposable
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
+        }
+        finally
+        {
+            if (_client is not null)
+            {
+                await _client.DisposeAsync();
+            }
         }
     }
 

@@ -137,6 +137,10 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The PostgreSQL signal implements `IAsyncDisposable`: `DisposeAsync` stops the listening connection and the writer, and returns when both ended (F-13). Before, the dispose only cancelled. `Dispose` still only cancels, for a container that disposes synchronously.
+
 ### 0.16.0 (2026-12-02)
 
 - The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).

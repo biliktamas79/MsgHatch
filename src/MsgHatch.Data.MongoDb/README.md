@@ -57,6 +57,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The signal implements `IAsyncDisposable`: `DisposeAsync` stops the watch and the inserts, and returns when both ended, so no loop uses the client after the container disposed the signal (F-13). Before, the dispose only cancelled. `Dispose` still only cancels, for a container that disposes synchronously.
+
 ### 0.16.0 (2026-12-02)
 
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.

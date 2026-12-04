@@ -52,6 +52,10 @@ With no `XDG_RUNTIME_DIR`, for example in a container, the socket is in the temp
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The write loop of a pipe owns its connection, and closes it when it ends (F-12). Before, a dispose closed the connection under a running write.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `NamedPipeSignalOptionsValidator` is internal, because only `UseNamedPipeDispatchSignal` builds it (D380). The setup validates the options at the start, as before.

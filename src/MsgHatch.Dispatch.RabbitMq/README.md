@@ -50,6 +50,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The signal implements `IAsyncDisposable`: `DisposeAsync` stops the connection, and returns when it is closed (F-13). Before, the dispose only cancelled, and the connection closed after the container. `Dispose` still only cancels, for a container that disposes synchronously. A dispose while the broker does not answer the handshake of a connect returns after the abort time limit of the RabbitMQ client, 5 seconds.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `RabbitMqSignalOptionsValidator` is internal, because only `UseRabbitMqDispatchSignal` builds it (D380). The setup validates the options at the start, as before.

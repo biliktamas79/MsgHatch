@@ -45,7 +45,7 @@ internal sealed class ClosingListener : IDisposable
 /// <summary>
 /// A TCP listener on the loopback address in place of a server. It takes each connection, keeps it open, and never answers,
 /// so a connect of a client waits in its handshake for the timeout of the client: 10 seconds for the RabbitMQ client, and
-/// 15 seconds for Npgsql.
+/// 15 seconds for Npgsql. It tells whether the client closed each connection that it took.
 /// </summary>
 internal sealed class SilentListener : IDisposable
 {
@@ -60,12 +60,34 @@ internal sealed class SilentListener : IDisposable
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
+    public int Connections => _connections.Count;
+
+    /// <summary>Whether the client closed each connection: after the bytes that the client sent, a read finds the end.</summary>
+    public bool EachConnectionIsClosed() => _connections.All(static connection => IsClosed(connection.Client));
+
     public void Dispose()
     {
         _listener.Dispose();
         foreach (var connection in _connections)
         {
             connection.Dispose();
+        }
+    }
+
+    private static bool IsClosed(Socket connection)
+    {
+        try
+        {
+            if (connection.Available > 0)
+            {
+                _ = connection.Receive(new byte[connection.Available]);
+            }
+
+            return connection.Poll(0, SelectMode.SelectRead) && connection.Available == 0;
+        }
+        catch (SocketException)
+        {
+            return true;
         }
     }
 
