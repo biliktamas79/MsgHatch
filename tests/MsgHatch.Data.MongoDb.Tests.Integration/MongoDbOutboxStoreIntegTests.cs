@@ -206,7 +206,8 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
             new BsonDocument
             {
                 { "tryNumber", publishTry.TryNumber }, { "startedAtUtc", TimeOf(publishTry.StartedAtUtc) }, { "finishedAtUtc", TimeOf(publishTry.FinishedAtUtc) },
-                { "outcome", "TransientError" }, { "providerMessageId", BsonNull.Value }, { "errorCode", publishTry.ErrorCode }, { "errorName", publishTry.ErrorName },
+                { "outcome", "TransientError" }, { "providerMessageId", BsonNull.Value }, { "providerResponse", BsonNull.Value },
+                { "errorCode", publishTry.ErrorCode }, { "errorName", publishTry.ErrorName },
                 { "errorMessage", BsonNull.Value },
             },
             Assert.Single(Assert.Single(await DocumentsAsync())["tries"].AsBsonArray));
