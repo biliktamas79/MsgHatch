@@ -27,7 +27,7 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
         var cached = await backend.TryGetAsync(Key, ct);
         if (cached.IsError)
         {
-            LogFailure(nameof(backend.TryGetAsync), cached.Error);
+            LogFailure(nameof(backend.TryGetAsync), cached.Error, tenant: null);
             return null;
         }
 
@@ -41,15 +41,15 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
     /// </summary>
     public async ValueTask SetAsync(IReadOnlyList<TenantEntry> tenants, long generation, CancellationToken ct)
     {
-        LogFailure(nameof(backend.SetAsync), await backend.SetAsync(Key, tenants, options.Value.Expiration, ct));
+        LogFailure(nameof(backend.SetAsync), await backend.SetAsync(Key, tenants, options.Value.Expiration, ct), tenant: null);
         if (Generation != generation)
         {
-            LogFailure(nameof(backend.RemoveAsync), await backend.RemoveAsync(Key, ct));
+            LogFailure(nameof(backend.RemoveAsync), await backend.RemoveAsync(Key, ct), tenant: null);
         }
     }
 
-    /// <summary>Counts a change of the tenants and removes the list, with no error for the caller.</summary>
-    public async ValueTask ChangedAsync(CancellationToken ct) => LogFailure(nameof(backend.RemoveAsync), await InvalidateAsync(ct));
+    /// <summary>Counts a change of a tenant and removes the list, with no error for the caller.</summary>
+    public async ValueTask ChangedAsync(TenantId tenant, CancellationToken ct) => LogFailure(nameof(backend.RemoveAsync), await InvalidateAsync(ct), tenant);
 
     public ValueTask<Error?> InvalidateAsync(CancellationToken ct)
     {
@@ -59,11 +59,11 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
 
     public ValueTask<Error?> InvalidateAsync(TenantId tenant, CancellationToken ct) => InvalidateAsync(ct);
 
-    private void LogFailure(string operation, Error? error)
+    private void LogFailure(string operation, Error? error, TenantId? tenant)
     {
         if (error is not null)
         {
-            logger.TenantCacheBackendFailed(operation, error.Type.Code, error.Type.Name, error.Message);
+            logger.TenantCacheBackendFailed(operation, tenant?.Value, error.Type.Code, error.Type.Name, error.Message);
         }
     }
 }

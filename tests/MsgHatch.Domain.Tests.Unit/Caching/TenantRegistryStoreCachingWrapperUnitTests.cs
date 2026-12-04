@@ -34,11 +34,11 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         { "Delete", nameof(Errors.NotFound) },
     };
 
-    public static TheoryData<string, int> BackendFailureRows => new()
+    public static TheoryData<string, string?> BackendFailureRows => new()
     {
-        { nameof(ITenantCacheBackend.TryGetAsync), 1 },
-        { nameof(ITenantCacheBackend.SetAsync), 1 },
-        { nameof(ITenantCacheBackend.RemoveAsync), 1 },
+        { nameof(ITenantCacheBackend.TryGetAsync), null },
+        { nameof(ITenantCacheBackend.SetAsync), null },
+        { nameof(ITenantCacheBackend.RemoveAsync), "south" },
     };
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
     [Theory]
     [MemberData(nameof(BackendFailureRows))]
-    public async Task Operation_BackendError_LogsAWarningWithTheOperationAndGivesTheResultOfTheStore(string operation, int expectedCount)
+    public async Task Operation_BackendError_LogsAWarningWithTheOperationAndTheTenantAndGivesTheResultOfTheStore(string operation, string? expectedTenant)
     {
         // Arrange
         await using var provider = BuildWith(AStoreOf(_north), ABackendThatFailsIn(operation));
@@ -139,9 +139,9 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         // Assert
         Assert.Equal(("north", (Error?)null), (string.Join(' ', tenants.Value.Select(static tenant => tenant.Tenant.Value)), saved));
         Assert.Equal(
-            Enumerable.Repeat((LogLevel.Warning, (string?)operation), expectedCount),
+            [(LogLevel.Warning, (string?)operation, expectedTenant)],
             provider.LogRecords().Where(static record => record.Id.Id == 2931)
-                .Select(static record => (record.Level, record.GetStructuredStateValue("Operation"))));
+                .Select(static record => (record.Level, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("TenantId"))));
     }
 
     [Fact]
