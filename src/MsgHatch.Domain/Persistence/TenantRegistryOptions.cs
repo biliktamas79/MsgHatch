@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace MsgHatch.Domain.Persistence;
 
-/// <summary>The settings of the cache of the stored tenants of <c>UseStoredTenants</c> (D403).</summary>
+/// <summary>The settings of the cache of the stored tenants of <c>UseStoredTenants</c> (D412).</summary>
 public sealed class TenantRegistryOptions
 {
     /// <summary>

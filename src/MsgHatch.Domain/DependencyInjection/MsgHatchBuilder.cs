@@ -539,7 +539,7 @@ public sealed class MsgHatchBuilder
 
     /// <summary>
     /// Selects the tenants of the registered <see cref="ITenantRegistryStore"/> as the tenant source, with its logging
-    /// wrapper (D391, D393), and its cache (D403). The cache reads the list of the tenants one time and again after
+    /// wrapper (D391, D393), and its cache (D412). The cache reads the list of the tenants one time and again after
     /// <see cref="TenantRegistryOptions.RefreshInterval"/>, and looks up a tenant that it does not have in the store, so a new
     /// tenant counts at once. A save and a delete through the store of this process change the cache at once. The list has
     /// the ordinal order of the ids. The options bind from the section <c>TenantRegistry</c> under the root of
@@ -770,7 +770,7 @@ public sealed class MsgHatchBuilder
         return this;
     }
 
-    /// <summary>The store with the cache of <see cref="UseStoredTenants"/> inside its logging wrapper, or the store with no cache (D403).</summary>
+    /// <summary>The store with the cache of <see cref="UseStoredTenants"/> inside its logging wrapper, or the store with no cache (D412).</summary>
     private static ITenantRegistryStore CachingOf(IServiceProvider services, ITenantRegistryStore store) =>
         services.GetService<TenantRegistryCache>() is { } cache ? new CachingTenantRegistryStore(store, cache) : store;
 

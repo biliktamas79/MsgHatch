@@ -5,7 +5,7 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Domain.Persistence;
 
 /// <summary>
-/// The cache of the stored tenants of <c>UseStoredTenants</c> (D403): the list of the tenants in the ordinal order of the ids,
+/// The cache of the stored tenants of <c>UseStoredTenants</c> (D412): the list of the tenants in the ordinal order of the ids,
 /// read one time and again after <see cref="TenantRegistryOptions.RefreshInterval"/>. A tenant that the list does not have
 /// makes a lookup by its key in the store, and a found tenant joins the list, so a new tenant counts at once. A save and a
 /// delete through the store of this process change the list at once. An error of the store is not cached.
@@ -103,7 +103,7 @@ internal sealed class TenantRegistryCache(IOptions<TenantRegistryOptions> option
 }
 
 /// <summary>
-/// The store of <c>UseTenantRegistryStore</c> with the cache of <c>UseStoredTenants</c> (D403): it forwards each call, and
+/// The store of <c>UseTenantRegistryStore</c> with the cache of <c>UseStoredTenants</c> (D412): it forwards each call, and
 /// tells the cache each successful save and delete, so the cache of this process changes at once.
 /// </summary>
 internal sealed class CachingTenantRegistryStore(ITenantRegistryStore inner, TenantRegistryCache cache) : ITenantRegistryStore

@@ -10,7 +10,7 @@ using NSubstitute;
 namespace MsgHatch.Domain.Tests.Unit.Persistence;
 
 /// <summary>
-/// The tenant source of the tenant registry (D391) with its cache (D403), through <c>UseStoredTenants</c>, on a doubled store
+/// The tenant source of the tenant registry (D391) with its cache (D412), through <c>UseStoredTenants</c>, on a doubled store
 /// with the tenant <c>north</c>.
 /// </summary>
 public sealed class StoredTenantSourceUnitTests
@@ -22,7 +22,7 @@ public sealed class StoredTenantSourceUnitTests
     private readonly ITenantRegistryStore _store = AStoreOf(_north);
 
     [Fact]
-    public async Task ContainsAsync_TwoCallsOfAStoredTenant_ReadsTheListOneTimeAndLooksUpNothing_D403()
+    public async Task ContainsAsync_TwoCallsOfAStoredTenant_ReadsTheListOneTimeAndLooksUpNothing_D412()
     {
         // Arrange
         await using var provider = Build();
@@ -39,7 +39,7 @@ public sealed class StoredTenantSourceUnitTests
     }
 
     [Fact]
-    public async Task ContainsAsync_TenantThatTheListDoesNotHaveButTheStoreHas_LooksItUpOneTimeAndAddsItToTheList_D403()
+    public async Task ContainsAsync_TenantThatTheListDoesNotHaveButTheStoreHas_LooksItUpOneTimeAndAddsItToTheList_D412()
     {
         // Arrange
         await using var provider = Build();
@@ -59,7 +59,7 @@ public sealed class StoredTenantSourceUnitTests
     }
 
     [Fact]
-    public async Task ContainsAsync_UnknownTenant_LooksItUpForEachCall_D403()
+    public async Task ContainsAsync_UnknownTenant_LooksItUpForEachCall_D412()
     {
         // Arrange
         await using var provider = Build();
@@ -77,7 +77,7 @@ public sealed class StoredTenantSourceUnitTests
     [Theory]
     [InlineData(29, 1)]
     [InlineData(30, 2)]
-    public async Task GetTenantsAsync_AgeOfTheList_ReadsItAgainFromTheRefreshInterval_D403(int seconds, int expectedReads)
+    public async Task GetTenantsAsync_AgeOfTheList_ReadsItAgainFromTheRefreshInterval_D412(int seconds, int expectedReads)
     {
         // Arrange
         await using var provider = Build();
@@ -93,7 +93,7 @@ public sealed class StoredTenantSourceUnitTests
     }
 
     [Fact]
-    public async Task SaveAndDelete_ThroughTheStoreOfTheProcess_ChangeTheListAtOnce_D403()
+    public async Task SaveAndDelete_ThroughTheStoreOfTheProcess_ChangeTheListAtOnce_D412()
     {
         // Arrange
         await using var provider = Build();

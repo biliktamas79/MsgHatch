@@ -103,7 +103,7 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Fact]
-    public async Task UseStoredTenants_InMemoryStoresAndLoggingEnabled_LogsTheLookupOfTheSourceAndTheListReadOfTheCache_D403()
+    public async Task UseStoredTenants_InMemoryStoresAndLoggingEnabled_LogsTheLookupOfTheSourceAndTheListReadOfTheCache_D412()
     {
         // Arrange
         var services = TestHost.CreateServices();
