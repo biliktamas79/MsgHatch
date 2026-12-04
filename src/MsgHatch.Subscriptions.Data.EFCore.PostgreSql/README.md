@@ -37,6 +37,10 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The package depends on `MsgHatch.Data.EFCore.PostgreSql` with the exact version 0.16.1 (D372), which has fixes of phase 65. Update the two packages together.
+
 ### 0.16.0 (2026-12-02)
 
 - The package depends on `MsgHatch.Data.EFCore.PostgreSql` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.
