@@ -228,8 +228,8 @@ public sealed class MsgHatchBuilder
     }
 
     /// <summary>
-    /// Selects the in-memory stores, with their two parts and their logging wrappers, and the in-memory registry
-    /// settings store, for a host with no database (D119). They are not durable.
+    /// Selects the in-memory stores, with their two parts and their logging wrappers, the in-memory registry settings
+    /// store, and the in-memory tenant registry store (D391), for a host with no database (D119). They are not durable.
     /// </summary>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseInMemoryStores()
@@ -237,8 +237,11 @@ public sealed class MsgHatchBuilder
         Services.TryAddSingleton<InMemoryInboxStore>();
         Services.TryAddSingleton<InMemoryOutboxStore>();
         Services.TryAddSingleton<InMemoryRegistrySettingsStore>();
+        Services.TryAddSingleton<InMemoryTenantRegistryStore>();
         UseRegistrySettingsStore(
             static services => services.GetRequiredService<InMemoryRegistrySettingsStore>(), nameof(UseInMemoryStores));
+        UseTenantRegistryStore(
+            static services => services.GetRequiredService<InMemoryTenantRegistryStore>(), nameof(UseInMemoryStores));
         AddInboxStore(
             ServiceLifetime.Singleton, static (tenantServices, key) => tenantServices.GetRequiredService<InMemoryInboxStore>().For(key),
             nameof(UseInMemoryStores));
@@ -382,6 +385,31 @@ public sealed class MsgHatchBuilder
         return this;
     }
 
+    /// <summary>
+    /// Registers the tenant registry store as a singleton, with its logging wrapper (D391). The storage packages call it.
+    /// The tenants belong to the whole system, so the store is not a tenant service (D114).
+    /// </summary>
+    /// <typeparam name="TStore">The store type.</typeparam>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantRegistryStore<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TStore>()
+        where TStore : class, ITenantRegistryStore =>
+        UseTenantRegistryStore(static services => ActivatorUtilities.CreateInstance<TStore>(services));
+
+    /// <summary>Registers the tenant registry store with a factory, for example for a test substitute (D391).</summary>
+    /// <param name="factory">The factory of the store.</param>
+    /// <param name="setupMethod">The setup method of a storage package that calls this method, so that a second selection names it (D62).</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantRegistryStore(Func<IServiceProvider, ITenantRegistryStore> factory, string? setupMethod = null)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        Setup.Select(typeof(ITenantRegistryStore), setupMethod ?? nameof(UseTenantRegistryStore));
+        Services.AddSingleton(services => Loggers.Wrap(
+            services, factory(services),
+            static (services, inner) => new TenantRegistryStoreLoggingWrapper(
+                inner, Loggers.For<TenantRegistryStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>())));
+        return this;
+    }
+
     /// <summary>Registers an inbox tenant store as a tenant service, with its logging wrapper (D127).</summary>
     /// <typeparam name="TStore">The store type. A constructor parameter of type <see cref="TenantKey"/> gets the key.</typeparam>
     /// <returns>This builder.</returns>
@@ -486,6 +514,17 @@ public sealed class MsgHatchBuilder
             static services => new ConfiguredTenantSource(services.GetRequiredService<IOptionsMonitor<ConfiguredTenantOptions>>()),
             nameof(UseConfiguredTenants));
     }
+
+    /// <summary>
+    /// Selects the tenants of the registered <see cref="ITenantRegistryStore"/> as the tenant source, with its logging
+    /// wrapper (D391, D393). The source reads the store for each call with no cache, so a new tenant counts at once. Its list
+    /// has the ordinal order of the ids, and its lookup reads one entry by its key. With no tenant registry store, the
+    /// startup validation fails. A second selection of a tenant source gives a setup error (D62).
+    /// </summary>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseStoredTenants() =>
+        UseTenantSource(
+            static services => new StoredTenantSource(services.GetRequiredService<ITenantRegistryStore>()), nameof(UseStoredTenants));
 
     /// <summary>
     /// Selects one storage for each tenant with the tenant source of the host (D125, D393), as

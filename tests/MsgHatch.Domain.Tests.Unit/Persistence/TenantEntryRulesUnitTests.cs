@@ -1,0 +1,79 @@
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Persistence;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
+
+namespace MsgHatch.Domain.Tests.Unit.Persistence;
+
+/// <summary>The stateless rules of a tenant entry (D391, D394), with the lengths of D171.</summary>
+public sealed class TenantEntryRulesUnitTests
+{
+    public static TheoryData<string, string?, string?, int, bool> EntryRows => new()
+    {
+        { "no texts", null, null, 0, true },
+        { "texts with accented letters", "Észak ő", "A leírás ű", 0, true },
+        { "display name of 200 characters", new string('d', 200), null, 0, true },
+        { "display name of 201 characters", new string('d', 201), null, 0, false },
+        { "empty display name", "", null, 0, false },
+        { "display name with only white space", "   ", null, 0, false },
+        { "description of 2,000 characters", null, new string('d', 2000), 0, true },
+        { "description of 2,001 characters", null, new string('d', 2001), 0, false },
+        { "empty description", null, "", 0, false },
+        { "description with only white space", null, " \t ", 0, false },
+        { "revision 1", null, null, 1, true },
+        { "revision -1", null, null, -1, false },
+    };
+
+    [Theory]
+    [MemberData(nameof(EntryRows))]
+    public void Check_Entry_GivesValidationFailedOnlyForAnEntryThatBreaksARule(string row, string? displayName, string? description, int revision, bool valid)
+    {
+        // Arrange
+        var entry = new TenantEntry(new TenantId("north"), displayName, description, revision, TestHost.Start.UtcDateTime);
+
+        // Act
+        var error = TenantEntryRules.Check(entry);
+
+        // Assert
+        Assert.Equal((row, valid ? null : Errors.ValidationFailed), (row, error?.Type));
+    }
+
+    [Fact]
+    public void Check_EntryOfTheDefaultTenant_GivesValidationFailed()
+    {
+        // Arrange
+        var entry = new TenantEntry(default, "North", null, 0, TestHost.Start.UtcDateTime); // default(TenantId)
+
+        // Act
+        var error = TenantEntryRules.Check(entry);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, error?.Type);
+    }
+
+    [Fact]
+    public void Check_DefaultTenant_GivesValidationFailed()
+    {
+        // Arrange
+        var tenant = default(TenantId); // no text
+
+        // Act
+        var error = TenantEntryRules.Check(tenant);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, error?.Type);
+    }
+
+    [Fact]
+    public void Check_NullEntry_ThrowsArgumentNullException()
+    {
+        // Arrange
+        TenantEntry entry = null!;
+
+        // Act
+        var exception = Record.Exception(() => TenantEntryRules.Check(entry));
+
+        // Assert
+        Assert.Equal("entry", Assert.IsType<ArgumentNullException>(exception).ParamName);
+    }
+}

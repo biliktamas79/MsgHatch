@@ -1,0 +1,45 @@
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+
+namespace MsgHatch.Domain.Persistence;
+
+/// <summary>
+/// The stateless rules of a tenant entry (D391, D394), with the lengths of the registry entries (D171). A rule that fails
+/// gives <see cref="Errors.ValidationFailed"/>. The rules need no store, so a client runs them before a call (D234).
+/// </summary>
+public static class TenantEntryRules
+{
+    private const int _maxDisplayNameLength = 200;
+    private const int _maxDescriptionLength = 2000;
+
+    /// <summary>
+    /// Checks the tenant, which is not <c>default(TenantId)</c> (D385), the display name, which is null or has 1 to 200
+    /// characters that are not only white space, the description, which is null or has 1 to 2,000 such characters, and the
+    /// revision, which is 0 or more.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>Null for a valid entry, or the error of the first rule that fails.</returns>
+    /// <exception cref="ArgumentNullException">The entry is null.</exception>
+    public static Error? Check(TenantEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return Check(entry.Tenant)
+            ?? CheckText(entry.DisplayName, nameof(TenantEntry.DisplayName), _maxDisplayNameLength)
+            ?? CheckText(entry.Description, nameof(TenantEntry.Description), _maxDescriptionLength)
+            ?? (entry.Revision < 0 ? Invalid($"Revision must be the expected revision, 0 or more. It is {entry.Revision}.") : null);
+    }
+
+    /// <summary>Checks that a tenant id is not <c>default(TenantId)</c> (D385).</summary>
+    /// <param name="tenant">The tenant.</param>
+    /// <returns>Null for a valid id, or <see cref="Errors.ValidationFailed"/>.</returns>
+    public static Error? Check(TenantId tenant) =>
+        tenant.Value is null ? Invalid("The tenant must not be default(TenantId) (D385). Make the id with TenantId.Create.") : null;
+
+    private static Error? CheckText(string? text, string name, int maxLength) =>
+        text is null ? null
+        : string.IsNullOrWhiteSpace(text) ? Invalid($"{name} must be null or have a character that is not white space. It has only white space.")
+        : text.Length > maxLength ? Invalid($"{name} must have at most {maxLength} characters. It has {text.Length}.")
+        : null;
+
+    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+}

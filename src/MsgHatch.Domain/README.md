@@ -96,7 +96,9 @@ services.AddMsgHatch()
     .UseConfiguredTenants();
 ```
 
-A second selection of a tenant source gives a setup error at the start of the host, and so does a storage for each tenant with no selected source. The management routes of the `.AspNetCore` packages ask the selected source with `ContainsAsync` for one tenant, also with one shared storage. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
+`UseStoredTenants()` selects the tenant registry: the tenants that an administrator keeps in the store of the host, through `ITenantRegistryStore` (D391). Each store package registers its tenant registry store, for example `UseInMemoryStores`. The source reads the store for each call, with no cache, so a new tenant counts at once.
+
+A second selection of a tenant source gives a setup error at the start of the host, and so does a storage for each tenant with no selected source, or `UseStoredTenants` with no tenant registry store. The management routes of the `.AspNetCore` packages ask the selected source with `ContainsAsync` for one tenant, also with one shared storage. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
 
 ## Traffic monitoring
 
@@ -129,6 +131,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IInboxStore`, `IOutboxStore` | The messages of one tenant: add, read, count, retry, and cancel. | `UseInboxStore`, `UseOutboxStore` |
 | `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims and the results of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
+| `ITenantRegistryStore` | The tenants of the tenant registry. | `UseTenantRegistryStore` |
 | `IDispatchSignal` | The wake-up of the dispatch loops in other processes. | `UseDispatchSignal` |
 | `ITenantSource` | The tenants of a storage for each tenant, and the known tenants of the management routes. | `UseTenantSource` |
 | `IExceptionClassifier<TClient>` | The mapping of an exception of a library that the client package does not reference. | `AddExceptionClassifier` |
@@ -281,6 +284,8 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ### 0.17.0 (2026-12-04)
 
+- `ITenantRegistryStore` keeps the tenants of the whole system as `TenantEntry` values, with a save with the revision rule of D79 and a lookup of one tenant by its key (D391). `UseInMemoryStores` registers `InMemoryTenantRegistryStore`, and `UseTenantRegistryStore` registers a store of the host. The logging wrapper of the store logs the events 2919 to 2924, with the tenant id and the revision, and never the display name or the description. `TenantEntryRules` checks an entry with the lengths of the registry entries (D171).
+- `UseStoredTenants()` selects the tenant registry as the tenant source (D391). Its list has the ordinal order of the ids, and its `ContainsAsync` reads one entry of the store with no cache. A host with `UseStoredTenants` and no tenant registry store fails at the start.
 - `UseConfiguredTenants()` selects the tenants of the configuration as the tenant source (D392). `ConfiguredTenantOptions` binds the list `Ids` from the section `Tenants` under the root, by default `MsgHatch:Tenants`. The validation refuses an id that `TenantId.Create` refuses, and an id that is in the list two times. The source gives the ids in the order of the configuration, and reads a change of the configuration with no restart.
 - `UseTenantSource<TTenantSource>()` and its factory overload select the tenant source of the host apart from the storage, with its logging wrapper (D393). A second selection of a tenant source gives a setup error with the names of both setup methods. `UseStorageForEachTenant` has an overload with no tenant source, which takes the selected source, and the startup validation fails when no setup method selects one. The overloads with a tenant source stay.
 

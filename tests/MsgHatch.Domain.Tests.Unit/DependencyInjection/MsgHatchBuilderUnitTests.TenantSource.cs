@@ -68,6 +68,77 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Fact]
+    public async Task UseStoredTenants_NoTenantRegistryStore_FailsTheStartupValidation_D391()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseStoredTenants(); // no tenant registry store
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseStoredTenants needs a tenant registry store", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UseStoredTenants_AndUseConfiguredTenants_NamesBothSetupMethods_D393()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseStoredTenants().UseConfiguredTenants();
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseStoredTenants and UseConfiguredTenants select an implementation of ITenantSource.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UseStoredTenants_InMemoryStoresAndLoggingEnabled_LogsTheLookupOfTheSourceAndOfTheStore_D391()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseStoredTenants();
+        await using var provider = services.Build();
+        var entry = new TenantEntry(_t1.Tenant!.Value, DisplayName: null, Description: null, 1, Now);
+        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(entry, Ct);
+
+        // Act
+        var known = await provider.GetRequiredService<ITenantSource>().ContainsAsync(_t1.Tenant!.Value, Ct);
+
+        // Assert
+        Assert.True(known.Value);
+        Assert.Equal([1503, 2921, 2923], provider.LogRecords().Select(static record => record.Id.Id).Order());
+    }
+
+    [Fact]
+    public async Task UseStoredTenants_ATenantThatTheRegistryGets_CountsAtOnce_D391()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.EnableLogging = false).UseInMemoryStores().UseStoredTenants();
+        await using var provider = services.Build();
+        var source = provider.GetRequiredService<ITenantSource>();
+        var before = await source.GetTenantsAsync(Ct);
+        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry(_t1.Tenant!.Value, null, null, 1, Now), Ct);
+
+        // Act
+        var after = await source.GetTenantsAsync(Ct);
+
+        // Assert
+        Assert.Empty(before.Value);
+        Assert.Equal([_t1.Tenant!.Value], after.Value);
+    }
+
+    [Fact]
     public async Task UseStorageForEachTenant_NoTenantSource_FailsTheStartupValidation_D393()
     {
         // Arrange

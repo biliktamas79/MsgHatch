@@ -149,6 +149,17 @@ Other rules:
 - `CountAsync` sums the counts of all stores. `DeleteTestDataAsync` and `PurgeAsync` call each store, and `PurgeAsync` stops at `maxCount` messages in total. Each of them returns the first error.
 - The composite asks each tenant store. With many tenants, this sweep costs more time than the sends, so use one shared storage there.
 
+### 1.12 Tenant registry
+
+A tenant registry store keeps the tenants of the whole system (D391, section 4.26 of the design):
+
+- The tenants belong to the whole system, not to a tenant (D114). So the store has no tenant field and no `For(TenantKey key)`. With a storage for each tenant, the store uses the system storage.
+- An entry is a `TenantEntry`. A save writes the entry only when the stored revision is `entry.Revision - 1`, and a missing entry has the revision 0. Else it gives `Errors.Conflict` (D79). The library commands give each entry its revision and its `LastModifiedAtUtc`.
+- A delete of an unknown tenant succeeds. After a delete, a new entry starts at the revision 1 again.
+- `GetTenantsAsync` gives the entries in the ordinal order of the ids, so that each store gives the same turns of the dispatch composites. Two ids that differ only in case are two entries.
+- `GetTenantAsync` reads one entry by its key in the storage, for example with a primary key or the `_id` of a document. `UseStoredTenants` calls it for each request of a management route, so it must not read the whole list.
+- An id with an accented letter, or with characters that a file name escapes, round-trips.
+
 ## 2. JSON file stores
 
 `MsgHatch.Data.FileSystem` keeps one JSON file for each message (D26). `UseFileStores(rootPath)` selects the inbox and the outbox under one root folder.
@@ -759,7 +770,7 @@ A consumer can write a store for another storage. Do these steps:
 3. Write and read each message with `MsgHatchJson`, and each subscription setting with `ChannelSettingsJson`.
 4. Make `ClaimDueAsync`, `RecordTryAsync`, `RetryAsync`, and `CancelAsync` atomic in your storage. Keep the channel states as insert-only rows with a unique key on the channel and the version, and add each row with `ChannelState.Change` or `ChangeAsync` (section 1.10).
 5. Register the store with `UseInboxStore`, `UseOutboxStore`, `UseInboxDispatchStore`, and `UseOutboxDispatchStore`, with `UseSubscriptionStore`, or with `UseRegistrySettingsStore`.
-6. Add one subclass of each contract base class, for example `OutboxStoreTestsBase<TStore>`, `SubscriptionStoreTestsBase<TStore>`, and `RegistrySettingsStoreTestsBase<TStore>` (section 5.5 of the design).
+6. Add one subclass of each contract base class, for example `OutboxStoreTestsBase<TStore>`, `SubscriptionStoreTestsBase<TStore>`, `RegistrySettingsStoreTestsBase<TStore>`, and `TenantRegistryStoreTestsBase<TStore>` (section 5.5 of the design).
 7. Keep a schema version in your storage, and a golden-file sample for each released version of your own types.
 8. For one storage for each tenant, call `UseStorageForEachTenant` with the four parts of the storage of each key, in place of the four methods of step 5 (section 1.11).
 
