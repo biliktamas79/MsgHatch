@@ -12,7 +12,7 @@
     <IsUnitOrIntegrationTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests.Unit')) Or $(MSBuildProjectName.EndsWith('.Tests.Integration'))">true</IsUnitOrIntegrationTestProject>
     <IsTestExecutable>$(IsUnitOrIntegrationTestProject)</IsTestExecutable>
     <IsTestExecutable Condition="$(MSBuildProjectName.EndsWith('.Tests.Performance'))">true</IsTestExecutable>
-    <VersionPrefix>0.18.0</VersionPrefix>
+    <VersionPrefix>0.19.0</VersionPrefix>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsSourceProject)' == 'true'">
@@ -82,6 +82,8 @@
     <Using Include="Xunit" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ReadmeCheck.cs" Link="Shared/ReadmeCheck.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/PublicRecordsCheck.cs" Link="Shared/PublicRecordsCheck.cs"
+      Condition="'$(PackageUnderTest)' != '' And Exists('$(MSBuildThisFileDirectory)src/$(PackageUnderTest)')" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/AotAttributesCheck.cs" Link="Shared/AotAttributesCheck.cs"
       Condition="'$(PackageUnderTest)' != '' And Exists('$(MSBuildThisFileDirectory)src/$(PackageUnderTest)')" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/EntityFrameworkTestHost.cs" Link="Shared/EntityFrameworkTestHost.cs"
       Condition="$(MSBuildProjectName.Contains('.Data.EFCore.'))" />

@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The MsgHatch dispatch signal between hosts on different machines, through a fanout exchange of RabbitMQ.</Description>
     <PackageTags>messaging;outbox;rabbitmq</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

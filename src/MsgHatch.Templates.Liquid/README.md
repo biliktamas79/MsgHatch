@@ -70,6 +70,10 @@ The engine parses each template version one time, and keeps the parsed template 
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The getter of `LiquidTemplates.Engine` and `LiquidTemplates.EngineWith` have `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because the Liquid engine Fluid is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.
+
 ### 0.16.1 (2026-12-03)
 
 - An exception of the .NET runtime in a filter, for example a number format that .NET refuses, gives `Errors.TemplateInvalid` with the name of the exception type (H-6). Before, it reached the caller as an exception of the payload code, so the inbox tried the message again. An exception of the payload code or of a template store still reaches the caller.

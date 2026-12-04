@@ -6189,6 +6189,54 @@ Commits, one for each concern, with its tests and its README entries:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 45 packages of the version of item 8, `pwsh ./aot-check.ps1` passes, and the CI run of the last commit passes with the new step.
 
+Commits, in the order of the work:
+1. `676227b` "Plan phase 68 with D399 to D402 of AOT for the other packages", and `94de4e0` "Record the approval of the phase 68 plan"
+2. `09c9395` "Make the packages with clean dependencies AOT-compatible"
+3. `bbe8557` "Annotate the type parameters of the client and tenant source setups for AOT"
+4. `28aeb30` "Suppress the MaxLength warning of the email sender names"
+5. `f9fd87d` "Generate the request delegates of the delivery and registry routes"
+6. `6f5aa32` "Mark the setup methods of the packages that a dependency blocks from AOT" (D400), item 7 of the plan
+7. `9fc2265` "Raise the version to 0.19.0", item 9 of the plan
+8. `08e4975` "Make the Wolverine broker client AOT-compatible" (D443)
+9. `4979c76` "Check the AOT packages and their dependencies in the workflow", item 6 of the plan
+10. `425202b` "Record why the other packages are not AOT-compatible", item 8 of the plan
+11. `cbecd47` "Download no runtime pack in a normal build of the probe app" (D445)
+12. "Record the commits and the checked facts of phase 68 in the plan"
+13. "Record phase 68 as done in README and AGENTS.md"
+
+Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404:
+
+| Fact | Source |
+|---|---|
+| `MsgHatch.Caching.Hybrid` and `MsgHatch.Caching.FusionCache` (D413) build with `IsAotCompatible` and no warning, after a restore with the same property. The trimmed publish gives for them only the warnings of HybridCache that the two subscription cache packages also give. So they are in item 1 (D442). | The probe build and the probe publish |
+| The guide `aot.md` of WolverineFx 6.67.0 says that Wolverine 6.0 supports native AOT with the handler code that the build makes, and `TypeLoadMode.Static`. The code generation at run time moved to `WolverineFx.RuntimeCompilation`. `Wolverine.dll` 6.67.0, `JasperFx.dll` 2.102.0, and `JasperFx.Events.dll` 2.102.0 have the metadata `IsTrimmable` and `IsAotCompatible`. The Wolverine broker client builds with the flag and no warning (D443). | The documentation of Wolverine through Context7, the metadata of the assemblies read with `PEReader`, and the build |
+| `MsgHatch.AspNetCore` with the flag and no request delegate generator gives 54 warnings IL2026 and IL3050, not 46: the tenant routes of phase 66 add 8. With the generator, the package has no warning, and the 220 endpoint and hub tests pass with no change. | The build, and the test run of commit 5 |
+| The traffic hub sends the results of `GetScopes` and the stream of `Watch` when the resolver chain of its JSON has only the source-generated resolvers of `TrafficHubJson`. It writes `PublishOutcome` as a string, so a client with the default JSON of SignalR reads no stream item. The test client uses the JSON of the client of `MsgHatch.Api.Client`. | The 3 new tests of `TrafficHubUnitTests` |
+| The trimmed publish of the 34 packages gives 7 warnings, which the 5 entries of D444 cover: IL2104 of `Microsoft.Extensions.Caching.Hybrid`, 3 IL2026 of `DefaultJsonSerializerFactory` of HybridCache, IL2026 of `DefaultHubDispatcher<THub>.DiscoverHubMethods` of SignalR, IL2104 of `Microsoft.AspNetCore.Components`, and IL2110 of `TemplateEditPage`. The probe of D399 found only the first, because it had only the packages outside the API boundary. The switches `IsDynamicCodeSupported` and `IsDynamicCodeCompiled` `false` change no warning. | The publish on a copy of the working tree with the cached runtime packs 10.0.13, and then the publish of `aot-check.ps1` with the runtime packs 10.0.15 |
+| The owner allowed the runtime packs `Microsoft.NETCore.App.Runtime.win-x64` and `Microsoft.AspNetCore.App.Runtime.win-x64` 10.0.15 at 19:57 UTC. At 20:16 UTC, a normal build of `tests/AotProbe` with `PublishTrimmed` in its project file downloaded them, and also `Microsoft.WindowsDesktop.App.Runtime.win-x64` 10.0.15, which the owner did not allow. The count of the package folders of the cache stayed at 1,172, because it counts only the package ids, so it did not show the new versions. The owner chose "Delete it (Recommended)", and only the folder `microsoft.windowsdesktop.app.runtime.win-x64/10.0.15` was deleted. | The files `.nupkg.metadata` of the cache, with their times, and the answers of the owner |
+| `PublishTrimmed` on the command of the publish, as the owner chose for the fix, reaches the two source generator projects for netstandard2.0, which then fail with NETSDK1124. The publish passes its runtime identifier and `SelfContained` to the restore of each referenced library, so with `DisableTransitiveFrameworkReferenceDownloads` only in the probe file, a run at 22:01 UTC downloaded the WindowsDesktop pack again. The owner chose "Delete it again (Recommended)", and only the folder `microsoft.windowsdesktop.app.runtime.win-x64/10.0.15` was deleted again at 22:10 UTC. The owner chose "Accept it (Recommended)" for the changed fix. With the property as a global property of the publish, an evaluation of `ProcessFrameworkReferences` with no restore shows that none of the 47 projects under `src/` asks for the WindowsDesktop pack, and a normal build of the probe app asks for no runtime pack (D445). | The runs of `aot-check.ps1`, and `dotnet msbuild -t:ProcessFrameworkReferences -getItem:_PackageToDownload` |
+| Each new test and each changed build failed first. Commit 2: a call of `Type.GetType(string)` in `MsgHatch.Caching.Hybrid` gave IL2057. Commit 3: the flag with no attribute gave IL2091 in each of the 3 packages. Commit 4: the flag with no suppression gave IL2026 in both packages, and with no `MaxLength` the row with 101 characters failed in both. Commit 5: no generator gave the 54 warnings, and no `AddJsonProtocol` failed only the 3 new hub tests. Commit 6: the 11 tests `AotAttributesUnitTests` failed with the list of the methods with no attributes. Commit 9: a removed flag, the flag on `MsgHatch.Templates.Liquid`, a removed reference of the probe app, and a removed allowed entry each failed the script. | The break runs |
+| The unit tests of the changed projects passed: SignalR 72, AmazonSns 131, Data.FileSystem 426, Subscriptions.Data.FileSystem 84, Subscriptions.Data.Sqlite 85, NamedPipes 34 with 2 skipped, RabbitMq 38, the 4 cache packages 33, 31, 19, and 19, Email 205, Broker 72, Data.Sqlite 429, AmazonSes 106, Resend 94, Smtp 141, AspNetCore 223, Wolverine 43, Data.EFCore 877, its SQL Server, PostgreSQL, and MySQL packages 31, 53, and 29, Subscriptions.Data.EFCore 92, its providers 9, 9, and 11, MongoDb 128, Subscriptions.Data.MongoDb 37, and Liquid 166. | The test runs, one project at a time |
+| After the last code commit, `dotnet build MsgHatch.slnx` has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,040 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passed with 45 packages of the version 0.19.0, with only the 4 warnings of the example projects. `pwsh ./aot-check.ps1` passed with 34 packages at 22:18 UTC. These runs downloaded no package, and the WindowsDesktop pack did not come back. | The runs of 2026-12-04 |
+
+The implementation changed the plan in these points:
+- 34 AOT packages in place of 31: the two packages of the tenant cache (D442), and the Wolverine broker client, because Wolverine 6 supports native AOT (D443, which replaces D401). So 19 packages get the flag in this phase, and 11 packages keep no flag.
+- The list of allowed warnings has 5 entries for 7 warnings in place of 1 entry (D444).
+- `MsgHatch.AspNetCore` gave 54 warnings with no generator, in place of 46.
+- The commits came in another order: item 7 and item 9 before item 6, the Wolverine commit after item 9, and the commit of the probe app after item 8.
+- The list of the AOT packages is in section 5.2 of the design, so section 5.2 gets the list, and section 5.3 gets the causes of the 11 blocked packages.
+- The texts of the attributes are in `src/Shared/NotTrimSafe.cs`. The 4 EF Core base and provider packages, `MsgHatch.Data.MongoDb`, and `MsgHatch.Templates.Liquid` compile it. The 5 subscription store packages read it through the internals of their base package, because a second copy gives CS0436.
+- `LiquidTemplates.Engine` is a property, so its getter gets the attributes.
+- The break run of `MsgHatch.Templates.Liquid` in the list of the script fails at the check of the flags, before the publish. So a removed allowed entry is the break run of the publish.
+- The probe app sets `PublishTrimmed` only for a build with a runtime identifier, and the script passes `DisableTransitiveFrameworkReferenceDownloads` (D445).
+- The packages with an exact dependency on a changed package (D372) got their entries: `MsgHatch.Subscriptions.Data.FileSystem` and `MsgHatch.Subscriptions.Data.Sqlite` with their own change, and the 5 subscription store packages of EF Core and MongoDB with the attributes.
+
+Open points for the owner:
+- The CI run of the last commit did not run, because the branch is not pushed. On `ubuntu-latest`, the publish downloads the runtime packs for linux-x64, and the allowed warnings are checked only on win-x64.
+- `pwsh ./coverage.ps1 -IncludeIntegration` did not run.
+- D442 to D445 have the numbers after D441 of the plan of phase 72. The merge renumbers them when another plan takes them.
+- The checked fact of phase 67 that no run downloaded a package used the same count of the package ids, so it does not show a new version of a package that the cache already had.
+
 ### Phase 69: Context ids of the log events
 
 Goal: each log event of the library projects holds the meaningless ids of its fact, so a log query finds the events of one tenant, company, user, subscription, message, message type, or channel (D37). Each log call stays free of allocations.
@@ -6314,7 +6362,7 @@ Starting point: the commits of phases 65 to 68, and of each phase that the owner
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
 
-1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 45 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.18.0 do not change. From this version on, a breaking change raises the major version."
+1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 45 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.19.0 do not change. From this version on, a breaking change raises the major version."
 2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
    - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
    - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.

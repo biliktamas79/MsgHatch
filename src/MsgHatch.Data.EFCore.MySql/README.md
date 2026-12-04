@@ -127,6 +127,10 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- `UseEntityFrameworkMySqlStores` has `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because EF Core is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.
+
 ### 0.17.0 (2026-12-04)
 
 - The new migration `AddTenantEntry` creates the table `MsgHatchTenantEntry` of the tenant registry (D391), and `MigrateMsgHatchAsync` applies it. With `RequireCurrentSchema`, a host fails at its start until the migration is applied.

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MsgHatch.Data.EFCore.SqlServer.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
@@ -19,6 +20,8 @@ public static class EntityFrameworkSqlServerSubscriptionStoreExtensions
     /// <param name="connectionString">The connection string of the SQL Server database.</param>
     /// <param name="configureSqlServer">An optional change of the SQL Server options, for example a retry on a transient failure.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkSqlServerSubscriptionStore(
         this MsgHatchBuilder builder, string connectionString, Action<SqlServerDbContextOptionsBuilder>? configureSqlServer = null)
     {

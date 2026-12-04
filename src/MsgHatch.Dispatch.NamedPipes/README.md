@@ -52,6 +52,10 @@ With no `XDG_RUNTIME_DIR`, for example in a container, the socket is in the temp
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
+
 ### 0.16.1 (2026-12-03)
 
 - The write loop of a pipe owns its connection, and closes it when it ends (F-12). Before, a dispose closed the connection under a running write.

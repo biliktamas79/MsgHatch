@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -35,6 +36,8 @@ public static class EntityFrameworkStoreExtensions
     /// <param name="configure">The options of the contexts, with the provider and its connection.</param>
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkStores(
         this MsgHatchBuilder builder, Action<DbContextOptionsBuilder> configure, Action<EntityFrameworkStoreOptions>? configureOptions = null)
     {
@@ -62,6 +65,8 @@ public static class EntityFrameworkStoreExtensions
     /// <param name="configure">The options of the store contexts, with the provider and its connection.</param>
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkStores<TContext>(
         this MsgHatchBuilder builder, Action<DbContextOptionsBuilder> configure, Action<EntityFrameworkStoreOptions>? configureOptions = null)
         where TContext : DbContext

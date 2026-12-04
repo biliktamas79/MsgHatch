@@ -40,6 +40,10 @@ In the payload builder of a message type, `AsSignalR(name, version, json)` regis
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `SignalRComposer` and `SignalRChannelSettingsValidator` are internal, because only the setup methods build them (D380). `AsSignalR` and `UseSignalR` register them, as before. `SignalRTransport<THub>` stays public, because a host names it in `AddExceptionClassifier` (D141).

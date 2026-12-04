@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using MsgHatch.Data.EFCore.DependencyInjection;
 using MsgHatch.Data.EFCore.Providers;
@@ -21,6 +22,8 @@ public static class EntityFrameworkPostgreSqlStoreExtensions
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <param name="configureNpgsql">An optional change of the Npgsql options, for example a retry on a transient failure.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkPostgreSqlStores(
         this MsgHatchBuilder builder, string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions = null,
         Action<NpgsqlDbContextOptionsBuilder>? configureNpgsql = null)
@@ -44,6 +47,8 @@ public static class EntityFrameworkPostgreSqlStoreExtensions
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <param name="configureNpgsql">An optional change of the Npgsql options of the store contexts.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkPostgreSqlStores<TContext>(
         this MsgHatchBuilder builder, string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions = null,
         Action<NpgsqlDbContextOptionsBuilder>? configureNpgsql = null)

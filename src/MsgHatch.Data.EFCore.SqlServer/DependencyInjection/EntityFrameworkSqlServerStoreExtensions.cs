@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MsgHatch.Data.EFCore.DependencyInjection;
@@ -20,6 +21,8 @@ public static class EntityFrameworkSqlServerStoreExtensions
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <param name="configureSqlServer">An optional change of the SQL Server options, for example a retry on a transient failure.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkSqlServerStores(
         this MsgHatchBuilder builder, string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions = null,
         Action<SqlServerDbContextOptionsBuilder>? configureSqlServer = null)
@@ -43,6 +46,8 @@ public static class EntityFrameworkSqlServerStoreExtensions
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <param name="configureSqlServer">An optional change of the SQL Server options of the store contexts.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.EntityFrameworkCore)]
+    [RequiresDynamicCode(NotTrimSafe.EntityFrameworkCore)]
     public static MsgHatchBuilder UseEntityFrameworkSqlServerStores<TContext>(
         this MsgHatchBuilder builder, string connectionString, Action<EntityFrameworkStoreOptions>? configureOptions = null,
         Action<SqlServerDbContextOptionsBuilder>? configureSqlServer = null)

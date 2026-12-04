@@ -79,6 +79,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The type parameter `TTenantSource` of `UseSqliteTenantStores<TTenantSource>` has the attribute `DynamicallyAccessedMembers(PublicConstructors)`, so a trimmed host keeps the public constructors of the tenant source (D399). The package sets `IsAotCompatible`, so the trim and AOT analyzers check its code in each build. The API does not change. A host that runs the trim analyzer and gives its own type parameter to `UseSqliteTenantStores` gets IL2091, and adds the same attribute to its type parameter.
+
 ### 0.18.0 (2026-12-04)
 
 - Each publish try in the column `Tries` has `providerResponse`, the text of the reply of the provider for a success, or null (D409). A cancel writes it as null. A try of an earlier version with no `providerResponse` reads as null, so the database keeps its format version.

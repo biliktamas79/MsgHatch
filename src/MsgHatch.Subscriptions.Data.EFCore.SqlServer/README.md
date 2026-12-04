@@ -37,6 +37,11 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- `UseEntityFrameworkSqlServerSubscriptionStore` has `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because EF Core is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.
+- The package depends on `MsgHatch.Data.EFCore.SqlServer` with the exact version 0.19.0 (D372), which marks its setup methods with `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400). Update the two packages together.
+
 ### 0.16.1 (2026-12-03)
 
 - The package depends on `MsgHatch.Data.EFCore.SqlServer` with the exact version 0.16.1 (D372), which has fixes of phase 65. Update the two packages together.

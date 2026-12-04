@@ -186,6 +186,10 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- `UseEntityFrameworkStores`, `MigrateMsgHatchAsync`, `ScriptMsgHatchMigrations`, `MapMsgHatchInbox`, and `UseEntityFrameworkStoreDialect` have `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because EF Core is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.
+
 ### 0.18.0 (2026-12-04)
 
 - Each publish try in the JSON column `Tries` has `providerResponse`, the text of the reply of the provider for a success, or null (D409). A try of an earlier version with no `providerResponse` reads as null. The column does not change, so the provider packages need no migration.

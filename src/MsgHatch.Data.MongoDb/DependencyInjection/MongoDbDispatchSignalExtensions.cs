@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,6 +19,8 @@ public static class MongoDbDispatchSignalExtensions
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
     /// <returns>The builder.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.MongoDb)]
+    [RequiresDynamicCode(NotTrimSafe.MongoDb)]
     public static MsgHatchBuilder UseMongoDbDispatchSignal(this MsgHatchBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

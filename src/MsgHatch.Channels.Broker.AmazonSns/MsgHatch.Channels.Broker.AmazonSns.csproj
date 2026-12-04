@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The Amazon SNS client of the MsgHatch broker channel, on the AWS SDK.</Description>
     <PackageTags>messaging;broker;aws;sns</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The MsgHatch dispatch signal between the processes of one machine, with named pipes.</Description>
     <PackageTags>messaging;outbox;named-pipes</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

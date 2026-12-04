@@ -1,5 +1,8 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -12,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Api.Contracts;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Outbox;
@@ -65,14 +69,30 @@ public sealed class TrafficHubHost : IAsyncDisposable
             && caller.FindFirstValue(_companyHeader) == company);
     }
 
-    /// <summary>Starts the host with the rules of <see cref="CanWatch"/>, or with the rules of <paramref name="configure"/>.</summary>
-    public static async Task<TrafficHubHost> StartAsync(Action<TrafficHubOptions>? configure = null, ITrafficQueries? queries = null)
+    /// <summary>
+    /// Starts the host with the rules of <see cref="CanWatch"/>, or with the rules of <paramref name="configure"/>. With
+    /// <paramref name="onlyTheJsonOfTheHub"/>, the JSON protocol of the hub has the setup of a host with no reflection, for
+    /// example a Native AOT host, and keeps only the source-generated resolvers, as a host with no reflection does (D399).
+    /// </summary>
+    public static async Task<TrafficHubHost> StartAsync(
+        Action<TrafficHubOptions>? configure = null, ITrafficQueries? queries = null, bool onlyTheJsonOfTheHub = false)
     {
         var time = TestHost.NewFakeTime();
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton<TimeProvider>(time);
-        builder.Services.AddSignalR();
+        if (onlyTheJsonOfTheHub)
+        {
+            #region readme:traffic-aot
+            builder.Services.AddSignalR().AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default));
+            #endregion
+            builder.Services.Configure<JsonHubProtocolOptions>(static json => KeepOnlyTheSourceGeneratedResolvers(json.PayloadSerializerOptions));
+        }
+        else
+        {
+            builder.Services.AddSignalR();
+        }
+
         var msgHatch = builder.Services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.None)
             .UseTrafficMonitoring()
             .UseInboxDispatchStore(static _ => new NoOpInboxDispatchStore())
@@ -93,7 +113,10 @@ public sealed class TrafficHubHost : IAsyncDisposable
         return new TrafficHubHost(app, time);
     }
 
-    /// <summary>Starts a SignalR client with long polling through the test server. A client with no role is not signed in.</summary>
+    /// <summary>
+    /// Starts a SignalR client with long polling through the test server, with the JSON of the client of
+    /// <c>MsgHatch.Api.Client</c>, which reads an outcome as a string and as a number. A client with no role is not signed in.
+    /// </summary>
     public async Task<HubConnection> ConnectAsync(string? role, string? tenant = null, string? company = null)
     {
         var server = _app.GetTestServer();
@@ -106,6 +129,7 @@ public sealed class TrafficHubHost : IAsyncDisposable
                 AddHeader(options, _tenantHeader, tenant);
                 AddHeader(options, _companyHeader, company);
             })
+            .AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default))
             .Build();
         await connection.StartAsync(Ct);
         return connection;
@@ -152,6 +176,9 @@ public sealed class TrafficHubHost : IAsyncDisposable
         var message = Assert.IsType<HubException>(exception).Message;
         return message[(message.LastIndexOf("HubException: ", StringComparison.Ordinal) + "HubException: ".Length)..];
     }
+
+    private static void KeepOnlyTheSourceGeneratedResolvers(JsonSerializerOptions json) =>
+        json.TypeInfoResolver = JsonTypeInfoResolver.Combine([.. json.TypeInfoResolverChain.OfType<JsonSerializerContext>()]);
 
     private static void AddHeader(HttpConnectionOptions options, string name, string? value)
     {

@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The Resend client of the MsgHatch email channel.</Description>
     <PackageTags>messaging;email;resend</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

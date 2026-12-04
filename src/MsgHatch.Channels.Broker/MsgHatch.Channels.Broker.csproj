@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The message broker channel of MsgHatch: the broker composer and transport, and the IBrokerClient contract.</Description>
     <PackageTags>messaging;broker;integration-events</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

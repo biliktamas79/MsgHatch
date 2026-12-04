@@ -72,6 +72,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AdminUiExample.Tests.Unit/AdminUiExample.Tests.Unit.csproj" />
+    <Project Path="tests/AotProbe/AotProbe.csproj" />
     <Project Path="tests/ExampleApp.Tests.Unit/ExampleApp.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.AdminUI.Tests.Unit/MsgHatch.AdminUI.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Api.Client.Tests.Unit/MsgHatch.Api.Client.Tests.Unit.csproj" />

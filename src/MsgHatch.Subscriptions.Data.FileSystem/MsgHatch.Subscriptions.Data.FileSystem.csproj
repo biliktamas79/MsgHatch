@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The JSON file subscription store of MsgHatch.Subscriptions.</Description>
     <PackageTags>messaging;subscriptions;json</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

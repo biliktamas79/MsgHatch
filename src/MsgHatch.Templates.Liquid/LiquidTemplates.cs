@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Fluid;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,12 @@ public static class LiquidTemplates
     /// Gets the factory that makes the Liquid engine of a payload type for one tenant key. A template reads the members of
     /// the types of the assembly of the payload only (D385).
     /// </summary>
-    public static ITemplateEngineFactory Engine { get; } = new Factory([]);
+    public static ITemplateEngineFactory Engine
+    {
+        [RequiresUnreferencedCode(NotTrimSafe.Fluid)]
+        [RequiresDynamicCode(NotTrimSafe.Fluid)]
+        get;
+    } = new Factory([]);
 
     /// <summary>
     /// Gives a factory of the Liquid engine whose templates also read the members of the types of the given assemblies, for
@@ -22,6 +28,8 @@ public static class LiquidTemplates
     /// </summary>
     /// <param name="memberAssemblies">The assemblies of the member types, in addition to the assembly of the payload.</param>
     /// <returns>The factory.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.Fluid)]
+    [RequiresDynamicCode(NotTrimSafe.Fluid)]
     public static ITemplateEngineFactory EngineWith(params Assembly[] memberAssemblies)
     {
         ArgumentNullException.ThrowIfNull(memberAssemblies);

@@ -62,9 +62,22 @@ Then it maps the traffic hub:
 app.MapMsgHatchTraffic().RequireAuthorization();
 ```
 
-The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `CanWatch` takes the token of the call, and the hub awaits it, so a rule can read a database (D378). `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. A connection has at most 10 watches at a time, and the next watch gives `Rejected`. An error is a `HubException` with the name of its error type. The hub reads its rules from the services, so it also works with Azure SignalR Service. A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR. The client of `MsgHatch.Api.Client` watches the hub.
+The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `CanWatch` takes the token of the call, and the hub awaits it, so a rule can read a database (D378). `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. A connection has at most 10 watches at a time, and the next watch gives `Rejected`. An error is a `HubException` with the name of its error type. The hub reads its rules from the services, so it also works with Azure SignalR Service. The client of `MsgHatch.Api.Client` watches the hub.
+
+A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR:
+
+[//]: # (snippet: traffic-aot)
+```csharp
+builder.Services.AddSignalR().AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default));
+```
+
+The hub then writes the outcome of a try as a string, for example `"Succeeded"`. The client of `MsgHatch.Api.Client` reads the outcome as a string and as a number.
 
 ## Version history
+
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` and `EnableRequestDelegateGenerator` (D399), as `MsgHatch.Subscriptions.AspNetCore` and `MsgHatch.Templates.AspNetCore` do. So the request delegate generator writes the code of each endpoint of `MapMsgHatchDelivery`, `MapMsgHatchDeliveryContent`, `MapMsgHatchRegistry`, and `MapMsgHatchTenants` at build time, and a host can publish the package trimmed or with native AOT. The routes, the status codes, and the bodies do not change. The README shows the JSON setup of the traffic hub for a host with no reflection.
 
 ### 0.18.0 (2026-12-04)
 

@@ -3,6 +3,8 @@
   <PropertyGroup>
     <Description>The ASP.NET Core HTTP endpoints of the MsgHatch delivery management API and of the registry administration, and the SignalR hub of the live traffic.</Description>
     <PackageTags>messaging;outbox;aspnetcore;minimal-api</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
   </PropertyGroup>
 
   <ItemGroup>

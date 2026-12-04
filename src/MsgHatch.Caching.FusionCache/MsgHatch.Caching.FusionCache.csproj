@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The FusionCache backend of the MsgHatch tenant cache.</Description>
     <PackageTags>messaging;tenants;caching;fusioncache</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

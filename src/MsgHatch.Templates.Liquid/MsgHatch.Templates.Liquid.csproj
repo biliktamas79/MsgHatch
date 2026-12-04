@@ -13,4 +13,8 @@
     <PackageReference Include="Fluid.Core" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\NotTrimSafe.cs" Link="Shared\NotTrimSafe.cs" />
+  </ItemGroup>
+
 </Project>

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MsgHatch.Channels.Email.Resend;
 
@@ -28,6 +29,7 @@ public sealed class ResendOptions
     /// The name of the sender, or null for no name. A control character fails the startup validation, because it can start
     /// another header (D385).
     /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The source-generated validator checks this rule with its own copy of the attribute, with no reflection.")]
     [MaxLength(100)]
     [RegularExpression(@"^\P{Cc}*$", ErrorMessage = "{0} must have no control character, because a control character can start another header (D385).")]
     public string? SenderName { get; set; }
