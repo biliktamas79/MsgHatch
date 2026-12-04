@@ -55,7 +55,7 @@ The core comes first and works with no database (D122). Each later phase adds on
 
 ## Phases
 
-Each phase lists its items, its tests, its commits, and its done criteria. No phase creates a type, a file, or a project that a later phase removes or renames. A later phase only adds code, or adds members to existing types.
+Each phase lists its items, its tests, its commits, and its done criteria. Try not to create a type, a file, or a project that a later phase removes or renames. This is a suggestion, not a rule.
 
 ### Phase 0: repository start
 

@@ -188,7 +188,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 
 ## Rules for each phase
 
-- Build only what the current phase lists. Do not add code that a later phase removes or renames.
+- Build only what the current phase lists. Try not to add code that a later phase removes or renames. This is a suggestion, not a rule.
 - Make one commit for each concern, with the code and its tests. Commit and push only when the owner asks. At the end of a phase, push `main` and add the annotated tag `phase-N`.
 - From phase 41 on, each library project has the SemVer `VersionPrefix` of `Directory.Build.props`. A phase that changes a library project under `src/` raises it one time:
   - The patch for fixes only.
