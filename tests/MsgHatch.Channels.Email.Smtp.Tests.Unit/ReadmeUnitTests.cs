@@ -86,6 +86,59 @@ public sealed class ReadmeUnitTests
         Assert.Equal(TestMailboxTokens.AccessToken, accessToken.Value);
     }
 
+    [Fact]
+    public async Task UseSmtp_AmazonSesExampleWithTheCredentialsOfASecretStore_PassesTheValidationWithStartTlsOnPort587()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["MsgHatch:Smtp:UserName"] = "ses-smtp-user",
+            ["MsgHatch:Smtp:Password"] = "secret",
+        });
+        services.AddMsgHatch().UseInMemoryStores();
+
+        // Act
+        #region readme:ses-setup
+        services.AddMsgHatch()
+            .UseSmtp(o =>
+            {
+                o.Host = "email-smtp.eu-west-1.amazonaws.com";
+                o.SenderEmail = "noreply@example.com";
+            });
+        #endregion
+        await using var provider = services.Build();
+
+        // Assert
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        var options = provider.GetRequiredService<IOptions<SmtpOptions>>().Value;
+        Assert.Equal(("email-smtp.eu-west-1.amazonaws.com", (int?)587, SmtpTls.StartTls, "ses-smtp-user"), (options.Host, options.Port, options.Tls, options.UserName));
+    }
+
+    [Fact]
+    public async Task UseSmtp_RelayExample_PassesTheValidationWithNoTlsOnPort25()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores();
+
+        // Act
+        #region readme:relay-setup
+        services.AddMsgHatch()
+            .UseSmtp(o =>
+            {
+                o.Host = "127.0.0.1";
+                o.Tls = SmtpTls.None;
+                o.SenderEmail = "noreply@example.com";
+            });
+        #endregion
+        await using var provider = services.Build();
+
+        // Assert
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        var options = provider.GetRequiredService<IOptions<SmtpOptions>>().Value;
+        Assert.Equal(("127.0.0.1", (int?)25, SmtpTls.None, (string?)null), (options.Host, options.Port, options.Tls, options.UserName));
+    }
+
     private static Dictionary<string, string?> SettingsWithTheSecretPassword()
     {
         var settings = ReadmeCheck.ReadSettings("options.json");

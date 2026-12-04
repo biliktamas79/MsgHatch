@@ -102,6 +102,33 @@ services.AddMsgHatch()
     });
 ```
 
+## Other servers
+
+The SMTP interface of Amazon SES takes STARTTLS on the port 587. `UserName` and `Password` are the SMTP credentials that the SES console makes. Keep both in a secret store:
+
+[//]: # (snippet: ses-setup)
+```csharp
+services.AddMsgHatch()
+    .UseSmtp(o =>
+    {
+        o.Host = "email-smtp.eu-west-1.amazonaws.com";
+        o.SenderEmail = "noreply@example.com";
+    });
+```
+
+A relay on the same machine, for example Postfix, takes the email with no TLS and no login on the port 25:
+
+[//]: # (snippet: relay-setup)
+```csharp
+services.AddMsgHatch()
+    .UseSmtp(o =>
+    {
+        o.Host = "127.0.0.1";
+        o.Tls = SmtpTls.None;
+        o.SenderEmail = "noreply@example.com";
+    });
+```
+
 ## The email and the receipt
 
 The client sends `From` of the email, or else the sender of the options, the addresses of `To`, `Cc`, and `ReplyTo` in their headers, and the subject. It sends each address of `Bcc` only in the envelope, and writes no Bcc header. An email with a text body and an HTML body is `multipart/alternative`. A display name with letters outside 7-bit ASCII is an encoded word of RFC 2047.

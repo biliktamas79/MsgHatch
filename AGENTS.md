@@ -27,7 +27,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 |---|---|
 | Core | `MsgHatch.Domain`, `MsgHatch.SourceGeneration`, `MsgHatch.SourceGeneration.Http`, `MsgHatch.AspNetCore` |
 | Templates | `MsgHatch.Templates`, `MsgHatch.Templates.Liquid`, `MsgHatch.Templates.AspNetCore` |
-| Channels | `MsgHatch.Channels.Email`, `MsgHatch.Channels.Email.AmazonSes`, `MsgHatch.Channels.Email.Resend`, `MsgHatch.Channels.SignalR`, `MsgHatch.Channels.Broker`, `MsgHatch.Channels.Broker.Wolverine`, `MsgHatch.Channels.Broker.AmazonSns` |
+| Channels | `MsgHatch.Channels.Email`, `MsgHatch.Channels.Email.AmazonSes`, `MsgHatch.Channels.Email.Resend`, `MsgHatch.Channels.Email.Smtp`, `MsgHatch.Channels.SignalR`, `MsgHatch.Channels.Broker`, `MsgHatch.Channels.Broker.Wolverine`, `MsgHatch.Channels.Broker.AmazonSns` |
 | Stores | `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.EFCore.SqlServer`, `MsgHatch.Data.EFCore.PostgreSql`, `MsgHatch.Data.EFCore.MySql`, `MsgHatch.Data.MongoDb` |
 | Caching | `MsgHatch.Caching.Hybrid`, `MsgHatch.Caching.FusionCache` |
 | Subscriptions | `MsgHatch.Subscriptions`, `MsgHatch.Subscriptions.Data.FileSystem`, `MsgHatch.Subscriptions.Data.Sqlite`, `MsgHatch.Subscriptions.Data.EFCore`, `MsgHatch.Subscriptions.Data.EFCore.SqlServer`, `MsgHatch.Subscriptions.Data.EFCore.PostgreSql`, `MsgHatch.Subscriptions.Data.EFCore.MySql`, `MsgHatch.Subscriptions.Data.MongoDb`, `MsgHatch.Subscriptions.Caching.Hybrid`, `MsgHatch.Subscriptions.Caching.FusionCache`, `MsgHatch.Subscriptions.AspNetCore` |
@@ -60,7 +60,7 @@ With the switch `-IncludeIntegration`, the script also runs each integration tes
 pwsh ./coverage.ps1 -IncludeIntegration
 ```
 
-From phase 41 on, the pack check (PowerShell 7). It packs the 44 packages in Release into `artifacts/packages`, and fails when a package has a wrong version, wrong metadata, or missing content (section 5.6 of the design). The GitHub workflow `.github/workflows/build.yml` runs `coverage.ps1` and `pack.ps1 -VersionSuffix ci.<run number>` on `ubuntu-latest` on each push of a branch and each pull request, and publishes to nuget.org only on a tag `v<version>`. Never push a tag `v*` unless the owner asks:
+From phase 41 on, the pack check (PowerShell 7). It packs the 45 packages in Release into `artifacts/packages`, and fails when a package has a wrong version, wrong metadata, or missing content (section 5.6 of the design). The GitHub workflow `.github/workflows/build.yml` runs `coverage.ps1` and `pack.ps1 -VersionSuffix ci.<run number>` on `ubuntu-latest` on each push of a branch and each pull request, and publishes to nuget.org only on a tag `v<version>`. Never push a tag `v*` unless the owner asks:
 
 ```bash
 pwsh ./pack.ps1
@@ -76,6 +76,12 @@ The Resend integration tests need a Resend API key. Put it into `tests/MsgHatch.
 
 ```bash
 dotnet test tests/MsgHatch.Channels.Email.Resend.Tests.Integration
+```
+
+From phase 67 on, the SMTP integration tests send to Mailpit, and need no account and no secret. For the plain tests, put the SMTP port and the API address of a Mailpit with no TLS and no login, for example `1025` and `http://127.0.0.1:8025` of a local container, into `MailpitIntegration:SmtpPort` and `MailpitIntegration:ApiAddress` of `tests/MsgHatch.Channels.Email.Smtp.Tests.Integration/appsettings.Local.json`, which git ignores. With no settings, Testcontainers starts Mailpit from the image `axllent/mailpit:v1.34.1`, and pulls the image only when it is missing. The tests of TLS, of the login, and of Chaos always start their own container (D410):
+
+```bash
+dotnet test tests/MsgHatch.Channels.Email.Smtp.Tests.Integration
 ```
 
 From phase 6 on, the Wolverine integration tests need a RabbitMQ broker, for example a local container. Put its URI, for example `amqp://127.0.0.1:5672`, into `tests/MsgHatch.Channels.Broker.Wolverine.Tests.Integration/appsettings.Local.json`, which git ignores. The tests declare only exclusive queues. With no URI, each test is skipped:

@@ -75,6 +75,7 @@ flowchart LR
 | [`MsgHatch.Templates.AdminUI`](src/MsgHatch.Templates.AdminUI/README.md) | The admin pages of the templates, with an editor for each engine, a read-only view, and a live preview | 28 to 30, done |
 | [`MsgHatch.Templates.Liquid.AdminUI`](src/MsgHatch.Templates.Liquid.AdminUI/README.md) | The Liquid editor of the template admin UI, with highlighting and the check of the server | 28, done |
 | [`MsgHatch.Channels.Email.Resend`](src/MsgHatch.Channels.Email.Resend/README.md) | The Resend email client | 4, done; 51, done |
+| [`MsgHatch.Channels.Email.Smtp`](src/MsgHatch.Channels.Email.Smtp/README.md) | The SMTP email client on MailKit, with TLS, a login with a password or an OAuth2 access token, and a pool of connections | 67 |
 | [`MsgHatch.Channels.SignalR`](src/MsgHatch.Channels.SignalR/README.md) | Real-time UI updates | 5, done; 51, done |
 | [`MsgHatch.Channels.Broker`](src/MsgHatch.Channels.Broker/README.md) | The broker channel and the broker client contract | 6, done; 51, done |
 | [`MsgHatch.Channels.Broker.Wolverine`](src/MsgHatch.Channels.Broker.Wolverine/README.md) | Message brokers through Wolverine | 6, done; 51, done |

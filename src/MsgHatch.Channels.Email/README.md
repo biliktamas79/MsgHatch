@@ -1,6 +1,6 @@
 # MsgHatch.Channels.Email
 
-The email channel of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package has the email composer, which renders an email from a template of `MsgHatch.Templates` and a payload, the email transport, and the `IEmailClient` contract. A client package sends the email: `MsgHatch.Channels.Email.AmazonSes`, `MsgHatch.Channels.Email.Resend`, or a client of the host.
+The email channel of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package has the email composer, which renders an email from a template of `MsgHatch.Templates` and a payload, the email transport, and the `IEmailClient` contract. A client package sends the email: `MsgHatch.Channels.Email.AmazonSes`, `MsgHatch.Channels.Email.Resend`, `MsgHatch.Channels.Email.Smtp`, or a client of the host.
 
 ## Install
 
