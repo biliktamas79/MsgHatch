@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Amazon.Runtime;
+using Amazon.Runtime.CredentialManagement;
 using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
 using Microsoft.Extensions.Logging;
@@ -83,6 +85,11 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         { "D446: an expired token", ARefusedCredential("ExpiredToken"), 401 },
         { "D446: an expired token, of the JSON protocol", ARefusedCredential("ExpiredTokenException"), 401 },
         { "D446: a credential signature that is not valid", new InvalidSecurityException("The credential signature isn't valid: x-secret."), 401 },
+        { "D449: no credentials in the default credential chain", new AmazonClientException("Failed to resolve AWS credentials."), 424 },
+        { "D449: a profile that does not exist", new ProfileNotFoundException("The profile does not exist."), 424 },
+        { "D449: a credential process that failed", new ProcessAWSCredentialException("The process failed."), 424 },
+        { "D449: a federated sign-in that failed", new FederatedAuthenticationFailureException("The sign-in failed."), 424 },
+        { "D449: a federated sign-in that the user cancelled", new FederatedAuthenticationCancelledException("The user cancelled."), 424 },
     };
 
     public static TheoryData<string> RefusedCredentialCodeRows =>
@@ -469,6 +476,54 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
 
         // Assert
         Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
+    [Fact]
+    public async Task PublishAsync_FailedCredentialSource_LogsTheCriticalRecord2312WithTheNameOfTheExceptionTypeAndNoTextOfTheException_D450()
+    {
+        // Arrange
+        _sns.PublishAsync(default(PublishRequest)!, Ct).ThrowsAsyncForAnyArgs(new ProfileNotFoundException("The profile x-secret is not in the credentials file."));
+
+        // Act
+        var result = await Client.PublishAsync(APublish(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal(
+            (LogLevel.Critical, 2312, "ProfileNotFoundException", false, false),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains("x-secret", StringComparison.Ordinal),
+                (result.Error?.Message ?? "x-secret").Contains("x-secret", StringComparison.Ordinal)));
+        await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
+    }
+
+    [Fact]
+    public async Task PublishAsync_NoAwsCredentials_ReturnsCredentialsUnavailableAndSendsNoRequest_D449()
+    {
+        // Arrange
+        using var handler = new FakeSnsHttp.Handler(HttpStatusCode.Forbidden, "InvalidClientTokenId", new Dictionary<string, string>());
+        using var sns = FakeSnsHttp.ClientWithTheDefaultCredentials(handler);
+        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+
+        // Act
+        var result = await client.PublishAsync(APublish(), Ct);
+
+        // Assert
+        Assert.Equal((Errors.CredentialsUnavailable, 0), (result.Error?.Type, handler.Requests));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_NoAwsCredentials_ReturnsCredentialsUnavailableAndSendsNoRequest_D449()
+    {
+        // Arrange
+        using var handler = new FakeSnsHttp.Handler(HttpStatusCode.Forbidden, "InvalidClientTokenId", new Dictionary<string, string>());
+        using var sns = FakeSnsHttp.ClientWithTheDefaultCredentials(handler);
+        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+
+        // Act
+        var error = await client.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal((Errors.CredentialsUnavailable, 0), (error?.Type, handler.Requests));
     }
 
     [Fact]

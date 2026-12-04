@@ -107,6 +107,7 @@ public sealed class AmazonSimpleEmailServiceClient(
         _ when _classifiers.Classify(exception) is { } type => SesError(type, exception),
         TooManyRequestsException or LimitExceededException => SesError(Errors.RateLimited, exception),
         AmazonServiceException refused when AwsCredentialFailures.IsRefused(refused) => RefusedCredentialsErrorOf(refused),
+        _ when AwsCredentialFailures.IsSourceFailure(exception) => CredentialSourceErrorOf(exception),
         SendingPausedException or AccountSuspendedException
             or AmazonServiceException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => AccountErrorOf(exception),
         HttpRequestException or AmazonServiceException { StatusCode: >= HttpStatusCode.InternalServerError } =>
@@ -124,6 +125,17 @@ public sealed class AmazonSimpleEmailServiceClient(
     {
         _logger.CredentialsRefused(exception.ErrorCode);
         return SesError(Errors.Unauthenticated, exception);
+    }
+
+    /// <summary>
+    /// The error of a credential source of the AWS SDK that gave no credentials (D449). The reason of the log record is the
+    /// name of the exception type, because the text of the exception names profiles and files of the machine (D450).
+    /// </summary>
+    private Error CredentialSourceErrorOf(Exception exception)
+    {
+        var reason = exception.GetType().Name;
+        _logger.CredentialsUnavailable(reason);
+        return SesError(Errors.CredentialsUnavailable, exception);
     }
 
     /// <summary>

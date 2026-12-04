@@ -1,4 +1,6 @@
 using System.Net;
+using Amazon.Runtime;
+using Amazon.Runtime.CredentialManagement;
 using Amazon.SimpleEmailV2;
 using Amazon.SimpleEmailV2.Model;
 using Microsoft.Extensions.Logging;
@@ -65,6 +67,11 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "D446: no access key, of the JSON protocol", ARefusedCredential("MissingAuthenticationTokenException"), 401 },
         { "D446: an expired token", ARefusedCredential("ExpiredToken"), 401 },
         { "D446: an expired token, of the JSON protocol", ARefusedCredential("ExpiredTokenException"), 401 },
+        { "D449: no credentials in the default credential chain", new AmazonClientException("Failed to resolve AWS credentials."), 424 },
+        { "D449: a profile that does not exist", new ProfileNotFoundException("The profile does not exist."), 424 },
+        { "D449: a credential process that failed", new ProcessAWSCredentialException("The process failed."), 424 },
+        { "D449: a federated sign-in that failed", new FederatedAuthenticationFailureException("The sign-in failed."), 424 },
+        { "D449: a federated sign-in that the user cancelled", new FederatedAuthenticationCancelledException("The user cancelled."), 424 },
     };
 
     public static TheoryData<string> RefusedCredentialCodeRows =>
@@ -421,6 +428,55 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
 
         // Assert
         Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
+    [Fact]
+    public async Task SendAsync_FailedCredentialSource_LogsTheCriticalRecord2102WithTheNameOfTheExceptionTypeAndNoTextOfTheException_D450()
+    {
+        // Arrange
+        _ses.SendEmailAsync(default!, Ct).ThrowsAsyncForAnyArgs(new ProfileNotFoundException($"The profile {_address} is not in the credentials file."));
+        var id = Guid.NewGuid();
+
+        // Act
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal(
+            (LogLevel.Critical, 2102, "ProfileNotFoundException", false, false),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains(_address, StringComparison.Ordinal),
+                (result.Error?.Message ?? _address).Contains(_address, StringComparison.Ordinal)));
+        await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
+    }
+
+    [Fact]
+    public async Task SendAsync_NoAwsCredentials_ReturnsCredentialsUnavailableAndSendsNoRequest_D449()
+    {
+        // Arrange
+        using var handler = new FakeSesHttp.Handler(HttpStatusCode.Forbidden, "UnrecognizedClientException", new Dictionary<string, string>());
+        using var ses = FakeSesHttp.ClientWithTheDefaultCredentials(handler);
+        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+
+        // Act
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((Errors.CredentialsUnavailable, 0), (result.Error?.Type, handler.Requests));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_NoAwsCredentials_ReturnsCredentialsUnavailableAndSendsNoRequest_D449()
+    {
+        // Arrange
+        using var handler = new FakeSesHttp.Handler(HttpStatusCode.Forbidden, "UnrecognizedClientException", new Dictionary<string, string>());
+        using var ses = FakeSesHttp.ClientWithTheDefaultCredentials(handler);
+        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+
+        // Act
+        var error = await client.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal((Errors.CredentialsUnavailable, 0), (error?.Type, handler.Requests));
     }
 
     [Fact]

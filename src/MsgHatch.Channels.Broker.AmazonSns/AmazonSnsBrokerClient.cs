@@ -27,7 +27,8 @@ namespace MsgHatch.Channels.Broker.AmazonSns;
 /// A missing topic, a missing permission, and an error of the KMS key give <see cref="Errors.Unavailable"/> and a
 /// Critical log, so the messages stay pending until an administrator acts (D302). So does each other AWS error with the
 /// status 401 or 403 (D447). Credentials that AWS refused give
-/// <see cref="Errors.Unauthenticated"/> and a Critical log of their own (D446, D450). A throttle of <c>Publish</c> comes
+/// <see cref="Errors.Unauthenticated"/> and a Critical log of their own (D446, D450), and a credential source of the
+/// AWS SDK that gives no credentials gives <see cref="Errors.CredentialsUnavailable"/> and a Critical log (D449). A throttle of <c>Publish</c> comes
 /// from the SDK as the base exception with the code <c>Throttled</c>, so the client also reads the throttle codes and
 /// the status 429. An error has the wait of the header <c>x-amz-retry-after</c> in milliseconds, or else of the header
 /// <c>Retry-After</c> in seconds, as <see cref="Error.RetryAfter"/>, or no wait when the response has neither (D306).
@@ -160,6 +161,7 @@ public sealed partial class AmazonSnsBrokerClient(
             or AmazonServiceException { StatusCode: HttpStatusCode.TooManyRequests } => SnsError(Errors.RateLimited, exception),
         AmazonServiceException refused when refused is InvalidSecurityException || AwsCredentialFailures.IsRefused(refused) =>
             RefusedCredentialsErrorOf(refused),
+        _ when AwsCredentialFailures.IsSourceFailure(exception) => CredentialSourceErrorOf(exception),
         NotFoundException or AuthorizationErrorException or KMSAccessDeniedException or KMSDisabledException or KMSInvalidStateException
             or KMSNotFoundException or KMSOptInRequiredException
             or AmazonServiceException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => AdministratorErrorOf(exception),
@@ -177,6 +179,17 @@ public sealed partial class AmazonSnsBrokerClient(
     {
         _logger.CredentialsRefused(exception.ErrorCode is { Length: > 0 } code ? code : exception.GetType().Name);
         return SnsError(Errors.Unauthenticated, exception);
+    }
+
+    /// <summary>
+    /// The error of a credential source of the AWS SDK that gave no credentials (D449). The reason of the log record is the
+    /// name of the exception type, because the text of the exception names profiles and files of the machine (D450).
+    /// </summary>
+    private Error CredentialSourceErrorOf(Exception exception)
+    {
+        var reason = exception.GetType().Name;
+        _logger.CredentialsUnavailable(reason);
+        return SnsError(Errors.CredentialsUnavailable, exception);
     }
 
     /// <summary>

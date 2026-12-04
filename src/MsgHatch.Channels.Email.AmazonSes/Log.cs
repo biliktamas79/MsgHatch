@@ -14,4 +14,9 @@ internal static partial class Log
         EventId = 2101, Level = LogLevel.Critical,
         Message = "Amazon SES refuses the credentials of the AWS SDK: {Reason}. An administrator must act.")]
     public static partial void CredentialsRefused(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        EventId = 2102, Level = LogLevel.Critical,
+        Message = "The AWS SDK has no credentials for Amazon SES: {Reason}. An administrator must act.")]
+    public static partial void CredentialsUnavailable(this ILogger logger, string reason);
 }
