@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup Label="aot-check.ps1 publishes the app trimmed and self-contained, with each AOT package as a root (D402)">
+    <OutputType>Exe</OutputType>
+    <PublishTrimmed>true</PublishTrimmed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MsgHatch.Domain\MsgHatch.Domain.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions\MsgHatch.Subscriptions.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates\MsgHatch.Templates.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Api.Contracts\MsgHatch.Api.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.Api.Contracts\MsgHatch.Subscriptions.Api.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.Api.Contracts\MsgHatch.Templates.Api.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Api.Client\MsgHatch.Api.Client.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.Api.Client\MsgHatch.Subscriptions.Api.Client.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.Api.Client\MsgHatch.Templates.Api.Client.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.AspNetCore\MsgHatch.AspNetCore.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.AspNetCore\MsgHatch.Subscriptions.AspNetCore.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.AspNetCore\MsgHatch.Templates.AspNetCore.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.AdminUI\MsgHatch.AdminUI.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.AdminUI\MsgHatch.Subscriptions.AdminUI.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.AdminUI\MsgHatch.Templates.AdminUI.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.Liquid.AdminUI\MsgHatch.Templates.Liquid.AdminUI.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Caching.FusionCache\MsgHatch.Caching.FusionCache.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Caching.Hybrid\MsgHatch.Caching.Hybrid.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.Broker\MsgHatch.Channels.Broker.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.Broker.AmazonSns\MsgHatch.Channels.Broker.AmazonSns.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.Broker.Wolverine\MsgHatch.Channels.Broker.Wolverine.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.Email\MsgHatch.Channels.Email.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.Email.AmazonSes\MsgHatch.Channels.Email.AmazonSes.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.Email.Resend\MsgHatch.Channels.Email.Resend.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.Email.Smtp\MsgHatch.Channels.Email.Smtp.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Channels.SignalR\MsgHatch.Channels.SignalR.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Data.FileSystem\MsgHatch.Data.FileSystem.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Data.Sqlite\MsgHatch.Data.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Dispatch.NamedPipes\MsgHatch.Dispatch.NamedPipes.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Dispatch.RabbitMq\MsgHatch.Dispatch.RabbitMq.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.Caching.FusionCache\MsgHatch.Subscriptions.Caching.FusionCache.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.Caching.Hybrid\MsgHatch.Subscriptions.Caching.Hybrid.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.Data.FileSystem\MsgHatch.Subscriptions.Data.FileSystem.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.Data.Sqlite\MsgHatch.Subscriptions.Data.Sqlite.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="MsgHatch.Domain" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions" />
+    <TrimmerRootAssembly Include="MsgHatch.Templates" />
+    <TrimmerRootAssembly Include="MsgHatch.Api.Contracts" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.Api.Contracts" />
+    <TrimmerRootAssembly Include="MsgHatch.Templates.Api.Contracts" />
+    <TrimmerRootAssembly Include="MsgHatch.Api.Client" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.Api.Client" />
+    <TrimmerRootAssembly Include="MsgHatch.Templates.Api.Client" />
+    <TrimmerRootAssembly Include="MsgHatch.AspNetCore" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.AspNetCore" />
+    <TrimmerRootAssembly Include="MsgHatch.Templates.AspNetCore" />
+    <TrimmerRootAssembly Include="MsgHatch.AdminUI" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.AdminUI" />
+    <TrimmerRootAssembly Include="MsgHatch.Templates.AdminUI" />
+    <TrimmerRootAssembly Include="MsgHatch.Templates.Liquid.AdminUI" />
+    <TrimmerRootAssembly Include="MsgHatch.Caching.FusionCache" />
+    <TrimmerRootAssembly Include="MsgHatch.Caching.Hybrid" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.Broker" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.Broker.AmazonSns" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.Broker.Wolverine" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.Email" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.Email.AmazonSes" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.Email.Resend" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.Email.Smtp" />
+    <TrimmerRootAssembly Include="MsgHatch.Channels.SignalR" />
+    <TrimmerRootAssembly Include="MsgHatch.Data.FileSystem" />
+    <TrimmerRootAssembly Include="MsgHatch.Data.Sqlite" />
+    <TrimmerRootAssembly Include="MsgHatch.Dispatch.NamedPipes" />
+    <TrimmerRootAssembly Include="MsgHatch.Dispatch.RabbitMq" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.Caching.FusionCache" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.Caching.Hybrid" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.Data.FileSystem" />
+    <TrimmerRootAssembly Include="MsgHatch.Subscriptions.Data.Sqlite" />
+  </ItemGroup>
+
+</Project>
