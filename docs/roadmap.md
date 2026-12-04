@@ -6067,11 +6067,16 @@ Commits 1 to 11 hold items 1 to 12 in the order of the plan:
 10. `bcb620b` "Record the commits and the checked facts of phase 67 in the plan"
 11. `56275d8` "Record phase 67 as done in README and AGENTS.md"
 
-Commits 12 to 15 come from the review of the owner (2026-12-04):
+Commits 12 to 20 come from the review of the owner (2026-12-04):
 12. `e531a27` "Expect providerResponse in the stored try of the MongoDB store"
 13. `289ce17` "Send again on a new connection when the server closed the idle connection"
 14. `ff9ee59` "Log a failed token source with its own event 3502"
-15. "Record the review of phase 67 in the plan"
+15. `d07b585` "Record the review of phase 67 in the plan"
+16. `bdb7369` "Add the error types Unauthenticated and CredentialsUnavailable"
+17. `f01a5fe` "Give a refused SMTP login and a failed token source their own error types"
+18. `bef2424` "Send QUIT at the sync dispose of the SMTP client"
+19. `93b5936` "Add the 0.18.0 entries of the subscription stores with an exact dependency"
+20. "Record the answers of the owner in the plan"
 
 Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404:
 
@@ -6087,19 +6092,25 @@ Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404
 | Mailpit v1.34.1 gives STARTTLS and implicit TLS with the PEM certificate and the PKCS #8 EC key that Testcontainers copies into the container. `/readyz` answers when Mailpit is ready. `MP_SMTP_AUTH_ACCEPT_ANY` keeps the user name of the login in `Username`. `PUT /api/v1/chaos` changes the triggers between two tests. `MessageID` has no angle brackets. The text and the HTML arrive with no change. | `SmtpEmailClientIntegTests` |
 | Mailpit writes each recipient of the envelope that no To or Cc header has into a Bcc header of its stored copy. So the integration test cannot see a Bcc header of the client, and the unit test on `FakeSmtpServer` checks the data. | A probe test |
 | The source-generated `DeliveryEndpointJson` writes and reads the init property `PublishTry.ProviderResponse`. | The test of the contracts, which fails with `[JsonIgnore]` |
-| Each new test failed before its change or in a break run. The break runs failed only the targeted tests: 16 in commit 3, 15 in commit 4, 23 in commit 5, 20 in commit 6, 8 on Mailpit in commit 7, and the README check in commit 8. In the review, a store with no `providerResponse` failed the shape test and the contract case on MongoDB. The 4 break runs of the retry in commit 13 failed 4, 1, 1, and 5 tests, and the 2 break runs of the event 3502 in commit 14 failed 2 and 4 tests. | The break runs |
+| Each new test failed before its change or in a break run. The break runs failed only the targeted tests: 16 in commit 3, 15 in commit 4, 23 in commit 5, 20 in commit 6, 8 on Mailpit in commit 7, and the README check in commit 8. In the review, a store with no `providerResponse` failed the shape test and the contract case on MongoDB. The 4 break runs of the retry in commit 13 failed 4, 1, 1, and 5 tests, and the 2 break runs of the event 3502 in commit 14 failed 2 and 4 tests. With only the fields of commit 16, the tests of `Errors.Find`, of the HTTP status, and of `ErrorTypeBody` failed in 3 projects. Before commit 17, 8 unit tests and 2 Mailpit tests of the new types failed. A sync dispose with no QUIT failed the 3 tests of commit 18. | The break runs |
 | The build of the solution has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,007 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passed with 45 packages of the version 0.18.0. Its only warnings are the 4 warnings of the example projects with no packaging, as before phase 67. No run downloaded a package: the cache had 1,172 package folders before and after each run. `SmtpEmailClientIntegTests` passed with 12 tests on Mailpit v1.34.1. | The runs of 2026-12-04 |
 | The integration projects of the stores ran on the local containers: the EF Core base project passed 1,008 tests, SQL Server 789, PostgreSQL 810, and MySQL 459. MongoDB failed 1 of 407 tests, because the test of the stored shape of a try did not expect `providerResponse`. With commit 12, MongoDB passed 407 tests. Each image was local, so Testcontainers needed no download. | The runs of 2026-12-04, in the review |
-| After the review, a build of the solution with no incremental step has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,013 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. The SMTP unit project has 138 tests. `pwsh ./pack.ps1` passed with 45 packages of the version 0.18.0, with only the 4 warnings of the example projects. `SmtpEmailClientIntegTests` passed with 12 tests. No run downloaded a package: the cache had 1,172 package folders before and after. | The runs of 2026-12-04, in the review |
+| MailKit 5 catches a failed QUIT in `Disconnect(true)` itself, on a closed connection and after a timeout. So the filter of a failed QUIT in the pool is a guard of the dispose (CA1065), and a break run of it fails no test. | Break runs on `FakeSmtpServer` |
+| After the answers of the owner, a build of the solution with no incremental step has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,024 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. The SMTP unit project has 141 tests. `pwsh ./pack.ps1` passed with 45 packages of the version 0.18.0, with only the 4 warnings of the example projects. `SmtpEmailClientIntegTests` passed with 12 tests. No run downloaded a package: the cache had 1,172 package folders before and after. | The runs of 2026-12-04, in the review |
 
 The implementation changed the plan in these points:
 - 45 packages in place of 43, because phase 66 added the cache packages `MsgHatch.Caching.Hybrid` and `MsgHatch.Caching.FusionCache` after the plan (D412, D413). The version 0.18.0 follows 0.17.1 of phase 69.
 - `EmailClientTestsBase` asserts only `ProviderMessageId` of the receipt, because the SMTP receipt also has a response.
 - A `UserName` with no `Password` and no token source fails at startup, because the table of item 2 has no rule for a user name alone.
 - `UseSmtp` sets the default port of `Tls` with `PostConfigure`, so `IOptions<SmtpOptions>` gives the port.
-- The client also implements `IDisposable`, as the dispatch signals do, so a sync dispose of the service provider does not throw. The sync dispose closes the idle connections with no QUIT.
+- The client also implements `IDisposable`, as the dispatch signals do, so a sync dispose of the service provider does not throw.
 - The client gets the token before the connect, so a failed token source opens no connection. An exception of the source goes to the classifiers of the host first (D407).
-- The owner changed two decisions in the review. A send or a health check uses a new connection one time when the server closed an idle connection (D406). A failed token source gives the Critical event 3502 with its own message, in place of the event 3500 of a refused login (D407, D408). The error type stays `Unavailable`, because the outbox reads only `IsTransient`, and a new error type changes the API of `MsgHatch.Domain`.
+- The owner changed these decisions in the review:
+  - A send or a health check uses a new connection one time when the server closed an idle connection (D406).
+  - A failed token source gives the Critical event 3502 with its own message, in place of the event 3500 of a refused login (D407, D408).
+  - `Errors` gets the transient types `Unauthenticated` (401) and `CredentialsUnavailable` (424), with the HTTP status 503 (D440). A refused login gives the first, and a failed token source gives the second.
+  - The sync dispose sends QUIT with the sync `Disconnect` of MailKit (D406).
+  - The 4 subscription store packages with an exact dependency on a changed data package get an entry 0.18.0, and `AGENTS.md` gets the rule (D372).
 - The open step of the pool gives `ErrorOr<SmtpClient>`, so an error of the token source reaches the send with no exception type of its own.
 - The README examples of Office 365, of the SMTP interface of Amazon SES, and of a relay came with commits 6 and 8.
 - The four subscription store packages with an exact dependency on a changed data package get no README entry, as in phase 66, because item 12 does not list them.
@@ -6107,8 +6118,8 @@ The implementation changed the plan in these points:
 Open points for the owner:
 - The integration tests have no test of XOAUTH2, because the Mailpit tests log in with a password. The unit tests on `FakeSmtpServer` cover the token source.
 - `pwsh ./coverage.ps1 -IncludeIntegration` did not run, and no email went through a real provider.
-- The sync dispose closes the idle connections with no QUIT, but RFC 5321 asks for QUIT before a close. MailKit 5 keeps a sync `Disconnect(bool, CancellationToken)`, so the sync dispose can send QUIT, and wait at most `Timeout` for each idle connection. `DisposeAsync` already sends QUIT.
-- The 4 subscription store packages with an exact dependency (D372) on `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, and `MsgHatch.Data.MongoDb` have no entry 0.18.0. Phase 65 gave such a package an entry for its dependency, and phase 66 did not.
+- D440 has the number after the plan of phase 72 (D430 to D439), because phase 70 took D414 on `main`. The merge renumbers it when another plan takes D440.
+- Phase 66 changed the data packages for the tenant registry, but the subscription store packages with an exact dependency have no entry 0.17.0.
 
 ### Phase 68: AOT for the other packages
 
@@ -6287,6 +6298,7 @@ Done when: the build has no errors and no warnings, all unit tests pass, `pwsh .
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
+- The SES, Resend, and SNS clients give `Errors.Unauthenticated` for refused credentials, for example a refused API key, in place of `Unavailable` (D440).
 - A template store in a database, for example SQLite, EF Core, or MongoDB, with `ITemplateWriter` (D218), so that a written template survives a deployment that replaces the template folder.
 - Pages for the partials of the Liquid engine in the template admin UI (D365): a list of the partials of a store, and the editor for a new or a saved partial, with a field for its name.
 - A general block builder for HTML email templates, as an editor package that knows no engine (D240), for example `MsgHatch.Templates.Builder.AdminUI`:
