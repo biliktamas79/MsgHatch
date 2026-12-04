@@ -112,6 +112,20 @@ public sealed class RoutingVerificationPageUnitTests : SubscriptionPageContext
         Assert.Equal(0, ApiCalls);
     }
 
+    [Fact]
+    public void Render_Page_PutsBackOnTheLeftAndRunOnTheRightOfTheActions_I18()
+    {
+        // Act
+        var cut = Render<RoutingVerificationPage>();
+
+        // Assert
+        Assert.Equal(
+            ("Routing verification", true, "back", SubscriptionAdminRoutes.List.TrimStart('/'), "verify"),
+            (cut.Find("[data-edit-header] h1").TextContent, cut.Find("[data-edit-body]").QuerySelector("[data-form=verification]") is not null,
+                cut.Find("[data-actions-start] a").GetAttribute("data-action"), cut.Find("[data-actions-start] a").GetAttribute("href"),
+                cut.Find("[data-actions-end] button").GetAttribute("data-action")));
+    }
+
     private static RoutingVerificationRequest ARequestOf(UserId[] users, string[] languages, MessageType? type) =>
         Arg.Is<RoutingVerificationRequest>(request => request.TestUsers.SequenceEqual(users) && request.Languages.SequenceEqual(languages) && request.Type == type);
 }

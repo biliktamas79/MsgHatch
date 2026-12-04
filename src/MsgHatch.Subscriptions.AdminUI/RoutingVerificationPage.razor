@@ -3,57 +3,64 @@
 @inject IServiceProvider Services
 @* The routing verification: a run with test users and languages, and its report (D163). It changes no stored subscription (D232). *@
 
-<h1 class="h3">Routing verification</h1>
-
-<div class="row g-3" data-form="verification">
-    <div class="col-md-4">
-        <label class="form-label" for="msghatch-verify-users">Test users, one user id on each line</label>
-        <textarea id="msghatch-verify-users" class="form-control" rows="4" @bind="_users"></textarea>
-    </div>
-    <div class="col-md-4">
-        <label class="form-label" for="msghatch-verify-languages">Languages, one on each line</label>
-        <textarea id="msghatch-verify-languages" class="form-control" rows="4" @bind="_languages"></textarea>
-    </div>
-    <div class="col-md-4">
-        <label class="form-label" for="msghatch-verify-type">Message type</label>
-        <select id="msghatch-verify-type" class="form-select" @bind="_type">
-            <option value="">All</option>
-            @foreach (var type in _types)
+<AdminEditPage>
+    <Header>
+        <h1 class="h3">Routing verification</h1>
+    </Header>
+    <ChildContent>
+        <div class="row g-3" data-form="verification">
+            <div class="col-md-4">
+                <label class="form-label" for="msghatch-verify-users">Test users, one user id on each line</label>
+                <textarea id="msghatch-verify-users" class="form-control" rows="4" @bind="_users"></textarea>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="msghatch-verify-languages">Languages, one on each line</label>
+                <textarea id="msghatch-verify-languages" class="form-control" rows="4" @bind="_languages"></textarea>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="msghatch-verify-type">Message type</label>
+                <select id="msghatch-verify-type" class="form-select" @bind="_type">
+                    <option value="">All</option>
+                    @foreach (var type in _types)
+                    {
+                        <option value="@type">@type</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="mt-3"><ErrorAlert Error="_formError" /></div>
+        @if (_report is { } report)
+        {
+            @if (report.IsSuccess)
             {
-                <option value="@type">@type</option>
+                <p class="mt-3" data-field="totals">Passed: @report.Value.Passed. Failed: @report.Value.Failed. Skipped: @report.Value.Skipped.</p>
             }
-        </select>
-    </div>
-</div>
-<div class="mt-3"><ErrorAlert Error="_formError" /></div>
-<button type="button" class="btn btn-primary mt-2" data-action="verify" disabled="@_busy" @onclick="VerifyAsync">Run the verification</button>
-
-@if (_report is { } report)
-{
-    @if (report.IsSuccess)
-    {
-        <p class="mt-3" data-field="totals">Passed: @report.Value.Passed. Failed: @report.Value.Failed. Skipped: @report.Value.Skipped.</p>
-    }
-    <AdminList TItem="RoutingCheck" Items="ChecksOf(report)" EmptyText="The verification found nothing to check.">
-        <Head>
-            <tr><th>Outcome</th><th>Message type</th><th>Test case</th><th>Owner</th><th>Target</th><th>Channel</th><th>Language</th><th>Error</th></tr>
-        </Head>
-        <Row Context="check">
-            <tr data-row>
-                <td><span class="badge @BadgeOf(check.Outcome)">@check.Outcome</span></td>
-                <td>@check.Type.Name</td>
-                <td>@check.TestCase</td>
-                <td>@(check.Owner is { } owner ? SubscriptionTexts.OwnerOf(owner) : null)</td>
-                <td>@(check.Target is { } target ? $"{target.Kind} {target.Id}" : null)</td>
-                <td>@check.Channel?.Name</td>
-                <td>@check.Language</td>
-                <td>@check.ErrorName</td>
-            </tr>
-        </Row>
-    </AdminList>
-}
-
-<a href="@SubscriptionAdminRoutes.List.TrimStart('/')">Back to the subscriptions</a>
+            <AdminList TItem="RoutingCheck" Items="ChecksOf(report)" EmptyText="The verification found nothing to check.">
+                <Head>
+                    <tr><th>Outcome</th><th>Message type</th><th>Test case</th><th>Owner</th><th>Target</th><th>Channel</th><th>Language</th><th>Error</th></tr>
+                </Head>
+                <Row Context="check">
+                    <tr data-row>
+                        <td><span class="badge @BadgeOf(check.Outcome)">@check.Outcome</span></td>
+                        <td>@check.Type.Name</td>
+                        <td>@check.TestCase</td>
+                        <td>@(check.Owner is { } owner ? SubscriptionTexts.OwnerOf(owner) : null)</td>
+                        <td>@(check.Target is { } target ? $"{target.Kind} {target.Id}" : null)</td>
+                        <td>@check.Channel?.Name</td>
+                        <td>@check.Language</td>
+                        <td>@check.ErrorName</td>
+                    </tr>
+                </Row>
+            </AdminList>
+        }
+    </ChildContent>
+    <Actions>
+        <AdminActions>
+            <Start><a class="btn btn-outline-secondary" data-action="back" href="@SubscriptionAdminRoutes.List.TrimStart('/')">Back to the subscriptions</a></Start>
+            <End><button type="button" class="btn btn-primary" data-action="verify" disabled="@_busy" @onclick="VerifyAsync">Run the verification</button></End>
+        </AdminActions>
+    </Actions>
+</AdminEditPage>
 
 @code {
     private readonly CancellationTokenSource _life = new();
