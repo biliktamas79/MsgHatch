@@ -140,6 +140,24 @@ public sealed class AmazonSnsBrokerExtensionsUnitTests : IDisposable
         Assert.Equal(RegionEndpoint.EUCentral1, Assert.IsType<AmazonSimpleNotificationServiceClient>(sns).Config.RegionEndpoint);
     }
 
+    [Theory]
+    [InlineData("eu-west-1")]
+    [InlineData(null)]
+    public async Task UseAmazonSnsBroker_RegionOrTheRegionOfTheAwsSdk_RegistersAnSnsClientWithNoRetryOfTheSdk_D414(string? region)
+    {
+        // Arrange
+        UseTheRegionOfTheAwsSdk("eu-central-1");
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseAmazonSnsBroker(o => { o.DefaultTopicArn = _topic; o.Region = region; });
+        await using var provider = services.Build();
+
+        // Act
+        var sns = provider.GetRequiredService<IAmazonSimpleNotificationService>();
+
+        // Assert
+        Assert.Equal((region, 0), (region, Assert.IsType<AmazonSimpleNotificationServiceClient>(sns).Config.MaxErrorRetry));
+    }
+
     [Fact]
     public async Task Validate_NoRegionInTheOptionsAndInTheAwsSdk_ThrowsOptionsValidationExceptionForTheRegion()
     {
