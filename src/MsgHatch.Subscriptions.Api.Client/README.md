@@ -18,7 +18,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
     .UseSubscriptionApiClient(configureHttp: http => http.AddHttpMessageHandler<TokenHandler>());
 ```
 
-`UseSubscriptionApiClient` selects the client for the three interfaces. `UseSubscriptionQueriesApiClient` selects it for the queries and the verifier, and `UseSubscriptionCommandsApiClient` for the commands. Each interface has its own named HTTP client, and the host adds its handlers with `configureHttp`. The options bind from the section `SubscriptionApiClient` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionApiClient`, and a value from code wins. `UseSubscriptionApiClient` keeps one options instance for both clients, and `IOptions<SubscriptionApiClientOptions>` gives it. A call of `UseSubscriptionQueriesApiClient` or `UseSubscriptionCommandsApiClient` keeps its own named options, so the queries and the commands can use two hosts.
+`UseSubscriptionApiClient` selects the client for the three interfaces. `UseSubscriptionQueriesApiClient` selects it for the queries and the verifier, and `UseSubscriptionCommandsApiClient` for the commands. Each interface has its own named HTTP client, and the host adds its handlers with `configureHttp`. The options bind from the section `SubscriptionApiClient` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionApiClient`, and a value from code wins. `UseSubscriptionApiClient` keeps one options instance for both clients, and `IOptions<SubscriptionApiClientOptions>` gives it. A call of `UseSubscriptionQueriesApiClient` or `UseSubscriptionCommandsApiClient` keeps its own named options, so the queries and the commands can use two hosts. `services.Configure<SubscriptionApiClientOptions>` changes only the options of `UseSubscriptionApiClient`.
 
 ## Options
 
@@ -45,7 +45,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 ### 0.16.1 (2026-12-03)
 
 - A connection that ends during the read of a response body gives `Errors.Unavailable` (G-4). Before, the `IOException` came out of the client.
-- `UseSubscriptionQueriesApiClient` and `UseSubscriptionCommandsApiClient` each keep their own named options, so the two calls can give two base addresses (H-15). Before, the two calls changed one options instance, so both clients used the values of the last call. `IOptions<SubscriptionApiClientOptions>` gives only the options of `UseSubscriptionApiClient`.
+- `UseSubscriptionQueriesApiClient` and `UseSubscriptionCommandsApiClient` each keep their own named options, so the two calls can give two base addresses (H-15). Before, the two calls changed one options instance, so both clients used the values of the last call. `IOptions<SubscriptionApiClientOptions>` gives only the options of `UseSubscriptionApiClient`, and `services.Configure<SubscriptionApiClientOptions>` changes only these options. So a host that set the values of `UseSubscriptionQueriesApiClient` or `UseSubscriptionCommandsApiClient` with `services.Configure` sets them with the parameter `configure` or in the section `SubscriptionApiClient`. Else the startup validation fails, for example with no `BaseAddress`.
 - Each await of the client uses `ConfigureAwait(false)`, also in the generated code, so a desktop app that blocks its UI thread on a call of the client does not deadlock (X-3).
 
 ### 0.16.0 (2026-12-02)

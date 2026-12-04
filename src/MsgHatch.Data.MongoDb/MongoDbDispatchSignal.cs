@@ -25,7 +25,8 @@ namespace MsgHatch.Data.MongoDb;
 /// </para>
 /// <para>
 /// <see cref="DisposeAsync"/> stops the watch and the inserts, and returns when both ended. A container that disposes
-/// synchronously calls <see cref="Dispose"/>, which only stops them (F-13).
+/// synchronously calls <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the dispose, or that
+/// starts after it, returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
 /// </para>
 /// </summary>
 internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
@@ -94,7 +95,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     public async ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct)
     {
         StartTheWatchOnce();
-        using var wake = CancellationTokenSource.CreateLinkedTokenSource(ct, Volatile.Read(ref _watchWorks).Token);
+        using var wake = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token, Volatile.Read(ref _watchWorks).Token);
         var error = await _local.WaitAsync(topic, wake.Token);
         return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
     }

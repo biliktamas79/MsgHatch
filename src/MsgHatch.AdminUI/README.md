@@ -39,7 +39,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 - The filters Message type and Channel of the delivery pages check a name with `MessageType.Create` and `ChannelId.Create`, so the error text of a name that breaks the rule is the text of the domain (I-19).
 - The pages Edit channel and Edit message type have a `NavigationLock`: before a navigation that loses the changes that are not saved, the page asks with the `confirm` function of the browser, and the browser asks before a reload or a close of the tab (I-21).
 - The README says that the host sets an interactive render mode for the whole app, because a page sets no render mode (I-10).
-- `AdminDialog` is a `<dialog>` that opens with `showModal`, so it takes the focus, the page under it is inert, and Escape clicks the first button on the bottom left, for example Cancel (I-8). Before, the focus stayed on the page, Escape did nothing, and a user could tab to the page under the dialog. The dialog imports the module `_content/MsgHatch.AdminUI/adminDialog.js` of the static web assets of the package.
+- `AdminDialog` is a `<dialog>` that opens with `showModal`, so it takes the focus, the page under it is inert, and Escape clicks the first button on the bottom left, for example Cancel (I-8). Before, the focus stayed on the page, Escape did nothing, and a user could tab to the page under the dialog. The dialog imports the module `_content/MsgHatch.AdminUI/adminDialog.js` of the static web assets of the package. When the browser closes the dialog, for example on a second Escape with no click between, the dialog opens again as a modal dialog, so only its page closes it.
 
 ### 0.16.0 (2026-12-02)
 

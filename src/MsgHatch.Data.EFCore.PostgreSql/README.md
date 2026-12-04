@@ -140,6 +140,7 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 ### 0.16.1 (2026-12-03)
 
 - The PostgreSQL signal implements `IAsyncDisposable`: `DisposeAsync` stops the listening connection and the writer, and returns when both ended (F-13). Before, the dispose only cancelled. `Dispose` still only cancels, for a container that disposes synchronously.
+- A wait of the signal that is open at its dispose, or that starts after it, returns `Errors.Unavailable`, as a wait of the RabbitMQ signal does. Before, such a wait ended only when its own token cancelled.
 - The parameter `connectionString` of the setup methods tells that it is the connection string of the store contexts, and that it names the PostgreSQL database of the context of the host (E-10).
 - The signal opens no connection when its writer wakes and finds no topic to write (E-14).
 

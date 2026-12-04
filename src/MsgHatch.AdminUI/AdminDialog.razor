@@ -2,7 +2,7 @@
 @* A dialog of the admin UIs (D261): a <dialog> with the classes of a Bootstrap modal, a title, a body, and the bottom bar of AdminActions. It opens with showModal, so it has the focus and the page under it is inert, and Escape clicks the first button on the bottom left (I-8). *@
 @if (Open)
 {
-    <dialog class="modal d-block" aria-labelledby="@_titleId" data-dialog @ref="_dialog" @oncancel="CancelAsync" @oncancel:preventDefault>
+    <dialog class="modal d-block" aria-labelledby="@_titleId" data-dialog @ref="_dialog" @oncancel="CancelAsync" @oncancel:preventDefault @onclose="ShowAgainAsync">
         <div class="modal-dialog modal-dialog-scrollable @(Wide ? "modal-lg" : null)">
             <div class="modal-content">
                 <div class="modal-header"><h5 class="modal-title" id="@_titleId">@Title</h5></div>
@@ -70,6 +70,13 @@
     }
 
     private Task CancelAsync() => InvokeModuleAsync("clickCancel");
+
+    /// <summary>
+    /// Opens the dialog again as a modal dialog when the browser closed it, so only its page closes it. A browser closes a
+    /// dialog on a second Escape with no user activation between, and gives a cancel that the dialog cannot stop. With the
+    /// class <c>d-block</c>, the closed dialog then stays on the screen, but the page under it is no longer inert (I-8).
+    /// </summary>
+    private Task ShowAgainAsync() => InvokeModuleAsync("showModal");
 
     /// <summary>
     /// Calls a function of the module with the dialog. The dialog opens rarely, so each call imports the module and disposes it,

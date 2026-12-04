@@ -4,6 +4,7 @@ using MongoDB.Driver;
 using MsgHatch.Data.MongoDb.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using NSubstitute;
@@ -26,10 +27,7 @@ public sealed class MongoDbDispatchSignalUnitTests
     public async Task DisposeAsync_WhileItWatches_ClosesTheChangeStreamBeforeItReturns_F13()
     {
         // Arrange
-        var changes = new ChangeStreamThatWaits();
-        _database.Database
-            .WatchAsync(Arg.Any<PipelineDefinition<ChangeStreamDocument<BsonDocument>, BsonDocument>>(), Arg.Any<ChangeStreamOptions>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IChangeStreamCursor<BsonDocument>>(changes));
+        var changes = AWatchThatWaits();
         var host = HostOn(_database);
         await StartTheWatchAsync(host.GetRequiredService<IDispatchSignal>());
         await changes.Waiting.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
@@ -39,6 +37,31 @@ public sealed class MongoDbDispatchSignalUnitTests
 
         // Assert
         Assert.True(changes.Closed);
+    }
+
+    [Fact]
+    public async Task WaitAsync_SignalIsDisposedDuringTheWait_ReturnsUnavailable()
+    {
+        // Arrange
+        var changes = AWatchThatWaits();
+        var host = HostOn(_database);
+        var wait = host.GetRequiredService<IDispatchSignal>().WaitAsync(_topic, Ct);
+        await changes.Waiting.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        await host.DisposeAsync();
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, (await wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct))?.Type);
+    }
+
+    private ChangeStreamThatWaits AWatchThatWaits()
+    {
+        var changes = new ChangeStreamThatWaits();
+        _database.Database
+            .WatchAsync(Arg.Any<PipelineDefinition<ChangeStreamDocument<BsonDocument>, BsonDocument>>(), Arg.Any<ChangeStreamOptions>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IChangeStreamCursor<BsonDocument>>(changes));
+        return changes;
     }
 
     private static ServiceProvider HostOn(DoubledDatabase database)

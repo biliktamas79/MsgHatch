@@ -141,6 +141,22 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task WaitAsync_SignalIsDisposedDuringTheWait_ReturnsUnavailable()
+    {
+        // Arrange
+        using var database = new SilentListener();
+        var host = HostOn(ConnectionStringOf(database.Port), TestHost.NewFakeTime());
+        var wait = host.Signal.WaitAsync(_topic, Ct);
+        await UntilAsync(() => database.Connections == 1);
+
+        // Act
+        await host.DisposeAsync();
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, (await CompletedAsync(wait))?.Type);
+    }
+
+    [Fact]
     public async Task WaitAsync_CallerCancelsWhileItConnects_ReturnsOperationCancelled()
     {
         // Arrange

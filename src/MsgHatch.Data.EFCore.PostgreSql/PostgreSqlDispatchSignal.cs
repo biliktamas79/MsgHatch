@@ -26,7 +26,8 @@ namespace MsgHatch.Data.EFCore.PostgreSql;
 /// </para>
 /// <para>
 /// <see cref="DisposeAsync"/> stops the writer and the listening connection, and returns when both ended. A container
-/// that disposes synchronously calls <see cref="Dispose"/>, which only stops them (F-13).
+/// that disposes synchronously calls <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the
+/// dispose, or that starts after it, returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
 /// </para>
 /// </summary>
 internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
@@ -104,7 +105,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     public async ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct)
     {
         StartToListenOnce();
-        using var wake = CancellationTokenSource.CreateLinkedTokenSource(ct, Volatile.Read(ref _listenWorks).Token);
+        using var wake = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token, Volatile.Read(ref _listenWorks).Token);
         var error = await _local.WaitAsync(topic, wake.Token);
         return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
     }

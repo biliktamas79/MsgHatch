@@ -101,6 +101,25 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
             handler.Uris.Select(static uri => uri.AbsoluteUri));
     }
 
+    [Fact]
+    public async Task UseSubscriptionQueriesApiClient_BaseAddressOnlyFromServicesConfigure_GivesAnOptionsErrorAtStart_H15()
+    {
+        // Arrange
+        var builder = TestHost.CreateServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.None);
+        builder.Services.Configure<SubscriptionApiClientOptions>(static o => o.BaseAddress = new Uri("https://api.example.com")); // the options of the default name only
+        builder.UseSubscriptionQueriesApiClient();
+        await using var provider = builder.Services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        var failure = Assert.IsType<OptionsValidationException>(exception);
+        Assert.Equal(
+            (typeof(SubscriptionApiClientOptions), true),
+            (failure.OptionsType, failure.Failures.Any(static text => text.Contains("BaseAddress", StringComparison.Ordinal))));
+    }
+
     [Theory]
     [InlineData("https://api.example.com")]
     [InlineData("http://localhost:5080")]

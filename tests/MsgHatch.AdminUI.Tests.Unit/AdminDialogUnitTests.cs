@@ -184,6 +184,20 @@ public sealed class AdminDialogUnitTests : BunitContext
     }
 
     [Fact]
+    public async Task Close_BrowserClosedTheOpenDialog_OpensItAgainAsAModalDialog_I8()
+    {
+        // Arrange
+        var cut = Render<AdminDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "New"));
+        cut.WaitForAssertion(() => _dialogModule.VerifyInvoke("showModal"));
+
+        // Act
+        await cut.Find("dialog[data-dialog]").TriggerEventAsync("onclose", EventArgs.Empty);
+
+        // Assert
+        cut.WaitForAssertion(() => _dialogModule.VerifyInvoke("showModal", calledTimes: 2));
+    }
+
+    [Fact]
     public async Task Cancel_ImportOfTheModuleFailed_KeepsTheDialogOnTheScreen()
     {
         // Arrange
