@@ -146,6 +146,9 @@
     /// </summary>
     private const string TestColor = "#ca6510";
 
+    /// <summary>The pause before the page reads the scopes again while it can watch no scope (I-11).</summary>
+    private static readonly TimeSpan _scopesPause = TimeSpan.FromSeconds(5);
+
     private readonly TrafficHistory _history = new();
     private readonly CancellationTokenSource _life = new();
     private IReadOnlyList<TrafficScope> _scopes = [];
@@ -170,6 +173,11 @@
         }
 
         var scopes = await Queries.GetScopesAsync(_life.Token);
+        while (scopes is { IsError: false, Value.Count: 0 } && await PausedBeforeTheNextReadAsync())
+        {
+            scopes = await Queries.GetScopesAsync(_life.Token);
+        }
+
         if (_life.IsCancellationRequested)
         {
             return;
@@ -200,6 +208,13 @@
             await _watching;
             _watch.Dispose();
         }
+    }
+
+    /// <summary>Waits <see cref="_scopesPause"/>, and gives false when the page closed in the pause.</summary>
+    private async Task<bool> PausedBeforeTheNextReadAsync()
+    {
+        await Task.Delay(_scopesPause, Time, _life.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        return !_life.IsCancellationRequested;
     }
 
     /// <summary>Ends the watch of the previous scope, and starts the watch of the selected scope with an empty history.</summary>

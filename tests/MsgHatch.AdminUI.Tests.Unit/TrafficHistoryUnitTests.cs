@@ -68,6 +68,21 @@ public sealed class TrafficHistoryUnitTests
         Assert.Equal(expectedBars, history.Bars(width: 600, height: 60).Count);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Interval_BelowOne_KeepsOneAndGroupsTheSecondsIntoBarsOfOneSecond_I12(int interval)
+    {
+        // Arrange
+        var history = TenSeconds(normal: 1);
+
+        // Act
+        history.Interval = interval; // not valid: below MinIntervalSeconds
+
+        // Assert
+        Assert.Equal((1, 10), (history.Interval, history.Bars(width: 600, height: 60).Count));
+    }
+
     [Fact]
     public void Bars_LatestBarWithTwoSeconds_HasTheWidthAndTheRateOfItsTwoSeconds()
     {

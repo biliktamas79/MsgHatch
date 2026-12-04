@@ -34,6 +34,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 - The page Live traffic renders at most one time each second, so the backfill of the kept seconds renders one time at its end, and not one time for each second (I-4). Its history computes the bars one time for each change of its seconds or its interval.
 - Each page and dialog that calls an API cancels its calls when it closes, and makes no navigation and no callback after a call that its close cancelled (D384). The page Live traffic starts no watch after its close (I-2).
 - A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call, and the page loads its data one time (I-9).
+- The page Live traffic reads the scopes again each 5 seconds while it can watch no scope, so a tenant that starts later shows with no reload of the page (I-11). `TrafficHistory.Interval` keeps a value below 1 as 1 (I-12).
 
 ### 0.16.0 (2026-12-02)
 

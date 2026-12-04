@@ -31,13 +31,16 @@ public sealed class TrafficHistory
     /// <summary>True to show the rows and the bar parts of the test messages.</summary>
     public bool ShowTest { get; set; }
 
-    /// <summary>The length of a bar in seconds, <see cref="MinIntervalSeconds"/> to <see cref="MaxIntervalSeconds"/>.</summary>
+    /// <summary>
+    /// The length of a bar in seconds, <see cref="MinIntervalSeconds"/> to <see cref="MaxIntervalSeconds"/>. A value below
+    /// <see cref="MinIntervalSeconds"/> is kept as <see cref="MinIntervalSeconds"/> (I-12).
+    /// </summary>
     public int Interval
     {
         get;
         set
         {
-            field = value;
+            field = Math.Max(value, MinIntervalSeconds);
             _groups = null;
         }
     } = 5;

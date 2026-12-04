@@ -181,6 +181,21 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     }
 
     [Fact]
+    public void Render_NoScope_ReadsTheScopesAgainAfterFiveSeconds_I11()
+    {
+        // Arrange
+        _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(Scopes(), Scopes(new TrafficScope("north", CanWatchTenant: true, [])));
+        var cut = Render<LiveTrafficPage>();
+        cut.WaitForAssertion(() => _queries.Received(1).GetScopesAsync(Arg.Any<CancellationToken>()));
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        cut.WaitForAssertion(() => _queries.Received(1).WatchAsync("north", null, Arg.Any<CancellationToken>()));
+    }
+
+    [Fact]
     public async Task Dispose_DuringTheReadOfTheScopes_StartsNoWatch_I2()
     {
         // Arrange
