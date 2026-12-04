@@ -40,10 +40,16 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
 
         if (InOrdinalOrder(tenants.Value, tenant) is { } cached)
         {
+            cache.LookedUp(tenant, "cached");
             return cached;
         }
 
         var stored = await inner.GetTenantAsync(tenant, ct);
+        if (!stored.IsError)
+        {
+            cache.LookedUp(tenant, stored.Value is null ? "unknown" : "stored");
+        }
+
         if (!stored.IsError && stored.Value is not null)
         {
             await cache.ChangedAsync(tenant, ct);

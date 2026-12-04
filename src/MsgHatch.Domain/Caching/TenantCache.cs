@@ -31,6 +31,11 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
             return null;
         }
 
+        if (cached.Value is { } tenants)
+        {
+            logger.TenantCacheHit(tenants.Count);
+        }
+
         return cached.Value;
     }
 
@@ -41,6 +46,7 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
     /// </summary>
     public async ValueTask SetAsync(IReadOnlyList<TenantEntry> tenants, long generation, CancellationToken ct)
     {
+        logger.TenantCacheMiss(tenants.Count);
         LogFailure(nameof(backend.SetAsync), await backend.SetAsync(Key, tenants, options.Value.Expiration, ct), tenant: null);
         if (Generation != generation)
         {
@@ -58,6 +64,9 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
     }
 
     public ValueTask<Error?> InvalidateAsync(TenantId tenant, CancellationToken ct) => InvalidateAsync(ct);
+
+    /// <summary>Logs the result of a lookup of one tenant: <c>cached</c>, <c>stored</c>, or <c>unknown</c>.</summary>
+    public void LookedUp(TenantId tenant, string result) => logger.TenantCacheLookup(tenant.Value, result);
 
     private void LogFailure(string operation, Error? error, TenantId? tenant)
     {

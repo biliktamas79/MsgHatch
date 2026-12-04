@@ -144,6 +144,43 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
                 .Select(static record => (record.Level, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("TenantId"))));
     }
 
+    [Theory]
+    [InlineData(true, 2932)]
+    [InlineData(false, 2933)]
+    public async Task GetTenantsAsync_HitOrMiss_LogsItAtTheDebugLevelWithTheCountOfTheTenants(bool hit, int expectedEvent)
+    {
+        // Arrange
+        await using var provider = BuildWith(AStoreOf(_north, _south), hit ? ABackendWith(_north, _south) : AMissBackend());
+
+        // Act
+        await StoreOf(provider).GetTenantsAsync(Ct);
+
+        // Assert
+        Assert.Equal(
+            [(expectedEvent, LogLevel.Debug, (string?)"2")],
+            provider.LogRecords().Where(static record => record.Id.Id is 2932 or 2933)
+                .Select(static record => (record.Id.Id, record.Level, record.GetStructuredStateValue("TenantCount"))));
+    }
+
+    [Theory]
+    [InlineData("north", "cached")]
+    [InlineData("west", "stored")]
+    [InlineData("east", "unknown")]
+    public async Task GetTenantAsync_Tenant_LogsTheLookupAtTheDebugLevelWithTheTenantAndTheResult(string id, string expectedResult)
+    {
+        // Arrange
+        await using var provider = BuildWith(AStoreOf(_north, _west), ABackendWith(_north));
+
+        // Act
+        await StoreOf(provider).GetTenantAsync(new TenantId(id), Ct);
+
+        // Assert
+        Assert.Equal(
+            [(LogLevel.Debug, (string?)id, (string?)expectedResult)],
+            provider.LogRecords().Where(static record => record.Id.Id == 2934)
+                .Select(static record => (record.Level, record.GetStructuredStateValue("TenantId"), record.GetStructuredStateValue("Result"))));
+    }
+
     [Fact]
     public async Task GetTenantsAsync_ChangeDuringTheStoreRead_RemovesTheOldListAfterItsSet()
     {
