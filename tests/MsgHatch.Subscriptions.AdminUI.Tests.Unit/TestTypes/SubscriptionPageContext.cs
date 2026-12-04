@@ -17,6 +17,7 @@ public abstract class SubscriptionPageContext : BunitContext
 
     protected SubscriptionPageContext()
     {
+        JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js").Mode = JSRuntimeMode.Loose;
         Registry.Entries.Returns([FaxSettingsEntry]);
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok(Channels));
         Queries.GetMessageTypesAsync(new MessageTypeQuery(), Arg.Any<CancellationToken>())

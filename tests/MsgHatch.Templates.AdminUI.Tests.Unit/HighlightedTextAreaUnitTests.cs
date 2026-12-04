@@ -43,6 +43,22 @@ public sealed class HighlightedTextAreaUnitTests : BunitContext
         module.VerifyInvoke("syncScroll");
     }
 
+    [Fact]
+    public void Render_NewText_KeepsTheScrollOfTheLayersInStepAfterTheRender_I6()
+    {
+        // Arrange
+        var module = JSInterop.SetupModule(_module);
+        module.SetupVoid("syncScroll", static _ => true).SetVoidResult();
+        module.SetupVoid("sync", static _ => true).SetVoidResult();
+        var cut = Render<HighlightedTextArea>(p => p.Add(x => x.Text, "a").Add(x => x.Segments, [new TextSegment(0, 1, "a")]));
+
+        // Act
+        cut.Render(p => p.Add(x => x.Text, "ab").Add(x => x.Segments, [new TextSegment(0, 2, "a")]));
+
+        // Assert
+        cut.WaitForAssertion(() => module.VerifyInvoke("sync"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

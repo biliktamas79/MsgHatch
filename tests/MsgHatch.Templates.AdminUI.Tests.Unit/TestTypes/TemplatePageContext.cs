@@ -15,6 +15,7 @@ public abstract class TemplatePageContext : BunitContext
 
     protected TemplatePageContext()
     {
+        JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js").Mode = JSRuntimeMode.Loose;
         Services.AddKeyedSingleton(TenantKey.None, Queries);
         Services.AddKeyedSingleton(TenantKey.None, Commands);
         Services.AddSingleton<TimeProvider>(Clock);

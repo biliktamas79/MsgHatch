@@ -4,10 +4,16 @@ export function syncScroll(input, layer) {
         return;
     }
 
-    const sync = () => {
-        layer.scrollTop = input.scrollTop;
-        layer.scrollLeft = input.scrollLeft;
-    };
-    input.addEventListener('scroll', sync);
-    sync();
+    input.addEventListener('scroll', () => sync(input, layer));
+    sync(input, layer);
+}
+
+// Gives the layer the scroll of the text area, also after a render that changes the text of the layer (I-6).
+export function sync(input, layer) {
+    if (!input || !layer) {
+        return;
+    }
+
+    layer.scrollTop = input.scrollTop;
+    layer.scrollLeft = input.scrollLeft;
 }

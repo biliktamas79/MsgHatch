@@ -31,6 +31,7 @@ The host maps the pages with the assembly of `TemplateAdminRoutes` as an additio
 - The pages check a message type with `MessageType.Create`, so the error text of a name that breaks the rule is the text of the domain (I-19).
 - The edit page of a template has a `NavigationLock`: before a navigation that loses the changes that are not saved, the page asks with the `confirm` function of the browser, and the browser asks before a reload or a close of the tab. A confirmed delete opens the list with no second question (I-21).
 - The README says that the host sets an interactive render mode for the whole app, because a page sets no render mode (I-10).
+- `HighlightedTextArea` keeps the scroll of the highlighted layer in step after each render, and both layers keep the space of a scrollbar (I-6). Before, the layer synced only on a scroll, and the scrollbar of the text area made its lines wrap at another width, so the caret was on another letter of the highlighted text.
 
 ### 0.16.0 (2026-12-02)
 

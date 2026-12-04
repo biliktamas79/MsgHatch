@@ -4,6 +4,11 @@ namespace MsgHatch.AdminUI.Tests.Unit;
 
 public sealed class DeleteDialogUnitTests : BunitContext
 {
+    public DeleteDialogUnitTests()
+    {
+        JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js").Mode = JSRuntimeMode.Loose;
+    }
+
     [Fact]
     public void Render_Closed_ShowsNoQuestion()
     {

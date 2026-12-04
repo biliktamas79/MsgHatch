@@ -18,7 +18,7 @@ namespace MsgHatch.AdminUI.Tests.Unit.TestTypes;
 /// and Invoices on Email (disabled on Email). <see cref="IRegistryCommands"/> of <see cref="TenantKey.None"/> is a
 /// substitute too. <see cref="IDeliveryQueries"/> of <see cref="TenantKey.None"/> is a substitute that gives an empty page of
 /// the outbox and of the inbox, and <see cref="IDeliveryCommands"/> is a substitute too, for the delivery pages. The pages
-/// render as in an interactive render on the server.
+/// render as in an interactive render on the server. The module of the dialogs answers each call (I-8).
 /// </summary>
 public abstract class RegistryPageContext : BunitContext
 {
@@ -30,6 +30,7 @@ public abstract class RegistryPageContext : BunitContext
 
     protected RegistryPageContext()
     {
+        JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js").Mode = JSRuntimeMode.Loose;
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok(Channels));
         Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Ok(MessageTypes));
         Queries.GetChannelHistoryAsync(default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok<IReadOnlyList<ChannelState>>([]));

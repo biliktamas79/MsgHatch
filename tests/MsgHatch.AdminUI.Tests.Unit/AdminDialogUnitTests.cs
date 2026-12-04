@@ -1,10 +1,21 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
 
 public sealed class AdminDialogUnitTests : BunitContext
 {
+    private readonly BunitJSModuleInterop _dialogModule;
+
+    public AdminDialogUnitTests()
+    {
+        _dialogModule = JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js");
+        _dialogModule.Mode = JSRuntimeMode.Loose;
+    }
+
     [Fact]
     public void Render_ActionsWithStartAndEnd_PutsStartOnTheLeftAndEndOnTheRight()
     {
@@ -113,6 +124,80 @@ public sealed class AdminDialogUnitTests : BunitContext
 
         // Assert
         Assert.Contains("modal-lg", cut.Find(".modal-dialog").ClassList);
+    }
+
+    [Fact]
+    public void Render_OpenDialog_OpensTheDialogElementAsAModalDialog_I8()
+    {
+        // Act
+        var cut = Render<AdminDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "New"));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            cut.Find("dialog[data-dialog]").GetAttribute("blazor:elementReference"),
+            Assert.IsType<ElementReference>(_dialogModule.VerifyInvoke("showModal").Arguments[0]).Id));
+    }
+
+    [Fact]
+    public void Render_OpenDialogThatRendersAgain_OpensItAsAModalDialogOneTime_I8()
+    {
+        // Arrange
+        const string otherTitle = "Other";
+        var cut = Render<AdminDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "New"));
+        cut.WaitForAssertion(() => _dialogModule.VerifyInvoke("showModal"));
+
+        // Act
+        cut.Render(p => p.Add(x => x.Title, otherTitle));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal((otherTitle, 1), (cut.Find(".modal-title").TextContent, _dialogModule.Invocations["showModal"].Count)));
+    }
+
+    [Fact]
+    public void Render_DialogThatClosesAndOpensAgain_OpensTheNewDialogAsAModalDialog_I8()
+    {
+        // Arrange
+        var cut = Render<AdminDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "New"));
+        cut.Render(p => p.Add(x => x.Open, false));
+
+        // Act
+        cut.Render(p => p.Add(x => x.Open, true));
+
+        // Assert
+        cut.WaitForAssertion(() => _dialogModule.VerifyInvoke("showModal", calledTimes: 2));
+    }
+
+    [Fact]
+    public async Task Cancel_OpenDialog_ClicksTheButtonOnTheBottomLeftOfTheDialog_I8()
+    {
+        // Arrange
+        var cut = Render<AdminDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "New").Add(x => x.Start, Markup("<button>Cancel</button>")));
+        var dialog = cut.Find("dialog[data-dialog]");
+
+        // Act
+        await dialog.TriggerEventAsync("oncancel", EventArgs.Empty);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            dialog.GetAttribute("blazor:elementReference"),
+            Assert.IsType<ElementReference>(_dialogModule.VerifyInvoke("clickCancel").Arguments[0]).Id));
+    }
+
+    [Fact]
+    public async Task Cancel_ImportOfTheModuleFailed_KeepsTheDialogOnTheScreen()
+    {
+        // Arrange
+        var js = Substitute.For<IJSRuntime>();
+        js.InvokeAsync<IJSObjectReference>("import", Arg.Any<object?[]?>())
+            .Returns(ValueTask.FromException<IJSObjectReference>(new JSException("The module was not found.")));
+        Services.AddSingleton(js);
+        var cut = Render<AdminDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "New"));
+
+        // Act
+        await cut.Find("dialog[data-dialog]").TriggerEventAsync("oncancel", EventArgs.Empty);
+
+        // Assert
+        Assert.Equal((1, 2), (cut.FindAll("dialog[data-dialog]").Count, js.ReceivedCalls().Count()));
     }
 
     private static RenderFragment Markup(string html) => builder => builder.AddMarkupContent(0, html);

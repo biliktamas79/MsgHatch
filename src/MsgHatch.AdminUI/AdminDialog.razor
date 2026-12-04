@@ -1,7 +1,8 @@
-@* A dialog of the admin UIs (D261): a Bootstrap modal with a title, a body, and the bottom bar of AdminActions. *@
+@using Microsoft.JSInterop
+@* A dialog of the admin UIs (D261): a <dialog> with the classes of a Bootstrap modal, a title, a body, and the bottom bar of AdminActions. It opens with showModal, so it has the focus and the page under it is inert, and Escape clicks the first button on the bottom left (I-8). *@
 @if (Open)
 {
-    <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="@_titleId" data-dialog>
+    <dialog class="modal d-block" aria-labelledby="@_titleId" data-dialog @ref="_dialog" @oncancel="CancelAsync" @oncancel:preventDefault>
         <div class="modal-dialog modal-dialog-scrollable @(Wide ? "modal-lg" : null)">
             <div class="modal-content">
                 <div class="modal-header"><h5 class="modal-title" id="@_titleId">@Title</h5></div>
@@ -14,12 +15,14 @@
                 }
             </div>
         </div>
-    </div>
+    </dialog>
     <div class="modal-backdrop show"></div>
 }
 
 @code {
     private readonly string _titleId = $"msghatch-dialog-{Guid.NewGuid():N}";
+    private ElementReference _dialog;
+    private bool _shown;
 
     /// <summary>True when the dialog shows.</summary>
     [Parameter]
@@ -48,4 +51,46 @@
     /// <summary>The content on the bottom right, for example Save, with the main action last.</summary>
     [Parameter]
     public RenderFragment? End { get; set; }
+
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!Open)
+        {
+            _shown = false;
+        }
+        else if (!_shown)
+        {
+            _shown = true;
+            await InvokeModuleAsync("showModal");
+        }
+    }
+
+    private Task CancelAsync() => InvokeModuleAsync("clickCancel");
+
+    /// <summary>
+    /// Calls a function of the module with the dialog. The dialog opens rarely, so each call imports the module and disposes it,
+    /// and the dialog keeps no module. When the import fails, the dialog shows with no focus and no Escape, as the text area of
+    /// the templates does (I-14).
+    /// </summary>
+    private async Task InvokeModuleAsync(string function)
+    {
+        IJSObjectReference module;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/MsgHatch.AdminUI/adminDialog.js");
+        }
+        catch (JSException)
+        {
+            return;
+        }
+
+        await using (module)
+        {
+            await module.InvokeVoidAsync(function, _dialog);
+        }
+    }
 }

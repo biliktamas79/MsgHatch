@@ -79,9 +79,13 @@
                 await _module.InvokeVoidAsync("syncScroll", _input, _layer);
             }
         }
+        else if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("sync", _input, _layer);
+        }
     }
 
-    /// <summary>The module that keeps the scroll of the layers in step, or null when its import fails, so the text area works with no sync of the scroll (I-14).</summary>
+    /// <summary>The module that keeps the scroll of the layers in step, also after each render (I-6), or null when its import fails, so the text area works with no sync of the scroll (I-14).</summary>
     private async Task<IJSObjectReference?> ImportOrNullAsync()
     {
         try
