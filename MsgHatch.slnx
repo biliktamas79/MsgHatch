@@ -101,6 +101,7 @@
     <Project Path="tests/MsgHatch.Channels.Email.AmazonSes.Tests.Unit/MsgHatch.Channels.Email.AmazonSes.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Resend.Tests.Integration/MsgHatch.Channels.Email.Resend.Tests.Integration.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Resend.Tests.Unit/MsgHatch.Channels.Email.Resend.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.Channels.Email.Smtp.Tests.Integration/MsgHatch.Channels.Email.Smtp.Tests.Integration.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Smtp.Tests.Unit/MsgHatch.Channels.Email.Smtp.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Tests.Performance/MsgHatch.Channels.Email.Tests.Performance.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Tests.Unit/MsgHatch.Channels.Email.Tests.Unit.csproj" />

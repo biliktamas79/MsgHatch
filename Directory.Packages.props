@@ -102,6 +102,10 @@
     <PackageVersion Include="AWSSDK.SQS" Version="4.*" />
   </ItemGroup>
 
+  <ItemGroup Label="MsgHatch.Channels.Email.Smtp.Tests.Integration">
+    <PackageVersion Include="Testcontainers" Version="4.*" />
+  </ItemGroup>
+
   <ItemGroup Label="MsgHatch.Channels.Broker.Wolverine.Tests.Integration and the WolverineExample publisher and consumer">
     <PackageVersion Include="WolverineFx.RabbitMQ" Version="6.*" />
   </ItemGroup>
