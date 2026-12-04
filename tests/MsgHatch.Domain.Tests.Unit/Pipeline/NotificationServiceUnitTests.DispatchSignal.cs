@@ -113,6 +113,22 @@ public sealed partial class NotificationServiceUnitTests
     }
 
     [Fact]
+    public async Task ProcessAsync_NotifyThatThrows_StoresTheMessageAndLogsAWarning_A18()
+    {
+        // Arrange
+        _doubles.Routes = [ARoute("u1")];
+        var signal = Substitute.For<IDispatchSignal>();
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs<ValueTask<Error?>>(_ => throw new InvalidOperationException());
+        await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
+
+        // Act
+        var result = await ProcessAsync(provider, AContext());
+
+        // Assert
+        Assert.Equal((1, LogLevel.Warning), (result.Value.Stored, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1010).Level));
+    }
+
+    [Fact]
     public async Task AcceptAsync_StoredEvent_NotifiesTheInboxTopic()
     {
         // Arrange

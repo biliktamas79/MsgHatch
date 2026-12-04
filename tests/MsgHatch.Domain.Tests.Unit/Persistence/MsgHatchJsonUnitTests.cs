@@ -17,9 +17,16 @@ public sealed class MsgHatchJsonUnitTests
 
     public static TheoryData<string, string> UnknownDiscriminatorRows => new()
     {
-        { "trace.$type", "Trace:Unknown@1" },
         { "trace.$type", "not a discriminator" },
+    };
+
+    public static TheoryData<string, string> UnknownToThisCodeRows => new()
+    {
+        { "trace.$type", "Trace:Unknown@1" },
         { "contentType", "Test:Unknown" },
+        { "delivery.status", "Bounced" },
+        { "target.kind", "Robot" },
+        { "flags", "Test, Urgent" },
     };
 
     public static TheoryData<string, string> UnreadableValueRows => new()
@@ -211,6 +218,35 @@ public sealed class MsgHatchJsonUnitTests
 
         // Assert
         Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnknownToThisCodeRows))]
+    public void DeserializeOutgoing_ContentTypeOrEnumValueUnknownToThisCode_ReturnsUnsupportedVersion_A8(string path, string value)
+    {
+        // Arrange
+        var json = WithValue(_json.Serialize(TestMessages.AnOutgoingMessage(trace: new TestTrace("x"))).Value, path, value);
+
+        // Act
+        var read = _json.DeserializeOutgoing(json);
+
+        // Assert
+        Assert.Equal(Errors.UnsupportedVersion, read.Error?.Type);
+    }
+
+    [Fact]
+    public void DeserializeTries_OutcomeUnknownToThisCode_ReturnsUnsupportedVersion_A8()
+    {
+        // Arrange
+        var json = """
+            [{"tryNumber":1,"startedAtUtc":"2030-01-01T00:00:00Z","finishedAtUtc":"2030-01-01T00:00:01Z","outcome":"Bounced","providerMessageId":null,"errorCode":null,"errorName":null,"errorMessage":null}]
+            """u8;
+
+        // Act
+        var tries = MsgHatchJson.DeserializeTries(Guid.NewGuid(), json);
+
+        // Assert
+        Assert.Equal(Errors.UnsupportedVersion, tries.Error?.Type);
     }
 
     [Theory]

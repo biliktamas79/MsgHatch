@@ -90,4 +90,11 @@ internal static partial class Log
         Message = "Skipped the route of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} on the disabled channel {Channel}")]
     public static partial void RouteSkipped(
         this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, string channel);
+
+    [LoggerMessage(
+        EventId = 1013, Level = LogLevel.Warning,
+        Message = "Route of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} on the channel {Channel} failed: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void RouteOfAChannelFailed(
+        this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, string channel, int errorCode,
+        string errorName, string? errorMessage);
 }

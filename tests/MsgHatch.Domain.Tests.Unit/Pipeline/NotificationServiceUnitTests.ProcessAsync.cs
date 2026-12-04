@@ -357,6 +357,42 @@ public sealed partial class NotificationServiceUnitTests
     }
 
     [Fact]
+    public async Task ProcessAsync_TransientInnerComposerErrorForOneRoute_FailsTheEventWithThatErrorAndStoresNothing_A7()
+    {
+        // Arrange
+        var error = new Error(Errors.Unavailable);
+        _doubles.Routes = [ARoute("u1"), ARoute("u2")];
+        _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue(
+                [new TestEnvelope("first"), error])));
+        await using var provider = _doubles.Build(_time);
+
+        // Act
+        var result = await ProcessAsync(provider, AContext());
+
+        // Assert
+        Assert.Same(error, result.Error);
+        _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_InnerComposerErrorForOneRoute_LogsTheFailedRouteAtWarning_A7()
+    {
+        // Arrange
+        _doubles.Routes = [ARoute("u1"), ARoute("u2")];
+        _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue(
+                [new TestEnvelope("first"), new Error(Errors.ValidationFailed)])));
+        await using var provider = _doubles.Build(_time);
+
+        // Act
+        await ProcessAsync(provider, AContext());
+
+        // Assert
+        Assert.Equal(LogLevel.Warning, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1013).Level);
+    }
+
+    [Fact]
     public async Task ProcessAsync_OuterComposerError_FailsTheEventAndStoresNothing()
     {
         // Arrange

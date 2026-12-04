@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
@@ -25,6 +26,7 @@ internal sealed class OutboxChannelWork(
     MsgHatchMetrics metrics, ILogger logger)
     : IDispatchWork<OutgoingMessage>
 {
+    private readonly LeaseEnds _leaseEnds = new(options, time);
     private volatile ChannelDown? _down;
     private volatile bool _lastClaimWasDown;
     private int _errorsInARow;
@@ -75,6 +77,7 @@ internal sealed class OutboxChannelWork(
 
     public DateTime? LeaseUntilUtcOf(OutgoingMessage message) => message.Delivery.LeaseUntilUtc;
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ItemResult> ProcessAsync(OutgoingMessage message, CancellationToken recordCt, CancellationToken ct)
     {
         try
@@ -122,6 +125,7 @@ internal sealed class OutboxChannelWork(
         }
     }
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<ItemResult> PublishAsync(OutgoingMessage message, CancellationToken recordCt, CancellationToken ct)
     {
         var tryNumber = message.Delivery.TryCount + 1;
@@ -163,20 +167,31 @@ internal sealed class OutboxChannelWork(
     private ErrorOr<OutgoingMessage> CurrentVersionOf(OutgoingMessage message) =>
         upgrades.TryGetValue(message.ContentType, out var upgrade) ? upgrade.Upgrade(message) : message;
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<ItemResult> SendAsync(
         OutgoingMessage message, OutgoingMessage current, int tryNumber, long sendStarted, DateTime startedAtUtc,
         CancellationToken recordCt, CancellationToken ct)
     {
         using var span = SendSpan.Start(message, tryNumber);
+        using var lease = _leaseEnds.Rent(message, ct);
         ErrorOr<PublishReceipt> sent;
         try
         {
-            sent = await transport.SendAsync(current, RedirectOf(message), ct);
+            sent = await transport.SendAsync(current, RedirectOf(message), lease.TokenOr(ct));
+        }
+        catch (OperationCanceledException) when (IsTheEndOfTheLease(lease, ct))
+        {
+            sent = LeaseEndedError(message);
         }
         catch (Exception exception) when (!IsCancellationOf(exception, ct))
         {
             span.Finish(PublishOutcome.TransientError, new Error(Errors.Exception));
             return await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, recordCt);
+        }
+
+        if (sent.IsError && IsTheEndOfTheLease(lease, ct))
+        {
+            sent = LeaseEndedError(message);
         }
 
         var finishedAtUtc = time.GetUtcNowDateTime();
@@ -192,6 +207,14 @@ internal sealed class OutboxChannelWork(
         await CountErrorsInARowAsync(publishTry, ct);
         return result;
     }
+
+    /// <summary>True when the send ended at the end of the lease of its message, and not at the stop (A-2).</summary>
+    private static bool IsTheEndOfTheLease(LeaseEnds.LeaseUse lease, CancellationToken ct) =>
+        lease.HasEnded && !ct.IsCancellationRequested;
+
+    private Error LeaseEndedError(OutgoingMessage message) =>
+        new(Errors.Unavailable,
+            $"A send must end {options.LeaseSafetyMargin} before the end of the lease of its message. The lease ends at {message.Delivery.LeaseUntilUtc:O}.");
 
     private static bool IsCancellationOf(Exception exception, CancellationToken ct) =>
         exception is OperationCanceledException && ct.IsCancellationRequested;
@@ -236,6 +259,7 @@ internal sealed class OutboxChannelWork(
                 message.Delivery.Id, failed.TryNumber, failed.FinishedAtUtc, retryOptions.Get(message.ContentType), retryAfter)
             : null;
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<ItemResult> RecordAsync(
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken recordCt)
     {

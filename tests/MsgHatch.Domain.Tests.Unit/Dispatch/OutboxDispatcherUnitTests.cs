@@ -277,6 +277,86 @@ public sealed partial class OutboxDispatcherUnitTests
         Assert.Equal((PublishOutcome.TransientError, (int?)460), (publishTry.Outcome, publishTry.ErrorCode));
     }
 
+    [Theory]
+    [InlineData(60, false, 50)]
+    [InlineData(60, true, 50)]
+    [InlineData(100 * 24 * 3600, false, 60)]
+    public async Task DispatchPendingAsync_SendThatDoesNotEnd_EndsItAtTheLeaseMinusTheMarginAtMostTheLeaseOptionAndRecordsATransientTry_A2(
+        int leaseSeconds, bool sendThrows, int endSeconds)
+    {
+        // Arrange
+        _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(leaseUntilUtc: _doubles.Now.AddSeconds(leaseSeconds))));
+        var sendStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transport = TestTransports.For(TestChannel.Id);
+        transport.SendAsync(default!, default, Ct)
+            .ReturnsForAnyArgs(call => SendThatEndsAtTheCancelAsync(sendStarted, sendThrows, call.ArgAt<CancellationToken>(2)));
+        await using var provider = _doubles.Build(transports: transport);
+        var dispatch = provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct).AsTask();
+        await sendStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        _doubles.Time.Advance(TimeSpan.FromSeconds(endSeconds));
+
+        // Assert
+        await dispatch.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        var publishTry = (await _doubles.NextRecordAsync()).Try;
+        Assert.Equal(
+            (TimeSpan.FromSeconds(endSeconds), PublishOutcome.TransientError, (int?)503),
+            (await _doubles.Time.NextWaitAsync(), publishTry.Outcome, publishTry.ErrorCode));
+    }
+
+    [Fact]
+    public async Task DispatchPendingAsync_SendsOfTwoLeasesThatDoNotEnd_EndsEachSendAtItsOwnLease_A2()
+    {
+        // Arrange
+        OutgoingMessage[] claimed =
+        [
+            AMessage(id: Guid.NewGuid(), leaseUntilUtc: _doubles.Now.AddSeconds(30)),
+            AMessage(id: Guid.NewGuid(), leaseUntilUtc: _doubles.Now.AddSeconds(60)),
+            AMessage(id: Guid.NewGuid(), leaseUntilUtc: _doubles.Now.AddSeconds(30)),
+            AMessage(id: Guid.NewGuid(), leaseUntilUtc: _doubles.Now.AddSeconds(60)),
+        ];
+        _doubles.ClaimsGive(TestChannel.Id, Claim(claimed));
+        var allStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var provider = _doubles.Build(transports: TransportWhoseSendsEndAtTheCancel(claimed.Length, allStarted));
+        var dispatch = provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct).AsTask();
+        await allStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        _doubles.Time.Advance(TimeSpan.FromSeconds(20));
+
+        // Assert
+        Guid[] endedFirst = [(await _doubles.NextRecordAsync()).Message.Delivery.Id, (await _doubles.NextRecordAsync()).Message.Delivery.Id];
+        Assert.Equal(
+            (string.Join(',', new[] { claimed[0].Delivery.Id, claimed[2].Delivery.Id }.Order()), false),
+            (string.Join(',', endedFirst.Order()), dispatch.IsCompleted));
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        await dispatch.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+    }
+
+    private static ITransport TransportWhoseSendsEndAtTheCancel(int sends, TaskCompletionSource allStarted)
+    {
+        var started = 0;
+        var transport = TestTransports.For(TestChannel.Id);
+        transport.SendAsync(default!, default, default).ReturnsForAnyArgs(call =>
+        {
+            if (Interlocked.Increment(ref started) == sends)
+            {
+                allStarted.TrySetResult();
+            }
+
+            return SendThatEndsAtTheCancelAsync(new TaskCompletionSource(), throws: false, call.ArgAt<CancellationToken>(2));
+        });
+        return transport;
+    }
+
+    private static async ValueTask<ErrorOr<PublishReceipt>> SendThatEndsAtTheCancelAsync(TaskCompletionSource started, bool throws, CancellationToken ct)
+    {
+        started.TrySetResult();
+        await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return throws ? throw new OperationCanceledException(ct) : new Error(Errors.OperationCancelled);
+    }
+
     [Fact]
     public async Task DispatchPendingAsync_StopRightAfterASendThatSucceeds_RecordsTheSucceededTryWithATokenThatTheStopDoesNotCancel_D383()
     {

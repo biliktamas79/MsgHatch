@@ -41,6 +41,19 @@ public abstract class RegistryCommandsTestsBase<T>
     }
 
     [Fact]
+    public async Task CheckChannelAsync_CheckThatThrows_GivesExceptionAndAddsNoRow_A18()
+    {
+        // Arrange
+        await using var host = await StartWithACheckAsync(error: null, thrown: new InvalidOperationException());
+
+        // Act
+        var check = await host.Service(TenantKey.None).CheckChannelAsync(TestChannel.Id, Ct);
+
+        // Assert
+        Assert.Equal((Errors.Exception, ""), (check.Error?.Type, await RowsAsync(host)));
+    }
+
+    [Fact]
     public async Task CheckChannelAsync_NoErrorOfAChannelDownForErrors_AddsAnUpRowAndGivesAChange()
     {
         // Arrange
@@ -373,12 +386,13 @@ public abstract class RegistryCommandsTestsBase<T>
     private static DateTime NowUtc => TestHost.Start.UtcDateTime;
 
     /// <summary>Starts a host whose transport of the channel Test gives the error, or no error, for each health check.</summary>
-    private ValueTask<IRegistryQueriesTestHost<T>> StartWithACheckAsync(Error? error, Action<IServiceCollection>? addServices = null) =>
+    private ValueTask<IRegistryQueriesTestHost<T>> StartWithACheckAsync(
+        Error? error, Action<IServiceCollection>? addServices = null, Exception? thrown = null) =>
         StartAsync(services =>
         {
             var transport = Substitute.For<ITransport>();
             transport.Channel.Returns(TestChannel.Id);
-            transport.CheckHealthAsync(Ct).ReturnsForAnyArgs(_ => ValueTask.FromResult(error));
+            transport.CheckHealthAsync(Ct).ReturnsForAnyArgs(_ => thrown is null ? ValueTask.FromResult(error) : throw thrown);
             RegistryTestHost.AddRegistry(services).UseTransport(_ => transport).Services.AddSingleton<TimeProvider>(TestHost.NewFakeTime());
             addServices?.Invoke(services);
         });

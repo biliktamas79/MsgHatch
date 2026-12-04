@@ -101,7 +101,16 @@ internal sealed class RegistryManager(
                 Errors.NotFound, $"This host has no transport of the channel {channel.Name}. Check the channel on a host that registers its transport.");
         }
 
-        var health = await transport.CheckHealthAsync(ct);
+        Error? health;
+        try
+        {
+            health = await transport.CheckHealthAsync(ct);
+        }
+        catch (Exception exception) when (!(exception is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return Boundary.ErrorOf(exception);
+        }
+
         if (health is { Type: var type } && type == Errors.OperationCancelled)
         {
             return health;

@@ -8,6 +8,7 @@ using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 using NSubstitute.Core;
+using NSubstitute.ExceptionExtensions;
 
 namespace MsgHatch.Domain.Tests.Unit.Outbox;
 
@@ -299,6 +300,27 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
             (1502, LogLevel.Warning, "t1", "Test"),
             (record.Id.Id, record.Level, record.GetStructuredStateValue("TenantId"), record.GetStructuredStateValue("Channel")));
         _ = failing.Received(1).ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_StoreOfATenantThrows_SkipsItLogsItsTenantAndClaimsTheOtherStores_A10()
+    {
+        // Arrange
+        Stores.Listed.Add(T1.Tenant!.Value);
+        var throwing = Substitute.For<IOutboxDispatchStore>();
+        throwing.ClaimDueAsync(default, default, default, default, Ct).ThrowsAsyncForAnyArgs(new IOException("disk"));
+        Stores.OutboxDispatchStores[T1] = throwing;
+        var ofT2 = await AddAsync(AMessage(T2));
+
+        // Act
+        var result = await ClaimAsync();
+
+        // Assert
+        var record = Assert.Single(Stores.Provider.LogRecords());
+        Assert.Equal(ofT2.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
+        Assert.Equal(
+            (1502, LogLevel.Warning, "t1", "500"),
+            (record.Id.Id, record.Level, record.GetStructuredStateValue("TenantId"), record.GetStructuredStateValue("ErrorCode")));
     }
 
     [Fact]

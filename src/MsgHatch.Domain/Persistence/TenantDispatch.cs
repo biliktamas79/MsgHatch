@@ -76,7 +76,7 @@ internal sealed class TenantDispatch<TStore>(
                 continue;
             }
 
-            var result = await claim(StoreOf(key), maxCount - messages.Count);
+            var result = await ClaimOfOneTenantAsync(claim, key, maxCount - messages.Count, ct);
             if (result.IsError && result.Error.Type == Errors.OperationCancelled)
             {
                 return result.Error;
@@ -228,6 +228,23 @@ internal sealed class TenantDispatch<TStore>(
             {
                 times.NextDueAtUtc[lane] = nextDueAtUtc;
             }
+        }
+    }
+
+    /// <summary>
+    /// Claims from the store of one tenant, and gives an exception of the store as its error, so that the claim skips only
+    /// this tenant and claims the other tenants (A-10).
+    /// </summary>
+    private async ValueTask<ErrorOr<ClaimResult<T>>> ClaimOfOneTenantAsync<T>(
+        Func<TStore, int, ValueTask<ErrorOr<ClaimResult<T>>>> claim, TenantKey key, int maxCount, CancellationToken ct)
+    {
+        try
+        {
+            return await claim(StoreOf(key), maxCount);
+        }
+        catch (Exception exception) when (!(exception is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return Boundary.ErrorOf(exception);
         }
     }
 

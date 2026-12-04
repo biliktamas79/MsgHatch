@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -36,6 +37,7 @@ internal sealed class InboxWork(
 
     public DateTime? LeaseUntilUtcOf(ReceivedMessage message) => message.Delivery.LeaseUntilUtc;
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ItemResult> ProcessAsync(ReceivedMessage message, CancellationToken recordCt, CancellationToken ct)
     {
         try
@@ -73,6 +75,7 @@ internal sealed class InboxWork(
             message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags, Errors.Exception.Code,
             Errors.Exception.Name, exception);
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<ErrorOr<NotificationResult>> RunPipelineAsync(ReceivedMessage message, CancellationToken ct)
     {
         if (!handlers.TryGetValue(message.Type, out var handler))
@@ -84,6 +87,7 @@ internal sealed class InboxWork(
         return await Boundary.RunAsync(() => handler.ProcessAsync(message, scope.ServiceProvider, ct), ct);
     }
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<ItemResult> RecordAsync(ReceivedMessage message, Error? error, CancellationToken recordCt)
     {
         var triedAtUtc = time.GetUtcNowDateTime();

@@ -135,7 +135,12 @@ internal sealed class NotificationPipeline(
             return composed.Error;
         }
 
-        RecordFailedRoutes(registration.Type, composed.Value.Routes, composed.Value.Outcomes);
+        RecordFailedRoutes(received, composed.Value.Routes, composed.Value.Outcomes);
+        if (FirstTransientError(composed.Value.Outcomes) is { } transient)
+        {
+            return transient;
+        }
+
         return await StoreAsync(registration, composed.Value.Key, composed.Value.Outcomes, composed.Value.Skipped, ct);
     }
 
@@ -168,16 +173,37 @@ internal sealed class NotificationPipeline(
     private bool IsOnADisabledChannel(MessageTypeDescriptor? type, MessageRoute route) =>
         registry.FindChannel(route.Channel) is { Enabled: false } || type?.DisabledChannels?.Contains(route.Channel) == true;
 
-    private void RecordFailedRoutes(MessageType type, IReadOnlyList<MessageRoute> routes, ErrorOr<OutgoingMessage>[] outcomes)
+    private void RecordFailedRoutes(ReceivedMessage received, IReadOnlyList<MessageRoute> routes, ErrorOr<OutgoingMessage>[] outcomes)
     {
         for (var position = 0; position < outcomes.Length; position++)
         {
             var outcome = outcomes[position];
             if (outcome.IsError)
             {
-                metrics.RecordRouteFailed(type, routes[position].Channel, outcome.Error!);
+                var (channel, error) = (routes[position].Channel, outcome.Error!);
+                metrics.RecordRouteFailed(received.Type, channel, error);
+                Loggers.For<NotificationPipeline>(services).RouteOfAChannelFailed(
+                    received.Delivery.Id, received.Type.Name, received.Tenant?.Value, received.Flags, channel.Name, error.Type.Code,
+                    error.Type.Name, error.Message);
             }
         }
+    }
+
+    /// <summary>
+    /// The first transient error of a route, for example <see cref="Errors.Unavailable"/> of a template store. It fails the
+    /// event before the store, so the inbox tries the whole event again (A-7).
+    /// </summary>
+    private static Error? FirstTransientError(ErrorOr<OutgoingMessage>[] outcomes)
+    {
+        foreach (var outcome in outcomes)
+        {
+            if (outcome.IsError && outcome.Error!.Type.IsTransient)
+            {
+                return outcome.Error;
+            }
+        }
+
+        return null;
     }
 
     private void RecordStored(OutgoingMessage[] messages)
@@ -437,9 +463,22 @@ internal sealed class NotificationPipeline(
         }
     }
 
+    /// <summary>
+    /// Notifies one topic. The outgoing messages are already stored, so a signal that fails or throws only writes a log record,
+    /// and the dispatcher finds the messages with its next poll (D102, A-18).
+    /// </summary>
     private async ValueTask NotifyAsync(DispatchTopic topic, CancellationToken ct)
     {
-        var error = await signal.NotifyAsync(topic, ct);
+        Error? error;
+        try
+        {
+            error = await signal.NotifyAsync(topic, ct);
+        }
+        catch (Exception exception)
+        {
+            error = Boundary.ErrorOf(exception);
+        }
+
         if (error is not null)
         {
             Loggers.For<NotificationPipeline>(services).NotifyFailed(topic.Name, error.Type.Code, error.Type.Name, error.Message);
