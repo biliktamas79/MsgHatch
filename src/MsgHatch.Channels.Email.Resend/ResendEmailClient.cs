@@ -76,7 +76,8 @@ public sealed class ResendEmailClient(
 
     /// <summary>
     /// Reads the domains of the account. Resend answers a key that can only send with 401 <c>restricted_api_key</c>,
-    /// which proves that the key is valid and that the API answers.
+    /// which proves that the key is valid and that the API answers. An error of the API key gives
+    /// <see cref="Errors.Unauthenticated"/> (D448).
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null when Resend accepts emails of the key, else the error.</returns>
@@ -149,13 +150,25 @@ public sealed class ResendEmailClient(
         _ => ResendError(Errors.Rejected, status, name),
     };
 
-    private static Error HealthErrorOf(HttpStatusCode status, string? name) =>
-        ResendError(status == HttpStatusCode.TooManyRequests ? Errors.RateLimited : Errors.Unavailable, status, name);
+    private static Error HealthErrorOf(HttpStatusCode status, string? name) => status switch
+    {
+        HttpStatusCode.TooManyRequests => ResendError(Errors.RateLimited, status, name),
+        _ when IsAnErrorOfTheApiKey(status, name) || IsAKeyThatTheDomainsRequestRefuses(status, name) =>
+            ResendError(Errors.Unauthenticated, status, name),
+        _ => ResendError(Errors.Unavailable, status, name),
+    };
+
+    /// <summary>
+    /// Resend answers <c>GET /domains</c> with 400 <c>validation_error</c> for a key that it does not know. The request
+    /// has no input, so the error comes from the key (D448).
+    /// </summary>
+    private static bool IsAKeyThatTheDomainsRequestRefuses(HttpStatusCode status, string? name) =>
+        status == HttpStatusCode.BadRequest && name == "validation_error";
 
     private Error ApiKeyErrorOf(HttpStatusCode status, string? name)
     {
         _logger.ApiKeyCannotSend((int)status, name);
-        return ResendError(Errors.Unavailable, status, name);
+        return ResendError(Errors.Unauthenticated, status, name);
     }
 
     private static Error ResendError(ErrorType type, HttpStatusCode status, string? name) =>

@@ -20,7 +20,7 @@ public sealed class ResendTestDriver : IEmailClientTestDriver
     public void CanSend() => Api.RespondsWith(HttpStatusCode.OK, """{"object":"list","data":[]}""");
 
     public void CannotSend() =>
-        Api.RespondsWith(HttpStatusCode.Forbidden, FakeResendApi.ErrorBody(403, "suspended_api_key", "This API key is suspended"));
+        Api.RespondsWith(HttpStatusCode.ServiceUnavailable, FakeResendApi.ErrorBody(503, "service_unavailable", "API is temporarily unavailable"));
 
     private static int StatusOf(ErrorType type) =>
         type == Errors.Rejected ? 422

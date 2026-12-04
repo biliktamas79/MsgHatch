@@ -49,6 +49,10 @@ The example has no `ApiKey`, because the key comes from a secret store, for exam
 
 ## Version history
 
+### 0.20.0 (2026-12-05)
+
+- Breaking: an error of the API key gives `Errors.Unauthenticated` (D440), in place of `Errors.Unavailable` (D448). A send gives it for each 401, and for a 403 `restricted_api_key` or `suspended_api_key`, with the Critical event 3000 as before. The health check gives it for a 401 other than `restricted_api_key`, for a 400 `validation_error`, and for a 403 `restricted_api_key` or `suspended_api_key`, with no event as before. A 401 `restricted_api_key` of the health check stays a success, because it comes from a valid key that can only send. The type is transient, so the messages stay pending, and the channel goes down after `ErrorThreshold` errors, as before. The public API does not change.
+
 ### 0.19.0 (2026-12-04)
 
 - The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change. The rule `MaxLength(100)` of `SenderName` suppresses the trim warning IL2026 of the attribute, because the source-generated validator checks the rule with no reflection. A name of more than 100 characters still fails the startup validation.
