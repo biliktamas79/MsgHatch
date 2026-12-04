@@ -107,8 +107,8 @@ public sealed class AmazonSimpleEmailServiceClient(
         _ when _classifiers.Classify(exception) is { } type => SesError(type, exception),
         TooManyRequestsException or LimitExceededException => SesError(Errors.RateLimited, exception),
         AmazonServiceException refused when AwsCredentialFailures.IsRefused(refused) => RefusedCredentialsErrorOf(refused),
-        SendingPausedException or AccountSuspendedException or AmazonServiceException { StatusCode: HttpStatusCode.Forbidden } =>
-            AccountErrorOf(exception),
+        SendingPausedException or AccountSuspendedException
+            or AmazonServiceException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => AccountErrorOf(exception),
         HttpRequestException or AmazonServiceException { StatusCode: >= HttpStatusCode.InternalServerError } =>
             SesError(Errors.Unavailable, exception),
         MessageRejectedException or BadRequestException or MailFromDomainNotVerifiedException or NotFoundException =>
@@ -127,8 +127,8 @@ public sealed class AmazonSimpleEmailServiceClient(
     }
 
     /// <summary>
-    /// The error of an account that SES does not let send: a paused or suspended account, or a 403 of missing permissions
-    /// (G-3 of D385). The reason of the log record is the error code of AWS, for example <c>AccessDeniedException</c>, or
+    /// The error of an account that SES does not let send: a paused or suspended account, or a 401 or 403 of missing
+    /// permissions (G-3 of D385, D447). The reason of the log record is the error code of AWS, for example <c>AccessDeniedException</c>, or
     /// else the name of the exception type.
     /// </summary>
     private Error AccountErrorOf(Exception exception)

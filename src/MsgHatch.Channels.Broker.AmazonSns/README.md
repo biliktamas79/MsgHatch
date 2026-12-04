@@ -55,6 +55,7 @@ services.AddMsgHatch()
 ### 0.20.0 (2026-12-05)
 
 - Breaking: credentials that AWS refuses give `Errors.Unauthenticated` (D440) and the Critical record 2311 with the error code of AWS, in place of `Errors.Exception` and no record (D446, D450). The codes are `InvalidClientTokenId`, `UnrecognizedClientException`, `SignatureDoesNotMatch`, `InvalidSignatureException`, `IncompleteSignature`, `MissingAuthenticationToken`, `MissingAuthenticationTokenException`, `ExpiredToken`, and `ExpiredTokenException`, and the exception `InvalidSecurityException`. The type is transient, so the messages stay pending, and the channel goes down after `ErrorThreshold` errors (D86). The public API does not change.
+- Breaking: each other AWS error with the status 401 or 403, for example `AccessDenied`, `AccessDeniedException`, `NotAuthorized`, or `OptInRequired`, gives `Errors.Unavailable` and the Critical record 2310, as a missing topic and `AuthorizationErrorException` do (D447). The reason of the record is the AWS error code. Before, these errors gave `Errors.Exception` and no record.
 
 ### 0.19.0 (2026-12-04)
 

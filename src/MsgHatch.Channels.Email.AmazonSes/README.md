@@ -50,7 +50,7 @@ services.AddMsgHatch()
 
 ## Permissions
 
-The credentials need two IAM actions: `ses:SendEmail` for each email, and `ses:GetAccount` for the health check of the channel. When AWS refuses the credentials, for example an access key that AWS does not know, the client logs the Critical record 2101 with the error code of AWS, and gives `Errors.Unauthenticated` (D446). When SES refuses a call with 403 for another reason, for example a missing permission, the client logs the Critical record 2100 with the error code of AWS, and gives `Errors.Unavailable`. The channel then stays down until the health check passes (D106).
+The credentials need two IAM actions: `ses:SendEmail` for each email, and `ses:GetAccount` for the health check of the channel. When AWS refuses the credentials, for example an access key that AWS does not know, the client logs the Critical record 2101 with the error code of AWS, and gives `Errors.Unauthenticated` (D446). When SES refuses a call with 401 or 403 for another reason, for example a missing permission, the client logs the Critical record 2100 with the error code of AWS, and gives `Errors.Unavailable`. The channel then stays down until the health check passes (D106).
 
 ## Addresses
 
@@ -61,6 +61,7 @@ Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with
 ### 0.20.0 (2026-12-05)
 
 - Breaking: credentials that AWS refuses give `Errors.Unauthenticated` (D440) and the Critical record 2101 with the error code of AWS, in place of `Errors.Unavailable` and the record 2100 (D446, D450). The codes are `UnrecognizedClientException`, `InvalidClientTokenId`, `SignatureDoesNotMatch`, `InvalidSignatureException`, `IncompleteSignature`, `MissingAuthenticationToken`, `MissingAuthenticationTokenException`, `ExpiredToken`, and `ExpiredTokenException`. The type is transient, so the messages stay pending, and the channel goes down after `ErrorThreshold` errors, as before. The public API does not change.
+- Breaking: an AWS error with the status 401, for example `NotAuthorized`, gives the error of the account: the Critical record 2100 with the error code of AWS, and `Errors.Unavailable`, as a 403 does (D447). Before, it gave `Errors.Exception` and no record.
 
 ### 0.19.0 (2026-12-04)
 

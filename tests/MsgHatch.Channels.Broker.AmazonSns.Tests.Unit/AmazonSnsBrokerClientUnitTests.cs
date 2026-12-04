@@ -62,6 +62,10 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         { "a KMS key in an invalid state", new KMSInvalidStateException("Invalid state."), 503 },
         { "a KMS key that does not exist", new KMSNotFoundException("Not found."), 503 },
         { "a KMS subscription that is missing", new KMSOptInRequiredException("Opt-in required."), 503 },
+        { "D447: no access", AServiceError("AccessDenied", 403), 503 },
+        { "D447: no access, of the JSON protocol", AServiceError("AccessDeniedException", 403), 503 },
+        { "D447: an action that the account may not do", AServiceError("NotAuthorized", 401), 503 },
+        { "D447: no subscription of the service", AServiceError("OptInRequired", 403), 503 },
         { "no network", new HttpRequestException("No connection."), 503 },
         { "an internal error of SNS", new InternalErrorException("Internal error."), 503 },
         { "an HTTP 499 response", AnHttpError(499), 500 },
@@ -112,6 +116,19 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         { "a KMS key in an invalid state", new KMSInvalidStateException("Invalid state: x-secret.") },
         { "a KMS key that does not exist", new KMSNotFoundException("Not found: x-secret.") },
         { "a KMS subscription that is missing", new KMSOptInRequiredException("Opt-in required: x-secret.") },
+    };
+
+    public static TheoryData<string, Exception, string> AdministratorReasonRows => new()
+    {
+        { "D447: no access", AServiceError("AccessDenied", 403), "AccessDenied" },
+        { "D447: no access, of the JSON protocol", AServiceError("AccessDeniedException", 403), "AccessDeniedException" },
+        { "D447: an action that the account may not do", AServiceError("NotAuthorized", 401), "NotAuthorized" },
+        { "D447: no subscription of the service", AServiceError("OptInRequired", 403), "OptInRequired" },
+        {
+            "an exception with a type of its own: the name of the type",
+            new AuthorizationErrorException("Not authorized.", AwsErrorType.Sender, "AuthorizationError", "request-1", HttpStatusCode.Forbidden),
+            "AuthorizationErrorException"
+        },
     };
 
     public static TheoryData<string, string> InvalidHeaderNameRows => new()
@@ -387,6 +404,23 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
         Assert.Equal((row, LogLevel.Critical, 2310, false), (row, record.Level, record.Id.Id, record.Message.Contains("x-secret", StringComparison.Ordinal)));
+        await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
+    }
+
+    [Theory]
+    [MemberData(nameof(AdministratorReasonRows))]
+    public async Task PublishAsync_ErrorThatNeedsAnAdministrator_LogsTheCriticalRecord2310WithTheReasonOfTheRow_D447(
+        string row, Exception exception, string expectedReason)
+    {
+        // Arrange
+        _sns.PublishAsync(default(PublishRequest)!, Ct).ThrowsAsyncForAnyArgs(exception);
+
+        // Act
+        await Client.PublishAsync(APublish(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal((row, LogLevel.Critical, 2310, expectedReason), (row, record.Level, record.Id.Id, record.GetStructuredStateValue("Reason")));
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
     }
 

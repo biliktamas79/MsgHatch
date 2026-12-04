@@ -50,6 +50,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "an HTTP 500 response", AnHttpError(500), 503 },
         { "an HTTP 501 response", AnHttpError(501), 503 },
         { "an HTTP 403 response", AnHttpError(403), 503 },
+        { "D447: an action that the account may not do, with the status 401", AnAuthorizationError("NotAuthorized", 401), 503 },
         { "a rejected message", new MessageRejectedException("Rejected."), 403 },
         { "a bad request", new BadRequestException("Bad request."), 403 },
         { "a MAIL FROM domain that is not verified", new MailFromDomainNotVerifiedException("Not verified."), 403 },
@@ -87,6 +88,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "sending paused", new SendingPausedException($"Sending is paused for {_address}.") },
         { "account suspended", new AccountSuspendedException($"The account of {_address} is suspended.") },
         { "no permission", AnAccessDenied() },
+        { "D447: an action that the account may not do, with the status 401", AnAuthorizationError("NotAuthorized", 401) },
     };
 
     public static TheoryData<string, string, string?, string> SenderAddressRows => new()
@@ -460,6 +462,9 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
 
     private static AmazonSimpleEmailServiceV2Exception AnAccessDenied() =>
         new($"User {_address} is not authorized to perform this action.", AwsErrorType.Sender, "AccessDeniedException", "request-1", HttpStatusCode.Forbidden);
+
+    private static AmazonSimpleEmailServiceV2Exception AnAuthorizationError(string errorCode, int statusCode) =>
+        new($"User {_address} is not authorized to perform this action.", AwsErrorType.Sender, errorCode, "request-1", (HttpStatusCode)statusCode);
 
     private static AmazonSimpleEmailServiceV2Exception ARefusedCredential(string errorCode) =>
         new($"The security token of {_address} is not valid.", AwsErrorType.Sender, errorCode, "request-1", HttpStatusCode.Forbidden);
