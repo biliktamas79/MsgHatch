@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Time
 @* The history of one channel (D279): a timeline bar of the last 30 days, red where the channel was down, and the list of its state rows, newest first. *@
@@ -55,6 +56,7 @@
 </AdminDialog>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private RegistryChannel? _loaded;
     private IReadOnlyList<ChannelState>? _rows;
     private IReadOnlyList<TimelineSegment> _segments = [];
@@ -86,7 +88,7 @@
         }
 
         _nowUtc = Time.GetUtcNow().UtcDateTime;
-        var history = await Queries.GetChannelHistoryAsync(channel.Id, CancellationToken.None);
+        var history = await Queries.GetChannelHistoryAsync(channel.Id, _life.Token);
         if (history.IsError)
         {
             _error = history.Error;
@@ -95,4 +97,7 @@
 
         (_rows, _segments) = (history.Value, ChannelTimeline.Of(history.Value, _nowUtc));
     }
+
+    /// <summary>Cancels the calls of the dialog when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

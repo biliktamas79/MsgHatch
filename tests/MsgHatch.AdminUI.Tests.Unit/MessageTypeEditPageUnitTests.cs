@@ -4,6 +4,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -226,6 +227,20 @@ public sealed class MessageTypeEditPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(("", "display-name Sms"), (before, MarkedOf(cut)));
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()));
+        Render<MessageTypeEditPage>(parameters => parameters.Add(page => page.TypeName, "Requests"));
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     /// <summary>The entry of Requests with no stored text, enabled, at revision 0, with only the box of Email cleared.</summary>

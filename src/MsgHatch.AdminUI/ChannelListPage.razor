@@ -1,4 +1,5 @@
 @attribute [Route(RegistryAdminRoutes.Channels)]
+@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Time
 @* The channels of the registry, with their features, their enabled flag, the number of their message types (D272), their state with its history (D279), the channel check (D283), the edit page (D287), the pending messages with Pause and Resume (D297), and the up time of 1 day, 1 week, and 30 days from the state rows. *@
@@ -68,6 +69,7 @@
 <ChannelPauseDialog Channel="_pauseChannel" OnClose="() => _pauseChannel = null" OnPaused="PausedAsync" />
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private ErrorOr<IReadOnlyList<RegistryChannel>>? _channels;
     private Dictionary<ChannelId, int> _messageTypeCounts = [];
     private static readonly (string Key, string Label, TimeSpan Window)[] _upTimeWindows =
@@ -101,7 +103,7 @@
     {
         _checking = true;
         _check = null;
-        _check = await Commands.CheckChannelAsync(channel, CancellationToken.None);
+        _check = await Commands.CheckChannelAsync(channel, _life.Token);
         await ReadChannelsAsync();
         _checking = false;
     }
@@ -110,7 +112,7 @@
     private async Task ResumeAsync(ChannelId channel)
     {
         _resuming = true;
-        _actionError = await DeliveryCommands.ResumeChannelAsync(channel, CancellationToken.None);
+        _actionError = await DeliveryCommands.ResumeChannelAsync(channel, _life.Token);
         await ReadChannelsAsync();
         _resuming = false;
     }
@@ -128,7 +130,7 @@
         Error? error = null;
         foreach (var channel in channels.DistinctBy(static channel => channel.Id))
         {
-            var history = await Queries.GetChannelHistoryAsync(channel.Id, CancellationToken.None);
+            var history = await Queries.GetChannelHistoryAsync(channel.Id, _life.Token);
             if (history.IsError)
             {
                 error ??= history.Error;
@@ -144,11 +146,11 @@
     private async Task ReadChannelsAsync()
     {
         _nowUtc = Time.GetUtcNow().UtcDateTime;
-        var statuses = await DeliveryQueries.GetChannelsAsync(CancellationToken.None);
+        var statuses = await DeliveryQueries.GetChannelsAsync(_life.Token);
         _deliveryError = statuses.IsError ? statuses.Error : null;
         _statuses = statuses.IsError ? [] : statuses.Value.DistinctBy(static status => status.Descriptor.Id).ToDictionary(static status => status.Descriptor.Id);
-        var channels = await Queries.GetChannelsAsync(CancellationToken.None);
-        var types = channels.IsError ? channels.Error : await Queries.GetMessageTypesAsync(CancellationToken.None);
+        var channels = await Queries.GetChannelsAsync(_life.Token);
+        var types = channels.IsError ? channels.Error : await Queries.GetMessageTypesAsync(_life.Token);
         if (types.IsError)
         {
             _channels = types.Error;
@@ -160,4 +162,7 @@
         await ReadHistoriesAsync(channels.Value);
         _channels = channels;
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

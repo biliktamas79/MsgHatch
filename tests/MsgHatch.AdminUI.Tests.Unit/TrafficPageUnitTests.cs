@@ -4,6 +4,7 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -327,5 +328,19 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         // Assert
         Assert.Empty(cut.FindAll("[data-dialog]"));
         DeliveryCommands.DidNotReceiveWithAnyArgs().PurgeAsync(default, default, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(DeliveryQueries.GetTrafficAsync(Arg.Any<TrafficQuery>(), Arg.Any<CancellationToken>()));
+        Render<TrafficPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 }

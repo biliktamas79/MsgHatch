@@ -4,6 +4,7 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -169,6 +170,20 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
         // Assert
         Assert.Equal(AdminErrors.UnavailableText, cut.Find(".alert-danger").TextContent);
         DeliveryQueries.Received(1).GetReceivedMessagesAsync(Arg.Is<InboxQuery>(query => IsOneMessage(query)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(DeliveryQueries.GetReceivedMessagesAsync(Arg.Any<InboxQuery>(), Arg.Any<CancellationToken>()));
+        RenderPage();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private static bool IsOneMessage(InboxQuery query) =>

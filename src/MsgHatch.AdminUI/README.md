@@ -32,6 +32,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 ### 0.16.1 (2026-12-03)
 
 - The page Live traffic renders at most one time each second, so the backfill of the kept seconds renders one time at its end, and not one time for each second (I-4). Its history computes the bars one time for each change of its seconds or its interval.
+- Each page and dialog that calls an API cancels its calls when it closes, and makes no navigation and no callback after a call that its close cancelled (D384). The page Live traffic starts no watch after its close (I-2).
 
 ### 0.16.0 (2026-12-02)
 

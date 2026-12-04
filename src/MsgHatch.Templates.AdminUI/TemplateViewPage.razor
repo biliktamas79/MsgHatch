@@ -1,4 +1,5 @@
 @attribute [Route(TemplateAdminRoutes.ViewTemplate)]
+@implements IDisposable
 @inject IServiceProvider Services
 @* The read-only view of one part of a template: the metadata, the stored text with the highlight of D252, and the buttons Edit and Back (D257). *@
 
@@ -47,6 +48,7 @@
 </AdminEditPage>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private TemplateLookup? _lookup;
     private TemplateSource? _source;
     private bool _hasSample;
@@ -85,8 +87,8 @@
             return;
         }
 
-        var parts = await Queries.GetTemplatePartsAsync(lookup.Value.Type, CancellationToken.None);
-        var source = parts.IsError ? parts.Error : await Queries.GetTemplateAsync(lookup.Value, CancellationToken.None);
+        var parts = await Queries.GetTemplatePartsAsync(lookup.Value.Type, _life.Token);
+        var source = parts.IsError ? parts.Error : await Queries.GetTemplateAsync(lookup.Value, _life.Token);
         if (source.IsError)
         {
             _loadError = source.Error;
@@ -95,4 +97,7 @@
 
         (_lookup, _source, _hasSample) = (lookup.Value, source.Value, TemplateParts.Of(parts.Value, lookup.Value)?.HasSample == true);
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

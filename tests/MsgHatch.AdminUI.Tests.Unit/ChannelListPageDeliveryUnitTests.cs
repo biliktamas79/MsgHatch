@@ -1,10 +1,12 @@
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using MsgHatch.AdminUI.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -200,6 +202,24 @@ public sealed class ChannelListPageDeliveryUnitTests : RegistryPageContext
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find("[data-action-error] .alert-danger").TextContent);
         DeliveryCommands.Received(1).ResumeChannelAsync(Sms, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConfirmPause_PageClosesBeforeAPauseThatSucceedsEnds_ReadsTheChannelsNoSecondTime_D384()
+    {
+        // Arrange
+        var pause = CallUntilTheClose.Of(DeliveryCommands.PauseChannelAsync(Email, null, Arg.Any<CancellationToken>()), (Error?)null);
+        var cut = Render<ChannelListPage>();
+        cut.Find("[data-action=pause]").Click();
+        var pausing = cut.Find("[data-action=confirm-pause]").ClickAsync(new MouseEventArgs());
+
+        // Act
+        await DisposeComponentsAsync();
+        await CallUntilTheClose.EndOf(pausing);
+
+        // Assert
+        Assert.True(pause.Token?.IsCancellationRequested);
+        await DeliveryQueries.Received(1).GetChannelsAsync(Arg.Any<CancellationToken>());
     }
 
     private static ChannelStatus Status(ChannelId channel, int pending, int pendingTest, DateTime? oldestDue) =>

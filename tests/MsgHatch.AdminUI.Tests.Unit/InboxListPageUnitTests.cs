@@ -4,6 +4,7 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -276,6 +277,20 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
         DeliveryCommands.Received(1).CancelReceivedAsync(_failed, Arg.Any<CancellationToken>());
         DeliveryCommands.DidNotReceiveWithAnyArgs().RetryReceivedAsync(default!, Arg.Any<CancellationToken>());
         DeliveryQueries.Received(2).GetReceivedMessagesAsync(_failed, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(DeliveryQueries.GetReceivedMessagesAsync(Arg.Any<InboxQuery>(), Arg.Any<CancellationToken>()));
+        Render<InboxListPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private static (bool Retry, bool Cancel) BulkActionsDisabled(IRenderedComponent<InboxListPage> cut) =>

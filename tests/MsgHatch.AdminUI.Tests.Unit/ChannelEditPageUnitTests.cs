@@ -4,6 +4,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -231,6 +232,20 @@ public sealed class ChannelEditPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(("", "description enabled"), (before, MarkedOf(cut)));
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetChannelsAsync(Arg.Any<CancellationToken>()));
+        Render<ChannelEditPage>(parameters => parameters.Add(page => page.ChannelName, "Email"));
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private static string MarkedOf(IRenderedComponent<ChannelEditPage> cut) =>

@@ -1,4 +1,5 @@
 @attribute [Route(RegistryAdminRoutes.MessageTypeEditTemplate)]
+@implements IDisposable
 @inject IServiceProvider Services
 @* The edit page of the stored settings of one message type (D284, D287): the display name, the description, the enabled flag, and a check box "Send on {channel}" for each channel of the message type. A cleared box puts its channel into DisabledChannels. Reset deletes the stored entry after a question. *@
 
@@ -85,6 +86,7 @@
 }
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private RegistryMessageType? _type;
     private string _displayName = string.Empty;
     private string _description = string.Empty;
@@ -115,7 +117,7 @@
     private async Task ReadAsync()
     {
         _loadError = null;
-        var types = await Queries.GetMessageTypesAsync(CancellationToken.None);
+        var types = await Queries.GetMessageTypesAsync(_life.Token);
         if (types.IsError)
         {
             (_type, _loadError) = (null, types.Error);
@@ -152,7 +154,7 @@
         var entry = new MessageTypeEntry(
             type.Type, RegistryTexts.StoredValueOf(_displayName), RegistryTexts.StoredValueOf(_description), _enabled,
             [.. type.Channels.Where(_disabled.Contains)], type.Revision, default);
-        var saved = await Commands.SaveMessageTypeAsync(entry, CancellationToken.None);
+        var saved = await Commands.SaveMessageTypeAsync(entry, _life.Token);
         _formError = saved.Error;
         if (saved.IsSuccess || saved.Error?.Type == Errors.Conflict)
         {
@@ -167,7 +169,7 @@
     {
         _confirmReset = false;
         (_busy, _saved) = (true, false);
-        _formError = await Commands.ResetMessageTypeAsync(type.Type, CancellationToken.None);
+        _formError = await Commands.ResetMessageTypeAsync(type.Type, _life.Token);
         if (_formError is null)
         {
             await ReadAsync();
@@ -199,4 +201,7 @@
         changes.AddRange(type.Channels.Where(channel => SendOnChanged(type, channel)).Select(static channel => $"Send on {channel.Name}"));
         return changes;
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

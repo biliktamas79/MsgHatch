@@ -23,6 +23,10 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- Each page and the subscription editor cancel their calls when they close, and make no navigation and no callback after a call that the close cancelled (D384).
+
 ### 0.16.0 (2026-12-02)
 
 - The subscription list reads one page of the API at a time, with the buttons Previous and Next (D377). The store applies the level and the message type. The page applies the other filters to the items of each page, so a page can show fewer rows than the API gave. The column "Subscriptions" of the message types page reads the counts with one call.

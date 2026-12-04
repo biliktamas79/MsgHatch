@@ -4,7 +4,9 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Subscriptions.AdminUI.Tests.Unit.TestTypes;
+using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Verification;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 using static MsgHatch.Subscriptions.AdminUI.Tests.Unit.TestTypes.SubscriptionTestData;
 
@@ -81,6 +83,20 @@ public sealed class RoutingVerificationPageUnitTests : SubscriptionPageContext
         // Assert
         Assert.Equal("400", cut.Find(".alert-danger").GetAttribute("data-error-code"));
         Verifier.DidNotReceiveWithAnyArgs().VerifyAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetMessageTypesAsync(Arg.Any<MessageTypeQuery>(), Arg.Any<CancellationToken>()));
+        Render<RoutingVerificationPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private static RoutingVerificationRequest ARequestOf(UserId[] users, string[] languages, MessageType? type) =>

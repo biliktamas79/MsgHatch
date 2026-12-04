@@ -1,4 +1,5 @@
 @attribute [Route(DeliveryAdminRoutes.OutgoingMessageTemplate)]
+@implements IDisposable
 @inject IServiceProvider Services
 @* The page of one outgoing message (D296): its summary, its tries, its trace as formatted JSON, its content only on request, and Cancel and Retry on the query of its one id. *@
 
@@ -105,6 +106,7 @@
 </AdminEditPage>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private OutgoingMessageDetail? _detail;
     private Error? _loadError;
     private ErrorOr<DeliveryActionResult>? _result;
@@ -129,20 +131,23 @@
     private async Task LoadAsync()
     {
         (_detail, _loadError) = (null, null);
-        var detail = await Queries.GetOutgoingMessageAsync(Id, CancellationToken.None);
+        var detail = await Queries.GetOutgoingMessageAsync(Id, _life.Token);
         _detail = detail.IsError ? null : detail.Value;
         _loadError = detail.IsError ? detail.Error : null;
     }
 
-    private Task<ErrorOr<MessageContent>> LoadContentAsync() => Queries.GetOutgoingContentAsync(Id, CancellationToken.None).AsTask();
+    private Task<ErrorOr<MessageContent>> LoadContentAsync() => Queries.GetOutgoingContentAsync(Id, _life.Token).AsTask();
 
-    private async Task RetryAsync() => await ShowResultAsync(await Commands.RetryOutgoingAsync(OneMessage, CancellationToken.None));
+    private async Task RetryAsync() => await ShowResultAsync(await Commands.RetryOutgoingAsync(OneMessage, _life.Token));
 
-    private async Task CancelAsync() => await ShowResultAsync(await Commands.CancelOutgoingAsync(OneMessage, CancellationToken.None));
+    private async Task CancelAsync() => await ShowResultAsync(await Commands.CancelOutgoingAsync(OneMessage, _life.Token));
 
     private async Task ShowResultAsync(ErrorOr<DeliveryActionResult> result)
     {
         _result = result;
         await LoadAsync();
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

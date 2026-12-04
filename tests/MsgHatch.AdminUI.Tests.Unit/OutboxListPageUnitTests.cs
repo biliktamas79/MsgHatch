@@ -5,6 +5,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -532,6 +533,20 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         // Assert
         Assert.Empty(cut.FindAll("[data-action-result]"));
         DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(Status: DeliveryStatus.Pending), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(DeliveryQueries.GetOutgoingMessagesAsync(Arg.Any<OutboxQuery>(), Arg.Any<CancellationToken>()));
+        Render<OutboxListPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private static (bool Retry, bool Cancel) BulkActionsDisabled(IRenderedComponent<OutboxListPage> cut) =>

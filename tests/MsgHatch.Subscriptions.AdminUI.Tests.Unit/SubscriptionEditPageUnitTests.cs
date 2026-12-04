@@ -1,10 +1,12 @@
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using MsgHatch.AdminUI;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Subscriptions.AdminUI.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Api.Contracts;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 using static MsgHatch.Subscriptions.AdminUI.Tests.Unit.TestTypes.SubscriptionTestData;
 
@@ -342,6 +344,37 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal(("", "msghatch-edit-company msghatch-edit-settings msghatch-edit-mandatory"), (before, MarkedOf(cut)));
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetChannelsAsync(Arg.Any<CancellationToken>()));
+        RenderEdit();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ClickDelete_ConfirmedAndThePageClosesBeforeADeleteThatSucceedsEnds_OpensNoList_D384()
+    {
+        // Arrange
+        var delete = CallUntilTheClose.Of(Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()), (Error?)null);
+        var cut = RenderEdit();
+        cut.Find("[data-action=delete]").Click();
+        var deleting = cut.Find("[data-action=confirm-delete]").ClickAsync(new MouseEventArgs());
+
+        // Act
+        await DisposeComponentsAsync();
+        await CallUntilTheClose.EndOf(deleting);
+
+        // Assert
+        Assert.Equal((true, "http://localhost/"), (delete.Token?.IsCancellationRequested, Navigation.Uri));
     }
 
     private static string MarkedOf(IRenderedComponent<SubscriptionEditPage> cut) => string.Join(' ', cut.FindAll(".border-warning").Select(static field => field.Id));

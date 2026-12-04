@@ -4,6 +4,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.AdminUI.Tests.Unit.TestTypes;
 using MsgHatch.Templates.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 using static MsgHatch.Templates.AdminUI.Tests.Unit.TestTypes.TemplateTestData;
 
@@ -439,6 +440,20 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         Assert.Equal((AdminErrors.RejectedText, 1), (cut.Find("[data-list-body] > .alert-danger").TextContent, cut.FindAll("tr[data-row]").Count));
         Commands.Received(1).DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>());
         Queries.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetTemplatePartsAsync(Arg.Any<MessageType?>(), Arg.Any<CancellationToken>()));
+        Render<TemplateListPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private void AssertReadThePartsAndAllTemplatesOnce()

@@ -1,4 +1,5 @@
 @attribute [Route(DeliveryAdminRoutes.Traffic)]
+@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Clock
 @* The traffic page (D298): the counts of the inbox and of the outbox with the filters of TrafficQuery, each count with a link to its list, "Delete test data", and "Purge". *@
@@ -98,6 +99,7 @@
 </AdminDialog>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private const int _defaultMaxCount = 1000;
     private readonly DeliveryFilters _filters = new();
     private ErrorOr<TrafficReport>? _report;
@@ -129,7 +131,7 @@
     {
         _report = null;
         var query = _filters.ToTrafficQuery();
-        _report = query.IsError ? query.Error : await Queries.GetTrafficAsync(query.Value, CancellationToken.None);
+        _report = query.IsError ? query.Error : await Queries.GetTrafficAsync(query.Value, _life.Token);
     }
 
     private string InboxOf(MessageCount row) =>
@@ -141,7 +143,7 @@
     private async Task DeleteTestDataAsync()
     {
         _deleteOpen = false;
-        _deleted = await Commands.DeleteTestDataAsync(CancellationToken.None);
+        _deleted = await Commands.DeleteTestDataAsync(_life.Token);
         await ReadAsync();
     }
 
@@ -159,7 +161,7 @@
             return;
         }
 
-        var deleted = await Commands.PurgeAsync(DateTime.SpecifyKind(_purgeBefore!.Value, DateTimeKind.Utc), _purgeMaxCount, CancellationToken.None);
+        var deleted = await Commands.PurgeAsync(DateTime.SpecifyKind(_purgeBefore!.Value, DateTimeKind.Utc), _purgeMaxCount, _life.Token);
         if (deleted.IsError)
         {
             _purgeError = deleted.Error;
@@ -169,4 +171,7 @@
         (_purgeOpen, _deleted) = (false, deleted);
         await ReadAsync();
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

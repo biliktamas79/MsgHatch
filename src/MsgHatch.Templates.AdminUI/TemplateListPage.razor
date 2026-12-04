@@ -1,4 +1,5 @@
 @attribute [Route(TemplateAdminRoutes.List)]
+@implements IDisposable
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
@@ -130,6 +131,7 @@
 </AdminDialog>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(500);
     private ErrorOr<IReadOnlyList<TemplatePartInfo>>? _parts;
     private ErrorOr<IReadOnlyList<TemplateEntry>>? _entries;
@@ -154,7 +156,7 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        _parts = await Queries.GetTemplatePartsAsync(type: null, CancellationToken.None);
+        _parts = await Queries.GetTemplatePartsAsync(type: null, _life.Token);
         await LoadEntriesAsync();
     }
 
@@ -166,7 +168,7 @@
         }
 
         _deleting = null;
-        _deleteError = await Commands.DeleteTemplateAsync(entry.Lookup, CancellationToken.None);
+        _deleteError = await Commands.DeleteTemplateAsync(entry.Lookup, _life.Token);
         if (_deleteError is null)
         {
             await LoadEntriesAsync();
@@ -190,7 +192,7 @@
             type = parsed.Value;
         }
 
-        var found = await Queries.GetTemplatesAsync(new TemplateQuery(type, OptionalOf(_companyFilter)), CancellationToken.None);
+        var found = await Queries.GetTemplatesAsync(new TemplateQuery(type, OptionalOf(_companyFilter)), _life.Token);
         if (load != _lastLoad)
         {
             return;
@@ -242,4 +244,7 @@
         parts is { IsSuccess: true } found ? found.Value.Select(static part => part.Part.Name).Distinct(StringComparer.Ordinal) : [];
 
     private static string? OptionalOf(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

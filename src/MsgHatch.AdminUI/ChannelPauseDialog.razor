@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject IServiceProvider Services
 @* The pause of a channel (D297): a note of at most 500 characters, which the dialog checks with DeliveryRules before the call, and the error of the call in the dialog. *@
 
@@ -17,6 +18,7 @@
 </AdminDialog>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private string _note = string.Empty;
     private Error? _error;
     private bool _pausing;
@@ -55,11 +57,14 @@
         }
 
         _pausing = true;
-        _error = await Commands.PauseChannelAsync(channel.Id, note, CancellationToken.None);
+        _error = await Commands.PauseChannelAsync(channel.Id, note, _life.Token);
         _pausing = false;
-        if (_error is null)
+        if (_error is null && !_life.IsCancellationRequested)
         {
             await OnPaused.InvokeAsync();
         }
     }
+
+    /// <summary>Cancels the calls of the dialog when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

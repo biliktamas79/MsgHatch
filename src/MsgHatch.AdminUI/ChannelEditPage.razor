@@ -1,4 +1,5 @@
 @attribute [Route(RegistryAdminRoutes.ChannelEditTemplate)]
+@implements IDisposable
 @inject IServiceProvider Services
 @* The edit page of the stored settings of one channel (D284, D287): the display name, the description, and the enabled flag. An empty text field saves null, which is the value of the code. Reset deletes the stored entry after a question. *@
 
@@ -73,6 +74,7 @@
 }
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private RegistryChannel? _channel;
     private string _displayName = string.Empty;
     private string _description = string.Empty;
@@ -102,7 +104,7 @@
     private async Task ReadAsync()
     {
         _loadError = null;
-        var channels = await Queries.GetChannelsAsync(CancellationToken.None);
+        var channels = await Queries.GetChannelsAsync(_life.Token);
         if (channels.IsError)
         {
             (_channel, _loadError) = (null, channels.Error);
@@ -125,7 +127,7 @@
         (_busy, _saved, _formError) = (true, false, null);
         var entry = new ChannelEntry(
             channel.Id, RegistryTexts.StoredValueOf(_displayName), RegistryTexts.StoredValueOf(_description), _enabled, channel.Revision, default);
-        var saved = await Commands.SaveChannelAsync(entry, CancellationToken.None);
+        var saved = await Commands.SaveChannelAsync(entry, _life.Token);
         _formError = saved.Error;
         if (saved.IsSuccess || saved.Error?.Type == Errors.Conflict)
         {
@@ -140,7 +142,7 @@
     {
         _confirmReset = false;
         (_busy, _saved) = (true, false);
-        _formError = await Commands.ResetChannelAsync(channel.Id, CancellationToken.None);
+        _formError = await Commands.ResetChannelAsync(channel.Id, _life.Token);
         if (_formError is null)
         {
             await ReadAsync();
@@ -169,4 +171,7 @@
 
         return changes;
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

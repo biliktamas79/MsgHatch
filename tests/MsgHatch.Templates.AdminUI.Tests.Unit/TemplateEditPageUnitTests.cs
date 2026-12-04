@@ -1,9 +1,12 @@
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using MsgHatch.AdminUI;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.AdminUI.DependencyInjection;
 using MsgHatch.Templates.AdminUI.Tests.Unit.TestTypes;
 using MsgHatch.Templates.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 using static MsgHatch.Templates.AdminUI.Tests.Unit.TestTypes.TemplateTestData;
 
@@ -508,6 +511,37 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
 
         // Assert
         Assert.Equal((false, true), (before, cut.Find("textarea").ClassList.Contains("border-warning")));
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetTemplatePartsAsync(Arg.Any<MessageType?>(), Arg.Any<CancellationToken>()));
+        RenderPage();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ClickDelete_ConfirmedAndThePageClosesBeforeADeleteThatSucceedsEnds_OpensNoList_D384()
+    {
+        // Arrange
+        var delete = CallUntilTheClose.Of(Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()), (Error?)null);
+        var cut = RenderPage();
+        cut.Find("[data-action=delete]").Click();
+        var deleting = cut.Find("[data-action=confirm-delete]").ClickAsync(new MouseEventArgs());
+
+        // Act
+        await DisposeComponentsAsync();
+        await CallUntilTheClose.EndOf(deleting);
+
+        // Assert
+        Assert.Equal((true, "http://localhost/"), (delete.Token?.IsCancellationRequested, Navigation.Uri));
     }
 
     private void GivenParts(params TemplatePartInfo[] parts) =>

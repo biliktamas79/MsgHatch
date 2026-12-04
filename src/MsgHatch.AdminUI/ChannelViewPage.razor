@@ -1,4 +1,5 @@
 @attribute [Route(RegistryAdminRoutes.ChannelTemplate)]
+@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Time
 @* The view of one channel: its values, its state with its history (D279), the message types that register it, each with its state on the channel (D272), its pending messages with Pause and Resume (D297), and Edit as its main action (D287). *@
@@ -98,6 +99,7 @@
 <ChannelPauseDialog Channel="_pauseOpen ? _channel : null" OnClose="() => _pauseOpen = false" OnPaused="PausedAsync" />
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private RegistryChannel? _channel;
     private IReadOnlyList<RegistryMessageType> _messageTypes = [];
     private Error? _loadError;
@@ -130,7 +132,7 @@
     private async Task ResumeAsync()
     {
         _resuming = true;
-        var error = await DeliveryCommands.ResumeChannelAsync(_channel!.Id, CancellationToken.None);
+        var error = await DeliveryCommands.ResumeChannelAsync(_channel!.Id, _life.Token);
         await ReadAsync();
         (_actionError, _resuming) = (error, false);
     }
@@ -145,11 +147,11 @@
     {
         (_channel, _messageTypes, _loadError, _status) = (null, [], null, null);
         _nowUtc = Time.GetUtcNow().UtcDateTime;
-        var statuses = await DeliveryQueries.GetChannelsAsync(CancellationToken.None);
+        var statuses = await DeliveryQueries.GetChannelsAsync(_life.Token);
         _deliveryError = statuses.IsError ? statuses.Error : null;
         _status = statuses.IsError ? null : statuses.Value.FirstOrDefault(status => string.Equals(status.Descriptor.Id.Name, ChannelName, StringComparison.Ordinal));
-        var channels = await Queries.GetChannelsAsync(CancellationToken.None);
-        var types = channels.IsError ? channels.Error : await Queries.GetMessageTypesAsync(CancellationToken.None);
+        var channels = await Queries.GetChannelsAsync(_life.Token);
+        var types = channels.IsError ? channels.Error : await Queries.GetMessageTypesAsync(_life.Token);
         if (types.IsError)
         {
             _loadError = types.Error;
@@ -164,4 +166,7 @@
 
         (_channel, _messageTypes) = (found, [.. types.Value.Where(type => type.Channels.Contains(found.Id))]);
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

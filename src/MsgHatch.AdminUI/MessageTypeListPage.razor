@@ -1,4 +1,5 @@
 @attribute [Route(RegistryAdminRoutes.MessageTypes)]
+@implements IDisposable
 @inject IServiceProvider Services
 @* The message types of the registry with their channels. Each channel links to its view page, and a disabled channel of the message type has a mark (D273). The columns of other admin UI packages follow, with their items as badges (D275). Each row ends with Edit (D287). *@
 
@@ -61,6 +62,7 @@
 </AdminListPage>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private ErrorOr<IReadOnlyList<RegistryMessageType>>? _types;
     private IReadOnlyList<IMessageTypeColumn> _columns = [];
     private readonly Dictionary<IMessageTypeColumn, IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> _cells = [];
@@ -71,7 +73,7 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        _types = await Queries.GetMessageTypesAsync(CancellationToken.None);
+        _types = await Queries.GetMessageTypesAsync(_life.Token);
         if (_types.Value.IsError)
         {
             return;
@@ -80,7 +82,7 @@
         _columns = [.. Services.GetServices<IMessageTypeColumn>()];
         foreach (var column in _columns)
         {
-            var cells = await column.GetCellsAsync(CancellationToken.None);
+            var cells = await column.GetCellsAsync(_life.Token);
             if (cells.IsError)
             {
                 _columnErrors.Add((column, cells.Error));
@@ -94,4 +96,7 @@
 
     private IReadOnlyList<MessageTypeCellItem> ItemsOf(IMessageTypeColumn column, MessageType type) =>
         _cells.TryGetValue(column, out var cells) && cells.TryGetValue(type, out var items) ? items : [];
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

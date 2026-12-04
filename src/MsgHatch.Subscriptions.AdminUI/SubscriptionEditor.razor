@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject IServiceProvider Services
 @inject IContentTypeRegistry Registry
 @inject NavigationManager Navigation
@@ -159,6 +160,7 @@
 </AdminEditPage>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private SubscriptionForm? _form;
     private SubscriptionForm? _stored;
     private Subscription? _subscription;
@@ -199,8 +201,8 @@
     protected override async Task OnParametersSetAsync()
     {
         (_form, _stored, _loadError, _formError, _saved) = (null, null, null, null, false);
-        var channels = await Queries.GetChannelsAsync(CancellationToken.None);
-        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), CancellationToken.None);
+        var channels = await Queries.GetChannelsAsync(_life.Token);
+        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
         _loadError = channels.Error ?? types.Error;
         if (_loadError is not null)
         {
@@ -216,7 +218,7 @@
 
     private async Task<Error?> LoadAsync(Guid id)
     {
-        var subscription = await Queries.GetSubscriptionAsync(id, CancellationToken.None);
+        var subscription = await Queries.GetSubscriptionAsync(id, _life.Token);
         if (subscription.IsError)
         {
             return subscription.Error;
@@ -265,7 +267,12 @@
                 return;
             }
 
-            var created = await Commands.CreateAsync(draft.Value, CancellationToken.None);
+            var created = await Commands.CreateAsync(draft.Value, _life.Token);
+            if (_life.IsCancellationRequested)
+            {
+                return;
+            }
+
             if (created.IsError)
             {
                 _formError = created.Error;
@@ -288,7 +295,7 @@
 
     private async Task UpdateAsync(Guid id, SubscriptionDraft draft)
     {
-        var updated = await Commands.UpdateAsync(id, _revision, draft, CancellationToken.None);
+        var updated = await Commands.UpdateAsync(id, _revision, draft, _life.Token);
         if (updated.IsError)
         {
             _formError = updated.Error.Type == Errors.Conflict ? await LoadAsync(id) ?? updated.Error : updated.Error;
@@ -308,9 +315,9 @@
         }
 
         _busy = true;
-        _formError = await Commands.DeleteAsync(id, CancellationToken.None);
+        _formError = await Commands.DeleteAsync(id, _life.Token);
         _busy = false;
-        if (_formError is null)
+        if (_formError is null && !_life.IsCancellationRequested)
         {
             Navigation.NavigateTo(SubscriptionAdminRoutes.List.TrimStart('/'));
         }
@@ -368,4 +375,7 @@
             + "of the company for the company level, or the user. For an event of a company, a channel with group delivery, "
             + "for example SignalR, sends one message to the group of the company.",
     };
+
+    /// <summary>Cancels the calls of the editor when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

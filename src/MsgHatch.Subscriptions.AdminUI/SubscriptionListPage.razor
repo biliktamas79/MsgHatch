@@ -1,4 +1,5 @@
 @attribute [Route(SubscriptionAdminRoutes.List)]
+@implements IDisposable
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @* The subscriptions in server pages in the order of the id (D377), with filters for the owner level, the message type, the kind, the channel, and the mandatory flag (D239), which apply at each change, and the dialog of a new subscription (D260). The store applies the level and the message type, and the page applies the other filters to the subscriptions of the server page. *@
@@ -111,6 +112,7 @@
 </DeleteDialog>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private bool _newOpen;
     private Subscription? _deleting;
     private Error? _deleteError;
@@ -148,8 +150,8 @@
     {
         _newOpen = New == true;
         StartWithTheFiltersOfTheAddress();
-        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), CancellationToken.None);
-        var channels = await Queries.GetChannelsAsync(CancellationToken.None);
+        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
+        var channels = await Queries.GetChannelsAsync(_life.Token);
         _types = types.IsSuccess ? [.. types.Value.Select(static state => state.Type.Name)] : [];
         _channels = channels.IsSuccess ? [.. channels.Value.Select(static channel => channel.Id.Name)] : [];
         await LoadAsync();
@@ -180,7 +182,7 @@
         }
 
         _deleting = null;
-        _deleteError = await Commands.DeleteAsync(subscription.Id, CancellationToken.None);
+        _deleteError = await Commands.DeleteAsync(subscription.Id, _life.Token);
         if (_deleteError is null)
         {
             await LoadAsync();
@@ -229,7 +231,7 @@
         }
 
         SubscriptionLevel? level = Enum.TryParse<SubscriptionLevel>(_levelFilter, out var known) && Enum.IsDefined(known) ? known : null;
-        var found = await Queries.GetSubscriptionsAsync(new SubscriptionQuery(Type: type, Level: level, After: _current), CancellationToken.None);
+        var found = await Queries.GetSubscriptionsAsync(new SubscriptionQuery(Type: type, Level: level, After: _current), _life.Token);
         if (load != _lastLoad)
         {
             return;
@@ -257,4 +259,7 @@
         (_channelFilter.Length == 0 || subscription.Channel?.Name == _channelFilter)
         && (_kindFilter.Length == 0 || string.Equals(subscription.Kind.ToString(), _kindFilter, StringComparison.Ordinal))
         && (_mandatoryFilter.Length == 0 || subscription.Mandatory == (_mandatoryFilter == "Yes"));
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

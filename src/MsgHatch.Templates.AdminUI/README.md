@@ -23,6 +23,10 @@ The host maps the pages with the assembly of `TemplateAdminRoutes` as an additio
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- Each page cancels its calls when it closes, and makes no navigation after a call that its close cancelled (D384).
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: each component is sealed, also `TemplateEditPage` (D380). A host uses the pages and does not derive from them. A template editor still derives from the abstract `TemplateEditorBase`.

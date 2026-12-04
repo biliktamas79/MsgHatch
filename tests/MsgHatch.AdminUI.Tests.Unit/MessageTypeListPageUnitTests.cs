@@ -5,6 +5,7 @@ using MsgHatch.AdminUI.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -158,6 +159,20 @@ public sealed class MessageTypeListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Single(cut.FindAll("thead th[data-column=First]"));
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()));
+        Render<MessageTypeListPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private void AddColumns(

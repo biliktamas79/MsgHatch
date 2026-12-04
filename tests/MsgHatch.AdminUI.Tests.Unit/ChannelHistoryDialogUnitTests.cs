@@ -4,6 +4,7 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -148,6 +149,20 @@ public sealed class ChannelHistoryDialogUnitTests : RegistryPageContext
         // Assert
         Assert.Empty(cut.FindAll("[data-dialog]"));
         Queries.DidNotReceive().GetChannelHistoryAsync(Arg.Any<ChannelId>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetChannelHistoryAsync(Arg.Any<ChannelId>(), Arg.Any<CancellationToken>()));
+        Render<ChannelHistoryDialog>(parameters => parameters.Add(static dialog => dialog.Channel, Channels[0]));
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     /// <summary>

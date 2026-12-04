@@ -1,4 +1,5 @@
 @attribute [Route(SubscriptionAdminRoutes.Verification)]
+@implements IDisposable
 @inject IServiceProvider Services
 @* The routing verification: a run with test users and languages, and its report (D163). It changes no stored subscription (D232). *@
 
@@ -55,6 +56,7 @@
 <a href="@SubscriptionAdminRoutes.List.TrimStart('/')">Back to the subscriptions</a>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private ErrorOr<RoutingVerificationReport>? _report;
     private IReadOnlyList<string> _types = [];
     private string _users = string.Empty;
@@ -68,7 +70,7 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        var types = await Services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).GetMessageTypesAsync(new MessageTypeQuery(), CancellationToken.None);
+        var types = await Services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
         _types = types.IsSuccess ? [.. types.Value.Select(static state => state.Type.Name)] : [];
     }
 
@@ -85,7 +87,7 @@
 
         _busy = true;
         var request = new RoutingVerificationRequest(users.Value, [.. SubscriptionTexts.LinesOf(_languages)], type?.Value);
-        var report = await Verifier.VerifyAsync(request, CancellationToken.None);
+        var report = await Verifier.VerifyAsync(request, _life.Token);
         _busy = false;
         if (report.IsError)
         {
@@ -105,4 +107,7 @@
         RoutingCheckOutcome.Failed => "text-bg-danger",
         _ => "text-bg-secondary",
     };
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

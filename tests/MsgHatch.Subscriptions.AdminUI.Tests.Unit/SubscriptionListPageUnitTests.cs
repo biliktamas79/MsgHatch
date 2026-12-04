@@ -1,8 +1,11 @@
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using MsgHatch.AdminUI;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.AdminUI.Tests.Unit.TestTypes;
+using MsgHatch.Subscriptions.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 using static MsgHatch.Subscriptions.AdminUI.Tests.Unit.TestTypes.SubscriptionTestData;
 
@@ -625,6 +628,41 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         // Assert
         cut.WaitForAssertion(() => Assert.True(IsDisabled(cut, "previous")));
         Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetMessageTypesAsync(Arg.Any<MessageTypeQuery>(), Arg.Any<CancellationToken>()));
+        Render<SubscriptionListPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ClickCreate_PageClosesBeforeACreateThatSucceedsEnds_LoadsTheListNoSecondTime_D384()
+    {
+        // Arrange
+        GivenSubscriptions();
+        var create = CallUntilTheClose.Of(
+            Commands.CreateAsync(Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()), ErrorOr<Subscription>.ForValue(Subscription()));
+        var cut = Render<SubscriptionListPage>();
+        cut.Find("[data-action=new]").Click();
+        cut.Find("#msghatch-edit-settings").Change("""{"number":"1"}""");
+        var creating = cut.Find(".modal [data-action=save]").ClickAsync(new MouseEventArgs());
+
+        // Act
+        await DisposeComponentsAsync();
+        await CallUntilTheClose.EndOf(creating);
+
+        // Assert
+        Assert.True(create.Token?.IsCancellationRequested);
+        await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
     private static readonly Subscription _onFirstPage =

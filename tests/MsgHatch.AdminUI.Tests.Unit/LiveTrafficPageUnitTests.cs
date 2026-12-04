@@ -8,6 +8,7 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Traffic;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -177,6 +178,23 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
 
         // Assert
         Assert.True(WatchOf("north", null).Ended);
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheReadOfTheScopes_StartsNoWatch_I2()
+    {
+        // Arrange
+        var scopes = CallUntilTheClose.Of(
+            _queries.GetScopesAsync(Arg.Any<CancellationToken>()), ErrorOr<IReadOnlyList<TrafficScope>>.ForValue([new TrafficScope("north", CanWatchTenant: true, [])]));
+        var cut = Render<LiveTrafficPage>();
+        cut.WaitForAssertion(() => Assert.NotNull(scopes.Token));
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(scopes.Token?.IsCancellationRequested);
+        _queries.DidNotReceiveWithAnyArgs().WatchAsync(default, default, Arg.Any<CancellationToken>());
     }
 
     private static ValueTask<ErrorOr<IReadOnlyList<TrafficScope>>> Scopes(params TrafficScope[] scopes) =>

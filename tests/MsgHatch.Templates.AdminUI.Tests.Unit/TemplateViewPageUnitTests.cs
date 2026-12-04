@@ -1,8 +1,10 @@
 using Bunit;
 using MsgHatch.AdminUI;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.AdminUI.Tests.Unit.TestTypes;
 using MsgHatch.Templates.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 using static MsgHatch.Templates.AdminUI.Tests.Unit.TestTypes.TemplateTestData;
 
@@ -167,6 +169,20 @@ public sealed class TemplateViewPageUnitTests : TemplatePageContext
         // Assert
         Assert.Equal("400", cut.Find(".alert-danger").GetAttribute("data-error-code"));
         Assert.Empty(Queries.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(Queries.GetTemplatePartsAsync(Arg.Any<MessageType?>(), Arg.Any<CancellationToken>()));
+        Render<TemplateViewPage>(p => p.Add(x => x.TypeName, "Requests").Add(x => x.Language, "en").Add(x => x.Part, "subject").Add(x => x.KindName, "PlainText"));
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 
     private IRenderedComponent<TemplateViewPage> RenderPage(string part = "subject", string kind = "PlainText") =>

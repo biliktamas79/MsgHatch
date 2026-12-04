@@ -147,6 +147,7 @@
     private const string TestColor = "#ca6510";
 
     private readonly TrafficHistory _history = new();
+    private readonly CancellationTokenSource _life = new();
     private IReadOnlyList<TrafficScope> _scopes = [];
     private string? _tenant;
     private string? _company;
@@ -168,7 +169,12 @@
             return;
         }
 
-        var scopes = await Queries.GetScopesAsync(CancellationToken.None);
+        var scopes = await Queries.GetScopesAsync(_life.Token);
+        if (_life.IsCancellationRequested)
+        {
+            return;
+        }
+
         if (scopes.IsError)
         {
             _error = scopes.Error;
@@ -187,6 +193,7 @@
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        await _life.CancelAsync();
         if (_watch is not null)
         {
             await _watch.CancelAsync();

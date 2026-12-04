@@ -1,4 +1,5 @@
 @attribute [Route(TemplateAdminRoutes.EditTemplate)]
+@implements IDisposable
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @* The edit page of one part of a template: the editor of its engine, the version, a save with the expected version, and a delete after a question (D239, D240). *@
@@ -77,6 +78,7 @@
 }
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private TemplateLookup? _lookup;
     private Type _editorType = typeof(PlainTemplateEditor);
     private DynamicComponent? _editor;
@@ -135,7 +137,7 @@
             return;
         }
 
-        var parts = await Queries.GetTemplatePartsAsync(lookup.Value.Type, CancellationToken.None);
+        var parts = await Queries.GetTemplatePartsAsync(lookup.Value.Type, _life.Token);
         _loadError = parts.IsError ? parts.Error : await LoadAsync(lookup.Value);
         if (_loadError is null)
         {
@@ -147,7 +149,7 @@
 
     private async Task<Error?> LoadAsync(TemplateLookup lookup)
     {
-        var source = await Queries.GetTemplateAsync(lookup, CancellationToken.None);
+        var source = await Queries.GetTemplateAsync(lookup, _life.Token);
         if (source.IsError && source.Error.Type != Errors.NotFound)
         {
             return source.Error;
@@ -172,12 +174,12 @@
         _formError = null;
         try
         {
-            if (_editor?.Instance is TemplateEditorBase editor && !await editor.CanSaveAsync(CancellationToken.None))
+            if (_editor?.Instance is TemplateEditorBase editor && !await editor.CanSaveAsync(_life.Token))
             {
                 return;
             }
 
-            var saved = await Commands.SaveTemplateAsync(lookup, _text, _version, CancellationToken.None);
+            var saved = await Commands.SaveTemplateAsync(lookup, _text, _version, _life.Token);
             if (saved.IsError)
             {
                 await ShowSaveErrorAsync(lookup, saved.Error);
@@ -212,9 +214,9 @@
         }
 
         _busy = true;
-        _formError = await Commands.DeleteTemplateAsync(lookup, CancellationToken.None);
+        _formError = await Commands.DeleteTemplateAsync(lookup, _life.Token);
         _busy = false;
-        if (_formError is null)
+        if (_formError is null && !_life.IsCancellationRequested)
         {
             Navigation.NavigateTo(TemplateAdminRoutes.List.TrimStart('/'));
         }
@@ -236,4 +238,7 @@
         [nameof(TemplateEditorBase.Disabled)] = _busy,
         [nameof(TemplateEditorBase.Changed)] = !string.Equals(_text, _storedText, StringComparison.Ordinal),
     };
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

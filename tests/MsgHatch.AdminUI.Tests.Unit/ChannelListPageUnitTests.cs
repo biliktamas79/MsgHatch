@@ -3,6 +3,7 @@ using MsgHatch.AdminUI.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AdminUI.Tests.Unit;
@@ -132,5 +133,19 @@ public sealed class ChannelListPageUnitTests : RegistryPageContext
         // Assert
         Assert.Equal((AdminErrors.RejectedText, 0), (cut.Find(".alert-danger").TextContent, cut.FindAll("tr[data-row]").Count));
         Queries.DidNotReceiveWithAnyArgs().GetChannelHistoryAsync(default, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Dispose_DuringTheLoad_CancelsTheTokenOfTheLoad_D384()
+    {
+        // Arrange
+        var load = CallUntilTheClose.Of(DeliveryQueries.GetChannelsAsync(Arg.Any<CancellationToken>()));
+        Render<ChannelListPage>();
+
+        // Act
+        await DisposeComponentsAsync();
+
+        // Assert
+        Assert.True(load.Token?.IsCancellationRequested);
     }
 }

@@ -1,4 +1,5 @@
 @attribute [Route(DeliveryAdminRoutes.Inbox)]
+@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Clock
 @* The inbox list (D295): the filters of InboxQuery, which go to the server and apply at each change, a text filter after a pause of 500 ms, the server pages with Newer and Older, and "Retry filtered" and "Cancel filtered". *@
@@ -61,6 +62,7 @@
 </AdminListPage>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private const int _limit = 50;
     private readonly DeliveryFilters _filters = new();
     private DeliveryListState<ReceivedMessageSummary> _list = null!;
@@ -102,18 +104,21 @@
     private async Task<ErrorOr<MessagePage<ReceivedMessageSummary>>> ReadAsync(MessageCursor? after)
     {
         var query = _filters.ToInboxQuery(_limit, after);
-        return query.IsError ? query.Error : await Queries.GetReceivedMessagesAsync(query.Value, CancellationToken.None);
+        return query.IsError ? query.Error : await Queries.GetReceivedMessagesAsync(query.Value, _life.Token);
     }
 
     private async Task<ErrorOr<DeliveryActionResult>> RetryAsync()
     {
         var query = _filters.ToInboxQuery(_limit, after: null);
-        return query.IsError ? query.Error : await Commands.RetryReceivedAsync(query.Value, CancellationToken.None);
+        return query.IsError ? query.Error : await Commands.RetryReceivedAsync(query.Value, _life.Token);
     }
 
     private async Task<ErrorOr<DeliveryActionResult>> CancelAsync()
     {
         var query = _filters.ToInboxQuery(_limit, after: null);
-        return query.IsError ? query.Error : await Commands.CancelReceivedAsync(query.Value, CancellationToken.None);
+        return query.IsError ? query.Error : await Commands.CancelReceivedAsync(query.Value, _life.Token);
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }

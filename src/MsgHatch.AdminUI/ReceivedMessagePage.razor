@@ -1,4 +1,5 @@
 @attribute [Route(DeliveryAdminRoutes.ReceivedMessageTemplate)]
+@implements IDisposable
 @inject IServiceProvider Services
 @* The page of one received message (D296): its summary from a page of its one id, its event only on request, the outgoing messages of the event, and Cancel and Retry on the query of its one id. *@
 
@@ -67,6 +68,7 @@
 </AdminEditPage>
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private ReceivedMessageSummary? _message;
     private Error? _loadError;
     private ErrorOr<DeliveryActionResult>? _result;
@@ -91,7 +93,7 @@
     private async Task LoadAsync()
     {
         (_message, _loadError) = (null, null);
-        var page = await Queries.GetReceivedMessagesAsync(OneMessage, CancellationToken.None);
+        var page = await Queries.GetReceivedMessagesAsync(OneMessage, _life.Token);
         _message = page.IsError ? null : page.Value.Items.FirstOrDefault();
         _loadError = page.IsError ? page.Error
             : _message is null ? new Error(Errors.NotFound, $"The inbox has no received message with the id {Id}.")
@@ -101,15 +103,18 @@
     private static string OutgoingOf(ReceivedMessageSummary message) =>
         DeliveryAdminRoutes.OutboxOf(sourceMessageId: message.Delivery.Id, includeTest: message.Flags.HasFlag(MessageFlags.Test));
 
-    private Task<ErrorOr<MessageContent>> LoadContentAsync() => Queries.GetReceivedContentAsync(Id, CancellationToken.None).AsTask();
+    private Task<ErrorOr<MessageContent>> LoadContentAsync() => Queries.GetReceivedContentAsync(Id, _life.Token).AsTask();
 
-    private async Task RetryAsync() => await ShowResultAsync(await Commands.RetryReceivedAsync(OneMessage, CancellationToken.None));
+    private async Task RetryAsync() => await ShowResultAsync(await Commands.RetryReceivedAsync(OneMessage, _life.Token));
 
-    private async Task CancelAsync() => await ShowResultAsync(await Commands.CancelReceivedAsync(OneMessage, CancellationToken.None));
+    private async Task CancelAsync() => await ShowResultAsync(await Commands.CancelReceivedAsync(OneMessage, _life.Token));
 
     private async Task ShowResultAsync(ErrorOr<DeliveryActionResult> result)
     {
         _result = result;
         await LoadAsync();
     }
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    public void Dispose() => _life.Cancel();
 }
