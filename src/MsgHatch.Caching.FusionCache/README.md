@@ -22,6 +22,10 @@ services.AddMsgHatch()
 
 A save or a delete through the tenant registry store removes the list. With no backplane, the memory level of another process keeps its list until its expiration.
 
+### Redis
+
+MsgHatch references no Redis package. For a cache that all processes share, the host references the Redis distributed cache and the Redis backplane of FusionCache. In the callback `configureFusionCache`, it calls `WithSerializer` with a serializer of FusionCache, `WithDistributedCache` with the Redis cache, and `WithBackplane` with the Redis backplane. Each process then reads the list from its memory level, and a save or a delete in one process removes the list in each process at once. The expiration stays as the safety net, because a backplane message can get lost.
+
 ## Options
 
 The options bind from the section `TenantCache` under the root of `AddMsgHatch`, by default `MsgHatch:TenantCache`:
@@ -45,6 +49,11 @@ The options bind from the section `TenantCache` under the root of `AddMsgHatch`,
 | `KeyPrefix` | `string` | `msghatch:tenants` | Letters, digits, `:`, `_`, and `-` only. The start of the cache key. |
 
 ## Version history
+
+### 0.17.1 (2026-12-04)
+
+- The backend implements the new member names `TryGetTenantListAsync` and `SetTenantListAsync` of `ITenantCacheBackend`.
+- The README describes the setup with Redis.
 
 ### 0.17.0 (2026-12-04)
 

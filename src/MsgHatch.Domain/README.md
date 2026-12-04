@@ -310,6 +310,7 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ### 0.17.1 (2026-12-04)
 
+- Breaking: `ITenantCacheBackend.TryGetAsync` and `SetAsync` are now `TryGetTenantListAsync` and `SetTenantListAsync`, so a later cache with one entry for each tenant can add members for one tenant.
 - The log events hold the meaningless ids of their fact (D37). A send, a record of a try, and a dispatch exception of an outgoing message (1350, 1351, 1306, 1307, 1400) hold the received message `MessageId`, the `MessageType`, and the `UserId` or the `CompanyId` of a user target or a company target. A route that the pipeline skips or that fails (1012, 1013) holds the `UserId` or the `CompanyId` of its target. A failed notify of the dispatch signal (1010) holds the received message, its type, its tenant, and its flags. The add of the outbox (1300, 1301) holds the received message and the type of the first message.
 - The management events of the inbox (1214, 1215), the outbox (1318, 1319), and the delivery (1800, 1801, 1803) hold the id of the call and each filter that names one thing: `OutgoingMessageId`, `MessageId`, `MessageType`, `Channel`, `UserId`, and `CompanyId`. A list of ids gives its id only when it has one id. A failed pause or resume (1801) holds the channel. A failed watch of the traffic (3402) holds the company.
 - The event 1803 makes the text of its filters only when the logger writes the level Information. The pipeline resolves its logger one time for each scope, at its first record.

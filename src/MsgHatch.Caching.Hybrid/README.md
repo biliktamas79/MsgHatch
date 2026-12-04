@@ -46,6 +46,10 @@ The options bind from the section `TenantCache` under the root of `AddMsgHatch`,
 
 ## Version history
 
+### 0.17.1 (2026-12-04)
+
+- Breaking: `HybridCacheTenantEntry` is now `HybridCacheTenantListEntry`, and the backend implements the new member names `TryGetTenantListAsync` and `SetTenantListAsync` of `ITenantCacheBackend`.
+
 ### 0.17.0 (2026-12-04)
 
 - The first version: `HybridCacheTenantBackend` and `UseHybridTenantCache` (D413).
