@@ -97,7 +97,7 @@ function Remove-ProbeOutputs {
 function Get-PublishFailures {
     $runtime = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier
     Remove-ProbeOutputs
-    $lines = @(dotnet publish $probeProject -c Release -r $runtime --self-contained -o $output '-clp:NoSummary' 2>&1 | ForEach-Object { "$_" })
+    $lines = @(dotnet publish $probeProject -c Release -r $runtime --self-contained -p:DisableTransitiveFrameworkReferenceDownloads=true -o $output '-clp:NoSummary' 2>&1 | ForEach-Object { "$_" })
     if ($LASTEXITCODE -ne 0) {
         $lines | Where-Object { $_ -match ': error ' } | ForEach-Object { Write-Host $_ }
         return "The trimmed publish of tests/AotProbe for $runtime must succeed. It failed with the exit code $LASTEXITCODE."

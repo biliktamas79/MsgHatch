@@ -1,9 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup Label="aot-check.ps1 publishes the app trimmed and self-contained, with each AOT package as a root (D402)">
+  <PropertyGroup Label="aot-check.ps1 publishes the app trimmed and self-contained, with each AOT package as a root (D402). Only a build with a runtime identifier trims, so a normal build downloads no runtime pack (D445)">
     <OutputType>Exe</OutputType>
-    <PublishTrimmed>true</PublishTrimmed>
+    <PublishTrimmed Condition="'$(RuntimeIdentifier)' != ''">true</PublishTrimmed>
   </PropertyGroup>
+
+  <ItemGroup Label="aot-check.ps1 publishes with DisableTransitiveFrameworkReferenceDownloads, so the app references each framework that it publishes (D445)">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MsgHatch.Domain\MsgHatch.Domain.csproj" />
