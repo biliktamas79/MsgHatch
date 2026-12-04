@@ -46,6 +46,11 @@ The options bind from the section `TenantCache` under the root of `AddMsgHatch`,
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
+- A trimmed publish gives the warning IL2104 for `Microsoft.Extensions.Caching.Hybrid`, because the default JSON serializer of HybridCache uses reflection (D402). The setup method adds its own serializer for the entries of the package, so the entries do not use the default serializer.
+
 ### 0.17.1 (2026-12-04)
 
 - Breaking: `HybridCacheTenantEntry` is now `HybridCacheTenantListEntry`, and the backend implements the new member names `TryGetTenantListAsync` and `SetTenantListAsync` of `ITenantCacheBackend`.

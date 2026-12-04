@@ -54,6 +54,11 @@ With an `IDistributedCache` in the host, for example Redis, HybridCache also kee
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
+- A trimmed publish gives the warning IL2104 for `Microsoft.Extensions.Caching.Hybrid`, because the default JSON serializer of HybridCache uses reflection (D402). The setup method adds its own serializer for the entries of the package, so the entries do not use the default serializer.
+
 ### 0.16.0 (2026-12-02)
 
 - A distributed level of HybridCache keeps the subscriptions in the format of the cached subscriptions, with the serializer of the setup (D387). Another instance reads them with no call of the store. Before, the entry wrote an empty object for the distributed level, and each instance read the store (D360). The key of each entry ends with `:v1`, the version of the format, so the entries of an older version are misses.

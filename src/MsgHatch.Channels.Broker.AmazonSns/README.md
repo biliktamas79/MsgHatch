@@ -52,6 +52,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
+
 ### 0.17.2 (2026-12-04)
 
 - The SNS client that the setup registers sets `MaxErrorRetry` to 0, so the AWS SDK makes no retry, as the SES client does (D414). Before, the SDK default was 2, so one try of the outbox sent up to 3 requests. A retry of the SDK after a timeout could publish a message a second time, the history showed one try, and the down state of the channel came later. A client that the host registers keeps its own settings.

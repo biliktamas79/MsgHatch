@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The HybridCache backend of the MsgHatch tenant cache.</Description>
     <PackageTags>messaging;tenants;caching;hybridcache</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

@@ -67,6 +67,10 @@ FusionCache 2 writes two log records at the level `Information` for each call of
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
+
 ### 0.16.1 (2026-12-03)
 
 - Each entry gets the default entry options of the named FusionCache `MsgHatch.Subscriptions`, with the expiration of the cache options as its duration, for example a `Size` for a memory cache with a size limit (C-11). Before, each set on such a memory cache failed with `Unavailable`.

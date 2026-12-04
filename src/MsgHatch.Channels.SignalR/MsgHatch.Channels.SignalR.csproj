@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The SignalR channel of MsgHatch, which sends messages through a SignalR hub.</Description>
     <PackageTags>messaging;signalr;realtime;notifications</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

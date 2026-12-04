@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The FusionCache backend of the MsgHatch subscription cache.</Description>
     <PackageTags>messaging;subscriptions;caching;fusioncache</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
