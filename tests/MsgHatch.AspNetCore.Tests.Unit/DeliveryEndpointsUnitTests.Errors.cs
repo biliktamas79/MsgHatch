@@ -198,6 +198,21 @@ public sealed partial class DeliveryEndpointsUnitTests
     }
 
     [Fact]
+    public async Task Pause_CharsetThatIsUnknown_Gives415AndCallsNoService_H10()
+    {
+        // Arrange
+        var content = new StringContent("""{"note":"x"}""", Encoding.UTF8, "application/json");
+        content.Headers.ContentType!.CharSet = "bogus"; // H-10: a charset that .NET does not know
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/delivery/channels/Test/pause", UriKind.Relative)) { Content = content };
+
+        // Act
+        var response = await _host.Client.SendAsync(request, Ct);
+
+        // Assert
+        Assert.Equal((HttpStatusCode.UnsupportedMediaType, 0), (response.StatusCode, _host.Calls.Count()));
+    }
+
+    [Fact]
     public async Task Pause_BodyThatIsNotJson_Gives415AndCallsNoService()
     {
         // Arrange

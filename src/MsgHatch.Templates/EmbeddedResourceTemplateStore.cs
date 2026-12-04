@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Reflection;
 using MsgHatch.Domain.Failures;
 
@@ -10,14 +11,16 @@ namespace MsgHatch.Templates;
 /// as <c>{prefix}.{segment}.{file name}</c> with the segment of <see cref="ScopeFolders.SegmentOf"/>. These are the
 /// names that MSBuild gives to the files of a folder and its scope folders. The template id is
 /// <c>{assembly name}:{resource name}</c>, and the version is 0, because a resource does not change
-/// while the process runs. So it caches its sources and its misses for the life of the process. It is a shared
-/// template store only, because the resources are the same for all tenants.
+/// while the process runs. So it caches each source that it finds for the life of the process. It keeps the names of the
+/// resources, so a lookup of a template that is missing reads no resource, and the store keeps nothing for it (D385). It
+/// is a shared template store only, because the resources are the same for all tenants.
 /// </summary>
 public sealed class EmbeddedResourceTemplateStore : ITemplateStore
 {
     private readonly Assembly _assembly;
     private readonly string _prefix;
-    private readonly ConcurrentDictionary<TemplateLookup, TemplateSource?> _sources = new();
+    private readonly FrozenSet<string> _names;
+    private readonly ConcurrentDictionary<TemplateLookup, TemplateSource> _sources = new();
 
     /// <summary>Makes the store of the embedded resources of an assembly.</summary>
     /// <param name="assembly">The assembly with the resources.</param>
@@ -28,6 +31,7 @@ public sealed class EmbeddedResourceTemplateStore : ITemplateStore
         ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
         _assembly = assembly;
         _prefix = prefix;
+        _names = assembly.GetManifestResourceNames().ToFrozenSet(StringComparer.Ordinal);
     }
 
     /// <summary>Gives the text of a version of an embedded template, which is always 0, because the build fixes the resources (D267).</summary>
@@ -40,7 +44,7 @@ public sealed class EmbeddedResourceTemplateStore : ITemplateStore
     {
         try
         {
-            return ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(_sources.GetOrAdd(lookup, Read)));
+            return ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(_sources.TryGetValue(lookup, out var source) ? source : Read(lookup)));
         }
         catch (Exception exception) when (exception is IOException or BadImageFormatException)
         {
@@ -51,7 +55,7 @@ public sealed class EmbeddedResourceTemplateStore : ITemplateStore
     private TemplateSource? Read(TemplateLookup lookup)
     {
         var name = TemplateFiles.ResourceNameOf(_prefix, lookup);
-        if (name is null)
+        if (name is null || !_names.Contains(name))
         {
             return null;
         }
@@ -63,6 +67,6 @@ public sealed class EmbeddedResourceTemplateStore : ITemplateStore
         }
 
         using var reader = new StreamReader(stream);
-        return new TemplateSource(new TemplateKey($"{_assembly.GetName().Name}:{name}", 0), reader.ReadToEnd());
+        return _sources.GetOrAdd(lookup, new TemplateSource(new TemplateKey($"{_assembly.GetName().Name}:{name}", 0), reader.ReadToEnd()));
     }
 }

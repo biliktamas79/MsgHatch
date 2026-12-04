@@ -87,6 +87,9 @@ The template setup methods register the template management API in the process: 
 ### 0.16.1 (2026-12-03)
 
 - The placeholder generator reports `MSGHATCH001` for a containing type that is not `partial`, and its writer reads an `[Obsolete]` property with no warning (G-13). An edit that does not change a payload type takes the output of the generator from the cache, also in an error state (G-14).
+- `EmbeddedResourceTemplateStore` keeps the names of its resources, and caches only the templates that it finds (H-7). Before, it cached each lookup of a missing template for the life of the process, so the cache grew with each company and language.
+- The template selector compares the default language ordinally, as the stores do, so a request in `EN` with the default language `en` falls back to the templates in `en` (H-8). Before, it found no template on a store that is case-sensitive.
+- The folder names of a tenant id and of a company id come from one string, with no string for each character (H-16). The names do not change.
 
 ### 0.16.0 (2026-12-02)
 

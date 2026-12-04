@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using Fluid;
@@ -24,6 +26,7 @@ internal sealed class LiquidTemplate<TPayload>(
     : ITemplate<TPayload>
 {
     private static readonly HtmlEncoder _html = HtmlEncoder.Create(UnicodeRanges.All);
+    private static readonly Assembly _fluid = typeof(FluidParser).Assembly;
 
     public TemplateLookup Lookup => lookup;
 
@@ -43,15 +46,28 @@ internal sealed class LiquidTemplate<TPayload>(
         }
         catch (Exception exception) when (IsTemplateError(exception))
         {
-            return LiquidPartials.StoreErrorOf(context) ?? new Error(Errors.TemplateInvalid, exception.Message);
+            return LiquidPartials.StoreErrorOf(context) ?? new Error(Errors.TemplateInvalid, TextOf(exception));
         }
     }
 
     /// <summary>
-    /// An unknown name (D207), an unknown filter (D211), the step limit (D210), and a partial that is missing, that does
-    /// not parse, or that renders itself too deep (D364) are template errors. An exception that the payload code throws
-    /// is not, so it reaches the caller.
+    /// An unknown name (D207), an unknown filter (D211), the step limit (D210), a partial that is missing, that does not
+    /// parse, or that renders itself too deep (D364), and an exception of the .NET runtime in a filter of Fluid, for
+    /// example a division by 0 (D385), are template errors. An exception that the payload code or a template store
+    /// throws is not, also when the .NET runtime throws it for them, so it reaches the caller. Nor is a cancellation.
     /// </summary>
     private static bool IsTemplateError(Exception exception) =>
-        exception is FluidException || exception.TargetSite?.DeclaringType?.Assembly == typeof(FluidParser).Assembly;
+        exception is FluidException || (exception is not OperationCanceledException && FirstCodeOf(exception) == _fluid);
+
+    /// <summary>The assembly of the first frame of the stack that is not of the .NET runtime, or null for a frame with no method.</summary>
+    private static Assembly? FirstCodeOf(Exception exception) =>
+        new StackTrace(exception).GetFrames()
+            .Select(static frame => frame.GetMethod()?.DeclaringType?.Assembly)
+            .FirstOrDefault(static assembly => assembly?.GetName().Name?.StartsWith("System.", StringComparison.Ordinal) != true);
+
+    /// <summary>The text of a Fluid exception, or the type of an exception of the .NET runtime, whose text can hold a payload value (D397).</summary>
+    private static string TextOf(Exception exception) =>
+        exception is FluidException || exception.TargetSite?.DeclaringType?.Assembly == _fluid
+            ? exception.Message
+            : $"Each filter of the template must give a value for its input. A filter threw {exception.GetType().Name}.";
 }

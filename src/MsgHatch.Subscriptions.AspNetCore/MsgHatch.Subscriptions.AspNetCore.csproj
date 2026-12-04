@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\ErrorProblems.cs" Link="Shared\ErrorProblems.cs" />
+    <Compile Include="..\Shared\JsonRequests.cs" Link="Shared\JsonRequests.cs" />
     <Compile Include="..\Shared\TenantRequests.cs" Link="Shared\TenantRequests.cs" />
     <Compile Include="..\Shared\SubscriptionApiRoutes.cs" Link="Shared\SubscriptionApiRoutes.cs" />
   </ItemGroup>

@@ -316,6 +316,21 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PostPreview_CharsetThatIsUnknown_Gives415AndCallsNoManager_H10()
+    {
+        // Arrange
+        var content = new StringContent("""{"text":"Rendelés"}""", Encoding.UTF8, "application/json");
+        content.Headers.ContentType!.CharSet = "bogus"; // H-10: a charset that .NET does not know
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_path}/preview") { Content = content };
+
+        // Act
+        var response = await _host.Client.SendAsync(request, Ct);
+
+        // Assert
+        Assert.Equal((HttpStatusCode.UnsupportedMediaType, 0), (response.StatusCode, _host.Manager.ReceivedCalls().Count()));
+    }
+
+    [Fact]
     public async Task PostCheck_BodyThatIsNotJson_Gives415AndCallsNoManager()
     {
         // Arrange

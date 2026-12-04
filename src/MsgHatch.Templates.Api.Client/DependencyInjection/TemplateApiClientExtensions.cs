@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Templates.DependencyInjection;
@@ -13,8 +12,10 @@ namespace MsgHatch.Templates.Api.Client.DependencyInjection;
 /// <see cref="TemplateExtensions.UseTemplateQueries"/> or <see cref="TemplateExtensions.UseTemplateCommands"/>. So a second
 /// selection of one interface gives a setup error. The options bind from the section <c>TemplateApiClient</c> under the
 /// root of <c>AddMsgHatch</c>, by default <c>MsgHatch:TemplateApiClient</c>, a value from code wins, and an options
-/// error stops the start of the host. The host adds its own handlers, for example the authentication, with
-/// <c>configureHttp</c>.
+/// error stops the start of the host. <c>UseTemplateApiClient</c> keeps the options of the default name for both clients.
+/// A call of <c>UseTemplateQueriesApiClient</c> or <c>UseTemplateCommandsApiClient</c> keeps its own named options, so
+/// the two calls can give two base addresses (D385). The host adds its own handlers, for example the authentication,
+/// with <c>configureHttp</c>.
 /// </summary>
 public static class TemplateApiClientExtensions
 {
@@ -28,7 +29,12 @@ public static class TemplateApiClientExtensions
     /// <returns>The builder.</returns>
     public static MsgHatchBuilder UseTemplateApiClient(
         this MsgHatchBuilder builder, Action<TemplateApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null) =>
-        SelectCommands(SelectQueries(builder, configure, configureHttp, nameof(UseTemplateApiClient)), configure, configureHttp, nameof(UseTemplateApiClient));
+        SelectCommands(
+            SelectQueries(builder, Options.DefaultName, configure, configureHttp, nameof(UseTemplateApiClient)),
+            Options.DefaultName,
+            configure,
+            configureHttp,
+            nameof(UseTemplateApiClient));
 
     /// <summary>Selects the HTTP client of the API at a base address for <see cref="ITemplateQueries"/> and <see cref="ITemplateCommands"/>.</summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -45,7 +51,7 @@ public static class TemplateApiClientExtensions
     /// <returns>The builder.</returns>
     public static MsgHatchBuilder UseTemplateQueriesApiClient(
         this MsgHatchBuilder builder, Action<TemplateApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null) =>
-        SelectQueries(builder, configure, configureHttp, nameof(UseTemplateQueriesApiClient));
+        SelectQueries(builder, _queriesClient, configure, configureHttp, nameof(UseTemplateQueriesApiClient));
 
     /// <summary>Selects the HTTP client of the API at a base address for <see cref="ITemplateQueries"/> only.</summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -62,7 +68,7 @@ public static class TemplateApiClientExtensions
     /// <returns>The builder.</returns>
     public static MsgHatchBuilder UseTemplateCommandsApiClient(
         this MsgHatchBuilder builder, Action<TemplateApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null) =>
-        SelectCommands(builder, configure, configureHttp, nameof(UseTemplateCommandsApiClient));
+        SelectCommands(builder, _commandsClient, configure, configureHttp, nameof(UseTemplateCommandsApiClient));
 
     /// <summary>Selects the HTTP client of the API at a base address for <see cref="ITemplateCommands"/> only.</summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -73,49 +79,37 @@ public static class TemplateApiClientExtensions
         builder.UseTemplateCommandsApiClient(BaseAddressOf(baseAddress), configureHttp);
 
     private static MsgHatchBuilder SelectQueries(
-        MsgHatchBuilder builder, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
+        MsgHatchBuilder builder, string optionsName, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
     {
-        AddHttpClient(builder, _queriesClient, configure, configureHttp);
-        return builder.UseTemplateQueries(static (services, key) => new HttpTemplateQueries(ApiOf(services, _queriesClient), key), setupMethod);
+        AddHttpClient(builder, _queriesClient, optionsName, configure, configureHttp);
+        return builder.UseTemplateQueries((services, key) => new HttpTemplateQueries(ApiOf(services, _queriesClient, optionsName), key), setupMethod);
     }
 
     private static MsgHatchBuilder SelectCommands(
-        MsgHatchBuilder builder, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
+        MsgHatchBuilder builder, string optionsName, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
     {
-        AddHttpClient(builder, _commandsClient, configure, configureHttp);
-        return builder.UseTemplateCommands(static (services, key) => new HttpTemplateCommands(ApiOf(services, _commandsClient), key), setupMethod);
+        AddHttpClient(builder, _commandsClient, optionsName, configure, configureHttp);
+        return builder.UseTemplateCommands((services, key) => new HttpTemplateCommands(ApiOf(services, _commandsClient, optionsName), key), setupMethod);
     }
 
     private static void AddHttpClient(
-        MsgHatchBuilder builder, string name, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp)
+        MsgHatchBuilder builder, string clientName, string optionsName, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        var options = builder.Services.AddOptions<TemplateApiClientOptions>().BindConfiguration(builder.SectionPathOf(TemplateApiClientOptions.SectionKey));
-        if (configure is not null)
-        {
-            options.Configure(configure);
-        }
-
-        options.ValidateOnStart();
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TemplateApiClientOptions>, TemplateApiClientOptionsValidator>());
-        var http = builder.Services.AddHttpClient(name, static (services, client) =>
-        {
-            var settings = services.GetRequiredService<IOptions<TemplateApiClientOptions>>().Value;
-            client.BaseAddress = WithTrailingSlash(settings.BaseAddress!);
-            client.Timeout = settings.Timeout;
-        });
-        configureHttp?.Invoke(http);
+        ApiClientSetup.AddClient<TemplateApiClientOptions, TemplateApiClientOptionsValidator>(
+            builder.Services.AddOptions<TemplateApiClientOptions>(optionsName).BindConfiguration(builder.SectionPathOf(TemplateApiClientOptions.SectionKey)),
+            clientName,
+            configure,
+            configureHttp,
+            static options => (options.BaseAddress, options.Timeout));
     }
 
-    private static TemplateApi ApiOf(IServiceProvider services, string name) =>
-        new(services.GetRequiredService<IHttpClientFactory>().CreateClient(name), services.GetRequiredService<IOptions<TemplateApiClientOptions>>().Value.Prefix);
+    private static TemplateApi ApiOf(IServiceProvider services, string clientName, string optionsName) =>
+        new(ApiClientSetup.ClientOf(services, clientName), ApiClientSetup.OptionsOf<TemplateApiClientOptions>(services, optionsName).Prefix);
 
     private static Action<TemplateApiClientOptions> BaseAddressOf(Uri baseAddress)
     {
         ArgumentNullException.ThrowIfNull(baseAddress);
         return options => options.BaseAddress = baseAddress;
     }
-
-    private static Uri WithTrailingSlash(Uri baseAddress) =>
-        baseAddress.AbsoluteUri.EndsWith('/') ? baseAddress : new Uri(baseAddress.AbsoluteUri + "/");
 }

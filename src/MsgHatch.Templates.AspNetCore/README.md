@@ -42,6 +42,10 @@ With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a reque
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A request body with the content type `application/json` and a charset that .NET does not know, for example `charset=bogus`, gives 415 and calls no service (H-10). Before, it gave 500.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the template endpoints write the `version` of a template as a JSON string, and read a string or a number (D374).

@@ -133,6 +133,27 @@ public sealed class HubTrafficQueriesUnitTests
         Assert.Equal(Errors.Unavailable, scopes.Error?.Type);
     }
 
+    public static TheoryData<string, TrafficScope?[]?> ScopesThatTheContractDoesNotAllowRows => new()
+    {
+        { "the JSON null", null },
+        { "a list with a null item", [new TrafficScope("north", CanWatchTenant: true, []), null] },
+    };
+
+    [Theory]
+    [MemberData(nameof(ScopesThatTheContractDoesNotAllowRows))]
+    public async Task GetScopesAsync_AnswerThatTheContractDoesNotAllow_GivesSerializationFailed_H17(string row, TrafficScope?[]? answer)
+    {
+        // Arrange
+        await using var server = await ScopesHubHost.StartAsync(answer, Ct);
+        await using var client = ClientOf(server.CreateHandler, TokenOf(Operator));
+
+        // Act
+        var scopes = await client.GetRequiredService<ITrafficQueries>().GetScopesAsync(Ct);
+
+        // Assert
+        Assert.Equal((row, Errors.SerializationFailed), (row, scopes.IsError ? scopes.Error.Type : null));
+    }
+
     [Fact]
     public async Task WatchAsync_ServerStopsAndAnotherStarts_GivesUnavailableOneTimeAndThenOnlyTheNewSeconds()
     {

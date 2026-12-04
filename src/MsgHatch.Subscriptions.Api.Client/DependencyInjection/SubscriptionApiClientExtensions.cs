@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Persistence;
@@ -15,9 +14,11 @@ namespace MsgHatch.Subscriptions.Api.Client.DependencyInjection;
 /// <see cref="SubscriptionExtensions.UseSubscriptionQueries"/>, <see cref="SubscriptionExtensions.UseRoutingVerifier"/>, or
 /// <see cref="SubscriptionExtensions.UseSubscriptionCommands"/>. So a second selection of one interface gives a setup error.
 /// The options bind from the section <c>SubscriptionApiClient</c> under the root of <c>AddMsgHatch</c>, by default
-/// <c>MsgHatch:SubscriptionApiClient</c>, a value from code wins, and an options error stops the start of the host. The
-/// host adds its own handlers, for example the authentication, with <c>configureHttp</c>. The client calls the routes
-/// with no <c>/me</c> (D154), and does not retry a create.
+/// <c>MsgHatch:SubscriptionApiClient</c>, a value from code wins, and an options error stops the start of the host.
+/// <c>UseSubscriptionApiClient</c> keeps the options of the default name for both clients. A call of
+/// <c>UseSubscriptionQueriesApiClient</c> or <c>UseSubscriptionCommandsApiClient</c> keeps its own named options, so the
+/// two calls can give two base addresses (D385). The host adds its own handlers, for example the authentication, with
+/// <c>configureHttp</c>. The client calls the routes with no <c>/me</c> (D154), and does not retry a create.
 /// </summary>
 public static class SubscriptionApiClientExtensions
 {
@@ -32,7 +33,11 @@ public static class SubscriptionApiClientExtensions
     public static MsgHatchBuilder UseSubscriptionApiClient(
         this MsgHatchBuilder builder, Action<SubscriptionApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null) =>
         SelectCommands(
-            SelectQueries(builder, configure, configureHttp, nameof(UseSubscriptionApiClient)), configure, configureHttp, nameof(UseSubscriptionApiClient));
+            SelectQueries(builder, Options.DefaultName, configure, configureHttp, nameof(UseSubscriptionApiClient)),
+            Options.DefaultName,
+            configure,
+            configureHttp,
+            nameof(UseSubscriptionApiClient));
 
     /// <summary>Selects the HTTP client of the API at a base address for the queries, the verifier, and the commands.</summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -52,7 +57,7 @@ public static class SubscriptionApiClientExtensions
     /// <returns>The builder.</returns>
     public static MsgHatchBuilder UseSubscriptionQueriesApiClient(
         this MsgHatchBuilder builder, Action<SubscriptionApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null) =>
-        SelectQueries(builder, configure, configureHttp, nameof(UseSubscriptionQueriesApiClient));
+        SelectQueries(builder, _queriesClient, configure, configureHttp, nameof(UseSubscriptionQueriesApiClient));
 
     /// <summary>Selects the HTTP client of the API at a base address for the queries and the verifier only.</summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -69,7 +74,7 @@ public static class SubscriptionApiClientExtensions
     /// <returns>The builder.</returns>
     public static MsgHatchBuilder UseSubscriptionCommandsApiClient(
         this MsgHatchBuilder builder, Action<SubscriptionApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null) =>
-        SelectCommands(builder, configure, configureHttp, nameof(UseSubscriptionCommandsApiClient));
+        SelectCommands(builder, _commandsClient, configure, configureHttp, nameof(UseSubscriptionCommandsApiClient));
 
     /// <summary>Selects the HTTP client of the API at a base address for <see cref="ISubscriptionCommands"/> only.</summary>
     /// <param name="builder">The builder of the setup.</param>
@@ -80,45 +85,36 @@ public static class SubscriptionApiClientExtensions
         builder.UseSubscriptionCommandsApiClient(BaseAddressOf(baseAddress), configureHttp);
 
     private static MsgHatchBuilder SelectQueries(
-        MsgHatchBuilder builder, Action<SubscriptionApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
+        MsgHatchBuilder builder, string optionsName, Action<SubscriptionApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
     {
-        AddHttpClient(builder, _queriesClient, configure, configureHttp);
+        AddHttpClient(builder, _queriesClient, optionsName, configure, configureHttp);
         return builder
-            .UseSubscriptionQueries(static (services, key) => new HttpSubscriptionQueries(ApiOf(services, _queriesClient), key, RegistryOf(services)), setupMethod)
-            .UseRoutingVerifier(static (services, key) => new HttpRoutingVerifier(ApiOf(services, _queriesClient), key, RegistryOf(services)), setupMethod);
+            .UseSubscriptionQueries((services, key) => new HttpSubscriptionQueries(ApiOf(services, _queriesClient, optionsName), key, RegistryOf(services)), setupMethod)
+            .UseRoutingVerifier((services, key) => new HttpRoutingVerifier(ApiOf(services, _queriesClient, optionsName), key, RegistryOf(services)), setupMethod);
     }
 
     private static MsgHatchBuilder SelectCommands(
-        MsgHatchBuilder builder, Action<SubscriptionApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
+        MsgHatchBuilder builder, string optionsName, Action<SubscriptionApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
     {
-        AddHttpClient(builder, _commandsClient, configure, configureHttp);
+        AddHttpClient(builder, _commandsClient, optionsName, configure, configureHttp);
         return builder.UseSubscriptionCommands(
-            static (services, key) => new HttpSubscriptionCommands(ApiOf(services, _commandsClient), key, RegistryOf(services)), setupMethod);
+            (services, key) => new HttpSubscriptionCommands(ApiOf(services, _commandsClient, optionsName), key, RegistryOf(services)), setupMethod);
     }
 
     private static void AddHttpClient(
-        MsgHatchBuilder builder, string name, Action<SubscriptionApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp)
+        MsgHatchBuilder builder, string clientName, string optionsName, Action<SubscriptionApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        var options = builder.Services.AddOptions<SubscriptionApiClientOptions>().BindConfiguration(builder.SectionPathOf(SubscriptionApiClientOptions.SectionKey));
-        if (configure is not null)
-        {
-            options.Configure(configure);
-        }
-
-        options.ValidateOnStart();
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SubscriptionApiClientOptions>, SubscriptionApiClientOptionsValidator>());
-        var http = builder.Services.AddHttpClient(name, static (services, client) =>
-        {
-            var settings = services.GetRequiredService<IOptions<SubscriptionApiClientOptions>>().Value;
-            client.BaseAddress = WithTrailingSlash(settings.BaseAddress!);
-            client.Timeout = settings.Timeout;
-        });
-        configureHttp?.Invoke(http);
+        ApiClientSetup.AddClient<SubscriptionApiClientOptions, SubscriptionApiClientOptionsValidator>(
+            builder.Services.AddOptions<SubscriptionApiClientOptions>(optionsName).BindConfiguration(builder.SectionPathOf(SubscriptionApiClientOptions.SectionKey)),
+            clientName,
+            configure,
+            configureHttp,
+            static options => (options.BaseAddress, options.Timeout));
     }
 
-    private static SubscriptionApi ApiOf(IServiceProvider services, string name) =>
-        new(services.GetRequiredService<IHttpClientFactory>().CreateClient(name), services.GetRequiredService<IOptions<SubscriptionApiClientOptions>>().Value.Prefix);
+    private static SubscriptionApi ApiOf(IServiceProvider services, string clientName, string optionsName) =>
+        new(ApiClientSetup.ClientOf(services, clientName), ApiClientSetup.OptionsOf<SubscriptionApiClientOptions>(services, optionsName).Prefix);
 
     private static IContentTypeRegistry RegistryOf(IServiceProvider services) => services.GetRequiredService<IContentTypeRegistry>();
 
@@ -127,7 +123,4 @@ public static class SubscriptionApiClientExtensions
         ArgumentNullException.ThrowIfNull(baseAddress);
         return options => options.BaseAddress = baseAddress;
     }
-
-    private static Uri WithTrailingSlash(Uri baseAddress) =>
-        baseAddress.AbsoluteUri.EndsWith('/') ? baseAddress : new Uri(baseAddress.AbsoluteUri + "/");
 }

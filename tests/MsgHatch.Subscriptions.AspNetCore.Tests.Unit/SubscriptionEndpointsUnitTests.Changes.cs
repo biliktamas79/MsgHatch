@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using MsgHatch.Channels.Email;
 using MsgHatch.Channels.SignalR;
 using MsgHatch.Domain.Failures;
@@ -175,6 +176,24 @@ public sealed partial class SubscriptionEndpointsUnitTests
 
         // Act
         var response = await host.SendAsync(new HttpMethod(method), path, _validDraft, mediaType: "text/plain");
+
+        // Assert
+        Assert.Equal((HttpStatusCode.UnsupportedMediaType, 0), (response.StatusCode, host.Manager.ReceivedCalls().Count()));
+    }
+
+    [Theory]
+    [InlineData("POST", "/subscriptions")]
+    [InlineData("PUT", "/subscriptions/" + _anId)]
+    public async Task Change_CharsetThatIsUnknown_Gives415AndCallsNoManager_H10(string method, string path)
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        var content = new StringContent(_validDraft, Encoding.UTF8, "application/json");
+        content.Headers.ContentType!.CharSet = "bogus"; // H-10: a charset that .NET does not know
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = content };
+
+        // Act
+        var response = await host.Client.SendAsync(request, Ct);
 
         // Assert
         Assert.Equal((HttpStatusCode.UnsupportedMediaType, 0), (response.StatusCode, host.Manager.ReceivedCalls().Count()));

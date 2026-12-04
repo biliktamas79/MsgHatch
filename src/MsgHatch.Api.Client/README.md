@@ -79,6 +79,8 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 ### 0.16.1 (2026-12-03)
 
 - A connection that ends during the read of a response body gives `Errors.Unavailable` (G-4). Before, the `IOException` came out of the client.
+- The client of the traffic hub gives `Errors.SerializationFailed` when the hub gives the JSON null in place of the list of scopes or of a scope (H-17). Before, it gave a success with a null list.
+- The delivery client and the registry client use the setup source of the template and the subscription clients (H-15). Their setup does not change.
 
 ### 0.16.0 (2026-12-02)
 

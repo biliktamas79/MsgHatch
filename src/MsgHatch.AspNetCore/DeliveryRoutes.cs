@@ -71,7 +71,7 @@ internal static class DeliveryRoutes
     private static Task<IResult> ResumeAsync(HttpContext context, string channel) =>
         RunGlobalAsync(context, async commands =>
         {
-            if (!context.Request.HasJsonContentType())
+            if (!context.Request.HasReadableJsonContentType())
             {
                 return UnsupportedMediaType();
             }
@@ -193,7 +193,7 @@ internal static class DeliveryRoutes
     public static async Task<IResult> WithBodyAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo, Func<T, Task<IResult>> action)
         where T : class
     {
-        if (!context.Request.HasJsonContentType())
+        if (!context.Request.HasReadableJsonContentType())
         {
             return UnsupportedMediaType();
         }

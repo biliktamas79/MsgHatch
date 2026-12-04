@@ -263,6 +263,28 @@ public sealed partial class LiquidTemplateEngineUnitTests
         Assert.Equal("render 503", outcome);
     }
 
+    [Fact]
+    public async Task RenderAsync_StoreThatThrowsForAPartial_GivesTheExceptionToTheCaller_D385()
+    {
+        // Arrange
+        var store = AStoreWith(new() { [new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html)] = "<p>{% render 'frame' %}</p>" });
+        store.FindAsync(Arg.Is<TemplateLookup>(static lookup => lookup.Type == TemplatePartials.Type), Arg.Any<CancellationToken>())
+            .Returns<ValueTask<ErrorOr<TemplateSource?>>>(static _ => throw new IOException("The read of the store failed."));
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.DefaultLanguage = "en")
+            .UseTemplateStore(_ => store)
+            .AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderEmail", LiquidTemplates.Engine)));
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ITemplateEngine<OrderEmail>>();
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html), APayload()));
+
+        // Assert
+        Assert.IsType<IOException>(exception);
+    }
+
     private static ITemplateStore AStoreWith(Dictionary<TemplateLookup, string> texts)
     {
         var store = Substitute.For<ITemplateStore>();

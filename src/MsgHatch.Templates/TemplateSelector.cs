@@ -12,8 +12,9 @@ namespace MsgHatch.Templates;
 /// shared template store with the scope and with no scope. It does this for the language, and then for the default
 /// language. The first hit wins. It skips a missing store, and a lookup with a scope for a request with no scope. An
 /// optional request has no fallback: it tries only its own language and scope, in the store of the tenant and then in
-/// the shared store, so an optional part follows the language and scope of its required part (D214). A hit that each
-/// store gives synchronously allocates nothing (section 4.11). Each template engine uses it (D205).
+/// the shared store, so an optional part follows the language and scope of its required part (D214). It compares the
+/// languages ordinally, as the stores do, so a language in another case falls back to the default language (D385). A
+/// hit that each store gives synchronously allocates nothing (section 4.11). Each template engine uses it (D205).
 /// </summary>
 public sealed class TemplateSelector
 {
@@ -112,7 +113,7 @@ public sealed class TemplateSelector
 
     private static bool IsMissing(ErrorOr<TemplateMatch?> match) => match.IsSuccess && match.Value is null;
 
-    private bool IsDefaultLanguage(string language) => string.Equals(language, _defaultLanguage, StringComparison.OrdinalIgnoreCase);
+    private bool IsDefaultLanguage(string language) => string.Equals(language, _defaultLanguage, StringComparison.Ordinal);
 
     private string LanguagesOf(TemplateRequest request) =>
         request.Optional || IsDefaultLanguage(request.Language) ? request.Language : $"{request.Language} or {_defaultLanguage}";

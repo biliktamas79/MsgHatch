@@ -66,7 +66,7 @@ internal static class TemplateRoutes
 
     private static Task<IResult> SaveTemplateAsync(
         HttpContext context, string messageType, string language, string part, string kind, string? companyId) =>
-        !context.Request.HasJsonContentType()
+        !context.Request.HasReadableJsonContentType()
             ? Task.FromResult<IResult>(TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType))
             : RunAsync(context, async (ITemplateCommands commands) =>
             {
@@ -85,7 +85,7 @@ internal static class TemplateRoutes
 
     private static Task<IResult> CheckTemplateAsync(
         HttpContext context, string messageType, string language, string part, string kind, string? companyId) =>
-        !context.Request.HasJsonContentType()
+        !context.Request.HasReadableJsonContentType()
             ? Task.FromResult<IResult>(TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType))
             : RunAsync(context, async (ITemplateQueries queries) =>
             {
@@ -104,7 +104,7 @@ internal static class TemplateRoutes
 
     private static Task<IResult> PreviewTemplateAsync(
         HttpContext context, string messageType, string language, string part, string kind, string? companyId) =>
-        !context.Request.HasJsonContentType()
+        !context.Request.HasReadableJsonContentType()
             ? Task.FromResult<IResult>(TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType))
             : RunAsync(context, async (ITemplateQueries queries) =>
             {

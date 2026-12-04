@@ -68,6 +68,10 @@ The options of both map methods are code only, with no configuration section:
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A request body with the content type `application/json` and a charset that .NET does not know, for example `charset=bogus`, gives 415 and calls no service (H-10). Before, it gave 500.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the list route gives `{ "items": [...], "next": ... }` in place of a JSON array, and takes the query values `limit` and `after` (D377). The new route `GET {prefix}/counts`, also in the `/me` group, gives the count of each message type and level.

@@ -54,6 +54,7 @@ services.AddMsgHatch()
 - A purge and the lease write of a claim run while no other change of the store instance runs, so a race no longer lists a message two times (D-11).
 - One counter of the store instance gives the sequence of each file name. So messages with the same due time are claimed in the order of their add, also when an add of another due time comes between them (D-12, D144).
 - A message with an unknown `DeliveryStatus` throws `ArgumentOutOfRangeException`, and the store writes no file. Before, the file went to `pending` (D-17).
+- The file and folder names of an id come from one string, with no string for each character (H-16). The names do not change.
 
 ### 0.16.0 (2026-12-02)
 

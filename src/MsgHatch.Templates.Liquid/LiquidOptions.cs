@@ -11,7 +11,7 @@ namespace MsgHatch.Templates.Liquid;
 /// unknown filter as a <see cref="FluidException"/> (D207, D211), the members of the member types of the payload only,
 /// and the partials of the template store with no file extension after their names (D363). A member type is each class,
 /// record, or struct of the assembly of the payload or of an assembly that the host adds, that the public properties of
-/// the payload reach, also as the element type of a collection (D385). A type of another assembly, for example of the
+/// the payload reach, also as the element type of a collection or the value type of a dictionary (D385). A type of another assembly, for example of the
 /// .NET runtime or of a library, is not a member type, so a template cannot read its members.
 /// </summary>
 /// <typeparam name="TPayload">The payload type.</typeparam>
@@ -61,6 +61,10 @@ internal static class LiquidOptions<TPayload>
         if (ElementTypeOf(type) is { } element)
         {
             AddMemberTypes(element, assemblies, memberTypes);
+        }
+        else if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+        {
+            AddMemberTypes(type.GetGenericArguments()[1], assemblies, memberTypes);
         }
         else if (IsMemberType(type, assemblies) && memberTypes.Add(type))
         {

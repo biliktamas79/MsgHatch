@@ -19,7 +19,7 @@ The package has no setup method. A registration selects the engine with `LiquidT
 
 The payload type of a Liquid template needs no attribute. A template reads its properties by name, for example `{{ OrderNumber }}`, `{% for line in Lines %}`, and `{% if Total > 100 %}`. An html part encodes each value.
 
-A template reads the members of the types of the assembly of the payload only, also through a property or a collection of the payload (D385). A type of another assembly, for example of the .NET runtime, of MsgHatch, or of a library, gives `Errors.TemplateInvalid` at render. When the payload has a property with a type of another assembly of the host, for example a contracts assembly, the registration adds that assembly with `LiquidTemplates.EngineWith(typeof(Money).Assembly)` in place of `LiquidTemplates.Engine`. Add only the assemblies of your own types.
+A template reads the members of the types of the assembly of the payload only, also through a property, a collection, or the values of a dictionary of the payload (D385). A type of another assembly, for example of the .NET runtime, of MsgHatch, or of a library, gives `Errors.TemplateInvalid` at render. When the payload has a property with a type of another assembly of the host, for example a contracts assembly, the registration adds that assembly with `LiquidTemplates.EngineWith(typeof(Money).Assembly)` in place of `LiquidTemplates.Engine`. Add only the assemblies of your own types.
 
 ## Partials
 
@@ -48,11 +48,16 @@ The html body that renders it:
 
 A missing partial, a partial that does not parse, and partials that render partials deeper than 100 levels give `Errors.TemplateInvalid` at render. A failed read of a template store gives the error of the store. The steps and the output of the partials count against the limits of the part that renders them. A partial reaches each message type that renders it, so a bad partial breaks more emails than a bad template of one message type. The template commands check a saved partial with this engine.
 
-A render stops after 100,000 steps, or when its output, a captured text, or a value of `assign` is longer than 1,000,000 characters, with `Errors.TemplateInvalid` (D386). A cancelled token of the render stops it with an `OperationCanceledException`. The engine limits no other memory of a render: a template can still make large values in memory, for example with a large range such as `(1..10000000)`, with `capture` or `append` in a loop, or with `replace`. So a template author is trusted as an operator of the host (D361). Give the role that edits templates through the endpoints of `MsgHatch.Templates.AspNetCore`, for example `TemplateAdmin` of the example app, only to such people.
+A render stops after 100,000 steps, or when its output, a captured text, or a value of `assign` is longer than 1,000,000 characters, with `Errors.TemplateInvalid` (D386). An exception of the .NET runtime in a filter, for example the `FormatException` of `{{ 1.5 | format_number: 'X' }}`, also gives `Errors.TemplateInvalid`, with the name of the exception type and no value of the payload (D385). An exception of the payload code or of a template store reaches the caller, also when the .NET runtime throws it for them. A cancelled token of the render stops it with an `OperationCanceledException`. The engine limits no other memory of a render: a template can still make large values in memory, for example with a large range such as `(1..10000000)`, with `capture` or `append` in a loop, or with `replace`. So a template author is trusted as an operator of the host (D361). Give the role that edits templates through the endpoints of `MsgHatch.Templates.AspNetCore`, for example `TemplateAdmin` of the example app, only to such people.
 
 The package has no options.
 
 ## Version history
+
+### 0.16.1 (2026-12-03)
+
+- An exception of the .NET runtime in a filter, for example a number format that .NET refuses, gives `Errors.TemplateInvalid` with the name of the exception type (H-6). Before, it reached the caller as an exception of the payload code, so the inbox tried the message again. An exception of the payload code or of a template store still reaches the caller.
+- A template reads the members of the value type of a dictionary of the payload, for example `{{ NotesByAuthor.Ann.Text }}` (H-12). Before, the value type was not a member type, so the template gave `Errors.TemplateInvalid`.
 
 ### 0.16.0 (2026-12-02)
 

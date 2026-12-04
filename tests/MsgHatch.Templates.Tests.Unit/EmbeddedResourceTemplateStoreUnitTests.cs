@@ -60,6 +60,7 @@ public sealed class EmbeddedResourceTemplateStoreUnitTests()
     {
         // Arrange
         var assembly = Substitute.For<Assembly>();
+        assembly.GetManifestResourceNames().Returns(["Prefix.TestEvent.en.subject.txt"]);
         assembly.GetManifestResourceStream(Arg.Any<string>()).Returns(static _ => throw new IOException("The resource is locked."));
         var store = new EmbeddedResourceTemplateStore(assembly, "Prefix");
 
@@ -68,6 +69,43 @@ public sealed class EmbeddedResourceTemplateStoreUnitTests()
 
         // Assert
         Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        assembly.Received(1).GetManifestResourceStream("Prefix.TestEvent.en.subject.txt");
+    }
+
+    [Fact]
+    public async Task FindAsync_TwoLookupsOfAResourceThatIsMissing_ReadsNoResource_H7()
+    {
+        // Arrange
+        var assembly = Substitute.For<Assembly>();
+        assembly.GetManifestResourceNames().Returns(["Prefix.TestEvent.en.subject.txt"]);
+        var store = new EmbeddedResourceTemplateStore(assembly, "Prefix");
+        var lookup = ALookup(language: "hu");
+        await store.FindAsync(lookup, Ct);
+
+        // Act
+        var result = await store.FindAsync(lookup, Ct);
+
+        // Assert
+        Assert.Null(result.Value);
+        assembly.DidNotReceive().GetManifestResourceStream(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task FindAsync_TwoLookupsOfAResource_ReadsTheResourceOneTime_H7()
+    {
+        // Arrange
+        var assembly = Substitute.For<Assembly>();
+        assembly.GetManifestResourceNames().Returns(["Prefix.TestEvent.en.subject.txt"]);
+        assembly.GetManifestResourceStream("Prefix.TestEvent.en.subject.txt").Returns(static _ => new MemoryStream("Order"u8.ToArray()));
+        assembly.GetName().Returns(new AssemblyName("Resources"));
+        var store = new EmbeddedResourceTemplateStore(assembly, "Prefix");
+        await store.FindAsync(ALookup(), Ct);
+
+        // Act
+        var result = await store.FindAsync(ALookup(), Ct);
+
+        // Assert
+        Assert.Equal("Order", result.Value?.Text);
         assembly.Received(1).GetManifestResourceStream("Prefix.TestEvent.en.subject.txt");
     }
 

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Management;
@@ -28,21 +27,12 @@ public static class DeliveryApiClientExtensions
         this MsgHatchBuilder builder, Action<DeliveryApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        var options = builder.Services.AddOptions<DeliveryApiClientOptions>().BindConfiguration(builder.SectionPathOf(DeliveryApiClientOptions.SectionKey));
-        if (configure is not null)
-        {
-            options.Configure(configure);
-        }
-
-        options.ValidateOnStart();
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DeliveryApiClientOptions>, DeliveryApiClientOptionsValidator>());
-        var http = builder.Services.AddHttpClient(_client, static (services, client) =>
-        {
-            var settings = services.GetRequiredService<IOptions<DeliveryApiClientOptions>>().Value;
-            client.BaseAddress = RegistryApiClientExtensions.WithTrailingSlash(settings.BaseAddress!);
-            client.Timeout = settings.Timeout;
-        });
-        configureHttp?.Invoke(http);
+        ApiClientSetup.AddClient<DeliveryApiClientOptions, DeliveryApiClientOptionsValidator>(
+            builder.Services.AddOptions<DeliveryApiClientOptions>().BindConfiguration(builder.SectionPathOf(DeliveryApiClientOptions.SectionKey)),
+            _client,
+            configure,
+            configureHttp,
+            static options => (options.BaseAddress, options.Timeout));
         return builder
             .UseDeliveryQueries(static (services, key) => new HttpDeliveryQueries(ApiOf(services), key), nameof(UseDeliveryApiClient))
             .UseDeliveryCommands(static (services, key) => new HttpDeliveryCommands(ApiOf(services), key), nameof(UseDeliveryApiClient));
@@ -60,5 +50,5 @@ public static class DeliveryApiClientExtensions
     }
 
     private static DeliveryApi ApiOf(IServiceProvider services) =>
-        new(services.GetRequiredService<IHttpClientFactory>().CreateClient(_client), services.GetRequiredService<IOptions<DeliveryApiClientOptions>>().Value.Prefix);
+        new(ApiClientSetup.ClientOf(services, _client), ApiClientSetup.OptionsOf<DeliveryApiClientOptions>(services, Options.DefaultName).Prefix);
 }

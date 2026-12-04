@@ -20,6 +20,7 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
 {
     private const string _section = MsgHatchOptions.DefaultSectionKey + ":" + SubscriptionApiClientOptions.SectionKey;
     private const string _oneSelection = "Only one setup method may select the implementation of an interface (D62). Keep one of these calls.";
+    private const string _anId = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -39,11 +40,8 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
         { "UseSubscriptionCommandsApiClient", $"UseSubscriptionCommandsApiClient and UseSubscriptionCommands select an implementation of ISubscriptionCommands. {_oneSelection}" },
     };
 
-    [Theory]
-    [InlineData("UseSubscriptionApiClient")]
-    [InlineData("UseSubscriptionQueriesApiClient")]
-    [InlineData("UseSubscriptionCommandsApiClient")]
-    public async Task Setup_ConfigSectionPath_BindsTheOptionsUnderTheRoot(string method)
+    [Fact]
+    public async Task UseSubscriptionApiClient_ConfigSectionPath_BindsTheOptionsUnderTheRoot()
     {
         // Arrange
         var builder = TestHost.CreateServices(configuration: new Dictionary<string, string?>
@@ -51,12 +49,7 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
             ["Messaging:SubscriptionApiClient:BaseAddress"] = "https://api.example.com",
             [$"{_section}:Prefix"] = "/other",
         }).AddMsgHatch(static o => o.Roles = MsgHatchRoles.None, "Messaging");
-        _ = method switch
-        {
-            "UseSubscriptionApiClient" => builder.UseSubscriptionApiClient(),
-            "UseSubscriptionQueriesApiClient" => builder.UseSubscriptionQueriesApiClient(),
-            _ => builder.UseSubscriptionCommandsApiClient(),
-        };
+        builder.UseSubscriptionApiClient();
         await using var provider = builder.Services.Build();
 
         // Act
@@ -64,6 +57,48 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal(("https://api.example.com/", "/subscriptions"), (options.BaseAddress?.AbsoluteUri, options.Prefix));
+    }
+
+    [Fact]
+    public async Task UseSubscriptionQueriesAndCommandsApiClient_ConfigSectionPath_SendEachRequestToTheBaseAddressUnderTheRoot()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, """{"items":[],"next":null}""");
+        var builder = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["Messaging:SubscriptionApiClient:BaseAddress"] = "https://api.example.com",
+            [$"{_section}:Prefix"] = "/other",
+        }).AddMsgHatch(static o => o.Roles = MsgHatchRoles.None, "Messaging");
+        builder.UseSubscriptionQueriesApiClient(configureHttp: http => http.ConfigurePrimaryHttpMessageHandler(() => handler))
+            .UseSubscriptionCommandsApiClient(configureHttp: http => http.ConfigurePrimaryHttpMessageHandler(() => handler));
+        await using var provider = builder.Services.Build();
+
+        // Act
+        await SendAQueryAndACommandAsync(provider);
+
+        // Assert
+        Assert.Equal(
+            ["https://api.example.com/subscriptions?limit=100", $"https://api.example.com/subscriptions/{_anId}"],
+            handler.Uris.Select(static uri => uri.AbsoluteUri));
+    }
+
+    [Fact]
+    public async Task UseSubscriptionQueriesAndCommandsApiClient_TwoBaseAddresses_SendEachRequestToTheBaseAddressOfItsCall_H15()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, """{"items":[],"next":null}""");
+        var builder = TestHost.CreateServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.None);
+        builder.UseSubscriptionQueriesApiClient(new Uri("https://queries.example.com"), http => http.ConfigurePrimaryHttpMessageHandler(() => handler))
+            .UseSubscriptionCommandsApiClient(new Uri("https://commands.example.com"), http => http.ConfigurePrimaryHttpMessageHandler(() => handler));
+        await using var provider = builder.Services.Build();
+
+        // Act
+        await SendAQueryAndACommandAsync(provider);
+
+        // Assert
+        Assert.Equal(
+            ["https://queries.example.com/subscriptions?limit=100", $"https://commands.example.com/subscriptions/{_anId}"],
+            handler.Uris.Select(static uri => uri.AbsoluteUri));
     }
 
     [Theory]
@@ -137,6 +172,13 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal((baseAddress, "/subscriptions", TimeSpan.FromSeconds(30)), (options.BaseAddress?.AbsoluteUri, options.Prefix, options.Timeout));
+    }
+
+    private static async Task SendAQueryAndACommandAsync(ServiceProvider provider)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
+        await scope.ServiceProvider.GetRequiredService<ISubscriptionCommands>().DeleteAsync(Guid.Parse(_anId), Ct);
     }
 
     [Theory]

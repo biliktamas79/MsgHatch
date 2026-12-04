@@ -18,7 +18,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
     .UseTemplateApiClient(configureHttp: http => http.AddHttpMessageHandler<TokenHandler>());
 ```
 
-`UseTemplateApiClient` selects the client for both interfaces. `UseTemplateQueriesApiClient` and `UseTemplateCommandsApiClient` select it for one interface. Each interface has its own named HTTP client, and the host adds its handlers with `configureHttp`. The options bind from the section `TemplateApiClient` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateApiClient`, and a value from code wins.
+`UseTemplateApiClient` selects the client for both interfaces. `UseTemplateQueriesApiClient` and `UseTemplateCommandsApiClient` select it for one interface. Each interface has its own named HTTP client, and the host adds its handlers with `configureHttp`. The options bind from the section `TemplateApiClient` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateApiClient`, and a value from code wins. `UseTemplateApiClient` keeps one options instance for both clients, and `IOptions<TemplateApiClientOptions>` gives it. A call of `UseTemplateQueriesApiClient` or `UseTemplateCommandsApiClient` keeps its own named options, so the queries and the commands can use two hosts.
 
 ## Options
 
@@ -45,6 +45,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 ### 0.16.1 (2026-12-03)
 
 - A connection that ends during the read of a response body gives `Errors.Unavailable` (G-4). Before, the `IOException` came out of the client.
+- `UseTemplateQueriesApiClient` and `UseTemplateCommandsApiClient` each keep their own named options, so the two calls can give two base addresses (H-15). Before, the two calls changed one options instance, so both clients used the values of the last call. `IOptions<TemplateApiClientOptions>` gives only the options of `UseTemplateApiClient`.
 
 ### 0.16.0 (2026-12-02)
 

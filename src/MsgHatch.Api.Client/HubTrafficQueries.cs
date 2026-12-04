@@ -37,8 +37,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
         {
             await using var connection = Connect();
             await connection.StartAsync(ct);
-            return ErrorOr<IReadOnlyList<TrafficScope>>.ForValue(
-                await connection.InvokeAsync<IReadOnlyList<TrafficScope>>(TrafficHubNames.GetScopes, ct));
+            return ScopesOf(await connection.InvokeAsync<IReadOnlyList<TrafficScope>?>(TrafficHubNames.GetScopes, ct));
         }
         catch (Exception exception)
         {
@@ -106,7 +105,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
     private HubConnection Connect() =>
         new HubConnectionBuilder()
             .WithUrl(
-                new Uri(RegistryApiClientExtensions.WithTrailingSlash(options.BaseAddress!), options.HubPath.TrimStart('/')),
+                new Uri(ApiClientSetup.WithTrailingSlash(options.BaseAddress!), options.HubPath.TrimStart('/')),
                 connection =>
                 {
                     connection.AccessTokenProvider = options.AccessTokenProvider;
@@ -114,6 +113,12 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
                 })
             .AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default))
             .Build();
+
+    /// <summary>A null list or a null item is an answer that the contract of the hub does not allow (H-17 of D385).</summary>
+    private static ErrorOr<IReadOnlyList<TrafficScope>> ScopesOf(IReadOnlyList<TrafficScope>? scopes) =>
+        scopes is null || scopes.Any(static scope => scope is null)
+            ? new Error(Errors.SerializationFailed, "The traffic hub must give a list of scopes with no null item. It gave the JSON null.")
+            : ErrorOr<IReadOnlyList<TrafficScope>>.ForValue(scopes);
 
     private static async ValueTask<Error?> StartAsync(HubConnection connection, CancellationToken ct)
     {

@@ -49,6 +49,8 @@ public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData
         { "a member of a type of the .NET runtime", "{{ Zone.Id }}", "render 422" },
         { "a member of a type in a namespace of the .NET runtime", "{{ Culture.Name }}", "render 422" },
         { "a member of a type of another assembly that the host did not add", "{{ Tenant.Value }}", "render 422" },
+        { "a member of a value of a dictionary", "{{ NotesByAuthor.Ann.Text }}", "Deliver after 10." },
+        { "a number format that .NET refuses in a filter", "{{ 1.5 | format_number: 'X' }}", "render 422" },
         { "the time of now in UTC", "{{ 'now' | date: '%Y-%m-%d %H:%M' }}", "2030-01-01 00:00" },
         { "a date with no time zone in UTC", "{{ '2030-06-01 10:00' | date: '%H:%M %z' }}", "10:00 &#x2B;0000" },
         { "a loop of 99,990 steps", "{% for i in (1..99990) %}{% endfor %}", "" },
@@ -216,18 +218,20 @@ public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData
         await testData.Store.DidNotReceive().FindAsync(Arg.Is<TemplateLookup>(lookup => lookup.Type == Type), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task RenderAsync_TemplateThatReadsFailingPayloadCode_GivesTheExceptionToTheCaller()
+    [Theory]
+    [InlineData("<p>{{ Failing }}</p>", typeof(InvalidOperationException))]
+    [InlineData("<p>{{ NoteNumber }}</p>", typeof(FormatException))]
+    public async Task RenderAsync_TemplateThatReadsFailingPayloadCode_GivesTheExceptionToTheCaller(string html, Type expectedException)
     {
         // Arrange
-        testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), "<p>{{ Failing }}</p>");
+        testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), html);
 
         // Act
         var exception = await Record.ExceptionAsync(() =>
             OutcomeOfAsync(testData.LineEngine, ARequest(kind: TemplatePartKind.Html), LineOrderEmail.AnOrder()));
 
         // Assert
-        Assert.IsType<InvalidOperationException>(exception);
+        Assert.IsType(expectedException, exception);
     }
 
     [Fact]

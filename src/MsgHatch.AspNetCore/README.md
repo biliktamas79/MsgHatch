@@ -64,6 +64,10 @@ The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traf
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A request body with the content type `application/json` and a charset that .NET does not know, for example `charset=bogus`, gives 415 and calls no service (H-10). Before, it gave 500.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `TrafficHubOptions.CanWatch` is `Func<ClaimsPrincipal, string?, string?, CancellationToken, ValueTask<bool>>`, and the hub awaits it, so a rule can read a database (D378).

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Management;
@@ -28,21 +27,12 @@ public static class RegistryApiClientExtensions
         this MsgHatchBuilder builder, Action<RegistryApiClientOptions>? configure = null, Action<IHttpClientBuilder>? configureHttp = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        var options = builder.Services.AddOptions<RegistryApiClientOptions>().BindConfiguration(builder.SectionPathOf(RegistryApiClientOptions.SectionKey));
-        if (configure is not null)
-        {
-            options.Configure(configure);
-        }
-
-        options.ValidateOnStart();
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RegistryApiClientOptions>, RegistryApiClientOptionsValidator>());
-        var http = builder.Services.AddHttpClient(_queriesClient, static (services, client) =>
-        {
-            var settings = services.GetRequiredService<IOptions<RegistryApiClientOptions>>().Value;
-            client.BaseAddress = WithTrailingSlash(settings.BaseAddress!);
-            client.Timeout = settings.Timeout;
-        });
-        configureHttp?.Invoke(http);
+        ApiClientSetup.AddClient<RegistryApiClientOptions, RegistryApiClientOptionsValidator>(
+            builder.Services.AddOptions<RegistryApiClientOptions>().BindConfiguration(builder.SectionPathOf(RegistryApiClientOptions.SectionKey)),
+            _queriesClient,
+            configure,
+            configureHttp,
+            static options => (options.BaseAddress, options.Timeout));
         return builder
             .UseRegistryQueries(static (services, _) => new HttpRegistryQueries(ApiOf(services)), nameof(UseRegistryApiClient))
             .UseRegistryCommands(static (services, key) => new HttpRegistryCommands(ApiOf(services), key), nameof(UseRegistryApiClient));
@@ -60,8 +50,5 @@ public static class RegistryApiClientExtensions
     }
 
     private static RegistryApi ApiOf(IServiceProvider services) =>
-        new(services.GetRequiredService<IHttpClientFactory>().CreateClient(_queriesClient), services.GetRequiredService<IOptions<RegistryApiClientOptions>>().Value.Prefix);
-
-    internal static Uri WithTrailingSlash(Uri baseAddress) =>
-        baseAddress.AbsoluteUri.EndsWith('/') ? baseAddress : new Uri(baseAddress.AbsoluteUri + "/");
+        new(ApiClientSetup.ClientOf(services, _queriesClient), ApiClientSetup.OptionsOf<RegistryApiClientOptions>(services, Options.DefaultName).Prefix);
 }

@@ -74,6 +74,22 @@ public sealed class TemplateSelectorUnitTests
         Assert.Equal((OrderShippedText("hu", "subject.txt"), OrderShippedText("en", "body.txt")), (subject.Value.Source.Text, text.Value.Source.Text));
     }
 
+    [Fact]
+    public async Task FindAsync_DefaultLanguageInAnotherCase_GivesThePartOfTheDefaultLanguage_H8()
+    {
+        // Arrange
+        var store = new EmbeddedResourceTemplateStore(typeof(TemplateSelectorUnitTests).Assembly, EmbeddedTemplateFiles.Prefix);
+        var selector = new TemplateSelector(tenantStore: null, store, "en");
+        var type = new MessageType("OrderShipped");
+        var ct = TestContext.Current.CancellationToken;
+
+        // Act
+        var subject = await selector.FindAsync(new TemplateRequest(type, "EN", Scope: null, "subject", TemplatePartKind.PlainText), ct);
+
+        // Assert
+        Assert.Equal((OrderShippedText("en", "subject.txt"), "en"), (subject.Value.Source.Text, subject.Value.Lookup.Language));
+    }
+
     private static string OrderShippedText(string language, string file) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TemplateFiles", $"OrderShipped.{language}.{file}"));
 }

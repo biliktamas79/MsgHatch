@@ -39,11 +39,8 @@ public sealed class TemplateApiClientExtensionsUnitTests
         { "UseTemplateCommandsApiClient", $"UseTemplateCommandsApiClient and UseTemplateCommands select an implementation of ITemplateCommands. {_oneSelection}" },
     };
 
-    [Theory]
-    [InlineData("UseTemplateApiClient")]
-    [InlineData("UseTemplateQueriesApiClient")]
-    [InlineData("UseTemplateCommandsApiClient")]
-    public async Task Setup_ConfigSectionPath_BindsTheOptionsUnderTheRoot(string method)
+    [Fact]
+    public async Task UseTemplateApiClient_ConfigSectionPath_BindsTheOptionsUnderTheRoot()
     {
         // Arrange
         var builder = TestHost.CreateServices(configuration: new Dictionary<string, string?>
@@ -51,12 +48,7 @@ public sealed class TemplateApiClientExtensionsUnitTests
             ["Messaging:TemplateApiClient:BaseAddress"] = "https://api.example.com",
             [$"{_section}:Prefix"] = "/other",
         }).AddMsgHatch(static o => o.Roles = MsgHatchRoles.None, "Messaging");
-        _ = method switch
-        {
-            "UseTemplateApiClient" => builder.UseTemplateApiClient(),
-            "UseTemplateQueriesApiClient" => builder.UseTemplateQueriesApiClient(),
-            _ => builder.UseTemplateCommandsApiClient(),
-        };
+        builder.UseTemplateApiClient();
         await using var provider = builder.Services.Build();
 
         // Act
@@ -64,6 +56,48 @@ public sealed class TemplateApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal(("https://api.example.com/", "/templates"), (options.BaseAddress?.AbsoluteUri, options.Prefix));
+    }
+
+    [Fact]
+    public async Task UseTemplateQueriesAndCommandsApiClient_ConfigSectionPath_SendEachRequestToTheBaseAddressUnderTheRoot()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, "[]");
+        var builder = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["Messaging:TemplateApiClient:BaseAddress"] = "https://api.example.com",
+            [$"{_section}:Prefix"] = "/other",
+        }).AddMsgHatch(static o => o.Roles = MsgHatchRoles.None, "Messaging");
+        builder.UseTemplateQueriesApiClient(configureHttp: http => http.ConfigurePrimaryHttpMessageHandler(() => handler))
+            .UseTemplateCommandsApiClient(configureHttp: http => http.ConfigurePrimaryHttpMessageHandler(() => handler));
+        await using var provider = builder.Services.Build();
+
+        // Act
+        await SendAQueryAndACommandAsync(provider);
+
+        // Assert
+        Assert.Equal(
+            ["https://api.example.com/templates/parts", "https://api.example.com/templates/OrderEmail/en/subject/PlainText"],
+            handler.Uris.Select(static uri => uri.AbsoluteUri));
+    }
+
+    [Fact]
+    public async Task UseTemplateQueriesAndCommandsApiClient_TwoBaseAddresses_SendEachRequestToTheBaseAddressOfItsCall_H15()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, "[]");
+        var builder = TestHost.CreateServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.None);
+        builder.UseTemplateQueriesApiClient(new Uri("https://queries.example.com"), http => http.ConfigurePrimaryHttpMessageHandler(() => handler))
+            .UseTemplateCommandsApiClient(new Uri("https://commands.example.com"), http => http.ConfigurePrimaryHttpMessageHandler(() => handler));
+        await using var provider = builder.Services.Build();
+
+        // Act
+        await SendAQueryAndACommandAsync(provider);
+
+        // Assert
+        Assert.Equal(
+            ["https://queries.example.com/templates/parts", "https://commands.example.com/templates/OrderEmail/en/subject/PlainText"],
+            handler.Uris.Select(static uri => uri.AbsoluteUri));
     }
 
     [Theory]
@@ -140,6 +174,14 @@ public sealed class TemplateApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal(("https://api.example.com/", "/templates", TimeSpan.FromSeconds(30)), (options.BaseAddress?.AbsoluteUri, options.Prefix, options.Timeout));
+    }
+
+    private static async Task SendAQueryAndACommandAsync(ServiceProvider provider)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatePartsAsync(type: null, Ct);
+        await scope.ServiceProvider.GetRequiredService<ITemplateCommands>().DeleteTemplateAsync(
+            new TemplateLookup(new MessageType("OrderEmail"), "en", Scope: null, "subject", TemplatePartKind.PlainText), Ct);
     }
 
     [Theory]

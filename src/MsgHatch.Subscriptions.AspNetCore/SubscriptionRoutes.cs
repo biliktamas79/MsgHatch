@@ -44,7 +44,7 @@ internal sealed class SubscriptionRoutes(
 
     private static async Task<IResult> VerifyAsync(HttpContext context)
     {
-        if (!context.Request.HasJsonContentType())
+        if (!context.Request.HasReadableJsonContentType())
         {
             return UnsupportedMediaType();
         }
@@ -116,7 +116,7 @@ internal sealed class SubscriptionRoutes(
     private Task<IResult> CreateAsync(HttpContext context) =>
         RunAsync(context, async caller =>
         {
-            if (!context.Request.HasJsonContentType())
+            if (!context.Request.HasReadableJsonContentType())
             {
                 return UnsupportedMediaType();
             }
@@ -141,7 +141,7 @@ internal sealed class SubscriptionRoutes(
     private Task<IResult> UpdateAsync(HttpContext context, Guid id) =>
         RunAsync(context, async caller =>
         {
-            if (!context.Request.HasJsonContentType())
+            if (!context.Request.HasReadableJsonContentType())
             {
                 return UnsupportedMediaType();
             }
