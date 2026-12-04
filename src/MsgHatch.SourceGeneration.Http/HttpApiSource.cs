@@ -140,8 +140,8 @@ internal static class HttpApiSource
 
         var ct = call.Cancellation is { } cancellation ? "@" + cancellation.Name : "global::System.Threading.CancellationToken.None";
         return (call.ResponseProperty is { } response
-                ? source.Append("        return await ReadAsync(__request, ").Append(context).Append(response).Append(", ").Append(ct).AppendLine(");")
-                : source.Append("        return await SendAsync(__request, ").Append(ct).AppendLine(");"))
+                ? source.Append("        return await ReadAsync(__request, ").Append(context).Append(response).Append(", ").Append(ct).AppendLine(").ConfigureAwait(false);")
+                : source.Append("        return await SendAsync(__request, ").Append(ct).AppendLine(").ConfigureAwait(false);"))
             .AppendLine("    }")
             .ToString();
     }
@@ -213,14 +213,14 @@ internal static class HttpApiSource
             {
                 try
                 {
-                    using var response = await _client.SendAsync(request, {{_http}}.HttpCompletionOption.ResponseHeadersRead, ct);
+                    using var response = await _client.SendAsync(request, {{_http}}.HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
                     if (!response.IsSuccessStatusCode)
                     {
-                        return await ErrorOfAsync(response, ct);
+                        return await ErrorOfAsync(response, ct).ConfigureAwait(false);
                     }
 
-                    using var body = await response.Content.ReadAsStreamAsync(ct);
-                    var value = await {{_json}}.JsonSerializer.DeserializeAsync(body, json, ct);
+                    using var body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                    var value = await {{_json}}.JsonSerializer.DeserializeAsync(body, json, ct).ConfigureAwait(false);
                     return value is null ? new {{_failures}}.Error({{_failures}}.Errors.SerializationFailed, $"The response body must be a JSON value of {json.Type.Name}. It is the JSON null.") : value;
                 }
                 catch (global::System.Exception exception) when (exception is global::System.OperationCanceledException or {{_http}}.HttpRequestException or global::System.IO.IOException or {{_json}}.JsonException)
@@ -233,8 +233,8 @@ internal static class HttpApiSource
             {
                 try
                 {
-                    using var response = await _client.SendAsync(request, {{_http}}.HttpCompletionOption.ResponseHeadersRead, ct);
-                    return response.IsSuccessStatusCode ? null : await ErrorOfAsync(response, ct);
+                    using var response = await _client.SendAsync(request, {{_http}}.HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                    return response.IsSuccessStatusCode ? null : await ErrorOfAsync(response, ct).ConfigureAwait(false);
                 }
                 catch (global::System.Exception exception) when (exception is global::System.OperationCanceledException or {{_http}}.HttpRequestException or global::System.IO.IOException)
                 {
@@ -248,8 +248,8 @@ internal static class HttpApiSource
                 string? detail = null;
                 try
                 {
-                    using var body = await response.Content.ReadAsStreamAsync(ct);
-                    using var problem = await {{_json}}.JsonDocument.ParseAsync(body, default, ct);
+                    using var body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                    using var problem = await {{_json}}.JsonDocument.ParseAsync(body, default, ct).ConfigureAwait(false);
                     if (problem.RootElement.ValueKind != {{_json}}.JsonValueKind.Object)
                     {
                         return global::MsgHatch.ErrorProblems.ErrorOf(status, null, null);

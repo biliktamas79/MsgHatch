@@ -19,17 +19,17 @@ internal sealed class HttpTemplateQueries(TemplateApi api, TenantKey key) : ITem
     public async ValueTask<ErrorOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct) =>
         TemplateLookupRules.Check(query) is { } invalid
             ? invalid
-            : ApiResults.All(await api.GetTemplatesAsync(query.Type?.Name, query.Scope, Tenant, ct), static entry => entry.ToEntry());
+            : ApiResults.All(await api.GetTemplatesAsync(query.Type?.Name, query.Scope, Tenant, ct).ConfigureAwait(false), static entry => entry.ToEntry());
 
     public async ValueTask<ErrorOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct) =>
         TemplateLookupRules.Check(lookup) is { } invalid
             ? invalid
             : ApiResults.One(
-                await api.GetTemplateAsync(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, lookup.Scope, Tenant, ct),
+                await api.GetTemplateAsync(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, lookup.Scope, Tenant, ct).ConfigureAwait(false),
                 static template => template.ToSource());
 
     public async ValueTask<ErrorOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct) =>
-        ApiResults.All(await api.GetTemplatePartsAsync(type?.Name, Tenant, ct), static part => part.ToPartInfo());
+        ApiResults.All(await api.GetTemplatePartsAsync(type?.Name, Tenant, ct).ConfigureAwait(false), static part => part.ToPartInfo());
 
     public async ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
@@ -38,7 +38,7 @@ internal sealed class HttpTemplateQueries(TemplateApi api, TenantKey key) : ITem
             ? invalid
             : ApiResults.All(
                 await api.CheckTemplateAsync(
-                    lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, new TemplateCheckRequest(text), lookup.Scope, Tenant, ct),
+                    lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, new TemplateCheckRequest(text), lookup.Scope, Tenant, ct).ConfigureAwait(false),
                 static issue => issue.ToIssue());
     }
 
@@ -49,7 +49,7 @@ internal sealed class HttpTemplateQueries(TemplateApi api, TenantKey key) : ITem
             ? invalid
             : ApiResults.All(
                 await api.PreviewTemplateAsync(
-                    lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, new TemplatePreviewRequest(text), lookup.Scope, Tenant, ct),
+                    lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, new TemplatePreviewRequest(text), lookup.Scope, Tenant, ct).ConfigureAwait(false),
                 static preview => preview.ToPreview());
     }
 }

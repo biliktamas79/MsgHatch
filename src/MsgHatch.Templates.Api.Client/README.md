@@ -46,6 +46,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 - A connection that ends during the read of a response body gives `Errors.Unavailable` (G-4). Before, the `IOException` came out of the client.
 - `UseTemplateQueriesApiClient` and `UseTemplateCommandsApiClient` each keep their own named options, so the two calls can give two base addresses (H-15). Before, the two calls changed one options instance, so both clients used the values of the last call. `IOptions<TemplateApiClientOptions>` gives only the options of `UseTemplateApiClient`.
+- Each await of the client uses `ConfigureAwait(false)`, also in the generated code, so a desktop app that blocks its UI thread on a call of the client does not deadlock (X-3).
 
 ### 0.16.0 (2026-12-02)
 

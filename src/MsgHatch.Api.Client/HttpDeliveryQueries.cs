@@ -19,13 +19,13 @@ internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDel
     private string? Tenant => key.Tenant?.Value;
 
     public async ValueTask<ErrorOr<IReadOnlyList<ChannelStatus>>> GetChannelsAsync(CancellationToken ct) =>
-        ApiResults.All(await api.GetChannelsAsync(Tenant, ct), static channel => channel.ToStatus());
+        ApiResults.All(await api.GetChannelsAsync(Tenant, ct).ConfigureAwait(false), static channel => channel.ToStatus());
 
     public async ValueTask<ErrorOr<TrafficReport>> GetTrafficAsync(TrafficQuery query, CancellationToken ct) =>
         DeliveryRules.Check(query) is { } invalid
             ? invalid
             : ApiResults.One(
-                await api.GetTrafficAsync(query.CreatedFromUtc, query.CreatedToUtc, query.Status, query.IncludeTest, Tenant, ct),
+                await api.GetTrafficAsync(query.CreatedFromUtc, query.CreatedToUtc, query.Status, query.IncludeTest, Tenant, ct).ConfigureAwait(false),
                 static report => report.ToReport());
 
     public async ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> GetReceivedMessagesAsync(InboxQuery query, CancellationToken ct) =>
@@ -34,7 +34,7 @@ internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDel
             : ApiResults.One(
                 await api.GetReceivedMessagesAsync(
                     query.Ids, query.Status, query.Type?.Name, query.CreatedFromUtc, query.CreatedToUtc, query.DueBeforeUtc, query.IncludeTest,
-                    query.Limit, CursorTextOf(query.After), Tenant, ct),
+                    query.Limit, CursorTextOf(query.After), Tenant, ct).ConfigureAwait(false),
                 static page => PageOf(page, static summary => summary.ToSummary()));
 
     public async ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> GetOutgoingMessagesAsync(OutboxQuery query, CancellationToken ct) =>
@@ -43,17 +43,17 @@ internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDel
             : ApiResults.One(
                 await api.GetOutgoingMessagesAsync(
                     query.Ids, query.Status, query.Type?.Name, query.Channel?.Name, query.Target?.Kind, query.Target?.Id, query.SourceMessageId,
-                    query.CreatedFromUtc, query.CreatedToUtc, query.DueBeforeUtc, query.IncludeTest, query.Limit, CursorTextOf(query.After), Tenant, ct),
+                    query.CreatedFromUtc, query.CreatedToUtc, query.DueBeforeUtc, query.IncludeTest, query.Limit, CursorTextOf(query.After), Tenant, ct).ConfigureAwait(false),
                 static page => PageOf(page, static summary => summary.ToSummary()));
 
     public async ValueTask<ErrorOr<OutgoingMessageDetail>> GetOutgoingMessageAsync(Guid id, CancellationToken ct) =>
-        ApiResults.One(await api.GetOutgoingMessageAsync(id, Tenant, ct), static detail => detail.ToDetail());
+        ApiResults.One(await api.GetOutgoingMessageAsync(id, Tenant, ct).ConfigureAwait(false), static detail => detail.ToDetail());
 
     public async ValueTask<ErrorOr<MessageContent>> GetReceivedContentAsync(Guid id, CancellationToken ct) =>
-        ContentOf(id, await api.GetReceivedContentAsync(id, Tenant, ct));
+        ContentOf(id, await api.GetReceivedContentAsync(id, Tenant, ct).ConfigureAwait(false));
 
     public async ValueTask<ErrorOr<MessageContent>> GetOutgoingContentAsync(Guid id, CancellationToken ct) =>
-        ContentOf(id, await api.GetOutgoingContentAsync(id, Tenant, ct));
+        ContentOf(id, await api.GetOutgoingContentAsync(id, Tenant, ct).ConfigureAwait(false));
 
     private static string? CursorTextOf(MessageCursor? cursor) => cursor is { } after ? DeliveryApiRoutes.CursorText(after) : null;
 

@@ -19,5 +19,5 @@ internal sealed class HttpRoutingVerifier(SubscriptionApi api, TenantKey key, IC
     public async ValueTask<ErrorOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct) =>
         RoutingVerificationRules.Check(request) is { } invalid
             ? invalid
-            : ApiResults.One(await api.VerifyAsync(RoutingVerificationBody.From(request), key.Tenant?.Value, ct), report => report.ToReport(registry));
+            : ApiResults.One(await api.VerifyAsync(RoutingVerificationBody.From(request), key.Tenant?.Value, ct).ConfigureAwait(false), report => report.ToReport(registry));
 }

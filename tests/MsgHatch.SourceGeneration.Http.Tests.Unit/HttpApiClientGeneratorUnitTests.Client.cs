@@ -256,6 +256,43 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         Assert.Equal(new Error(Errors.OperationCancelled), save.Error);
     }
 
+    [Fact]
+    public async Task TouchAsync_CallerWithASynchronizationContext_PostsNoContinuationToTheContext_X3()
+    {
+        // Arrange
+        var response = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var api = APendingApi(response.Task);
+        var context = new PostCountingContext();
+        var call = context.Start(() => api.TouchAsync(_id, Ct));
+
+        // Act
+        response.SetResult(Json(HttpStatusCode.NotFound, Problem(404, "NotFound", "No template.")));
+        var error = await call;
+
+        // Assert
+        Assert.Equal((Errors.NotFound, 0), (error?.Type, context.Posts));
+    }
+
+    [Fact]
+    public async Task GetAsync_CallerWithASynchronizationContext_PostsNoContinuationToTheContext_X3()
+    {
+        // Arrange
+        var response = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var api = APendingApi(response.Task);
+        var context = new PostCountingContext();
+        var call = context.Start(() => api.GetAsync("a", _id, 0, false, TemplatePartKind.PlainText, null, null, null, null, null, 0m, Ct));
+
+        // Act
+        response.SetResult(Json(HttpStatusCode.OK, _entryJson));
+        var entry = await call;
+
+        // Assert
+        Assert.Equal((_entryMessageType, 0), (entry.Value.MessageType, context.Posts));
+    }
+
+    private static ShapesApi APendingApi(Task<HttpResponseMessage> response) =>
+        new(new HttpClient(new PendingHandler(response)) { BaseAddress = new Uri("http://host/api/") }, "/shapes/");
+
     private static (ShapesApi Api, StubHandler Handler) AnApi(Func<HttpRequestMessage, HttpResponseMessage> respond)
     {
         var handler = new StubHandler(respond);

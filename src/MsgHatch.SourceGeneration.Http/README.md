@@ -14,6 +14,7 @@ The generator adds its internal attributes of the namespace `MsgHatch.Http` to e
 
 - The generated client gives `Errors.Unavailable` when the connection ends during the read of a response body, also of an error response (G-4). Before, the `IOException` came out of the client, against D236.
 - The model of the pipeline holds the diagnostics as plain values, so an edit that does not change the interface takes the output from the cache, also in an error state (G-14). An `[HttpApi]` or an `[HttpCall]` with no arguments gives `MSGHATCH003` or `MSGHATCH004`. Before, the generator failed with an exception.
+- The generated client uses `ConfigureAwait(false)` on each await, so a caller with a synchronization context, for example a desktop app, gets no continuation on that context (X-3).
 
 ### 0.16.0 (2026-12-02)
 

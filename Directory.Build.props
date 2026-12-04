@@ -24,7 +24,7 @@
     <RepositoryUrl>https://github.com/biliktamas79/MsgHatch</RepositoryUrl>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/biliktamas79/MsgHatch</PackageProjectUrl>
-    <Copyright>Copyright 2025 Tamás Bilik</Copyright>
+    <Copyright>Copyright 2025-2026 Tamás Bilik</Copyright>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EnablePackageValidation>true</EnablePackageValidation>

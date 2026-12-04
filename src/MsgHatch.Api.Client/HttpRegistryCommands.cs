@@ -18,21 +18,21 @@ internal sealed class HttpRegistryCommands(RegistryApi api, TenantKey key) : IRe
     public async ValueTask<ErrorOr<ChannelCheck>> CheckChannelAsync(ChannelId channel, CancellationToken ct) =>
         DeliveryRules.CheckGlobalAction(key) is { } invalid
             ? invalid
-            : ApiResults.One(await api.CheckChannelAsync(channel.Name, ct), static body => body.ToCheck());
+            : ApiResults.One(await api.CheckChannelAsync(channel.Name, ct).ConfigureAwait(false), static body => body.ToCheck());
 
     public async ValueTask<ErrorOr<ChannelEntry>> SaveChannelAsync(ChannelEntry entry, CancellationToken ct) =>
         (DeliveryRules.CheckGlobalAction(key) ?? RegistryEntryRules.Check(entry)) is { } invalid
             ? invalid
-            : ApiResults.One(await api.SaveChannelAsync(entry.Channel.Name, ChannelEntryRequest.From(entry), ct), static body => body.ToEntry());
+            : ApiResults.One(await api.SaveChannelAsync(entry.Channel.Name, ChannelEntryRequest.From(entry), ct).ConfigureAwait(false), static body => body.ToEntry());
 
     public async ValueTask<ErrorOr<MessageTypeEntry>> SaveMessageTypeAsync(MessageTypeEntry entry, CancellationToken ct) =>
         (DeliveryRules.CheckGlobalAction(key) ?? RegistryEntryRules.Check(entry)) is { } invalid
             ? invalid
-            : ApiResults.One(await api.SaveMessageTypeAsync(entry.Type.Name, MessageTypeEntryRequest.From(entry), ct), static body => body.ToEntry());
+            : ApiResults.One(await api.SaveMessageTypeAsync(entry.Type.Name, MessageTypeEntryRequest.From(entry), ct).ConfigureAwait(false), static body => body.ToEntry());
 
     public async ValueTask<Error?> ResetChannelAsync(ChannelId channel, CancellationToken ct) =>
-        DeliveryRules.CheckGlobalAction(key) ?? await api.ResetChannelAsync(channel.Name, ct);
+        DeliveryRules.CheckGlobalAction(key) ?? await api.ResetChannelAsync(channel.Name, ct).ConfigureAwait(false);
 
     public async ValueTask<Error?> ResetMessageTypeAsync(MessageType type, CancellationToken ct) =>
-        DeliveryRules.CheckGlobalAction(key) ?? await api.ResetMessageTypeAsync(type.Name, ct);
+        DeliveryRules.CheckGlobalAction(key) ?? await api.ResetMessageTypeAsync(type.Name, ct).ConfigureAwait(false);
 }

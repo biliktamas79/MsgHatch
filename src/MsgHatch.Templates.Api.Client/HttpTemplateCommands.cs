@@ -22,11 +22,11 @@ internal sealed class HttpTemplateCommands(TemplateApi api, TenantKey key) : ITe
             ? invalid
             : ApiResults.One(
                 await api.SaveTemplateAsync(
-                    lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, new TemplateSaveRequest(text, expectedVersion), lookup.Scope, Tenant, ct),
+                    lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, new TemplateSaveRequest(text, expectedVersion), lookup.Scope, Tenant, ct).ConfigureAwait(false),
                 static entry => entry.ToEntry());
     }
 
     public async ValueTask<Error?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct) =>
         TemplateLookupRules.Check(lookup)
-        ?? await api.DeleteTemplateAsync(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, lookup.Scope, Tenant, ct);
+        ?? await api.DeleteTemplateAsync(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, lookup.Scope, Tenant, ct).ConfigureAwait(false);
 }

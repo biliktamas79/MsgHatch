@@ -35,9 +35,10 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
     {
         try
         {
-            await using var connection = Connect();
-            await connection.StartAsync(ct);
-            return ScopesOf(await connection.InvokeAsync<IReadOnlyList<TrafficScope>?>(TrafficHubNames.GetScopes, ct));
+            var connection = Connect();
+            await using var connectionDisposal = connection.ConfigureAwait(false);
+            await connection.StartAsync(ct).ConfigureAwait(false);
+            return ScopesOf(await connection.InvokeAsync<IReadOnlyList<TrafficScope>?>(TrafficHubNames.GetScopes, ct).ConfigureAwait(false));
         }
         catch (Exception exception)
         {
@@ -59,13 +60,15 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
         var outageGiven = false;
         while (true)
         {
-            await using var connection = Connect();
-            var failure = await StartAsync(connection, ct);
+            var connection = Connect();
+            await using var connectionDisposal = connection.ConfigureAwait(false);
+            var failure = await StartAsync(connection, ct).ConfigureAwait(false);
             if (failure is null)
             {
-                await using var seconds = connection.StreamAsync<TrafficSecond>(TrafficHubNames.Watch, tenant, company, ct).GetAsyncEnumerator(ct);
+                var seconds = connection.StreamAsync<TrafficSecond>(TrafficHubNames.Watch, tenant, company, ct).GetAsyncEnumerator(ct);
+                await using var secondsDisposal = seconds.ConfigureAwait(false);
                 (TrafficSecond? Second, Error? Error) next;
-                while ((next = await NextAsync(seconds, ct)).Second is { } second)
+                while ((next = await NextAsync(seconds, ct).ConfigureAwait(false)).Second is { } second)
                 {
                     (failedConnects, outageGiven) = (0, false);
                     if (lastGiven is null || second.SecondUtc > lastGiven)
@@ -95,7 +98,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
                 yield return failure ?? new Error(Errors.Unavailable, "The traffic hub ended the watch.");
             }
 
-            if (!await WaitToConnectAgainAsync(failedConnects++, ct))
+            if (!await WaitToConnectAgainAsync(failedConnects++, ct).ConfigureAwait(false))
             {
                 yield break;
             }
@@ -124,7 +127,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
     {
         try
         {
-            await connection.StartAsync(ct);
+            await connection.StartAsync(ct).ConfigureAwait(false);
             return null;
         }
         catch (Exception exception)
@@ -138,7 +141,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
     {
         try
         {
-            return await seconds.MoveNextAsync() ? (seconds.Current, null) : (null, null);
+            return await seconds.MoveNextAsync().ConfigureAwait(false) ? (seconds.Current, null) : (null, null);
         }
         catch (Exception exception)
         {
@@ -150,7 +153,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
     {
         try
         {
-            await Task.Delay(_retryDelays[Math.Min(failedConnects, _retryDelays.Length - 1)], time, ct);
+            await Task.Delay(_retryDelays[Math.Min(failedConnects, _retryDelays.Length - 1)], time, ct).ConfigureAwait(false);
             return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

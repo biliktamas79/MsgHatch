@@ -3492,7 +3492,7 @@ Feature folders of `MsgHatch.Domain` (D50): `Failures`, `Identity`, `Routing`, `
 - The packages of the API boundary set `IsAotCompatible` `true` in their own project files (D237): `MsgHatch.Domain`, `MsgHatch.Subscriptions`, `MsgHatch.Templates`, `MsgHatch.Api.Contracts`, `MsgHatch.Subscriptions.Api.Contracts`, `MsgHatch.Templates.Api.Contracts`, `MsgHatch.Subscriptions.AspNetCore`, `MsgHatch.Templates.AspNetCore`, the three client packages, and the four admin UI packages. So the trim, AOT, and single-file analyzers run in each build, and `TreatWarningsAsErrors` turns each warning into an error. The two `.AspNetCore` packages also set `EnableRequestDelegateGenerator` `true`, so each minimal API endpoint needs no code generation at run time.
   - A compile link to `src/GeneratedCodeSuppressions.cs` (D32).
   - `IsPackable` `true`. `MsgHatch.SourceGeneration` sets `IsPackable` `false` in its own project file (D308).
-  - The package metadata (D308, section 5.6): `Authors` `Tamás Bilik`, `Copyright`, `RepositoryUrl` and `PackageProjectUrl` `https://github.com/biliktamas79/MsgHatch`, `PackageLicenseExpression` `Apache-2.0`, `IncludeSymbols` `true` with `SymbolPackageFormat` `snupkg`, `EnablePackageValidation` `true`, and `ContinuousIntegrationBuild` `true` when `GITHUB_ACTIONS` is `true`. Each project file sets its own `Description` and `PackageTags`. `PackageReadmeFile` `README.md` packs the `README.md` of the project into the root of the package (D310).
+  - The package metadata (D308, section 5.6): `Authors` `Tamás Bilik`, `Copyright` `Copyright 2025-2026 Tamás Bilik`, `RepositoryUrl` and `PackageProjectUrl` `https://github.com/biliktamas79/MsgHatch`, `PackageLicenseExpression` `Apache-2.0`, `IncludeSymbols` `true` with `SymbolPackageFormat` `snupkg`, `EnablePackageValidation` `true`, and `ContinuousIntegrationBuild` `true` when `GITHUB_ACTIONS` is `true`. Each project file sets its own `Description` and `PackageTags`. `PackageReadmeFile` `README.md` packs the `README.md` of the project into the root of the package (D310).
 - For each project whose name ends with `.Tests.Unit`, `.Tests.Integration`, or `.Tests.Performance`:
   - `OutputType` `Exe`, and `IsTestingPlatformApplication` `false` (D52).
   - `NoWarn` for `CA1707`, because the test names have underscores.
@@ -3538,7 +3538,7 @@ P:Microsoft.Extensions.Configuration.IConfiguration.Item(System.String);Use a ty
 - A naming rule for private fields: `_camelCase`.
 - A naming rule for interfaces: the prefix `I`.
 - A naming rule for type parameters: the prefix `T`.
-- `dotnet_diagnostic.CA2007.severity = none`, because the library has no synchronization context to avoid.
+- `dotnet_diagnostic.CA2007.severity = none`, because the library has no synchronization context to avoid. From phase 65, the section `[src/*.Api.Client/**.cs]` sets it to `error`, because a client package can run in a desktop app with a synchronization context (D385). The HTTP API client generator writes `ConfigureAwait(false)` on each await of the code that it generates, because the rule does not check generated code.
 - `dotnet_diagnostic.RS0030.severity = error`, so that a banned API stops the build in each project, also where warnings are not errors.
 - `dotnet_diagnostic.IDE0305.severity = error`, so that a LINQ `ToArray()` or `ToList()` that a collection expression can replace stops the build.
 
@@ -3757,7 +3757,7 @@ Packages (D308):
 - Each package has the icon `icon.png` in its root as `PackageIcon`. `Directory.Build.props` packs it from `assets/icon.png`: a 128 × 128 PNG, which is transparent outside the rounded tile. nuget.org takes a PNG or a JPEG of at most 1 MB, and recommends 128 × 128. `assets/icon.svg` is the source of the PNG.
 
 `pwsh ./pack.ps1 [-VersionSuffix <suffix>]` packs the solution in Release into `artifacts/packages`. It fails when:
-- A package has another version, no license expression `Apache-2.0`, no description, no tags, no repository commit, or no symbol package.
+- A package has another version, no license expression `Apache-2.0`, from phase 65 another copyright than `Copyright 2025-2026 Tamás Bilik` (D385), no description, no tags, no repository commit, or no symbol package.
 - A package has no icon `icon.png`, or its icon is not a 128 × 128 PNG of at most 1 MB.
 - A package depends on `MsgHatch.SourceGeneration` or `MsgHatch.SourceGeneration.Http`, or on a MsgHatch package of another version.
 - A package has no exact range on a base package that gives it internals, or has an exact range on another MsgHatch package (D372).

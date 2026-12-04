@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # Packs each packable project in Release into artifacts/packages, and checks each package.
-# Fails when a package has a wrong version, wrong metadata, or no icon, when a package is missing,
+# Fails when a package has a wrong version, wrong metadata or copyright, or no icon, when a package is missing,
 # when a package has no project under src/, when a dependency on a MsgHatch package has a wrong range,
 # or when a package depends on a generator of compile time only.
 param([string]$VersionSuffix = '')
@@ -8,6 +8,7 @@ param([string]$VersionSuffix = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $output = Join-Path $PSScriptRoot 'artifacts/packages'
+$expectedCopyright = 'Copyright 2025-2026 Tamás Bilik'
 Remove-Item $output -Recurse -Force -ErrorAction Ignore
 
 function Get-VersionPrefix {
@@ -93,6 +94,7 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
     $id = $metadata.id
     if ($metadata.version -ne $expectedVersion) { "$id must have the version $expectedVersion. It has $($metadata.version)." }
     if ($metadata.license.type -ne 'expression' -or $metadata.license.InnerText -ne 'Apache-2.0') { "$id must have the license expression Apache-2.0." }
+    if ($metadata.copyright -cne $expectedCopyright) { "$id must have the copyright '$expectedCopyright'. It has '$($metadata.copyright)'. Set Copyright in Directory.Build.props." }
     if ([string]::IsNullOrWhiteSpace($metadata.description) -or $metadata.description -eq 'Package Description') { "$id must have a description. Set Description in its project file." }
     if ([string]::IsNullOrWhiteSpace($metadata.tags)) { "$id must have tags. Set PackageTags in its project file." }
     if ($metadata.readme -ne 'README.md' -or $entries -notcontains 'README.md') { "$id must have README.md in the package. Add README.md to its project folder." }

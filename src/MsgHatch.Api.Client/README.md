@@ -84,6 +84,7 @@ The client is a service of the host, so all its connections use one identity: th
 - The client of the traffic hub gives `Errors.SerializationFailed` when the hub gives the JSON null in place of the list of scopes or of a scope (H-17). Before, it gave a success with a null list.
 - The delivery client and the registry client use the setup source of the template and the subscription clients (H-15). Their setup does not change.
 - The section Traffic client says that all the connections of the client use the token of the host, so the token decides what each user of an admin host sees (I-3).
+- Each await of the client uses `ConfigureAwait(false)`, also in the generated code, so a desktop app that blocks its UI thread on a call of the client does not deadlock (X-3).
 
 ### 0.16.0 (2026-12-02)
 
