@@ -49,6 +49,8 @@ internal sealed class SqliteSchema(string versionTable, string create)
         CREATE TABLE IF NOT EXISTS MsgHatchMessageTypeEntry (
             Type TEXT PRIMARY KEY, DisplayName TEXT, Description TEXT, Enabled INTEGER, DisabledChannels TEXT, Revision INTEGER,
             LastModifiedAtUtc TEXT);
+        CREATE TABLE IF NOT EXISTS MsgHatchTenantEntry (
+            Tenant TEXT PRIMARY KEY, DisplayName TEXT, Description TEXT, Revision INTEGER, LastModifiedAtUtc TEXT);
         """);
 
     private readonly ConcurrentDictionary<string, bool> _created = new(StringComparer.Ordinal);

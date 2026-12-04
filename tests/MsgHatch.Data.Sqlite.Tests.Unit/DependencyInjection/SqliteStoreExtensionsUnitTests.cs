@@ -5,6 +5,7 @@ using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
@@ -103,6 +104,19 @@ public sealed partial class SqliteStoreExtensionsUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task UseSqliteStores_LoggingDisabled_TheTenantRegistryStoreIsTheSqliteStoreOnTheSameDatabase_D391()
+    {
+        // Arrange
+        await using var provider = Build(enableLogging: false);
+
+        // Act
+        var store = provider.GetRequiredService<ITenantRegistryStore>();
+
+        // Assert
+        Assert.Equal(ConnectionString, Assert.IsType<SqliteTenantRegistryStore>(store).ConnectionString);
+    }
+
+    [Fact]
     public async Task UseSqliteStores_ConnectionStringInTheSection_ReachesTheOptionsAndBothStores()
     {
         // Arrange
@@ -167,7 +181,7 @@ public sealed partial class SqliteStoreExtensionsUnitTests : IDisposable
 
         // Assert
         Assert.Equal(
-            ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore", "IRegistrySettingsStore"],
+            ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore", "IRegistrySettingsStore", "ITenantRegistryStore"],
             Assert.IsType<OptionsValidationException>(exception).Failures
                 .Where(static failure => failure.StartsWith(names, StringComparison.Ordinal))
                 .Select(static failure => failure[names.Length..failure.IndexOf('.', StringComparison.Ordinal)])

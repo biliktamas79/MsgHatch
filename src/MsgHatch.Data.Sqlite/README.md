@@ -1,6 +1,6 @@
 # MsgHatch.Data.Sqlite
 
-The SQLite stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, and `IRegistrySettingsStore` of `MsgHatch.Domain` in one SQLite database file, or in one file for each tenant. The stores create their tables at the first use of a connection string.
+The SQLite stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` in one SQLite database file, or in one file for each tenant. The stores create their tables at the first use of a connection string.
 
 SQLite allows one writer at a time, so the claims and the try records of all dispatchers wait for each other. The stores suit one machine and a moderate volume. The database file must be on a local disk.
 
@@ -82,6 +82,7 @@ services.AddMsgHatch()
 ### 0.17.0 (2026-12-04)
 
 - `UseSqliteTenantStores()` has an overload with no type parameter, which takes the tenant source that another setup method selects, for example `UseTenantSource<TTenantSource>()` (D393). With no selected source, the startup validation fails. The overload with a type parameter stays.
+- `UseSqliteStores` registers `SqliteTenantRegistryStore`, the tenant registry of D391, in the table `MsgHatchTenantEntry` of the database, and `UseSqliteTenantStores` registers it on the system file. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the table are the tenant source, so `UseSqliteTenantStores` claims the files of the tenants of the registry. The schema creates the table with `CREATE TABLE IF NOT EXISTS` at the first connection, and the schema version stays 1, because an older instance reads no tenant table.
 
 ### 0.16.1 (2026-12-03)
 

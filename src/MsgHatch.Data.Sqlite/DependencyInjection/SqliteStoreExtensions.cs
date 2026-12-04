@@ -12,8 +12,8 @@ public static class SqliteStoreExtensions
 {
     /// <summary>
     /// Selects the SQLite stores (D55): <see cref="SqliteInboxStore"/> and <see cref="SqliteOutboxStore"/> on one
-    /// database, each with its two parts and their logging wrappers, and <see cref="SqliteRegistrySettingsStore"/> on the
-    /// same database with its logging wrapper. The stores create their tables one time for each connection string. The
+    /// database, each with its two parts and their logging wrappers, and <see cref="SqliteRegistrySettingsStore"/> and
+    /// <see cref="SqliteTenantRegistryStore"/> (D391) on the same database, each with its logging wrapper. The stores create their tables one time for each connection string. The
     /// options bind from the section <c>Sqlite</c> under the root of <c>AddMsgHatch</c>, by default
     /// <c>MsgHatch:Sqlite</c>, and a value from code wins.
     /// </summary>
@@ -27,8 +27,10 @@ public static class SqliteStoreExtensions
         builder.Services.TryAddSingleton(static services => new SqliteInboxStore(ConnectionStringOf(services), services.GetRequiredService<MsgHatchJson>()));
         builder.Services.TryAddSingleton(static services => new SqliteOutboxStore(ConnectionStringOf(services), services.GetRequiredService<MsgHatchJson>()));
         builder.Services.TryAddSingleton(static services => new SqliteRegistrySettingsStore(ConnectionStringOf(services)));
+        builder.Services.TryAddSingleton(static services => new SqliteTenantRegistryStore(ConnectionStringOf(services)));
         return builder
             .UseRegistrySettingsStore(static services => services.GetRequiredService<SqliteRegistrySettingsStore>(), nameof(UseSqliteStores))
+            .UseTenantRegistryStore(static services => services.GetRequiredService<SqliteTenantRegistryStore>(), nameof(UseSqliteStores))
             .UseInboxStore(static (services, key) => services.GetRequiredService<SqliteInboxStore>().For(key), nameof(UseSqliteStores))
             .UseInboxDispatchStore(static services => services.GetRequiredService<SqliteInboxStore>(), nameof(UseSqliteStores))
             .UseOutboxStore(static (services, key) => services.GetRequiredService<SqliteOutboxStore>().For(key), nameof(UseSqliteStores))
@@ -65,7 +67,7 @@ public static class SqliteStoreExtensions
     /// one <see cref="SqliteOutboxStore"/> for each key, as keyed singletons on the file of that key, as the tenant stores,
     /// and the dispatch composites of the core through <c>UseStorageForEachTenant</c>, with the tenant source that another
     /// setup method selects, for example <c>UseTenantSource</c> (D393). The key <see cref="TenantKey.None"/> and
-    /// <see cref="SqliteRegistrySettingsStore"/> use <c>SystemConnectionString</c>. The stores create their tables one time
+    /// <see cref="SqliteRegistrySettingsStore"/> and <see cref="SqliteTenantRegistryStore"/> use <c>SystemConnectionString</c>. The stores create their tables one time
     /// for each connection string. The options bind from the section <c>SqliteTenants</c> under the root of
     /// <c>AddMsgHatch</c>, by default <c>MsgHatch:SqliteTenants</c>, and a value from code wins.
     /// </summary>
@@ -83,8 +85,10 @@ public static class SqliteStoreExtensions
             KeyedService.AnyKey,
             static (services, key) => new SqliteOutboxStore(ConnectionStringOf(services, (TenantKey)key!), services.GetRequiredService<MsgHatchJson>()));
         builder.Services.TryAddSingleton(static services => new SqliteRegistrySettingsStore(ConnectionStringOf(services, TenantKey.None)));
+        builder.Services.TryAddSingleton(static services => new SqliteTenantRegistryStore(ConnectionStringOf(services, TenantKey.None)));
         return builder
             .UseRegistrySettingsStore(static services => services.GetRequiredService<SqliteRegistrySettingsStore>(), nameof(UseSqliteTenantStores))
+            .UseTenantRegistryStore(static services => services.GetRequiredService<SqliteTenantRegistryStore>(), nameof(UseSqliteTenantStores))
             .UseStorageForEachTenant(
                 static (services, key) => services.GetRequiredKeyedService<SqliteInboxStore>(key).For(key),
                 static (services, key) => services.GetRequiredKeyedService<SqliteInboxStore>(key),

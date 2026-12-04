@@ -293,6 +293,7 @@ The table and column names are the C# property names (D56):
 | `MsgHatchChannelState` | `Channel`, `Version`, `Kind`, `SinceUtc`, `PreviousKind`, `PreviousDurationMs` (an integer), `Reason`, `NextCheckAtUtc`, `ErrorCode`, `ErrorName`, and `Note`, with `PRIMARY KEY (Channel, Version)`: one row for each state of a channel (D277) |
 | `MsgHatchChannelEntry` | `Channel TEXT PRIMARY KEY`, `DisplayName`, `Description`, `Enabled` (0 or 1), `Revision`, and `LastModifiedAtUtc`: one row for each channel entry (section 4.20) |
 | `MsgHatchMessageTypeEntry` | `Type TEXT PRIMARY KEY`, `DisplayName`, `Description`, `Enabled` (0 or 1), `DisabledChannels` (a JSON array of channel names), `Revision`, and `LastModifiedAtUtc`: one row for each message type entry (section 4.20) |
+| `MsgHatchTenantEntry` | `Tenant TEXT PRIMARY KEY`, `DisplayName`, `Description`, `Revision`, and `LastModifiedAtUtc`: one row for each tenant of the tenant registry (section 1.12) |
 
 - The partial index `(NextTryAtUtc) WHERE Status = 'Pending'` of the inbox and `(Channel, NextTryAtUtc) WHERE Status = 'Pending'` of the outbox hold only the backlog and the claimed messages (D104).
 - No index holds `Flags` (D375). A bit test cannot seek in an index, so `DeleteTestDataAsync` scans the table (checked fact of phase 64).
@@ -360,6 +361,15 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 - A new entry, with the revision 1, is an `INSERT OR IGNORE`. A change is an `UPDATE ... WHERE Channel = @name AND Revision = @revision - 1`, or with `Type` for a message type. A changed row count of 0 gives `Errors.Conflict`.
 - `GetEntriesAsync` reads each table with `ORDER BY` the name. The names have only ASCII letters, digits, and `_`, so the binary order of SQLite is the ordinal order.
 - A row with invalid JSON in `DisabledChannels`, an invalid name, or an invalid time gives `Errors.SerializationFailed`.
+
+### 3.7.1 Tenant registry store
+
+`SqliteTenantRegistryStore` keeps the tenants in the table `MsgHatchTenantEntry` of the same database (section 1.12, D391). `UseSqliteStores` registers it, and `UseSqliteTenantStores` registers it on the system file.
+
+- The primary key is `Tenant` with the binary collation of SQLite, so two ids that differ only in case are two rows. `GetTenantAsync` reads one row by the key.
+- A new entry, with the revision 1, is an `INSERT OR IGNORE`. A change is an `UPDATE ... WHERE Tenant = @tenant AND Revision = @revision - 1`. A changed row count of 0 gives `Errors.Conflict`.
+- `GetTenantsAsync` reads all rows and orders them by the ordinal order of the ids in .NET, because the binary order of UTF-8 in SQLite differs from the ordinal order of UTF-16 for a character outside the Basic Multilingual Plane.
+- The schema creates the table with `CREATE TABLE IF NOT EXISTS`, and the table changes no version in `MsgHatchSchema`, because an older instance reads no tenant table. Checked fact of phase 66: an instance of version 0.16.1 opens a database file with the table, passes the version check, and writes a registry entry.
 
 ### 3.8 Connections, versioning, and limits
 

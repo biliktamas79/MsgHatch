@@ -7,6 +7,7 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
@@ -137,6 +138,37 @@ public sealed partial class SqliteStoreExtensionsUnitTests
     }
 
     [Fact]
+    public async Task UseSqliteTenantStores_TenantEntry_WritesItOnlyIntoTheSystemFile_D391()
+    {
+        // Arrange
+        await using var provider = BuildForEachTenant("t1");
+        await provider.GetRequiredKeyedService<IOutboxStore>(_t1).AddAsync([TestMessages.AnOutgoingMessage(tenant: _t1.Tenant, channel: TestChannel.Id)], Ct);
+        var entry = new TenantEntry(_t1.Tenant!.Value, "Tenant 1", Description: null, Revision: 1, Now);
+
+        // Act
+        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal([["0"], ["1"]], [CountOfTenantRows("msghatch-t1.db"), CountOfTenantRows("msghatch.db")]);
+    }
+
+    [Fact]
+    public async Task UseSqliteTenantStores_StoredTenants_ClaimsOnlyTheFilesOfTheTenantsOfTheRegistry_D391()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: _folder.Section);
+        services.AddMsgHatch().AddTestChannel().UseStoredTenants().UseSqliteTenantStores();
+        await using var provider = services.Build();
+        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry(_t2.Tenant!.Value, null, null, 1, Now), Ct);
+
+        // Act
+        await provider.GetRequiredService<IOutboxDispatchStore>().ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal(["msghatch-t2.db", "msghatch.db"], _folder.FileNames);
+    }
+
+    [Fact]
     public async Task UseSqliteTenantStores_TenantIdsWithABarAndWithCapitals_GiveEscapedFileNamesThatDifferInCase()
     {
         // Arrange
@@ -223,7 +255,7 @@ public sealed partial class SqliteStoreExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore", "IRegistrySettingsStore"],
+            ["IInboxDispatchStore", "IInboxStore", "IOutboxDispatchStore", "IOutboxStore", "IRegistrySettingsStore", "ITenantRegistryStore"],
             Assert.IsType<OptionsValidationException>(exception).Failures
                 .Where(static failure => failure.StartsWith(names, StringComparison.Ordinal))
                 .Select(static failure => failure[names.Length..failure.IndexOf('.', StringComparison.Ordinal)])
@@ -232,6 +264,9 @@ public sealed partial class SqliteStoreExtensionsUnitTests
 
     private string?[] IdsIn(string fileName) =>
         [.. TestDatabases.Rows(_folder.ConnectionStringOf(fileName), "SELECT Id FROM MsgHatchInbox UNION ALL SELECT Id FROM MsgHatchOutbox").Select(static row => row[0])];
+
+    private string?[] CountOfTenantRows(string fileName) =>
+        Assert.Single(TestDatabases.Rows(_folder.ConnectionStringOf(fileName), "SELECT COUNT(*) FROM MsgHatchTenantEntry"));
 
     private string?[] CountsOfDownAndEntryRows(string fileName) =>
         Assert.Single(TestDatabases.Rows(
