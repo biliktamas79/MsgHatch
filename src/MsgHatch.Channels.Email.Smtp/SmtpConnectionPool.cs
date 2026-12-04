@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using MailKit.Net.Smtp;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Channels.Email.Smtp;
 
@@ -18,13 +19,24 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
     private readonly ConcurrentStack<(SmtpClient Connection, long GivenBackAt)> _idle = new();
     private int _disposed;
 
-    public async Task<TResult> UseAsync<TResult>(
-        Func<CancellationToken, Task<SmtpClient>> open, Func<SmtpClient, CancellationToken, Task<TResult>> use, CancellationToken ct)
+    public async Task<ErrorOr<TResult>> UseAsync<TResult>(
+        Func<CancellationToken, Task<ErrorOr<SmtpClient>>> open, Func<SmtpClient, CancellationToken, Task<TResult>> use, CancellationToken ct)
     {
         await _slots.WaitAsync(ct);
         try
         {
-            var connection = await TakeIdleAsync() ?? await open(ct);
+            var connection = await TakeIdleAsync();
+            if (connection is null)
+            {
+                var opened = await open(ct);
+                if (opened.IsError)
+                {
+                    return opened.Error!;
+                }
+
+                connection = opened.Value;
+            }
+
             try
             {
                 return await use(connection, ct);

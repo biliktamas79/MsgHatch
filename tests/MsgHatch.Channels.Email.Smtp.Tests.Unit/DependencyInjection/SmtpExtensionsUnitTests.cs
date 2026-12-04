@@ -5,6 +5,7 @@ using MsgHatch.Channels.Email.Smtp.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
+using OptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.Smtp.Tests.Unit.DependencyInjection;
@@ -21,6 +22,12 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
         { SmtpTls.StartTls, 587 },
         { SmtpTls.Implicit, 465 },
         { SmtpTls.None, 25 },
+    };
+
+    public static TheoryData<string, string?, string?, string[]> TokenSourceLoginRows => new()
+    {
+        { "a password with a token source", "shop", "secret", [nameof(SmtpOptions.Password)] },
+        { "no user name with a token source", null, null, [nameof(SmtpOptions.UserName)] },
     };
 
     public ValueTask DisposeAsync() => _server.DisposeAsync();
@@ -177,6 +184,72 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
         var validation = Assert.IsType<OptionsValidationException>(exception);
         var failure = Assert.Single(validation.Failures);
         Assert.Equal((typeof(SmtpOptions), nameof(SmtpOptions.Host)), (validation.OptionsType, failure[..failure.IndexOf(':', StringComparison.Ordinal)]));
+    }
+
+    [Fact]
+    public async Task UseSmtp_TokenSource_LogsInWithTheTokenOfTheRegisteredSource_D408()
+    {
+        // Arrange
+        using var certificate = TestCertificates.ASelfSignedServerCertificate();
+        await using var server = new FakeSmtpServer(certificate, offersStartTls: true);
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseSmtp<FixedTokenSource>(o =>
+        {
+            Configure(o, server);
+            o.Tls = SmtpTls.StartTls;
+            o.ServerCertificateThumbprint = TestCertificates.ThumbprintOf(certificate);
+            o.UserName = "shop";
+        });
+        await using var provider = services.Build();
+
+        // Act
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal($"XOAUTH2 user=shop\u0001auth=Bearer {FixedTokenSource.AccessToken}\u0001\u0001", Assert.Single(server.Sessions).Login);
+    }
+
+    [Fact]
+    public async Task UseSmtp_TokenSourceAndAUserNameWithNoPassword_PassesTheStartupValidation_D408()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseSmtp<FixedTokenSource>(static o => WithServer(o, userName: "shop", password: null));
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Null(exception);
+    }
+
+    [Theory]
+    [MemberData(nameof(TokenSourceLoginRows))]
+    public async Task UseSmtp_TokenSourceWithAPasswordOrWithNoUserName_FailsTheStartupValidation_D408(
+        string row, string? userName, string? password, string[] expectedFailedProperties)
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseSmtp<FixedTokenSource>(o => WithServer(o, userName, password));
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        var validation = Assert.IsType<OptionsValidationException>(exception);
+        Assert.Equal(
+            (row, string.Join(',', expectedFailedProperties)),
+            (row, string.Join(',', OptionsFailures.FailedProperties(ValidateOptionsResult.Fail(validation.Failures)))));
+    }
+
+    private static void WithServer(SmtpOptions options, string? userName, string? password)
+    {
+        options.Host = "smtp.example.com";
+        options.SenderEmail = "noreply@example.com";
+        options.UserName = userName;
+        options.Password = password;
     }
 
     private static void Configure(SmtpOptions options, FakeSmtpServer server)

@@ -75,6 +75,8 @@ public sealed class SmtpOptions : IValidatableObject
     /// empty, or when <see cref="SenderEmail"/> already contains <c>&lt;</c> and <c>&gt;</c>. A name with a special
     /// character is in double quotes (D385).
     /// </summary>
+    internal bool HasTokenSource { get; set; }
+
     internal string SenderAddress =>
         string.IsNullOrWhiteSpace(SenderName) || (SenderEmail.Contains('<', StringComparison.Ordinal) && SenderEmail.Contains('>', StringComparison.Ordinal))
             ? SenderEmail
@@ -90,14 +92,25 @@ public sealed class SmtpOptions : IValidatableObject
                 [nameof(UserName)]);
         }
 
-        if (UserName is null && Password is not null)
+        if (UserName is null && (Password is not null || HasTokenSource))
         {
-            yield return new ValidationResult($"{nameof(UserName)} must have a value with {nameof(Password)} (D408).", [nameof(UserName)]);
+            yield return new ValidationResult(
+                $"{nameof(UserName)} must have a value with {(HasTokenSource ? $"the {nameof(ISmtpAccessTokenSource)} of UseSmtp<TTokenSource>" : nameof(Password))} (D408).",
+                [nameof(UserName)]);
         }
 
-        if (UserName is not null && Password is null)
+        if (HasTokenSource && Password is not null)
         {
-            yield return new ValidationResult($"{nameof(Password)} must have a value with {nameof(UserName)} (D408).", [nameof(Password)]);
+            yield return new ValidationResult(
+                $"{nameof(Password)} must be empty with the {nameof(ISmtpAccessTokenSource)} of UseSmtp<TTokenSource>, because the login uses the access token (D408).",
+                [nameof(Password)]);
+        }
+
+        if (!HasTokenSource && UserName is not null && Password is null)
+        {
+            yield return new ValidationResult(
+                $"{nameof(Password)} must have a value with {nameof(UserName)}, or the setup must call UseSmtp<TTokenSource> for a login with an access token (D408).",
+                [nameof(Password)]);
         }
     }
 }

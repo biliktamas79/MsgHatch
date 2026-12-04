@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -33,6 +34,26 @@ public static class SmtpExtensions
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SmtpOptions>, SmtpOptionsValidator>());
         builder.Services.TryAddSingleton<SmtpEmailClient>();
         return builder.UseEmailClient(static services => services.GetRequiredService<SmtpEmailClient>());
+    }
+
+    /// <summary>
+    /// Selects SMTP for the email channel, as <see cref="UseSmtp(MsgHatchBuilder, Action{SmtpOptions}?)"/> does, with a login
+    /// with XOAUTH2 and the access token of <typeparamref name="TTokenSource"/> (D408). The token source is a singleton of DI.
+    /// The client asks it for a token for each new connection. <see cref="SmtpOptions.UserName"/> must have a value, and
+    /// <see cref="SmtpOptions.Password"/> must be empty, else the startup fails.
+    /// </summary>
+    /// <typeparam name="TTokenSource">The token source of the host.</typeparam>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder UseSmtp<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TTokenSource>(
+        this MsgHatchBuilder builder, Action<SmtpOptions>? configure = null)
+        where TTokenSource : class, ISmtpAccessTokenSource
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.Services.TryAddSingleton<ISmtpAccessTokenSource, TTokenSource>();
+        builder.Services.AddOptions<SmtpOptions>().PostConfigure(static o => o.HasTokenSource = true);
+        return builder.UseSmtp(configure);
     }
 
     private static int DefaultPortOf(SmtpTls tls) => tls switch

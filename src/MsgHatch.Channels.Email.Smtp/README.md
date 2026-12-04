@@ -34,8 +34,8 @@ The client is a singleton of DI, so DI disposes it at the stop of the host.
 | `Host` | `string` | none | Required. The name or the address of the SMTP server, for example `smtp.office365.com`. |
 | `Port` | `int?` | 587 for `StartTls`, 465 for `Implicit`, and 25 for `None` | From 1 to 65535. |
 | `Tls` | `SmtpTls` | `StartTls` | `StartTls`, `Implicit`, or `None`. |
-| `UserName` | `string?` | none | The user name of the login. Required with `Password`. Not allowed with `Tls` `None`. |
-| `Password` | `string?` | none | Required with `UserName`. Keep it in a secret store, not in `appsettings.json`. |
+| `UserName` | `string?` | none | The user name of the login. Required with `Password` and with a token source. Not allowed with `Tls` `None`. |
+| `Password` | `string?` | none | Required with `UserName`, and empty with a token source. Keep it in a secret store, not in `appsettings.json`. |
 | `ServerCertificateThumbprint` | `string?` | none | The SHA-256 thumbprint of one certificate as 64 hexadecimal characters. |
 | `SenderEmail` | `string` | none | Required. The sender address of each email with no address of its own. |
 | `SenderName` | `string?` | none | At most 100 characters, with no control character. |
@@ -74,6 +74,34 @@ Keep `IdleTimeout` shorter than the idle time after which the server closes a co
 
 .NET checks the certificate of the server against the trust store of the operating system. With `ServerCertificateThumbprint`, the client also accepts the one certificate with that SHA-256 thumbprint, for example the self-signed certificate of a relay.
 
+## Login
+
+With no `UserName`, the client sends no AUTH, for example to a relay on the same machine. With `UserName` and `Password`, MailKit selects a SASL mechanism that the server offers.
+
+For a login with an OAuth2 access token, the host implements `ISmtpAccessTokenSource`, and the setup calls `UseSmtp<TTokenSource>`, which registers the source as a singleton. The client asks the source for a token for each new connection, and logs in with XOAUTH2, `UserName`, and the token. A connection of the pool is already logged in, so it asks for no token. `UserName` must have a value and `Password` must be empty, else the startup fails. An error or an exception of the source gives `Unavailable` and the event 3500. The package keeps no token, and references no identity library.
+
+The example sends through Office 365. `IMailboxTokens` is a service of the host, which gets the token, for example with `Azure.Identity`, for the scope that Microsoft documents for SMTP AUTH with OAuth2:
+
+[//]: # (snippet: token-source)
+```csharp
+public sealed class OfficeTokenSource(IMailboxTokens tokens) : ISmtpAccessTokenSource
+{
+    public async ValueTask<ErrorOr<string>> GetAccessTokenAsync(CancellationToken ct) =>
+        await tokens.GetSmtpAccessTokenAsync(ct);
+}
+```
+
+[//]: # (snippet: token-setup)
+```csharp
+services.AddMsgHatch()
+    .UseSmtp<OfficeTokenSource>(o =>
+    {
+        o.Host = "smtp.office365.com";
+        o.UserName = "shop@example.com";
+        o.SenderEmail = "shop@example.com";
+    });
+```
+
 ## The email and the receipt
 
 The client sends `From` of the email, or else the sender of the options, the addresses of `To`, `Cc`, and `ReplyTo` in their headers, and the subject. It sends each address of `Bcc` only in the envelope, and writes no Bcc header. An email with a text body and an HTML body is `multipart/alternative`. A display name with letters outside 7-bit ASCII is an encoded word of RFC 2047.
@@ -94,7 +122,7 @@ The client returns an `Error` for each failure, and does not throw. A cancelled 
 
 | Failure | Error | Log event |
 |---|---|---|
-| A refused login, or a reply 530, 534, 535, or 538 to a later command | `Unavailable` | 3500, Critical |
+| A refused login, an error or an exception of the token source, or a reply 530, 534, 535, or 538 to a later command | `Unavailable` | 3500, Critical |
 | A failed TLS: no STARTTLS, or a certificate that fails the check | `Unavailable` | 3501, Critical |
 | Each other reply 4xx | `Unavailable` | |
 | Each other reply 5xx, for example a refused recipient | `Rejected` | |
@@ -107,4 +135,4 @@ A refused login and a failed TLS come from the account or the configuration, so 
 
 ### 0.18.0 (2026-12-04)
 
-- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password, a pool of the connections with `MaxConnections` and `IdleTimeout` (D406), the error mapping of D407 with the Critical events 3500 and 3501, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).
+- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password or with an OAuth2 access token of `ISmtpAccessTokenSource` and `UseSmtp<TTokenSource>` (D408), a pool of the connections with `MaxConnections` and `IdleTimeout` (D406), the error mapping of D407 with the Critical events 3500 and 3501, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).

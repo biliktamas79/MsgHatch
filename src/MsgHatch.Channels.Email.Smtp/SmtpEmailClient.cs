@@ -21,7 +21,8 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// has the same Message-ID (D409). The message of an error has only the status code and the error code of MailKit, or
 /// the name of the exception type, because the text of a reply can contain an address (D407). The client keeps its
 /// connections open for the next send, at most <see cref="SmtpOptions.MaxConnections"/>, and closes a connection with no
-/// send for <see cref="SmtpOptions.IdleTimeout"/> (D406). Its dispose closes each idle connection.
+/// send for <see cref="SmtpOptions.IdleTimeout"/> (D406). Its dispose closes each idle connection. With a token source, it
+/// logs in with XOAUTH2 and a token of the source for each new connection (D408).
 /// </summary>
 /// <param name="options">The settings.</param>
 /// <param name="logger">The logger of the failed logins and the failed TLS, or null for no log.</param>
@@ -30,11 +31,15 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// mapping. Null means none.
 /// </param>
 /// <param name="timeProvider">The clock of the idle time of a connection, or null for the system clock.</param>
+/// <param name="tokenSource">
+/// The source of the access token of the login with XOAUTH2 (D408), or null for a login with the password or no login.
+/// </param>
 public sealed class SmtpEmailClient(
     IOptions<SmtpOptions> options,
     ILogger<SmtpEmailClient>? logger = null,
     IEnumerable<IExceptionClassifier<SmtpEmailClient>>? classifiers = null,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    ISmtpAccessTokenSource? tokenSource = null)
     : IEmailClient, IDisposable, IAsyncDisposable
 {
     private readonly IExceptionClassifier<SmtpEmailClient>[] _classifiers = [.. classifiers ?? []];
@@ -55,7 +60,12 @@ public sealed class SmtpEmailClient(
         {
             using var email = EmailOf(messageId, message);
             var sent = await Pool.UseAsync(ConnectAsync, (connection, token) => connection.SendAsync(email, token), ct);
-            return SmtpReplies.ReceiptOf(sent.ResponseText);
+            if (sent.IsError)
+            {
+                return sent.Error!;
+            }
+
+            return SmtpReplies.ReceiptOf(sent.Value.ResponseText);
         }
         catch (Exception exception)
         {
@@ -70,12 +80,12 @@ public sealed class SmtpEmailClient(
     {
         try
         {
-            await Pool.UseAsync(ConnectAsync, static async (connection, token) =>
+            var noop = await Pool.UseAsync(ConnectAsync, static async (connection, token) =>
             {
                 await connection.NoOpAsync(token);
                 return true;
             }, ct);
-            return null;
+            return noop.Error;
         }
         catch (Exception exception)
         {
@@ -96,8 +106,14 @@ public sealed class SmtpEmailClient(
 
     private SmtpConnectionPool NewPool() => new(Options.MaxConnections, Options.IdleTimeout, _timeProvider);
 
-    private async Task<SmtpClient> ConnectAsync(CancellationToken ct)
+    private async Task<ErrorOr<SmtpClient>> ConnectAsync(CancellationToken ct)
     {
+        var accessToken = await AccessTokenAsync(ct);
+        if (accessToken.IsError)
+        {
+            return accessToken.Error!;
+        }
+
         var connection = new SmtpClient { Timeout = (int)Options.Timeout.TotalMilliseconds };
         try
         {
@@ -107,11 +123,7 @@ public sealed class SmtpEmailClient(
             }
 
             await connection.ConnectAsync(Options.Host, Options.Port!.Value, SocketOptionsOf(Options.Tls), ct);
-            if (Options is { UserName: { } userName, Password: { } password })
-            {
-                await connection.AuthenticateAsync(userName, password, ct);
-            }
-
+            await LogInAsync(connection, accessToken.Value, ct);
             return connection;
         }
         catch
@@ -120,6 +132,38 @@ public sealed class SmtpEmailClient(
             throw;
         }
     }
+
+    private async ValueTask<ErrorOr<string?>> AccessTokenAsync(CancellationToken ct)
+    {
+        if (tokenSource is null)
+        {
+            return (string?)null;
+        }
+
+        try
+        {
+            var accessToken = await tokenSource.GetAccessTokenAsync(ct);
+            if (accessToken.IsError)
+            {
+                return TokenSourceError(accessToken.Error!.Type.Name, accessToken.Error.Exception);
+            }
+
+            return accessToken.Value;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            return _classifiers.Classify(exception) is { } type
+                ? new Error(type, MessageOf(exception), exception)
+                : TokenSourceError(exception.GetType().Name, exception);
+        }
+    }
+
+    private Task LogInAsync(SmtpClient connection, string? accessToken, CancellationToken ct) => (Options.UserName, Options.Password, accessToken) switch
+    {
+        ({ } userName, _, { } token) => connection.AuthenticateAsync(new SaslMechanismOAuth2(userName, token), ct),
+        ({ } userName, { } password, null) => connection.AuthenticateAsync(userName, password, ct),
+        _ => Task.CompletedTask,
+    };
 
     private static SecureSocketOptions SocketOptionsOf(SmtpTls tls) => tls switch
     {
@@ -170,6 +214,13 @@ public sealed class SmtpEmailClient(
         var reason = exception is SmtpCommandException command ? command.ErrorCode.ToString() : exception.GetType().Name;
         _logger.AuthenticationFailed(status, reason);
         return new Error(Errors.Unavailable, MessageOf(exception), exception);
+    }
+
+    private Error TokenSourceError(string cause, Exception? exception)
+    {
+        var reason = $"{nameof(ISmtpAccessTokenSource)} {cause}";
+        _logger.AuthenticationFailed(status: null, reason);
+        return new Error(Errors.Unavailable, $"SMTP: {reason}", exception);
     }
 
     private Error TlsError(Exception exception)

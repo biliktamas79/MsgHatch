@@ -8,6 +8,7 @@ using MsgHatch.Channels.Email.Smtp.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.Contracts;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
+using NSubstitute;
 using DomainTestHost = MsgHatch.Domain.Tests.Unit.TestTypes.TestHost;
 using SmtpConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Smtp.SmtpEmailClient>;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
@@ -535,6 +536,124 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         Assert.Equal((false, true), (result.IsError, Assert.Single(Server.Sessions).Quit));
     }
 
+    [Fact]
+    public async Task SendAsync_TokenSource_LogsInWithXoauth2WithTheUserNameAndTheToken_D408()
+    {
+        // Arrange
+        using var certificate = TestCertificates.ASelfSignedServerCertificate();
+        await using var server = new FakeSmtpServer(certificate, offersStartTls: true);
+        var client = ClientOf(server, o => WithTokenLogin(o, certificate), tokenSource: TokenSourceOf("token-1"));
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((false, "XOAUTH2 user=shop\u0001auth=Bearer token-1\u0001\u0001"), (result.IsError, Assert.Single(server.Sessions).Login));
+    }
+
+    [Fact]
+    public async Task SendAsync_TokenSourceAndTwoSends_AsksForOneTokenForTheConnectionOfThePool_D408()
+    {
+        // Arrange
+        using var certificate = TestCertificates.ASelfSignedServerCertificate();
+        await using var server = new FakeSmtpServer(certificate, offersStartTls: true);
+        var source = TokenSourceOf("token-1");
+        var client = ClientOf(server, o => WithTokenLogin(o, certificate), tokenSource: source);
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        await source.Received(1).GetAccessTokenAsync(Arg.Any<CancellationToken>());
+        Assert.Single(server.Sessions);
+    }
+
+    [Fact]
+    public async Task SendAsync_TokenSourceAndALostConnection_AsksForANewTokenForTheNewConnection_D408()
+    {
+        // Arrange
+        using var certificate = TestCertificates.ASelfSignedServerCertificate();
+        await using var server = new FakeSmtpServer(certificate, offersStartTls: true);
+        server.ClosesAt("MAIL");
+        var source = TokenSourceOf("token-1");
+        var client = ClientOf(server, o => WithTokenLogin(o, certificate), tokenSource: source);
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Act
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        await source.Received(2).GetAccessTokenAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(2, server.Sessions.Count);
+    }
+
+    [Fact]
+    public async Task SendAsync_TokenSourceThatGivesAnError_GivesUnavailableAndTheCriticalEvent3500WithNoConnection_D408()
+    {
+        // Arrange
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(Server, static o => o.UserName = "shop", logger, tokenSource: TokenSourceOf(new Error(Errors.Rejected)));
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(
+            (Errors.Unavailable, 3500, LogLevel.Critical, 0),
+            (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_TokenSourceThatThrows_GivesUnavailableAndTheCriticalEvent3500WithNoConnection_D408()
+    {
+        // Arrange
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(Server, static o => o.UserName = "shop", logger, tokenSource: TokenSourceThatThrows());
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(
+            (Errors.Unavailable, 3500, LogLevel.Critical, 0),
+            (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_TokenSourceThatThrowsAndAClassifierOfTheHost_GivesTheErrorOfTheClassifier_D141()
+    {
+        // Arrange
+        var client = new SmtpEmailClient(
+            Options.Create(SmtpTestOptions.For(Server, static o => o.UserName = "shop")), classifiers: [new SmtpConflictClassifier()], tokenSource: TokenSourceThatThrows());
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(Errors.Conflict, result.Error?.Type);
+    }
+
+    [Fact]
+    public async Task SendAsync_CancelWhileTheTokenSourceRuns_GivesOperationCancelled_D408()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var source = Substitute.For<ISmtpAccessTokenSource>();
+        source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            cancel.Cancel();
+            return ValueTask.FromCanceled<ErrorOr<string>>(cancel.Token);
+        });
+        var client = ClientOf(Server, static o => o.UserName = "shop", tokenSource: source);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), cancel.Token);
+
+        // Assert
+        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+    }
+
     private static void WithLogin(SmtpOptions options, System.Security.Cryptography.X509Certificates.X509Certificate2 certificate, string? userName)
     {
         options.Tls = SmtpTls.StartTls;
@@ -543,9 +662,33 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         options.Password = userName is null ? null : "secret";
     }
 
+    private static void WithTokenLogin(SmtpOptions options, System.Security.Cryptography.X509Certificates.X509Certificate2 certificate)
+    {
+        WithLogin(options, certificate, "shop");
+        options.Password = null;
+    }
+
+    private static ISmtpAccessTokenSource TokenSourceOf(ErrorOr<string> accessToken)
+    {
+        var source = Substitute.For<ISmtpAccessTokenSource>();
+        source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(accessToken));
+        return source;
+    }
+
+    private static ISmtpAccessTokenSource TokenSourceThatThrows()
+    {
+        var source = Substitute.For<ISmtpAccessTokenSource>();
+        source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromException<ErrorOr<string>>(new HttpRequestException()));
+        return source;
+    }
+
     private static SmtpEmailClient ClientOf(
-        FakeSmtpServer server, Action<SmtpOptions>? configure = null, ILogger<SmtpEmailClient>? logger = null, TimeProvider? timeProvider = null) =>
-        new(Options.Create(SmtpTestOptions.For(server, configure)), logger, timeProvider: timeProvider);
+        FakeSmtpServer server,
+        Action<SmtpOptions>? configure = null,
+        ILogger<SmtpEmailClient>? logger = null,
+        TimeProvider? timeProvider = null,
+        ISmtpAccessTokenSource? tokenSource = null) =>
+        new(Options.Create(SmtpTestOptions.For(server, configure)), logger, timeProvider: timeProvider, tokenSource: tokenSource);
 
     private static (string? Name, string Address)[] MailboxesOf(InternetAddressList list) =>
         [.. list.Mailboxes.Select(static mailbox => (string.IsNullOrEmpty(mailbox.Name) ? null : mailbox.Name, mailbox.Address))];

@@ -10,7 +10,7 @@ internal static partial class Log
 {
     [LoggerMessage(
         EventId = 3500, Level = LogLevel.Critical,
-        Message = "The SMTP server refuses the login of the account: {Status} {Reason}. An administrator must act.")]
+        Message = "The login of the SMTP account failed: {Status} {Reason}. An administrator must act.")]
     public static partial void AuthenticationFailed(this ILogger logger, int? status, string reason);
 
     [LoggerMessage(
