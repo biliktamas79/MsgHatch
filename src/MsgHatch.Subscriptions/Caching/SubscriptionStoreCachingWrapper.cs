@@ -9,6 +9,9 @@ namespace MsgHatch.Subscriptions.Caching;
 /// The caching wrapper of a subscription store (section 4.15, D38). It caches the subscriptions of one message type and
 /// one owner in one entry, also an empty list, and reads all missing owners with one store call. After each change
 /// through the store, it removes the entries of the owner of the change. A backend error never fails a call.
+/// A change also counts a generation of its owner, so a read that started before the change removes the old list that it
+/// set (C-4). Owners share the generations of <see cref="_generationCount"/> stripes, so a change of another owner can
+/// only remove an entry that a read can read again.
 /// </summary>
 internal sealed class SubscriptionStoreCachingWrapper(
     ISubscriptionStore inner,
@@ -19,6 +22,10 @@ internal sealed class SubscriptionStoreCachingWrapper(
     ILogger<SubscriptionStoreCachingWrapper> logger)
     : ISubscriptionStore
 {
+    private const int _generationCount = 256;
+
+    private readonly long[] _generations = new long[_generationCount];
+
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
@@ -54,7 +61,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         var error = await inner.AddAsync(subscription, ct);
         if (error is null)
         {
-            await RemoveOwnerAsync(subscription.Owner, ct);
+            await ChangedAsync(subscription.Owner, ct);
         }
 
         return error;
@@ -66,7 +73,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         var error = await inner.UpdateAsync(subscription, expectedRevision, ct);
         if (error is null)
         {
-            await RemoveOwnerAsync(subscription.Owner, ct);
+            await ChangedAsync(subscription.Owner, ct);
         }
 
         return error;
@@ -84,7 +91,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         var error = await inner.DeleteAsync(id, ct);
         if (error is null && stored.Value is { } subscription)
         {
-            await RemoveOwnerAsync(subscription.Owner, ct);
+            await ChangedAsync(subscription.Owner, ct);
         }
 
         return error;
@@ -120,6 +127,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
     {
         CompanyId[] companies = [.. missing.Where(static owner => owner.Company is not null).Select(static owner => owner.Company!.Value)];
         UserId[] users = [.. missing.Where(static owner => owner.User is not null).Select(static owner => owner.User!.Value)];
+        long[] generations = [.. missing.Select(GenerationOf)];
         var stored = await inner.FindForDeliveryAsync(type, companies, users, ct);
         if (stored.IsError)
         {
@@ -127,15 +135,34 @@ internal sealed class SubscriptionStoreCachingWrapper(
         }
 
         var byOwner = stored.Value.ToLookup(static subscription => subscription.Owner);
-        foreach (var owner in missing)
+        for (var index = 0; index < missing.Count; index++)
         {
+            var owner = missing[index];
             Subscription[] ofOwner = [.. byOwner[owner]];
             found.AddRange(ofOwner);
             await SetAsync(type, owner, ofOwner, ct);
+            if (GenerationOf(owner) != generations[index])
+            {
+                await RemoveOwnerAsync(owner, ct);
+            }
         }
 
         return found;
     }
+
+    /// <summary>
+    /// Counts the change of an owner before it removes its entries. A read sets its list before it compares the generation,
+    /// so either the read sees the new generation, or this remove comes after the set of the read.
+    /// </summary>
+    private ValueTask ChangedAsync(SubscriptionOwner owner, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _generations[StripeOf(owner)]);
+        return RemoveOwnerAsync(owner, ct);
+    }
+
+    private long GenerationOf(SubscriptionOwner owner) => Volatile.Read(ref _generations[StripeOf(owner)]);
+
+    private static int StripeOf(SubscriptionOwner owner) => (int)((uint)owner.GetHashCode() % _generationCount);
 
     private async ValueTask SetAsync(MessageType type, SubscriptionOwner owner, Subscription[] subscriptions, CancellationToken ct)
     {

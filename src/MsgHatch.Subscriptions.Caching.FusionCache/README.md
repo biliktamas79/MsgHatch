@@ -67,6 +67,10 @@ FusionCache 2 writes two log records at the level `Information` for each call of
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- Each entry gets the default entry options of the named FusionCache `MsgHatch.Subscriptions`, with the expiration of the cache options as its duration, for example a `Size` for a memory cache with a size limit (C-11). Before, each set on such a memory cache failed with `Unavailable`.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the constructor of `FusionCacheSubscriptionBackend` also takes `ChannelSettingsJson`. `UseFusionSubscriptionCache` gives it.

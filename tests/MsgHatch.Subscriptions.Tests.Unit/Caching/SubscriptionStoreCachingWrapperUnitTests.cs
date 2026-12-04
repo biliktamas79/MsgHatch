@@ -320,6 +320,51 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
                 record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Tenant")));
     }
 
+    [Fact]
+    public async Task FindForDeliveryAsync_ChangeOfTheOwnerDuringTheStoreRead_RemovesTheOldListAfterItsSet_C4()
+    {
+        // Arrange
+        var store = AStore(_user1);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<ErrorOr<IReadOnlyList<Subscription>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.FindForDeliveryAsync(default, default!, default!, Ct).ReturnsForAnyArgs(_ =>
+        {
+            started.SetResult();
+            return new ValueTask<ErrorOr<IReadOnlyList<Subscription>>>(release.Task);
+        });
+        var backend = ABackend(($"{_t1}:A:d", []));
+        await using var provider = BuildWith(store, backend);
+        var wrapper = StoreOf(provider);
+        var read = wrapper.FindForDeliveryAsync(_a, [], [_user1Id], Ct).AsTask();
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        await wrapper.AddAsync(_user1, Ct);
+        release.SetResult(ErrorOr<IReadOnlyList<Subscription>>.ForValue([]));
+        await read.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(
+            $"TryGetAsync {_t1}:A:d, TryGetAsync {_t1}:A:u:1, RemoveByTagAsync {_t1}:u:1, SetAsync {_t1}:A:u:1, RemoveByTagAsync {_t1}:u:1",
+            string.Join(", ", backend.ReceivedCalls().Select(static call => $"{call.GetMethodInfo().Name} {call.GetArguments()[0]}")));
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_NoChangeDuringTheStoreRead_RemovesNothing_C4()
+    {
+        // Arrange
+        var backend = ABackend(($"{_t1}:A:d", []));
+        await using var provider = BuildWith(AStore(_user1), backend);
+
+        // Act
+        await StoreOf(provider).FindForDeliveryAsync(_a, [], [_user1Id], Ct);
+
+        // Assert
+        Assert.Equal(
+            $"TryGetAsync {_t1}:A:d, TryGetAsync {_t1}:A:u:1, SetAsync {_t1}:A:u:1",
+            string.Join(", ", backend.ReceivedCalls().Select(static call => $"{call.GetMethodInfo().Name} {call.GetArguments()[0]}")));
+    }
+
     [Theory]
     [MemberData(nameof(Changes))]
     public async Task Change_InnerSuccess_RemovesTheOwnerTagOfTheSubscription(string operation)

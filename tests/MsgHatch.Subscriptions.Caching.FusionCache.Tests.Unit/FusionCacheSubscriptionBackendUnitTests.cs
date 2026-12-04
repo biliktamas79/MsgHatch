@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Email;
 using MsgHatch.Domain.DependencyInjection;
@@ -76,6 +77,21 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     [Fact]
+    public async Task SetAsync_DefaultEntryOptionsWithASizeOnAMemoryCacheWithALimit_KeepsTheList_C11()
+    {
+        // Arrange
+        using var memory = new MemoryCache(new MemoryCacheOptions { SizeLimit = 10 });
+        await using var services = HostWith(fusionCache => fusionCache.WithMemoryCache(memory).WithDefaultEntryOptions(static options => options.Size = 1));
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
+
+        // Act
+        var error = await backend.SetAsync(_key, TwoSubscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
+
+        // Assert
+        Assert.Equal(((Error?)null, (int?)2), (error, (await backend.TryGetAsync(_key, Ct)).Value?.Count));
+    }
+
+    [Fact]
     public async Task TryGetAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
     {
         // Arrange
@@ -131,17 +147,20 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         Assert.Same(first.Value, second.Value);
     }
 
-    private static ServiceProvider HostOn(IDistributedCache distributed)
+    private static ServiceProvider HostOn(IDistributedCache distributed) =>
+        HostWith(fusionCache => fusionCache.WithSerializer(new ReflectionJsonSerializer()).WithDistributedCache(distributed));
+
+    private static ServiceProvider HostWith(Action<IFusionCacheBuilder> configureFusionCache)
     {
         var services = TestHost.CreateServices();
-        services.AddMsgHatch().AddScenarioMessages().UseFusionSubscriptionCache(
-            configureFusionCache: fusionCache => fusionCache.WithSerializer(new ReflectionJsonSerializer()).WithDistributedCache(distributed));
+        services.AddMsgHatch().AddScenarioMessages().UseFusionSubscriptionCache(configureFusionCache: configureFusionCache);
         return services.Build();
     }
 
     private static IFusionCache ACacheThatThrows(Exception exception)
     {
         var cache = Substitute.For<IFusionCache>();
+        cache.CreateEntryOptions(default, default).ReturnsForAnyArgs(static call => new FusionCacheEntryOptions(call.ArgAt<TimeSpan?>(1)));
         cache.TryGetAsync<byte[]>(default!, default, default).ThrowsAsyncForAnyArgs(exception);
         cache.SetAsync<byte[]>(default!, default!, default(FusionCacheEntryOptions), default, default).ThrowsAsyncForAnyArgs(exception);
         cache.RemoveByTagAsync(default(string)!, default, default).ThrowsAsyncForAnyArgs(exception);

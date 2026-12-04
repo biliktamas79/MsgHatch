@@ -34,7 +34,8 @@ public static class SubscriptionExtensions
         ArgumentNullException.ThrowIfNull(builder);
         SubscriptionSetup.Of(builder.Services).UsesSubscriptions = true;
         builder.Services.Replace(ServiceDescriptor.Singleton<ITrafficScopeResolver>(static services => new DirectoryTrafficScopeResolver(
-            services.GetRequiredService<IServiceScopeFactory>(), SubscriptionLoggers.For<DirectoryTrafficScopeResolver>(services))));
+            services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<TimeProvider>(),
+            SubscriptionLoggers.For<DirectoryTrafficScopeResolver>(services))));
         return builder
             .UseRouter(SubscriptionRouterFactory.Instance)
             .AddTraceType("Subscription", 1, SubscriptionJson.Default.ResolutionTrace)

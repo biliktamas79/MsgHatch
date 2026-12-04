@@ -10,8 +10,9 @@ namespace MsgHatch.Subscriptions.Caching.FusionCache;
 /// as the bytes of the format of the cached subscriptions, so a distributed level of the named FusionCache stores the
 /// lists with each serializer of FusionCache (D387). The key of each entry ends with the version of that format. While the
 /// memory level keeps the bytes of an entry, the backend reads them one time only (D152). With a FusionCache backplane,
-/// an invalidation also reaches the other instances. Each exception of FusionCache becomes an <see cref="Error"/>. It is
-/// thread-safe.
+/// an invalidation also reaches the other instances. An entry gets the default entry options of the named FusionCache,
+/// with the expiration of the cache options as its duration (C-11). Each exception of FusionCache becomes an
+/// <see cref="Error"/>. It is thread-safe.
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
 /// <param name="settingsJson">The serializer of the channel settings.</param>
@@ -47,7 +48,7 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, 
         {
             var json = new ArrayBufferWriter<byte>();
             SubscriptionCacheFormat.Write(json, subscriptions, settingsJson);
-            await _cache.SetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), [.. json.WrittenSpan], new FusionCacheEntryOptions(expiration), tags, ct);
+            await _cache.SetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), [.. json.WrittenSpan], _cache.CreateEntryOptions(duration: expiration), tags, ct);
             return null;
         }
         catch (Exception exception)

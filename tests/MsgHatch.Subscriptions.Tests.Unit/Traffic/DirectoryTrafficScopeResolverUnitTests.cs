@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MsgHatch.Domain.DependencyInjection;
@@ -14,7 +15,7 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Traffic;
 
 /// <summary>
 /// The company of a traffic row that <c>UseSubscriptions</c> selects (D345): the id of a company target, and the company of
-/// a user from the recipient directory of the tenant, read one time for each user.
+/// a user from the recipient directory of the tenant, which the resolver keeps for 10 minutes and for at most 10,000 users (C-13).
 /// </summary>
 public sealed class DirectoryTrafficScopeResolverUnitTests
 {
@@ -65,6 +66,63 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         // Assert
         Assert.Equal(("100", "100"), companies);
         _ = directory.Received(1).GetUsersAsync(Arg.Any<IReadOnlyList<UserId>>(), Ct);
+    }
+
+    [Fact]
+    public async Task CompanyOfAsync_UnknownUserTwoTimes_ReadsTheDirectoryTwoTimes_C13()
+    {
+        // Arrange
+        var directory = ADirectory();
+        await using var provider = BuildWith(directory);
+        var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
+        var unknown = new DeliveryTarget(DeliveryTargetKind.User, "3");
+
+        // Act
+        var companies = (await resolver.CompanyOfAsync(_north, unknown, Ct), await resolver.CompanyOfAsync(_north, unknown, Ct));
+
+        // Assert
+        Assert.Equal(((string?)null, (string?)null), companies);
+        _ = directory.Received(2).GetUsersAsync(Arg.Any<IReadOnlyList<UserId>>(), Ct);
+    }
+
+    [Theory]
+    [InlineData(599, 1)]
+    [InlineData(600, 2)]
+    public async Task CompanyOfAsync_SameUserAfterAWait_ReadsTheDirectoryAgainAfterTenMinutes_C13(int seconds, int expectedReads)
+    {
+        // Arrange
+        var directory = ADirectory();
+        var time = TestHost.NewFakeTime();
+        await using var provider = BuildWith(directory, time: time);
+        var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
+        await resolver.CompanyOfAsync(_north, _user, Ct);
+        time.Advance(TimeSpan.FromSeconds(seconds));
+
+        // Act
+        var company = await resolver.CompanyOfAsync(_north, _user, Ct);
+
+        // Assert
+        Assert.Equal("100", company);
+        _ = directory.Received(expectedReads).GetUsersAsync(Arg.Any<IReadOnlyList<UserId>>(), Ct);
+    }
+
+    [Theory]
+    [InlineData(10_000, 1)]
+    [InlineData(10_001, 2)]
+    public async Task CompanyOfAsync_FirstUserAfterOtherUsers_ReadsItAgainOnlyAboveTheLimitOf10000Users_C13(int users, int expectedReads)
+    {
+        // Arrange
+        var directory = ADirectoryOfEachUser();
+        await using var provider = BuildWith(directory);
+        var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
+        await ResolveUsersAsync(resolver, users);
+
+        // Act
+        var company = await resolver.CompanyOfAsync(_north, _user, Ct);
+
+        // Assert
+        Assert.Equal("100", company);
+        _ = directory.Received(expectedReads).GetUsersAsync(Arg.Is<IReadOnlyList<UserId>>(static read => read[0].Value == "1"), Ct);
     }
 
     [Fact]
@@ -147,9 +205,27 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         return directory;
     }
 
-    private static ServiceProvider BuildWith(IRecipientDirectory directory, bool subscriptionsFirst = false)
+    /// <summary>A directory that finds each user, in the company 100.</summary>
+    private static IRecipientDirectory ADirectoryOfEachUser()
     {
-        var services = TestHost.CreateServices();
+        var directory = Substitute.For<IRecipientDirectory>();
+        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(call => ErrorOr<IReadOnlyList<UserProfile>>.ForValue(
+            [.. call.Arg<IReadOnlyList<UserId>>().Select(static user => TestSubscriptions.AUser(user.Value, company: "100"))]));
+        return directory;
+    }
+
+    /// <summary>Resolves the users 1 to <paramref name="count"/> one time each.</summary>
+    private static async Task ResolveUsersAsync(ITrafficScopeResolver resolver, int count)
+    {
+        for (var user = 1; user <= count; user++)
+        {
+            await resolver.CompanyOfAsync(_north, new DeliveryTarget(DeliveryTargetKind.User, user.ToString(CultureInfo.InvariantCulture)), Ct);
+        }
+    }
+
+    private static ServiceProvider BuildWith(IRecipientDirectory directory, bool subscriptionsFirst = false, TimeProvider? time = null)
+    {
+        var services = TestHost.CreateServices(time);
         var builder = services.AddMsgHatch();
         _ = subscriptionsFirst ? builder.UseSubscriptions().UseTrafficMonitoring() : builder.UseTrafficMonitoring().UseSubscriptions();
         builder.UseRecipientDirectory((_, _) => directory);

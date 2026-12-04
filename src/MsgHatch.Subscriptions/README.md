@@ -50,7 +50,7 @@ services.AddMsgHatch()
     .UseRecipientDirectory<ShopRecipients>();
 ```
 
-The monitor then reads `UserProfile.Company` of a user from the recipient directory of the tenant, one time for each user, and keeps it in memory for the life of the process. A company target gives its own id, and an address target gives its id, which is the owner company, or no company for a default subscription. A directory error gives no company and one Warning with the event id 1138, and the next closed second asks again. A host with no directory gives no company for a user.
+The monitor then reads `UserProfile.Company` of a user from the recipient directory of the tenant, and keeps the company of a user that the directory finds for 10 minutes, for at most 10,000 users. A company target gives its own id, and an address target gives its id, which is the owner company, or no company for a default subscription. A directory error gives no company and one Warning with the event id 1138, and the next closed second asks again. A host with no directory gives no company for a user.
 
 ## Subscriptions for addresses
 
@@ -61,6 +61,8 @@ A default or company subscription with the recipients `SubscriptionRecipients.Ad
 ### 0.16.1 (2026-12-03)
 
 - A resolution indexes the subscriptions of its run by owner one time, so each user and channel reads only the subscriptions of its owners (C-6). A scope with 10,000 users that each own a subscription resolves in about 15 ms, and no longer in about 2 s.
+- The caching wrapper of `UseSubscriptionCache` counts a generation for each owner at each change through the store. A read that started before a change removes the old list that it set, so the cache no longer keeps the old list until its expiration (C-4).
+- The traffic scope resolver of `UseSubscriptions` keeps the company of a user that the directory finds for 10 minutes, for at most 10,000 users, so a change of the company shows after that time, and the memory no longer grows with each user. The resolver reads a user that the directory does not find again at the next closed second (C-13).
 
 ### 0.16.0 (2026-12-02)
 
