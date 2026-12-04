@@ -1,5 +1,6 @@
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
@@ -59,6 +60,38 @@ public sealed class TenantEntryRulesUnitTests
 
         // Act
         var error = TenantEntryRules.Check(tenant);
+
+        // Assert
+        Assert.Equal(Errors.ValidationFailed, error?.Type);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(100, true)]
+    [InlineData(500, true)]
+    [InlineData(501, false)]
+    [InlineData(-1, false)]
+    public void Check_QueryLimit_GivesValidationFailedOutside1To500(int limit, bool valid)
+    {
+        // Arrange
+        var query = new TenantQuery(limit);
+
+        // Act
+        var error = TenantEntryRules.Check(query);
+
+        // Assert
+        Assert.Equal((limit, valid ? null : Errors.ValidationFailed), (limit, error?.Type));
+    }
+
+    [Fact]
+    public void Check_QueryAfterTheDefaultId_GivesValidationFailed()
+    {
+        // Arrange
+        var query = new TenantQuery(After: default(TenantId)); // an id with no text
+
+        // Act
+        var error = TenantEntryRules.Check(query);
 
         // Assert
         Assert.Equal(Errors.ValidationFailed, error?.Type);

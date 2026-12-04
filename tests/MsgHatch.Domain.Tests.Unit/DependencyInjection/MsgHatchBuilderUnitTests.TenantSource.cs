@@ -4,6 +4,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
+using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
@@ -136,6 +137,30 @@ public sealed partial class MsgHatchBuilderUnitTests
         // Assert
         Assert.Empty(before.Value);
         Assert.Equal([_t1.Tenant!.Value], after.Value);
+    }
+
+    [Fact]
+    public async Task UseTenantQueriesAndUseTenantCommands_TwoSelectionsEach_NameBothSetupMethods_D394()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores()
+            .UseTenantQueries(static (_, _) => Substitute.For<ITenantQueries>(), "UseFirstClient")
+            .UseTenantQueries(static (_, _) => Substitute.For<ITenantQueries>(), "UseSecondClient")
+            .UseTenantCommands(static (_, _) => Substitute.For<ITenantCommands>(), "UseFirstClient")
+            .UseTenantCommands(static (_, _) => Substitute.For<ITenantCommands>(), "UseSecondClient");
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Equal(
+            ["ITenantCommands", "ITenantQueries"],
+            Assert.IsType<OptionsValidationException>(exception).Failures
+                .Where(static failure => failure.StartsWith("UseFirstClient and UseSecondClient select an implementation of ", StringComparison.Ordinal))
+                .Select(static failure => failure["UseFirstClient and UseSecondClient select an implementation of ".Length..failure.IndexOf('.', StringComparison.Ordinal)])
+                .Order(StringComparer.Ordinal));
     }
 
     [Fact]

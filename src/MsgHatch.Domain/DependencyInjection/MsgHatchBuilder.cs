@@ -322,6 +322,28 @@ public sealed class MsgHatchBuilder
         UseTenantService(ServiceLifetime.Scoped, factory, DeliveryCommandsLoggingWrapper.Wrap, setupMethod ?? nameof(UseDeliveryCommands));
 
     /// <summary>
+    /// Selects the implementation of <see cref="ITenantQueries"/>, for example an HTTP client, in place of the in-process
+    /// default of <c>AddMsgHatch</c>, as a scoped tenant service with its logging wrapper (D231, D394). The order of the calls
+    /// does not matter. A second selection gives a setup error.
+    /// </summary>
+    /// <param name="factory">The factory of the queries of one tenant key. Its service provider gives the tenant services of that key.</param>
+    /// <param name="setupMethod">The setup method of a package that calls this method, so that a second selection names it (D62).</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantQueries(Func<IServiceProvider, TenantKey, ITenantQueries> factory, string? setupMethod = null) =>
+        UseTenantService(ServiceLifetime.Scoped, factory, TenantQueriesLoggingWrapper.Wrap, setupMethod ?? nameof(UseTenantQueries));
+
+    /// <summary>
+    /// Selects the implementation of <see cref="ITenantCommands"/>, for example an HTTP client, in place of the in-process
+    /// default of <c>AddMsgHatch</c>, as a scoped tenant service with its logging wrapper (D231, D394). The order of the calls
+    /// does not matter. A second selection gives a setup error.
+    /// </summary>
+    /// <param name="factory">The factory of the commands of one tenant key. Its service provider gives the tenant services of that key.</param>
+    /// <param name="setupMethod">The setup method of a package that calls this method, so that a second selection names it (D62).</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantCommands(Func<IServiceProvider, TenantKey, ITenantCommands> factory, string? setupMethod = null) =>
+        UseTenantService(ServiceLifetime.Scoped, factory, TenantCommandsLoggingWrapper.Wrap, setupMethod ?? nameof(UseTenantCommands));
+
+    /// <summary>
     /// Turns on the traffic monitoring (D343): the traffic wrappers of the inbox and the outbox dispatch stores count each
     /// processed event, each failed try of an event, and each recorded try of an outgoing message, outside the logging
     /// wrappers, in each order of the setup calls. It registers <see cref="ITrafficMonitor"/>, which the host runs in its

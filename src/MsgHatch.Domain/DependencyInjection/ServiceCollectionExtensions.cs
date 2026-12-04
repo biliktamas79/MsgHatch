@@ -25,7 +25,9 @@ public static class ServiceCollectionExtensions
     /// default of <see cref="MsgHatchBuilder.UseRegistryCommands"/> (D283), the in-process <see cref="IDeliveryQueries"/> and
     /// <see cref="IDeliveryCommands"/> as the defaults of <see cref="MsgHatchBuilder.UseDeliveryQueries"/> and
     /// <see cref="MsgHatchBuilder.UseDeliveryCommands"/> (D289), the in-process <see cref="ITrafficQueries"/> as the default of
-    /// <see cref="MsgHatchBuilder.UseTrafficQueries"/> (D344), and <see cref="TimeProvider.System"/>
+    /// <see cref="MsgHatchBuilder.UseTrafficQueries"/> (D344), the in-process <see cref="ITenantQueries"/> and
+    /// <see cref="ITenantCommands"/> as the defaults of <see cref="MsgHatchBuilder.UseTenantQueries"/> and
+    /// <see cref="MsgHatchBuilder.UseTenantCommands"/> (D394), and <see cref="TimeProvider.System"/>
     /// if the host has registered no <see cref="TimeProvider"/>. The options bind from the root of the configuration
     /// sections of MsgHatch in the <c>IConfiguration</c> of the host, by default the section <c>MsgHatch</c> (D328). Each
     /// other section of MsgHatch is under this root. Only the first call binds the options and sets the root, and a later
@@ -100,7 +102,9 @@ public static class ServiceCollectionExtensions
             .AddDefaultTenantService<ITrafficQueries>(
                 ServiceLifetime.Singleton,
                 static (tenantServices, _) => tenantServices.GetService<TrafficMonitor>() ?? (ITrafficQueries)TrafficMonitoringOff.Instance,
-                TrafficQueriesLoggingWrapper.Wrap);
+                TrafficQueriesLoggingWrapper.Wrap)
+            .AddDefaultTenantService<ITenantQueries>(ServiceLifetime.Scoped, TenantManager.Create, TenantQueriesLoggingWrapper.Wrap)
+            .AddDefaultTenantService<ITenantCommands>(ServiceLifetime.Scoped, TenantManager.Create, TenantCommandsLoggingWrapper.Wrap);
     }
 
     private static bool HasOutboxStore(IServiceProvider tenantServices) => tenantServices.GetService<IOutboxStore>() is not null;

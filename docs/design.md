@@ -138,6 +138,7 @@ Subscription example, with the router of `MsgHatch.Subscriptions`. The tests and
 | Registry reader | `IMessageRegistry`. It gives the registered channels and message types with their settings. The default reader is in memory, from the DI registrations (D117). |
 | Registry writer | `IRegistryWriter`. It reads and writes the registry settings, only for the administration. A setup in code needs no writer (D117). |
 | Registry settings | The stored settings of a channel or a message type on top of the code: a display name, a description, and enabled flags (D118). |
+| Tenant management | `ITenantQueries` and `ITenantCommands`, the API for an administrator who adds, changes, and deletes the tenants of the tenant registry (D394). `TenantManager` is the in-process implementation of both. |
 | Test message | A message with `MessageFlags.Test`. Its data is separate from the real data, and a test run deletes it at the end (D82). |
 | Preview | A run of steps 3 to 5 of the pipeline that stores and sends nothing, and returns one result for each route: `INotificationService.PreviewAsync` (D84, D100). |
 | Test event | A domain event that a registration makes for a test user, for one test case of a message type (section 4.18). |
@@ -1868,7 +1869,7 @@ Domain methods (`MsgHatch.Domain.DependencyInjection`):
 
 | Method | Effect |
 |---|---|
-| `AddMsgHatch(Action<MsgHatchOptions>?, string? configSectionPath)` | Registers the core services: the in-memory `IMessageRegistry` from the registrations (D117), `InProcessDispatchSignal` as the `IDispatchSignal`, the named `RetryOptions` `Inbox`, the named `DispatchOptions` `Inbox` and `Outbox`, `IInboxProcessor` and `IOutboxDispatcher` with their logging wrappers, the in-process `IRegistryQueries` and `IRegistryCommands` as the default tenant services with their logging wrappers (D268, D269, D283), the in-process `IDeliveryQueries` and `IDeliveryCommands` as the default scoped tenant services with their logging wrappers (D289), and `TimeProvider.System` with `TryAddSingleton`. Only the first call binds the options and adds their validators. A later call reuses the setup and applies only its action from code, so a value from code wins over the configuration in each order of the calls (D314). The options bind from the root `configSectionPath`, a full path, for example `App:Messaging`, or `MsgHatchOptions.DefaultSectionKey` for null. An empty root or a root of white space throws `ArgumentException`. The first call sets the root, a later call with null keeps it, and a later call with another root fails the startup validation (D328). `MsgHatchBuilder.ConfigSectionPath` gives the root, and `SectionPathOf(sectionKey)` gives `{ConfigSectionPath}:{sectionKey}`, the path of a section of a package. Returns `MsgHatchBuilder`. |
+| `AddMsgHatch(Action<MsgHatchOptions>?, string? configSectionPath)` | Registers the core services: the in-memory `IMessageRegistry` from the registrations (D117), `InProcessDispatchSignal` as the `IDispatchSignal`, the named `RetryOptions` `Inbox`, the named `DispatchOptions` `Inbox` and `Outbox`, `IInboxProcessor` and `IOutboxDispatcher` with their logging wrappers, the in-process `IRegistryQueries` and `IRegistryCommands` as the default tenant services with their logging wrappers (D268, D269, D283), the in-process `IDeliveryQueries` and `IDeliveryCommands` as the default scoped tenant services with their logging wrappers (D289), from phase 66 the in-process `ITenantQueries` and `ITenantCommands` in the same way (D394), and `TimeProvider.System` with `TryAddSingleton`. Only the first call binds the options and adds their validators. A later call reuses the setup and applies only its action from code, so a value from code wins over the configuration in each order of the calls (D314). The options bind from the root `configSectionPath`, a full path, for example `App:Messaging`, or `MsgHatchOptions.DefaultSectionKey` for null. An empty root or a root of white space throws `ArgumentException`. The first call sets the root, a later call with null keeps it, and a later call with another root fails the startup validation (D328). `MsgHatchBuilder.ConfigSectionPath` gives the root, and `SectionPathOf(sectionKey)` gives `{ConfigSectionPath}:{sectionKey}`, the path of a section of a package. Returns `MsgHatchBuilder`. |
 | `AddChannelType<TSettings>(ChannelDescriptor<TSettings>, int settingsVersion, JsonTypeInfo<TSettings> settingsJson, IChannelSettingsValidator)` | Registers a channel: its descriptor, the content type `Settings:{Channel}` of its settings type with the version, and the settings validator. A second call for the same channel id changes nothing. The first `As<Channel>` registration of a channel package calls it (D77). |
 | `AddTenantService<TService>(ServiceLifetime, Func<IServiceProvider, TenantKey, TService> factory, wrapWithLogging?)` | Registers a tenant service of a package (D126): one instance for each `TenantKey`, and an unkeyed registration that gives the instance of `TenantKey.None`. The service provider of the factory gives the key and each tenant service of the same key. The logging wrapper is added only with `EnableLogging`. The channel and router packages call it, for example the email package for the engine of a payload type. |
 | `AddDefaultTenantService<TService>(ServiceLifetime, factory, wrapWithLogging?)` | Registers the default implementation of a tenant service of a package, as `AddTenantService` does, only when the service collection has no registration of the service type (D231). So a selection wins in each order of the setup calls, and a second default adds nothing. |
@@ -1879,6 +1880,7 @@ Domain methods (`MsgHatch.Domain.DependencyInjection`):
 | `UseInMemoryStores()` | Selects `InMemoryInboxStore` and `InMemoryOutboxStore`, with their two parts and their logging wrappers, for a host with no database (D119). From phase 16, it also registers `InMemoryRegistrySettingsStore`, and from phase 66 `InMemoryTenantRegistryStore` (D391). |
 | `UseStorageForEachTenant<TTenantSource>(Func<IServiceProvider, TenantKey, IInboxStore> inbox, Func<IServiceProvider, TenantKey, IInboxDispatchStore> inboxDispatch, Func<IServiceProvider, TenantKey, IOutboxStore> outbox, Func<IServiceProvider, TenantKey, IOutboxDispatchStore> outboxDispatch, string? setupMethod)` | Registers the consumer's tenant source as a singleton with its logging wrapper. An overload takes a factory of the tenant source, `Func<IServiceProvider, ITenantSource>`, for example for a test substitute. Registers the tenant stores of each key from the functions, each with its logging wrapper and an internal wrapper that clears the next due time of its tenant in the dispatch composite after a successful `AddAsync` or `RetryAsync`. Registers `TenantInboxDispatchStore` and `TenantOutboxDispatchStore`, with their logging wrappers, as the dispatch stores (D125). The storage packages call it. From phase 66, an overload with no tenant source takes the source that a setup method selects, and the startup validation fails when no setup method selects one. The overloads with a tenant source call `UseTenantSource` with the name of their setup method (D393). |
 | `UseTenantSource<TTenantSource>()`, `UseTenantSource(Func<IServiceProvider, ITenantSource> factory, string? setupMethod)` | Selects the tenant source of the host as a singleton with its logging wrapper (D393). A storage for each tenant asks it for the tenants of the claims, and the management routes ask it for the tenant of a request (D370). A second selection of a tenant source gives the setup error of D62. |
+| `UseTenantQueries(factory, setupMethod?)`, `UseTenantCommands(factory, setupMethod?)` | Selects the implementation of `ITenantQueries` or `ITenantCommands`, for example an HTTP client, with `UseTenantService`, as a scoped tenant service with its logging wrapper (D231, D394). It replaces the in-process default of `AddMsgHatch` in each order of the calls. |
 | `UseConfiguredTenants()` | Selects the tenants of the configuration as the tenant source, with `ConfiguredTenantOptions` from the section `Tenants` under the root (D392, section 4.26). |
 | `UseStoredTenants()` | Selects the tenants of the registered `ITenantRegistryStore` as the tenant source, with no cache (D391, section 4.26). |
 | `UseTenantRegistryStore<TStore>()`, `UseTenantRegistryStore(Func<IServiceProvider, ITenantRegistryStore> factory, string? setupMethod)` | Registers the tenant registry store as a singleton with its logging wrapper (D391). The storage packages call it. |
@@ -2440,6 +2442,7 @@ These interfaces get a logging wrapper (D36):
 | `IRegistrySettingsStore` | Library or consumer | `RegistrySettingsStoreLoggingWrapper` |
 | `ITenantSource` | Library or consumer | `TenantSourceLoggingWrapper` |
 | `ITenantRegistryStore` | Library or consumer | `TenantRegistryStoreLoggingWrapper` (section 4.26) |
+| `ITenantQueries` and `ITenantCommands` | Library or an HTTP client | `TenantQueriesLoggingWrapper` and `TenantCommandsLoggingWrapper`. The commands wrapper logs each change at the Information level (section 4.26). |
 | `IDeliveryQueries` and `IDeliveryCommands` | Library or an HTTP client | `DeliveryQueriesLoggingWrapper` and `DeliveryCommandsLoggingWrapper`. The commands wrapper logs each change at the Information level (section 4.19). |
 | `IInboxProcessor` and `IOutboxDispatcher` | Library | `InboxProcessorLoggingWrapper` and `OutboxDispatcherLoggingWrapper` |
 | `ITransport` | Library or consumer | `TransportLoggingWrapper` |
@@ -3362,6 +3365,35 @@ Stored tenants (D391):
 - `EntityFrameworkTenantRegistryStore` of `UseEntityFrameworkStores` keeps the entity `TenantEntryRow` in the table `TenantEntry`, `MsgHatchTenantEntry` on MySQL (D326), with the key `Tenant` of at most 256 characters and the collation of the options. The migration `AddTenantEntry` of each provider package comes from the EF Core tools with `StoreMigrationsCodeGenerator`.
 - `MongoDbTenantRegistryStore` of `UseMongoDbStores` keeps the collection `MsgHatchTenantEntry`, with the tenant id as `_id`, so a lookup uses the index of `_id`.
 - Each store passes `TenantRegistryStoreTestsBase` (section 5.5). `docs/stores.md` section 1.12 has the rules of a store.
+
+Management of the tenants (D394, D395):
+- `ITenantQueries` and `ITenantCommands` of `MsgHatch.Domain.Management`:
+
+```csharp
+public interface ITenantQueries
+{
+    ValueTask<ErrorOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct);
+    ValueTask<ErrorOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct);
+}
+
+public interface ITenantCommands
+{
+    ValueTask<ErrorOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct);
+    ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct);
+}
+
+public sealed record TenantQuery(int Limit = 100, TenantId? After = null);
+
+public sealed record TenantPage(IReadOnlyList<TenantEntry> Items, TenantId? Next);
+```
+
+- A page has the ordinal order of the ids, as D377 gives the subscriptions. `Limit` is 1 to 500, and `After` is the id of the last tenant of the page before. `Next` is the id of the last tenant of a full page, and null for a page with fewer tenants than the limit. `TenantEntryRules.Check(TenantQuery)` checks the limit and a cursor that is not `default(TenantId)`.
+- `GetTenantAsync` gives `Errors.NotFound` for an unknown tenant. The `Revision` of an entry of `SaveTenantAsync` is the expected revision, and 0 means a new tenant. The save ignores `LastModifiedAtUtc`, and gives the saved entry with the next revision and the time of `TimeProvider`. A wrong expected revision gives `Errors.Conflict`.
+- `AddMsgHatch` registers the internal `TenantManager` as the default scoped tenant service of both interfaces, with their logging wrappers. `UseTenantQueries` and `UseTenantCommands` select another implementation, for example the HTTP client, and a second selection gives the setup error of D62.
+- `TenantManager` runs `TenantEntryRules` first. With no tenant registry store, each call gives `Errors.NotFound`, as the registry commands do with no writer. The list belongs to the whole system, so each command of a tenant key gives `Errors.Rejected` before the rules, and each query of a tenant key gives the same tenants as `TenantKey.None`. A page reads all tenants of the store, and has the comment `ponytail: a page reads all tenants of the store, add a page read to the store when a registry has many thousand tenants`.
+- `TenantQueriesLoggingWrapper` logs a list with the events 2925 and 2926, and a read of one tenant with the events 2927 and 2928. `TenantCommandsLoggingWrapper` logs each save and each delete at the Information level with the events 2929 and 2930: the operation, the tenant id, the new revision or the expected revision, and the tenant of its key. They never log a display name or a description.
+- A delete removes the entry only (D395). The messages, the subscriptions, and the templates of the tenant stay in their storage. With a storage for each tenant, the claims no longer ask the storage of a deleted tenant, so its pending messages wait until the tenant is added again.
+- `TenantQueriesTestsBase<T>` and `TenantCommandsTestsBase<T>` hold the use cases of each implementation.
 
 ## 5. Repository and conventions
 

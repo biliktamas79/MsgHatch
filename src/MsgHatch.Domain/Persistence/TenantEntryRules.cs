@@ -1,5 +1,6 @@
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Management;
 
 namespace MsgHatch.Domain.Persistence;
 
@@ -11,6 +12,7 @@ public static class TenantEntryRules
 {
     private const int _maxDisplayNameLength = 200;
     private const int _maxDescriptionLength = 2000;
+    private const int _maxLimit = 500;
 
     /// <summary>
     /// Checks the tenant, which is not <c>default(TenantId)</c> (D385), the display name, which is null or has 1 to 200
@@ -34,6 +36,21 @@ public static class TenantEntryRules
     /// <returns>Null for a valid id, or <see cref="Errors.ValidationFailed"/>.</returns>
     public static Error? Check(TenantId tenant) =>
         tenant.Value is null ? Invalid("The tenant must not be default(TenantId) (D385). Make the id with TenantId.Create.") : null;
+
+    /// <summary>
+    /// Checks a query of the tenants: the limit is 1 to 500, and the cursor is null or not <c>default(TenantId)</c> (D377,
+    /// D385).
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <returns>Null for a valid query, or the error of the first rule that fails.</returns>
+    /// <exception cref="ArgumentNullException">The query is null.</exception>
+    public static Error? Check(TenantQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return query.Limit is < 1 or > _maxLimit ? Invalid($"The limit must be 1 to {_maxLimit}. It is {query.Limit}.")
+            : query.After is { Value: null } ? Invalid("After must be null or a tenant id that is not default(TenantId) (D385). Make the id with TenantId.Create.")
+            : null;
+    }
 
     private static Error? CheckText(string? text, string name, int maxLength) =>
         text is null ? null
