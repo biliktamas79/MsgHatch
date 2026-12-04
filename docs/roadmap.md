@@ -6183,6 +6183,44 @@ Open points for the owner:
 - `pwsh ./coverage.ps1`, `pwsh ./pack.ps1`, the unit test projects that this phase did not change, and the integration projects did not run.
 - The tenant property of the new events is `Tenant`, as in the other events of the same flow, and not `TenantId`.
 
+### Phase 70: No retry of the AWS SDK in the SNS client
+
+Goal: the SNS client that `UseAmazonSnsBroker` registers makes no retry of its own, as the SES client of G-12 does, so each try of the outbox is one `Publish` request (D414).
+
+Starting point: the commits of phase 69, at the version 0.17.1. The owner asked: "Do we miss resiliency strategies in MsgHatch, like for example Polly or .NET pipelines for retries with exponential backoff and jitter, or circuit-breaker?" The check found these strategies in the library:
+- The retries of each message, with an exponential delay, a jitter, and the wait of the provider (D33, D87, D306).
+- The down state of a channel, a circuit breaker for all publisher instances, with one health check at a time (D86, D106).
+- The end of the lease, the time limit of each send.
+- The workers and the queue of each dispatch loop, the limit of the parallel sends.
+- The execution strategy of the EF Core stores, and the busy wait of SQLite (D342).
+
+The one gap was the SNS client, which kept the retries of the AWS SDK. The owner then asked: "Yes, fix it here", and "Align the documentation as well". This phase comes after phase 69 and before phases 67 and 68, and takes the next free number. Phases 67 and 68 raise the minor of 0.17.2, so their versions stay 0.18.0 and 0.19.0.
+
+Done (status: done, version 0.17.2):
+
+1. `UseAmazonSnsBroker` builds the SNS client with `AmazonSimpleNotificationServiceConfig` and `MaxErrorRetry` 0, for the region of the options and for the region of the AWS SDK. A client that the host registers keeps its own settings.
+2. The test `UseAmazonSnsBroker_RegionOrTheRegionOfTheAwsSdk_RegistersAnSnsClientWithNoRetryOfTheSdk_D414` of `AmazonSnsBrokerExtensionsUnitTests` has one row for each of the two paths.
+3. `VersionPrefix` 0.17.2, with an entry in the README of `MsgHatch.Channels.Broker.AmazonSns`. The public API did not change.
+4. The design: D414, and the rows of `UseAmazonSes` and `UseAmazonSnsBroker` in the table of the setup methods.
+5. `AGENTS.md` and `README.md` name phase 70 and D414.
+
+Checked facts (2026-12-04):
+
+| Fact | Source |
+|---|---|
+| The SNS client of SDK 4 has `MaxErrorRetry` 2 by default: before the fix, the new test failed in both rows with the actual value 2. | The run before the fix |
+| `MsgHatch.Channels.Broker.AmazonSns.Tests.Unit` passed with 131 tests, and `MsgHatch.Channels.Email.AmazonSes.Tests.Unit` with 106. | The run after the fix |
+| `dotnet build MsgHatch.slnx` gave 0 errors and 0 warnings. | The build of 2026-12-04 |
+
+Commits:
+1. `1c47083` "Turn off the retries of the AWS SDK in the SNS client"
+2. `0a22a48` "Raise the version to 0.17.2"
+3. "Record phase 70 of the SNS client with no retry of the AWS SDK"
+
+Open points for the owner:
+- The SNS integration tests did not run, because they need the topic and the queue of the owner.
+- `pwsh ./coverage.ps1` and `pwsh ./pack.ps1` did not run.
+
 ### Release 1.0.0
 
 The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
@@ -6194,7 +6232,7 @@ Starting point: the commits of phases 65 to 68, and of each phase that the owner
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
 
-1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 42 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.17.1 do not change. From this version on, a breaking change raises the major version."
+1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 42 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.17.2 do not change. From this version on, a breaking change raises the major version."
 2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
    - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
    - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
