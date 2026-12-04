@@ -260,6 +260,84 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     [Fact]
+    public async Task DispatchPendingAsync_SendThatGivesOperationCancelledWithNoStop_RecordsATransientTry_D383()
+    {
+        // Arrange
+        _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage()));
+        var transport = TestTransports.For(TestChannel.Id);
+        transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
+            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.OperationCancelled)));
+        await using var provider = _doubles.Build(transports: transport);
+
+        // Act
+        await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
+
+        // Assert
+        var publishTry = (await _doubles.NextRecordAsync()).Try;
+        Assert.Equal((PublishOutcome.TransientError, (int?)460), (publishTry.Outcome, publishTry.ErrorCode));
+    }
+
+    [Fact]
+    public async Task DispatchPendingAsync_StopRightAfterASendThatSucceeds_RecordsTheSucceededTryWithATokenThatTheStopDoesNotCancel_D383()
+    {
+        // Arrange
+        var message = AMessage();
+        _doubles.ClaimsGive(TestChannel.Id, Claim(message));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var transport = AnyTransportThatSucceedsAndThenCancels(stop);
+        var cancelledAtTheRecord = new ConcurrentQueue<bool>();
+        _doubles.Store.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(call =>
+        {
+            cancelledAtTheRecord.Enqueue(call.ArgAt<CancellationToken>(3).IsCancellationRequested);
+            return ValueTask.FromResult<Error?>(null);
+        });
+        await using var provider = _doubles.Build(transports: transport);
+
+        // Act
+        var summary = await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, stop.Token);
+
+        // Assert
+        Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, Assert.Single(cancelledAtTheRecord)));
+        _ = _doubles.Store.Received(1).RecordTryAsync(
+            message, Arg.Is<PublishTry>(t => t.Outcome == PublishOutcome.Succeeded), null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DispatchPendingAsync_StopAndARecordThatHangs_EndsTheRecordWithATimeLimitOfFiveSeconds_D383()
+    {
+        // Arrange
+        _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage()));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var transport = AnyTransportThatSucceedsAndThenCancels(stop);
+        var recordStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _doubles.Store.RecordTryAsync(default!, default!, default, Ct)
+            .ReturnsForAnyArgs(call => HungStore.CallAsync(recordStarted, call.ArgAt<CancellationToken>(3)));
+        await using var provider = _doubles.Build(transports: transport);
+        var dispatch = provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, stop.Token).AsTask();
+        await recordStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        _doubles.Time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        var summary = await dispatch.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        Assert.Equal(
+            (Errors.OperationCancelled, TimeSpan.FromSeconds(5), false),
+            (summary.Error?.Type, await _doubles.Time.NextWaitAsync(), _doubles.Time.HasMoreWaits));
+    }
+
+    private static ITransport AnyTransportThatSucceedsAndThenCancels(CancellationTokenSource stop)
+    {
+        var transport = TestTransports.For(TestChannel.Id);
+        transport.SendAsync(default!, default, default).ReturnsForAnyArgs(_ =>
+        {
+            stop.Cancel();
+            return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1"));
+        });
+        return transport;
+    }
+
+    [Fact]
     public async Task DispatchPendingAsync_FailedRecordTry_RepeatsItOneTimeWithTheSameTry()
     {
         // Arrange

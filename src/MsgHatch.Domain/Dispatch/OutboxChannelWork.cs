@@ -75,11 +75,11 @@ internal sealed class OutboxChannelWork(
 
     public DateTime? LeaseUntilUtcOf(OutgoingMessage message) => message.Delivery.LeaseUntilUtc;
 
-    public async ValueTask<ItemResult> ProcessAsync(OutgoingMessage message, CancellationToken ct)
+    public async ValueTask<ItemResult> ProcessAsync(OutgoingMessage message, CancellationToken recordCt, CancellationToken ct)
     {
         try
         {
-            return _down is null ? await PublishAsync(message, ct) : ItemResult.None;
+            return _down is null ? await PublishAsync(message, recordCt, ct) : ItemResult.None;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -122,14 +122,14 @@ internal sealed class OutboxChannelWork(
         }
     }
 
-    private async ValueTask<ItemResult> PublishAsync(OutgoingMessage message, CancellationToken ct)
+    private async ValueTask<ItemResult> PublishAsync(OutgoingMessage message, CancellationToken recordCt, CancellationToken ct)
     {
         var tryNumber = message.Delivery.TryCount + 1;
         var sendStarted = time.GetTimestamp();
         var startedAtUtc = time.GetUtcNowDateTime();
         if (TryWithNoSend(message, tryNumber, startedAtUtc) is { } noSend)
         {
-            return await RecordAsync(message, noSend, nextTryAtUtc: null, ct);
+            return await RecordAsync(message, noSend, nextTryAtUtc: null, recordCt);
         }
 
         ErrorOr<OutgoingMessage> current;
@@ -139,16 +139,16 @@ internal sealed class OutboxChannelWork(
         }
         catch (Exception exception)
         {
-            return await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, ct);
+            return await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, recordCt);
         }
 
         if (current.IsError)
         {
             var unsupported = TryOf(message, tryNumber, startedAtUtc, startedAtUtc, current.Error);
-            return await RecordAsync(message, unsupported, NextTryAtUtc(message, unsupported), ct);
+            return await RecordAsync(message, unsupported, NextTryAtUtc(message, unsupported), recordCt);
         }
 
-        return await SendAsync(message, current.Value, tryNumber, sendStarted, startedAtUtc, ct);
+        return await SendAsync(message, current.Value, tryNumber, sendStarted, startedAtUtc, recordCt, ct);
     }
 
     private PublishTry? TryWithNoSend(OutgoingMessage message, int tryNumber, DateTime startedAtUtc) =>
@@ -164,7 +164,8 @@ internal sealed class OutboxChannelWork(
         upgrades.TryGetValue(message.ContentType, out var upgrade) ? upgrade.Upgrade(message) : message;
 
     private async ValueTask<ItemResult> SendAsync(
-        OutgoingMessage message, OutgoingMessage current, int tryNumber, long sendStarted, DateTime startedAtUtc, CancellationToken ct)
+        OutgoingMessage message, OutgoingMessage current, int tryNumber, long sendStarted, DateTime startedAtUtc,
+        CancellationToken recordCt, CancellationToken ct)
     {
         using var span = SendSpan.Start(message, tryNumber);
         ErrorOr<PublishReceipt> sent;
@@ -175,11 +176,11 @@ internal sealed class OutboxChannelWork(
         catch (Exception exception) when (!IsCancellationOf(exception, ct))
         {
             span.Finish(PublishOutcome.TransientError, new Error(Errors.Exception));
-            return await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, ct);
+            return await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, recordCt);
         }
 
         var finishedAtUtc = time.GetUtcNowDateTime();
-        if (IsCancelledSend(sent))
+        if (IsCancelledByTheStop(sent, ct))
         {
             return ItemResult.None;
         }
@@ -187,7 +188,7 @@ internal sealed class OutboxChannelWork(
         var publishTry = TryOf(message, tryNumber, startedAtUtc, finishedAtUtc, sent);
         span.Finish(publishTry.Outcome, sent.Error);
         metrics.RecordSendDuration(transport.Channel, publishTry.Outcome, time.GetElapsedTime(sendStarted));
-        var result = await RecordAsync(message, publishTry, NextTryAtUtc(message, publishTry, sent.Error?.RetryAfter), ct);
+        var result = await RecordAsync(message, publishTry, NextTryAtUtc(message, publishTry, sent.Error?.RetryAfter), recordCt);
         await CountErrorsInARowAsync(publishTry, ct);
         return result;
     }
@@ -200,12 +201,12 @@ internal sealed class OutboxChannelWork(
     /// does not change the error count of the down state, because a throw is a fault of the code, not an outage (D137).
     /// </summary>
     private async ValueTask<ItemResult> RecordThrownTryAsync(
-        OutgoingMessage message, int tryNumber, DateTime startedAtUtc, Exception exception, CancellationToken ct)
+        OutgoingMessage message, int tryNumber, DateTime startedAtUtc, Exception exception, CancellationToken recordCt)
     {
         LogException(message, exception);
         var thrown = TryOf(
             message, tryNumber, startedAtUtc, time.GetUtcNowDateTime(), Boundary.ErrorOf(exception));
-        return await RecordAsync(message, thrown, NextTryAtUtc(message, thrown), ct);
+        return await RecordAsync(message, thrown, NextTryAtUtc(message, thrown), recordCt);
     }
 
     private string? RedirectOf(OutgoingMessage message) =>
@@ -236,10 +237,11 @@ internal sealed class OutboxChannelWork(
             : null;
 
     private async ValueTask<ItemResult> RecordAsync(
-        OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
+        OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken recordCt)
     {
-        var error = await store.RecordTryAsync(message, publishTry, nextTryAtUtc, ct);
-        var repeated = error is null ? null : await store.RecordTryAsync(message, publishTry, nextTryAtUtc, ct);
+        // The record token, not ct, on purpose (D383): the stop of the host must not cancel the record of a finished send or pipeline.
+        var error = await store.RecordTryAsync(message, publishTry, nextTryAtUtc, recordCt);
+        var repeated = error is null ? null : await store.RecordTryAsync(message, publishTry, nextTryAtUtc, recordCt);
         if (error is not null && repeated is not null)
         {
             return ItemResult.None;
@@ -295,7 +297,8 @@ internal sealed class OutboxChannelWork(
         }
     }
 
-    private static bool IsCancelledSend(ErrorOr<PublishReceipt> sent) => sent.IsError && sent.Error.Type == Errors.OperationCancelled;
+    private static bool IsCancelledByTheStop(ErrorOr<PublishReceipt> sent, CancellationToken ct) =>
+        sent.IsError && sent.Error.Type == Errors.OperationCancelled && ct.IsCancellationRequested;
 
     private static ItemOutcome OutcomeOf(PublishOutcome outcome, DateTime? nextTryAtUtc) => outcome switch
     {

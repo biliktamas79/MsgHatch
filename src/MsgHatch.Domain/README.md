@@ -230,6 +230,8 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 ### 0.16.1 (2026-12-03)
 
 - The in-memory outbox keeps the pending messages of each channel in an index in the claim order of D144, so a claim reads only the due messages of its channel (A-17). A claim next to 10,000 finished messages takes about 0.2 µs, and no longer about 93 µs.
+- The outbox records the try of a finished send with its own token, which cancels 5 seconds after the stop token of `RunAsync` or `DispatchPendingAsync` (D383, A-6). Before, a stop of the host also cancelled this record, so the message went again after its lease. The inbox completes or fails a received message after a finished pipeline with the same kind of token.
+- An `Errors.OperationCancelled` of a send counts as a stop of the host only when the stop token is cancelled (D383, A-5). Otherwise the send gives a transient try. Before, a transport that gave `OperationCancelled` for its own time limit sent its message again with no try and no end.
 
 ### 0.16.0 (2026-12-02)
 

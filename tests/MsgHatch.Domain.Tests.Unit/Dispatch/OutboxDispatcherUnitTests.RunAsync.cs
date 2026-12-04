@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
@@ -48,6 +49,31 @@ public sealed partial class OutboxDispatcherUnitTests
 
         // Assert
         Assert.Null(exception);
+    }
+
+    [Fact]
+    public async Task RunAsync_StopRightAfterASendThatSucceeds_RecordsTheSucceededTryWithATokenThatTheStopDoesNotCancel_D383()
+    {
+        // Arrange
+        var message = AMessage();
+        _doubles.ClaimsGive(TestChannel.Id, Claim(message));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var transport = AnyTransportThatSucceedsAndThenCancels(stop);
+        var cancelledAtTheRecord = new ConcurrentQueue<bool>();
+        _doubles.Store.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(call =>
+        {
+            cancelledAtTheRecord.Enqueue(call.ArgAt<CancellationToken>(3).IsCancellationRequested);
+            return ValueTask.FromResult<Error?>(null);
+        });
+        await using var provider = _doubles.Build(transports: transport);
+
+        // Act
+        await provider.GetRequiredService<IOutboxDispatcher>().RunAsync(stop.Token).AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.False(Assert.Single(cancelledAtTheRecord));
+        _ = _doubles.Store.Received(1).RecordTryAsync(
+            message, Arg.Is<PublishTry>(t => t.Outcome == PublishOutcome.Succeeded), null, Arg.Any<CancellationToken>());
     }
 
     [Fact]

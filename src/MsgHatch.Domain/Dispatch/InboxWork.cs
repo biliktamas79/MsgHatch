@@ -36,7 +36,7 @@ internal sealed class InboxWork(
 
     public DateTime? LeaseUntilUtcOf(ReceivedMessage message) => message.Delivery.LeaseUntilUtc;
 
-    public async ValueTask<ItemResult> ProcessAsync(ReceivedMessage message, CancellationToken ct)
+    public async ValueTask<ItemResult> ProcessAsync(ReceivedMessage message, CancellationToken recordCt, CancellationToken ct)
     {
         try
         {
@@ -47,7 +47,7 @@ internal sealed class InboxWork(
             }
 
             LogWhenThrown(message, processed.Error);
-            return await RecordAsync(message, processed.Error, ct);
+            return await RecordAsync(message, processed.Error, recordCt);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -84,18 +84,20 @@ internal sealed class InboxWork(
         return await Boundary.RunAsync(() => handler.ProcessAsync(message, scope.ServiceProvider, ct), ct);
     }
 
-    private async ValueTask<ItemResult> RecordAsync(ReceivedMessage message, Error? error, CancellationToken ct)
+    private async ValueTask<ItemResult> RecordAsync(ReceivedMessage message, Error? error, CancellationToken recordCt)
     {
         var triedAtUtc = time.GetUtcNowDateTime();
         if (error is null)
         {
-            var completed = await store.CompleteAsync(message, triedAtUtc, ct);
+            // The record token, not ct, on purpose (D383): the stop of the host must not cancel the record of a finished send or pipeline.
+            var completed = await store.CompleteAsync(message, triedAtUtc, recordCt);
             LogWhenTheLeaseIsLost(message, completed);
             return completed is null ? new ItemResult(ItemOutcome.Succeeded, GiveAtUtc: null) : ItemResult.None;
         }
 
         var nextTryAtUtc = NextTryAtUtc(message, error, triedAtUtc);
-        var failed = await store.FailAsync(message, TextOf(error), triedAtUtc, nextTryAtUtc, ct);
+        // The record token, not ct, on purpose (D383): the stop of the host must not cancel the record of a finished send or pipeline.
+        var failed = await store.FailAsync(message, TextOf(error), triedAtUtc, nextTryAtUtc, recordCt);
         LogWhenTheLeaseIsLost(message, failed);
         return failed is null
             ? new ItemResult(nextTryAtUtc is null ? ItemOutcome.Failed : ItemOutcome.Retried, nextTryAtUtc)

@@ -27,7 +27,11 @@ internal interface IDispatchWork<T>
 
     DateTime? LeaseUntilUtcOf(T message);
 
-    ValueTask<ItemResult> ProcessAsync(T message, CancellationToken ct);
+    /// <summary>Processes one claimed message, and records its result.</summary>
+    /// <param name="message">The claimed message.</param>
+    /// <param name="recordCt">The token of the record of a finished send or pipeline, which the stop does not cancel at once (D383).</param>
+    /// <param name="ct">The stop token.</param>
+    ValueTask<ItemResult> ProcessAsync(T message, CancellationToken recordCt, CancellationToken ct);
 }
 
 /// <summary>What a processed message counts as in a <see cref="DispatchSummary"/>.</summary>

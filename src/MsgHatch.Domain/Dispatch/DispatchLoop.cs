@@ -57,7 +57,8 @@ internal sealed class DispatchLoop<T>(
     {
         var queue = Channel.CreateBounded<T>(new BoundedChannelOptions(options.QueueCapacity) { SingleWriter = true });
         _queue = queue;
-        Task[] workers = [.. Enumerable.Range(0, options.MaxDegreeOfParallelism).Select(_ => WorkAsync(queue.Reader, ct))];
+        using var record = new RecordToken(time, ct);
+        Task[] workers = [.. Enumerable.Range(0, options.MaxDegreeOfParallelism).Select(_ => WorkAsync(queue.Reader, record.Token, ct))];
         try
         {
             await ClaimUntilCancelledAsync(queue, ct);
@@ -82,10 +83,11 @@ internal sealed class DispatchLoop<T>(
         work.AfterClaim(claimed.Value);
         var messages = claimed.Value.Messages;
         var outcomes = new ItemOutcome[messages.Count];
+        using var record = new RecordToken(time, ct);
         await Parallel.ForAsync(
             0, messages.Count,
             new ParallelOptions { MaxDegreeOfParallelism = options.MaxDegreeOfParallelism, CancellationToken = ct },
-            async (position, token) => outcomes[position] = (await work.ProcessAsync(messages[position], token)).Outcome);
+            async (position, token) => outcomes[position] = (await work.ProcessAsync(messages[position], record.Token, token)).Outcome);
         ct.ThrowIfCancellationRequested();
         return new DispatchSummary(
             messages.Count, outcomes.Count(static o => o == ItemOutcome.Succeeded), outcomes.Count(static o => o == ItemOutcome.Retried),
@@ -247,14 +249,14 @@ internal sealed class DispatchLoop<T>(
         }
     }
 
-    private async Task WorkAsync(ChannelReader<T> reader, CancellationToken ct)
+    private async Task WorkAsync(ChannelReader<T> reader, CancellationToken recordCt, CancellationToken ct)
     {
         try
         {
             await foreach (var message in reader.ReadAllAsync(ct))
             {
                 ct.ThrowIfCancellationRequested();
-                if (await ProcessOneAsync(message, ct) is { } giveAtUtc)
+                if (await ProcessOneAsync(message, recordCt, ct) is { } giveAtUtc)
                 {
                     Give(giveAtUtc);
                 }
@@ -265,8 +267,8 @@ internal sealed class DispatchLoop<T>(
         }
     }
 
-    private async ValueTask<DateTime?> ProcessOneAsync(T message, CancellationToken ct) =>
-        LeaseEndsSoon(message) is { } leaseEndUtc ? leaseEndUtc : (await work.ProcessAsync(message, ct)).GiveAtUtc;
+    private async ValueTask<DateTime?> ProcessOneAsync(T message, CancellationToken recordCt, CancellationToken ct) =>
+        LeaseEndsSoon(message) is { } leaseEndUtc ? leaseEndUtc : (await work.ProcessAsync(message, recordCt, ct)).GiveAtUtc;
 
     private DateTime? LeaseEndsSoon(T message) =>
         work.LeaseUntilUtcOf(message) is { } leaseEndUtc && leaseEndUtc <= time.GetUtcNowDateTime() + options.LeaseSafetyMargin

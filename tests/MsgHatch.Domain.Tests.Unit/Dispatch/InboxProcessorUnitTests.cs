@@ -172,6 +172,62 @@ public sealed class InboxProcessorUnitTests
     }
 
     [Fact]
+    public async Task ProcessPendingAsync_StopRightAfterThePipelineSucceeds_CompletesTheMessageWithATokenThatTheStopDoesNotCancel_D383()
+    {
+        // Arrange
+        var message = AMessage();
+        var store = AStoreThatClaims(message);
+        var cancelledAtTheComplete = new ConcurrentQueue<bool>();
+        store.CompleteAsync(message, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            cancelledAtTheComplete.Enqueue(call.ArgAt<CancellationToken>(2).IsCancellationRequested);
+            return ValueTask.FromResult<Error?>(null);
+        });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        RouterGivesNoRouteAndThenCancels(stop);
+        await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
+
+        // Act
+        var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, stop.Token);
+
+        // Assert
+        Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, Assert.Single(cancelledAtTheComplete)));
+        _ = store.DidNotReceiveWithAnyArgs().FailAsync(default!, default!, default, default, Ct);
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_StopAndACompleteThatHangs_EndsTheCompleteWithATimeLimitOfFiveSeconds_D383()
+    {
+        // Arrange
+        var message = AMessage();
+        var store = AStoreThatClaims(message);
+        var completeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.CompleteAsync(message, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(call => HungStore.CallAsync(completeStarted, call.ArgAt<CancellationToken>(2)));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        RouterGivesNoRouteAndThenCancels(stop);
+        await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
+        var processing = provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, stop.Token).AsTask();
+        await completeStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        var summary = await processing.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        Assert.Equal(
+            (Errors.OperationCancelled, TimeSpan.FromSeconds(5), false),
+            (summary.Error?.Type, await _time.NextWaitAsync(), _time.HasMoreWaits));
+    }
+
+    private void RouterGivesNoRouteAndThenCancels(CancellationTokenSource stop) =>
+        _router.RouteAsync(default!, default).ReturnsForAnyArgs(_ =>
+        {
+            stop.Cancel();
+            return ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]));
+        });
+
+    [Fact]
     public async Task ProcessPendingAsync_TwoMessages_CreatesANewDiScopeForEach()
     {
         // Arrange
