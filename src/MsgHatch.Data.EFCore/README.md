@@ -1,6 +1,6 @@
 # MsgHatch.Data.EFCore
 
-The EF Core stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch), on each relational EF Core provider. The package implements `IInboxStore`, `IOutboxStore`, and `IRegistrySettingsStore` of `MsgHatch.Domain` on the tables of `MsgHatchDbContext`, through a pooled `IDbContextFactory`. It has no SQL text and no provider name: the claim, the adds, and the writes of the publish tries are LINQ queries and EF Core writes.
+The EF Core stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch), on each relational EF Core provider. The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` on the tables of `MsgHatchDbContext`, through a pooled `IDbContextFactory`. It has no SQL text and no provider name: the claim, the adds, and the writes of the publish tries are LINQ queries and EF Core writes.
 
 For SQL Server, use the package `MsgHatch.Data.EFCore.SqlServer`. It adds the claim with `READPAST`, the binary collation, the schema migrations, and a setup with one call. For PostgreSQL, use the package `MsgHatch.Data.EFCore.PostgreSql`, with the claim with `SKIP LOCKED` and the collation `C`. For MySQL, use the package `MsgHatch.Data.EFCore.MySql`, with the collation `utf8mb4_bin` and the tables with the prefix `MsgHatch`. For another provider, add the EF Core provider and the migrations of the host.
 
@@ -185,6 +185,10 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 ```
 
 ## Version history
+
+### 0.17.0 (2026-12-04)
+
+- `UseEntityFrameworkStores` registers `EntityFrameworkTenantRegistryStore`, the tenant registry of D391, on the table `TenantEntry`, `MsgHatchTenantEntry` on MySQL. The key `Tenant` has at most 256 characters and the collation of the options, and a lookup reads one row by the key. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the table are the tenant source. A host with its own migrations of `MsgHatchDbContext` adds a migration for the new table.
 
 ### 0.16.1 (2026-12-03)
 

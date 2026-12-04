@@ -36,7 +36,7 @@ public sealed class EntityFrameworkMySqlStoreExtensionsIntegTests(MySqlFixture s
 
         // Assert
         Assert.Equal(
-            [["MsgHatchChannelEntry"], ["MsgHatchChannelState"], ["MsgHatchInbox"], ["MsgHatchMessageTypeEntry"], ["MsgHatchOutbox"], [_history]],
+            [["MsgHatchChannelEntry"], ["MsgHatchChannelState"], ["MsgHatchInbox"], ["MsgHatchMessageTypeEntry"], ["MsgHatchOutbox"], ["MsgHatchTenantEntry"], [_history]],
             await MySqlSchema.TablesOfAsync(database, Ct));
         Assert.Equal([["0"]], await database.RowsAsync("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = 'msghatch'", Ct));
     }

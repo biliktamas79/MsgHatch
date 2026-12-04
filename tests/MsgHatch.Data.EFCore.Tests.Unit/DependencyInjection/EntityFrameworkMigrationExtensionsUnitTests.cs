@@ -42,7 +42,7 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
 
         // Assert
         Assert.Equal(
-            [["ChannelEntry"], ["ChannelState"], ["Inbox"], ["MessageTypeEntry"], ["Outbox"], ["__StoreMigrations"]],
+            [["ChannelEntry"], ["ChannelState"], ["Inbox"], ["MessageTypeEntry"], ["Outbox"], ["TenantEntry"], ["__StoreMigrations"]],
             _database.Rows(_tables).Where(static row => row[0] != "__EFMigrationsLock"));
         Assert.Equal(MigrationIds(), _database.Rows("SELECT MigrationId FROM __StoreMigrations ORDER BY MigrationId").Select(static row => row[0]));
     }
@@ -74,7 +74,7 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
         // Assert
         await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
         Assert.Equal(
-            (6, 0, _database.ConnectionString),
+            (7, 0, _database.ConnectionString),
             (_other.Rows(_tables).Count(static row => row[0] != "__EFMigrationsLock"),
                 _database.Rows(_tables).Count, context.Database.GetConnectionString()));
     }

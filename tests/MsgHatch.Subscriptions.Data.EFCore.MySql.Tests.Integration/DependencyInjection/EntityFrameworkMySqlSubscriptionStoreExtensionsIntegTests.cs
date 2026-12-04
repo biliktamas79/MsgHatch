@@ -32,7 +32,7 @@ public sealed class EntityFrameworkMySqlSubscriptionStoreExtensionsIntegTests(My
         // Assert
         Assert.Equal(
             [["MsgHatchChannelEntry"], ["MsgHatchChannelState"], ["MsgHatchInbox"], ["MsgHatchMessageTypeEntry"], ["MsgHatchOutbox"],
-                ["MsgHatchSubscription"], [_history], [_subscriptionHistory]],
+                ["MsgHatchSubscription"], ["MsgHatchTenantEntry"], [_history], [_subscriptionHistory]],
             await MySqlSchema.TablesOfAsync(database, Ct));
     }
 

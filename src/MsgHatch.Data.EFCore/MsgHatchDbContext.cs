@@ -36,6 +36,8 @@ public sealed class MsgHatchDbContext : DbContext
 
     internal DbSet<MessageTypeEntryRow> MessageTypeEntries => Set<MessageTypeEntryRow>();
 
+    internal DbSet<TenantEntryRow> TenantEntries => Set<TenantEntryRow>();
+
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         StoreModel.ConfigureConventions(configurationBuilder, _storeOptions.TextCollation);
@@ -90,6 +92,14 @@ public sealed class MsgHatchDbContext : DbContext
             entry.HasKey(static row => row.Type);
             entry.Property(static row => row.Type).IsName();
             entry.Property(static row => row.DisabledChannels).IsJson(jsonColumnType);
+            entry.Property(static row => row.DisplayName).HasMaxLength(200);
+            entry.Property(static row => row.Description).HasMaxLength(2000);
+        });
+        modelBuilder.Entity<TenantEntryRow>(static entry =>
+        {
+            entry.ToTable("TenantEntry");
+            entry.HasKey(static row => row.Tenant);
+            entry.Property(static row => row.Tenant).IsId();
             entry.Property(static row => row.DisplayName).HasMaxLength(200);
             entry.Property(static row => row.Description).HasMaxLength(2000);
         });

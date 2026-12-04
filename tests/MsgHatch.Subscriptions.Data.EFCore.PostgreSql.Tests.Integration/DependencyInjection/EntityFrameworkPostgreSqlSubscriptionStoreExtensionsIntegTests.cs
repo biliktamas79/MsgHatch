@@ -33,7 +33,7 @@ public sealed class EntityFrameworkPostgreSqlSubscriptionStoreExtensionsIntegTes
         // Assert
         Assert.Equal(
             [[schema, "ChannelEntry"], [schema, "ChannelState"], [schema, "Inbox"], [schema, "MessageTypeEntry"],
-                [schema, "Outbox"], [schema, "Subscription"], [schema, "__StoreMigrations"],
+                [schema, "Outbox"], [schema, "Subscription"], [schema, "TenantEntry"], [schema, "__StoreMigrations"],
                 [schema, "__SubscriptionMigrations"]],
             await PostgreSqlSchema.TablesOfAsync(database, Ct));
     }

@@ -375,6 +375,31 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
 
                     b.ToTable("MessageTypeEntry", "msghatch");
                 });
+
+            modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.TenantEntryRow", b =>
+                {
+                    b.Property<string>("Tenant")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LastModifiedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Tenant");
+
+                    b.ToTable("TenantEntry", "msghatch");
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -419,6 +419,34 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.ToTable("MessageTypeEntry", Schema);
                 });
+
+            modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.TenantEntryRow", b =>
+                {
+                    b.Property<string>("Tenant")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .UseCollation(TextCollation);
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .UseCollation(TextCollation);
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation(TextCollation);
+
+                    b.Property<DateTime>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.HasKey("Tenant");
+
+                    b.ToTable("TenantEntry", Schema);
+                });
 #pragma warning restore 612, 618
         }
     }

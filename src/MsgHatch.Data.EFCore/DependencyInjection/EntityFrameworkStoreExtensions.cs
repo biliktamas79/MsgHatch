@@ -23,7 +23,8 @@ public static class EntityFrameworkStoreExtensions
     /// <paramref name="configure"/>, for example <c>o =&gt; o.UseSqlite(connectionString)</c>, then
     /// <see cref="EntityFrameworkInboxStore"/> and
     /// <see cref="EntityFrameworkOutboxStore"/>, each with its two parts and their logging wrappers, and
-    /// <see cref="EntityFrameworkRegistrySettingsStore"/> with its logging wrapper (D130). Only
+    /// <see cref="EntityFrameworkRegistrySettingsStore"/> and <see cref="EntityFrameworkTenantRegistryStore"/> (D391), each with
+    /// its logging wrapper (D130). Only
     /// <see cref="EntityFrameworkMigrationExtensions.MigrateMsgHatchAsync"/> changes the schema, with the migrations of a
     /// provider package or of the host, and the history table <c>__StoreMigrations</c>, or <c>__MsgHatchStoreMigrations</c> on
     /// a database with no schemas (D320, D326). The options bind from the
@@ -132,8 +133,10 @@ public static class EntityFrameworkStoreExtensions
         builder.Services.TryAddSingleton(static services =>
             new EntityFrameworkOutboxStore(ContextsOf(services), services.GetRequiredService<MsgHatchJson>(), ClassifiersOf(services)));
         builder.Services.TryAddSingleton(static services => new EntityFrameworkRegistrySettingsStore(ContextsOf(services), ClassifiersOf(services)));
+        builder.Services.TryAddSingleton(static services => new EntityFrameworkTenantRegistryStore(ContextsOf(services), ClassifiersOf(services)));
         return builder
             .UseRegistrySettingsStore(static services => services.GetRequiredService<EntityFrameworkRegistrySettingsStore>(), setupMethod)
+            .UseTenantRegistryStore(static services => services.GetRequiredService<EntityFrameworkTenantRegistryStore>(), setupMethod)
             .UseInboxStore(inbox, setupMethod, inboxLifetime)
             .UseInboxDispatchStore(static services => services.GetRequiredService<EntityFrameworkInboxStore>(), setupMethod)
             .UseOutboxStore(static (services, key) => services.GetRequiredService<EntityFrameworkOutboxStore>().For(key), setupMethod)

@@ -34,7 +34,7 @@ public sealed class EntityFrameworkSqlServerSubscriptionStoreExtensionsIntegTest
         Assert.Equal(
             [[schema, "__StoreMigrations"], [schema, "__SubscriptionMigrations"], [schema, "ChannelEntry"],
                 [schema, "ChannelState"], [schema, "Inbox"], [schema, "MessageTypeEntry"], [schema, "Outbox"],
-                [schema, "Subscription"]],
+                [schema, "Subscription"], [schema, "TenantEntry"]],
             await database.RowsAsync("SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_SCHEMA, TABLE_NAME", Ct));
     }
 

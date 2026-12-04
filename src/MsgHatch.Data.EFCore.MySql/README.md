@@ -127,6 +127,10 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 
 ## Version history
 
+### 0.17.0 (2026-12-04)
+
+- The new migration `AddTenantEntry` creates the table `MsgHatchTenantEntry` of the tenant registry (D391), and `MigrateMsgHatchAsync` applies it. With `RequireCurrentSchema`, a host fails at its start until the migration is applied.
+
 ### 0.16.1 (2026-12-03)
 
 - The parameter `connectionString` of the setup methods tells that it is the connection string of the store contexts, and that it names the MySQL database of the context of the host (E-10).

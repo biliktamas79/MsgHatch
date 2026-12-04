@@ -35,7 +35,7 @@ public sealed class EntityFrameworkSqlServerStoreExtensionsIntegTests(SqlServerF
         // Assert
         Assert.Equal(
             [[schema, "__StoreMigrations"], [schema, "ChannelEntry"], [schema, "ChannelState"], [schema, "Inbox"],
-                [schema, "MessageTypeEntry"], [schema, "Outbox"]],
+                [schema, "MessageTypeEntry"], [schema, "Outbox"], [schema, "TenantEntry"]],
             await database.RowsAsync("SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_SCHEMA, TABLE_NAME", Ct));
     }
 

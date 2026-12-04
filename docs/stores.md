@@ -415,7 +415,7 @@ The base package has feature folders, and the path of each folder is its namespa
 
 ### 4.1 Model and tables
 
-`MsgHatchDbContext` maps the tables of section 3.1 with the same column names, in the schema of `EntityFrameworkStoreOptions.Schema`. The options bind from the section `EntityFramework` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFramework`, and the default schema is `msghatch`. The schema keeps the tables apart from the tables of the host, so the table names have no prefix `MsgHatch`: `Inbox`, `Outbox`, `ChannelState`, `ChannelEntry`, and `MessageTypeEntry` (D321). A name such as `msghatch.MsgHatchOutbox` repeats the schema. The names keep PascalCase on each provider. The SQLite and MongoDB stores keep the prefix, because their databases have no schemas. In MySQL a schema is a database, so the MySQL dialect gives `HasSchemas` false, and the tables keep the prefix in the database of the connection: `MsgHatchInbox`, `MsgHatchOutbox`, `MsgHatchChannelState`, `MsgHatchChannelEntry`, and `MsgHatchMessageTypeEntry` (D326). The option `Schema` then has no effect, so the startup validation fails when it is not the default `msghatch`. There is no table `MsgHatchSchema`: the history table of the migrations of each context keeps the version of its schema (section 4.9). SQLite has no schemas, so EF Core ignores the schema there.
+`MsgHatchDbContext` maps the tables of section 3.1 with the same column names, in the schema of `EntityFrameworkStoreOptions.Schema`. The options bind from the section `EntityFramework` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFramework`, and the default schema is `msghatch`. The schema keeps the tables apart from the tables of the host, so the table names have no prefix `MsgHatch`: `Inbox`, `Outbox`, `ChannelState`, `ChannelEntry`, `MessageTypeEntry`, and from phase 66 `TenantEntry` (D321, D391). A name such as `msghatch.MsgHatchOutbox` repeats the schema. The names keep PascalCase on each provider. The SQLite and MongoDB stores keep the prefix, because their databases have no schemas. In MySQL a schema is a database, so the MySQL dialect gives `HasSchemas` false, and the tables keep the prefix in the database of the connection: `MsgHatchInbox`, `MsgHatchOutbox`, `MsgHatchChannelState`, `MsgHatchChannelEntry`, `MsgHatchMessageTypeEntry`, and `MsgHatchTenantEntry` (D326). The option `Schema` then has no effect, so the startup validation fails when it is not the default `msghatch`. There is no table `MsgHatchSchema`: the history table of the migrations of each context keeps the version of its schema (section 4.9). SQLite has no schemas, so EF Core ignores the schema there.
 
 | Value | Column | Rule |
 |---|---|---|
@@ -539,6 +539,15 @@ The outbox claim first reads the latest state row of its channel. With a down ro
 - A new entry, with the revision 1, is an EF Core insert. A failed insert of a stored name gives `Errors.Conflict`.
 - A change is one `ExecuteUpdateAsync` with the condition `Revision = @revision - 1`. A changed row count of 0 gives `Errors.Conflict`.
 - `GetEntriesAsync` sorts each list with the ordinal comparer, so each provider gives the same order.
+
+### 4.7.1 Tenant registry store
+
+`EntityFrameworkTenantRegistryStore` keeps the tenants in `TenantEntry`, `MsgHatchTenantEntry` on MySQL (section 1.12, D391). `UseEntityFrameworkStores` registers it.
+
+- The entity `TenantEntryRow` has the key `Tenant` with at most 256 characters and the collation of the options, so with the binary collation of each dialect two ids that differ only in case are two rows. `GetTenantAsync` reads one row by the key.
+- A new entry, with the revision 1, is an EF Core insert. A failed insert of a stored id gives `Errors.Conflict`. A change is one `ExecuteUpdateAsync` with the condition `Revision = @revision - 1`, and a changed row count of 0 gives `Errors.Conflict`.
+- `GetTenantsAsync` sorts the rows with the ordinal comparer, so each provider gives the same order.
+- The migration `AddTenantEntry` of each provider package creates the table, and the SQLite migrations of the unit tests have it too (section 4.9).
 
 ### 4.8 Dialect contract
 

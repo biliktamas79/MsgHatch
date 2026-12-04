@@ -20,7 +20,7 @@ namespace MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
 public sealed class PostgreSqlTestDatabase(string connectionString, Func<PostgreSqlTestDatabase, CancellationToken, Task>? create = null)
 {
     private static readonly string[] _tables =
-        ["Inbox", "Outbox", "ChannelState", "ChannelEntry", "MessageTypeEntry"];
+        ["Inbox", "Outbox", "ChannelState", "ChannelEntry", "MessageTypeEntry", "TenantEntry"];
 
     private bool _created;
 

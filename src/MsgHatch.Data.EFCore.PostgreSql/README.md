@@ -137,6 +137,10 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 
 ## Version history
 
+### 0.17.0 (2026-12-04)
+
+- The new migration `AddTenantEntry` creates the table `TenantEntry` of the tenant registry (D391), and `MigrateMsgHatchAsync` applies it. With `RequireCurrentSchema`, a host fails at its start until the migration is applied.
+
 ### 0.16.1 (2026-12-03)
 
 - The PostgreSQL signal implements `IAsyncDisposable`: `DisposeAsync` stops the listening connection and the writer, and returns when both ended (F-13). Before, the dispose only cancelled. `Dispose` still only cancels, for a container that disposes synchronously.

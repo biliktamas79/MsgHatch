@@ -26,7 +26,7 @@ public sealed class MySqlTestDatabase(string connectionString, string tablePrefi
     /// <summary>The binary collation of the option, so an id is case-sensitive and sorts in binary order.</summary>
     public const string TextCollation = "utf8mb4_bin";
 
-    private static readonly string[] _tables = ["Inbox", "Outbox", "ChannelState", "ChannelEntry", "MessageTypeEntry"];
+    private static readonly string[] _tables = ["Inbox", "Outbox", "ChannelState", "ChannelEntry", "MessageTypeEntry", "TenantEntry"];
 
     private bool _created;
 

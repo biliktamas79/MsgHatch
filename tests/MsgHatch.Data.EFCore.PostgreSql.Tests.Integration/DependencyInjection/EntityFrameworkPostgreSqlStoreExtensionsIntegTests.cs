@@ -37,7 +37,7 @@ public sealed class EntityFrameworkPostgreSqlStoreExtensionsIntegTests(PostgreSq
         // Assert
         Assert.Equal(
             [[schema, "ChannelEntry"], [schema, "ChannelState"], [schema, "Inbox"], [schema, "MessageTypeEntry"],
-                [schema, "Outbox"], [schema, "__StoreMigrations"]],
+                [schema, "Outbox"], [schema, "TenantEntry"], [schema, "__StoreMigrations"]],
             await PostgreSqlSchema.TablesOfAsync(database, Ct));
     }
 
