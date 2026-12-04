@@ -7,7 +7,7 @@ namespace MsgHatch.Templates.Management;
 
 /// <summary>
 /// The logging wrapper of the template commands (section 4.15, D244). It logs the tenant of its key, the message type, the
-/// language, the part, and the version, and never a template text or a company id (D37).
+/// company id of the template scope (D37), the language, the part, and the version, and never a template text.
 /// </summary>
 internal sealed class TemplateCommandsLoggingWrapper(
     ITemplateCommands inner, TenantKey key, ILogger<TemplateCommandsLoggingWrapper> logger, TimeProvider time)
@@ -25,12 +25,12 @@ internal sealed class TemplateCommandsLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.SaveTemplateFailed(
-                level, lookup.Type.Name, lookup.Language, lookup.Part, Tenant, elapsedMs, result.Error.Type.Code,
+                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, result.Error.Type.Code,
                 result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.SaveTemplateSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, result.Value.Version, Tenant, elapsedMs);
+            logger.SaveTemplateSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, result.Value.Version, lookup.Scope, Tenant, elapsedMs);
         }
 
         return result;
@@ -44,13 +44,13 @@ internal sealed class TemplateCommandsLoggingWrapper(
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
         {
-            logger.DeleteTemplateSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, Tenant, elapsedMs);
+            logger.DeleteTemplateSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs);
         }
         else
         {
             var level = ErrorLogLevels.For(error);
             logger.DeleteTemplateFailed(
-                level, lookup.Type.Name, lookup.Language, lookup.Part, Tenant, elapsedMs, error.Type.Code, error.Type.Name,
+                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, error.Type.Code, error.Type.Name,
                 error.Message);
         }
 

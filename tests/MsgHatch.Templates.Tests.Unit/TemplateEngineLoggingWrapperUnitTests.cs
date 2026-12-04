@@ -16,9 +16,10 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
 {
     private const string _address = "client1@example.com";
     private const string _subject = "Order 1001 shipped";
+    private const string _scope = "100";
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
-    private static readonly TemplateRequest _request = new(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText);
-    private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText);
+    private static readonly TemplateRequest _request = new(new MessageType("TestEvent"), "en", _scope, "subject", TemplatePartKind.PlainText);
+    private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", _scope, "subject", TemplatePartKind.PlainText);
     private static readonly OrderEmail _payload = new(_address, 1, 2m, new DateTime(2030, 1, 2, 0, 0, 0, DateTimeKind.Utc));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -143,7 +144,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     }
 
     [Fact]
-    public async Task PrepareAsync_ErrorOfTheEngineWithNoTenant_LogsNoTenant()
+    public async Task PrepareAsync_ErrorOfTheEngineWithNoTenant_LogsNoTenantAndTheCompanyOfTheScope_D37()
     {
         // Arrange
         var inner = AnEngine(new Error(Errors.NotFound));
@@ -155,12 +156,12 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(((string?)null, 2003), (record.GetStructuredStateValue("Tenant"), record.Id.Id));
+        Assert.Equal(((string?)null, _scope, 2003), (record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("CompanyId"), record.Id.Id));
         await inner.Received(1).PrepareAsync(_request, Ct);
     }
 
     [Fact]
-    public async Task PrepareAsync_TenantServiceOfAKey_LogsTheTenantOfTheKey()
+    public async Task PrepareAsync_TenantServiceOfAKey_LogsTheTenantOfTheKeyAndTheCompanyOfTheScope_D37()
     {
         // Arrange
         var inner = AnEngine(ErrorOr<ITemplate<OrderEmail>>.ForValue(Substitute.For<ITemplate<OrderEmail>>()));
@@ -172,7 +173,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(("t1", 2002), (record.GetStructuredStateValue("Tenant"), record.Id.Id));
+        Assert.Equal(("t1", _scope, 2002), (record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("CompanyId"), record.Id.Id));
         await inner.Received(1).PrepareAsync(_request, Ct);
     }
 
@@ -242,7 +243,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
 
     [Theory]
     [MemberData(nameof(CheckLogRows))]
-    public async Task CheckAsync_Result_LogsItsLevelAndEventIdWithTheTenant(string result, LogLevel expectedLevel, int expectedEventId)
+    public async Task CheckAsync_Result_LogsItsLevelAndEventIdWithTheTenantAndTheCompany_D37(string result, LogLevel expectedLevel, int expectedEventId)
     {
         // Arrange
         ErrorOr<IReadOnlyList<TemplateIssue>> checkResult = result switch
@@ -263,7 +264,9 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((expectedLevel, expectedEventId, "t1"), (record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
+        Assert.Equal(
+            (expectedLevel, expectedEventId, "t1", _scope),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("CompanyId")));
         await inner.Received(1).CheckAsync(_lookup, _subject, Ct);
     }
 
@@ -310,7 +313,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
 
     [Theory]
     [MemberData(nameof(RenderLogRows))]
-    public async Task RenderAsync_Result_LogsItsLevelAndEventIdWithTheTenant(string result, LogLevel expectedLevel, int expectedEventId)
+    public async Task RenderAsync_Result_LogsItsLevelAndEventIdWithTheTenantAndTheCompany_D37(string result, LogLevel expectedLevel, int expectedEventId)
     {
         // Arrange
         ErrorOr<string> rendered = result switch
@@ -329,7 +332,9 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((expectedLevel, expectedEventId, "t1"), (record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
+        Assert.Equal(
+            (expectedLevel, expectedEventId, "t1", _scope),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("CompanyId")));
         await inner.Received(1).RenderAsync(_lookup, _subject, _payload, Ct);
     }
 

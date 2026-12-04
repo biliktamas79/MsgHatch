@@ -19,7 +19,9 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
 {
     private const string _text = "Order for client1@example.com";
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
-    private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText);
+    private const string _scope = "100";
+    private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", _scope, "subject", TemplatePartKind.PlainText);
+    private static readonly TemplateQuery _query = new(_lookup.Type, _scope);
     private static readonly TemplateEntry _entry = new(_lookup, 638_000_000_000_000_001);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -115,8 +117,8 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal(
-            (LogLevel.Information, 2010, _entry.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), false),
-            (record.Level, record.Id.Id, record.GetStructuredStateValue("Version"), record.ContainsText(_text)));
+            (LogLevel.Information, 2010, _entry.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), false, _scope),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Version"), record.ContainsText(_text), record.GetStructuredStateValue("CompanyId")));
         await ((ITemplateWriter)inner).Received(1).SaveAsync(_lookup, _text, 0, Ct);
     }
 
@@ -134,7 +136,8 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((LogLevel.Error, 2011, false), (record.Level, record.Id.Id, record.ContainsText(_text)));
+        Assert.Equal(
+            (LogLevel.Error, 2011, false, _scope), (record.Level, record.Id.Id, record.ContainsText(_text), record.GetStructuredStateValue("CompanyId")));
         await ((ITemplateWriter)inner).Received(1).SaveAsync(_lookup, _text, 0, Ct);
     }
 
@@ -150,7 +153,7 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((null, LogLevel.Information, 2012), (error, record.Level, record.Id.Id));
+        Assert.Equal((null, LogLevel.Information, 2012, _scope), (error, record.Level, record.Id.Id, record.GetStructuredStateValue("CompanyId")));
         await ((ITemplateWriter)inner).Received(1).DeleteAsync(_lookup, Ct);
     }
 
@@ -168,7 +171,7 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((error, LogLevel.Warning, 2013), (result, record.Level, record.Id.Id));
+        Assert.Equal((error, LogLevel.Warning, 2013, _scope), (result, record.Level, record.Id.Id, record.GetStructuredStateValue("CompanyId")));
         await ((ITemplateWriter)inner).Received(1).DeleteAsync(_lookup, Ct);
     }
 
@@ -180,13 +183,16 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
-        var entries = await Writer(provider).ListAsync(new TemplateQuery(), Ct);
+        var entries = await Writer(provider).ListAsync(_query, Ct);
 
         // Assert
         Assert.Equal([_entry, _entry], entries.Value);
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((LogLevel.Debug, 2014, "2"), (record.Level, record.Id.Id, record.GetStructuredStateValue("Count")));
-        await ((ITemplateWriter)inner).Received(1).ListAsync(new TemplateQuery(), Ct);
+        Assert.Equal(
+            (LogLevel.Debug, 2014, "2", _query.Type!.Value.Name, _scope),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Count"), record.GetStructuredStateValue("MessageType"),
+                record.GetStructuredStateValue("CompanyId")));
+        await ((ITemplateWriter)inner).Received(1).ListAsync(_query, Ct);
     }
 
     [Fact]
@@ -199,12 +205,14 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
-        await Writer(provider).ListAsync(new TemplateQuery(), Ct);
+        await Writer(provider).ListAsync(_query, Ct);
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((LogLevel.Warning, 2015), (record.Level, record.Id.Id));
-        await ((ITemplateWriter)inner).Received(1).ListAsync(new TemplateQuery(), Ct);
+        Assert.Equal(
+            (LogLevel.Warning, 2015, _query.Type!.Value.Name, _scope),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("CompanyId")));
+        await ((ITemplateWriter)inner).Received(1).ListAsync(_query, Ct);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Testing;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -175,7 +176,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
     }
 
     [Fact]
-    public async Task Operations_CompanyIdAndTemplateText_NoLogRecordOfTheClientHostHoldsThem()
+    public async Task Operations_CompanyIdAndTemplateText_OnlyTheEventsOfTheLoggingWrapperHoldTheCompanyId_D37()
     {
         // Arrange
         await using var host = await HttpManagementHost.StartAsync<ITemplateQueries>(
@@ -195,11 +196,13 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
 
         // Assert
         var records = host.Client.LogRecords();
+        FakeLogRecord[] http =
+            [.. records.Where(static record => record.Category?.StartsWith("System.Net.Http.HttpClient.MsgHatch.TemplateApi", StringComparison.Ordinal) == true)];
+        FakeLogRecord[] wrapper = [.. records.Where(static record => record.Id.Id is >= 2017 and <= 2030)];
         Assert.Equal(
-            (true, true, false),
-            (records.Any(static record => record.Category?.StartsWith("System.Net.Http.HttpClient.MsgHatch.TemplateApi", StringComparison.Ordinal) == true),
-                records.Any(static record => record.Id.Id is >= 2017 and <= 2030),
-                records.Any(static record => record.ContainsText(companyId) || record.ContainsText("Secret"))));
+            (true, false, false, true),
+            (http.Length > 0, http.Any(static record => record.ContainsText(companyId)), records.Any(static record => record.ContainsText("Secret")),
+                wrapper.Any(static record => record.GetStructuredStateValue("CompanyId") == companyId)));
     }
 
     private static ServiceProvider ClientOn(StubHandler handler) =>

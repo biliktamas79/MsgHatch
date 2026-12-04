@@ -27,11 +27,11 @@ internal sealed class TemplateWriterLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.ListFailed(level, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.ListFailed(level, query.Type?.Name, query.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.ListSucceeded(result.Value.Count, key.Tenant?.Value, elapsedMs);
+            logger.ListSucceeded(result.Value.Count, query.Type?.Name, query.Scope, key.Tenant?.Value, elapsedMs);
         }
 
         return result;
@@ -47,12 +47,12 @@ internal sealed class TemplateWriterLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.SaveFailed(
-                level, lookup.Type.Name, lookup.Language, lookup.Part, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
+                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
                 result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.SaveSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, result.Value.Version, key.Tenant?.Value, elapsedMs);
+            logger.SaveSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, result.Value.Version, lookup.Scope, key.Tenant?.Value, elapsedMs);
         }
 
         return result;
@@ -66,13 +66,13 @@ internal sealed class TemplateWriterLoggingWrapper(
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
         {
-            logger.DeleteSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, key.Tenant?.Value, elapsedMs);
+            logger.DeleteSucceeded(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs);
         }
         else
         {
             var level = ErrorLogLevels.For(error);
             logger.DeleteFailed(
-                level, lookup.Type.Name, lookup.Language, lookup.Part, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name,
+                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name,
                 error.Message);
         }
 

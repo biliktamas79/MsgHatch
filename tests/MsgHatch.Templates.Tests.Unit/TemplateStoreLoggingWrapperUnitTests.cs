@@ -16,7 +16,8 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
 {
     private const string _address = "client1@example.com";
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
-    private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText);
+    private const string _scope = "100";
+    private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", _scope, "subject", TemplatePartKind.PlainText);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -96,7 +97,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((LogLevel.Information, 2001), (record.Level, record.Id.Id));
+        Assert.Equal((LogLevel.Information, 2001, _scope), (record.Level, record.Id.Id, record.GetStructuredStateValue("CompanyId")));
         await inner.Received(1).FindAsync(_lookup, Ct);
     }
 
@@ -121,7 +122,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     }
 
     [Fact]
-    public async Task FindAsync_TenantTemplateStoreOfAKey_LogsTheTenantOfTheKey()
+    public async Task FindAsync_TenantTemplateStoreOfAKey_LogsTheTenantOfTheKeyAndTheCompanyOfTheScope_D37()
     {
         // Arrange
         var inner = AStore(ErrorOr<TemplateSource?>.ForValue(null));
@@ -134,7 +135,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(("t1", 2000), (record.GetStructuredStateValue("Tenant"), record.Id.Id));
+        Assert.Equal(("t1", _scope, 2000), (record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("CompanyId"), record.Id.Id));
         await inner.Received(1).FindAsync(_lookup, Ct);
     }
 

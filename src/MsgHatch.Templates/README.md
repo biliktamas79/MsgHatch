@@ -99,6 +99,10 @@ The engine parses each template version one time, and keeps the parsed template 
 
 ## Version history
 
+### 0.17.1 (2026-12-04)
+
+- The log events hold the meaningless ids of their fact (D37). Each event of a template engine, a template store, the template queries, and the template commands (2000 to 2003, 2008 to 2032) holds the `CompanyId` of the template scope, which is null for a template with no scope. A list of the store and of the queries (2014, 2015, 2017, 2018) holds the `MessageType` and the `CompanyId` of its filter, and a list of the declared parts (2021, 2022) holds the `MessageType` of its filter. No event holds a template text or the message of an issue.
+
 ### 0.16.1 (2026-12-03)
 
 - The placeholder generator reports `MSGHATCH001` for a containing type that is not `partial`, and its writer reads an `[Obsolete]` property with no warning (G-13). An edit that does not change a payload type takes the output of the generator from the cache, also in an error state (G-14).

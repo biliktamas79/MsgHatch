@@ -24,7 +24,10 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     private const string _queries = nameof(ITemplateQueries);
     private const string _commands = nameof(ITemplateCommands);
 
+    private const string _scope = "100";
+
     private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText);
+    private static readonly TemplateLookup _companyLookup = _lookup with { Scope = _scope };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -45,6 +48,28 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         { "PreviewTemplate", 2029, LogLevelOf(LogLevel.Debug) },
         { "SaveTemplate", 2025, LogLevelOf(LogLevel.Debug) },
         { "DeleteTemplate", 2027, LogLevelOf(LogLevel.Debug) },
+    };
+
+    public static TheoryData<string, int, string?> CompanySuccessRows => new()
+    {
+        { "GetTemplates", 2017, _scope },
+        { "GetTemplate", 2019, _scope },
+        { "GetTemplateParts", 2021, null },
+        { "CheckTemplate", 2023, _scope },
+        { "PreviewTemplate", 2029, _scope },
+        { "SaveTemplate", 2025, _scope },
+        { "DeleteTemplate", 2027, _scope },
+    };
+
+    public static TheoryData<string, int, string?> CompanyFailureRows => new()
+    {
+        { "GetTemplates", 2018, _scope },
+        { "GetTemplate", 2020, _scope },
+        { "GetTemplateParts", 2022, null },
+        { "CheckTemplate", 2024, _scope },
+        { "PreviewTemplate", 2030, _scope },
+        { "SaveTemplate", 2026, _scope },
+        { "DeleteTemplate", 2028, _scope },
     };
 
     public static TheoryData<string, int, int> FailureRows => new()
@@ -180,6 +205,47 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         await AssertForwardedOnlyTheCallOfAsync(queries, commands, operation);
     }
 
+    [Theory]
+    [MemberData(nameof(CompanySuccessRows))]
+    public async Task Operation_SuccessForACompany_LogsTheMessageTypeAndTheCompany_D37(string operation, int eventId, string? companyId)
+    {
+        // Arrange
+        var queries = SucceedingQueries();
+        var commands = SucceedingCommands();
+        await using var provider = HostWith(b => b.UseTemplateQueries((_, _) => queries).UseTemplateCommands((_, _) => commands), false, true);
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallForACompanyAsync(scope.ServiceProvider, operation);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords(provider));
+        Assert.Equal(
+            (operation, eventId, _companyLookup.Type.Name, companyId),
+            (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("CompanyId")));
+    }
+
+    [Theory]
+    [MemberData(nameof(CompanyFailureRows))]
+    public async Task Operation_ErrorForACompany_LogsTheMessageTypeAndTheCompany_D37(string operation, int eventId, string? companyId)
+    {
+        // Arrange
+        var error = new Error(Errors.Unavailable);
+        var queries = FailingQueries(error);
+        var commands = FailingCommands(error);
+        await using var provider = HostWith(b => b.UseTemplateQueries((_, _) => queries).UseTemplateCommands((_, _) => commands), false, true);
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallForACompanyAsync(scope.ServiceProvider, operation);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords(provider));
+        Assert.Equal(
+            (operation, eventId, _companyLookup.Type.Name, companyId),
+            (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("CompanyId")));
+    }
+
     [Fact]
     public async Task PreviewTemplateAsync_TemplateInvalid_LogsItsEventIdAtTheInformationLevel()
     {
@@ -199,7 +265,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     }
 
     [Fact]
-    public async Task Operations_TemplateTextAndCompanyId_NoLogRecordContainsThem()
+    public async Task Operations_TemplateTextAndCompanyId_LogsTheCompanyIdAndNoText_D37()
     {
         // Arrange
         var queries = SucceedingQueries();
@@ -216,8 +282,9 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
 
         // Assert
         Assert.Equal(
-            (3, false),
-            (ManagementRecords(provider).Count, provider.LogRecords().Any(static record => record.ContainsText("Secret") || record.ContainsText("acme"))));
+            (false, "acme-company acme-company acme-company"),
+            (provider.LogRecords().Any(static record => record.ContainsText("Secret")),
+                string.Join(' ', ManagementRecords(provider).Select(static record => record.GetStructuredStateValue("CompanyId")))));
         await queries.Received(1).CheckTemplateAsync(lookup, text, Ct);
         await queries.Received(1).PreviewTemplateAsync(lookup, text, Ct);
         await commands.Received(1).SaveTemplateAsync(lookup, text, 0, Ct);
@@ -303,6 +370,22 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
             "PreviewTemplate" => (await queries.PreviewTemplateAsync(_lookup, "Text", Ct)).Error,
             "SaveTemplate" => (await commands.SaveTemplateAsync(_lookup, "Text", 0, Ct)).Error,
             _ => await commands.DeleteTemplateAsync(_lookup, Ct),
+        };
+    }
+
+    private static async Task CallForACompanyAsync(IServiceProvider services, string operation)
+    {
+        var queries = services.GetRequiredService<ITemplateQueries>();
+        var commands = services.GetRequiredService<ITemplateCommands>();
+        _ = operation switch
+        {
+            "GetTemplates" => (await queries.GetTemplatesAsync(new TemplateQuery(_companyLookup.Type, _companyLookup.Scope), Ct)).Error,
+            "GetTemplate" => (await queries.GetTemplateAsync(_companyLookup, Ct)).Error,
+            "GetTemplateParts" => (await queries.GetTemplatePartsAsync(_companyLookup.Type, Ct)).Error,
+            "CheckTemplate" => (await queries.CheckTemplateAsync(_companyLookup, "Text", Ct)).Error,
+            "PreviewTemplate" => (await queries.PreviewTemplateAsync(_companyLookup, "Text", Ct)).Error,
+            "SaveTemplate" => (await commands.SaveTemplateAsync(_companyLookup, "Text", 0, Ct)).Error,
+            _ => await commands.DeleteTemplateAsync(_companyLookup, Ct),
         };
     }
 

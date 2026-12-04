@@ -6,8 +6,8 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Templates;
 
 /// <summary>
-/// The logging wrapper of the template engine of one key (section 4.15). It logs the tenant of its key, and never an
-/// address, a payload value, or rendered text.
+/// The logging wrapper of the template engine of one key (section 4.15). It logs the tenant of its key and the company id of
+/// the template scope (D37), and never an address, a payload value, or rendered text.
 /// </summary>
 /// <typeparam name="TPayload">The type of the template payload.</typeparam>
 internal sealed class TemplateEngineLoggingWrapper<TPayload>(
@@ -47,12 +47,12 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
         {
             var level = CheckLevelOf(result.Error);
             logger.RenderDraftFailed(
-                level, lookup.Type.Name, lookup.Part, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
+                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
                 result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.RenderDraftSucceeded(lookup.Type.Name, lookup.Part, key.Tenant?.Value, elapsedMs);
+            logger.RenderDraftSucceeded(lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs);
         }
     }
 
@@ -62,16 +62,16 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
         {
             var level = CheckLevelOf(result.Error);
             logger.CheckFailed(
-                level, lookup.Type.Name, lookup.Part, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
+                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
                 result.Error.Message);
         }
         else if (result.Value.Count > 0)
         {
-            logger.CheckFoundIssues(lookup.Type.Name, lookup.Part, result.Value.Count, key.Tenant?.Value, elapsedMs);
+            logger.CheckFoundIssues(lookup.Type.Name, lookup.Part, result.Value.Count, lookup.Scope, key.Tenant?.Value, elapsedMs);
         }
         else
         {
-            logger.CheckSucceeded(lookup.Type.Name, lookup.Part, key.Tenant?.Value, elapsedMs);
+            logger.CheckSucceeded(lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs);
         }
     }
 
@@ -88,12 +88,12 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
         {
             var level = LevelOf(request, result.Error);
             logger.PrepareFailed(
-                level, request.Type.Name, request.Part, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
+                level, request.Type.Name, request.Part, request.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
                 result.Error.Type.Name, result.Error.Message);
         }
         else
         {
-            logger.PrepareSucceeded(request.Type.Name, request.Part, key.Tenant?.Value, elapsedMs);
+            logger.PrepareSucceeded(request.Type.Name, request.Part, request.Scope, key.Tenant?.Value, elapsedMs);
         }
     }
 
