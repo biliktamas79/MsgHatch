@@ -35,6 +35,39 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Fact]
+    public async Task UseConfiguredTenants_AndUseTenantSource_NamesBothSetupMethods_D393()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseConfiguredTenants().UseTenantSource(static _ => Substitute.For<ITenantSource>());
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseConfiguredTenants and UseTenantSource select an implementation of ITenantSource.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UseConfiguredTenants_LoggingEnabled_ResolvesTheSourceAsItsLoggingWrapper()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:Tenants:Ids:0"] = "t1" });
+        services.AddMsgHatch().UseInMemoryStores().UseConfiguredTenants();
+        await using var provider = services.Build();
+
+        // Act
+        var tenants = await provider.GetRequiredService<ITenantSource>().GetTenantsAsync(Ct);
+
+        // Assert
+        Assert.Equal([_t1.Tenant!.Value], tenants.Value);
+        Assert.Equal(1500, Assert.Single(provider.LogRecords()).Id.Id);
+    }
+
+    [Fact]
     public async Task UseStorageForEachTenant_NoTenantSource_FailsTheStartupValidation_D393()
     {
         // Arrange

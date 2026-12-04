@@ -3,8 +3,10 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
@@ -23,7 +25,26 @@ public sealed class ReadmeUnitTests
     public void Readme_OptionsTables_NameEachOption() =>
         ReadmeCheck.AssertOptionsTables(
             typeof(MsgHatchOptions), typeof(DispatchOptions), typeof(RetryOptions), typeof(ChannelDownOptions),
-            typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions));
+            typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions), typeof(ConfiguredTenantOptions));
+
+    [Fact]
+    public async Task UseConfiguredTenants_ExampleOfTheReadme_GivesTheIdsInTheOrderOfTheSettings()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("tenants.json"));
+        #region readme:tenants
+        services.AddMsgHatch()
+            .UseInMemoryStores()
+            .UseConfiguredTenants();
+        #endregion
+        await using var provider = services.Build();
+
+        // Act
+        var tenants = await provider.GetRequiredService<ITenantSource>().GetTenantsAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([new TenantId("north"), new TenantId("south")], tenants.Value);
+    }
 
     [Fact]
     public async Task UseTrafficMonitoring_ExampleOfTheReadme_BindsTheHistoryAndRunsTheMonitorUntilTheStop()

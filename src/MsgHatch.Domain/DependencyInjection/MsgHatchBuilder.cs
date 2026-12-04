@@ -472,6 +472,22 @@ public sealed class MsgHatchBuilder
     }
 
     /// <summary>
+    /// Selects the tenants of the configuration as the tenant source, with its logging wrapper (D392, D393). The options
+    /// bind from the section <c>Tenants</c> under the root of <c>AddMsgHatch</c>, by default <c>MsgHatch:Tenants</c>. The
+    /// source gives the ids in the order of the configuration, and reads a change of the configuration with no restart. A
+    /// second selection of a tenant source gives a setup error (D62).
+    /// </summary>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseConfiguredTenants()
+    {
+        Services.AddOptions<ConfiguredTenantOptions>().BindConfiguration(SectionPathOf(ConfiguredTenantOptions.SectionKey)).ValidateOnStart();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ConfiguredTenantOptions>, ConfiguredTenantOptionsValidator>());
+        return UseTenantSource(
+            static services => new ConfiguredTenantSource(services.GetRequiredService<IOptionsMonitor<ConfiguredTenantOptions>>()),
+            nameof(UseConfiguredTenants));
+    }
+
+    /// <summary>
     /// Selects one storage for each tenant with the tenant source of the host (D125, D393), as
     /// <see cref="UseTenantSource{TTenantSource}"/> and the overload with no tenant source do together.
     /// </summary>

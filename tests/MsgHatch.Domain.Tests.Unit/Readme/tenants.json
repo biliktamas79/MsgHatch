@@ -1,0 +1,7 @@
+{
+  "MsgHatch": {
+    "Tenants": {
+      "Ids": [ "north", "south" ]
+    }
+  }
+}

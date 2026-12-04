@@ -60,7 +60,7 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
 
     private IEnumerable<string> MissingTenantSource() =>
         setup.StorageForEachTenantMethod is { } method && !IsSelected(typeof(ITenantSource))
-            ? [$"{method} needs a tenant source, because it keeps one storage for each tenant (D393), but no setup method selects an ITenantSource. Call UseTenantSource."]
+            ? [$"{method} needs a tenant source, because it keeps one storage for each tenant (D393), but no setup method selects an ITenantSource. Call UseTenantSource or UseConfiguredTenants."]
             : [];
 
     private IEnumerable<string> OtherConfigSectionPaths() =>

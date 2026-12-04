@@ -87,7 +87,16 @@ Each method gives an `ErrorOr` value. An event type with no registration gives `
 
 A tenant service, for example a store, a router, or a composer, is a keyed service with a `TenantKey` key, so each tenant gets its own instance. The data of a message keeps its tenant: the context, the received message, and each outgoing message. A user id and a company id are unique only inside one tenant.
 
-By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores` of `MsgHatch.Data.Sqlite`. A host selects one tenant source, which lists the tenants (D393). `UseTenantSource<TTenantSource>()` selects a source of the host, which implements `ITenantSource`. A second selection of a tenant source gives a setup error at the start of the host, and so does a storage for each tenant with no selected source. The management routes of the `.AspNetCore` packages ask the selected source with `ContainsAsync` for one tenant, also with one shared storage. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
+By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores` of `MsgHatch.Data.Sqlite`. A host selects one tenant source, which lists the tenants (D393). `UseTenantSource<TTenantSource>()` selects a source of the host, which implements `ITenantSource`. `UseConfiguredTenants()` selects the tenants of the configuration: the list `Ids` of the section `Tenants` under the root, by default `MsgHatch:Tenants` (D392). Its order is the order of the turns of the dispatch loops, and a change of the configuration counts with no restart:
+
+[//]: # (snippet: tenants)
+```csharp
+services.AddMsgHatch()
+    .UseInMemoryStores()
+    .UseConfiguredTenants();
+```
+
+A second selection of a tenant source gives a setup error at the start of the host, and so does a storage for each tenant with no selected source. The management routes of the `.AspNetCore` packages ask the selected source with `ContainsAsync` for one tenant, also with one shared storage. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
 
 ## Traffic monitoring
 
@@ -201,6 +210,24 @@ The traffic monitoring of `UseTrafficMonitoring` keeps its closed seconds for an
 }
 ```
 
+The tenants of `UseConfiguredTenants` are in the section `Tenants` under the root, by default `MsgHatch:Tenants`:
+
+[//]: # (options: ConfiguredTenantOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `Ids` | `IList<string>` | empty | Each id is a valid tenant id, and is in the list one time. The order of the turns of the dispatch loops. An empty list is valid. |
+
+[//]: # (snippet: tenants)
+```json
+{
+  "MsgHatch": {
+    "Tenants": {
+      "Ids": [ "north", "south" ]
+    }
+  }
+}
+```
+
 [//]: # (snippet: options)
 ```json
 {
@@ -254,6 +281,7 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ### 0.17.0 (2026-12-04)
 
+- `UseConfiguredTenants()` selects the tenants of the configuration as the tenant source (D392). `ConfiguredTenantOptions` binds the list `Ids` from the section `Tenants` under the root, by default `MsgHatch:Tenants`. The validation refuses an id that `TenantId.Create` refuses, and an id that is in the list two times. The source gives the ids in the order of the configuration, and reads a change of the configuration with no restart.
 - `UseTenantSource<TTenantSource>()` and its factory overload select the tenant source of the host apart from the storage, with its logging wrapper (D393). A second selection of a tenant source gives a setup error with the names of both setup methods. `UseStorageForEachTenant` has an overload with no tenant source, which takes the selected source, and the startup validation fails when no setup method selects one. The overloads with a tenant source stay.
 
 ### 0.16.1 (2026-12-03)

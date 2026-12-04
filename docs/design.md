@@ -87,7 +87,7 @@ Subscription example, with the router of `MsgHatch.Subscriptions`. The tests and
 | Tenant | A group of companies and users that MsgHatch keeps apart from the other tenants. A `TenantId` identifies the tenant. User ids and company ids are unique only inside one tenant (D114). A setup with one tenant uses no tenant. |
 | Tenant service | A service that exists one time for each tenant: a keyed service with the tenant key as its key (D126). Its methods have no tenant parameter. For example, the router, the recipient directory, and the tenant stores. |
 | Tenant key | `TenantKey`, the key of a tenant service. `TenantKey.None` is the key of the data with no tenant, and `TenantKey.For(tenant)` gives the key of a tenant (D126). |
-| Tenant source | `ITenantSource`. It lists the tenants, for a setup with one storage for each tenant (D125), and the known tenants of the management routes (D370). A host selects one source with `UseTenantSource` (D393). |
+| Tenant source | `ITenantSource`. It lists the tenants, for a setup with one storage for each tenant (D125), and the known tenants of the management routes (D370). A host selects one source: its own with `UseTenantSource`, or the configured list of `UseConfiguredTenants` (D392, D393). |
 | Notification scope | The scope of a domain event for the subscription router: one or more users, or one company. The function of `WithScope` gives it (D16, D74). |
 | Subscription | One stored record for one owner, one message type, and one set of recipients: either one channel with its channel settings, or an opt-out. |
 | Subscription level | Default, company, or user. The owner of a default subscription is the whole tenant, or the whole system with no tenant. The owner of a company subscription is one company, and of a user subscription one user. The level tells who owns the subscription. The recipients tell who gets the messages. |
@@ -1878,6 +1878,7 @@ Domain methods (`MsgHatch.Domain.DependencyInjection`):
 | `UseInMemoryStores()` | Selects `InMemoryInboxStore` and `InMemoryOutboxStore`, with their two parts and their logging wrappers, for a host with no database (D119). From phase 16, it also registers `InMemoryRegistrySettingsStore`. |
 | `UseStorageForEachTenant<TTenantSource>(Func<IServiceProvider, TenantKey, IInboxStore> inbox, Func<IServiceProvider, TenantKey, IInboxDispatchStore> inboxDispatch, Func<IServiceProvider, TenantKey, IOutboxStore> outbox, Func<IServiceProvider, TenantKey, IOutboxDispatchStore> outboxDispatch, string? setupMethod)` | Registers the consumer's tenant source as a singleton with its logging wrapper. An overload takes a factory of the tenant source, `Func<IServiceProvider, ITenantSource>`, for example for a test substitute. Registers the tenant stores of each key from the functions, each with its logging wrapper and an internal wrapper that clears the next due time of its tenant in the dispatch composite after a successful `AddAsync` or `RetryAsync`. Registers `TenantInboxDispatchStore` and `TenantOutboxDispatchStore`, with their logging wrappers, as the dispatch stores (D125). The storage packages call it. From phase 66, an overload with no tenant source takes the source that a setup method selects, and the startup validation fails when no setup method selects one. The overloads with a tenant source call `UseTenantSource` with the name of their setup method (D393). |
 | `UseTenantSource<TTenantSource>()`, `UseTenantSource(Func<IServiceProvider, ITenantSource> factory, string? setupMethod)` | Selects the tenant source of the host as a singleton with its logging wrapper (D393). A storage for each tenant asks it for the tenants of the claims, and the management routes ask it for the tenant of a request (D370). A second selection of a tenant source gives the setup error of D62. |
+| `UseConfiguredTenants()` | Selects the tenants of the configuration as the tenant source, with `ConfiguredTenantOptions` from the section `Tenants` under the root (D392, section 4.26). |
 | `UseStoredRegistry()` | Selects `StoredRegistry` as `IMessageRegistry` and `IRegistryWriter`, on the registered `IRegistrySettingsStore` (D118, section 4.20). |
 | `UseRegistryQueries(factory, setupMethod?)` | Selects the implementation of `IRegistryQueries`, for example an HTTP client, with `UseTenantService`, as a scoped tenant service with its logging wrapper (D231, D269). It replaces the in-process default of `AddMsgHatch` in each order of the calls. |
 | `UseRegistryApiClient(Action<RegistryApiClientOptions>?, Action<IHttpClientBuilder>?)`, `UseRegistryApiClient(Uri, Action<IHttpClientBuilder>?)` | In `MsgHatch.Api.Client`: `RegistryApiClientOptions`, a named HTTP client, and the HTTP client of `IRegistryQueries` and `IRegistryCommands` through `UseRegistryQueries` and `UseRegistryCommands` (D271, D283, section 4.23). |
@@ -1996,7 +1997,7 @@ Startup validation, with `ValidateOnStart`:
 - The calls of `AddMsgHatch` give one root of the configuration sections. The message names the roots (D328).
 - No interface has two selected implementations (D62). Each channel has at most one transport (D129).
 - With `UseStoredRegistry`, a registry settings store is registered.
-- With a storage for each tenant, a setup method selects the tenant source (D393). The message names the setup method of the storage and `UseTenantSource`.
+- With a storage for each tenant, a setup method selects the tenant source (D393). The message names the setup method of the storage and the methods that select a source.
 - At most one setup method gives a value in code to one shared options class (section 4.7, shared options).
 - With the role `Consumer`, each registered message type resolves an `IMessageRouter<TEvent>` for `TenantKey.None` in a DI scope (D95). The subscription router resolves only for a message type with a scope function from `WithScope`.
 - With the role `Consumer` and `UseSubscriptions`, a subscription store and a recipient directory are registered.
@@ -2433,7 +2434,7 @@ These interfaces get a logging wrapper (D36):
 | `IMessageRouter<TEvent>` | Consumer or `MsgHatch.Subscriptions` | `MessageRouterLoggingWrapper<TEvent>` |
 | `IRegistryWriter` | Library | `RegistryWriterLoggingWrapper`. It logs each change at the Information level (section 4.20). |
 | `IRegistrySettingsStore` | Library or consumer | `RegistrySettingsStoreLoggingWrapper` |
-| `ITenantSource` | Consumer | `TenantSourceLoggingWrapper` |
+| `ITenantSource` | Library or consumer | `TenantSourceLoggingWrapper` |
 | `IDeliveryQueries` and `IDeliveryCommands` | Library or an HTTP client | `DeliveryQueriesLoggingWrapper` and `DeliveryCommandsLoggingWrapper`. The commands wrapper logs each change at the Information level (section 4.19). |
 | `IInboxProcessor` and `IOutboxDispatcher` | Library | `InboxProcessorLoggingWrapper` and `OutboxDispatcherLoggingWrapper` |
 | `ITransport` | Library or consumer | `TransportLoggingWrapper` |
@@ -3327,6 +3328,22 @@ adminBuilder.Services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 - The second of a company has no received rows, because a received event has no company and an event for users can concern more than one company.
 - The monitor counts only its own process. A host with the inbox and the outbox in different processes watches each process on its own, and a later phase aggregates the processes (D350).
 - With no `UseTrafficMonitoring`, the in-process `ITrafficQueries` gives `ValidationFailed` for each call (D344).
+
+### 4.26 Tenant registry
+
+**Confirmed rule (D391 to D396):** a host with tenants needs no tenant source of its own. MsgHatch keeps the tenants as data in each store package, or reads a fixed list of tenants from the configuration. A storage for each tenant and the checks of the management routes (D370) use the selected source.
+
+Tenant sources (D393):
+- A host selects one tenant source with `UseTenantSource<TTenantSource>()` or its factory overload, or with `UseConfiguredTenants()`. Each method selects `ITenantSource`, so a second selection gives the setup error of D62 with the names of both methods.
+- Each selected source gets `TenantSourceLoggingWrapper` (section 4.15).
+- `UseStorageForEachTenant` and `UseSqliteTenantStores` have an overload with no tenant source, which takes the selected source. With no selected source, the startup validation fails, and its message names the setup method of the storage and the methods that select a source. The overloads with a type parameter stay, and select the source of the host with the name of their setup method.
+- With one shared storage, a selected source serves only the check of D370.
+
+Configured list (D392):
+- `UseConfiguredTenants()` binds `ConfiguredTenantOptions` from the section `Tenants` under the root of `AddMsgHatch`, by default `MsgHatch:Tenants`, with the list `Ids` (D328, D329).
+- The source-generated validator refuses an id that `TenantId.Create` refuses, and an id that is in the list two times with the ordinal comparison. An empty list is valid.
+- The internal `ConfiguredTenantSource` gives the ids in the order of the configuration. It reads `IOptionsMonitor<ConfiguredTenantOptions>.CurrentValue` for each call, and makes its list and its set again when the instance changes, so a reload of the configuration needs no restart. `ContainsAsync` reads the set.
+- After a reload with ids that are not valid, the options monitor throws the validation failure out of the reload, and out of each read until a valid reload. The source then gives `Errors.ValidationFailed` for each call.
 
 ## 5. Repository and conventions
 
