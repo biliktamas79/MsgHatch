@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="..\MsgHatch.SourceGeneration\IsExternalInit.cs" Link="IsExternalInit.cs" />
+    <Compile Include="..\MsgHatch.SourceGeneration\EquatableDiagnostic.cs" Link="EquatableDiagnostic.cs" />
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
   </ItemGroup>

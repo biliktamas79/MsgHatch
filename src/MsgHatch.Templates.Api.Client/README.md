@@ -42,6 +42,10 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A connection that ends during the read of a response body gives `Errors.Unavailable` (G-4). Before, the `IOException` came out of the client.
+
 ### 0.16.0 (2026-12-02)
 
 - The client sends the `version` of a save as a JSON string, and reads a string or a number (D374). The API does not change.

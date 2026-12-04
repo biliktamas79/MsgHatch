@@ -223,7 +223,7 @@ internal static class HttpApiSource
                     var value = await {{_json}}.JsonSerializer.DeserializeAsync(body, json, ct);
                     return value is null ? new {{_failures}}.Error({{_failures}}.Errors.SerializationFailed, $"The response body must be a JSON value of {json.Type.Name}. It is the JSON null.") : value;
                 }
-                catch (global::System.Exception exception) when (exception is global::System.OperationCanceledException or {{_http}}.HttpRequestException or {{_json}}.JsonException)
+                catch (global::System.Exception exception) when (exception is global::System.OperationCanceledException or {{_http}}.HttpRequestException or global::System.IO.IOException or {{_json}}.JsonException)
                 {
                     return FailureOf(exception, ct);
                 }
@@ -236,7 +236,7 @@ internal static class HttpApiSource
                     using var response = await _client.SendAsync(request, {{_http}}.HttpCompletionOption.ResponseHeadersRead, ct);
                     return response.IsSuccessStatusCode ? null : await ErrorOfAsync(response, ct);
                 }
-                catch (global::System.Exception exception) when (exception is global::System.OperationCanceledException or {{_http}}.HttpRequestException)
+                catch (global::System.Exception exception) when (exception is global::System.OperationCanceledException or {{_http}}.HttpRequestException or global::System.IO.IOException)
                 {
                     return FailureOf(exception, ct);
                 }
@@ -272,6 +272,7 @@ internal static class HttpApiSource
                 global::System.OperationCanceledException when ct.IsCancellationRequested => new {{_failures}}.Error({{_failures}}.Errors.OperationCancelled),
                 global::System.OperationCanceledException => new {{_failures}}.Error({{_failures}}.Errors.Unavailable, "The HTTP request timed out. Raise the option Timeout of the API client, or check the server.", exception),
                 {{_http}}.HttpRequestException request => new {{_failures}}.Error({{_failures}}.Errors.Unavailable, $"The HTTP request failed with the HttpRequestError {request.HttpRequestError}.", exception),
+                global::System.IO.IOException => new {{_failures}}.Error({{_failures}}.Errors.Unavailable, "The connection ended during the read of the response body.", exception),
                 _ => new {{_failures}}.Error({{_failures}}.Errors.SerializationFailed, $"The response body must be valid JSON of the response type. {exception.Message}", exception),
             };
 

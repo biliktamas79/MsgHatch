@@ -200,6 +200,34 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         Assert.Equal((Errors.Unavailable, exception, Errors.Unavailable), (save.Error?.Type, save.Error?.Exception, delete?.Type));
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "the body of a success")]
+    [InlineData(HttpStatusCode.Conflict, "the body of an error")]
+    public async Task SaveAsync_ConnectionEndsDuringTheReadOfTheBody_GivesUnavailable_G4(HttpStatusCode status, string row)
+    {
+        // Arrange
+        var (api, _) = AnApi(_ => new HttpResponseMessage(status) { Content = new StreamContent(new EndedBodyStream()) });
+
+        // Act
+        var save = await api.SaveAsync(new TemplateSaveRequest("Order", 0), Ct);
+
+        // Assert
+        Assert.Equal((row, Errors.Unavailable), (row, save.Error?.Type));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ConnectionEndsDuringTheReadOfAnErrorBody_GivesUnavailable_G4()
+    {
+        // Arrange
+        var (api, _) = AnApi(static _ => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StreamContent(new EndedBodyStream()) });
+
+        // Act
+        var delete = await api.DeleteAsync(tenantId: null);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, delete?.Type);
+    }
+
     [Fact]
     public async Task SaveAsync_TimeoutOfTheClient_GivesUnavailable()
     {

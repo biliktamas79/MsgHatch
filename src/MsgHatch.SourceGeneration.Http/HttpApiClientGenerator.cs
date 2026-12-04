@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -29,14 +28,22 @@ public sealed class HttpApiClientGenerator : IIncrementalGenerator
     }
 }
 
-/// <summary>The source of one HTTP API, or the diagnostics that stop it.</summary>
-internal sealed record HttpApiOutput(string HintName, string? Source, ImmutableArray<Diagnostic> Diagnostics)
+/// <summary>
+/// The source of one HTTP API, or the diagnostics that stop it. Two outputs with the same texts and diagnostics are
+/// equal, so the cache of the pipeline also works in an error state (G-14 of D385).
+/// </summary>
+internal sealed record HttpApiOutput(string HintName, string? Source, EquatableDiagnostic[] Diagnostics)
 {
+    public bool Equals(HttpApiOutput? other) =>
+        other is not null && HintName == other.HintName && Source == other.Source && Diagnostics.SequenceEqual(other.Diagnostics);
+
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(HintName);
+
     public void AddTo(SourceProductionContext context)
     {
         foreach (var diagnostic in Diagnostics)
         {
-            context.ReportDiagnostic(diagnostic);
+            context.ReportDiagnostic(diagnostic.ToDiagnostic());
         }
 
         if (Source is not null)

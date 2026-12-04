@@ -38,6 +38,11 @@ public sealed class AmazonSimpleEmailServiceClient(
 
     private readonly ILogger _logger = logger ?? NullLogger<AmazonSimpleEmailServiceClient>.Instance;
 
+    private string? _senderAddress;
+
+    /// <summary>The sender address of the options, built at the first email and then kept (G-17 of D385).</summary>
+    private string SenderAddress => _senderAddress ??= options.Value.SenderAddress;
+
     /// <inheritdoc />
     public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
     {
@@ -55,7 +60,8 @@ public sealed class AmazonSimpleEmailServiceClient(
 
     /// <summary>
     /// Reads the account of SES. SES refuses each email of an account with <c>SendingEnabled</c> false, so the channel
-    /// must stay down (D106).
+    /// must stay down (D106). The credentials need the IAM action <c>ses:GetAccount</c>: with no such permission, SES
+    /// gives 403, and the channel stays down (G-3 of D385).
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null when SES accepts emails, else the error.</returns>
@@ -76,7 +82,7 @@ public sealed class AmazonSimpleEmailServiceClient(
 
     private SendEmailRequest RequestOf(Guid messageId, EmailMessage message) => new()
     {
-        FromEmailAddress = message.From is { } from ? SesAddresses.Of(from) : options.Value.SenderAddress,
+        FromEmailAddress = message.From is { } from ? SesAddresses.Of(from) : SenderAddress,
         Destination = new Destination
         {
             ToAddresses = SesAddresses.Of(message.To), CcAddresses = SesAddresses.Of(message.Cc), BccAddresses = SesAddresses.Of(message.Bcc),
@@ -100,7 +106,8 @@ public sealed class AmazonSimpleEmailServiceClient(
         OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => SesError(type, exception),
         TooManyRequestsException or LimitExceededException => SesError(Errors.RateLimited, exception),
-        SendingPausedException or AccountSuspendedException => AccountErrorOf(exception),
+        SendingPausedException or AccountSuspendedException or AmazonServiceException { StatusCode: HttpStatusCode.Forbidden } =>
+            AccountErrorOf(exception),
         HttpRequestException or AmazonServiceException { StatusCode: >= HttpStatusCode.InternalServerError } =>
             SesError(Errors.Unavailable, exception),
         MessageRejectedException or BadRequestException or MailFromDomainNotVerifiedException or NotFoundException =>
@@ -108,9 +115,14 @@ public sealed class AmazonSimpleEmailServiceClient(
         _ => SesError(Errors.Exception, exception),
     };
 
+    /// <summary>
+    /// The error of an account that SES does not let send: a paused or suspended account, or a 403 of missing permissions
+    /// or invalid credentials (G-3 of D385). The reason of the log record is the error code of AWS, for example
+    /// <c>AccessDeniedException</c>, or else the name of the exception type.
+    /// </summary>
     private Error AccountErrorOf(Exception exception)
     {
-        var reason = exception.GetType().Name;
+        var reason = exception is AmazonServiceException { ErrorCode: { Length: > 0 } code } ? code : exception.GetType().Name;
         _logger.AccountCannotSend(reason);
         return SesError(Errors.Unavailable, exception);
     }

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
 namespace MsgHatch.SourceGeneration.Http;
@@ -50,16 +49,17 @@ internal static class HttpApiModel
     {
         var api = (INamedTypeSymbol)context.TargetSymbol;
         var hintName = api.ToDisplayString() + ".HttpClient.g.cs";
-        var diagnostics = new List<Diagnostic>();
+        var diagnostics = new List<EquatableDiagnostic>();
         if (api.IsGenericType || api.ContainingType is not null)
         {
-            return new HttpApiOutput(hintName, null, [Diagnostic.Create(GenericOrNested, api.Locations[0], api.Name)]);
+            return new HttpApiOutput(hintName, null, [EquatableDiagnostic.Of(GenericOrNested, api.Locations[0], api.Name)]);
         }
 
-        if (context.Attributes[0].ConstructorArguments[0].Value is not INamedTypeSymbol json || !IsJsonContext(json))
+        var arguments = context.Attributes[0].ConstructorArguments;
+        if (arguments.Length != 1 || arguments[0].Value is not INamedTypeSymbol json || !IsJsonContext(json))
         {
-            var name = (context.Attributes[0].ConstructorArguments[0].Value as ITypeSymbol)?.ToDisplayString() ?? "null";
-            return new HttpApiOutput(hintName, null, [Diagnostic.Create(NoJsonContext, api.Locations[0], name, api.Name)]);
+            var name = arguments.Length == 1 && arguments[0].Value is ITypeSymbol type ? type.ToDisplayString() : "null";
+            return new HttpApiOutput(hintName, null, [EquatableDiagnostic.Of(NoJsonContext, api.Locations[0], name, api.Name)]);
         }
 
         var calls = new List<string>();
@@ -73,10 +73,10 @@ internal static class HttpApiModel
 
         return diagnostics.Count > 0
             ? new HttpApiOutput(hintName, null, [.. diagnostics])
-            : new HttpApiOutput(hintName, HttpApiSource.ClientOf(api, calls), ImmutableArray<Diagnostic>.Empty);
+            : new HttpApiOutput(hintName, HttpApiSource.ClientOf(api, calls), []);
     }
 
-    private static string? CallOf(ISymbol member, INamedTypeSymbol json, List<Diagnostic> diagnostics)
+    private static string? CallOf(ISymbol member, INamedTypeSymbol json, List<EquatableDiagnostic> diagnostics)
     {
         if (member is IMethodSymbol { MethodKind: not MethodKind.Ordinary })
         {
@@ -84,26 +84,26 @@ internal static class HttpApiModel
         }
 
         var attribute = member.GetAttributes().FirstOrDefault(static a => a.AttributeClass?.ToDisplayString() == HttpApiSource.CallAttribute);
-        if (member is not IMethodSymbol { IsStatic: false } method || attribute is null)
+        if (member is not IMethodSymbol { IsStatic: false } method || attribute is not { ConstructorArguments: { Length: 2 } arguments })
         {
-            diagnostics.Add(Diagnostic.Create(NoHttpCall, member.Locations[0], member.Name, member.ContainingType.Name));
+            diagnostics.Add(EquatableDiagnostic.Of(NoHttpCall, member.Locations[0], member.Name, member.ContainingType.Name));
             return null;
         }
 
         var count = diagnostics.Count;
-        var httpMethod = attribute.ConstructorArguments[0].Value as string ?? string.Empty;
+        var httpMethod = arguments[0].Value as string ?? string.Empty;
         if (!_httpMethods.Contains(httpMethod))
         {
-            diagnostics.Add(Diagnostic.Create(UnknownHttpMethod, method.Locations[0], httpMethod, method.Name));
+            diagnostics.Add(EquatableDiagnostic.Of(UnknownHttpMethod, method.Locations[0], httpMethod, method.Name));
         }
 
         var response = ResponseOf(method, json, diagnostics);
-        var call = new HttpCall(method, httpMethod, RoutePartsOf(attribute.ConstructorArguments[1].Value as string ?? string.Empty), response);
+        var call = new HttpCall(method, httpMethod, RoutePartsOf(arguments[1].Value as string ?? string.Empty), response);
         CheckParameters(call, json, diagnostics);
         return diagnostics.Count == count ? HttpApiSource.MethodOf(call, json) : null;
     }
 
-    private static string? ResponseOf(IMethodSymbol method, INamedTypeSymbol json, List<Diagnostic> diagnostics)
+    private static string? ResponseOf(IMethodSymbol method, INamedTypeSymbol json, List<EquatableDiagnostic> diagnostics)
     {
         var result = method.ReturnType is INamedTypeSymbol { Name: "Task", Arity: 1 } task
             && task.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks"
@@ -117,19 +117,19 @@ internal static class HttpApiModel
         if (result is not { Name: "Error", Arity: 0, NullableAnnotation: not NullableAnnotation.NotAnnotated }
             || result.ContainingNamespace.ToDisplayString() != _failures)
         {
-            diagnostics.Add(Diagnostic.Create(UnsupportedReturn, method.Locations[0], method.Name, method.ReturnType.ToDisplayString()));
+            diagnostics.Add(EquatableDiagnostic.Of(UnsupportedReturn, method.Locations[0], method.Name, method.ReturnType.ToDisplayString()));
         }
 
         return null;
     }
 
-    private static void CheckParameters(HttpCall call, INamedTypeSymbol json, List<Diagnostic> diagnostics)
+    private static void CheckParameters(HttpCall call, INamedTypeSymbol json, List<EquatableDiagnostic> diagnostics)
     {
         foreach (var name in call.Route.Where(static part => part.IsValue).Select(static part => part.Text).Distinct())
         {
             if (!call.Method.Parameters.Any(parameter => parameter.Name == name))
             {
-                diagnostics.Add(Diagnostic.Create(RouteValueWithNoParameter, call.Method.Locations[0], name, call.Method.Name));
+                diagnostics.Add(EquatableDiagnostic.Of(RouteValueWithNoParameter, call.Method.Locations[0], name, call.Method.Name));
             }
         }
 
@@ -141,19 +141,19 @@ internal static class HttpApiModel
                 bodies++;
                 if (bodies > 1)
                 {
-                    diagnostics.Add(Diagnostic.Create(SecondBody, parameter.Locations[0], parameter.Name, call.Method.Name));
+                    diagnostics.Add(EquatableDiagnostic.Of(SecondBody, parameter.Locations[0], parameter.Name, call.Method.Name));
                 }
 
                 JsonPropertyOf(json, parameter.Type, parameter.Locations[0], call.Method.Name, diagnostics);
             }
             else if (!call.IsCancellation(parameter) && !HttpValues.CanWrite(parameter.Type, isQueryValue: !call.IsRouteValue(parameter)))
             {
-                diagnostics.Add(Diagnostic.Create(UnsupportedValue, parameter.Locations[0], parameter.Name, call.Method.Name, parameter.Type.ToDisplayString()));
+                diagnostics.Add(EquatableDiagnostic.Of(UnsupportedValue, parameter.Locations[0], parameter.Name, call.Method.Name, parameter.Type.ToDisplayString()));
             }
         }
     }
 
-    private static string? JsonPropertyOf(INamedTypeSymbol json, ITypeSymbol type, Location location, string method, List<Diagnostic> diagnostics)
+    private static string? JsonPropertyOf(INamedTypeSymbol json, ITypeSymbol type, Location location, string method, List<EquatableDiagnostic> diagnostics)
     {
         var property = json.GetMembers().OfType<IPropertySymbol>().FirstOrDefault(property =>
             property is { IsStatic: false, Type: INamedTypeSymbol { Name: "JsonTypeInfo", Arity: 1 } info }
@@ -161,7 +161,7 @@ internal static class HttpApiModel
             && SymbolEqualityComparer.Default.Equals(info.TypeArguments[0], type));
         if (property is null)
         {
-            diagnostics.Add(Diagnostic.Create(NotInTheJsonContext, location, type.ToDisplayString(), method, json.Name));
+            diagnostics.Add(EquatableDiagnostic.Of(NotInTheJsonContext, location, type.ToDisplayString(), method, json.Name));
         }
 
         return property?.Name;

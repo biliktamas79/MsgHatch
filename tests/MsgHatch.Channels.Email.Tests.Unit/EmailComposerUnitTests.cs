@@ -407,6 +407,23 @@ public sealed class EmailComposerUnitTests
         Assert.Equal([0, 422], result.Value.Select(CodeOf));
     }
 
+    [Theory]
+    [InlineData("Your order\n", "Your order", "a final line break of the subject file")]
+    [InlineData("Your order\r\nBcc: other@example.com", "Your order Bcc: other@example.com", "a CR LF in a payload value")]
+    [InlineData("First\rSecond\u2028Third", "First Second Third", "a CR and a line separator")]
+    public async Task ComposeAsync_SubjectWithALineBreak_GivesTheSubjectOnOneLine_G1(string rendered, string expected, string row)
+    {
+        // Arrange
+        var parts = _doubles.RenderResult;
+        _doubles.RenderResult = (request, payload) => request.Part == "subject" ? rendered : parts(request, payload);
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
+
+        // Assert
+        Assert.Equal((row, expected), (row, Assert.Single(result.Value).Value.Subject));
+    }
+
     [Fact]
     public async Task ComposeAsync_PlainTextFormat_GivesOnlyTheTextBody()
     {

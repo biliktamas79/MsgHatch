@@ -49,6 +49,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "an HTTP 499 response", AnHttpError(499), 500 },
         { "an HTTP 500 response", AnHttpError(500), 503 },
         { "an HTTP 501 response", AnHttpError(501), 503 },
+        { "an HTTP 403 response", AnHttpError(403), 503 },
         { "a rejected message", new MessageRejectedException("Rejected."), 403 },
         { "a bad request", new BadRequestException("Bad request."), 403 },
         { "a MAIL FROM domain that is not verified", new MailFromDomainNotVerifiedException("Not verified."), 403 },
@@ -70,6 +71,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     {
         { "sending paused", new SendingPausedException($"Sending is paused for {_address}.") },
         { "account suspended", new AccountSuspendedException($"The account of {_address} is suspended.") },
+        { "no permission", AnAccessDenied() },
     };
 
     public static TheoryData<string, string, string?, string> SenderAddressRows => new()
@@ -342,6 +344,21 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     }
 
     [Fact]
+    public async Task CheckHealthAsync_NoPermissionToReadTheAccount_ReturnsUnavailableAndLogsTheErrorCode_G3()
+    {
+        // Arrange
+        _ses.GetAccountAsync(default!, Ct).ThrowsAsyncForAnyArgs(AnAccessDenied());
+
+        // Act
+        var error = await Client.CheckHealthAsync(Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal((Errors.Unavailable, 2100, "AccessDeniedException"), (error?.Type, record.Id.Id, record.GetStructuredStateValue("Reason")));
+        await _ses.Received(1).GetAccountAsync(Arg.Any<GetAccountRequest>(), Ct);
+    }
+
+    [Fact]
     public async Task CheckHealthAsync_ResponseWithNoSendingEnabled_ReturnsNull()
     {
         // Arrange
@@ -377,6 +394,9 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     }
 
     private static AmazonSesOptions AnOptions() => new() { SenderEmail = "noreply@example.com", SenderName = "Example" };
+
+    private static AmazonSimpleEmailServiceV2Exception AnAccessDenied() =>
+        new($"User {_address} is not authorized to perform this action.", AwsErrorType.Sender, "AccessDeniedException", "request-1", HttpStatusCode.Forbidden);
 
     private static AmazonSimpleEmailServiceV2Exception AnHttpError(int statusCode) =>
         new("HTTP error.", AwsErrorType.Receiver, "InternalFailure", "request-1", (HttpStatusCode)statusCode);

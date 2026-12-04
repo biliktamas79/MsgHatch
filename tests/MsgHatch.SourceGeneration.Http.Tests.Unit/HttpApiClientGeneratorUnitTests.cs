@@ -34,8 +34,10 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         { "a generic interface", "[HttpApi(typeof(TemplateEndpointJson))] internal interface ITestApi<T> { }", "MSGHATCH002" },
         { "a nested interface", "internal static class Outer { [HttpApi(typeof(TemplateEndpointJson))] internal interface ITestApi { } }", "MSGHATCH002" },
         { "a JSON context that is not a JsonSerializerContext", "[HttpApi(typeof(string))] internal interface ITestApi { }", "MSGHATCH003" },
+        { "an HttpApi with no JSON context", "[HttpApi] internal interface ITestApi { }", "MSGHATCH003" },
         { "a property", Api("string Name { get; }"), "MSGHATCH004" },
         { "a method with no HttpCall", Api("Task<Error?> DeleteAsync(CancellationToken ct);"), "MSGHATCH004" },
+        { "an HttpCall with no method and no route", Api("[HttpCall] Task<Error?> DeleteAsync(CancellationToken ct);"), "MSGHATCH004" },
         { "the HTTP method HEAD", Api("""[HttpCall("HEAD", "")] Task<Error?> HeadAsync(CancellationToken ct);"""), "MSGHATCH005" },
         { "a route value with no parameter", Api("""[HttpCall("GET", "/{id:guid}")] Task<Error?> GetAsync(CancellationToken ct);"""), "MSGHATCH006" },
         {
@@ -67,6 +69,20 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         Assert.Equal(
             (row, $"{expected} {DiagnosticSeverity.Error}", string.Join(", ", _attributeFiles)),
             (row, string.Join(", ", run.GeneratorDiagnostics.Select(static d => $"{d.Id} {d.Severity}")), Joined(run.HintNames)));
+    }
+
+    [Fact]
+    public void Generate_EditAfterAnInterfaceThatTheGeneratorCannotWrite_TakesItsOutputFromTheCache_G14()
+    {
+        // Arrange
+        var source = _usings + Api("string Name { get; }");
+        const string edit = "\n// An edit after the interface.\n";
+
+        // Act
+        var reasons = GeneratorRun.OutputReasonsOfAnEdit(source, source + edit, new HttpApiClientGenerator(), Ct);
+
+        // Assert
+        Assert.Equal([IncrementalStepRunReason.Cached], reasons);
     }
 
     [Fact]

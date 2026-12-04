@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
 using Microsoft.Extensions.Logging;
@@ -67,6 +69,12 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         { "an HTTP 501 response", AnHttpError(501), 503 },
         { "another SNS exception", new InvalidSecurityException("Invalid security."), 500 },
         { "another exception", new InvalidOperationException("Defect."), 500 },
+    };
+
+    public static TheoryData<string, Exception> SerializerFailureRows => new()
+    {
+        { "a JSON error", new JsonException("A cycle.") },
+        { "a type that JSON cannot hold", new NotSupportedException("A delegate.") },
     };
 
     public static TheoryData<string, string?, string?, double?> WaitHeaderRows => new()
@@ -288,6 +296,22 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     }
 
     [Theory]
+    [MemberData(nameof(SerializerFailureRows))]
+    public async Task PublishAsync_PayloadThatTheSerializerCannotWrite_ReturnsRejectedAndCallsNoSns_G8(string row, Exception failure)
+    {
+        // Arrange
+        var json = new JsonSerializerOptions { TypeInfoResolver = BrokerTestJsonContext.Default, Converters = { new FailingPayloadConverter(failure) } };
+        var publish = APublish() with { PayloadJson = json.GetTypeInfo(typeof(TestPayload)) };
+
+        // Act
+        var result = await Client.PublishAsync(publish, Ct);
+
+        // Assert
+        Assert.Equal((row, Errors.Rejected), (row, result.Error?.Type));
+        Assert.Empty(_sns.ReceivedCalls());
+    }
+
+    [Theory]
     [MemberData(nameof(ExceptionRows))]
     public async Task PublishAsync_SnsException_ReturnsTheErrorTypeOfTheException(string row, Exception exception, int expectedCode)
     {
@@ -496,4 +520,11 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
 
     private static Dictionary<string, string> HeadersOf(int count) =>
         Enumerable.Range(1, count).ToDictionary(static i => $"x-header-{i}", static i => $"value-{i}", StringComparer.Ordinal);
+
+    private sealed class FailingPayloadConverter(Exception failure) : JsonConverter<TestPayload>
+    {
+        public override TestPayload Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw failure;
+
+        public override void Write(Utf8JsonWriter writer, TestPayload value, JsonSerializerOptions options) => throw failure;
+    }
 }

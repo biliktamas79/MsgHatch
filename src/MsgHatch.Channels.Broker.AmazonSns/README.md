@@ -52,6 +52,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A payload that the serializer cannot write, with a `JsonException` or a `NotSupportedException`, gives `Errors.Rejected`, as on Wolverine, so the dispatcher does not try it again (G-8). Before, it gave `Errors.Exception`.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `AmazonSnsOptionsValidator` is internal, because only `UseAmazonSnsBroker` builds it (D380). The setup validates the options at the start, as before.

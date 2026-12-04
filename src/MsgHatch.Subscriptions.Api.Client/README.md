@@ -42,6 +42,10 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A connection that ends during the read of a response body gives `Errors.Unavailable` (G-4). Before, the `IOException` came out of the client.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `GetSubscriptionsAsync` reads a page with the query values `limit` and `after`, and the new `CountSubscriptionsAsync` reads the route `/counts` (D377). The client checks the limit of a page, and the counts of the test users and the languages of a verification, before the HTTP call.

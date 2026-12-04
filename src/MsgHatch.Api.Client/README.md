@@ -76,6 +76,10 @@ The client sends the token of `AccessTokenProvider` in the header `Authorization
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A connection that ends during the read of a response body gives `Errors.Unavailable` (G-4). Before, the `IOException` came out of the client.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: the delivery client sends the query values and the body values of a UTC time with the names of D379, so it needs the delivery routes of 0.16.0.

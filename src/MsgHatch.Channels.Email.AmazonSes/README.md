@@ -18,7 +18,7 @@ services.AddMsgHatch()
     .UseAmazonSes();
 ```
 
-`UseAmazonSes` selects the SES client and the email transport. It registers an `IAmazonSimpleEmailServiceV2` client for the region of the options when the host has not registered one, so the AWS SDK gives the credentials. It binds `AmazonSesOptions` from the section `AmazonSes` under the root of `AddMsgHatch`, by default `MsgHatch:AmazonSes`, and validates them at the start of the host. A value from code wins over the configuration:
+`UseAmazonSes` selects the SES client and the email transport. It registers an `IAmazonSimpleEmailServiceV2` client for the region of the options when the host has not registered one, so the AWS SDK gives the credentials. That client makes no retry of the AWS SDK, because the outbox tries a failed send again, and a retry after a timeout can send an email that SES accepted a second time. A client that the host registers keeps its own settings. It binds `AmazonSesOptions` from the section `AmazonSes` under the root of `AddMsgHatch`, by default `MsgHatch:AmazonSes`, and validates them at the start of the host. A value from code wins over the configuration:
 
 [//]: # (snippet: setup-code)
 ```csharp
@@ -48,11 +48,21 @@ services.AddMsgHatch()
 }
 ```
 
+## Permissions
+
+The credentials need two IAM actions: `ses:SendEmail` for each email, and `ses:GetAccount` for the health check of the channel. When SES refuses a call with 403, for example for a missing permission or for credentials that are not valid, the client logs the Critical record 2100 with the error code of AWS, and gives `Errors.Unavailable`. The channel then stays down until the health check passes (D106).
+
 ## Addresses
 
 Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with an address and an optional display name (D389). SES accepts only 7-bit ASCII, so the client writes a display name with other letters in the encoded-word syntax of RFC 2047, and a domain with other letters in Punycode. It reads the name and the address of each value with no new parse. A local part with other letters, and a domain with no Punycode, stay as they are, and SES refuses the email. SES accepts at most 50 addresses in To, Cc, and Bcc together.
 
 ## Version history
+
+### 0.16.1 (2026-12-03)
+
+- A 403 of SES gives the error of the account: the Critical record 2100 with the error code of AWS, for example `AccessDeniedException`, and `Errors.Unavailable`, so the channel goes down until the health check passes (G-3). Before, a 403 gave `Errors.Exception`. The README names the IAM actions `ses:SendEmail` and `ses:GetAccount`: with no `ses:GetAccount`, the health check fails, and the channel stays down.
+- The SES client that the setup registers sets `MaxErrorRetry` to 0, so the AWS SDK makes no retry (G-12). Before, a retry of the SDK after a timeout could send an email that SES accepted a second time. The outbox still tries a failed send again.
+- The client builds the sender address of the options at the first email, and then keeps it (G-17). Before, it built the address for each email.
 
 ### 0.16.0 (2026-12-02)
 

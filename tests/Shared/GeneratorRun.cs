@@ -27,11 +27,7 @@ internal sealed record GeneratorRun(
     public static GeneratorRun Of(string source, IIncrementalGenerator generator, CancellationToken ct)
     {
         var options = new CSharpParseOptions(LanguageVersion.Latest);
-        var compilation = CSharpCompilation.Create(
-            "GeneratorInput",
-            [CSharpSyntaxTree.ParseText(source, options, cancellationToken: ct), CSharpSyntaxTree.ParseText(_errorProblems, options, cancellationToken: ct)],
-            _references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        var compilation = CompilationOf(CSharpSyntaxTree.ParseText(source, options, cancellationToken: ct), options, ct);
         var driver = CSharpGeneratorDriver.Create([generator.AsSourceGenerator()], parseOptions: options)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics, ct);
         var compiled = output.GetDiagnostics(ct);
@@ -41,4 +37,34 @@ internal sealed record GeneratorRun(
             [.. compiled.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning)],
             [.. driver.GetRunResult().GeneratedTrees.Select(static tree => Path.GetFileName(tree.FilePath))]);
     }
+
+    /// <summary>
+    /// Runs the generator on the source, and again after an edit of the same file, with the tracked steps of the driver.
+    /// It gives the reason of each source output of the second run, so a test sees whether the cache of the pipeline holds.
+    /// </summary>
+    public static IReadOnlyList<IncrementalStepRunReason> OutputReasonsOfAnEdit(
+        string source, string editedSource, IIncrementalGenerator generator, CancellationToken ct)
+    {
+        var options = new CSharpParseOptions(LanguageVersion.Latest);
+        var tree = CSharpSyntaxTree.ParseText(source, options, path: "Input.cs", cancellationToken: ct);
+        var compilation = CompilationOf(tree, options, ct);
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [generator.AsSourceGenerator()],
+            parseOptions: options,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+        driver = driver.RunGenerators(compilation, ct);
+        var edited = compilation.ReplaceSyntaxTree(tree, CSharpSyntaxTree.ParseText(editedSource, options, path: "Input.cs", cancellationToken: ct));
+        return
+        [
+            .. driver.RunGenerators(edited, ct).GetRunResult().Results[0].TrackedOutputSteps
+                .SelectMany(static steps => steps.Value).SelectMany(static step => step.Outputs).Select(static output => output.Reason),
+        ];
+    }
+
+    private static CSharpCompilation CompilationOf(SyntaxTree source, CSharpParseOptions options, CancellationToken ct) =>
+        CSharpCompilation.Create(
+            "GeneratorInput",
+            [source, CSharpSyntaxTree.ParseText(_errorProblems, options, cancellationToken: ct)],
+            _references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 }

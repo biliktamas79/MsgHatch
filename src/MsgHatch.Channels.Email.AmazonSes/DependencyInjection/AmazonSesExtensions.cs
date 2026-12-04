@@ -47,13 +47,15 @@ public static class AmazonSesExtensions
         builder.UseAmazonSes(o => o.SenderEmail = senderEmail);
 
     private static AmazonSimpleEmailServiceV2Client SesClientOf(string? region, string section) =>
-        region is null ? SesClientOfTheRegionOfTheAwsSdk(section) : new AmazonSimpleEmailServiceV2Client(RegionEndpoint.GetBySystemName(region));
+        region is null
+            ? SesClientOfTheRegionOfTheAwsSdk(section)
+            : new AmazonSimpleEmailServiceV2Client(new AmazonSimpleEmailServiceV2Config { RegionEndpoint = RegionEndpoint.GetBySystemName(region), MaxErrorRetry = 0 });
 
     private static AmazonSimpleEmailServiceV2Client SesClientOfTheRegionOfTheAwsSdk(string section)
     {
         try
         {
-            return new AmazonSimpleEmailServiceV2Client();
+            return new AmazonSimpleEmailServiceV2Client(new AmazonSimpleEmailServiceV2Config { MaxErrorRetry = 0 });
         }
         catch (AmazonClientException)
         {

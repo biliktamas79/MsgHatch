@@ -150,9 +150,15 @@ internal sealed class EmailComposer<TEvent, TPayload>(
                 Errors.TemplateInvalid,
                 $"An email of the format PlainText must have a text body. The templates of {template.Html.Lookup.Type.Name} have no PlainText part {_bodyPart} in the language {template.Html.Lookup.Language}. Add it, or use the format Html.")
             : new EmailMessage(
-                addresses.Value.To, subject.Value, html.Value, text.Value, _from, addresses.Value.Cc, addresses.Value.Bcc,
+                addresses.Value.To, OneLine(subject.Value), html.Value, text.Value, _from, addresses.Value.Cc, addresses.Value.Bcc,
                 addresses.Value.ReplyTo);
     }
+
+    /// <summary>
+    /// The subject on one line, so the final line break that an editor adds to a subject file, or a line break of a
+    /// payload value, adds no line to the header of the email (G-1 of D385).
+    /// </summary>
+    private static string OneLine(string subject) => subject.ReplaceLineEndings(" ").Trim();
 
     private ErrorOr<EmailAddressLists> AddressesOf(MessageRoute route)
     {

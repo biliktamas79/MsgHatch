@@ -158,7 +158,7 @@ public sealed partial class AmazonSnsBrokerClient(
             or AmazonServiceException { StatusCode: HttpStatusCode.TooManyRequests } => SnsError(Errors.RateLimited, exception),
         NotFoundException or AuthorizationErrorException or KMSAccessDeniedException or KMSDisabledException or KMSInvalidStateException
             or KMSNotFoundException or KMSOptInRequiredException => AdministratorErrorOf(exception),
-        InvalidParameterException or InvalidParameterValueException => SnsError(Errors.Rejected, exception),
+        InvalidParameterException or InvalidParameterValueException or JsonException or NotSupportedException => SnsError(Errors.Rejected, exception),
         HttpRequestException or InternalErrorException or AmazonServiceException { StatusCode: >= HttpStatusCode.InternalServerError } =>
             SnsError(Errors.Unavailable, exception),
         _ => SnsError(Errors.Exception, exception),

@@ -101,6 +101,7 @@ The settings of a subscription have no `From`, so a person with the right to wri
 ### 0.16.1 (2026-12-03)
 
 - The README says that the composer needs the ICU culture data of .NET, so a host does not set `InvariantGlobalization` (G-15).
+- The composer writes the rendered subject on one line: each line break becomes a space, and the subject loses the white space at its start and its end (G-1). Before, the final line break that an editor adds to a subject file, or a line break of a payload value, went into the subject.
 
 ### 0.16.0 (2026-12-02)
 

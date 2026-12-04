@@ -84,6 +84,10 @@ The template setup methods register the template management API in the process: 
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The placeholder generator reports `MSGHATCH001` for a containing type that is not `partial`, and its writer reads an `[Obsolete]` property with no warning (G-13). An edit that does not change a payload type takes the output of the generator from the cache, also in an error state (G-14).
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `FileTemplateOptionsValidator` is internal, because only `UseFileTemplates` builds it (D380). The setup validates the options at the start, as before.

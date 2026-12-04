@@ -126,6 +126,24 @@ public sealed class AmazonSesExtensionsUnitTests : IDisposable
         Assert.Equal(RegionEndpoint.EUWest1, Assert.IsType<AmazonSimpleEmailServiceV2Client>(ses).Config.RegionEndpoint);
     }
 
+    [Theory]
+    [InlineData("eu-west-1")]
+    [InlineData(null)]
+    public async Task UseAmazonSes_RegionOrTheRegionOfTheAwsSdk_RegistersASesClientWithNoRetryOfTheSdk_G12(string? region)
+    {
+        // Arrange
+        UseTheRegionOfTheAwsSdk("eu-central-1");
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseAmazonSes(o => { o.SenderEmail = _senderEmail; o.Region = region; });
+        await using var provider = services.Build();
+
+        // Act
+        var ses = provider.GetRequiredService<IAmazonSimpleEmailServiceV2>();
+
+        // Assert
+        Assert.Equal((region, 0), (region, Assert.IsType<AmazonSimpleEmailServiceV2Client>(ses).Config.MaxErrorRetry));
+    }
+
     [Fact]
     public async Task UseAmazonSes_NoRegion_RegistersTheSesClientOfTheRegionOfTheAwsSdkConfiguration()
     {

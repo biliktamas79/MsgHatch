@@ -119,4 +119,78 @@ public sealed partial class PlaceholderPayloadGeneratorUnitTests
             ],
             run.HintNames.Order(StringComparer.Ordinal));
     }
+
+    [Fact]
+    public void Generate_PayloadInATypeThatIsNotPartial_ReportsMsgHatch001ForThatTypeAndAddsNoWriter_G13()
+    {
+        // Arrange
+        const string source = """
+            using MsgHatch.Templates.Placeholders;
+
+            namespace Consumer;
+
+            public static class Emails
+            {
+                [PlaceholderPayload]
+                public sealed partial record OrderShippedEmail(string CustomerName);
+            }
+            """;
+
+        // Act
+        var run = GeneratorRun.Of(source, new PlaceholderPayloadGenerator(), Ct);
+
+        // Assert
+        Assert.Equal([("MSGHATCH001", 4)], run.GeneratorDiagnostics.Select(static d => (d.Id, d.Location.GetLineSpan().StartLinePosition.Line)));
+        Assert.Equal((0, 0), (run.HintNames.Count, run.CompileErrors.Count));
+    }
+
+    [Fact]
+    public void Generate_PayloadWithObsoleteProperties_AddsAWriterThatCompilesWithNoWarning_G13()
+    {
+        // Arrange
+        const string source = """
+            using System;
+            using MsgHatch.Templates.Placeholders;
+
+            namespace Consumer;
+
+            [PlaceholderPayload]
+            public sealed partial class OrderShippedEmail
+            {
+                [Obsolete]
+                public string? OldName { get; set; }
+
+                [Obsolete("Use CustomerName.")]
+                public string? Name { get; set; }
+
+                public string? CustomerName { get; set; }
+            }
+            """;
+
+        // Act
+        var run = GeneratorRun.Of(source, new PlaceholderPayloadGenerator(), Ct);
+
+        // Assert
+        Assert.Equal(["Consumer.OrderShippedEmail.PlaceholderWriter.g.cs"], run.HintNames);
+        Assert.Equal([], run.CompileWarnings.Select(static warning => warning.Id));
+    }
+
+    [Fact]
+    public void Generate_EditAfterAPayloadTypeThatIsNotPartial_TakesItsOutputFromTheCache_G14()
+    {
+        // Arrange
+        const string source = """
+            using MsgHatch.Templates.Placeholders;
+
+            [PlaceholderPayload]
+            public sealed record OrderShippedEmail(string CustomerName);
+            """;
+        const string edit = "\n// An edit after the type.\n";
+
+        // Act
+        var reasons = GeneratorRun.OutputReasonsOfAnEdit(source, source + edit, new PlaceholderPayloadGenerator(), Ct);
+
+        // Assert
+        Assert.Equal([IncrementalStepRunReason.Cached], reasons);
+    }
 }
