@@ -37,6 +37,10 @@ The options are `FileStoreOptions` of `MsgHatch.Data.FileSystem`:
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- The package depends on `MsgHatch.Data.FileSystem` with the exact version 0.18.0 (D372), which keeps the response of the provider with each publish try (D409). Update the two packages together.
+
 ### 0.16.1 (2026-12-03)
 
 - The package depends on `MsgHatch.Data.FileSystem` with the exact version 0.16.1 (D372), which has fixes of phase 65. Update the two packages together.

@@ -111,6 +111,10 @@ The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`:
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- The package depends on `MsgHatch.Data.EFCore` with the exact version 0.18.0 (D372), which keeps the response of the provider with each publish try (D409). Update the two packages together.
+
 ### 0.16.1 (2026-12-03)
 
 - With `MsgHatch.Data.EFCore` 0.16.1, a cancel that the provider reports as a database exception gives `Errors.OperationCancelled`, and a timeout of the connection pool gives `Errors.Unavailable` (E-4, E-5).

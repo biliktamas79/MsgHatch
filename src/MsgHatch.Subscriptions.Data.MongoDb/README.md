@@ -42,6 +42,10 @@ The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- The package depends on `MsgHatch.Data.MongoDb` with the exact version 0.18.0 (D372), which keeps the response of the provider with each publish try (D409). Update the two packages together.
+
 ### 0.16.1 (2026-12-03)
 
 - The collections `MsgHatchSubscription` and `MsgHatchSubscriptionGuard` read the primary and write with the write concern `majority`, whatever the client of the host sets (F-1).

@@ -41,6 +41,10 @@ A call of the store with a cancelled token gives `Errors.OperationCancelled`, an
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- The package depends on `MsgHatch.Data.Sqlite` with the exact version 0.18.0 (D372), which keeps the response of the provider with each publish try (D409). Update the two packages together.
+
 ### 0.16.1 (2026-12-03)
 
 - The store gives `Errors.OperationCancelled` for a cancelled token, and opens no connection (D-15). `Microsoft.Data.Sqlite` does not stop the wait for a busy database when the token cancels, so a stop can wait up to the command timeout. The section Options says so.
