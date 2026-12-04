@@ -3,6 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using MsgHatch.Domain.Caching;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -539,23 +540,54 @@ public sealed class MsgHatchBuilder
 
     /// <summary>
     /// Selects the tenants of the registered <see cref="ITenantRegistryStore"/> as the tenant source, with its logging
-    /// wrapper (D391, D393), and its cache (D412). The cache reads the list of the tenants one time and again after
-    /// <see cref="TenantRegistryOptions.RefreshInterval"/>, and looks up a tenant that it does not have in the store, so a new
-    /// tenant counts at once. A save and a delete through the store of this process change the cache at once. The list has
-    /// the ordinal order of the ids. The options bind from the section <c>TenantRegistry</c> under the root of
-    /// <c>AddMsgHatch</c>, by default <c>MsgHatch:TenantRegistry</c>. With no tenant registry store, the startup validation
-    /// fails. A second selection of a tenant source gives a setup error (D62).
+    /// wrapper (D391, D393), and puts the store behind the caching wrapper of the tenant cache (D412). The cache keeps the
+    /// list of the tenants for <see cref="TenantCacheOptions.Expiration"/>, in this process by default, or in the backend of
+    /// <see cref="UseTenantCache(Func{IServiceProvider, ITenantCacheBackend}, Action{TenantCacheOptions}?, string?)"/>. A
+    /// tenant that the list does not have makes a lookup in the store, so a new tenant counts at once, and a save or a
+    /// delete through the store removes the list. The list has the ordinal order of the ids. The options bind from the
+    /// section <c>TenantCache</c> under the root of <c>AddMsgHatch</c>, by default <c>MsgHatch:TenantCache</c>. With no
+    /// tenant registry store, the startup validation fails. A second selection of a tenant source gives a setup error (D62).
     /// </summary>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseStoredTenants()
     {
-        Services.AddOptions<TenantRegistryOptions>().BindConfiguration(SectionPathOf(TenantRegistryOptions.SectionKey)).ValidateOnStart();
-        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TenantRegistryOptions>, TenantRegistryOptionsValidator>());
-        Services.TryAddSingleton(static services => new TenantRegistryCache(
-            services.GetRequiredService<IOptions<TenantRegistryOptions>>(), services.GetRequiredService<TimeProvider>()));
+        AddTenantCache(configure: null);
         return UseTenantSource(
-            static services => new StoredTenantSource(services.GetRequiredService<ITenantRegistryStore>(), services.GetRequiredService<TenantRegistryCache>()),
+            static services => new StoredTenantSource(services.GetRequiredService<ITenantRegistryStore>()),
             nameof(UseStoredTenants));
+    }
+
+    /// <summary>
+    /// Selects the backend of the tenant cache (D412), and puts the tenant registry store behind the caching wrapper, also
+    /// with no <see cref="UseStoredTenants"/>. So a host that only writes the tenants, for example the host of the admin
+    /// API, removes the list of a shared cache after each change. A second selection gives a setup error (D62).
+    /// </summary>
+    /// <typeparam name="TBackend">The backend type.</typeparam>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantCache<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TBackend>(
+        Action<TenantCacheOptions>? configure = null)
+        where TBackend : class, ITenantCacheBackend =>
+        UseTenantCache(static services => ActivatorUtilities.CreateInstance<TBackend>(services), configure);
+
+    /// <summary>
+    /// Selects the backend of the tenant cache with a factory, for example for a test substitute (D412). The cache packages
+    /// call it. The options bind from the section <c>TenantCache</c> under the root of <c>AddMsgHatch</c>, by default
+    /// <c>MsgHatch:TenantCache</c>, and a value from code wins.
+    /// </summary>
+    /// <param name="factory">The factory of the backend, a thread-safe singleton.</param>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <param name="setupMethod">The setup method of a cache package that calls this method, so that a second selection names it (D62).</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantCache(
+        Func<IServiceProvider, ITenantCacheBackend> factory, Action<TenantCacheOptions>? configure = null, string? setupMethod = null)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        Setup.Select(typeof(ITenantCacheBackend), setupMethod ?? nameof(UseTenantCache));
+        RemoveRegistrationsOf(typeof(ITenantCacheBackend));
+        Services.AddSingleton(factory);
+        AddTenantCache(configure);
+        return this;
     }
 
     /// <summary>
@@ -770,9 +802,31 @@ public sealed class MsgHatchBuilder
         return this;
     }
 
-    /// <summary>The store with the cache of <see cref="UseStoredTenants"/> inside its logging wrapper, or the store with no cache (D412).</summary>
-    private static ITenantRegistryStore CachingOf(IServiceProvider services, ITenantRegistryStore store) =>
-        services.GetService<TenantRegistryCache>() is { } cache ? new CachingTenantRegistryStore(store, cache) : store;
+    /// <summary>The store behind the caching wrapper when a setup method turns on the tenant cache, or the store alone (D412).</summary>
+    private ITenantRegistryStore CachingOf(IServiceProvider services, ITenantRegistryStore store) =>
+        Setup.CachesTenants ? new TenantRegistryStoreCachingWrapper(store, services.GetRequiredService<TenantCache>()) : store;
+
+    /// <summary>
+    /// Registers the options, the default backend in this process, and the cache of the tenant cache (D412). A backend of
+    /// <see cref="UseTenantCache(Func{IServiceProvider, ITenantCacheBackend}, Action{TenantCacheOptions}?, string?)"/> wins in
+    /// each order of the calls.
+    /// </summary>
+    private void AddTenantCache(Action<TenantCacheOptions>? configure)
+    {
+        var options = Services.AddOptions<TenantCacheOptions>().BindConfiguration(SectionPathOf(TenantCacheOptions.SectionKey));
+        if (configure is not null)
+        {
+            options.Configure(configure);
+        }
+
+        options.ValidateOnStart();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TenantCacheOptions>, TenantCacheOptionsValidator>());
+        Services.TryAddSingleton<ITenantCacheBackend>(static services => new InMemoryTenantCacheBackend(services.GetRequiredService<TimeProvider>()));
+        Services.TryAddSingleton(static services => new TenantCache(
+            services.GetRequiredService<ITenantCacheBackend>(), services.GetRequiredService<IOptions<TenantCacheOptions>>(),
+            Loggers.For<TenantCache>(services)));
+        Services.TryAddSingleton<ITenantCache>(static services => services.GetRequiredService<TenantCache>());
+    }
 
     private bool HasRegistrationOf(Type service) => Services.Any(descriptor => descriptor.ServiceType == service);
 

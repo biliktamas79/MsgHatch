@@ -96,9 +96,26 @@ services.AddMsgHatch()
     .UseConfiguredTenants();
 ```
 
-`UseStoredTenants()` selects the tenant registry: the tenants that an administrator keeps in the store of the host, through `ITenantRegistryStore` (D391). Each store package registers its tenant registry store, for example `UseInMemoryStores`. The source keeps the list of the tenants in a cache, and reads it again after `RefreshInterval` (D412). A tenant that the cache does not have makes a lookup in the store, so a new tenant counts at once. A save and a delete through the store of the process change the cache at once, and a delete in another process counts after `RefreshInterval`.
+`UseStoredTenants()` selects the tenant registry: the tenants that an administrator keeps in the store of the host, through `ITenantRegistryStore` (D391). Each store package registers its tenant registry store, for example `UseInMemoryStores`. The source reads the store through the tenant cache (D412).
 
 A second selection of a tenant source gives a setup error at the start of the host, and so does a storage for each tenant with no selected source, or `UseStoredTenants` with no tenant registry store. The management routes of the `.AspNetCore` packages ask the selected source with `ContainsAsync` for one tenant, also with one shared storage. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
+
+### Tenant cache
+
+`UseStoredTenants` puts the tenant registry store behind a caching wrapper (D412). The wrapper reads the list of the tenants through the cache, and searches one tenant in that list. On a miss it reads the store and sets the list. A tenant that the list does not have makes a lookup in the store, so a new tenant counts at once. A save or a delete goes to the store, and then removes the list, also after an error. A read that started before a change removes the list that it set, so the cache keeps no list from before the change. An error of the cache never fails a call: the wrapper reads the store, and logs the event 2931.
+
+The default backend keeps the list in the process for `Expiration`, by default 30 seconds. `MsgHatch.Caching.Hybrid` and `MsgHatch.Caching.FusionCache` give a backend on HybridCache or FusionCache, so the host can add a distributed level such as Redis, and with FusionCache a backplane. Then a change in one process reaches the cache of each process. `UseTenantCache` selects a backend also with no `UseStoredTenants`, so a host that only writes the tenants removes the list of the shared cache. After a change outside the library, for example a direct database update, call `ITenantCache.InvalidateAsync`.
+
+```mermaid
+flowchart TB
+    source["ITenantSource<br/>each request and dispatch turn"] --> logging
+    queries["ITenantQueries<br/>admin reads"] --> logging
+    commands["ITenantCommands<br/>admin writes"] --> logging
+    logging["Logging wrapper"] --> caching["Caching wrapper<br/>reads through, writes invalidate"]
+    caching -- "miss, lookup, write" --> store["ITenantRegistryStore<br/>file, SQLite, EF Core, MongoDB"]
+    caching -- "get, set, remove" --> backend["ITenantCacheBackend<br/>in-process, HybridCache, FusionCache"]
+    backend -. "set by the host" .-> redis["Redis<br/>distributed level, backplane"]
+```
 
 ## Traffic monitoring
 
@@ -132,6 +149,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims and the results of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
 | `ITenantRegistryStore` | The tenants of the tenant registry. | `UseTenantRegistryStore` |
+| `ITenantCacheBackend` | The cache of the stored tenants. | `UseTenantCache`, which `UseHybridTenantCache` and `UseFusionTenantCache` call |
 | `IDispatchSignal` | The wake-up of the dispatch loops in other processes. | `UseDispatchSignal` |
 | `ITenantSource` | The tenants of a storage for each tenant, and the known tenants of the management routes. | `UseTenantSource` |
 | `IExceptionClassifier<TClient>` | The mapping of an exception of a library that the client package does not reference. | `AddExceptionClassifier` |
@@ -202,12 +220,13 @@ The traffic monitoring of `UseTrafficMonitoring` keeps its closed seconds for an
 |---|---|---|---|
 | `HistorySeconds` | `int` | `600` | 60 to 3600. The closed seconds that the monitor keeps for each tenant. |
 
-The cache of the stored tenants of `UseStoredTenants` reads the list again after an interval (D412). Its section is `TenantRegistry` under the root, by default `MsgHatch:TenantRegistry`:
+The tenant cache of `UseStoredTenants` and `UseTenantCache` (D412). Its section is `TenantCache` under the root, by default `MsgHatch:TenantCache`:
 
-[//]: # (options: TenantRegistryOptions)
+[//]: # (options: TenantCacheOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `RefreshInterval` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. A delete of another process is visible after it. A new tenant counts at once. |
+| `Expiration` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. A change in another process with no shared cache counts after it. |
+| `KeyPrefix` | `string` | `msghatch:tenants` | Letters, digits, `:`, `_`, and `-` only. The start of the cache key. |
 
 [//]: # (snippet: traffic)
 ```json
@@ -291,9 +310,10 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ### 0.17.0 (2026-12-04)
 
+- The tenant cache (D412): `UseStoredTenants` puts the tenant registry store behind a caching wrapper with the backend contract `ITenantCacheBackend`, a default backend in the process, `UseTenantCache` for another backend, `ITenantCache` for an invalidation after a change outside the library, and `TenantCacheOptions` in the section `TenantCache`.
 - `ITenantRegistryStore` keeps the tenants of the whole system as `TenantEntry` values, with a save with the revision rule of D79 and a lookup of one tenant by its key (D391). `UseInMemoryStores` registers `InMemoryTenantRegistryStore`, and `UseTenantRegistryStore` registers a store of the host. The logging wrapper of the store logs the events 2919 to 2924, with the tenant id and the revision, and never the display name or the description. `TenantEntryRules` checks an entry with the lengths of the registry entries (D171).
 - `ITenantQueries` and `ITenantCommands` manage the tenant registry (D394). `GetTenantsAsync(TenantQuery)` gives a `TenantPage` with `Limit`, by default 100 and at most 500, and the cursor `After`, the id of the last tenant of the page before. `GetTenantAsync`, `SaveTenantAsync` with the expected revision, and `DeleteTenantAsync` act on one tenant. `AddMsgHatch` registers the in-process implementation, which runs `TenantEntryRules` first, and gives `NotFound` with no tenant registry store. The tenants belong to the whole system, so a command of a tenant key gives `Rejected`. `UseTenantQueries` and `UseTenantCommands` select another implementation, for example an HTTP client. The logging wrappers log the events 2925 to 2930. A delete removes the entry only: the messages, the subscriptions, and the templates of the tenant stay (D395).
-- `UseStoredTenants()` selects the tenant registry as the tenant source (D391). Its list has the ordinal order of the ids, and its `ContainsAsync` looks up a tenant that its cache does not have by its key in the store (D412). The cache of the list reads the store again after `TenantRegistryOptions.RefreshInterval`, by default 30 seconds, and a save or a delete through the store of the process changes it at once. A host with `UseStoredTenants` and no tenant registry store fails at the start.
+- `UseStoredTenants()` selects the tenant registry as the tenant source (D391). Its list has the ordinal order of the ids, and its `ContainsAsync` searches the cached list (D412). A host with `UseStoredTenants` and no tenant registry store fails at the start.
 - `UseConfiguredTenants()` selects the tenants of the configuration as the tenant source (D392). `ConfiguredTenantOptions` binds the list `Ids` from the section `Tenants` under the root, by default `MsgHatch:Tenants`. The validation refuses an id that `TenantId.Create` refuses, and an id that is in the list two times. The source gives the ids in the order of the configuration, and reads a change of the configuration with no restart.
 - `UseTenantSource<TTenantSource>()` and its factory overload select the tenant source of the host apart from the storage, with its logging wrapper (D393). A second selection of a tenant source gives a setup error with the names of both setup methods. `UseStorageForEachTenant` has an overload with no tenant source, which takes the selected source, and the startup validation fails when no setup method selects one. The overloads with a tenant source stay.
 

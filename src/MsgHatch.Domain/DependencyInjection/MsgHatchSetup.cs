@@ -1,3 +1,4 @@
+using MsgHatch.Domain.Caching;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
@@ -32,6 +33,14 @@ internal sealed class MsgHatchSetup(string configSectionPath)
 
     /// <summary>The setup method that selects one storage for each tenant, which needs a selected tenant source (D393), or null.</summary>
     public string? StorageForEachTenantMethod { get; set; }
+
+    /// <summary>The setup methods that turn on the tenant cache: <c>UseStoredTenants</c> and each selection of a tenant cache backend (D412).</summary>
+    public IEnumerable<string> TenantCacheMethods =>
+        Selections.Where(static selection => selection.Service == typeof(ITenantCacheBackend)
+                || (selection.Service == typeof(ITenantSource) && selection.SetupMethod == nameof(MsgHatchBuilder.UseStoredTenants)))
+            .Select(static selection => selection.SetupMethod);
+
+    public bool CachesTenants => TenantCacheMethods.Any();
 
     public void Select(Type service, string setupMethod) => Selections.Add(new ImplementationSelection(service, setupMethod));
 

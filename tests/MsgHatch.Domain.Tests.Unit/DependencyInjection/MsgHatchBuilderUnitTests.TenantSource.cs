@@ -103,7 +103,7 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Fact]
-    public async Task UseStoredTenants_InMemoryStoresAndLoggingEnabled_LogsTheLookupOfTheSourceAndTheListReadOfTheCache_D412()
+    public async Task UseStoredTenants_InMemoryStoresAndLoggingEnabled_LogsOnlyTheCallsThatReachTheCachingWrapper_D412()
     {
         // Arrange
         var services = TestHost.CreateServices();
@@ -117,7 +117,7 @@ public sealed partial class MsgHatchBuilderUnitTests
 
         // Assert
         Assert.True(known.Value);
-        Assert.Equal([1503, 2919, 2923], provider.LogRecords().Select(static record => record.Id.Id).Order());
+        Assert.Equal([1503, 2921, 2923], provider.LogRecords().Select(static record => record.Id.Id).Order());
     }
 
     [Fact]

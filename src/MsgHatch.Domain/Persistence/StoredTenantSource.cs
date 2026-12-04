@@ -4,13 +4,23 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Domain.Persistence;
 
 /// <summary>
-/// The tenant source of the tenant registry (D391), which <c>UseStoredTenants</c> selects. It reads the tenants through the
-/// cache of D412: the list in the ordinal order of the ids, read again after the refresh interval, and a lookup by the key in
-/// the store for a tenant that the list does not have, so a new tenant counts at once.
+/// The tenant source of the tenant registry (D391), which <c>UseStoredTenants</c> selects. It reads the registered store,
+/// which <c>UseStoredTenants</c> puts behind the caching wrapper (D412). The list has the ordinal order of the ids, and a
+/// lookup reads one entry.
 /// </summary>
-internal sealed class StoredTenantSource(ITenantRegistryStore store, TenantRegistryCache cache) : ITenantSource
+internal sealed class StoredTenantSource(ITenantRegistryStore store) : ITenantSource
 {
-    public ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) => cache.GetTenantsAsync(store, ct);
+    public async ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)
+    {
+        var entries = await store.GetTenantsAsync(ct);
+        return entries.IsError
+            ? entries.Error!
+            : ErrorOr<IReadOnlyList<TenantId>>.ForValue([.. entries.Value.Select(static entry => entry.Tenant)]);
+    }
 
-    public ValueTask<ErrorOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct) => cache.ContainsAsync(store, tenant, ct);
+    public async ValueTask<ErrorOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
+    {
+        var entry = await store.GetTenantAsync(tenant, ct);
+        return entry.IsError ? entry.Error! : entry.Value is not null;
+    }
 }

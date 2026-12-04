@@ -65,11 +65,10 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
             : [];
 
     private IEnumerable<string> MissingTenantRegistryStore() =>
-        setup.Selections.Exists(static selection =>
-            selection.Service == typeof(ITenantSource) && selection.SetupMethod == nameof(MsgHatchBuilder.UseStoredTenants))
-        && !IsSelected(typeof(ITenantRegistryStore))
-            ? ["UseStoredTenants needs a tenant registry store (D391), but no setup method selects an ITenantRegistryStore. Call a store setup method that registers one, for example UseInMemoryStores, or call UseTenantRegistryStore."]
-            : [];
+        IsSelected(typeof(ITenantRegistryStore))
+            ? []
+            : setup.TenantCacheMethods.Select(static method =>
+                $"{method} needs a tenant registry store (D391, D412), but no setup method selects an ITenantRegistryStore. Call a store setup method that registers one, for example UseInMemoryStores, or call UseTenantRegistryStore.");
 
     private IEnumerable<string> OtherConfigSectionPaths() =>
         setup.OtherConfigSectionPaths.Count == 0
