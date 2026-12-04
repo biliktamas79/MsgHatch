@@ -261,6 +261,39 @@ public sealed class ChannelEditPageUnitTests : RegistryPageContext
         Assert.Equal(0, ApiCalls);
     }
 
+    [Theory]
+    [InlineData(false, "http://localhost/")]
+    [InlineData(true, "http://localhost/msghatch/channels")]
+    public void NavigateTo_ChangedDraft_AsksAndFollowsTheAnswer_I21(bool leave, string expectedUri)
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(leave);
+        var cut = RenderPage(Email.Name);
+        cut.Find("[data-field=display-name]").Change("Mail");
+
+        // Act
+        Navigation.NavigateTo(RegistryAdminRoutes.Channels.TrimStart('/'));
+
+        // Assert
+        Assert.Equal((expectedUri, 1), (Navigation.Uri, question.Invocations.Count));
+    }
+
+    [Fact]
+    public void NavigateTo_NoChange_LeavesWithNoQuestion_I21()
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(false);
+        RenderPage(Email.Name);
+
+        // Act
+        Navigation.NavigateTo(RegistryAdminRoutes.Channels.TrimStart('/'));
+
+        // Assert
+        Assert.Equal(("http://localhost/msghatch/channels", 0), (Navigation.Uri, question.Invocations.Count));
+    }
+
     private static string MarkedOf(IRenderedComponent<ChannelEditPage> cut) =>
         string.Join(' ', cut.FindAll(".border-warning").Select(static field => field.GetAttribute("data-field")));
 

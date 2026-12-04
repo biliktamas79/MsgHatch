@@ -264,6 +264,39 @@ public sealed class MessageTypeEditPageUnitTests : RegistryPageContext
     private static string MarkedOf(IRenderedComponent<MessageTypeEditPage> cut) =>
         string.Join(' ', cut.FindAll(".border-warning").Select(static field => field.GetAttribute("data-field") ?? field.GetAttribute("data-send-on")));
 
+    [Theory]
+    [InlineData(false, "http://localhost/")]
+    [InlineData(true, "http://localhost/msghatch/message-types")]
+    public void NavigateTo_ChangedDraft_AsksAndFollowsTheAnswer_I21(bool leave, string expectedUri)
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(leave);
+        var cut = RenderPage("Requests");
+        cut.Find("[data-send-on=Sms]").Change(false);
+
+        // Act
+        Navigation.NavigateTo(RegistryAdminRoutes.MessageTypes.TrimStart('/'));
+
+        // Assert
+        Assert.Equal((expectedUri, 1), (Navigation.Uri, question.Invocations.Count));
+    }
+
+    [Fact]
+    public void NavigateTo_NoChange_LeavesWithNoQuestion_I21()
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(false);
+        RenderPage("Requests");
+
+        // Act
+        Navigation.NavigateTo(RegistryAdminRoutes.MessageTypes.TrimStart('/'));
+
+        // Assert
+        Assert.Equal(("http://localhost/msghatch/message-types", 0), (Navigation.Uri, question.Invocations.Count));
+    }
+
     private IRenderedComponent<MessageTypeEditPage> RenderPage(string type) =>
         Render<MessageTypeEditPage>(parameters => parameters.Add(page => page.TypeName, type));
 

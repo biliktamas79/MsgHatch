@@ -28,6 +28,7 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 - Each page and the subscription editor cancel their calls when they close, and make no navigation and no callback after a call that the close cancelled (D384).
 - A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call, and the page loads its data one time (I-9).
 - The page Routing verification uses the layout of an admin page: Back on the left, and "Run the verification" on the right of its actions (D261, D264, I-18).
+- The edit page of a subscription has a `NavigationLock`: before a navigation that loses the changes that are not saved, the page asks with the `confirm` function of the browser, and the browser asks before a reload or a close of the tab. A confirmed delete opens the list with no second question (I-21).
 
 ### 0.16.0 (2026-12-02)
 

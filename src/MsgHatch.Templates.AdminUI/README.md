@@ -29,6 +29,7 @@ The host maps the pages with the assembly of `TemplateAdminRoutes` as an additio
 - A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call, and the page loads its data one time (I-9).
 - `HighlightedTextArea` catches a failed import of its JavaScript module, and works with no sync of the scroll, so the failed import does not end the circuit (I-14).
 - The pages check a message type with `MessageType.Create`, so the error text of a name that breaks the rule is the text of the domain (I-19).
+- The edit page of a template has a `NavigationLock`: before a navigation that loses the changes that are not saved, the page asks with the `confirm` function of the browser, and the browser asks before a reload or a close of the tab. A confirmed delete opens the list with no second question (I-21).
 
 ### 0.16.0 (2026-12-02)
 

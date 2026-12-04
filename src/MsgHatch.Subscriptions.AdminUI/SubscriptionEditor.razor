@@ -1,9 +1,13 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.JSInterop
 @implements IDisposable
 @inject IServiceProvider Services
 @inject IContentTypeRegistry Registry
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @* The form of one subscription, with a create, an update, and a delete after a question (D239, D260). The settings are JSON text (D229). The edit page shows it for a stored subscription, and the list shows it in the dialog of a new subscription. *@
 
+<NavigationLock OnBeforeInternalNavigation="AskBeforeTheLossOfTheChangesAsync" ConfirmExternalNavigation="HasChanges" />
 <AdminEditPage>
     <Header>
         @if (Title is not null)
@@ -324,6 +328,7 @@
         _busy = false;
         if (_formError is null && !_life.IsCancellationRequested)
         {
+            _stored = null;
             Navigation.NavigateTo(SubscriptionAdminRoutes.List.TrimStart('/'));
         }
     }
@@ -380,6 +385,17 @@
             + "of the company for the company level, or the user. For an event of a company, a channel with group delivery, "
             + "for example SignalR, sends one message to the group of the company.",
     };
+
+    private bool HasChanges => _loadError is null && _form is { } form && _stored is not null && form.ChangesFrom(_stored).Count > 0;
+
+    /// <summary>Asks before a navigation that loses the changes that are not saved (I-21).</summary>
+    private async Task AskBeforeTheLossOfTheChangesAsync(LocationChangingContext context)
+    {
+        if (HasChanges && !await JS.InvokeAsync<bool>("confirm", "The page has changes that are not saved. Do you want to leave the page?"))
+        {
+            context.PreventNavigation();
+        }
+    }
 
     /// <summary>Cancels the calls of the editor when it closes (D384).</summary>
     public void Dispose() => _life.Cancel();

@@ -1,9 +1,13 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.JSInterop
 @attribute [Route(TemplateAdminRoutes.EditTemplate)]
 @implements IDisposable
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @* The edit page of one part of a template: the editor of its engine, the version, a save with the expected version, and a delete after a question (D239, D240). *@
 
+<NavigationLock OnBeforeInternalNavigation="AskBeforeTheLossOfTheChangesAsync" ConfirmExternalNavigation="HasChanges" />
 <AdminEditPage>
     <Header>
         <h1 class="h3">Template</h1>
@@ -45,7 +49,7 @@
             <Start><a class="btn btn-outline-secondary" data-action="back" href="@TemplateAdminRoutes.List.TrimStart('/')">Back to the templates</a></Start>
             <Middle>
                 <ErrorAlert Error="_formError" Class="mb-0 py-1 px-2" />
-                @if (_loadError is null && _lookup is not null && !string.Equals(_text, _storedText, StringComparison.Ordinal))
+                @if (HasChanges)
                 {
                     <p class="text-warning mb-0" data-state="pending">The text has changes that are not saved.</p>
                 }
@@ -223,6 +227,7 @@
         _busy = false;
         if (_formError is null && !_life.IsCancellationRequested)
         {
+            _storedText = _text;
             Navigation.NavigateTo(TemplateAdminRoutes.List.TrimStart('/'));
         }
     }
@@ -243,6 +248,17 @@
         [nameof(TemplateEditorBase.Disabled)] = _busy,
         [nameof(TemplateEditorBase.Changed)] = !string.Equals(_text, _storedText, StringComparison.Ordinal),
     };
+
+    private bool HasChanges => _loadError is null && _lookup is not null && !string.Equals(_text, _storedText, StringComparison.Ordinal);
+
+    /// <summary>Asks before a navigation that loses the changes that are not saved (I-21).</summary>
+    private async Task AskBeforeTheLossOfTheChangesAsync(LocationChangingContext context)
+    {
+        if (HasChanges && !await JS.InvokeAsync<bool>("confirm", "The page has changes that are not saved. Do you want to leave the page?"))
+        {
+            context.PreventNavigation();
+        }
+    }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
     public void Dispose() => _life.Cancel();

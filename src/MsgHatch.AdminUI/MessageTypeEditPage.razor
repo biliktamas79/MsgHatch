@@ -1,8 +1,12 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.JSInterop
 @attribute [Route(RegistryAdminRoutes.MessageTypeEditTemplate)]
 @implements IDisposable
 @inject IServiceProvider Services
+@inject IJSRuntime JS
 @* The edit page of the stored settings of one message type (D284, D287): the display name, the description, the enabled flag, and a check box "Send on {channel}" for each channel of the message type. A cleared box puts its channel into DisabledChannels. Reset deletes the stored entry after a question. *@
 
+<NavigationLock OnBeforeInternalNavigation="AskBeforeTheLossOfTheChangesAsync" ConfirmExternalNavigation="HasChanges" />
 <AdminEditPage>
     <Header>
         <h1 class="h3">Edit message type</h1>
@@ -203,6 +207,17 @@
 
         changes.AddRange(type.Channels.Where(channel => SendOnChanged(type, channel)).Select(static channel => $"Send on {channel.Name}"));
         return changes;
+    }
+
+    private bool HasChanges => _type is { } type && PendingChanges(type).Count > 0;
+
+    /// <summary>Asks before a navigation that loses the changes that are not saved (I-21).</summary>
+    private async Task AskBeforeTheLossOfTheChangesAsync(LocationChangingContext context)
+    {
+        if (HasChanges && !await JS.InvokeAsync<bool>("confirm", "The page has changes that are not saved. Do you want to leave the page?"))
+        {
+            context.PreventNavigation();
+        }
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>

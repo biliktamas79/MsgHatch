@@ -557,6 +557,42 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
         Assert.Equal(0, ApiCalls);
     }
 
+    [Theory]
+    [InlineData(false, "http://localhost/")]
+    [InlineData(true, "http://localhost/msghatch/templates")]
+    public void NavigateTo_ChangedDraft_AsksAndFollowsTheAnswer_I21(bool leave, string expectedUri)
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(leave);
+        var cut = RenderPage();
+        cut.Find("textarea").Input("Hi {{Name}}");
+
+        // Act
+        Navigation.NavigateTo(TemplateAdminRoutes.List.TrimStart('/'));
+
+        // Assert
+        Assert.Equal((expectedUri, 1), (Navigation.Uri, question.Invocations.Count));
+    }
+
+    [Fact]
+    public void ClickDelete_ConfirmedAfterAChange_OpensTheListWithNoQuestion_I21()
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(false);
+        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        var cut = RenderPage();
+        cut.Find("textarea").Input("Hi {{Name}}");
+        cut.Find("[data-action=delete]").Click();
+
+        // Act
+        cut.Find("[data-action=confirm-delete]").Click();
+
+        // Assert
+        Assert.Equal(("http://localhost/msghatch/templates", 0), (Navigation.Uri, question.Invocations.Count));
+    }
+
     private void GivenParts(params TemplatePartInfo[] parts) =>
         Queries.GetTemplatePartsAsync(Requests, Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<TemplatePartInfo>>(parts));
 

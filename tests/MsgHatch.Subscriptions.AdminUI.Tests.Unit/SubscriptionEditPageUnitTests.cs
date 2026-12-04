@@ -392,6 +392,42 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
 
     private static string MarkedOf(IRenderedComponent<SubscriptionEditPage> cut) => string.Join(' ', cut.FindAll(".border-warning").Select(static field => field.Id));
 
+    [Theory]
+    [InlineData(false, "http://localhost/")]
+    [InlineData(true, "http://localhost/msghatch/subscriptions")]
+    public void NavigateTo_ChangedDraft_AsksAndFollowsTheAnswer_I21(bool leave, string expectedUri)
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(leave);
+        var cut = RenderEdit();
+        cut.Find("#msghatch-edit-settings").Change("""{"number":"456"}""");
+
+        // Act
+        Navigation.NavigateTo(SubscriptionAdminRoutes.List.TrimStart('/'));
+
+        // Assert
+        Assert.Equal((expectedUri, 1), (Navigation.Uri, question.Invocations.Count));
+    }
+
+    [Fact]
+    public void ClickDelete_ConfirmedAfterAChange_OpensTheListWithNoQuestion_I21()
+    {
+        // Arrange
+        var question = JSInterop.Setup<bool>("confirm", static _ => true);
+        question.SetResult(false);
+        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        var cut = RenderEdit();
+        cut.Find("#msghatch-edit-settings").Change("""{"number":"456"}""");
+        cut.Find("[data-action=delete]").Click();
+
+        // Act
+        cut.Find("[data-action=confirm-delete]").Click();
+
+        // Assert
+        Assert.Equal(("http://localhost/msghatch/subscriptions", 0), (Navigation.Uri, question.Invocations.Count));
+    }
+
     private IRenderedComponent<SubscriptionEditPage> RenderEdit() => Render<SubscriptionEditPage>(p => p.Add(x => x.Id, Id));
 
     private SubscriptionDraft DraftOfTheStoredSubscription() =>

@@ -37,6 +37,7 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 - The page Live traffic reads the scopes again each 5 seconds while it can watch no scope, so a tenant that starts later shows with no reload of the page (I-11). `TrafficHistory.Interval` keeps a value below 1 as 1 (I-12).
 - Purge on the page Traffic, and Retry and Cancel on the pages of an outgoing and a received message, are disabled while their call runs, and a second click makes no second call (I-13).
 - The filters Message type and Channel of the delivery pages check a name with `MessageType.Create` and `ChannelId.Create`, so the error text of a name that breaks the rule is the text of the domain (I-19).
+- The pages Edit channel and Edit message type have a `NavigationLock`: before a navigation that loses the changes that are not saved, the page asks with the `confirm` function of the browser, and the browser asks before a reload or a close of the tab (I-21).
 
 ### 0.16.0 (2026-12-02)
 
