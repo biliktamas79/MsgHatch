@@ -275,7 +275,10 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             }
         });
 
-    /// <summary>Inserts the rows one by one in one transaction. A row of a failed transaction gets a new <c>Sequence</c>.</summary>
+    /// <summary>
+    /// Inserts the rows one by one in one transaction. A row of a failed transaction gets a new <c>Sequence</c>. The
+    /// store detaches each row after its save, so each save detects the changes of one row (E-2).
+    /// </summary>
     private static async Task AddInOneTransactionAsync(MsgHatchDbContext context, IReadOnlyList<OutboxRow> rows, CancellationToken ct)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(ct);
@@ -284,10 +287,10 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             row.Sequence = default;
             context.Outbox.Add(row);
             await context.SaveChangesAsync(ct);
+            context.Entry(row).State = EntityState.Detached;
         }
 
         await transaction.CommitAsync(ct);
-        context.ChangeTracker.Clear();
     }
 
     private static async Task<IReadOnlyList<OutboxRow>> WithNoStoredIdAsync(MsgHatchDbContext context, IReadOnlyList<OutboxRow> rows, CancellationToken ct)

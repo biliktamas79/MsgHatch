@@ -186,6 +186,10 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The batch add of the outbox detaches each row after its save, so each save detects the changes of one row (E-2). A batch of 3,000 messages on SQLite takes about 0.8 s, and no longer about 5 s.
+
 ### 0.16.0 (2026-12-02)
 
 - The inbox store completes or fails a received message only when its stored lease end equals the lease end of the claimed message, and else gives `Errors.Conflict` (D373). So a late result after a lost lease no longer changes the message of a second claim.

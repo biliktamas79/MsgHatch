@@ -2324,6 +2324,7 @@ Measured performance fixes of phase 65 (D382), on 2026-12-03 with the machine, t
 | `SubscriptionResolver.Resolve`, 10,000 users with no subscription of a user | 4.57 ms, 3,878 KB | 5.46 ms, 3,879 KB | C-6 |
 
 - C-6: the run indexes its subscriptions by owner one time, so each user and channel reads only the rows of its owners. A scope with 10,000 users that each own a subscription resolves about 130 times faster. The index costs about 1.1 KB for each run. A user that owns a subscription allocates about 340 B more than a user with no subscription, and about 160 B more before the fix. A scope with no subscription of a user resolves in the same time: the difference is less than the standard deviation of 1.2 ms of the run before.
+- E-2: a probe in `MsgHatch.Data.EFCore.Tests.Unit` added a batch of 3,000 messages to the EF Core outbox on SQLite, after one stored message, and read the time with `TimeProvider.System`. Three runs took 4.7, 6.1, and 5.2 s before the fix, and 0.80, 0.80, and 0.77 s after it. The store detaches each row after its save, so a save detects the changes of one row, and not of each row before it. The probe is not in the repository.
 
 ### 4.12 Error handling
 
