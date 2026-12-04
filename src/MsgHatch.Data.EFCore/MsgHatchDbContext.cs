@@ -12,7 +12,9 @@ namespace MsgHatch.Data.EFCore;
 /// of the host (D56, D321). With the dialect of a database with no schemas, the tables keep the prefix, for example
 /// <c>MsgHatchOutbox</c>, and the indexes keep their names (D326). The due index of each message table has no filter, so each provider can use it:
 /// <c>Status</c> is a column of the index, and <c>Sequence</c> is its last column, so the index gives the claim order
-/// (D104, D144, D318). The package creates no schema: the host creates it with its own EF Core migrations of this context.
+/// (D104, D144, D318). This package ships no migrations. A provider package, for example
+/// <c>MsgHatch.Data.EFCore.SqlServer</c>, ships the migrations of this context, and <c>MigrateMsgHatchAsync</c> applies
+/// them (D320). For a provider with no MsgHatch package, the host generates the migrations of this context.
 /// </summary>
 public sealed class MsgHatchDbContext : DbContext
 {

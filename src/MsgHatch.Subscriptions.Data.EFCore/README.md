@@ -111,6 +111,11 @@ The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`:
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- With `MsgHatch.Data.EFCore` 0.16.1, a cancel that the provider reports as a database exception gives `Errors.OperationCancelled`, and a timeout of the connection pool gives `Errors.Unavailable` (E-4, E-5).
+- Of two parallel writes of one owner, an error that the execution strategy of the provider puts into an `InvalidOperationException`, as Npgsql does for a serialization failure, gives `Errors.Conflict` for the second write, or writes it again, as a deadlock does (D385). Before, the exception left the store.
+
 ### 0.16.0 (2026-12-02)
 
 - The package depends on `MsgHatch.Data.EFCore` with the exact version 0.16.0 (D372), because it calls internal members of that package. Update the two packages together.

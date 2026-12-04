@@ -189,6 +189,12 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 ### 0.16.1 (2026-12-03)
 
 - The batch add of the outbox detaches each row after its save, so each save detects the changes of one row (E-2). A batch of 3,000 messages on SQLite takes about 0.8 s, and no longer about 5 s.
+- A cancel of the token gives `Errors.OperationCancelled` also when the provider reports it as a database exception, as SqlClient does with the number 0 (E-4). So the stop of a host no longer gives store failures.
+- A timeout of the connection pool, an `InvalidOperationException` with no inner exception, gives `Errors.Unavailable` (E-5). Before, the exception left the store.
+- The add of a received message to the context of the host gives `Errors.NotFound` for a model with no inbox, and no longer throws (E-16). It runs no `DetectChanges` of the change tracker of the host.
+- A read of a row checks its JSON texts with a `Utf8JsonReader`, and builds no `JsonDocument` (E-13).
+- The summary of `MsgHatchDbContext` tells that a provider package ships the migrations of the context, and that `MigrateMsgHatchAsync` applies them (E-10).
+- An `InvalidOperationException` of the execution strategy of a provider with a `DbUpdateException` inside, as Npgsql gives for a serialization failure in a save, gives `Errors.Unavailable`. Before, the exception left the store.
 
 ### 0.16.0 (2026-12-02)
 

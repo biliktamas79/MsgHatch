@@ -120,6 +120,40 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
     }
 
     [Fact]
+    public async Task AcceptAsync_ContextOfTheHost_RunsNoDetectionOfTheChangesOfTheHostAndKeepsItsAutoDetect_D385()
+    {
+        // Arrange
+        await using var provider = await BuildWithHostContextAsync();
+        await using var scope = provider.CreateAsyncScope();
+        var host = scope.ServiceProvider.GetRequiredService<TestHostContext>();
+        var detections = 0;
+        host.ChangeTracker.DetectingAllChanges += (_, _) => detections++;
+
+        // Act
+        await scope.ServiceProvider.GetRequiredService<INotificationService>().AcceptAsync(new TestEvent("text"), new MessageContext(Guid.NewGuid()), Ct);
+
+        // Assert
+        Assert.Equal((0, true), (detections, host.ChangeTracker.AutoDetectChangesEnabled));
+    }
+
+    [Fact]
+    public async Task AcceptAsync_ModelOfTheHostWithNoInbox_GivesNotFound_D385()
+    {
+        // Arrange
+        var services = EntityFrameworkTestHost.CreateServices();
+        services.AddDbContext<TestHostContextWithNoInbox>(o => o.UseSqlite(_database.ConnectionString));
+        AddMsgHatchWithTheStoresOf<TestHostContextWithNoInbox>(services);
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var accepted = await scope.ServiceProvider.GetRequiredService<INotificationService>().AcceptAsync(new TestEvent("text"), new MessageContext(Guid.NewGuid()), Ct);
+
+        // Assert
+        Assert.Equal(Errors.NotFound, accepted.Error?.Type);
+    }
+
+    [Fact]
     public async Task ProcessAsync_InboxInTheTransactionOfTheHost_StoresTheOutgoingMessageThroughTheStoreContexts()
     {
         // Arrange
@@ -309,12 +343,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
     {
         var services = EntityFrameworkTestHost.CreateServices();
         (registerHost ?? (s => s.AddDbContext<TestHostContext>(o => o.UseSqlite(_database.ConnectionString))))(services);
-        services.AddMsgHatch(static o => (o.EnableLogging, o.Roles) = (false, MsgHatchRoles.Consumer))
-            .AddTestChannel()
-            .UseEntityFrameworkStores<TestHostContext>(o => o.UseSqlite(_database.ConnectionString), configureOptions)
-            .AddMessage("TestEvent", 2, TestJsonContext.Default.TestEvent, m => m
-                .WithRouter((_, _) => _router)
-                .AsChannel<TestEnvelope, TestEnvelopeComposer>(TestChannel.Id, "TestEnvelope", 1, TestJsonContext.Default.TestEnvelope));
+        AddMsgHatchWithTheStoresOf<TestHostContext>(services, configureOptions);
         if (signal is not null)
         {
             services.Replace(ServiceDescriptor.Singleton(signal));
@@ -330,4 +359,14 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
 
         return provider;
     }
+
+    /// <summary>Adds MsgHatch as a consumer with the stores of the context of the host on the file of the test, and the test event.</summary>
+    private void AddMsgHatchWithTheStoresOf<THostContext>(IServiceCollection services, Action<EntityFrameworkStoreOptions>? configureOptions = null)
+        where THostContext : DbContext =>
+        services.AddMsgHatch(static o => (o.EnableLogging, o.Roles) = (false, MsgHatchRoles.Consumer))
+            .AddTestChannel()
+            .UseEntityFrameworkStores<THostContext>(o => o.UseSqlite(_database.ConnectionString), configureOptions)
+            .AddMessage("TestEvent", 2, TestJsonContext.Default.TestEvent, m => m
+                .WithRouter((_, _) => _router)
+                .AsChannel<TestEnvelope, TestEnvelopeComposer>(TestChannel.Id, "TestEnvelope", 1, TestJsonContext.Default.TestEnvelope));
 }

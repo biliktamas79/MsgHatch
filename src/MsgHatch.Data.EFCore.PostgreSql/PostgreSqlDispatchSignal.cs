@@ -139,7 +139,10 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
         {
             await foreach (var _ in _writeWaits.Reader.ReadAllAsync(_stop.Token))
             {
-                Volatile.Write(ref _lastWriteError, await WriteAsync([.. TakeTheTopicsToWrite()]));
+                if (TakeTheTopicsToWrite() is { Length: > 0 } topics)
+                {
+                    Volatile.Write(ref _lastWriteError, await WriteAsync(topics));
+                }
             }
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
@@ -147,8 +150,12 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
         }
     }
 
-    private IEnumerable<DispatchTopic> TakeTheTopicsToWrite() =>
-        _topicsToWrite.Keys.Where(topic => _topicsToWrite.TryRemove(topic, out _));
+    /// <summary>
+    /// Takes the topics that the notifications set since the last write. A wake of a notification whose topic an earlier
+    /// write took gives none, and opens no connection (E-14 of D385).
+    /// </summary>
+    private DispatchTopic[] TakeTheTopicsToWrite() =>
+        [.. _topicsToWrite.Keys.Where(topic => _topicsToWrite.TryRemove(topic, out _))];
 
     private async Task<Error?> WriteAsync(DispatchTopic[] topics)
     {

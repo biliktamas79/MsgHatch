@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
@@ -203,6 +204,38 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
 
         // Assert
         Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, missingDatabase.Opens));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_CancelThatTheProviderReportsAsADatabaseException_ReturnsOperationCancelled_D385()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var cancelledOpen = new FailingConnectionInterceptor(new SqliteException("Operation cancelled by user.", 0), cancel);
+        var store = new EntityFrameworkOutboxStore(
+            new SqliteTestDatabase().ContextsOf<MsgHatchDbContext>(o => o.AddInterceptors(cancelledOpen)), new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), cancel.Token);
+
+        // Assert
+        Assert.Equal((Errors.OperationCancelled, 1), (result.Error?.Type, cancelledOpen.Opens));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_TimeoutOfTheConnectionPool_ReturnsUnavailable_D385()
+    {
+        // Arrange
+        var poolTimeout = new FailingConnectionInterceptor(
+            new InvalidOperationException("Timeout expired. The timeout period elapsed prior to obtaining a connection from the pool."));
+        var store = new EntityFrameworkOutboxStore(
+            new SqliteTestDatabase().ContextsOf<MsgHatchDbContext>(o => o.AddInterceptors(poolTimeout)), new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, poolTimeout.Opens));
     }
 
     [Fact]

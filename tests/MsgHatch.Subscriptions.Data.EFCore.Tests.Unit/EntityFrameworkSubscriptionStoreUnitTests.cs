@@ -122,6 +122,42 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
     }
 
     [Fact]
+    public async Task UpdateAsync_DatabaseErrorInEachTryOfTheTransaction_GivesUnavailableAndNotConflict_D385()
+    {
+        // Arrange
+        await Store.AddAsync(Scenario.S6, Ct);
+        var lockedUpdates = new FailingUpdateInterceptor();
+        var store = new EntityFrameworkSubscriptionStore(
+            Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(lockedUpdates)), TenantKey.None,
+            ScenarioContentTypes.SettingsJson);
+
+        // Act
+        var error = await store.UpdateAsync(Scenario.S6 with { Revision = 2 }, 1, Ct);
+
+        // Assert
+        Assert.Equal(((int?)503, 3), (CodeOf(error), lockedUpdates.Updates));
+    }
+
+    [Theory]
+    [InlineData(1, null, 2)]
+    [InlineData(3, 503, 3)]
+    public async Task AddAsync_TransientFailureThatTheExecutionStrategyWraps_WritesAgainAsForADatabaseError_D385(
+        int failures, int? expectedCode, int expectedSaves)
+    {
+        // Arrange
+        var wrappedFailures = new TransientSaveFailureInterceptor(failures);
+        var store = new EntityFrameworkSubscriptionStore(
+            Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(wrappedFailures)), TenantKey.None,
+            ScenarioContentTypes.SettingsJson);
+
+        // Act
+        var error = await store.AddAsync(Scenario.S6, Ct);
+
+        // Assert
+        Assert.Equal((expectedCode, expectedSaves), (CodeOf(error), wrappedFailures.Saves));
+    }
+
+    [Fact]
     public async Task AddAsync_TableThatDoesNotExist_GivesUnavailable()
     {
         // Arrange

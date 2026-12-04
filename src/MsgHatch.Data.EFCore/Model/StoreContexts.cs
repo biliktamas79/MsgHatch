@@ -10,11 +10,14 @@ namespace MsgHatch.Data.EFCore.Model;
 /// <summary>
 /// The boundary of the database operations of an EF Core store: each operation gets its own context from the pooled
 /// factory (D130), and returns an <see cref="Error"/> in place of an exception. A cancelled token gives
-/// <see cref="Errors.OperationCancelled"/>. Then the classifiers of the host, the dialect of the provider package, and the
-/// built-in mapping classify the exception, and the first result that is not null wins (D141, D322). The built-in mapping
-/// gives <see cref="Errors.Unavailable"/> for a database failure, and <see cref="Errors.SerializationFailed"/> for a stored
-/// value that a person changed into an invalid value. A provider that is not relational gives
-/// <see cref="Errors.NotFound"/> (D175, D318).
+/// <see cref="Errors.OperationCancelled"/>, also when the provider reports the cancel as a database exception, as
+/// SqlClient does with the number 0 (E-4 of D385). Then the classifiers of the host, the dialect of the provider package,
+/// and the built-in mapping classify the exception, and the first result that is not null wins (D141, D322). The built-in
+/// mapping gives <see cref="Errors.Unavailable"/> for a database failure, and for an
+/// <see cref="InvalidOperationException"/> with no inner exception, as SqlClient gives for a timeout of its connection
+/// pool (E-5 of D385), or with a database exception inside, as the execution strategy of a provider gives for a transient
+/// failure. It gives <see cref="Errors.SerializationFailed"/> for a stored value that a person changed into an
+/// invalid value. A provider that is not relational gives <see cref="Errors.NotFound"/> (D175, D318).
 /// </summary>
 /// <typeparam name="TContext">The context of the store.</typeparam>
 /// <param name="factory">The pooled factory of the contexts.</param>
@@ -35,7 +38,7 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
                 ? await operation(context)
                 : new Error(Errors.NotFound, $"The EF Core stores need a relational provider, and {context.Database.ProviderName} is not relational.");
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (Exception exception) when (ct.IsCancellationRequested && (exception is OperationCanceledException || DatabaseExceptionOf(exception) is not null))
         {
             return new Error(Errors.OperationCancelled);
         }
@@ -66,10 +69,11 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
         _ => DatabaseExceptionOf(exception.InnerException),
     };
 
+    // ponytail: an InvalidOperationException of a defect of EF Core also gives Unavailable, as the timeout of the pool does; an interceptor of the failed opens if the two must differ
     private static Error? BuiltInErrorOf(Exception exception) => exception switch
     {
         DbException or DbUpdateException or RetryLimitExceededException or TimeoutException
-            or InvalidOperationException { InnerException: DbException } => new Error(Errors.Unavailable, exception.Message, exception),
+            or InvalidOperationException { InnerException: null or DbException or DbUpdateException } => new Error(Errors.Unavailable, exception.Message, exception),
         FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, exception.Message, exception),
         _ => null,
     };

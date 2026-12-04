@@ -40,7 +40,7 @@ public static class EntityFrameworkPostgreSqlStoreExtensions
     /// </summary>
     /// <typeparam name="TContext">The context of the host.</typeparam>
     /// <param name="builder">The builder of the setup.</param>
-    /// <param name="connectionString">The connection string of the PostgreSQL database of the context of the host.</param>
+    /// <param name="connectionString">The connection string of the store contexts. It names the PostgreSQL database of the context of the host.</param>
     /// <param name="configureOptions">An optional change of the options of the stores in code.</param>
     /// <param name="configureNpgsql">An optional change of the Npgsql options of the store contexts.</param>
     /// <returns>The builder.</returns>

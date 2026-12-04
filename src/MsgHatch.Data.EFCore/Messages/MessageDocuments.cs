@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 
 namespace MsgHatch.Data.EFCore.Messages;
@@ -102,9 +103,13 @@ internal static class MessageDocuments
 
     private static bool IsJson(string text)
     {
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text));
         try
         {
-            using var document = JsonDocument.Parse(text);
+            while (reader.Read())
+            {
+            }
+
             return true;
         }
         catch (JsonException)

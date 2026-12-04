@@ -147,8 +147,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
 
         if (hostContext is not null)
         {
-            Stage(hostContext, MessageRows.Received(message, document.Value));
-            return null;
+            return Stage(hostContext, MessageRows.Received(message, document.Value));
         }
 
         return await _contexts.RunAsync(
@@ -241,11 +240,32 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 ct),
             ct);
 
-    private static void Stage(DbContext hostContext, InboxRow row)
+    /// <summary>
+    /// Adds the inbox row to the change tracker of the context of the host, when it tracks no row of the key yet. It runs no
+    /// detection of the changes of the host, and gives <see cref="Errors.NotFound"/> for a model with no inbox (E-16 of D385).
+    /// </summary>
+    private static Error? Stage(DbContext hostContext, InboxRow row)
     {
-        if (!hostContext.ChangeTracker.Entries<InboxRow>().Any(entry => entry.Entity.TenantId == row.TenantId && entry.Entity.Id == row.Id))
+        if (hostContext.Model.FindEntityType(typeof(InboxRow)) is null)
         {
-            hostContext.Add(row);
+            return new Error(Errors.NotFound, $"The model of {hostContext.GetType().Name} must have the inbox. Call modelBuilder.MapMsgHatchInbox(this) in its OnModelCreating.");
+        }
+
+        var tracker = hostContext.ChangeTracker;
+        var detectsChanges = tracker.AutoDetectChangesEnabled;
+        tracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            if (!tracker.Entries<InboxRow>().Any(entry => entry.Entity.TenantId == row.TenantId && entry.Entity.Id == row.Id))
+            {
+                hostContext.Add(row);
+            }
+
+            return null;
+        }
+        finally
+        {
+            tracker.AutoDetectChangesEnabled = detectsChanges;
         }
     }
 

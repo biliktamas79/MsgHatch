@@ -235,7 +235,8 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     /// <summary>
     /// Runs a write with its check of the rules 2.4.1 to 2.4.3 in one serializable transaction, so two parallel writes of
     /// one owner cannot break the rules (D385). The transaction commits only when the write gives no error. Of two parallel
-    /// transactions, the database can end one with a deadlock, a serialization failure, or a unique key violation. The
+    /// transactions, the database can end one with a deadlock, a serialization failure, or a unique key violation, also
+    /// when the execution strategy of the provider puts the error into an <see cref="InvalidOperationException"/>. The
     /// store then checks the rules again, and gives <see cref="Errors.Conflict"/> for the row of the other write, or tries
     /// the write again, at most <see cref="_triesOfAWrite"/> times. A failure before the transaction starts, for example a
     /// failed open, ends the write at once.
@@ -261,7 +262,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                     return error;
                 });
             }
-            catch (Exception exception) when (started && exception is DbException or DbUpdateException)
+            catch (Exception exception) when (started && IsADatabaseError(exception))
             {
                 context.ChangeTracker.Clear();
                 if (await BreaksARuleAsync(context, row, isNew, ct))
@@ -276,6 +277,9 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
             }
         }
     }
+
+    private static bool IsADatabaseError(Exception exception) =>
+        exception is DbException or DbUpdateException or InvalidOperationException { InnerException: DbException or DbUpdateException };
 
     private static async Task<bool> BreaksARuleAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, CancellationToken ct) =>
         await IsTakenAsync(context, row, isNew, ct) || await HasAnOptOutConflictAsync(context, row, ct);
