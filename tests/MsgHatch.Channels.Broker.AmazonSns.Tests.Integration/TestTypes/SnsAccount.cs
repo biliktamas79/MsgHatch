@@ -23,8 +23,13 @@ public static class SnsAccount
         && !string.IsNullOrWhiteSpace(Settings.Region) && !string.IsNullOrWhiteSpace(Settings.TopicArn)
         && !string.IsNullOrWhiteSpace(Settings.QueueUrl);
 
-    public static IAmazonSimpleNotificationService NewSnsClient() =>
-        new AmazonSimpleNotificationServiceClient(Credentials(), RegionEndpoint.GetBySystemName(Settings.Region));
+    /// <summary>The example access key of the AWS docs, which belongs to no account, so AWS refuses it (D446).</summary>
+    public static AWSCredentials ExampleKeyOfTheAwsDocs { get; } =
+        new BasicAWSCredentials("AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
+
+    /// <summary>An SNS client for the region of the settings, with the credentials of the settings or the given credentials.</summary>
+    public static IAmazonSimpleNotificationService NewSnsClient(AWSCredentials? credentials = null) =>
+        new AmazonSimpleNotificationServiceClient(credentials ?? Credentials(), RegionEndpoint.GetBySystemName(Settings.Region));
 
     public static IAmazonSQS NewSqsClient() => new AmazonSQSClient(Credentials(), RegionEndpoint.GetBySystemName(Settings.Region));
 
