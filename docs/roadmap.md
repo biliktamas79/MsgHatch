@@ -6342,18 +6342,107 @@ Open points for the owner:
 
 ### Phase 73: The error type Unauthenticated for the SES, Resend, and SNS clients
 
-Starting point: phase 67 added `Errors.Unauthenticated` and `Errors.CredentialsUnavailable` (D440), and the SMTP client uses them. The SES, Resend, and SNS clients still give `Errors.Unavailable` for refused credentials. The owner placed this phase before the release 1.0.0 (2026-12-04). It has no detailed plan yet, and its plan needs the approval of the owner before the code.
+Goal: the SES, Resend, and SNS clients give `Errors.Unauthenticated` for refused credentials, and the SES and SNS clients give `Errors.CredentialsUnavailable` when the AWS SDK has no credentials. So the history of the publish tries tells a refused key and a missing key from a failed network, as it does for the SMTP client (D440, D446 to D451).
 
-Goal: each client of a provider account gives `Errors.Unauthenticated` for refused credentials, so the history of the publish tries tells a refused key from a failed network (D440).
+Starting point: phase 67 added `Errors.Unauthenticated` and `Errors.CredentialsUnavailable` (D440), and the SMTP client uses them. The owner placed this phase before the release 1.0.0 (2026-12-04). The owner chose the recommendation of each open question of D446 to D451 (2026-12-05). The owner approved the plan of phase 73 with D446 to D451: "Approve the plan" (2026-12-05). The phase starts after phase 68 (D451):
+- When the owner merged PR #2 of phase 68, the branch starts from `main` at 0.19.0.
+- Else the branch starts from the tip of `claude/phase-68-8932da` at 0.19.0, and PR #2 merges first.
+- In both cases, the version of this phase is 0.20.0, and its README entries come after the entries 0.19.0 of phase 68.
+- When the owner does not merge phase 68, the branch starts from `main` at 0.18.0, this phase takes 0.19.0, and phase 68 takes 0.20.0.
 
-Items for the plan:
-1. SES: the AWS error codes of refused credentials, for example `InvalidClientTokenId`, `SignatureDoesNotMatch`, and `UnrecognizedClientException`, give `Unauthenticated`.
-2. Resend: the replies that mean a refused API key, for example 401, give `Unauthenticated`. The plan checks each such reply in the docs of Resend.
-3. SNS: the AWS error codes of item 1 give `Unauthenticated`.
-4. A credential source of the host that fails, if a client has one, gives `Errors.CredentialsUnavailable`, as the token source of SMTP does.
-5. The unit tests of each mapping, the error tables of the READMEs, the design rows of the error mapping of each client, and the version raise of the rules for each phase.
+The owner merged PR #2 of phase 68 into `main` (`d4634a0`, 2026-12-05). So the branch starts from `main` at 0.19.0, and the version of this phase is 0.20.0.
 
-Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes.
+The facts of the code below are from `99a8c66`, at the version 0.18.0. Phase 68 changes no file of the clients, the logs, or the tests that this phase changes. Both phases add an entry to the READMEs of the 3 packages:
+- The SES client gives `Unavailable` and the Critical event 2100 "Amazon SES refuses each email of the account" for each AWS error with the status 403, so also for a refused key (G-3 of D385). A 401 `NotAuthorized` gives `Exception`.
+- The SNS client gives `Exception` and no log for a refused key. The SDK gives `InvalidClientTokenId` as the base exception of SNS, and no rule of D302 takes it. A missing permission with no type of its own, for example `AccessDenied`, also gives `Exception`. Only `NotFoundException`, `AuthorizationErrorException`, and the KMS exceptions give `Unavailable` and the Critical event 2310. `InvalidSecurityException` gives `Exception`. So the item "SNS gives `Unavailable` for refused credentials" of the first text of this phase was not correct.
+- The Resend client gives `Unavailable` and the Critical event 3000 for each 401 of a send, and for a 403 `restricted_api_key` or `suspended_api_key` of a send (D138). Its health check gives `Unavailable` for each error other than 429, and no log.
+- With no AWS credentials, the SES and SNS clients give `Exception` with the name of the exception type, for example `Amazon SES: AmazonClientException`.
+- No code of the dispatch or of the delivery compares an error type with `Unavailable`. The dispatchers compare only `Exception`, `Conflict`, and `OperationCancelled`, and the channel check gives only the code and the name of the error of the health check (D283). So the two transient types act as `Unavailable`: the message stays pending, and the error counts toward `ErrorThreshold` (D86).
+- No library project references the three packages, so no other package gets an entry of D372.
+
+Checked facts (2026-12-04, from the AWS docs, the Resend docs, the code, and probe programs in a temporary folder with `AWSSDK.Core` 4.1.1.3, `AWSSDK.SimpleEmailV2` 4.1.1.1, and `AWSSDK.SimpleNotificationService` 4.1.0.3 from the local NuGet cache):
+
+| Fact | Source |
+|---|---|
+| The common errors of SES v2 list `UnrecognizedClientException` 403 (an access key that AWS does not know), `IncompleteSignature` 403, `ExpiredTokenException` 403, `AccessDeniedException` 403, `NotAuthorized` 401, and `OptInRequired` 403. They do not list `InvalidClientTokenId`, `SignatureDoesNotMatch`, `InvalidSignatureException`, or `MissingAuthenticationToken`. `SendEmail` adds `AccountSuspendedException`, `SendingPausedException`, `MessageRejected`, and other errors of the email, and `GetAccount` adds `BadRequestException` and `TooManyRequestsException`. | `https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html`, `API_SendEmail.html`, `API_GetAccount.html` |
+| The common errors of SNS list `UnrecognizedClientException` 403, `IncompleteSignature` 400, `ExpiredTokenException` 403, `MissingAuthenticationToken` 403, `AccessDeniedException` 403, `NotAuthorized` 401, `OptInRequired` 403, and `RequestExpired` 400. `Publish` and `GetTopicAttributes` add `InvalidSecurity` 403 "The credential signature isn't valid" and `AuthorizationError` 403. The page does not list `InvalidClientTokenId` or `SignatureDoesNotMatch`. | `https://docs.aws.amazon.com/sns/latest/api/CommonErrors.html`, `API_Publish.html`, `API_GetTopicAttributes.html` |
+| With the example key of the AWS docs, which belongs to no account, SES v2 `GetAccount` in `eu-west-1` gives `AmazonSimpleEmailServiceV2Exception` with `UnrecognizedClientException` and 403, and SNS `GetTopicAttributes` gives `AmazonSimpleNotificationServiceException` with `InvalidClientTokenId` and 403. A temporary key with a session token gives the same codes. | A probe against the endpoints of AWS, with no account of the owner |
+| The SDK gives each code of D446 and D447 as the base exception of the service, with the code in `ErrorCode` and the status in `StatusCode`, for an answer of SES v2 in JSON and of SNS in XML. Only `InvalidSecurityException` and `AuthorizationErrorException` of SNS have a type of their own. | A probe on a fake HTTP handler, as `FakeSesHttp` and `FakeSnsHttp` do |
+| With no credentials, the default credential chain throws `AmazonClientException` "Failed to resolve AWS credentials", and with `AWS_PROFILE` set to a missing profile, as in `NoAwsCredentials` of the unit tests, it throws `ProfileNotFoundException`. A credential object of the host that throws gives its exception to the caller with no change, also an `AmazonServiceException`. In each case the handler gets no request. | A probe on a fake HTTP handler |
+| `AmazonServiceException` and `AmazonClientException` both derive from `Exception`. In `AWSSDK.Core`, `ProfileNotFoundException`, `MissingRuntimeDependencyException`, `AmazonAccountIdException`, and `AWSCommonRuntimeException` derive from `AmazonClientException`. `ProcessAWSCredentialException`, `FederatedAuthenticationFailureException`, and `FederatedAuthenticationCancelledException` derive from `Exception`. A client with no region throws `AmazonClientException` "No RegionEndpoint or ServiceURL configured" when it is built. | A reflection probe of `AWSSDK.Core` 4.1.1.3 |
+| `AWSSDK.Core` 4.1.1.3 records the clock skew of each response, also of an error, and signs the next request with the corrected time. With `MaxErrorRetry` 0, an answer `SignatureDoesNotMatch` with a `Date` one hour ahead gave a second request whose `X-Amz-Date` was one hour ahead. The core has the codes `RequestTimeTooSkewed`, `SignatureDoesNotMatch`, and `InvalidSignatureException` as clock skew codes. | `ClockSkewPipelineHelper` in `AWSSDK.Core.xml`, a probe on a fake HTTP handler, and the strings of `AWSSDK.Core.dll` |
+| The errors page of Resend gives `missing_api_key` 401, `validation_error` "API key is invalid" 400 for each endpoint other than a send and 401 for a send, `restricted_api_key` 401 "This API key is restricted to only send emails" and 403 "API key is not active", and `suspended_api_key` 403 "This API key is suspended". The introduction gives 401 for a missing key and 403 for an invalid key, so the two pages do not agree. Neither page has an error of a suspended account. | `https://resend.com/docs/api-reference/errors`, `https://resend.com/docs/api-reference/introduction` |
+| With a made-up key, Resend answers `POST /emails` with 401 `validation_error` "API key is invalid", and `GET /domains` with 400 `validation_error`. With no key, it answers both with 401 `missing_api_key`. | A probe with `curl`, with no account of the owner |
+| The event ids 2101, 2102, 2311, and 2312 are free. | The `[LoggerMessage]` attributes of `src` |
+| Phase 68 contains `99a8c66`. In the 3 packages, it changes only the README entries, the flag `IsAotCompatible`, and the suppression of IL2026 of `SenderName`. It uses D442 to D445. | `git diff` of `origin/claude/phase-68-8932da` |
+| No probe downloaded a package: the cache had 1,172 package folders before and after each run. | The probe runs |
+
+1. The internal file `src/Shared/AwsCredentialFailures.cs` (D446, D449), which the SES and SNS packages compile, as they compile `AwsRetryAfter.cs`:
+   - `IsRefused(AmazonServiceException)` is true for the codes of D446.
+   - `IsSourceFailure(Exception)` is true for `AmazonClientException` and each subclass, `ProcessAWSCredentialException`, `FederatedAuthenticationFailureException`, and `FederatedAuthenticationCancelledException`.
+2. The mapping of the SES client (D446, D447, D449, D450), in this order:
+   1. A cancelled token gives `OperationCancelled`, and then the classifiers of the host decide, as today.
+   2. `TooManyRequestsException` and `LimitExceededException` give `RateLimited`, as today.
+   3. A refused credential gives `Unauthenticated` and the Critical event 2101, with the AWS error code as the reason.
+   4. A failed credential source gives `CredentialsUnavailable` and the Critical event 2102, with the name of the exception type as the reason.
+   5. `SendingPausedException`, `AccountSuspendedException`, and each other AWS error with the status 401 or 403 give `Unavailable` and the Critical event 2100.
+   6. The other rules stay as they are.
+
+   The health check uses the same mapping. The message of each error stays `Amazon SES: {name of the exception type}`.
+3. The mapping of the SNS client (D446, D447, D449, D450), in this order:
+   1. A cancelled token, the classifiers of the host, and the throttle rule, as today.
+   2. A refused credential, also `InvalidSecurityException`, gives `Unauthenticated` and the Critical event 2311, with the AWS error code as the reason.
+   3. A failed credential source gives `CredentialsUnavailable` and the Critical event 2312, with the name of the exception type as the reason.
+   4. `NotFoundException`, `AuthorizationErrorException`, the KMS exceptions of D302, and each other AWS error with the status 401 or 403 give `Unavailable` and the Critical event 2310. The reason stays the name of the exception type. The base exception of SNS gives its AWS error code as the reason.
+   5. The other rules stay as they are.
+4. The Resend client (D448):
+   - A send: each 401, and a 403 `restricted_api_key` or `suspended_api_key`, give `Unauthenticated` and the Critical event 3000, in place of `Unavailable`.
+   - The health check: a 401 other than `restricted_api_key`, a 400 `validation_error`, and a 403 `restricted_api_key` or `suspended_api_key` give `Unauthenticated`, with no log. A 401 `restricted_api_key` stays a success, and a 429 stays `RateLimited`.
+5. The log events (D450): `Log` of the SES package gets 2101 `CredentialsRefused` and 2102 `CredentialsUnavailable`, and `Log` of the SNS package gets 2311 and 2312. Each one is Critical, and has only `Reason`, as 2100 and 2310 do. No event holds the text of an exception, an address, a key, or a header value.
+6. The READMEs:
+   - Each of the 3 packages gets a section "Errors" with the table of its mapping, in the form of the README of the SMTP client: the failure, the error type, and the log event. The section "Permissions" of SES keeps the IAM actions, and points to the section "Errors".
+   - The sections of SES and SNS name the default credential chain of the AWS SDK, and a classifier of the host for the exceptions of its own credential provider (D141).
+   - Each of the 3 packages gets the entry of the version of D451, which starts with "Breaking:".
+7. The design: D446 to D451. D138 names D448, and D302 names D446, D447, and D449. D440 names phase 73 in place of "a later phase". The rows `Unauthenticated` and `CredentialsUnavailable` of the table of `Errors` (section 4.4) get the AWS examples. The ranges of section 4.16 do not change.
+8. The integration tests, which skip with no settings, as the other tests of each project do:
+   - SES and SNS: a client with the example key of the AWS docs gives `Unauthenticated` for a send and for the health check.
+   - Resend: a client with a made-up key gives `Unauthenticated` for a send and for the health check.
+9. `VersionPrefix` raises the minor (D451).
+
+Not in this phase:
+- The AWS error code in the message of an error. The message keeps the name of the exception type, and the reason of the log event holds the code.
+- A credential source of MsgHatch for AWS. The host configures the credentials of the AWS SDK.
+- `RequestExpired`: it comes from a slow request or a wrong clock, not from a credential, so it keeps `Exception`.
+- The Wolverine and SignalR clients, which have no credentials of a provider.
+- A probe of a wrong secret with a valid key id against AWS, which needs a key of the owner. So `SignatureDoesNotMatch` and `InvalidSignatureException` come from the clock skew codes of the SDK, not from an answer of SES or SNS.
+
+Checks before the code: none. The checked facts settle each behavior of the SDK and of Resend that the plan depends on.
+
+Tests, each one failed first:
+- `AmazonSimpleEmailServiceClientUnitTests`:
+  - `ExceptionRows` gets a row for each code of D446 with the status 403 and the expected code 401, a 401 `NotAuthorized` with 503, and a row for each exception of D449 with 424.
+  - `SendAsync_RefusedCredentialsOfTheRealSdk_ReturnsUnauthenticated_D446`: `FakeSesHttp` answers 403 with each code of D446, so the test covers the SDK that keeps the code.
+  - The events: a refused credential gives 2101 with the AWS error code, a failed credential source gives 2102 with the name of the exception type, and no record and no error message holds the text of the exception.
+  - `SendAsync_NoAwsCredentials_ReturnsCredentialsUnavailableAndSendsNoRequest_D449`: a real SDK client with the default credential chain on a fake handler, in the test process with no AWS credentials. The handler gets no request.
+  - `CheckHealthAsync`: a refused key gives `Unauthenticated`, and no credentials give `CredentialsUnavailable`.
+- `AmazonSnsBrokerClientUnitTests`: the same cases with `FakeSnsHttp`, `InvalidSecurityException` in the rows of D446, and the rows of D447 for `AccessDenied`, `AccessDeniedException`, `NotAuthorized`, and `OptInRequired` with 503 and the event 2310 with the AWS error code. The row "another SNS exception" takes another type of the SNS model.
+- `ResendEmailClientUnitTests`: the rows of the key errors of `ErrorResponseRows` expect 401. `HealthErrorRows` gets 401 for a 400 `validation_error`, a 401 `missing_api_key`, a 403 `restricted_api_key`, and a 403 `suspended_api_key`. The event 3000 stays.
+- The integration tests of item 8.
+- `ReadmeUnitTests` of the 3 packages.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 73 with D446 to D451 of the credential errors of the AWS and Resend clients"
+2. "Give Unauthenticated for refused AWS credentials" (D446, D450)
+3. "Give Unavailable for each missing AWS permission" (D447)
+4. "Give CredentialsUnavailable when the AWS SDK has no credentials" (D449, D450)
+5. "Give Unauthenticated for a refused Resend API key" (D448)
+6. "Test the refused credentials against the endpoints of AWS and Resend"
+7. "Describe the credential errors in the design and the READMEs"
+8. "Raise the version to 0.20.0"
+9. "Record the commits and the checked facts of phase 73 in the plan"
+10. "Record phase 73 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 45 packages of the version of D451, and `pwsh ./aot-check.ps1` of phase 68 passes. When the owner allows the run, the SES, Resend, and SNS integration tests pass on the accounts of the owner.
 
 ### Release 1.0.0
 
