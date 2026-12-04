@@ -80,7 +80,7 @@ function Get-ListFailures([string]$kind, [string[]]$actual) {
 
 function Get-ProbeFailures {
     $probe = [xml](Get-Content $probeProject -Raw)
-    Get-ListFailures 'project reference' @($probe.SelectNodes('//ProjectReference') | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Include) })
+    Get-ListFailures 'project reference' @($probe.SelectNodes('//ProjectReference') | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Include.Replace('\', '/')) })
     Get-ListFailures 'trimmer root' @($probe.SelectNodes('//TrimmerRootAssembly') | ForEach-Object { $_.Include })
 }
 
