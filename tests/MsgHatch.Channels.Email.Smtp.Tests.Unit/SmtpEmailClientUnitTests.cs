@@ -673,7 +673,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     }
 
     [Fact]
-    public async Task SendAsync_TokenSourceThatGivesAnError_GivesUnavailableAndTheCriticalEvent3500WithNoConnection_D408()
+    public async Task SendAsync_TokenSourceThatGivesAnError_GivesUnavailableAndTheCriticalEvent3502WithNoConnection_D408()
     {
         // Arrange
         var logger = new FakeLogger<SmtpEmailClient>();
@@ -684,12 +684,12 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         Assert.Equal(
-            (Errors.Unavailable, 3500, LogLevel.Critical, 0),
+            (Errors.Unavailable, 3502, LogLevel.Critical, 0),
             (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
     }
 
     [Fact]
-    public async Task SendAsync_TokenSourceThatThrows_GivesUnavailableAndTheCriticalEvent3500WithNoConnection_D408()
+    public async Task SendAsync_TokenSourceThatThrows_GivesUnavailableAndTheCriticalEvent3502WithNoConnection_D408()
     {
         // Arrange
         var logger = new FakeLogger<SmtpEmailClient>();
@@ -700,7 +700,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         Assert.Equal(
-            (Errors.Unavailable, 3500, LogLevel.Critical, 0),
+            (Errors.Unavailable, 3502, LogLevel.Critical, 0),
             (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
     }
 

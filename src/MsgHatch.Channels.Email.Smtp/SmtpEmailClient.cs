@@ -218,9 +218,8 @@ public sealed class SmtpEmailClient(
 
     private Error TokenSourceError(string cause, Exception? exception)
     {
-        var reason = $"{nameof(ISmtpAccessTokenSource)} {cause}";
-        _logger.AuthenticationFailed(status: null, reason);
-        return new Error(Errors.Unavailable, $"SMTP: {reason}", exception);
+        _logger.TokenSourceFailed(cause);
+        return new Error(Errors.Unavailable, $"SMTP: {nameof(ISmtpAccessTokenSource)} {cause}", exception);
     }
 
     private Error TlsError(Exception exception)

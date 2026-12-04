@@ -10,11 +10,16 @@ internal static partial class Log
 {
     [LoggerMessage(
         EventId = 3500, Level = LogLevel.Critical,
-        Message = "The login of the SMTP account failed: {Status} {Reason}. An administrator must act.")]
+        Message = "The SMTP server refuses the login of the account: {Status} {Reason}. An administrator must act.")]
     public static partial void AuthenticationFailed(this ILogger logger, int? status, string reason);
 
     [LoggerMessage(
         EventId = 3501, Level = LogLevel.Critical,
         Message = "TLS of the SMTP connection failed: {Reason}. An administrator must act.")]
     public static partial void TlsFailed(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        EventId = 3502, Level = LogLevel.Critical,
+        Message = "The access token source of the SMTP client gave no token: {Reason}. An administrator must act.")]
+    public static partial void TokenSourceFailed(this ILogger logger, string reason);
 }
