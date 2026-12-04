@@ -87,7 +87,7 @@ Each method gives an `ErrorOr` value. An event type with no registration gives `
 
 A tenant service, for example a store, a router, or a composer, is a keyed service with a `TenantKey` key, so each tenant gets its own instance. The data of a message keeps its tenant: the context, the received message, and each outgoing message. A user id and a company id are unique only inside one tenant.
 
-By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores<TTenantSource>` of `MsgHatch.Data.Sqlite`. The host then implements `ITenantSource`, which lists the tenants that have their own storage. The management routes of the `.AspNetCore` packages ask its `ContainsAsync` for one tenant. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
+By default, all tenants share one storage. A storage package can give each tenant its own storage, for example `UseSqliteTenantStores` of `MsgHatch.Data.Sqlite`. A host selects one tenant source, which lists the tenants (D393). `UseTenantSource<TTenantSource>()` selects a source of the host, which implements `ITenantSource`. A second selection of a tenant source gives a setup error at the start of the host, and so does a storage for each tenant with no selected source. The management routes of the `.AspNetCore` packages ask the selected source with `ContainsAsync` for one tenant, also with one shared storage. The default reads the whole list, so a source that reads a database overrides `ContainsAsync` with a query of one tenant.
 
 ## Traffic monitoring
 
@@ -121,7 +121,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims and the results of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
 | `IDispatchSignal` | The wake-up of the dispatch loops in other processes. | `UseDispatchSignal` |
-| `ITenantSource` | The tenants that have their own storage. | `UseStorageForEachTenant`, which a storage package calls |
+| `ITenantSource` | The tenants of a storage for each tenant, and the known tenants of the management routes. | `UseTenantSource` |
 | `IExceptionClassifier<TClient>` | The mapping of an exception of a library that the client package does not reference. | `AddExceptionClassifier` |
 | `ITrafficQueries` | The scopes and the closed seconds of the live traffic. | `UseTrafficQueries`, for example the client of a traffic hub |
 | `ITrafficScopeResolver` | The company of the target of a try, for the seconds of a company. | `UseSubscriptions`, or a `Replace` of the singleton after the setup calls |
@@ -251,6 +251,10 @@ Each further route of an event allocates about 300 B. The bytes of one send are 
 The traffic monitor keeps about 53 B for a closed second of a tenant with no traffic in that second. It keeps about 453 B for a busy second with 2 received rows and 6 outgoing rows. So with the default `HistorySeconds` of 600, a busy tenant keeps about 270 KB. A tenant with no traffic in its kept seconds and no watcher keeps no memory.
 
 ## Version history
+
+### 0.17.0 (2026-12-04)
+
+- `UseTenantSource<TTenantSource>()` and its factory overload select the tenant source of the host apart from the storage, with its logging wrapper (D393). A second selection of a tenant source gives a setup error with the names of both setup methods. `UseStorageForEachTenant` has an overload with no tenant source, which takes the selected source, and the startup validation fails when no setup method selects one. The overloads with a tenant source stay.
 
 ### 0.16.1 (2026-12-03)
 

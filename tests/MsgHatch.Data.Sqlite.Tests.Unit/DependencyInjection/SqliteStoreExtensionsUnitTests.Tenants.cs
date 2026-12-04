@@ -59,6 +59,39 @@ public sealed partial class SqliteStoreExtensionsUnitTests
     }
 
     [Fact]
+    public async Task UseSqliteTenantStores_NoTypeParameterAndUseTenantSource_MakesTheFileOfEachTenantOfThatSource_D393()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: _folder.Section);
+        services.AddSingleton(new FixedTenants([_t1.Tenant!.Value, _t2.Tenant!.Value]));
+        services.AddMsgHatch().AddTestChannel().UseTenantSource<FixedTenantSource>().UseSqliteTenantStores();
+        await using var provider = services.Build();
+
+        // Act
+        await provider.GetRequiredService<IOutboxDispatchStore>().ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal(["msghatch-t1.db", "msghatch-t2.db", "msghatch.db"], _folder.FileNames);
+    }
+
+    [Fact]
+    public async Task UseSqliteTenantStores_NoTypeParameterAndNoTenantSource_FailsTheStartupValidation_D393()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: _folder.Section);
+        services.AddMsgHatch().UseSqliteTenantStores(); // no tenant source
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseSqliteTenantStores needs a tenant source", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task UseSqliteTenantStores_MessagesOfTwoTenantsAndOfNoTenant_KeepsEachMessageInTheFileOfItsKey()
     {
         // Arrange

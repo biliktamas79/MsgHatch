@@ -123,9 +123,9 @@ The outbox dispatch store keeps the state of each channel as insert-only `Channe
 
 A host can keep one storage for each tenant, for example one SQLite file for each tenant (D125). The setup methods of one shared storage do not change.
 
-- The consumer implements `ITenantSource`. `GetTenantsAsync` gives each tenant that has its own storage, in the order of the turns of the claims. A tenant that the source does not give gets no claim, and a management route with that `tenantId` gives 404 (D370), so the source must give each tenant that has messages. A management route asks `ContainsAsync` for one tenant. Its default reads the whole list, so a source that reads a store overrides it with a query of one tenant.
+- A setup method selects the tenant source, for example `UseTenantSource<TTenantSource>()` for a source of the host (D393). With no selected source, the startup validation fails. `GetTenantsAsync` gives each tenant that has its own storage, in the order of the turns of the claims. A tenant that the source does not give gets no claim, and a management route with that `tenantId` gives 404 (D370), so the source must give each tenant that has messages. A management route asks `ContainsAsync` for one tenant. Its default reads the whole list, so a source that reads a store overrides it with a query of one tenant.
 - The storage package registers one store instance for each key, on the storage of that key. The key `TenantKey.None` uses the system storage: the messages with no tenant, the state rows of the channels, and the registry settings.
-- The package calls `UseStorageForEachTenant<TTenantSource>` with four functions: the inbox tenant store, the inbox dispatch store, the outbox tenant store, and the outbox dispatch store of one key. The core then registers the dispatch composites `TenantInboxDispatchStore` and `TenantOutboxDispatchStore`. A tenant store needs no composite, because it uses only the storage of its key.
+- The package calls `UseStorageForEachTenant` with four functions: the inbox tenant store, the inbox dispatch store, the outbox tenant store, and the outbox dispatch store of one key. The core then registers the dispatch composites `TenantInboxDispatchStore` and `TenantOutboxDispatchStore`. A tenant store needs no composite, because it uses only the storage of its key.
 
 A claim of a composite:
 
@@ -351,7 +351,7 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 
 ### 3.9 A file for each tenant
 
-`UseSqliteTenantStores<TTenantSource>` keeps one database file for each tenant (section 1.10, D125). `SqliteTenantStoreOptions` binds from the section `SqliteTenants` under the root of `AddMsgHatch`, by default `MsgHatch:SqliteTenants`:
+`UseSqliteTenantStores` keeps one database file for each tenant (section 1.10, D125), with the selected tenant source (D393). `SqliteTenantStoreOptions` binds from the section `SqliteTenants` under the root of `AddMsgHatch`, by default `MsgHatch:SqliteTenants`:
 
 | Option | Example | Rule |
 |---|---|---|
@@ -761,6 +761,6 @@ A consumer can write a store for another storage. Do these steps:
 5. Register the store with `UseInboxStore`, `UseOutboxStore`, `UseInboxDispatchStore`, and `UseOutboxDispatchStore`, with `UseSubscriptionStore`, or with `UseRegistrySettingsStore`.
 6. Add one subclass of each contract base class, for example `OutboxStoreTestsBase<TStore>`, `SubscriptionStoreTestsBase<TStore>`, and `RegistrySettingsStoreTestsBase<TStore>` (section 5.5 of the design).
 7. Keep a schema version in your storage, and a golden-file sample for each released version of your own types.
-8. For one storage for each tenant, call `UseStorageForEachTenant<TTenantSource>` with the four parts of the storage of each key, in place of the four methods of step 5 (section 1.11).
+8. For one storage for each tenant, call `UseStorageForEachTenant` with the four parts of the storage of each key, in place of the four methods of step 5 (section 1.11).
 
 The in-memory stores of `MsgHatch.Domain` follow each rule and pass each contract base class, so they are the reference implementation (D119).

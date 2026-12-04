@@ -446,10 +446,34 @@ public sealed class MsgHatchBuilder
         AddOutboxDispatchStore(factory, setupMethod ?? nameof(UseOutboxDispatchStore));
 
     /// <summary>
-    /// Selects one storage for each tenant (D125, section 4.5). It registers the tenant source with its logging wrapper,
-    /// the tenant stores of each key from the functions, and <see cref="TenantInboxDispatchStore"/> and
-    /// <see cref="TenantOutboxDispatchStore"/> as the dispatch stores, each with its logging wrapper. The storage
-    /// packages call it.
+    /// Selects the tenant source of the host as a singleton, with its logging wrapper (D393). A storage for each tenant asks
+    /// it for the tenants of the claims, and the management routes ask it for the tenant of a request (D370). With one shared
+    /// storage, only the management routes ask it. A second selection of a tenant source gives a setup error (D62).
+    /// </summary>
+    /// <typeparam name="TTenantSource">The tenant source of the host.</typeparam>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantSource<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TTenantSource>()
+        where TTenantSource : class, ITenantSource =>
+        UseTenantSource(static services => ActivatorUtilities.CreateInstance<TTenantSource>(services));
+
+    /// <summary>Selects the tenant source with a factory, for example for a test substitute (D393).</summary>
+    /// <param name="factory">The factory of the tenant source.</param>
+    /// <param name="setupMethod">The setup method that selects the source, so that a second selection names it (D62).</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseTenantSource(Func<IServiceProvider, ITenantSource> factory, string? setupMethod = null)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        Setup.Select(typeof(ITenantSource), setupMethod ?? nameof(UseTenantSource));
+        Services.AddSingleton(services => Loggers.Wrap(
+            services, factory(services),
+            static (services, inner) => new TenantSourceLoggingWrapper(
+                inner, Loggers.For<TenantSourceLoggingWrapper>(services), services.GetRequiredService<TimeProvider>())));
+        return this;
+    }
+
+    /// <summary>
+    /// Selects one storage for each tenant with the tenant source of the host (D125, D393), as
+    /// <see cref="UseTenantSource{TTenantSource}"/> and the overload with no tenant source do together.
     /// </summary>
     /// <typeparam name="TTenantSource">The tenant source of the consumer.</typeparam>
     /// <param name="inbox">The inbox tenant store of one key.</param>
@@ -469,7 +493,11 @@ public sealed class MsgHatchBuilder
             static services => ActivatorUtilities.CreateInstance<TTenantSource>(services), inbox, inboxDispatch, outbox, outboxDispatch,
             setupMethod);
 
-    /// <summary>Selects one storage for each tenant with a factory of the tenant source, for example for a test substitute.</summary>
+    /// <summary>
+    /// Selects one storage for each tenant with a factory of the tenant source, for example for a test substitute, as
+    /// <see cref="UseTenantSource(Func{IServiceProvider, ITenantSource}, string?)"/> and the overload with no tenant source do
+    /// together (D393).
+    /// </summary>
     /// <param name="tenantSource">The factory of the tenant source.</param>
     /// <param name="inbox">The inbox tenant store of one key.</param>
     /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
@@ -486,16 +514,36 @@ public sealed class MsgHatchBuilder
         string? setupMethod = null)
     {
         ArgumentNullException.ThrowIfNull(tenantSource);
+        var method = setupMethod ?? nameof(UseStorageForEachTenant);
+        return UseTenantSource(tenantSource, method).UseStorageForEachTenant(inbox, inboxDispatch, outbox, outboxDispatch, method);
+    }
+
+    /// <summary>
+    /// Selects one storage for each tenant (D125, section 4.5) with the tenant source that
+    /// <see cref="UseTenantSource{TTenantSource}"/> or another tenant source method selects (D393). It registers the tenant
+    /// stores of each key from the functions, and <see cref="TenantInboxDispatchStore"/> and
+    /// <see cref="TenantOutboxDispatchStore"/> as the dispatch stores, each with its logging wrapper. With no selected tenant
+    /// source, the startup validation fails. The storage packages call it.
+    /// </summary>
+    /// <param name="inbox">The inbox tenant store of one key.</param>
+    /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="outbox">The outbox tenant store of one key.</param>
+    /// <param name="outboxDispatch">The outbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="setupMethod">The setup method of a storage package that calls this method, so that a second selection names it (D62).</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder UseStorageForEachTenant(
+        Func<IServiceProvider, TenantKey, IInboxStore> inbox,
+        Func<IServiceProvider, TenantKey, IInboxDispatchStore> inboxDispatch,
+        Func<IServiceProvider, TenantKey, IOutboxStore> outbox,
+        Func<IServiceProvider, TenantKey, IOutboxDispatchStore> outboxDispatch,
+        string? setupMethod = null)
+    {
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(inboxDispatch);
         ArgumentNullException.ThrowIfNull(outbox);
         ArgumentNullException.ThrowIfNull(outboxDispatch);
         var method = setupMethod ?? nameof(UseStorageForEachTenant);
-        Setup.Select(typeof(ITenantSource), method);
-        Services.AddSingleton(services => Loggers.Wrap(
-            services, tenantSource(services),
-            static (services, inner) => new TenantSourceLoggingWrapper(
-                inner, Loggers.For<TenantSourceLoggingWrapper>(services), services.GetRequiredService<TimeProvider>())));
+        Setup.StorageForEachTenantMethod = method;
         Services.AddSingleton(services => new TenantInboxDispatchStore(
             services.GetRequiredService<ITenantSource>(), key => inboxDispatch(services, key),
             MaxPollIntervalOf(services, OptionNames.Inbox), Loggers.For<TenantInboxDispatchStore>(services)));

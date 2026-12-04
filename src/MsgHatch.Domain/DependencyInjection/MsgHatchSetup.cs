@@ -30,6 +30,9 @@ internal sealed class MsgHatchSetup(string configSectionPath)
 
     public IOpenRouterFactory? OpenRouterFactory { get; set; }
 
+    /// <summary>The setup method that selects one storage for each tenant, which needs a selected tenant source (D393), or null.</summary>
+    public string? StorageForEachTenantMethod { get; set; }
+
     public void Select(Type service, string setupMethod) => Selections.Add(new ImplementationSelection(service, setupMethod));
 
     public string SectionPathOf(string sectionKey) => $"{ConfigSectionPath}:{sectionKey}";

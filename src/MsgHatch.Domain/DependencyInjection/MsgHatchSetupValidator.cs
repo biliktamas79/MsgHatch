@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 
 namespace MsgHatch.Domain.DependencyInjection;
@@ -9,7 +10,7 @@ namespace MsgHatch.Domain.DependencyInjection;
 /// <summary>
 /// The startup validation of the setup (section 4.7): the outbox stores, one root of the configuration sections (D328),
 /// one selection for each interface (D62), one value in code for each shared options class (D150), a registry settings
-/// store for the stored registry (section 4.20), one transport for each channel (D129), unique content types, unique message type names, and the rules of the channel
+/// store for the stored registry (section 4.20), a tenant source for a storage for each tenant (D393), one transport for each channel (D129), unique content types, unique message type names, and the rules of the channel
 /// registrations and the payload loaders of each message type (D135). With the role
 /// <see cref="MsgHatchRoles.Consumer"/>, a router for each message type (D95), and with the role
 /// <see cref="MsgHatchRoles.Publisher"/>, at least one transport (D105). With no role, no message type and no outbox store
@@ -24,6 +25,7 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
         [
             .. roles == MsgHatchRoles.None ? MessageTypesOfAHostWithNoRole() : MissingOutboxStores(),
             .. MissingRegistrySettingsStore(),
+            .. MissingTenantSource(),
             .. OtherConfigSectionPaths(),
             .. Duplicates(setup.Selections, "select an implementation of", "Only one setup method may select the implementation of an interface (D62)."),
             .. Duplicates(setup.SharedOptionsValues, "give a value in code to", "Only one setup method may give a value in code to a shared options class (D150)."),
@@ -54,6 +56,11 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
     private IEnumerable<string> MissingRegistrySettingsStore() =>
         IsSelected(typeof(IRegistryWriter)) && !IsSelected(typeof(IRegistrySettingsStore))
             ? ["UseStoredRegistry needs a registry settings store, but no setup method selects an IRegistrySettingsStore. Call UseInMemoryStores, UseFileStores, UseSqliteStores, or UseRegistrySettingsStore."]
+            : [];
+
+    private IEnumerable<string> MissingTenantSource() =>
+        setup.StorageForEachTenantMethod is { } method && !IsSelected(typeof(ITenantSource))
+            ? [$"{method} needs a tenant source, because it keeps one storage for each tenant (D393), but no setup method selects an ITenantSource. Call UseTenantSource."]
             : [];
 
     private IEnumerable<string> OtherConfigSectionPaths() =>

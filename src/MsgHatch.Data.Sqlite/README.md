@@ -48,13 +48,16 @@ A call of a store with a cancelled token gives `Errors.OperationCancelled`, and 
 
 ## One database file for each tenant
 
-`UseSqliteTenantStores<TTenantSource>` keeps the messages of each tenant in a file of its own. The tenant source of the host gives the tenants that the dispatch loops ask. The management routes ask its `ContainsAsync` for one tenant, so a source that reads a database overrides it with a query of one tenant. The system file keeps the messages with no tenant, the down states of the channels, and the registry settings.
+`UseSqliteTenantStores` keeps the messages of each tenant in a file of its own. The selected tenant source gives the tenants that the dispatch loops ask (D393). `UseTenantSource<TTenantSource>()` of `MsgHatch.Domain` selects a source of the host. With no selected source, the startup validation fails. The management routes ask the source with `ContainsAsync` for one tenant, so a source that reads a database overrides it with a query of one tenant. The system file keeps the messages with no tenant, the down states of the channels, and the registry settings.
 
 [//]: # (snippet: tenants)
 ```csharp
 services.AddMsgHatch()
-    .UseSqliteTenantStores<ShopTenants>();
+    .UseTenantSource<ShopTenants>()
+    .UseSqliteTenantStores();
 ```
+
+`UseSqliteTenantStores<TTenantSource>()` stays, and selects the source of the host and the stores in one call.
 
 [//]: # (options: SqliteTenantStoreOptions)
 | Option | Type | Default | Rule |
@@ -75,6 +78,10 @@ services.AddMsgHatch()
 ```
 
 ## Version history
+
+### 0.17.0 (2026-12-04)
+
+- `UseSqliteTenantStores()` has an overload with no type parameter, which takes the tenant source that another setup method selects, for example `UseTenantSource<TTenantSource>()` (D393). With no selected source, the startup validation fails. The overload with a type parameter stays.
 
 ### 0.16.1 (2026-12-03)
 

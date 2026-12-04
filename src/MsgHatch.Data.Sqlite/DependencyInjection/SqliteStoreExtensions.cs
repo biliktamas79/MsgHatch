@@ -43,13 +43,8 @@ public static class SqliteStoreExtensions
         builder.UseSqliteStores(o => o.ConnectionString = connectionString);
 
     /// <summary>
-    /// Selects the SQLite stores with one database file for each tenant (D125): one <see cref="SqliteInboxStore"/> and
-    /// one <see cref="SqliteOutboxStore"/> for each key, as keyed singletons on the file of that key, as the tenant stores,
-    /// and the dispatch composites of the core through <c>UseStorageForEachTenant</c>. The key
-    /// <see cref="TenantKey.None"/> and <see cref="SqliteRegistrySettingsStore"/> use <c>SystemConnectionString</c>. The
-    /// stores create their tables one time for each connection string. The options bind from the section
-    /// <c>SqliteTenants</c> under the root of <c>AddMsgHatch</c>, by default <c>MsgHatch:SqliteTenants</c>, and a value
-    /// from code wins.
+    /// Selects the SQLite stores with one database file for each tenant and the tenant source of the host (D125, D393), as
+    /// <c>UseTenantSource</c> and the overload with no tenant source do together.
     /// </summary>
     /// <typeparam name="TTenantSource">The tenant source of the consumer, which lists the tenants with their own file.</typeparam>
     /// <param name="builder">The builder of the setup.</param>
@@ -58,6 +53,26 @@ public static class SqliteStoreExtensions
     public static MsgHatchBuilder UseSqliteTenantStores<TTenantSource>(
         this MsgHatchBuilder builder, Action<SqliteTenantStoreOptions>? configure = null)
         where TTenantSource : class, ITenantSource
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder
+            .UseTenantSource(static services => ActivatorUtilities.CreateInstance<TTenantSource>(services), nameof(UseSqliteTenantStores))
+            .UseSqliteTenantStores(configure);
+    }
+
+    /// <summary>
+    /// Selects the SQLite stores with one database file for each tenant (D125): one <see cref="SqliteInboxStore"/> and
+    /// one <see cref="SqliteOutboxStore"/> for each key, as keyed singletons on the file of that key, as the tenant stores,
+    /// and the dispatch composites of the core through <c>UseStorageForEachTenant</c>, with the tenant source that another
+    /// setup method selects, for example <c>UseTenantSource</c> (D393). The key <see cref="TenantKey.None"/> and
+    /// <see cref="SqliteRegistrySettingsStore"/> use <c>SystemConnectionString</c>. The stores create their tables one time
+    /// for each connection string. The options bind from the section <c>SqliteTenants</c> under the root of
+    /// <c>AddMsgHatch</c>, by default <c>MsgHatch:SqliteTenants</c>, and a value from code wins.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder UseSqliteTenantStores(this MsgHatchBuilder builder, Action<SqliteTenantStoreOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
         AddTenantOptions(builder, nameof(UseSqliteTenantStores), configure);
@@ -70,7 +85,7 @@ public static class SqliteStoreExtensions
         builder.Services.TryAddSingleton(static services => new SqliteRegistrySettingsStore(ConnectionStringOf(services, TenantKey.None)));
         return builder
             .UseRegistrySettingsStore(static services => services.GetRequiredService<SqliteRegistrySettingsStore>(), nameof(UseSqliteTenantStores))
-            .UseStorageForEachTenant<TTenantSource>(
+            .UseStorageForEachTenant(
                 static (services, key) => services.GetRequiredKeyedService<SqliteInboxStore>(key).For(key),
                 static (services, key) => services.GetRequiredKeyedService<SqliteInboxStore>(key),
                 static (services, key) => services.GetRequiredKeyedService<SqliteOutboxStore>(key).For(key),

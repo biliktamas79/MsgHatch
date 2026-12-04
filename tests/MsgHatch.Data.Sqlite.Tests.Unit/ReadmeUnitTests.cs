@@ -65,7 +65,8 @@ public sealed class ReadmeUnitTests
         // Act
         #region readme:tenants
         services.AddMsgHatch()
-            .UseSqliteTenantStores<ShopTenants>();
+            .UseTenantSource<ShopTenants>()
+            .UseSqliteTenantStores();
         #endregion
         await using var provider = services.Build();
 

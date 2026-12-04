@@ -1,0 +1,129 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Inbox;
+using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
+using NSubstitute;
+
+namespace MsgHatch.Domain.Tests.Unit.DependencyInjection;
+
+/// <summary>The selection of the tenant source apart from the storage (D393).</summary>
+public sealed partial class MsgHatchBuilderUnitTests
+{
+    [Fact]
+    public async Task UseTenantSource_AndAStorageWithASourceOfItsOwn_NamesBothSetupMethods_D393()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddSingleton(new FixedTenants([]));
+        services.AddMsgHatch().UseTenantSource<FixedTenantSource>().UseStorageForEachTenant<FixedTenantSource>(
+            static (_, key) => new InMemoryInboxStore().For(key), static (_, _) => new InMemoryInboxStore(),
+            static (_, key) => new InMemoryOutboxStore().For(key), static (_, _) => new InMemoryOutboxStore());
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseTenantSource and UseStorageForEachTenant select an implementation of ITenantSource.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UseStorageForEachTenant_NoTenantSource_FailsTheStartupValidation_D393()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseStorageForEachTenant(
+            static (_, key) => new InMemoryInboxStore().For(key), static (_, _) => new InMemoryInboxStore(),
+            static (_, key) => new InMemoryOutboxStore().For(key), static (_, _) => new InMemoryOutboxStore()); // no tenant source
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("UseStorageForEachTenant needs a tenant source", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UseStorageForEachTenant_WithTheSelectedSource_ClaimsTheTenantsOfThatSource_D393()
+    {
+        // Arrange
+        var source = ATenantSourceOfT1();
+        var services = TestHost.CreateServices();
+        services.AddKeyedSingleton(KeyedService.AnyKey, static (_, _) => new InMemoryInboxStore());
+        services.AddKeyedSingleton(KeyedService.AnyKey, static (_, _) => new InMemoryOutboxStore());
+        services.AddMsgHatch(static o => o.EnableLogging = false).UseTenantSource(_ => source).UseStorageForEachTenant(
+            static (tenantServices, key) => tenantServices.GetRequiredKeyedService<InMemoryInboxStore>(key).For(key),
+            static (services, key) => services.GetRequiredKeyedService<InMemoryInboxStore>(key),
+            static (tenantServices, key) => tenantServices.GetRequiredKeyedService<InMemoryOutboxStore>(key).For(key),
+            static (services, key) => services.GetRequiredKeyedService<InMemoryOutboxStore>(key));
+        await using var provider = services.Build();
+        await provider.GetRequiredKeyedService<IOutboxStore>(_t1).AddAsync([TestMessages.AnOutgoingMessage(tenant: _t1.Tenant, channel: TestChannel.Id)], Ct);
+
+        // Act
+        var claim = await provider.GetRequiredService<IOutboxDispatchStore>().ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal(_t1.Tenant, Assert.Single(claim.Value.Messages).Tenant);
+        _ = source.Received(1).GetTenantsAsync(Ct);
+    }
+
+    [Fact]
+    public async Task UseTenantSource_OneSharedStorage_PassesTheStartupValidation_D393()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseInMemoryStores().UseTenantSource(static _ => Substitute.For<ITenantSource>());
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Null(exception);
+    }
+
+    [Fact]
+    public async Task UseTenantSource_LoggingEnabled_ResolvesTheSourceAsItsLoggingWrapper()
+    {
+        // Arrange
+        var source = ATenantSourceOfT1();
+        source.ContainsAsync(_t1.Tenant!.Value, Arg.Any<CancellationToken>()).Returns(ErrorOr<bool>.ForValue(true));
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseTenantSource(_ => source);
+        await using var provider = services.Build();
+
+        // Act
+        var known = await provider.GetRequiredService<ITenantSource>().ContainsAsync(_t1.Tenant!.Value, Ct);
+
+        // Assert
+        Assert.Equal((true, 1503), (known.Value, Assert.Single(provider.LogRecords()).Id.Id));
+    }
+
+    [Fact]
+    public async Task UseTenantSource_TypeOfTheHost_CreatesThatTypeWithTheServicesOfTheHost()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddSingleton(new FixedTenants([_t1.Tenant!.Value]));
+        services.AddMsgHatch(static o => o.EnableLogging = false).UseInMemoryStores().UseTenantSource<FixedTenantSource>();
+        await using var provider = services.Build();
+        var source = provider.GetRequiredService<ITenantSource>();
+
+        // Act
+        var tenants = await source.GetTenantsAsync(Ct);
+
+        // Assert
+        Assert.IsType<FixedTenantSource>(source);
+        Assert.Equal([_t1.Tenant!.Value], tenants.Value);
+    }
+}
