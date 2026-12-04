@@ -661,6 +661,7 @@ An app with its own `DbContext` adds an event to the inbox in the transaction of
 | `MsgHatchOutbox` | One document for each outgoing message | `UX_MsgHatchOutbox_Id`, unique on `delivery.id`. `IX_MsgHatchOutbox_Due` on `(channel, delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"`. `IX_MsgHatchOutbox_Created`, `IX_MsgHatchOutbox_Target` on `(tenant, target.kind, target.id, delivery.createdAtUtc.t)`, and `IX_MsgHatchOutbox_Source` on `sourceMessageId`. From phase 64, `IX_MsgHatchOutbox_Purge` on `(delivery.status, delivery.lastTryAtUtc.t)` serves the purge (D385). |
 | `MsgHatchChannelState` | One document for each state row, with the ObjectId of `SinceUtc` as `_id`, and `channel`, `version`, `kind`, `sinceUtc`, `previousKind`, `previousDurationMs` (a 64-bit integer), `reason`, `nextCheckAtUtc`, `errorCode`, `errorName`, and `note` (D277) | `UX_MsgHatchChannelState_Version`, unique on `(channel, version)` |
 | `MsgHatchChannelEntry`, `MsgHatchMessageTypeEntry` | One document for each registry entry, with the name as `_id` (section 4.20 of the design) | Only `_id` |
+| `MsgHatchTenantEntry` | One document for each tenant of the tenant registry, with the tenant id as `_id` (section 1.12) | Only `_id` |
 | `msghatch_signals` | One document for each notification of the dispatch signal of section 5.9, with `topic`, `sender`, and `createdAtUtc` as a BSON date (D304) | `IX_msghatch_signals_Created` on `createdAtUtc`, a TTL index of one minute |
 
 - A store creates the indexes of its collection before its first operation, one time for each database in the process. The creation is idempotent, so two processes can do it at the same time. A failed creation is tried again at the next operation.
@@ -772,6 +773,14 @@ A state row is one `insertOne`, and a duplicate key of the unique index means th
 - A document is `{ _id: "Email", displayName, description, enabled, revision, lastModifiedAtUtc: { d, t } }`. A message type document also has `disabledChannels` as an array of channel names.
 - A new entry, with the revision 1, is an `insertOne`, and a stored name gives `Errors.Conflict`. A change is a `replaceOne` with the condition `revision: revision - 1`, and no matched document gives `Errors.Conflict`.
 - `GetEntriesAsync` sorts each list with the ordinal comparer. A field with another BSON type or an invalid name gives `Errors.SerializationFailed`.
+
+### 5.7.1 Tenant registry store
+
+`MongoDbTenantRegistryStore` keeps the tenants in `MsgHatchTenantEntry` (section 1.12, D391). `UseMongoDbStores` registers it.
+
+- A document is `{ _id: "north", displayName, description, revision, lastModifiedAtUtc: { d, t } }`. The tenant id is `_id`, so `GetTenantAsync` is a `find` on `_id` with the index `_id_`, and two ids that differ only in case are two documents.
+- A new entry, with the revision 1, is an `insertOne`, and a stored id gives `Errors.Conflict`. A change is a `replaceOne` with the condition `revision: revision - 1`, and no matched document gives `Errors.Conflict`.
+- `GetTenantsAsync` sorts the entries with the ordinal comparer. A field with another BSON type or an invalid tenant id gives `Errors.SerializationFailed`.
 
 ### 5.8 Connections, errors, and limits
 

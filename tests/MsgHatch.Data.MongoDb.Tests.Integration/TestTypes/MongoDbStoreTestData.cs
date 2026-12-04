@@ -34,6 +34,12 @@ public sealed class MongoDbOutboxStoreTestData(TestDatabase database) : IOutboxS
     }
 }
 
+/// <summary>The test data of the MongoDB tenant registry store. A reset deletes the documents.</summary>
+public sealed class MongoDbTenantRegistryStoreTestData(TestDatabase database) : ITenantRegistryStoreTestData
+{
+    public ValueTask ResetAsync(CancellationToken ct) => database.ResetAsync(ct);
+}
+
 /// <summary>The test data of the MongoDB registry settings store. A reset deletes the documents.</summary>
 public sealed class MongoDbRegistrySettingsStoreTestData(TestDatabase database) : IRegistrySettingsStoreTestData
 {

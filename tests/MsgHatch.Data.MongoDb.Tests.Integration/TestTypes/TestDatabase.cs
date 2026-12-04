@@ -14,6 +14,7 @@ public sealed class TestDatabase(IMongoDatabase database)
     [
         MongoDbInboxStore.CollectionName, MongoDbOutboxStore.CollectionName, MongoDbOutboxStore.ChannelStateCollectionName,
         MongoDbRegistrySettingsStore.ChannelEntryCollectionName, MongoDbRegistrySettingsStore.MessageTypeEntryCollectionName,
+        MongoDbTenantRegistryStore.TenantEntryCollectionName,
     ];
 
     public IMongoDatabase Database { get; } = database;

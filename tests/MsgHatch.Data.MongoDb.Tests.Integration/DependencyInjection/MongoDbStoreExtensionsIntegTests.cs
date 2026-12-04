@@ -4,6 +4,7 @@ using MsgHatch.Data.MongoDb.Tests.Integration.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
@@ -58,13 +59,13 @@ public sealed class MongoDbStoreExtensionsIntegTests(MongoDbFixture server)
         object[] stores =
         [
             provider.GetRequiredService<IInboxDispatchStore>(), provider.GetRequiredService<IOutboxDispatchStore>(),
-            provider.GetRequiredService<IRegistrySettingsStore>(),
+            provider.GetRequiredService<IRegistrySettingsStore>(), provider.GetRequiredService<ITenantRegistryStore>(),
         ];
 
         // Assert
         Assert.Equal(
             [provider.GetRequiredService<MongoDbInboxStore>(), provider.GetRequiredService<MongoDbOutboxStore>(),
-                provider.GetRequiredService<MongoDbRegistrySettingsStore>()],
+                provider.GetRequiredService<MongoDbRegistrySettingsStore>(), provider.GetRequiredService<MongoDbTenantRegistryStore>()],
             stores);
     }
 

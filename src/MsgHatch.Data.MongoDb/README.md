@@ -1,6 +1,6 @@
 # MsgHatch.Data.MongoDb
 
-The MongoDB stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, and `IRegistrySettingsStore` of `MsgHatch.Domain` on one MongoDB database. It also has a dispatch signal: a change stream on the same database wakes the dispatch loops of each host at an insert into the inbox or the outbox.
+The MongoDB stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` on one MongoDB database. It also has a dispatch signal: a change stream on the same database wakes the dispatch loops of each host at an insert into the inbox or the outbox.
 
 ## Install
 
@@ -62,6 +62,10 @@ services.AddMsgHatch()
 ```
 
 ## Version history
+
+### 0.17.0 (2026-12-04)
+
+- `UseMongoDbStores` registers `MongoDbTenantRegistryStore`, the tenant registry of D391, in the collection `MsgHatchTenantEntry`, with the tenant id as `_id`. So a lookup of one tenant uses the index of `_id`. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the collection are the tenant source.
 
 ### 0.16.1 (2026-12-03)
 

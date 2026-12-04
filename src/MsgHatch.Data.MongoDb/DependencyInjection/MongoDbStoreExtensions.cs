@@ -15,7 +15,8 @@ public static class MongoDbStoreExtensions
 
     /// <summary>
     /// Selects the MongoDB stores (D121): <see cref="MongoDbInboxStore"/> and <see cref="MongoDbOutboxStore"/>, each with
-    /// its two parts and their logging wrappers, and <see cref="MongoDbRegistrySettingsStore"/> with its logging wrapper,
+    /// its two parts and their logging wrappers, and <see cref="MongoDbRegistrySettingsStore"/> and
+    /// <see cref="MongoDbTenantRegistryStore"/> (D391), each with its logging wrapper,
     /// on the database of <see cref="MongoDbStoreOptions.DatabaseName"/>. It registers an <see cref="IMongoClient"/> for
     /// <see cref="MongoDbStoreOptions.ConnectionString"/> when the host has not registered one. The stores create their
     /// indexes one time for each database in the process. The options bind from the section <c>MongoDb</c> under the
@@ -31,8 +32,10 @@ public static class MongoDbStoreExtensions
         builder.Services.TryAddSingleton(static services => new MongoDbInboxStore(DatabaseOf(services), services.GetRequiredService<MsgHatchJson>()));
         builder.Services.TryAddSingleton(static services => new MongoDbOutboxStore(DatabaseOf(services), services.GetRequiredService<MsgHatchJson>()));
         builder.Services.TryAddSingleton(static services => new MongoDbRegistrySettingsStore(DatabaseOf(services)));
+        builder.Services.TryAddSingleton(static services => new MongoDbTenantRegistryStore(DatabaseOf(services)));
         return builder
             .UseRegistrySettingsStore(static services => services.GetRequiredService<MongoDbRegistrySettingsStore>(), nameof(UseMongoDbStores))
+            .UseTenantRegistryStore(static services => services.GetRequiredService<MongoDbTenantRegistryStore>(), nameof(UseMongoDbStores))
             .UseInboxStore(static (services, key) => services.GetRequiredService<MongoDbInboxStore>().For(key), nameof(UseMongoDbStores))
             .UseInboxDispatchStore(static services => services.GetRequiredService<MongoDbInboxStore>(), nameof(UseMongoDbStores))
             .UseOutboxStore(static (services, key) => services.GetRequiredService<MongoDbOutboxStore>().For(key), nameof(UseMongoDbStores))
