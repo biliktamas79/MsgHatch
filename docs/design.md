@@ -1009,9 +1009,15 @@ public enum PublishOutcome { Succeeded, TransientError, PermanentError, Expired,
 
 public sealed record PublishTry(
     Guid OutgoingMessageId, int TryNumber, DateTime StartedAtUtc, DateTime FinishedAtUtc,
-    PublishOutcome Outcome, string? ProviderMessageId, int? ErrorCode, string? ErrorName, string? ErrorMessage);
+    PublishOutcome Outcome, string? ProviderMessageId, int? ErrorCode, string? ErrorName, string? ErrorMessage)
+{
+    public string? ProviderResponse { get; init; } // the text of the reply of the provider for a success (D409)
+}
 
-public readonly record struct PublishReceipt(string? ProviderMessageId);
+public readonly record struct PublishReceipt(string? ProviderMessageId)
+{
+    public string? ProviderResponse { get; init; } // the text of the reply with no status code, or null (D409)
+}
 ```
 
 The current `SchemaVersion` of all library types is 1.
@@ -1457,6 +1463,7 @@ An outgoing message with one failed try, as a JSON file:
       "finishedAtUtc": "2026-10-31T08:00:01Z",
       "outcome": "TransientError",
       "providerMessageId": null,
+      "providerResponse": null,
       "errorCode": 429,
       "errorName": "RateLimited",
       "errorMessage": "Maximum sending rate exceeded."
@@ -1465,7 +1472,7 @@ An outgoing message with one failed try, as a JSON file:
 }
 ```
 
-The `tries` array is not part of `OutgoingMessage`. The file store adds it, and `MsgHatchJson` ignores it when it reads a message. A SQL store keeps the same array in the column `Tries`. `MsgHatchJson` does not write `OutgoingMessage.Content`, because `envelope` already holds it.
+The `tries` array is not part of `OutgoingMessage`. The file store adds it, and `MsgHatchJson` ignores it when it reads a message. A SQL store keeps the same array in the column `Tries`. `providerResponse` holds the text of the reply of the provider for a success, or null (D409). `MsgHatchJson.DeserializeTries` reads a try with no `providerResponse`, which an earlier version wrote, as null, so the stored format keeps its version. `MsgHatchJson` does not write `OutgoingMessage.Content`, because `envelope` already holds it.
 
 ### 4.6 Contracts
 

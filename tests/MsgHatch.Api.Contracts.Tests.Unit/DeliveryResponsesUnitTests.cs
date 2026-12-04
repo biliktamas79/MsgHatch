@@ -177,6 +177,26 @@ public sealed class DeliveryResponsesUnitTests
         Assert.Equal(tries, mapped.Value.Tries);
     }
 
+    [Fact]
+    public void DeliveryEndpointJson_DetailWithAProviderResponse_WritesTheResponseAndReadsItBack_D409()
+    {
+        // Arrange
+        var publishTry = new PublishTry(_id, 1, _time, _time.AddSeconds(1), PublishOutcome.Succeeded, "4FQX2", null, null, null)
+        {
+            ProviderResponse = "2.0.0 Ok: queued as 4FQX2",
+        };
+        var body = ADetailResponse() with { Tries = [publishTry] };
+
+        // Act
+        var json = JsonSerializer.SerializeToElement(body, DeliveryEndpointJson.Default.OutgoingMessageDetailResponse);
+        var read = json.Deserialize(DeliveryEndpointJson.Default.OutgoingMessageDetailResponse);
+
+        // Assert
+        Assert.Equal(
+            ("2.0.0 Ok: queued as 4FQX2", body),
+            (json.GetProperty("tries")[0].GetProperty("providerResponse").GetString(), read));
+    }
+
     [Theory]
     [MemberData(nameof(InvalidDetailRows))]
     public void ToDetail_BodyThatIsNotValid_GivesSerializationFailed(string row, OutgoingMessageDetailResponse body)

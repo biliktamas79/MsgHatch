@@ -29,6 +29,10 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- `OutgoingMessagePage` shows the response of the provider of a try under its provider message id (D409).
+
 ### 0.17.0 (2026-12-04)
 
 - The tenant pages of the tenant registry (D394): `TenantListPage` at `/msghatch/tenants` with the pages of the cursor of the server, and `TenantEditPage` at `/msghatch/tenants/new` and `/msghatch/tenants/{tenant}/edit` with a delete in `DeleteDialog`. `TenantAdminRoutes` holds their routes, and escapes the tenant id as one segment. The delete dialog tells that a delete removes the entry only, and that the messages, the subscriptions, and the templates of the tenant stay (D395). The pages use `ITenantQueries` and `ITenantCommands` of `TenantKey.None`, and `AddMsgHatchAdminUI` keeps them in a trimmed host.

@@ -129,7 +129,8 @@ public sealed class MsgHatchJson
     /// <summary>
     /// Reads the JSON array of the publish tries of one outgoing message, as a file store and a SQL store keep it
     /// (section 4.5): one object for each try with <c>tryNumber</c>, <c>startedAtUtc</c>, <c>finishedAtUtc</c>,
-    /// <c>outcome</c>, <c>providerMessageId</c>, <c>errorCode</c>, <c>errorName</c>, and <c>errorMessage</c>.
+    /// <c>outcome</c>, <c>providerMessageId</c>, <c>providerResponse</c>, <c>errorCode</c>, <c>errorName</c>, and
+    /// <c>errorMessage</c>. A try with no <c>providerResponse</c>, which an earlier version wrote, has no response (D409).
     /// </summary>
     /// <param name="outgoingMessageId">The id of the outgoing message.</param>
     /// <param name="utf8Json">The UTF-8 JSON of the array.</param>
@@ -162,7 +163,10 @@ public sealed class MsgHatchJson
             publishTry.GetProperty("providerMessageId").GetString(),
             publishTry.GetProperty("errorCode") is { ValueKind: JsonValueKind.Number } errorCode ? errorCode.GetInt32() : null,
             publishTry.GetProperty("errorName").GetString(),
-            publishTry.GetProperty("errorMessage").GetString());
+            publishTry.GetProperty("errorMessage").GetString())
+        {
+            ProviderResponse = publishTry.TryGetProperty("providerResponse", out var providerResponse) ? providerResponse.GetString() : null,
+        };
 
     private ErrorOr<ReceivedMessage> ReadReceived(JsonElement root)
     {

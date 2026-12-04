@@ -35,8 +35,8 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
         UPDATE MsgHatchOutbox SET
             Tries = json_insert(Tries, '$[#]', json_object(
                 'tryNumber', @tryNumber, 'startedAtUtc', @startedAtUtc, 'finishedAtUtc', @finishedAtUtc, 'outcome', @outcome,
-                'providerMessageId', @providerMessageId, 'errorCode', @errorCode, 'errorName', @errorName,
-                'errorMessage', @errorMessage)),
+                'providerMessageId', @providerMessageId, 'providerResponse', @providerResponse, 'errorCode', @errorCode,
+                'errorName', @errorName, 'errorMessage', @errorMessage)),
             Status = @status, TryCount = @tryNumber, LastTryAtUtc = @finishedAtUtc,
             NextTryAtUtc = COALESCE(@nextTryAtUtc, NextTryAtUtc), LeaseUntilUtc = NULL, LastError = @lastError
         WHERE Id = @id AND TryCount = @tryNumber - 1
@@ -217,6 +217,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
             .With("@finishedAtUtc", SqliteValues.Time(publishTry.FinishedAtUtc))
             .With("@outcome", publishTry.Outcome.ToString())
             .With("@providerMessageId", publishTry.ProviderMessageId)
+            .With("@providerResponse", publishTry.ProviderResponse)
             .With("@errorCode", publishTry.ErrorCode)
             .With("@errorName", publishTry.ErrorName)
             .With("@errorMessage", publishTry.ErrorMessage)

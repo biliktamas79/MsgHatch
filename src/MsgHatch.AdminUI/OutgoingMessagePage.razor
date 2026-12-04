@@ -62,7 +62,7 @@
             else
             {
                 <table class="table table-sm align-middle">
-                    <thead><tr><th>Try</th><th>Started</th><th>Finished</th><th>Outcome</th><th>Provider message id</th><th>Error</th></tr></thead>
+                    <thead><tr><th>Try</th><th>Started</th><th>Finished</th><th>Outcome</th><th>Provider message id and response</th><th>Error</th></tr></thead>
                     <tbody>
                         @foreach (var publishTry in detail.Tries)
                         {
@@ -71,7 +71,13 @@
                                 <td class="text-nowrap">@DeliveryTexts.TimeOf(publishTry.StartedAtUtc)</td>
                                 <td class="text-nowrap">@DeliveryTexts.TimeOf(publishTry.FinishedAtUtc)</td>
                                 <td>@publishTry.Outcome</td>
-                                <td class="text-break">@publishTry.ProviderMessageId</td>
+                                <td class="text-break">
+                                    @publishTry.ProviderMessageId
+                                    @if (publishTry.ProviderResponse is { } providerResponse)
+                                    {
+                                        <div class="small text-secondary" data-provider-response>@providerResponse</div>
+                                    }
+                                </td>
                                 <td class="small text-break">@publishTry.ErrorText()</td>
                             </tr>
                         }

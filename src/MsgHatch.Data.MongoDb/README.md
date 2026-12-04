@@ -63,6 +63,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- Each publish try in the array `tries` has `providerResponse`, the text of the reply of the provider for a success, or null (D409). A cancel writes it as null. A try of an earlier version with no `providerResponse` reads as null, so the documents keep their format version.
+
 ### 0.17.0 (2026-12-04)
 
 - `UseMongoDbStores` registers `MongoDbTenantRegistryStore`, the tenant registry of D391, in the collection `MsgHatchTenantEntry`, with the tenant id as `_id`. So a lookup of one tenant uses the index of `_id`. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the collection are the tenant source.

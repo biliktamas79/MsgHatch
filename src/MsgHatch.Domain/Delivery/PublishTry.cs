@@ -14,6 +14,9 @@ public sealed record PublishTry(
     Guid OutgoingMessageId, int TryNumber, DateTime StartedAtUtc, DateTime FinishedAtUtc,
     PublishOutcome Outcome, string? ProviderMessageId, int? ErrorCode, string? ErrorName, string? ErrorMessage)
 {
+    /// <summary>The text of the reply of the provider for a success, with no status code, or null (D409).</summary>
+    public string? ProviderResponse { get; init; }
+
     /// <summary>
     /// Gives the status of the stored message after this try (section 4.5): <see cref="DeliveryStatus.Done"/> for
     /// <see cref="PublishOutcome.Succeeded"/> and <see cref="PublishOutcome.Suppressed"/>,

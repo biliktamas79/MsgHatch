@@ -259,6 +259,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             { "finishedAtUtc", BsonDocuments.Time(publishTry.FinishedAtUtc) },
             { "outcome", publishTry.Outcome.ToString() },
             { "providerMessageId", BsonDocuments.Text(publishTry.ProviderMessageId) },
+            { "providerResponse", BsonDocuments.Text(publishTry.ProviderResponse) },
             { "errorCode", publishTry.ErrorCode is { } code ? new BsonInt32(code) : BsonNull.Value },
             { "errorName", BsonDocuments.Text(publishTry.ErrorName) },
             { "errorMessage", BsonDocuments.Text(publishTry.ErrorMessage) },

@@ -76,6 +76,20 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         Assert.Equal(tries, await TestData.GetTriesAsync(message.Delivery.Id, Ct));
     }
 
+    [Fact]
+    public async Task RecordTryAsync_SuccessWithAProviderResponse_KeepsTheResponseWithItsTextUnchanged_D409()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var publishTry = ATry(message, 1, PublishOutcome.Succeeded) with { ProviderResponse = "2.0.0 Ok: queued as 4FQX2 \"Ősz\" back\\slash <tag> & more" };
+
+        // Act
+        await Store.RecordTryAsync(message, publishTry, nextTryAtUtc: null, Ct);
+
+        // Assert
+        Assert.Equal([publishTry], (await TenantStore(T1).GetAsync(message.Delivery.Id, Ct)).Value!.Tries);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(3)]

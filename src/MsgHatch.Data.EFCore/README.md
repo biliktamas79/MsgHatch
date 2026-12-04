@@ -186,6 +186,10 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- Each publish try in the JSON column `Tries` has `providerResponse`, the text of the reply of the provider for a success, or null (D409). A try of an earlier version with no `providerResponse` reads as null. The column does not change, so the provider packages need no migration.
+
 ### 0.17.0 (2026-12-04)
 
 - `UseEntityFrameworkStores` registers `EntityFrameworkTenantRegistryStore`, the tenant registry of D391, on the table `TenantEntry`, `MsgHatchTenantEntry` on MySQL. The key `Tenant` has at most 256 characters and the collation of the options, and a lookup reads one row by the key. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the table are the tenant source. A host with its own migrations of `MsgHatchDbContext` adds a migration for the new table.

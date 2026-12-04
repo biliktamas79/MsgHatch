@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MsgHatch.Domain.Delivery;
@@ -232,6 +233,24 @@ public sealed class MsgHatchJsonUnitTests
 
         // Assert
         Assert.Equal(Errors.UnsupportedVersion, read.Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("a try of an earlier version with no response", "", null)]
+    [InlineData("a try with no response", ",\"providerResponse\":null", null)]
+    [InlineData("a try with a response", ",\"providerResponse\":\"2.0.0 Ok: queued as 4FQX2\"", "2.0.0 Ok: queued as 4FQX2")]
+    public void DeserializeTries_ProviderResponse_ReadsTheResponseOrNull_D409(string row, string providerResponse, string? expected)
+    {
+        // Arrange
+        var json = Encoding.UTF8.GetBytes(
+            "[{\"tryNumber\":1,\"startedAtUtc\":\"2030-01-01T00:00:00Z\",\"finishedAtUtc\":\"2030-01-01T00:00:01Z\",\"outcome\":\"Succeeded\"," +
+            $"\"providerMessageId\":\"4FQX2\"{providerResponse},\"errorCode\":null,\"errorName\":null,\"errorMessage\":null}}]");
+
+        // Act
+        var tries = MsgHatchJson.DeserializeTries(Guid.NewGuid(), json);
+
+        // Assert
+        Assert.Equal((row, expected), (row, Assert.Single(tries.Value).ProviderResponse));
     }
 
     [Fact]

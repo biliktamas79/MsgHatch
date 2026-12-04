@@ -71,6 +71,27 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     [Fact]
+    public async Task DispatchPendingAsync_ReceiptWithAProviderResponse_RecordsTheIdAndTheResponseInTheTry_D409()
+    {
+        // Arrange
+        var receipt = new PublishReceipt("4FQX2") { ProviderResponse = "2.0.0 Ok: queued as 4FQX2" };
+        var claimed = AMessage(id: _fixedId);
+        _doubles.ClaimsGive(TestChannel.Id, Claim(claimed));
+        var transport = TestTransports.For(TestChannel.Id);
+        transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(receipt));
+        await using var provider = _doubles.Build(transports: transport);
+
+        // Act
+        await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
+
+        // Assert
+        var record = await _doubles.NextRecordAsync();
+        Assert.Equal(
+            (claimed, PublishOutcome.Succeeded, "4FQX2", "2.0.0 Ok: queued as 4FQX2"),
+            (record.Message, record.Try.Outcome, record.Try.ProviderMessageId, record.Try.ProviderResponse));
+    }
+
+    [Fact]
     public async Task DispatchPendingAsync_SendsTransientTransientAndSuccess_RecordsTriesOneTwoAndThreeWithTheClaimedMessages()
     {
         // Arrange

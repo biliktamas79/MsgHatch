@@ -70,6 +70,21 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void Render_TryWithAProviderResponse_ShowsTheResponseUnderTheProviderMessageId_D409()
+    {
+        // Arrange
+        var detail = Detail();
+        GivenMessage(detail with { Tries = [detail.Tries[1] with { ProviderResponse = "2.0.0 Ok: queued as provider-7" }] });
+
+        // Act
+        var cut = RenderPage();
+
+        // Assert
+        var response = cut.Find("tr[data-try] [data-provider-response]");
+        Assert.Equal(("2.0.0 Ok: queued as provider-7", "provider-7"), (response.TextContent, response.PreviousSibling?.TextContent.Trim()));
+    }
+
+    [Fact]
     public void Render_NoTries_ShowsTheTextOfNoTries()
     {
         // Arrange

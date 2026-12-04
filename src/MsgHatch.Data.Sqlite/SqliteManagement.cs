@@ -22,7 +22,7 @@ internal sealed class SqliteManagement(string table, string typeColumn, string c
         , TryCount = TryCount + 1, LastTryAtUtc = @nowUtc,
         Tries = json_insert(Tries, '$[#]', json_object(
             'tryNumber', TryCount + 1, 'startedAtUtc', @nowUtc, 'finishedAtUtc', @nowUtc, 'outcome', 'Cancelled',
-            'providerMessageId', NULL, 'errorCode', NULL, 'errorName', NULL, 'errorMessage', NULL))
+            'providerMessageId', NULL, 'providerResponse', NULL, 'errorCode', NULL, 'errorName', NULL, 'errorMessage', NULL))
         """);
 
     private const string _ofIds = "TenantId = @tenantId AND Id IN (SELECT value FROM json_each(@ids))";

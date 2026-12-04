@@ -83,6 +83,7 @@ internal static class OutboxFile
         writer.WriteString("finishedAtUtc", publishTry.FinishedAtUtc);
         writer.WriteString("outcome", publishTry.Outcome.ToString());
         writer.WriteString("providerMessageId", publishTry.ProviderMessageId);
+        writer.WriteString("providerResponse", publishTry.ProviderResponse);
         if (publishTry.ErrorCode is { } errorCode)
         {
             writer.WriteNumber("errorCode", errorCode);

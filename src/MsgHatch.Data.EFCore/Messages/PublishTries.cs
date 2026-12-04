@@ -37,6 +37,7 @@ internal static class PublishTries
         writer.WriteString("finishedAtUtc", MessageDocuments.Time(publishTry.FinishedAtUtc));
         writer.WriteString("outcome", publishTry.Outcome.ToString());
         writer.WriteString("providerMessageId", publishTry.ProviderMessageId);
+        writer.WriteString("providerResponse", publishTry.ProviderResponse);
         if (publishTry.ErrorCode is { } code)
         {
             writer.WriteNumber("errorCode", code);

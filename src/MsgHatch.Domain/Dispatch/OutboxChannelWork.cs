@@ -254,7 +254,10 @@ internal sealed class OutboxChannelWork(
 
         return new PublishTry(
             message.Delivery.Id, tryNumber, startedAtUtc, finishedAtUtc, PublishOutcome.Succeeded, sent.Value.ProviderMessageId,
-            ErrorCode: null, ErrorName: null, ErrorMessage: null);
+            ErrorCode: null, ErrorName: null, ErrorMessage: null)
+        {
+            ProviderResponse = sent.Value.ProviderResponse,
+        };
     }
 
     private DateTime? NextTryAtUtc(OutgoingMessage message, PublishTry failed, TimeSpan? retryAfter = null) =>

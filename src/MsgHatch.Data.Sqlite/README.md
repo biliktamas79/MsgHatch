@@ -79,6 +79,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- Each publish try in the column `Tries` has `providerResponse`, the text of the reply of the provider for a success, or null (D409). A cancel writes it as null. A try of an earlier version with no `providerResponse` reads as null, so the database keeps its format version.
+
 ### 0.17.0 (2026-12-04)
 
 - `UseSqliteTenantStores()` has an overload with no type parameter, which takes the tenant source that another setup method selects, for example `UseTenantSource<TTenantSource>()` (D393). With no selected source, the startup validation fails. The overload with a type parameter stays.

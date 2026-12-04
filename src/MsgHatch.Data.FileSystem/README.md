@@ -46,6 +46,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.18.0 (2026-12-04)
+
+- Each publish try in the file of an outgoing message has `providerResponse`, the text of the reply of the provider for a success, or null (D409). A try of an earlier version with no `providerResponse` reads as null, so the files keep their format version.
+
 ### 0.17.0 (2026-12-04)
 
 - `UseFileStores` registers `FileSystemTenantRegistryStore`, the tenant registry of D391: one file `{RootPath}/registry/tenants/{escaped id}.json` for each tenant, with `schemaVersion` 1, written through a temporary file and a rename. The name of a file is the id escaped with `FileNames.Escape` (D359), so two ids that differ only in case are two files.
