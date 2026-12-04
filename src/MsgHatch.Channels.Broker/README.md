@@ -28,6 +28,10 @@ In the payload builder of a message type, `AsBroker(name, version, json)` regist
 
 ## Version history
 
+### 0.17.1 (2026-12-04)
+
+- The publish events of the logging wrapper (2300, 2301) hold the `Tenant` of the outgoing message, beside its id (D37).
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `BrokerComposer`, `BrokerTransport`, and `BrokerChannelSettingsValidator` are internal, because only the setup methods build them (D380). `AsBroker` and `UseBrokerClient` register them, as before.

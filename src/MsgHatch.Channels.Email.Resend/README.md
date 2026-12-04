@@ -49,6 +49,10 @@ The example has no `ApiKey`, because the key comes from a secret store, for exam
 
 ## Version history
 
+### 0.17.1 (2026-12-04)
+
+- The Critical event 3000 of an error of the API key holds the HTTP `Status` and the error name as `Reason`, which is null when Resend gives no name. The event no longer makes a text of the status, so it allocates no string.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `ResendOptionsValidator` is internal, because only `UseResend` builds it (D380). The setup validates the options at the start, as before.

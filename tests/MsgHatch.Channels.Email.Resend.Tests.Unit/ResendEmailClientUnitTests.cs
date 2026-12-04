@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -73,10 +74,11 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         { "not a count: no wait", "soon", null },
     };
 
-    public static TheoryData<string, int, string> ApiKeyErrorRows => new()
+    public static TheoryData<string, int, string, string?> ApiKeyErrorRows => new()
     {
-        { "a missing API key", 401, FakeResendApi.ErrorBody(401, "missing_api_key", $"Missing API key for {_address}.") },
-        { "a suspended API key", 403, FakeResendApi.ErrorBody(403, "suspended_api_key", $"The API key of {_address} is suspended.") },
+        { "a missing API key", 401, FakeResendApi.ErrorBody(401, "missing_api_key", $"Missing API key for {_address}."), "missing_api_key" },
+        { "a suspended API key", 403, FakeResendApi.ErrorBody(403, "suspended_api_key", $"The API key of {_address} is suspended."), "suspended_api_key" },
+        { "a refused API key with no error name", 401, "{}", null },
     };
 
     public static TheoryData<string, int, string, int> HealthErrorRows => new()
@@ -269,7 +271,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
 
     [Theory]
     [MemberData(nameof(ApiKeyErrorRows))]
-    public async Task SendAsync_ErrorOfTheApiKey_LogsACriticalRecordWithNoAddress(string row, int status, string body)
+    public async Task SendAsync_ErrorOfTheApiKey_LogsACriticalRecordWithTheStatusAndTheNameAndNoAddress(string row, int status, string body, string? name)
     {
         // Arrange
         _api.RespondsWith((HttpStatusCode)status, body);
@@ -279,7 +281,10 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
-        Assert.Equal((row, LogLevel.Critical, 3000, false), (row, record.Level, record.Id.Id, record.Message.Contains(_address, StringComparison.Ordinal)));
+        Assert.Equal(
+            (row, LogLevel.Critical, 3000, false, status.ToString(CultureInfo.InvariantCulture), name),
+            (row, record.Level, record.Id.Id, record.Message.Contains(_address, StringComparison.Ordinal), record.GetStructuredStateValue("Status"),
+                record.GetStructuredStateValue("Reason")));
     }
 
     [Fact]

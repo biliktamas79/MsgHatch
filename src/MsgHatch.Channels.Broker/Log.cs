@@ -7,14 +7,15 @@ internal static partial class Log
 {
     [LoggerMessage(
         EventId = 2300, Level = LogLevel.Debug,
-        Message = "Broker client published outgoing message {OutgoingMessageId} in {ElapsedMs} ms")]
-    public static partial void PublishSucceeded(this ILogger logger, Guid outgoingMessageId, double elapsedMs);
+        Message = "Broker client published outgoing message {OutgoingMessageId} of tenant {Tenant} in {ElapsedMs} ms")]
+    public static partial void PublishSucceeded(this ILogger logger, Guid outgoingMessageId, string? tenant, double elapsedMs);
 
     [LoggerMessage(
         EventId = 2301,
-        Message = "Broker client publish of outgoing message {OutgoingMessageId} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Broker client publish of outgoing message {OutgoingMessageId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void PublishFailed(
-        this ILogger logger, LogLevel level, Guid outgoingMessageId, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, Guid outgoingMessageId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage);
 
     [LoggerMessage(
         EventId = 2302, Level = LogLevel.Debug,

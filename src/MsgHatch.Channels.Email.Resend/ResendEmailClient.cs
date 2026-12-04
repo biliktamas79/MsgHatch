@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -155,8 +154,7 @@ public sealed class ResendEmailClient(
 
     private Error ApiKeyErrorOf(HttpStatusCode status, string? name)
     {
-        var reason = name ?? ((int)status).ToString(CultureInfo.InvariantCulture);
-        _logger.ApiKeyCannotSend(reason);
+        _logger.ApiKeyCannotSend((int)status, name);
         return ResendError(Errors.Unavailable, status, name);
     }
 

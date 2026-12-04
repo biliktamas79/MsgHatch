@@ -7,6 +7,6 @@ internal static partial class Log
 {
     [LoggerMessage(
         EventId = 3000, Level = LogLevel.Critical,
-        Message = "Resend refuses each email of the API key: {Reason}. An administrator must act.")]
-    public static partial void ApiKeyCannotSend(this ILogger logger, string reason);
+        Message = "Resend refuses each email of the API key: HTTP {Status} {Reason}. An administrator must act.")]
+    public static partial void ApiKeyCannotSend(this ILogger logger, int status, string? reason);
 }

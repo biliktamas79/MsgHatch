@@ -5,6 +5,7 @@ using MsgHatch.Channels.Broker.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
 
@@ -116,6 +117,38 @@ public sealed class BrokerClientLoggingWrapperUnitTests
         Assert.Equal(
             (LogLevel.Debug, 2300, publish.MessageId.ToString()),
             (record.Level, record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId")));
+        await inner.Received(1).PublishAsync(publish, Ct);
+    }
+
+    [Fact]
+    public async Task PublishAsync_SuccessOfATenant_LogsTheTenant_D37()
+    {
+        // Arrange
+        var (inner, publish) = (AClient(new PublishReceipt("broker-1")), APublish() with { Tenant = new TenantId("t1") });
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await provider.GetRequiredService<IBrokerClient>().PublishAsync(publish, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((2300, publish.Tenant!.Value.Value), (record.Id.Id, record.GetStructuredStateValue("Tenant")));
+        await inner.Received(1).PublishAsync(publish, Ct);
+    }
+
+    [Fact]
+    public async Task PublishAsync_ErrorOfATenant_LogsTheTenant_D37()
+    {
+        // Arrange
+        var (inner, publish) = (AClient(new Error(Errors.Unavailable)), APublish() with { Tenant = new TenantId("t1") });
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await provider.GetRequiredService<IBrokerClient>().PublishAsync(publish, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((2301, publish.Tenant!.Value.Value), (record.Id.Id, record.GetStructuredStateValue("Tenant")));
         await inner.Received(1).PublishAsync(publish, Ct);
     }
 
