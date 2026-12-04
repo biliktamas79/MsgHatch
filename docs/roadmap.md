@@ -6080,7 +6080,7 @@ Checked facts (2026-12-04, on a copy of `9efa408` in a temporary folder, with th
    - Each public setup method of the 8 EF Core packages, the 2 MongoDB packages, and `MsgHatch.Templates.Liquid` gets `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` (D400). The message names the dependency and the cause, for example "The MongoDB driver is not trim-safe, so the MongoDB stores of MsgHatch do not support trimming or native AOT."
    - `MsgHatch.Channels.Broker.Wolverine` gets no attribute, because its own code and the Wolverine code that it reaches give no trim warning (D401).
 6. The check (D402): the script `aot-check.ps1` and the probe app `tests/AotProbe`:
-   - The script has the list of the AOT packages: the 15 packages of the API boundary and the 15 packages of items 1 to 4.
+   - The script has the list of the AOT packages: the 15 packages of the API boundary, the 15 packages of items 1 to 4, and `MsgHatch.Channels.Email.Smtp` of phase 67 (D411), 31 packages in all.
    - It fails when a package of the list has no `IsAotCompatible` `true`, or when a package outside the list sets it. It reads the property with `dotnet msbuild -getProperty`.
    - It fails when the references of the probe app differ from the list. The probe app references each package of the list, and roots it with `TrimmerRootAssembly`.
    - It publishes the probe app trimmed and self-contained for the runtime identifier of the machine, and fails on each IL warning that its list of allowed warnings does not have. That list has one entry: IL2104 of `Microsoft.Extensions.Caching.Hybrid`, with the reason of the checked facts.
@@ -6120,7 +6120,7 @@ Commits, one for each concern, with its tests and its README entries:
 10. "Record the commits and the checked facts of phase 68 in the plan"
 11. "Record phase 68 as done in README and AGENTS.md"
 
-Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 43 packages of the version of item 8, `pwsh ./aot-check.ps1` passes, and the CI run of the last commit passes with the new step.
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 45 packages of the version of item 8, `pwsh ./aot-check.ps1` passes, and the CI run of the last commit passes with the new step.
 
 ### Phase 69: Context ids of the log events
 
@@ -6187,14 +6187,14 @@ Open points for the owner:
 
 The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
 
-Goal: the 42 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
+Goal: the 45 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
 Starting point: the commits of phases 65 to 68, and of each phase that the owner adds before the publish (D356, D366, D371, D382, D396, D398, D399). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". The facts below are from phase 59, at version 0.11.0, when 1.0.0 got the traffic monitoring:
 - `pack.ps1` passes with 42 packages. A test pack at 1.0.0 of the commit `04295e3` passed with 0 warnings and no prerelease dependency.
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
 
-1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 42 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.17.1 do not change. From this version on, a breaking change raises the major version."
+1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. The README of each of the 45 packages gets the entry 1.0.0: "First stable version. The public API, the configuration keys, and the stored data of 0.18.0 do not change. From this version on, a breaking change raises the major version."
 2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
    - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
    - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
@@ -6226,7 +6226,7 @@ Commits:
 
 The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-N` goes on commit 5.
 
-Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 42 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 42 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 45 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 45 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
 ### Later phases
 
