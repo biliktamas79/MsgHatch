@@ -377,6 +377,19 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
         Assert.Equal((true, "http://localhost/"), (delete.Token?.IsCancellationRequested, Navigation.Uri));
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        RenderEdit();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private static string MarkedOf(IRenderedComponent<SubscriptionEditPage> cut) => string.Join(' ', cut.FindAll(".border-warning").Select(static field => field.Id));
 
     private IRenderedComponent<SubscriptionEditPage> RenderEdit() => Render<SubscriptionEditPage>(p => p.Add(x => x.Id, Id));

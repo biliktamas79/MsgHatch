@@ -98,7 +98,7 @@
     {
         _filters.SetFromAddress(Status, Type, From, To, Test);
         _list = new(ReadAsync, Clock);
-        return _list.LoadAsync();
+        return RendererInfo.IsInteractive ? _list.LoadAsync() : Task.CompletedTask;
     }
 
     private async Task<ErrorOr<MessagePage<ReceivedMessageSummary>>> ReadAsync(MessageCursor? after)

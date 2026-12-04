@@ -99,6 +99,19 @@ public sealed class RoutingVerificationPageUnitTests : SubscriptionPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<RoutingVerificationPage>();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private static RoutingVerificationRequest ARequestOf(UserId[] users, string[] languages, MessageType? type) =>
         Arg.Is<RoutingVerificationRequest>(request => request.TestUsers.SequenceEqual(users) && request.Languages.SequenceEqual(languages) && request.Type == type);
 }

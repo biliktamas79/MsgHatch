@@ -17,13 +17,16 @@ namespace MsgHatch.AdminUI.Tests.Unit.TestTypes;
 /// that gives the channels Email, Sms, and Fax, and the message types Requests on Email and Sms, Notices on Email (disabled),
 /// and Invoices on Email (disabled on Email). <see cref="IRegistryCommands"/> of <see cref="TenantKey.None"/> is a
 /// substitute too. <see cref="IDeliveryQueries"/> of <see cref="TenantKey.None"/> is a substitute that gives an empty page of
-/// the outbox and of the inbox, and <see cref="IDeliveryCommands"/> is a substitute too, for the delivery pages.
+/// the outbox and of the inbox, and <see cref="IDeliveryCommands"/> is a substitute too, for the delivery pages. The pages
+/// render as in an interactive render on the server.
 /// </summary>
 public abstract class RegistryPageContext : BunitContext
 {
     public static readonly ChannelId Email = new("Email");
     public static readonly ChannelId Sms = new("Sms");
     public static readonly ChannelId Fax = new("Fax");
+
+    private RendererInfo _rendererInfo = new("Server", isInteractive: true);
 
     protected RegistryPageContext()
     {
@@ -64,6 +67,24 @@ public abstract class RegistryPageContext : BunitContext
     protected IDeliveryCommands DeliveryCommands { get; } = Substitute.For<IDeliveryCommands>();
 
     protected NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    /// <summary>The count of the calls of the doubled APIs of the pages.</summary>
+    protected int ApiCalls =>
+        Queries.ReceivedCalls().Count() + Commands.ReceivedCalls().Count() + DeliveryQueries.ReceivedCalls().Count() + DeliveryCommands.ReceivedCalls().Count();
+
+    /// <summary>Renders the next pages as a prerender does: a static render, which is not interactive (I-9).</summary>
+    protected void Prerender() => _rendererInfo = new RendererInfo("Static", isInteractive: false);
+
+    /// <summary>
+    /// Renders with the renderer info of the test: an interactive render on the server, or a static render after
+    /// <see cref="Prerender"/>. The info is set at the render, because the set builds the services, so a test adds its
+    /// services before the render.
+    /// </summary>
+    public override IRenderedComponent<TComponent> Render<TComponent>(Action<ComponentParameterCollectionBuilder<TComponent>>? parameterBuilder = null)
+    {
+        SetRendererInfo(_rendererInfo);
+        return base.Render(parameterBuilder);
+    }
 
     /// <summary>The clock of the pages, at 2030-01-01T00:00:00Z.</summary>
     protected FakeTimeProvider Time { get; } = new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));

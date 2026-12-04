@@ -201,6 +201,11 @@
     protected override async Task OnParametersSetAsync()
     {
         (_form, _stored, _loadError, _formError, _saved) = (null, null, null, null, false);
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         var channels = await Queries.GetChannelsAsync(_life.Token);
         var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
         _loadError = channels.Error ?? types.Error;

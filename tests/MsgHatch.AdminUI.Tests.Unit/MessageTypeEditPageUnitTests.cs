@@ -243,6 +243,19 @@ public sealed class MessageTypeEditPageUnitTests : RegistryPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<MessageTypeEditPage>(parameters => parameters.Add(page => page.TypeName, "Requests"));
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     /// <summary>The entry of Requests with no stored text, enabled, at revision 0, with only the box of Email cleared.</summary>
     private static bool IsRequestsWithOnlyEmailDisabled(MessageTypeEntry entry) =>
         entry.Type == _requests && entry.DisplayName is null && entry.Description is null && entry.Enabled && entry.DisabledChannels.SequenceEqual([Email]) && entry.Revision == 0;

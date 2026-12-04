@@ -456,6 +456,19 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<TemplateListPage>();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private void AssertReadThePartsAndAllTemplatesOnce()
     {
         Queries.Received(1).GetTemplatePartsAsync(null, Arg.Any<CancellationToken>());

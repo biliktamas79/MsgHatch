@@ -544,6 +544,19 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
         Assert.Equal((true, "http://localhost/"), (delete.Token?.IsCancellationRequested, Navigation.Uri));
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        RenderPage();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private void GivenParts(params TemplatePartInfo[] parts) =>
         Queries.GetTemplatePartsAsync(Requests, Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<TemplatePartInfo>>(parts));
 

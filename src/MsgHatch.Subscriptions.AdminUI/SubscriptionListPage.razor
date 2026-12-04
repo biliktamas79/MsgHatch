@@ -150,6 +150,11 @@
     {
         _newOpen = New == true;
         StartWithTheFiltersOfTheAddress();
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
         var channels = await Queries.GetChannelsAsync(_life.Token);
         _types = types.IsSuccess ? [.. types.Value.Select(static state => state.Type.Name)] : [];

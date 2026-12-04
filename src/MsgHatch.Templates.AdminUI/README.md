@@ -26,6 +26,7 @@ The host maps the pages with the assembly of `TemplateAdminRoutes` as an additio
 ### 0.16.1 (2026-12-03)
 
 - Each page cancels its calls when it closes, and makes no navigation after a call that its close cancelled (D384).
+- A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call, and the page loads its data one time (I-9).
 
 ### 0.16.0 (2026-12-02)
 

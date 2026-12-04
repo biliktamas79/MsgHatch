@@ -185,6 +185,19 @@ public sealed class TemplateViewPageUnitTests : TemplatePageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<TemplateViewPage>(p => p.Add(x => x.TypeName, "Requests").Add(x => x.Language, "en").Add(x => x.Part, "subject").Add(x => x.KindName, "PlainText"));
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private IRenderedComponent<TemplateViewPage> RenderPage(string part = "subject", string kind = "PlainText") =>
         Render<TemplateViewPage>(p => p.Add(x => x.TypeName, "Requests").Add(x => x.Language, "en").Add(x => x.Part, part).Add(x => x.KindName, kind));
 }

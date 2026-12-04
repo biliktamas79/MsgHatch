@@ -73,6 +73,11 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         _types = await Queries.GetMessageTypesAsync(_life.Token);
         if (_types.Value.IsError)
         {

@@ -125,7 +125,7 @@
     protected override Task OnParametersSetAsync()
     {
         (_historyOpen, _pauseOpen, _actionError) = (false, false, null);
-        return ReadAsync();
+        return RendererInfo.IsInteractive ? ReadAsync() : Task.CompletedTask;
     }
 
     /// <summary>Resumes the down channel, and then reads the channel again, so the page shows the new state (D297).</summary>

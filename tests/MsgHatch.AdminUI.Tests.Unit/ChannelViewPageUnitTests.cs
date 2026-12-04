@@ -127,6 +127,19 @@ public sealed class ChannelViewPageUnitTests : RegistryPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<ChannelViewPage>(parameters => parameters.Add(page => page.ChannelName, "Email"));
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private IRenderedComponent<ChannelViewPage> RenderPage(string channel) =>
         Render<ChannelViewPage>(parameters => parameters.Add(page => page.ChannelName, channel));
 

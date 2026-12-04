@@ -293,6 +293,19 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<InboxListPage>();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private static (bool Retry, bool Cancel) BulkActionsDisabled(IRenderedComponent<InboxListPage> cut) =>
         (cut.Find("[data-action=retry-filtered]").HasAttribute("disabled"), cut.Find("[data-action=cancel-filtered]").HasAttribute("disabled"));
 

@@ -110,7 +110,10 @@
     protected override async Task OnParametersSetAsync()
     {
         (_saved, _formError, _confirmReset) = (false, null, false);
-        await ReadAsync();
+        if (RendererInfo.IsInteractive)
+        {
+            await ReadAsync();
+        }
     }
 
     /// <summary>Reads the message type, and fills the fields with its stored values, so an empty field is a value of the code.</summary>

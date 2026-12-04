@@ -665,6 +665,19 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<SubscriptionListPage>();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private static readonly Subscription _onFirstPage =
         Subscription(SubscriptionOwner.ForCompany(new CompanyId("41")), id: Guid.Parse("00000000-0000-0000-0000-000000000001"));
 

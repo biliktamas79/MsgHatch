@@ -26,6 +26,7 @@ The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an add
 ### 0.16.1 (2026-12-03)
 
 - Each page and the subscription editor cancel their calls when they close, and make no navigation and no callback after a call that the close cancelled (D384).
+- A page loads its data only when `RendererInfo.IsInteractive` is true, so a prerender makes no API call, and the page loads its data one time (I-9).
 
 ### 0.16.0 (2026-12-02)
 

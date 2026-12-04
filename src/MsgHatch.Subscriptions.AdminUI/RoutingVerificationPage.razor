@@ -70,6 +70,11 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         var types = await Services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
         _types = types.IsSuccess ? [.. types.Value.Select(static state => state.Type.Name)] : [];
     }

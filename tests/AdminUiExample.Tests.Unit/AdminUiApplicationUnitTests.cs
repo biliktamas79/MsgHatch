@@ -137,17 +137,18 @@ public sealed class AdminUiApplicationUnitTests
     }
 
     [Fact]
-    public async Task Get_TemplateListWithNoApi_ShowsTheTextOfUnavailable()
+    public async Task Get_TemplateList_SendsNoApiCallInThePrerender_I9()
     {
         // Arrange
-        await using var app = Build(new RecordingHandler(available: false));
+        var handler = new RecordingHandler();
+        await using var app = Build(handler);
         await app.StartAsync(TestContext.Current.CancellationToken);
 
         // Act
         var page = await app.GetTestClient().GetStringAsync(new Uri("/msghatch/templates", UriKind.Relative), TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Contains(AdminErrors.UnavailableText, page, StringComparison.Ordinal);
+        Assert.Empty(handler.Requests);
         Assert.Contains("bootstrap@5.3.3", page, StringComparison.Ordinal);
     }
 

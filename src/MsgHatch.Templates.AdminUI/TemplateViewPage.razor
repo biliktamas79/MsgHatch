@@ -87,6 +87,11 @@
             return;
         }
 
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         var parts = await Queries.GetTemplatePartsAsync(lookup.Value.Type, _life.Token);
         var source = parts.IsError ? parts.Error : await Queries.GetTemplateAsync(lookup.Value, _life.Token);
         if (source.IsError)

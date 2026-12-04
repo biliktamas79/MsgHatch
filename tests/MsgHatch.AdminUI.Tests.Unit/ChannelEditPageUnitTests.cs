@@ -248,6 +248,19 @@ public sealed class ChannelEditPageUnitTests : RegistryPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<ChannelEditPage>(parameters => parameters.Add(page => page.ChannelName, "Email"));
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private static string MarkedOf(IRenderedComponent<ChannelEditPage> cut) =>
         string.Join(' ', cut.FindAll(".border-warning").Select(static field => field.GetAttribute("data-field")));
 

@@ -115,7 +115,7 @@
     private IDeliveryCommands Commands => Services.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None);
 
     /// <inheritdoc />
-    protected override Task OnInitializedAsync() => ReadAsync();
+    protected override Task OnInitializedAsync() => RendererInfo.IsInteractive ? ReadAsync() : Task.CompletedTask;
 
     private ErrorOr<IReadOnlyList<MessageCount>>? RowsOf(Func<TrafficReport, IReadOnlyList<MessageCount>> rows)
     {

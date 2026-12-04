@@ -125,7 +125,7 @@
     protected override Task OnParametersSetAsync()
     {
         _result = null;
-        return LoadAsync();
+        return RendererInfo.IsInteractive ? LoadAsync() : Task.CompletedTask;
     }
 
     private async Task LoadAsync()

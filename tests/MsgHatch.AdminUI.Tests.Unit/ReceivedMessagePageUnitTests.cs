@@ -186,6 +186,19 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        RenderPage();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private static bool IsOneMessage(InboxQuery query) =>
         query.Ids is [var id] && id == _id && query with { Ids = null } == new InboxQuery(IncludeTest: true, Limit: 1);
 

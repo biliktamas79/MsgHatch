@@ -96,7 +96,7 @@
     private IDeliveryCommands DeliveryCommands => Services.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None);
 
     /// <inheritdoc />
-    protected override Task OnInitializedAsync() => ReadChannelsAsync();
+    protected override Task OnInitializedAsync() => RendererInfo.IsInteractive ? ReadChannelsAsync() : Task.CompletedTask;
 
     /// <summary>Runs the check of one channel, and then reads the channels again, so the row shows a new state (D283).</summary>
     private async Task CheckAsync(ChannelId channel)

@@ -274,6 +274,19 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        RenderPage();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private static OutgoingMessageDetail Detail(Guid? id = null) =>
         new(
             new OutgoingMessageSummary(

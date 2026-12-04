@@ -148,4 +148,17 @@ public sealed class ChannelListPageUnitTests : RegistryPageContext
         // Assert
         Assert.True(load.Token?.IsCancellationRequested);
     }
+
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<ChannelListPage>();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
 }

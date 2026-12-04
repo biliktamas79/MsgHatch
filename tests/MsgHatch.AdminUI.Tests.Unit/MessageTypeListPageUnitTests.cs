@@ -175,6 +175,19 @@ public sealed class MessageTypeListPageUnitTests : RegistryPageContext
         Assert.True(load.Token?.IsCancellationRequested);
     }
 
+    [Fact]
+    public void Render_Prerender_MakesNoApiCall_I9()
+    {
+        // Arrange
+        Prerender();
+
+        // Act
+        Render<MessageTypeListPage>();
+
+        // Assert
+        Assert.Equal(0, ApiCalls);
+    }
+
     private void AddColumns(
         ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> first,
         ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> second)

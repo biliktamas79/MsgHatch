@@ -139,7 +139,7 @@
         _filters.SetFromAddress(Status, Type, From, To, Test);
         (_filters.Channel, _filters.TargetKind, _filters.TargetId, _filters.Source) = (Channel ?? string.Empty, TargetKind ?? string.Empty, TargetId ?? string.Empty, Source ?? string.Empty);
         _list = new(ReadAsync, Clock);
-        return _list.LoadAsync();
+        return RendererInfo.IsInteractive ? _list.LoadAsync() : Task.CompletedTask;
     }
 
     private async Task<ErrorOr<MessagePage<OutgoingMessageSummary>>> ReadAsync(MessageCursor? after)

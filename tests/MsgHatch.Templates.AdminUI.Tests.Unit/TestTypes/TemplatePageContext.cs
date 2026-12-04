@@ -11,6 +11,8 @@ namespace MsgHatch.Templates.AdminUI.Tests.Unit.TestTypes;
 
 public abstract class TemplatePageContext : BunitContext
 {
+    private RendererInfo _rendererInfo = new("Server", isInteractive: true);
+
     protected TemplatePageContext()
     {
         Services.AddKeyedSingleton(TenantKey.None, Queries);
@@ -30,4 +32,21 @@ public abstract class TemplatePageContext : BunitContext
     protected ITemplateCommands Commands { get; } = Substitute.For<ITemplateCommands>();
 
     protected NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    /// <summary>The count of the calls of the doubled APIs of the pages.</summary>
+    protected int ApiCalls => Queries.ReceivedCalls().Count() + Commands.ReceivedCalls().Count();
+
+    /// <summary>Renders the next pages as a prerender does: a static render, which is not interactive (I-9).</summary>
+    protected void Prerender() => _rendererInfo = new RendererInfo("Static", isInteractive: false);
+
+    /// <summary>
+    /// Renders with the renderer info of the test: an interactive render on the server, or a static render after
+    /// <see cref="Prerender"/>. The info is set at the render, because the set builds the services, so a test adds its
+    /// services before the render.
+    /// </summary>
+    public override IRenderedComponent<TComponent> Render<TComponent>(Action<ComponentParameterCollectionBuilder<TComponent>>? parameterBuilder = null)
+    {
+        SetRendererInfo(_rendererInfo);
+        return base.Render(parameterBuilder);
+    }
 }

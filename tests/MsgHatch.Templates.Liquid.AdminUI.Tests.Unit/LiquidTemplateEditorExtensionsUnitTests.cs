@@ -28,6 +28,7 @@ public sealed class LiquidTemplateEditorExtensionsUnitTests : BunitContext
         Services.AddKeyedSingleton(TenantKey.None, queries);
         Services.AddKeyedSingleton(TenantKey.None, Substitute.For<ITemplateCommands>());
         Services.AddMsgHatchTemplatesAdminUI().AddLiquidTemplateEditor();
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
 
         // Act
         var cut = Render<TemplateEditPage>(p => p.Add(x => x.TypeName, "Requests").Add(x => x.Language, "en").Add(x => x.Part, "body").Add(x => x.KindName, "Html"));

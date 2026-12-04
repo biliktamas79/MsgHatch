@@ -156,6 +156,11 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         _parts = await Queries.GetTemplatePartsAsync(type: null, _life.Token);
         await LoadEntriesAsync();
     }
