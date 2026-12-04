@@ -67,6 +67,78 @@ public sealed partial class TrafficMonitorUnitTests
     }
 
     [Fact]
+    public async Task RunAsync_CountBeforeTheFirstTick_ClosesItInItsOwnSecondAtTheFirstTick_B6()
+    {
+        // Arrange
+        await using var host = Start();
+        await using var watch = host.Watch("north");
+        await host.RecordTryAsync(AnOutgoingMessage(type: "A"));
+        var first = watch.NextSecondAsync();
+
+        // Act
+        host.Time.Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        var second = await first;
+        Assert.Equal((SecondUtc(0), "A"), (second.SecondUtc, string.Join(',', second.Outgoing.Select(static row => row.MessageType))));
+    }
+
+    [Theory]
+    [InlineData("north", 62, "north")]
+    [InlineData("south", 61, "north")]
+    [InlineData("south", 62, "")]
+    public async Task GetScopesAsync_TenantWithNoTrafficInItsKeptSeconds_KeepsItOnlyWithAWatcher_B2(string watched, int seconds, string expectedScopes)
+    {
+        // Arrange
+        await using var host = Start(configuration: new Dictionary<string, string?> { ["MsgHatch:Traffic:HistorySeconds"] = "60" });
+        await using var watch = host.Watch(watched);
+        await host.RecordTryAsync(AnOutgoingMessage("north"));
+        await host.AdvanceAsync(watch, seconds);
+
+        // Act
+        var scopes = await host.Queries.GetScopesAsync(Ct);
+
+        // Assert
+        Assert.Equal(expectedScopes, string.Join(',', scopes.Value.Select(static scope => scope.Tenant)));
+    }
+
+    [Theory]
+    [InlineData(15, 0)]
+    [InlineData(16, 1)]
+    public async Task RecordTryAsync_SecondsWithNoTake_StopsTheCountsAtSixteenSecondsAndLogsOneTime_B5(int seconds, int expectedRecords)
+    {
+        // Arrange
+        await using var host = Start(enableLogging: true, runMonitor: false);
+        await host.RecordTryAsync(AnOutgoingMessage());
+        host.Time.Advance(TimeSpan.FromSeconds(seconds));
+
+        // Act
+        await host.RecordTryAsync(AnOutgoingMessage());
+        await host.RecordTryAsync(AnOutgoingMessage());
+
+        // Assert
+        Assert.Equal(
+            Enumerable.Repeat((LogLevel.Warning, 3405), expectedRecords),
+            host.Services.LogRecords().Where(static record => record.Level >= LogLevel.Information).Select(static record => (record.Level, record.Id.Id)));
+    }
+
+    [Fact]
+    public async Task RecordTryAsync_MonitorThatTakesEachSecond_StillCountsAfterSixteenSeconds_B5()
+    {
+        // Arrange
+        await using var host = Start();
+        await using var watch = host.Watch("north");
+        await host.AdvanceAsync(watch, 20);
+        await host.RecordTryAsync(AnOutgoingMessage(type: "A"));
+
+        // Act
+        var seconds = await host.AdvanceAsync(watch, 2);
+
+        // Assert
+        Assert.Equal(["A"], seconds[1].Outgoing.Select(static row => row.MessageType));
+    }
+
+    [Fact]
     public async Task WatchAsync_ReaderSlowerThan60Seconds_DropsItsOldestSecond()
     {
         // Arrange

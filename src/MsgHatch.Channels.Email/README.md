@@ -10,6 +10,8 @@ dotnet add package MsgHatch.Channels.Email
 
 A host that sends the emails also adds a client package, for example `MsgHatch.Channels.Email.AmazonSes`.
 
+The composer renders an email in the culture of its language, so the host needs the ICU culture data of .NET. Set `InvariantGlobalization` to false in the project of the host, as the README of `MsgHatch.Domain` describes (G-15).
+
 ## Setup
 
 A publisher host selects an email client. A client package has its own setup method, for example `UseAmazonSes`. A client of the host implements `IEmailClient`:
@@ -95,6 +97,10 @@ message.WithPayload<OrderEmail, OrderLoader>(static p => p
 The settings of a subscription have no `From`, so a person with the right to write subscriptions cannot send as another address of the domain.
 
 ## Version history
+
+### 0.16.1 (2026-12-03)
+
+- The README says that the composer needs the ICU culture data of .NET, so a host does not set `InvariantGlobalization` (G-15).
 
 ### 0.16.0 (2026-12-02)
 

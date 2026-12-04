@@ -5,7 +5,9 @@ namespace MsgHatch.Domain.DependencyInjection;
 
 /// <summary>
 /// The service provider of one tenant key (D126). It gives the key itself, each tenant service of the same key, each
-/// keyed service with its own key, and each other service as the inner provider gives it.
+/// keyed service with its own key, and each other service as the inner provider gives it. It gives itself for
+/// <see cref="IServiceProvider"/> and <see cref="IKeyedServiceProvider"/>, so a tenant service that takes the provider
+/// gets the services of its own key (B-4).
 /// </summary>
 internal sealed class TenantServiceProvider(IServiceProvider services, TenantKey key, IReadOnlySet<Type> tenantServiceTypes)
     : IKeyedServiceProvider, IServiceProviderIsService
@@ -22,7 +24,7 @@ internal sealed class TenantServiceProvider(IServiceProvider services, TenantKey
             return key;
         }
 
-        if (serviceType == typeof(IServiceProviderIsService))
+        if (serviceType == typeof(IServiceProviderIsService) || serviceType == typeof(IServiceProvider) || serviceType == typeof(IKeyedServiceProvider))
         {
             return this;
         }

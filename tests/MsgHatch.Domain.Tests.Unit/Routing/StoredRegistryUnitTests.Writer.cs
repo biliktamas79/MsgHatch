@@ -172,6 +172,22 @@ public sealed partial class StoredRegistryUnitTests
     }
 
     [Fact]
+    public async Task SaveMessageTypeAsync_CallerChangesItsListAfterTheSave_TheReaderKeepsTheSavedList_B11()
+    {
+        // Arrange
+        await using var provider = Build();
+        var registry = provider.GetRequiredService<IMessageRegistry>();
+        List<ChannelId> disabledChannels = [TestChannel.ThirdId];
+        await provider.GetRequiredService<IRegistryWriter>().SaveMessageTypeAsync(AMessageTypeEntry(disabledChannels: disabledChannels), Ct);
+
+        // Act
+        disabledChannels.Add(TestChannel.SecondId);
+
+        // Assert
+        Assert.Equal([TestChannel.ThirdId], registry.FindMessageType(TestEventType)!.DisabledChannels!);
+    }
+
+    [Fact]
     public async Task SaveChannelAsync_ExpectedRevisionThatIsNotStored_GivesConflictAndKeepsTheStoredValues()
     {
         // Arrange

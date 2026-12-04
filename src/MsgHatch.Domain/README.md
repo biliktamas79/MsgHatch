@@ -11,6 +11,8 @@ The core of [MsgHatch](https://github.com/biliktamas79/MsgHatch), a .NET library
 
 A host adds a channel package (for example `MsgHatch.Channels.Email`), a store package (for example `MsgHatch.Data.Sqlite`), and a router (for example `MsgHatch.Subscriptions`).
 
+MsgHatch needs the ICU culture data of .NET, because it checks each language against the predefined cultures. A host with `InvariantGlobalization` has no predefined culture, so the check of `DefaultLanguage` fails at the start. Set `InvariantGlobalization` to false in the project of the host (B-14, G-15).
+
 ## Install
 
 ```shell
@@ -238,6 +240,12 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 - A tenant store whose claim throws stops only the claim of that tenant: the claim logs the event 1502 for the tenant, and claims the other tenants (A-10). Before, the exception stopped the claim of each tenant.
 - An exception of `IDispatchSignal.NotifyAsync` after the store of an event logs the Warning event 1010, and the event gives no error, because its outgoing messages are stored (D102, A-18). `IRegistryCommands.CheckChannelAsync` gives `Errors.Exception` for a health check that throws, and adds no row to the state history.
 - The work methods of the inbox and the outbox take their state machines from a pool (A-11). With a transport that yields, a send of `DispatchPendingAsync` allocates 309 B, and 950 B before.
+- The startup error of `DefaultLanguage` says that a host with `InvariantGlobalization` has no predefined culture, and the README says that MsgHatch needs the ICU culture data of .NET (B-14, G-15).
+- The traffic monitor drops the history of a tenant with no traffic in its kept seconds and no watcher, so an idle tenant keeps no memory (B-2). Its next traffic adds it again, and `GetScopesAsync` gives it again.
+- The service provider of a tenant service gives itself for `IServiceProvider` and `IKeyedServiceProvider`, so a tenant service that takes the provider gets the services of its own tenant key (B-4). Before, it got the root provider, with the services of `TenantKey.None`.
+- The traffic counter adds no count when no take of the traffic monitor ran for 16 seconds, and logs the Warning event 3405 one time (B-5). So the counts do not grow in a host that does not run `ITrafficMonitor.RunAsync`. The next take starts the counts again.
+- The first tick of the traffic monitor starts at the oldest second whose bucket holds counts, so a count from before the start of the monitor gets its own second (B-6). Before, such a count showed 16 seconds later in another second.
+- The registry keeps a copy of the list `DisabledChannels` of a saved message type entry, so a later change of the list of the caller does not change the registry (B-11).
 
 ### 0.16.0 (2026-12-02)
 

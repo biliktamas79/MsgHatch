@@ -23,12 +23,12 @@ public sealed class TrafficMonitorHost : IAsyncDisposable
     private readonly CancellationTokenSource _stop;
     private readonly Task _run;
 
-    private TrafficMonitorHost(ServiceProvider provider, FakeTimeProvider time)
+    private TrafficMonitorHost(ServiceProvider provider, FakeTimeProvider time, bool runMonitor)
     {
         _provider = provider;
         Time = time;
         _stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        _run = provider.GetRequiredService<ITrafficMonitor>().RunAsync(_stop.Token).AsTask();
+        _run = runMonitor ? provider.GetRequiredService<ITrafficMonitor>().RunAsync(_stop.Token).AsTask() : Task.CompletedTask;
     }
 
     public FakeTimeProvider Time { get; }
@@ -43,13 +43,17 @@ public sealed class TrafficMonitorHost : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>Builds the container with the monitor, and starts the monitor, so its timer counts from <see cref="TestHost.Start"/>.</summary>
+    /// <summary>
+    /// Builds the container with the monitor, and starts the monitor, so its timer counts from <see cref="TestHost.Start"/>.
+    /// With <paramref name="runMonitor"/> false, the monitor does not run, as in a host that never calls its <c>RunAsync</c>.
+    /// </summary>
     public static TrafficMonitorHost Start(
         bool enableLogging = false,
         IReadOnlyDictionary<string, string?>? configuration = null,
         IOutboxDispatchStore? outbox = null,
         IInboxDispatchStore? inbox = null,
-        Action<MsgHatchBuilder>? configure = null)
+        Action<MsgHatchBuilder>? configure = null,
+        bool runMonitor = true)
     {
         var time = TestHost.NewFakeTime();
         var services = TestHost.CreateServices(time, configuration);
@@ -58,7 +62,7 @@ public sealed class TrafficMonitorHost : IAsyncDisposable
             .UseInboxDispatchStore(_ => inbox ?? new NoOpInboxDispatchStore())
             .UseOutboxDispatchStore(_ => outbox ?? new NoOpOutboxDispatchStore());
         configure?.Invoke(builder);
-        return new TrafficMonitorHost(services.Build(), time);
+        return new TrafficMonitorHost(services.Build(), time, runMonitor);
     }
 
     public static DateTime SecondUtc(long secondsAfterStart) => DateTime.UnixEpoch.AddSeconds(StartSecond + secondsAfterStart);

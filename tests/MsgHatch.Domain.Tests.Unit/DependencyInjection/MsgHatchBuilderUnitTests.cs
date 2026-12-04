@@ -330,6 +330,29 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Theory]
+    [InlineData(typeof(IServiceProvider))]
+    [InlineData(typeof(IKeyedServiceProvider))]
+    public async Task AddTenantService_FactoryThatResolvesTheServiceProvider_GetsTheProviderOfTheSameKey_B4(Type providerType)
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch()
+            .AddTenantService(ServiceLifetime.Singleton, static (_, key) => new KeyCapturingService(key))
+            .AddTenantService(
+                ServiceLifetime.Singleton,
+                (tenantServices, _) => new DependentService(
+                    ((IServiceProvider)tenantServices.GetRequiredService(providerType)).GetRequiredService<KeyCapturingService>()));
+        await using var provider = services.Build();
+        var t1 = TenantKey.For(new TenantId("t1"));
+
+        // Act
+        var service = provider.GetRequiredKeyedService<DependentService>(t1);
+
+        // Assert
+        Assert.Equal(t1, service.Inner.Key);
+    }
+
+    [Theory]
     [InlineData(true, "wrapper")]
     [InlineData(false, "inner")]
     public async Task AddTenantService_LoggingWrapper_WrapsTheServiceOnlyWithEnableLogging(bool enableLogging, string expectedName)

@@ -9,6 +9,11 @@ namespace MsgHatch.Domain.Traffic;
 internal static partial class Log
 {
     [LoggerMessage(
+        EventId = 3405, Level = LogLevel.Warning,
+        Message = "Traffic counts stopped, because no take of the traffic monitor ran for {Seconds} s. Run ITrafficMonitor.RunAsync in the worker of the host")]
+    public static partial void TrafficCountsStopped(this ILogger logger, int seconds);
+
+    [LoggerMessage(
         EventId = 3400, Level = LogLevel.Information,
         Message = "Traffic monitor started, and keeps {HistorySeconds} s for each tenant")]
     public static partial void TrafficMonitorStarted(this ILogger logger, int historySeconds);

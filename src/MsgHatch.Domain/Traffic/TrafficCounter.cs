@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Routing;
@@ -9,9 +10,10 @@ namespace MsgHatch.Domain.Traffic;
 /// The traffic counts of each second (D343). The traffic wrappers add each count to the bucket of the second of the
 /// count, and the monitor takes a second after it closed. An add reads the clock, finds its counter, and adds 1 with
 /// <see cref="Interlocked"/>: it never blocks, never calls a store, never throws, and allocates nothing once its key has a
-/// counter in the bucket of its second.
+/// counter in the bucket of its second. When no take ran for <see cref="BucketCount"/> seconds, the counter adds no count
+/// until the next take, and logs that one time, so the buckets do not grow in a process whose monitor does not run (B-5).
 /// </summary>
-internal sealed class TrafficCounter(TimeProvider time)
+internal sealed class TrafficCounter(TimeProvider time, ILogger<TrafficCounter> logger)
 {
     /// <summary>
     /// The buckets, reused by the second modulo their number. The monitor takes a second two seconds after its start, so
@@ -20,12 +22,18 @@ internal sealed class TrafficCounter(TimeProvider time)
     public const int BucketCount = 16;
 
     private readonly SecondCounts[] _buckets = [.. Enumerable.Range(0, BucketCount).Select(static _ => new SecondCounts())];
+    private long _lastTakeSecond = time.GetUtcNow().ToUnixTimeSeconds();
+    private int _stopped;
 
-    public void AddProcessed(ReceivedMessage message) => BucketOfNow().ReceivedOf(message).AddProcessed();
+    public void AddProcessed(ReceivedMessage message) => BucketOfNow()?.ReceivedOf(message).AddProcessed();
 
-    public void AddFailedTry(ReceivedMessage message) => BucketOfNow().ReceivedOf(message).AddFailedTry();
+    public void AddFailedTry(ReceivedMessage message) => BucketOfNow()?.ReceivedOf(message).AddFailedTry();
 
-    public void AddTry(OutgoingMessage message, PublishOutcome outcome) => BucketOfNow().TriesOf(message, outcome).Add();
+    public void AddTry(OutgoingMessage message, PublishOutcome outcome) => BucketOfNow()?.TriesOf(message, outcome).Add();
+
+    /// <summary>True when the bucket of a second holds a counter.</summary>
+    /// <param name="second">The second, in seconds since the Unix epoch.</param>
+    public bool HasCounts(long second) => _buckets[IndexOf(second)].HasCounts;
 
     /// <summary>
     /// Takes the counts of a closed second, and resets them, so the bucket can serve the second that is
@@ -33,9 +41,28 @@ internal sealed class TrafficCounter(TimeProvider time)
     /// </summary>
     /// <param name="second">The second, in seconds since the Unix epoch.</param>
     /// <returns>The counts that are more than 0.</returns>
-    public TrafficSnapshot Take(long second) => _buckets[IndexOf(second)].Take();
+    public TrafficSnapshot Take(long second)
+    {
+        Volatile.Write(ref _lastTakeSecond, time.GetUtcNow().ToUnixTimeSeconds());
+        Volatile.Write(ref _stopped, 0);
+        return _buckets[IndexOf(second)].Take();
+    }
 
-    private SecondCounts BucketOfNow() => _buckets[IndexOf(time.GetUtcNow().ToUnixTimeSeconds())];
+    private SecondCounts? BucketOfNow()
+    {
+        var now = time.GetUtcNow().ToUnixTimeSeconds();
+        if (now - Volatile.Read(ref _lastTakeSecond) < BucketCount)
+        {
+            return _buckets[IndexOf(now)];
+        }
+
+        if (Interlocked.Exchange(ref _stopped, 1) == 0)
+        {
+            logger.TrafficCountsStopped(BucketCount);
+        }
+
+        return null;
+    }
 
     private static int IndexOf(long second) => (int)(second % BucketCount);
 
@@ -45,6 +72,8 @@ internal sealed class TrafficCounter(TimeProvider time)
     {
         private readonly ConcurrentDictionary<ReceivedKey, ReceivedCounts> _received = new();
         private readonly ConcurrentDictionary<TryKey, TryCounter> _tries = new();
+
+        public bool HasCounts => !_received.IsEmpty || !_tries.IsEmpty;
 
         public ReceivedCounts ReceivedOf(ReceivedMessage message)
         {

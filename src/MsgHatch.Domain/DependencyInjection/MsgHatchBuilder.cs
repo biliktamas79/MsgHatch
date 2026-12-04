@@ -336,7 +336,7 @@ public sealed class MsgHatchBuilder
 
         Services.AddOptions<TrafficOptions>().BindConfiguration(SectionPathOf(TrafficOptions.SectionKey)).ValidateOnStart();
         Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TrafficOptions>, TrafficOptionsValidator>());
-        Services.AddSingleton(static services => new TrafficCounter(services.GetRequiredService<TimeProvider>()));
+        Services.AddSingleton(static services => new TrafficCounter(services.GetRequiredService<TimeProvider>(), Loggers.For<TrafficCounter>(services)));
         Services.TryAddSingleton<ITrafficScopeResolver>(static _ => new CompanyTargetScopeResolver());
         Services.AddSingleton(static services => new TrafficMonitor(
             services.GetRequiredService<TrafficCounter>(), services.GetRequiredService<ITrafficScopeResolver>(),

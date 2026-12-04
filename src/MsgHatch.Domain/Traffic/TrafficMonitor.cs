@@ -130,11 +130,30 @@ internal sealed class TrafficMonitor(
     {
         var lastClosable = time.GetUtcNow().ToUnixTimeSeconds() - CloseDelaySeconds;
         var oldestInBuckets = lastClosable - (TrafficCounter.BucketCount - CloseDelaySeconds) + 1;
-        for (var second = Math.Max((_lastClosed ?? lastClosable - 1) + 1, oldestInBuckets); second <= lastClosable; second++)
+        var first = _lastClosed is { } lastClosed ? Math.Max(lastClosed + 1, oldestInBuckets) : FirstWithCounts(oldestInBuckets, lastClosable);
+        for (var second = first; second <= lastClosable; second++)
         {
             await CloseAsync(second, counter.Take(second), ct);
             _lastClosed = second;
         }
+    }
+
+    /// <summary>
+    /// Gives the first second of the first tick: the oldest second whose bucket holds counts, or else the last second that
+    /// the tick can close. So a count from before the start of the monitor gets its own second, and does not show 16
+    /// seconds later in the second that reuses its bucket (B-6).
+    /// </summary>
+    private long FirstWithCounts(long oldestInBuckets, long lastClosable)
+    {
+        for (var second = oldestInBuckets; second < lastClosable; second++)
+        {
+            if (counter.HasCounts(second))
+            {
+                return second;
+            }
+        }
+
+        return lastClosable;
     }
 
     private async Task CloseAsync(long second, TrafficSnapshot snapshot, CancellationToken ct)
@@ -152,10 +171,14 @@ internal sealed class TrafficMonitor(
             {
                 var closed = new TenantSecond(secondUtc, ReceivedOf(snapshot, tenant), [.. tries.Where(row => row.Tenant == tenant).Select(static row => row.Row)]);
                 history.Keep(closed, options.Value.HistorySeconds);
+                var watched = false;
                 foreach (var watcher in _watchers.Where(watcher => watcher.Tenant == tenant))
                 {
                     watcher.Seconds.Writer.TryWrite(ScopeSecond(tenant, watcher.Company, closed));
+                    watched = true;
                 }
+
+                DropWhenIdle(tenant, history, watched);
             }
 
             var empty = new TenantSecond(secondUtc, [], []);
@@ -163,6 +186,18 @@ internal sealed class TrafficMonitor(
             {
                 watcher.Seconds.Writer.TryWrite(ScopeSecond(watcher.Tenant, watcher.Company, empty));
             }
+        }
+    }
+
+    /// <summary>
+    /// Drops the history of a tenant with no traffic in its kept seconds and no watcher, so an idle tenant keeps no memory
+    /// (B-2). Its next traffic adds it again. A remove during the enumeration of a dictionary is allowed since .NET Core 3.0.
+    /// </summary>
+    private void DropWhenIdle(TenantKey tenant, TenantHistory history, bool watched)
+    {
+        if (!history.HasTraffic && !watched)
+        {
+            _tenants.Remove(tenant);
         }
     }
 
@@ -229,17 +264,22 @@ internal sealed class TrafficMonitor(
     private sealed class TenantHistory
     {
         private readonly Queue<TenantSecond> _seconds = new();
+        private int _secondsWithTraffic;
 
         public IEnumerable<TenantSecond> Seconds => _seconds;
 
         public HashSet<string> Companies { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>True when a kept second has a row of traffic.</summary>
+        public bool HasTraffic => _secondsWithTraffic > 0;
+
         public void Keep(TenantSecond second, int historySeconds)
         {
             _seconds.Enqueue(second);
+            _secondsWithTraffic += second.HasRows ? 1 : 0;
             while (_seconds.Count > historySeconds)
             {
-                _seconds.Dequeue();
+                _secondsWithTraffic -= _seconds.Dequeue().HasRows ? 1 : 0;
             }
 
             Companies.UnionWith(second.Tries.Select(static row => row.Company).OfType<string>());
@@ -250,7 +290,10 @@ internal sealed class TrafficMonitor(
     /// One closed second of a tenant, with the company of each row of tries. The rows are structs in arrays, and an idle
     /// second holds the shared empty arrays, so a kept second costs little memory.
     /// </summary>
-    private sealed record TenantSecond(DateTime SecondUtc, ReceivedTraffic[] Received, CompanyTries[] Tries);
+    private sealed record TenantSecond(DateTime SecondUtc, ReceivedTraffic[] Received, CompanyTries[] Tries)
+    {
+        public bool HasRows => Received.Length + Tries.Length > 0;
+    }
 
     private readonly record struct CompanyTries(string? Company, string MessageType, string Channel, PublishOutcome Outcome, bool Test, long Tries);
 }

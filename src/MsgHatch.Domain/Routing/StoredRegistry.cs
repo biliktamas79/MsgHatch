@@ -90,7 +90,12 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
             return invalid;
         }
 
-        var saved = entry with { Revision = entry.Revision + 1, LastModifiedAtUtc = _time.GetUtcNowDateTime() };
+        var saved = entry with
+        {
+            DisabledChannels = [.. entry.DisabledChannels],
+            Revision = entry.Revision + 1,
+            LastModifiedAtUtc = _time.GetUtcNowDateTime(),
+        };
         var error = await _store.SaveMessageTypeEntryAsync(saved, ct);
         if (error is not null)
         {
