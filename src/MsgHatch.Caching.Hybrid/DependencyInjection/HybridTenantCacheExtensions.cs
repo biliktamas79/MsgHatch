@@ -10,7 +10,7 @@ public static class HybridTenantCacheExtensions
 {
     /// <summary>
     /// Selects <see cref="HybridCacheTenantBackend"/> as the backend of the tenant cache (D412), and registers HybridCache
-    /// with <c>AddHybridCache</c>, with the serializer of <see cref="HybridCacheTenantEntry"/>. A HybridCache that the host
+    /// with <c>AddHybridCache</c>, with the serializer of <see cref="HybridCacheTenantListEntry"/>. A HybridCache that the host
     /// already registered stays. The options bind from the section <c>TenantCache</c> under the root of <c>AddMsgHatch</c>,
     /// by default <c>MsgHatch:TenantCache</c>, and a value from code wins.
     /// </summary>
@@ -23,7 +23,7 @@ public static class HybridTenantCacheExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         var hybridCache = configureHybridCache is null ? builder.Services.AddHybridCache() : builder.Services.AddHybridCache(configureHybridCache);
-        hybridCache.AddSerializer<HybridCacheTenantEntry, HybridCacheTenantEntrySerializer>();
+        hybridCache.AddSerializer<HybridCacheTenantListEntry, HybridCacheTenantListEntrySerializer>();
         return builder.UseTenantCache(
             static services => new HybridCacheTenantBackend(services.GetRequiredService<HybridCache>()),
             configure,

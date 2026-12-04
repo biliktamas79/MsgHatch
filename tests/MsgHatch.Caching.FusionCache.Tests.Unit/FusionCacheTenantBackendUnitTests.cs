@@ -28,11 +28,11 @@ public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsB
 
     public static TheoryData<string, bool, int> ExceptionRows => new()
     {
-        { nameof(ITenantCacheBackend.TryGetAsync), false, 503 },
-        { nameof(ITenantCacheBackend.SetAsync), false, 503 },
+        { nameof(ITenantCacheBackend.TryGetTenantListAsync), false, 503 },
+        { nameof(ITenantCacheBackend.SetTenantListAsync), false, 503 },
         { nameof(ITenantCacheBackend.RemoveAsync), false, 503 },
-        { nameof(ITenantCacheBackend.TryGetAsync), true, 460 },
-        { nameof(ITenantCacheBackend.SetAsync), true, 460 },
+        { nameof(ITenantCacheBackend.TryGetTenantListAsync), true, 460 },
+        { nameof(ITenantCacheBackend.SetTenantListAsync), true, 460 },
         { nameof(ITenantCacheBackend.RemoveAsync), true, 460 },
     };
 
@@ -50,8 +50,8 @@ public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         // Act
         var error = operation switch
         {
-            nameof(ITenantCacheBackend.TryGetAsync) => (await backend.TryGetAsync(Key, ct)).Error,
-            nameof(ITenantCacheBackend.SetAsync) => await backend.SetAsync(Key, [], Expiration, ct),
+            nameof(ITenantCacheBackend.TryGetTenantListAsync) => (await backend.TryGetTenantListAsync(Key, ct)).Error,
+            nameof(ITenantCacheBackend.SetTenantListAsync) => await backend.SetTenantListAsync(Key, [], Expiration, ct),
             _ => await backend.RemoveAsync(Key, ct),
         };
 
@@ -68,10 +68,10 @@ public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         var shared = new SharedDistributedCache();
         await using var first = AHostOn(shared);
         await using var second = AHostOn(shared);
-        await new FusionCacheTenantBackend(first.GetRequiredService<IFusionCacheProvider>()).SetAsync(Key, TwoTenants, Expiration, Ct);
+        await new FusionCacheTenantBackend(first.GetRequiredService<IFusionCacheProvider>()).SetTenantListAsync(Key, TwoTenants, Expiration, Ct);
 
         // Act
-        var cached = await new FusionCacheTenantBackend(second.GetRequiredService<IFusionCacheProvider>()).TryGetAsync(Key, Ct);
+        var cached = await new FusionCacheTenantBackend(second.GetRequiredService<IFusionCacheProvider>()).TryGetTenantListAsync(Key, Ct);
 
         // Assert
         Assert.Equal(TwoTenants, cached.Value);

@@ -36,8 +36,8 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
     public static TheoryData<string, string?> BackendFailureRows => new()
     {
-        { nameof(ITenantCacheBackend.TryGetAsync), null },
-        { nameof(ITenantCacheBackend.SetAsync), null },
+        { nameof(ITenantCacheBackend.TryGetTenantListAsync), null },
+        { nameof(ITenantCacheBackend.SetTenantListAsync), null },
         { nameof(ITenantCacheBackend.RemoveAsync), "south" },
     };
 
@@ -54,7 +54,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
         // Assert
         Assert.Equal([_north, _south], tenants.Value);
-        await backend.Received(1).SetAsync(_key, Arg.Is<IReadOnlyList<TenantEntry>>(list => list.SequenceEqual(new[] { _north, _south })), TimeSpan.FromSeconds(30), Ct);
+        await backend.Received(1).SetTenantListAsync(_key, Arg.Is<IReadOnlyList<TenantEntry>>(list => list.SequenceEqual(new[] { _north, _south })), TimeSpan.FromSeconds(30), Ct);
     }
 
     [Fact]
@@ -87,8 +87,8 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         await StoreOf(provider).GetTenantsAsync(Ct);
 
         // Assert
-        await backend.Received(1).TryGetAsync("app:tenants", Ct);
-        await backend.Received(1).SetAsync("app:tenants", Arg.Any<IReadOnlyList<TenantEntry>>(), TimeSpan.FromMinutes(5), Ct);
+        await backend.Received(1).TryGetTenantListAsync("app:tenants", Ct);
+        await backend.Received(1).SetTenantListAsync("app:tenants", Arg.Any<IReadOnlyList<TenantEntry>>(), TimeSpan.FromMinutes(5), Ct);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
         // Assert
         Assert.Same(expected, tenants.Error);
-        _ = backend.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default, Ct);
+        _ = backend.DidNotReceiveWithAnyArgs().SetTenantListAsync(default!, default!, default, Ct);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     {
         // Arrange
         var store = AStoreOf(_north);
-        await using var provider = BuildWith(store, ABackendThatFailsIn(nameof(ITenantCacheBackend.TryGetAsync)));
+        await using var provider = BuildWith(store, ABackendThatFailsIn(nameof(ITenantCacheBackend.TryGetTenantListAsync)));
 
         // Act
         var tenants = await StoreOf(provider).GetTenantsAsync(Ct);
@@ -205,7 +205,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         await read.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal("TryGetAsync, RemoveAsync, SetAsync, RemoveAsync", CallsOf(backend));
+        Assert.Equal("TryGetTenantListAsync, RemoveAsync, SetTenantListAsync, RemoveAsync", CallsOf(backend));
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         await StoreOf(provider).GetTenantsAsync(Ct);
 
         // Assert
-        Assert.Equal("TryGetAsync, SetAsync", CallsOf(backend));
+        Assert.Equal("TryGetTenantListAsync, SetTenantListAsync", CallsOf(backend));
     }
 
     [Theory]
@@ -435,7 +435,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
         // Assert
         Assert.Equal((cacheFirst, true), (cacheFirst, known.Value));
-        await backend.Received(1).TryGetAsync(_key, Ct);
+        await backend.Received(1).TryGetTenantListAsync(_key, Ct);
     }
 
     [Fact]
@@ -497,14 +497,14 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     private static ITenantCacheBackend AMissBackend()
     {
         var backend = Substitute.For<ITenantCacheBackend>();
-        backend.TryGetAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(null));
+        backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(null));
         return backend;
     }
 
     private static ITenantCacheBackend ABackendWith(params TenantEntry[] cached)
     {
         var backend = Substitute.For<ITenantCacheBackend>();
-        backend.TryGetAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(cached));
+        backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(cached));
         return backend;
     }
 
@@ -512,12 +512,12 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     {
         var error = new Error(Errors.Unavailable);
         var backend = AMissBackend();
-        if (operation == nameof(ITenantCacheBackend.TryGetAsync))
+        if (operation == nameof(ITenantCacheBackend.TryGetTenantListAsync))
         {
-            backend.TryGetAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForError(error));
+            backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForError(error));
         }
 
-        backend.SetAsync(default!, default!, default, default).ReturnsForAnyArgs(operation == nameof(ITenantCacheBackend.SetAsync) ? error : null);
+        backend.SetTenantListAsync(default!, default!, default, default).ReturnsForAnyArgs(operation == nameof(ITenantCacheBackend.SetTenantListAsync) ? error : null);
         backend.RemoveAsync(default!, default).ReturnsForAnyArgs(operation == nameof(ITenantCacheBackend.RemoveAsync) ? error : null);
         return backend;
     }

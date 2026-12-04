@@ -17,13 +17,13 @@ internal static class TenantCacheFormat
     public static string KeyOf(string key) => key + ":v1";
 
     /// <summary>Writes the tenants as UTF-8 JSON.</summary>
-    public static byte[] Write(IReadOnlyList<TenantEntry> tenants) =>
+    public static byte[] WriteTenantList(IReadOnlyList<TenantEntry> tenants) =>
         JsonSerializer.SerializeToUtf8Bytes([.. tenants.Select(CachedTenant.From)], TenantCacheJson.Default.CachedTenantArray);
 
     /// <summary>Reads the tenants of UTF-8 JSON.</summary>
     /// <exception cref="JsonException">The bytes are not a list of this format.</exception>
     /// <exception cref="ArgumentException">An id in the bytes is not valid.</exception>
-    public static IReadOnlyList<TenantEntry> Read(ReadOnlySequence<byte> source)
+    public static IReadOnlyList<TenantEntry> ReadTenantList(ReadOnlySequence<byte> source)
     {
         var reader = new Utf8JsonReader(source);
         var cached = JsonSerializer.Deserialize(ref reader, TenantCacheJson.Default.CachedTenantArray)

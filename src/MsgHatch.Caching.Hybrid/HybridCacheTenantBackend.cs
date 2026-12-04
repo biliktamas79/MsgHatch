@@ -7,7 +7,7 @@ namespace MsgHatch.Caching.Hybrid;
 
 /// <summary>
 /// The tenant cache backend on <see cref="HybridCache"/> (D412, D413). It keeps each list in a
-/// <see cref="HybridCacheTenantEntry"/>, which a distributed level of HybridCache stores in the format of the cached tenants.
+/// <see cref="HybridCacheTenantListEntry"/>, which a distributed level of HybridCache stores in the format of the cached tenants.
 /// The key of each entry ends with the version of that format. Each exception of HybridCache becomes an
 /// <see cref="Error"/>. It is thread-safe.
 /// </summary>
@@ -20,11 +20,11 @@ public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBa
     };
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetAsync(string key, CancellationToken ct)
+    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct)
     {
         try
         {
-            var entry = await cache.GetOrCreateAsync(TenantCacheFormat.KeyOf(key), static _ => ValueTask.FromResult<HybridCacheTenantEntry?>(null), _readOnly, null, ct);
+            var entry = await cache.GetOrCreateAsync(TenantCacheFormat.KeyOf(key), static _ => ValueTask.FromResult<HybridCacheTenantListEntry?>(null), _readOnly, null, ct);
             return ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(entry?.Tenants);
         }
         catch (Exception exception)
@@ -34,11 +34,11 @@ public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBa
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> SetAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
+    public async ValueTask<Error?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
     {
         try
         {
-            await cache.SetAsync(TenantCacheFormat.KeyOf(key), new HybridCacheTenantEntry(tenants), new HybridCacheEntryOptions { Expiration = expiration }, null, ct);
+            await cache.SetAsync(TenantCacheFormat.KeyOf(key), new HybridCacheTenantListEntry(tenants), new HybridCacheEntryOptions { Expiration = expiration }, null, ct);
             return null;
         }
         catch (Exception exception)

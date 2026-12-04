@@ -13,11 +13,11 @@ internal sealed class InMemoryTenantCacheBackend(TimeProvider time) : ITenantCac
 {
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
-    public ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetAsync(string key, CancellationToken ct) =>
+    public ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct) =>
         ValueTask.FromResult(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(
             _entries.TryGetValue(key, out var entry) && time.GetUtcNow() < entry.ExpiresAt ? entry.Tenants : null));
 
-    public ValueTask<Error?> SetAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
+    public ValueTask<Error?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
     {
         _entries[key] = new Entry(tenants, time.GetUtcNow() + expiration);
         return ValueTask.FromResult<Error?>(null);

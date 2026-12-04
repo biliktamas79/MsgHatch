@@ -25,7 +25,7 @@ public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITen
     private readonly ConditionalWeakTable<byte[], IReadOnlyList<TenantEntry>> _listsOfTheBytesInMemory = new();
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetAsync(string key, CancellationToken ct)
+    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct)
     {
         try
         {
@@ -39,11 +39,11 @@ public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITen
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> SetAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
+    public async ValueTask<Error?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
     {
         try
         {
-            await _cache.SetAsync(TenantCacheFormat.KeyOf(key), TenantCacheFormat.Write(tenants), _cache.CreateEntryOptions(duration: expiration), token: ct);
+            await _cache.SetAsync(TenantCacheFormat.KeyOf(key), TenantCacheFormat.WriteTenantList(tenants), _cache.CreateEntryOptions(duration: expiration), token: ct);
             return null;
         }
         catch (Exception exception)
@@ -70,7 +70,7 @@ public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITen
     {
         if (!_listsOfTheBytesInMemory.TryGetValue(json, out var tenants))
         {
-            tenants = TenantCacheFormat.Read(new ReadOnlySequence<byte>(json));
+            tenants = TenantCacheFormat.ReadTenantList(new ReadOnlySequence<byte>(json));
             _listsOfTheBytesInMemory.AddOrUpdate(json, tenants);
         }
 

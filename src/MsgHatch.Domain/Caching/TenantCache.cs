@@ -24,10 +24,10 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
     /// <summary>Gives the cached list, or null for a miss or a backend error.</summary>
     public async ValueTask<IReadOnlyList<TenantEntry>?> TryGetAsync(CancellationToken ct)
     {
-        var cached = await backend.TryGetAsync(Key, ct);
+        var cached = await backend.TryGetTenantListAsync(Key, ct);
         if (cached.IsError)
         {
-            LogFailure(nameof(backend.TryGetAsync), cached.Error, tenant: null);
+            LogFailure(nameof(backend.TryGetTenantListAsync), cached.Error, tenant: null);
             return null;
         }
 
@@ -47,7 +47,7 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
     public async ValueTask SetAsync(IReadOnlyList<TenantEntry> tenants, long generation, CancellationToken ct)
     {
         logger.TenantCacheMiss(tenants.Count);
-        LogFailure(nameof(backend.SetAsync), await backend.SetAsync(Key, tenants, options.Value.Expiration, ct), tenant: null);
+        LogFailure(nameof(backend.SetTenantListAsync), await backend.SetTenantListAsync(Key, tenants, options.Value.Expiration, ct), tenant: null);
         if (Generation != generation)
         {
             LogFailure(nameof(backend.RemoveAsync), await backend.RemoveAsync(Key, ct), tenant: null);

@@ -16,7 +16,7 @@ public interface ITenantCacheBackend
     /// <param name="key">The key.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The tenants, null, or an error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetAsync(string key, CancellationToken ct);
+    ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct);
 
     /// <summary>Keeps the tenants of a key, also an empty list, with an expiration.</summary>
     /// <param name="key">The key.</param>
@@ -24,7 +24,7 @@ public interface ITenantCacheBackend
     /// <param name="expiration">The time that the cache keeps the entry.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error.</returns>
-    ValueTask<Error?> SetAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct);
+    ValueTask<Error?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct);
 
     /// <summary>Removes the entry of a key. A key with no entry gives no error.</summary>
     /// <param name="key">The key.</param>

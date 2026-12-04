@@ -29,11 +29,11 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
 
     public static TheoryData<string, bool, int> ExceptionRows => new()
     {
-        { nameof(ITenantCacheBackend.TryGetAsync), false, 503 },
-        { nameof(ITenantCacheBackend.SetAsync), false, 503 },
+        { nameof(ITenantCacheBackend.TryGetTenantListAsync), false, 503 },
+        { nameof(ITenantCacheBackend.SetTenantListAsync), false, 503 },
         { nameof(ITenantCacheBackend.RemoveAsync), false, 503 },
-        { nameof(ITenantCacheBackend.TryGetAsync), true, 460 },
-        { nameof(ITenantCacheBackend.SetAsync), true, 460 },
+        { nameof(ITenantCacheBackend.TryGetTenantListAsync), true, 460 },
+        { nameof(ITenantCacheBackend.SetTenantListAsync), true, 460 },
         { nameof(ITenantCacheBackend.RemoveAsync), true, 460 },
     };
 
@@ -49,8 +49,8 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         // Act
         var error = operation switch
         {
-            nameof(ITenantCacheBackend.TryGetAsync) => (await backend.TryGetAsync(Key, ct)).Error,
-            nameof(ITenantCacheBackend.SetAsync) => await backend.SetAsync(Key, [], Expiration, ct),
+            nameof(ITenantCacheBackend.TryGetTenantListAsync) => (await backend.TryGetTenantListAsync(Key, ct)).Error,
+            nameof(ITenantCacheBackend.SetTenantListAsync) => await backend.SetTenantListAsync(Key, [], Expiration, ct),
             _ => await backend.RemoveAsync(Key, ct),
         };
 
@@ -65,10 +65,10 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         var shared = new SharedDistributedCache();
         await using var first = AHostOn(shared);
         await using var second = AHostOn(shared);
-        await new HybridCacheTenantBackend(first.GetRequiredService<HybridCache>()).SetAsync(Key, TwoTenants, Expiration, Ct);
+        await new HybridCacheTenantBackend(first.GetRequiredService<HybridCache>()).SetTenantListAsync(Key, TwoTenants, Expiration, Ct);
 
         // Act
-        var cached = await new HybridCacheTenantBackend(second.GetRequiredService<HybridCache>()).TryGetAsync(Key, Ct);
+        var cached = await new HybridCacheTenantBackend(second.GetRequiredService<HybridCache>()).TryGetTenantListAsync(Key, Ct);
 
         // Assert
         Assert.Equal(TwoTenants, cached.Value);
@@ -85,9 +85,9 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
     private static HybridCache AHybridCacheThatThrows(Exception exception)
     {
         var cache = Substitute.For<HybridCache>();
-        cache.GetOrCreateAsync<Func<CancellationToken, ValueTask<HybridCacheTenantEntry?>>, HybridCacheTenantEntry?>(
+        cache.GetOrCreateAsync<Func<CancellationToken, ValueTask<HybridCacheTenantListEntry?>>, HybridCacheTenantListEntry?>(
             default!, default!, default!, default, default, default).ThrowsAsyncForAnyArgs(exception);
-        cache.SetAsync<HybridCacheTenantEntry>(default!, default!, default, default, default).ThrowsAsyncForAnyArgs(exception);
+        cache.SetAsync<HybridCacheTenantListEntry>(default!, default!, default, default, default).ThrowsAsyncForAnyArgs(exception);
         cache.RemoveAsync(default(string)!, default).ThrowsAsyncForAnyArgs(exception);
         return cache;
     }
