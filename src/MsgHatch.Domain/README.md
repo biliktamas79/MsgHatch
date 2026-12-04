@@ -227,6 +227,10 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The in-memory outbox keeps the pending messages of each channel in an index in the claim order of D144, so a claim reads only the due messages of its channel (A-17). A claim next to 10,000 finished messages takes about 0.2 µs, and no longer about 93 µs.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `IInboxDispatchStore.CompleteAsync` and `FailAsync` change a received message only when its stored `LeaseUntilUtc` equals the one of the claimed message, and else give `Errors.Conflict` (D373). An inbox store of the host must make the same check. `InboxWork` reads a `Conflict` as a lost lease: it logs the Information event 1405, and counts no result. The logging wrapper of the store logs such a `Conflict` at the level Information. So a late result of a worker after its lease never sets a message of a second claim back to `Pending`.

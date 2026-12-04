@@ -9,15 +9,23 @@ namespace MsgHatch.Domain.Outbox;
 /// <summary>
 /// The outbox in memory, for tests, demos, and a host with no database (D119). It is the dispatch store of all
 /// tenants, and <see cref="For"/> gives the tenant store of one key. It is not durable: a restart loses each message.
+/// It keeps the pending messages of each channel in an index in the claim order of D144, so a claim reads only the due
+/// messages of its channel (A-17).
 /// </summary>
 // ponytail: not durable and for one process, use a storage package for production
 public sealed class InMemoryOutboxStore : IOutboxDispatchStore
 {
+    /// <summary>The claim order of D144: by the due time, then by the order of the add.</summary>
+    private static readonly Comparer<Due> _claimOrder = Comparer<Due>.Create(
+        static (first, second) => first.AtUtc != second.AtUtc ? first.AtUtc.CompareTo(second.AtUtc) : first.Sequence.CompareTo(second.Sequence));
+
     private readonly Lock _lock = new();
     private readonly List<OutgoingMessage> _messages = [];
-    private readonly HashSet<Guid> _ids = [];
+    private readonly Dictionary<Guid, Slot> _slots = [];
+    private readonly Dictionary<ChannelId, SortedSet<Due>> _pending = [];
     private readonly Dictionary<Guid, List<PublishTry>> _tries = [];
     private readonly Dictionary<ChannelId, List<ChannelState>> _channelStates = [];
+    private long _added;
 
     /// <summary>Gives the tenant store of one key. It reads and writes only the messages of its tenant.</summary>
     /// <param name="key">The tenant key.</param>
@@ -72,17 +80,16 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
         ArgumentNullException.ThrowIfNull(publishTry);
         lock (_lock)
         {
-            var position = _messages.FindIndex(stored => stored.Delivery.Id == message.Delivery.Id);
-            if (position < 0)
+            if (!_slots.TryGetValue(message.Delivery.Id, out var slot))
             {
                 return ValueTask.FromResult<Error?>(
                     new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id:D}."));
             }
 
-            var stored = _messages[position];
+            var stored = _messages[slot.Position];
             if (stored.Delivery.TryCount == publishTry.TryNumber - 1)
             {
-                _messages[position] = stored with { Delivery = AfterTry(stored.Delivery, publishTry, nextTryAtUtc) };
+                Put(slot.Position, stored with { Delivery = AfterTry(stored.Delivery, publishTry, nextTryAtUtc) });
                 TriesOf(stored.Delivery.Id).Add(publishTry);
             }
 
@@ -95,14 +102,7 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
     {
         lock (_lock)
         {
-            var deleted = _messages.RemoveAll(static message => message.Flags.HasFlag(MessageFlags.Test));
-            _ids.IntersectWith(_messages.Select(static message => message.Delivery.Id));
-            Guid[] orphanTries = [.. _tries.Keys.Where(id => !_ids.Contains(id))];
-            foreach (var id in orphanTries)
-            {
-                _tries.Remove(id);
-            }
-
+            var deleted = Remove(static message => message.Flags.HasFlag(MessageFlags.Test));
             return ValueTask.FromResult(ErrorOr<int>.ForValue(deleted));
         }
     }
@@ -129,14 +129,7 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
                     .Take(maxCount)
                     .Select(static message => message.Delivery.Id),
             ];
-            _messages.RemoveAll(message => purged.Contains(message.Delivery.Id));
-            _ids.ExceptWith(purged);
-            foreach (var id in purged)
-            {
-                _tries.Remove(id);
-            }
-
-            return ValueTask.FromResult(ErrorOr<int>.ForValue(purged.Count));
+            return ValueTask.FromResult(ErrorOr<int>.ForValue(Remove(message => purged.Contains(message.Delivery.Id))));
         }
     }
 
@@ -231,7 +224,7 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
                 var message = _messages[position];
                 if (message.Tenant == key.Tenant && ids.Contains(message.Delivery.Id) && change(message) is { } result)
                 {
-                    _messages[position] = result;
+                    Put(position, result);
                     changed++;
                 }
             }
@@ -279,35 +272,77 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
 
     private ClaimResult<OutgoingMessage> Claim(ChannelId channel, int maxCount, DateTime nowUtc, DateTime leaseUntilUtc)
     {
-        int[] due =
-        [
-            .. _messages
-                .Select(static (message, position) => (message, position))
-                .Where(item => IsPendingOn(item.message, channel) && item.message.Delivery.NextTryAtUtc <= nowUtc)
-                .OrderBy(static item => item.message.Delivery.NextTryAtUtc)
-                .Take(maxCount)
-                .Select(static item => item.position),
-        ];
-        foreach (var position in due)
+        if (!_pending.TryGetValue(channel, out var pending))
         {
-            var message = _messages[position];
-            _messages[position] = message with
-            {
-                Delivery = message.Delivery with { NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc },
-            };
+            return new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null);
         }
 
-        return new ClaimResult<OutgoingMessage>([.. due.Select(position => _messages[position])], NextDueAtUtc(channel));
+        Due[] due = [.. pending.TakeWhile(item => item.AtUtc <= nowUtc).Take(maxCount)];
+        var claimed = new List<OutgoingMessage>(due.Length);
+        foreach (var item in due)
+        {
+            var position = _slots[item.Id].Position;
+            var message = _messages[position];
+            var leased = message with { Delivery = message.Delivery with { NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc } };
+            Put(position, leased);
+            claimed.Add(leased);
+        }
+
+        return new ClaimResult<OutgoingMessage>(claimed, pending.Count == 0 ? null : pending.Min.AtUtc);
     }
 
-    private DateTime? NextDueAtUtc(ChannelId channel) =>
-        _messages
-            .Where(message => IsPendingOn(message, channel))
-            .Select(static message => (DateTime?)message.Delivery.NextTryAtUtc)
-            .Min();
+    /// <summary>Replaces the stored message at a position, and keeps the index of the pending messages in step.</summary>
+    private void Put(int position, OutgoingMessage message)
+    {
+        Unindex(_messages[position]);
+        _messages[position] = message;
+        Index(message);
+    }
 
-    private static bool IsPendingOn(OutgoingMessage message, ChannelId channel) =>
-        message.Channel == channel && message.Delivery.Status == DeliveryStatus.Pending;
+    private void Index(OutgoingMessage message)
+    {
+        if (message.Delivery.Status == DeliveryStatus.Pending)
+        {
+            if (!_pending.TryGetValue(message.Channel, out var pending))
+            {
+                _pending[message.Channel] = pending = new SortedSet<Due>(_claimOrder);
+            }
+
+            pending.Add(DueOf(message));
+        }
+    }
+
+    private void Unindex(OutgoingMessage message)
+    {
+        if (message.Delivery.Status == DeliveryStatus.Pending)
+        {
+            _pending[message.Channel].Remove(DueOf(message));
+        }
+    }
+
+    private Due DueOf(OutgoingMessage message) =>
+        new(message.Delivery.NextTryAtUtc, _slots[message.Delivery.Id].Sequence, message.Delivery.Id);
+
+    /// <summary>Removes the matching messages with their tries, and gives the stored messages their new positions.</summary>
+    private int Remove(Predicate<OutgoingMessage> match)
+    {
+        OutgoingMessage[] removed = [.. _messages.Where(message => match(message))];
+        foreach (var message in removed)
+        {
+            Unindex(message);
+            _slots.Remove(message.Delivery.Id);
+            _tries.Remove(message.Delivery.Id);
+        }
+
+        _messages.RemoveAll(match);
+        for (var position = 0; position < _messages.Count; position++)
+        {
+            var id = _messages[position].Delivery.Id;
+            _slots[id] = _slots[id] with { Position = position };
+        }
+
+        return removed.Length;
+    }
 
     private static DeliveryState AfterTry(DeliveryState delivery, PublishTry publishTry, DateTime? nextTryAtUtc)
     {
@@ -346,14 +381,22 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
 
         lock (_lock)
         {
-            foreach (var message in messages.Where(message => _ids.Add(message.Delivery.Id)))
+            foreach (var message in messages.Where(message => !_slots.ContainsKey(message.Delivery.Id)))
             {
+                _slots.Add(message.Delivery.Id, new Slot(_messages.Count, _added++));
                 _messages.Add(message);
+                Index(message);
             }
         }
 
         return null;
     }
+
+    /// <summary>The position of a stored message in the list, and the order of its add.</summary>
+    private readonly record struct Slot(int Position, long Sequence);
+
+    /// <summary>A pending message of the index, with its due time and the order of its add.</summary>
+    private readonly record struct Due(DateTime AtUtc, long Sequence, Guid Id);
 
     private sealed class TenantStore(InMemoryOutboxStore store, TenantKey key) : IOutboxStore
     {

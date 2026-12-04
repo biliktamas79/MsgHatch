@@ -2322,9 +2322,12 @@ Measured performance fixes of phase 65 (D382), on 2026-12-03 with the machine, t
 | `SubscriptionResolver.Resolve`, 100 users with a subscription of each user | 71.9 µs, 56.3 KB | 22.9 µs, 75.7 KB | C-6 |
 | `SubscriptionResolver.Resolve`, 10,000 users with a subscription of each user | 2,048 ms, 5,440 KB | 15.4 ms, 7,221 KB | C-6 |
 | `SubscriptionResolver.Resolve`, 10,000 users with no subscription of a user | 4.57 ms, 3,878 KB | 5.46 ms, 3,879 KB | C-6 |
+| `InMemoryOutboxStore.ClaimDueAsync` of one message, 100 pending messages | 2.35 µs, 4.14 KB | 192 ns, 936 B | A-17 |
+| `InMemoryOutboxStore.ClaimDueAsync` of one message, 100 pending and 10,000 finished messages | 93.3 µs, 4.14 KB | 180 ns, 936 B | A-17 |
 
 - C-6: the run indexes its subscriptions by owner one time, so each user and channel reads only the rows of its owners. A scope with 10,000 users that each own a subscription resolves about 130 times faster. The index costs about 1.1 KB for each run. A user that owns a subscription allocates about 340 B more than a user with no subscription, and about 160 B more before the fix. A scope with no subscription of a user resolves in the same time: the difference is less than the standard deviation of 1.2 ms of the run before.
 - E-2: a probe in `MsgHatch.Data.EFCore.Tests.Unit` added a batch of 3,000 messages to the EF Core outbox on SQLite, after one stored message, and read the time with `TimeProvider.System`. Three runs took 4.7, 6.1, and 5.2 s before the fix, and 0.80, 0.80, and 0.77 s after it. The store detaches each row after its save, so a save detects the changes of one row, and not of each row before it. The probe is not in the repository.
+- A-17: the in-memory outbox keeps the pending messages of each channel in an index in the claim order of D144. A claim reads only the due messages of its channel, and the next due time is the first entry of the index, so the finished messages cost nothing. The benchmark `InMemoryOutboxStorePerfTests` of `tests/MsgHatch.Domain.Tests.Performance` measures one claim.
 
 ### 4.12 Error handling
 
