@@ -34,6 +34,6 @@ public sealed class ReadmeIntegTests(MySqlFixture server)
         #endregion
 
         // Assert
-        Assert.Equal(8, (await MySqlSchema.TablesOfAsync(database, Ct)).Count);
+        Assert.Equal(9, (await MySqlSchema.TablesOfAsync(database, Ct)).Count);
     }
 }

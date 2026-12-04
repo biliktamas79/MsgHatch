@@ -44,7 +44,7 @@ public sealed class MigratorIntegTests(SqlServerFixture server, PostgreSqlFixtur
 
         // Assert
         Assert.Equal(
-            (Migrator.Success, "Applied the MsgHatch migrations.", 8),
+            (Migrator.Success, "Applied the MsgHatch migrations.", 9),
             (exitCode, output.ToString().Trim(), (await database.RowsAsync("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES", Ct)).Count));
     }
 
@@ -86,7 +86,7 @@ public sealed class MigratorIntegTests(SqlServerFixture server, PostgreSqlFixtur
 
         // Assert
         Assert.Equal(
-            (Migrator.Success, "Applied the MsgHatch migrations.", 8),
+            (Migrator.Success, "Applied the MsgHatch migrations.", 9),
             (exitCode, output.ToString().Trim(), (await PostgreSqlSchema.TablesOfAsync(database, Ct)).Count));
     }
 
@@ -129,7 +129,7 @@ public sealed class MigratorIntegTests(SqlServerFixture server, PostgreSqlFixtur
 
         // Assert
         Assert.Equal(
-            (Migrator.Success, "Applied the MsgHatch migrations.", 8),
+            (Migrator.Success, "Applied the MsgHatch migrations.", 9),
             (exitCode, output.ToString().Trim(), (await MySqlSchema.TablesOfAsync(database, Ct)).Count));
     }
 

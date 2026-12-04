@@ -34,6 +34,6 @@ public sealed class ReadmeIntegTests(PostgreSqlFixture server)
         #endregion
 
         // Assert
-        Assert.Equal(8, (await PostgreSqlSchema.TablesOfAsync(database, Ct)).Count);
+        Assert.Equal(9, (await PostgreSqlSchema.TablesOfAsync(database, Ct)).Count);
     }
 }

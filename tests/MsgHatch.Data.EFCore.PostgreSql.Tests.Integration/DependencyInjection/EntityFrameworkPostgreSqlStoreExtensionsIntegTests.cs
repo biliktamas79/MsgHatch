@@ -72,7 +72,7 @@ public sealed class EntityFrameworkPostgreSqlStoreExtensionsIntegTests(PostgreSq
         // Assert
         await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
         Assert.Equal(
-            (6, 0, new NpgsqlConnectionStringBuilder(stores.ConnectionString).Database),
+            (7, 0, new NpgsqlConnectionStringBuilder(stores.ConnectionString).Database),
             ((await PostgreSqlSchema.TablesOfAsync(migration, Ct)).Count, (await PostgreSqlSchema.TablesOfAsync(stores, Ct)).Count,
                 context.Database.GetDbConnection().Database));
     }

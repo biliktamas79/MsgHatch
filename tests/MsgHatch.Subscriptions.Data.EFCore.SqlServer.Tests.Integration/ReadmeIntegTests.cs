@@ -34,6 +34,6 @@ public sealed class ReadmeIntegTests(SqlServerFixture server)
         #endregion
 
         // Assert
-        Assert.Equal(8, (await database.RowsAsync("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES", Ct)).Count);
+        Assert.Equal(9, (await database.RowsAsync("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES", Ct)).Count);
     }
 }

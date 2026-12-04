@@ -70,7 +70,7 @@ public sealed class EntityFrameworkSqlServerStoreExtensionsIntegTests(SqlServerF
         // Assert
         await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
         Assert.Equal(
-            (6, 0, new SqlConnectionStringBuilder(stores.ConnectionString).InitialCatalog),
+            (7, 0, new SqlConnectionStringBuilder(stores.ConnectionString).InitialCatalog),
             ((await migration.RowsAsync("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES", Ct)).Count,
                 (await stores.RowsAsync("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES", Ct)).Count, context.Database.GetDbConnection().Database));
     }

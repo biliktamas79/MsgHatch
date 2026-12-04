@@ -44,7 +44,7 @@ public sealed class ReadmeIntegTests(PostgreSqlFixture server)
 
         // Assert
         Assert.Equal(
-            (6, 6, true),
+            (7, 7, true),
             ((await PostgreSqlSchema.TablesOfAsync(database, Ct)).Count, (await PostgreSqlSchema.TablesOfAsync(migrationDatabase, Ct)).Count,
                 script.Contains("__StoreMigrations", StringComparison.Ordinal)));
     }

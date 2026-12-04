@@ -100,7 +100,7 @@ public sealed class EntityFrameworkMySqlStoreExtensionsIntegTests(MySqlFixture s
         // Assert
         await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
         Assert.Equal(
-            (6, 0, new MySqlConnectionStringBuilder(stores.ConnectionString).Database),
+            (7, 0, new MySqlConnectionStringBuilder(stores.ConnectionString).Database),
             ((await MySqlSchema.TablesOfAsync(migration, Ct)).Count, (await MySqlSchema.TablesOfAsync(stores, Ct)).Count,
                 context.Database.GetDbConnection().Database));
     }

@@ -44,7 +44,7 @@ public sealed class ReadmeIntegTests(MySqlFixture server)
 
         // Assert
         Assert.Equal(
-            (6, 6, true),
+            (7, 7, true),
             ((await MySqlSchema.TablesOfAsync(database, Ct)).Count, (await MySqlSchema.TablesOfAsync(migrationDatabase, Ct)).Count,
                 script.Contains("__MsgHatchStoreMigrations", StringComparison.Ordinal)));
     }

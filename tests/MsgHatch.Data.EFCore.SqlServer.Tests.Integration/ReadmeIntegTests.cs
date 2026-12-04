@@ -43,7 +43,7 @@ public sealed class ReadmeIntegTests(SqlServerFixture server)
 
         // Assert
         Assert.Equal(
-            (6, 6, true),
+            (7, 7, true),
             ((await database.RowsAsync("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES", Ct)).Count,
                 (await migrationDatabase.RowsAsync("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES", Ct)).Count,
                 script.Contains("__StoreMigrations", StringComparison.Ordinal)));
