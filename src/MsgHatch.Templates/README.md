@@ -101,7 +101,7 @@ The engine parses each template version one time, and keeps the parsed template 
 
 ### 0.17.1 (2026-12-04)
 
-- The log events hold the meaningless ids of their fact (D37). Each event of a template engine, a template store, the template queries, and the template commands (2000 to 2003, 2008 to 2032) holds the `CompanyId` of the template scope, which is null for a template with no scope. A list of the store and of the queries (2014, 2015, 2017, 2018) holds the `MessageType` and the `CompanyId` of its filter, and a list of the declared parts (2021, 2022) holds the `MessageType` of its filter. No event holds a template text or the message of an issue.
+- The log events hold the meaningless ids of their fact (D37). Each event of a template engine, a template store, the template queries, and the template commands (2000 to 2003, 2008 to 2020, 2023 to 2032) holds the `CompanyId` of the template scope, which is null for a template with no scope. A list of the store and of the queries (2014, 2015, 2017, 2018) holds the `MessageType` and the `CompanyId` of its filter. A list of the declared parts (2021, 2022) has no scope, and holds the `MessageType` of its filter. No event holds a template text or the message of an issue.
 
 ### 0.16.1 (2026-12-03)
 
