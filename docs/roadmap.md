@@ -6733,7 +6733,7 @@ Checked facts (2026-12-04, from the local NuGet cache, the API of nuget.org, the
        failedClaim -- no --> healthy["Healthy"]
    ```
 
-14. `VersionPrefix` raises the minor of the version of the phase before it. When phases 67, 68, and 71 each raise the minor, the version is 0.21.0. The READMEs of `MsgHatch.Domain`, of the 3 channel packages, and of the 4 store packages `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, and `MsgHatch.Data.MongoDb` get an entry. The entry of `MsgHatch.Domain` starts with "Breaking:" for `CheckHealthAsync` of the two dispatch stores (D439). The texts of the version in the release phase become this version.
+14. `VersionPrefix` raises the minor of the version of the phase before it. When phases 67, 68, 73, and 71 each raise the minor, the version is 0.22.0. The READMEs of `MsgHatch.Domain`, of the 3 channel packages, and of the 4 store packages `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, and `MsgHatch.Data.MongoDb` get an entry. The entry of `MsgHatch.Domain` starts with "Breaking:" for `CheckHealthAsync` of the two dispatch stores (D439). The texts of the version in the release phase become this version.
 
 Not in this phase:
 - A guard across processes for the provider check (D437).
@@ -6780,7 +6780,7 @@ Commits, one for each concern, with its tests and its README entries:
 8. "Add the health check short forms of the channel packages" (item 10)
 9. "Check the health of ExampleApp at /health" (item 12)
 10. "Describe the health checks in the design, the READMEs, and AGENTS.md" (item 13)
-11. "Raise the version to 0.21.0" (item 14)
+11. "Raise the version to 0.22.0" (item 14)
 12. "Record the commits and the checked facts of phase 72 in the plan"
 13. "Record phase 72 as done in README and AGENTS.md"
 
