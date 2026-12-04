@@ -138,6 +138,10 @@ dotnet run -c Release --project tests/MsgHatch.Channels.Email.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Subscriptions.Tests.Performance
 ```
 
+```bash
+dotnet run -c Release --project tests/MsgHatch.Templates.Liquid.Tests.Performance
+```
+
 `AGENTS.md` lists the integration tests and the local settings that they need.
 
 ## License

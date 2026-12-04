@@ -89,6 +89,7 @@ From phase 13 on, the benchmarks run in the Release configuration. Run one proje
 dotnet run -c Release --project tests/MsgHatch.Domain.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Channels.Email.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Subscriptions.Tests.Performance
+dotnet run -c Release --project tests/MsgHatch.Templates.Liquid.Tests.Performance
 ```
 
 From phase 59 on, a probe measures the bytes that the history of the traffic monitor keeps for an idle and for a busy tenant-second. BenchmarkDotNet counts allocated bytes and not kept bytes, so the probe runs apart from it:

@@ -2278,6 +2278,7 @@ Measured budget (phase 34). The three projects `tests/*.Tests.Performance` ran a
 - Each router, composer, loader, store, transport, and cache backend of the benchmarks gives a result that it made before the measurement, so it allocates nothing.
 - The bytes "for each further route" and "for each further user" are the difference between the runs with 100 and with 1 route or user, divided by 99.
 - The email benchmarks use the contract of D214: a template is one part, so `RenderAsync` renders one part, and the composer prepares three parts for each group of routes. Their numbers replace those of phase 13, which are from before D214.
+- The rows of the Liquid engine come from `tests/MsgHatch.Templates.Liquid.Tests.Performance`, with the fixed job of the email engine, and with the machine, the runtime, and BenchmarkDotNet above. It ran on 2026-12-04 at version 0.16.1. The project did not exist in phases 33 and 34, so its rows have no figures in these columns, and the column "Result" gives its bytes. The subject with a partial renders the same text as the subject, with one value in a `render` partial. The times of the render with a partial and of the composer have a standard deviation of about 20 %.
 
 | Benchmark | Phase 33 | Phase 34 | Mean, phase 34 (phase 33) | Budget line | Result |
 |---|---|---|---|---|---|
@@ -2293,6 +2294,11 @@ Measured budget (phase 34). The three projects `tests/*.Tests.Performance` ran a
 | Placeholder engine, `RenderAsync` of one part | 144 B | 144 B | 280 ns (286 ns) | The rendered email strings | Holds |
 | `EmailComposer.ComposeAsync` of one email | 1,544 B | 1,360 B | 5.32 µs (5.54 µs) | Each event and each message | Holds. `RouteGrouping` makes no closure and no iterator now (D280) |
 | `EmbeddedResourceTemplateStore.FindAsync` with a hit of its source cache | 0 B | 0 B | 34.7 ns (22.5 ns) | A template store lookup with a cache hit | Holds |
+| Liquid engine, `PrepareAsync` with a hit of the template cache | No benchmark | No benchmark | 643 ns (no benchmark) | None: the Liquid engine is outside the zero allocation target (D206) | Measured with version 0.16.1: 136 B |
+| Liquid engine, `PrepareAsync` with no cache hit (one parse) | No benchmark | No benchmark | 8.22 µs (no benchmark) | None: a parse allocates its template | Measured with version 0.16.1: 1,256 B |
+| Liquid engine, `RenderAsync` of one part | No benchmark | No benchmark | 1.78 µs (no benchmark) | None: Fluid allocates a context and the output of each part (D206) | Measured with version 0.16.1: 944 B |
+| Liquid engine, `RenderAsync` of one part with a `render` partial | No benchmark | No benchmark | 3.75 µs (no benchmark) | None: Fluid allocates a context and the output of each part (D206) | Measured with version 0.16.1: 1,560 B |
+| `EmailComposer.ComposeAsync` of one email with the Liquid engine | No benchmark | No benchmark | 11.9 µs (no benchmark) | None: the Liquid engine is outside the zero allocation target (D206) | Measured with version 0.16.1: 4,248 B |
 | `SubscriptionResolver.Resolve`, 1 user | 3,152 B | 2,040 B | 292 ns (415 ns) | Each resolution of subscriptions | Measured |
 | `SubscriptionResolver.Resolve`, 100 users | 175,280 B | 41,728 B | 9.49 µs (19.2 µs) | Each resolution of subscriptions | Holds: about 401 B for each further user (1,739 B). Target: at most 500 B |
 | `SubscriptionResolver.Resolve`, 10,000 users | 18,028,122 B | 3,971,168 B | 4.71 ms (18.9 ms) | Each resolution of subscriptions | Holds: about 397 B for each further user (1,803 B) |
@@ -3422,6 +3428,7 @@ adminBuilder.Services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 │   ├── MsgHatch.Domain.Tests.Performance/                                   (phase 13)
 │   ├── MsgHatch.Channels.Email.Tests.Performance/                           (phase 13)
 │   ├── MsgHatch.Subscriptions.Tests.Performance/                            (phase 13)
+│   ├── MsgHatch.Templates.Liquid.Tests.Performance/                         (phase 65)
 │   ├── MsgHatch.AspNetCore.Tests.Unit/                                      (phase 15)
 │   ├── MsgHatch.Data.EFCore.Tests.Integration/                              (phase 18)
 │   ├── MsgHatch.Subscriptions.Data.EFCore.Tests.Integration/                (phase 18)
@@ -3614,6 +3621,7 @@ The tests follow the test guide `.claude/skills/writing-tests/SKILL.md`.
 | `MsgHatch.Domain.Tests.Performance` | Performance | none | 13 |
 | `MsgHatch.Channels.Email.Tests.Performance` | Performance | none | 13 |
 | `MsgHatch.Subscriptions.Tests.Performance` | Performance | none | 13 |
+| `MsgHatch.Templates.Liquid.Tests.Performance` | Performance | none | 65 |
 | `MsgHatch.AspNetCore.Tests.Unit` | Unit | none. A `TestServer` runs the endpoints in memory, with doubles. | 15 |
 | `MsgHatch.Data.EFCore.Tests.Integration` | Integration | The SQL Server, the PostgreSQL, and the MySQL of `appsettings.Local.json`, which git ignores, or else each server in a container through Testcontainers (D124, D180). The folders `PostgreSql` and `MySql` run the contracts on PostgreSQL and on MySQL with no dialect (phases 49 and 52) | 18 |
 | `MsgHatch.Subscriptions.Data.EFCore.Tests.Integration` | Integration | The SQL Server, the PostgreSQL, and the MySQL of `appsettings.Local.json`, which git ignores, or else each server in a container through Testcontainers (D124, D180). The folders `PostgreSql` and `MySql` run the contract on PostgreSQL and on MySQL with no dialect (phases 49 and 52) | 18 |
