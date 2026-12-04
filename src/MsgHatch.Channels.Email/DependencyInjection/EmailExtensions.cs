@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -25,7 +26,7 @@ public static class EmailExtensions
     /// <typeparam name="TClient">The client type, a thread-safe singleton.</typeparam>
     /// <param name="builder">The builder of the setup.</param>
     /// <returns>The builder.</returns>
-    public static MsgHatchBuilder UseEmailClient<TClient>(this MsgHatchBuilder builder)
+    public static MsgHatchBuilder UseEmailClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TClient>(this MsgHatchBuilder builder)
         where TClient : class, IEmailClient =>
         builder.UseEmailClient(static services => ActivatorUtilities.CreateInstance<TClient>(services));
 

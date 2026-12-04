@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,7 +24,7 @@ public static class BrokerExtensions
     /// <typeparam name="TClient">The client type, a thread-safe singleton.</typeparam>
     /// <param name="builder">The builder of the setup.</param>
     /// <returns>The builder.</returns>
-    public static MsgHatchBuilder UseBrokerClient<TClient>(this MsgHatchBuilder builder)
+    public static MsgHatchBuilder UseBrokerClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TClient>(this MsgHatchBuilder builder)
         where TClient : class, IBrokerClient =>
         builder.UseBrokerClient(static services => ActivatorUtilities.CreateInstance<TClient>(services));
 

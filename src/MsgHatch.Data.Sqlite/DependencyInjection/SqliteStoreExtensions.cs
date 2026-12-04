@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -52,7 +53,7 @@ public static class SqliteStoreExtensions
     /// <param name="builder">The builder of the setup.</param>
     /// <param name="configure">An optional change of the options in code.</param>
     /// <returns>The builder.</returns>
-    public static MsgHatchBuilder UseSqliteTenantStores<TTenantSource>(
+    public static MsgHatchBuilder UseSqliteTenantStores<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TTenantSource>(
         this MsgHatchBuilder builder, Action<SqliteTenantStoreOptions>? configure = null)
         where TTenantSource : class, ITenantSource
     {

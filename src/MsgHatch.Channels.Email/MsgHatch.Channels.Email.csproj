@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The email channel of MsgHatch: the email composer on the template library, and the IEmailClient contract.</Description>
     <PackageTags>messaging;email;notifications</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
