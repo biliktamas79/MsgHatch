@@ -20,7 +20,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
     {
         { "Recipient:550:100", "Recipient", 550, 403 },
         { "Sender:451:100", "Sender", 451, 503 },
-        { "Authentication:535:100", "Authentication", 535, 503 },
+        { "Authentication:535:100", "Authentication", 535, 401 },
     };
 
     public static TheoryData<string> MailpitRows => ["plain", "STARTTLS with a login", "implicit TLS", "Chaos with no trigger"];
@@ -112,7 +112,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
     }
 
     [Fact]
-    public async Task CheckHealthAsync_ChaosTriggerAtTheLogin_GivesUnavailable_D407()
+    public async Task CheckHealthAsync_ChaosTriggerAtTheLogin_GivesUnauthenticated_D440()
     {
         // Arrange
         await chaos.SetChaosAsync(new() { ["Authentication"] = new MailpitTrigger(535, Probability: 100) }, Ct);
@@ -122,7 +122,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(Errors.Unauthenticated, error?.Type);
     }
 
     [Theory]

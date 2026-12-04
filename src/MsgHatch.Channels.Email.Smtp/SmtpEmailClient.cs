@@ -75,7 +75,10 @@ public sealed class SmtpEmailClient(
 
     /// <summary>Takes a connection of the pool or opens one, and sends NOOP. A reply 250 gives null.</summary>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null when the server accepts commands, else <see cref="Errors.Unavailable"/>.</returns>
+    /// <returns>
+    /// Null when the server accepts commands. Else <see cref="Errors.Unauthenticated"/> for a refused login,
+    /// <see cref="Errors.CredentialsUnavailable"/> for a failed token source (D440), or <see cref="Errors.Unavailable"/>.
+    /// </returns>
     public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
     {
         try
@@ -90,7 +93,7 @@ public sealed class SmtpEmailClient(
         catch (Exception exception)
         {
             var error = ErrorOf(exception, ct);
-            return error.Type == Errors.OperationCancelled ? error : error with { Type = Errors.Unavailable };
+            return error.Type == Errors.OperationCancelled || error.Type == Errors.Unauthenticated ? error : error with { Type = Errors.Unavailable };
         }
     }
 
@@ -213,13 +216,13 @@ public sealed class SmtpEmailClient(
     {
         var reason = exception is SmtpCommandException command ? command.ErrorCode.ToString() : exception.GetType().Name;
         _logger.AuthenticationFailed(status, reason);
-        return new Error(Errors.Unavailable, MessageOf(exception), exception);
+        return new Error(Errors.Unauthenticated, MessageOf(exception), exception);
     }
 
     private Error TokenSourceError(string cause, Exception? exception)
     {
         _logger.TokenSourceFailed(cause);
-        return new Error(Errors.Unavailable, $"SMTP: {nameof(ISmtpAccessTokenSource)} {cause}", exception);
+        return new Error(Errors.CredentialsUnavailable, $"SMTP: {nameof(ISmtpAccessTokenSource)} {cause}", exception);
     }
 
     private Error TlsError(Exception exception)

@@ -303,7 +303,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
     [Theory]
     [MemberData(nameof(RefusedLoginRows))]
-    public async Task SendAsync_RefusedLogin_GivesUnavailableAndTheCriticalEvent3500_D407(string row, string verb, string[] replies, string? userName)
+    public async Task SendAsync_RefusedLogin_GivesUnauthenticatedAndTheCriticalEvent3500_D440(string row, string verb, string[] replies, string? userName)
     {
         // Arrange
         using var certificate = TestCertificates.ASelfSignedServerCertificate();
@@ -316,7 +316,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.Unavailable, 3500, LogLevel.Critical), (row, result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level));
+        Assert.Equal((row, Errors.Unauthenticated, 3500, LogLevel.Critical), (row, result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level));
     }
 
     [Fact]
@@ -395,7 +395,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     }
 
     [Fact]
-    public async Task CheckHealthAsync_RefusedLogin_GivesUnavailable_D407()
+    public async Task CheckHealthAsync_RefusedLogin_GivesUnauthenticated_D440()
     {
         // Arrange
         using var certificate = TestCertificates.ASelfSignedServerCertificate();
@@ -407,7 +407,20 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_TokenSourceThatGivesAnError_GivesCredentialsUnavailableWithNoConnection_D440()
+    {
+        // Arrange
+        var client = ClientOf(Server, static o => o.UserName = "shop", tokenSource: TokenSourceOf(new Error(Errors.Rejected)));
+
+        // Act
+        var error = await client.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal((Errors.CredentialsUnavailable, 0), (error?.Type, Server.Sessions.Count));
     }
 
     [Fact]
@@ -673,7 +686,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     }
 
     [Fact]
-    public async Task SendAsync_TokenSourceThatGivesAnError_GivesUnavailableAndTheCriticalEvent3502WithNoConnection_D408()
+    public async Task SendAsync_TokenSourceThatGivesAnError_GivesCredentialsUnavailableAndTheCriticalEvent3502WithNoConnection_D440()
     {
         // Arrange
         var logger = new FakeLogger<SmtpEmailClient>();
@@ -684,12 +697,12 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         Assert.Equal(
-            (Errors.Unavailable, 3502, LogLevel.Critical, 0),
+            (Errors.CredentialsUnavailable, 3502, LogLevel.Critical, 0),
             (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
     }
 
     [Fact]
-    public async Task SendAsync_TokenSourceThatThrows_GivesUnavailableAndTheCriticalEvent3502WithNoConnection_D408()
+    public async Task SendAsync_TokenSourceThatThrows_GivesCredentialsUnavailableAndTheCriticalEvent3502WithNoConnection_D440()
     {
         // Arrange
         var logger = new FakeLogger<SmtpEmailClient>();
@@ -700,7 +713,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         Assert.Equal(
-            (Errors.Unavailable, 3502, LogLevel.Critical, 0),
+            (Errors.CredentialsUnavailable, 3502, LogLevel.Critical, 0),
             (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
     }
 
