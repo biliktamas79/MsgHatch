@@ -57,6 +57,22 @@ public sealed class AdminUiApplicationUnitTests
     }
 
     [Fact]
+    public async Task Build_ClientHost_SendsTheTenantQueriesOverHttpWithTheTokenOfTheConfiguration_D394()
+    {
+        // Arrange
+        var handler = new RecordingHandler();
+        await using var app = Build(handler);
+        await using var scope = app.Services.CreateAsyncScope();
+        var ct = TestContext.Current.CancellationToken;
+
+        // Act
+        await Service<ITenantQueries>(scope).GetTenantsAsync(new TenantQuery(), ct);
+
+        // Assert
+        Assert.Equal([("GET http://127.0.0.1:5080/api/tenants?limit=100", "Bearer " + _testToken)], handler.Requests);
+    }
+
+    [Fact]
     public async Task Build_ClientHost_SendsTheRegistryQueriesOverHttpWithTheTokenOfTheConfiguration()
     {
         // Arrange
@@ -184,7 +200,7 @@ public sealed class AdminUiApplicationUnitTests
 
         // Assert
         Assert.Equal(
-            ["Channels", "Message types", "Subscriptions", "Templates", "Verification", "Traffic", "Live traffic", "Simulator", "Outbox", "Inbox"],
+            ["Channels", "Message types", "Tenants", "Subscriptions", "Templates", "Verification", "Traffic", "Live traffic", "Simulator", "Outbox", "Inbox"],
             links.Select(static match => match.Groups["text"].Value));
     }
 
@@ -198,6 +214,8 @@ public sealed class AdminUiApplicationUnitTests
     [InlineData("/msghatch/channels/Email/edit", "Channels")]
     [InlineData("/msghatch/message-types", "Message types")]
     [InlineData("/msghatch/message-types/A/edit", "Message types")]
+    [InlineData("/msghatch/tenants", "Tenants")]
+    [InlineData("/msghatch/tenants/north/edit", "Tenants")]
     [InlineData("/msghatch/traffic", "Traffic")]
     [InlineData("/msghatch/live-traffic", "Live traffic")]
     [InlineData("/simulator", "Simulator")]

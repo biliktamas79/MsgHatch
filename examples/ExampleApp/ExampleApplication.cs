@@ -42,6 +42,12 @@ public static class ExampleApplication
     /// <summary>The policy and the role of the registry endpoints, which change the registry settings (D170).</summary>
     public const string RegistryAdmin = "RegistryAdmin";
 
+    /// <summary>The prefix of the tenant endpoints (D394).</summary>
+    public const string TenantsPrefix = "/api/tenants";
+
+    /// <summary>The policy and the role of the tenant endpoints, which add, change, and delete the tenants of the tenant registry (D394).</summary>
+    public const string TenantRegistryAdmin = "TenantRegistryAdmin";
+
     /// <summary>The prefix of the template endpoints (section 4.22).</summary>
     public const string TemplatesPrefix = "/api/templates";
 
@@ -76,6 +82,7 @@ public static class ExampleApplication
             options.AddPolicy(DeliveryContent, static policy => policy.RequireRole(DeliveryContent));
             options.AddPolicy(RegistryAdmin, static policy => policy.RequireRole(RegistryAdmin));
             options.AddPolicy(TemplateAdmin, static policy => policy.RequireRole(TemplateAdmin));
+            options.AddPolicy(TenantRegistryAdmin, static policy => policy.RequireRole(TenantRegistryAdmin));
         });
 
         var app = builder.Build();
@@ -91,6 +98,7 @@ public static class ExampleApplication
         app.MapMsgHatchDeliveryContent(DeliveryPrefix).RequireAuthorization(DeliveryContent);
         app.MapMsgHatchRegistry(RegistryPrefix).RequireAuthorization(RegistryAdmin);
         app.MapMsgHatchTemplates(TemplatesPrefix).RequireAuthorization(TemplateAdmin);
+        app.MapMsgHatchTenants(TenantsPrefix).RequireAuthorization(TenantRegistryAdmin);
         return app;
     }
 

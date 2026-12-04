@@ -2,6 +2,7 @@ using ExampleApp.Channels;
 using ExampleApp.Notices;
 using ExampleApp.PasswordResets;
 using ExampleApp.Recipients;
+using ExampleApp.Traffic;
 using MsgHatch.Channels.Email;
 using MsgHatch.Channels.SignalR;
 using MsgHatch.Domain.Delivery;
@@ -10,6 +11,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Verification;
@@ -17,8 +19,9 @@ using MsgHatch.Subscriptions.Verification;
 namespace ExampleApp.Startup;
 
 /// <summary>
-/// The startup work of the example (D157): it writes the shared scenario only into an empty directory, and then accepts
-/// the 7 example events, with new message ids at each start.
+/// The startup work of the example (D157): it adds the tenants of the traffic simulator to the tenant registry when they
+/// are missing (D391), writes the shared scenario only into an empty directory, and then accepts the 7 example events, with
+/// new message ids at each start.
 /// </summary>
 public static class ExampleStartup
 {
@@ -29,6 +32,7 @@ public static class ExampleStartup
     public static async Task RunAsync(IServiceProvider services, CancellationToken ct)
     {
         await using var scope = services.CreateAsyncScope();
+        await AddTenantsAsync(scope.ServiceProvider.GetRequiredService<ITenantQueries>(), scope.ServiceProvider.GetRequiredService<ITenantCommands>(), ct);
         var directory = ActivatorUtilities.CreateInstance<ExampleRecipientDirectory>(scope.ServiceProvider, TenantKey.None);
         if (!Succeeded(await directory.HasUsersAsync(ct)))
         {
@@ -36,6 +40,33 @@ public static class ExampleStartup
         }
 
         await AcceptEventsAsync(scope.ServiceProvider.GetRequiredService<INotificationService>(), ct);
+    }
+
+    /// <summary>
+    /// Adds the tenants <c>north</c> and <c>south</c> of the traffic simulator to the tenant registry when they are missing
+    /// (D391), so the management routes allow their <c>tenantId</c> (D370). A stored tenant keeps its entry.
+    /// </summary>
+    /// <param name="queries">The tenant queries of <see cref="TenantKey.None"/>.</param>
+    /// <param name="commands">The tenant commands of <see cref="TenantKey.None"/>.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>A task that completes when each tenant is stored.</returns>
+    public static async Task AddTenantsAsync(ITenantQueries queries, ITenantCommands commands, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(queries);
+        ArgumentNullException.ThrowIfNull(commands);
+        foreach (var name in TrafficSimulatorOptions.DefaultTenants)
+        {
+            var tenant = new TenantId(name);
+            var stored = await queries.GetTenantAsync(tenant, ct);
+            if (stored.IsError && stored.Error!.Type == Errors.NotFound)
+            {
+                ThrowIfFailed((await commands.SaveTenantAsync(new TenantEntry(tenant, $"Tenant {name}", "A tenant of the traffic simulator.", 0, default), ct)).Error);
+            }
+            else
+            {
+                ThrowIfFailed(stored.Error);
+            }
+        }
     }
 
     /// <summary>Writes the companies and the users into the directory, and the subscriptions through the commands.</summary>

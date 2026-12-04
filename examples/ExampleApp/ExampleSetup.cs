@@ -40,7 +40,8 @@ public static class ExampleSetup
 
     /// <summary>
     /// Registers MsgHatch with the subscription router, the example directory, the SQLite stores and the subscription
-    /// store on one database file, the stored registry on the same file (section 4.20), the subscription cache on
+    /// store on one database file, the tenants of the tenant registry on the same file as the tenant source (D391), the
+    /// stored registry on the same file (section 4.20), the subscription cache on
     /// FusionCache, the file template store, and the message types A to F. The connection string comes from
     /// <c>MsgHatch:Sqlite:ConnectionString</c>. The template folder comes from <c>MsgHatch:FileTemplates:RootPath</c>, or
     /// else it is <see cref="TemplateFolder"/>.
@@ -53,6 +54,7 @@ public static class ExampleSetup
             .UseSubscriptions()
             .UseRecipientDirectory<ExampleRecipientDirectory>()
             .UseSqliteStores()
+            .UseStoredTenants()
             .UseStoredRegistry()
             .UseSqliteSubscriptionStore()
             .UseFusionSubscriptionCache()

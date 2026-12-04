@@ -40,6 +40,7 @@ public static class AdminUiApplication
             .UseSubscriptionApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
             .UseTemplateApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
             .UseRegistryApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
+            .UseTenantApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
             .UseDeliveryApiClient(configureHttp: static http => http.AddHttpMessageHandler<ApiTokenHandler>())
             .UseTrafficApiClient();
         builder.Services.AddOptions<TrafficApiClientOptions>().Configure<IOptions<AdminUiExampleOptions>>(static (traffic, example) =>

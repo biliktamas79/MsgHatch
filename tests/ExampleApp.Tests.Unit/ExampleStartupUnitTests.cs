@@ -53,6 +53,23 @@ public sealed class ExampleStartupUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_TwoStarts_AddsTheTenantsNorthAndSouthOneTime_D391()
+    {
+        // Arrange
+        var services = CreateServices(_database, _time);
+        services.AddExampleMsgHatch();
+        await using var provider = services.Build();
+
+        // Act
+        await ExampleStartup.RunAsync(provider, Ct);
+        await ExampleStartup.RunAsync(provider, Ct);
+
+        // Assert
+        var tenants = await provider.GetRequiredService<MsgHatch.Domain.Persistence.ITenantRegistryStore>().GetTenantsAsync(Ct);
+        Assert.Equal(["north:1", "south:1"], tenants.Value.Select(static entry => $"{entry.Tenant.Value}:{entry.Revision}"));
+    }
+
+    [Fact]
     public async Task VerifyRoutingAsync_SubscriptionExampleOnSqlite_GivesNoFailedRowAndOnlyTheSkippedSubscription12OfUser2()
     {
         // Arrange

@@ -30,13 +30,14 @@ Do these steps one time.
    | None | The subscription endpoints under `/api/subscriptions`. Each signed-in user passes. |
    | `TemplateAdmin` | The template endpoints under `/api/templates` (D225). |
    | `RegistryAdmin` | The registry endpoints under `/api/registry` (D170). |
+   | `TenantRegistryAdmin` | The tenant endpoints under `/api/tenants` (D394). |
    | `DeliveryAdmin` | The delivery overview and actions under `/api/delivery` (D165). |
    | `DeliveryContent` | The content of the delivered messages under `/api/delivery` (D165). |
 
    For example, a token for all endpoints:
 
    ```bash
-   dotnet user-jwts create --project examples/ExampleApp --name 1 --role TemplateAdmin --role RegistryAdmin --role DeliveryAdmin --role DeliveryContent
+   dotnet user-jwts create --project examples/ExampleApp --name 1 --role TemplateAdmin --role RegistryAdmin --role TenantRegistryAdmin --role DeliveryAdmin --role DeliveryContent
    ```
 
 ## Start the example app
@@ -72,10 +73,10 @@ Each delivery route writes its errors as problem details with the member `errorT
 
 ## Start the admin UI
 
-1. Make a token with the roles `TemplateAdmin`, `RegistryAdmin`, `DeliveryAdmin`, and `DeliveryContent`. This command also stores the token in the user secrets of `AdminUiExample`:
+1. Make a token with the roles `TemplateAdmin`, `RegistryAdmin`, `TenantRegistryAdmin`, `DeliveryAdmin`, and `DeliveryContent`. This command also stores the token in the user secrets of `AdminUiExample`:
 
    ```bash
-   dotnet user-secrets set "AdminUiExample:ApiToken" $(dotnet user-jwts create --project examples/ExampleApp --name 1 --role TemplateAdmin --role RegistryAdmin --role DeliveryAdmin --role DeliveryContent --output token) --project examples/AdminUiExample
+   dotnet user-secrets set "AdminUiExample:ApiToken" $(dotnet user-jwts create --project examples/ExampleApp --name 1 --role TemplateAdmin --role RegistryAdmin --role TenantRegistryAdmin --role DeliveryAdmin --role DeliveryContent --output token) --project examples/AdminUiExample
    ```
 
    The role `TemplateAdmin` gives access to the template endpoints. The role `RegistryAdmin` gives access to the registry endpoints, which the pages Channels and Message types read (D170). The role `DeliveryAdmin` gives access to the delivery endpoints, which the pages Traffic, Outbox, and Inbox and the pending counts of the channel pages read. The role `DeliveryContent` gives access to the content of a message, which a message page reads after a click on "Show content" (D165, D296). The subscription endpoints accept each signed-in user. Never write a token into a file of the repository.
@@ -202,6 +203,7 @@ dotnet test tests/AdminUiExample.Tests.Unit
 | Each page of the admin UI shows "You have no permission to do this action." | `ExampleApp` rejects the token of the admin UI with 401. The token is not a JWT (for example a placeholder text), or it expired, or another signing key signed it. | Store a new token with step 1 of "Start the admin UI". Then restart `AdminUiExample`. |
 | An endpoint gives 403. | The token does not have the role of the endpoint. | Make a token with the role from the table in "Setup". |
 | The pages Channels and Message types show "You have no permission to do this action.", and the other pages work. | `ExampleApp` rejects the calls of the registry pages with 403, because the token has no role `RegistryAdmin`. | Store a new token with step 1 of "Start the admin UI". Then restart `AdminUiExample`. |
+| The page Tenants shows "You have no permission to do this action.", and the other pages work. | `ExampleApp` rejects the calls of the tenant pages with 403, because the token has no role `TenantRegistryAdmin`. | Store a new token with step 1 of "Start the admin UI". Then restart `AdminUiExample`. |
 | The pages Traffic, Outbox, and Inbox show "You have no permission to do this action.", and the channel pages show it above the list. | `ExampleApp` rejects the delivery calls with 403, because the token has no role `DeliveryAdmin`. | Store a new token with step 1 of "Start the admin UI". Then restart `AdminUiExample`. |
 | A message page shows "You have no permission to do this action." after a click on "Show content", and the rest of the page works. | `ExampleApp` rejects the content call with 403, because the token has no role `DeliveryContent`. | Store a new token with step 1 of "Start the admin UI". Then restart `AdminUiExample`. |
 | `AdminUiExample` stops at its start with an options error about `ApiToken`. | The user secrets of `AdminUiExample` have no token. | Do step 1 of "Start the admin UI". |
