@@ -14,6 +14,8 @@ internal sealed class ResolutionRun
     private readonly IReadOnlyList<ChannelDescriptor> _channels;
     private readonly Dictionary<ChannelId, ChannelDescriptor> _channelsById;
     private readonly List<Subscription> _subscriptions;
+    private readonly OwnerIndex _scopeUsersSubscriptions = new();
+    private readonly OwnerIndex _fixedSubscriptions = new();
     private readonly IReadOnlyList<UserProfile> _userList;
     private readonly Dictionary<UserId, UserProfile> _users;
     private readonly Dictionary<CompanyId, CompanyProfile> _companies;
@@ -38,6 +40,11 @@ internal sealed class ResolutionRun
         }
 
         _subscriptions = InLevelOrder(OfRegisteredChannels(subscriptions));
+        foreach (var subscription in _subscriptions)
+        {
+            IndexByOwner(subscription);
+        }
+
         _userList = users;
         _users = new Dictionary<UserId, UserProfile>(users.Count);
         for (var index = 0; index < users.Count; index++)
@@ -145,6 +152,7 @@ internal sealed class ResolutionRun
         return scopeUsers;
     }
 
+    /// <summary>The company of the scope, or the companies of the scope users in the order of their first user.</summary>
     private static List<CompanyId> CompaniesConcernedBy(NotificationScope scope, List<UserProfile> scopeUsers)
     {
         if (scope.Company is { } company)
@@ -153,9 +161,10 @@ internal sealed class ResolutionRun
         }
 
         var companies = new List<CompanyId>();
+        var seen = new HashSet<CompanyId>();
         foreach (var user in scopeUsers)
         {
-            if (user.Company is { } userCompany && !companies.Contains(userCompany))
+            if (user.Company is { } userCompany && seen.Add(userCompany))
             {
                 companies.Add(userCompany);
             }
@@ -200,27 +209,34 @@ internal sealed class ResolutionRun
         }
     }
 
+    /// <summary>
+    /// Adds the default subscriptions for each company, and then the fixed subscriptions of <paramref name="company"/>, in
+    /// level order and in the order of their id, as the subscriptions of the run are.
+    /// </summary>
     private void AddFixedPartOfCompany(CompanyId company)
     {
-        foreach (var subscription in _subscriptions)
+        foreach (var subscription in _fixedSubscriptions.OfDefault)
         {
-            if (subscription.Kind != SubscriptionKind.Channel)
+            if (subscription.Recipients.Kind == RecipientKind.Company)
             {
-                continue;
+                Add(CompanyTarget(company), ChannelOf(subscription), user: null, company, new Candidate(subscription, TargetSource.Company, Skipped: null));
             }
+        }
 
+        foreach (var subscription in _fixedSubscriptions.Of(company))
+        {
             var channel = ChannelOf(subscription);
-            if (subscription.Recipients.Kind == RecipientKind.Company && IsDefaultOrOwnedBy(subscription, company))
+            switch (subscription.Recipients.Kind)
             {
-                Add(CompanyTarget(company), channel, user: null, company, new Candidate(subscription, TargetSource.Company, Skipped: null));
-            }
-            else if (subscription.Recipients.Kind == RecipientKind.NamedUsers && IsOwnedBy(subscription, company))
-            {
-                AddNamedUsers(subscription, channel, company);
-            }
-            else if (subscription.Recipients.Kind == RecipientKind.Addresses && IsOwnedBy(subscription, company))
-            {
-                Add(AddressTarget(company.Value), channel, user: null, company, new Candidate(subscription, TargetSource.Addresses, Skipped: null));
+                case RecipientKind.Company:
+                    Add(CompanyTarget(company), channel, user: null, company, new Candidate(subscription, TargetSource.Company, Skipped: null));
+                    break;
+                case RecipientKind.NamedUsers:
+                    AddNamedUsers(subscription, channel, company);
+                    break;
+                case RecipientKind.Addresses:
+                    Add(AddressTarget(company.Value), channel, user: null, company, new Candidate(subscription, TargetSource.Addresses, Skipped: null));
+                    break;
             }
         }
     }
@@ -263,78 +279,95 @@ internal sealed class ResolutionRun
     private (Subscription? Applied, SkippedSubscription[]? Skipped) ResolveOverridable(
         CompanyId? company, UserId? user, ChannelId channel)
     {
-        var matching = 0;
-        Subscription? mandatoryDefault = null, mandatoryCompany = null, ofDefault = null, ofCompany = null, ofUser = null;
-        foreach (var subscription in _subscriptions)
-        {
-            if (!IsForTheScopeUsers(subscription, company, user, channel))
-            {
-                continue;
-            }
-
-            matching++;
-            switch (subscription.Owner.Level)
-            {
-                case SubscriptionLevel.Default:
-                    mandatoryDefault ??= subscription.Mandatory ? subscription : null;
-                    ofDefault ??= subscription;
-                    break;
-                case SubscriptionLevel.Company:
-                    mandatoryCompany ??= subscription.Mandatory ? subscription : null;
-                    ofCompany ??= subscription;
-                    break;
-                default:
-                    ofUser ??= subscription;
-                    break;
-            }
-        }
-
+        var ofDefault = _scopeUsersSubscriptions.OfDefault;
+        var ofCompany = company is { } companyId ? _scopeUsersSubscriptions.Of(companyId) : OwnerIndex.None;
+        var ofUser = user is { } userId ? _scopeUsersSubscriptions.Of(userId) : OwnerIndex.None;
+        var firstOfDefault = FirstFor(ofDefault, channel, out var mandatoryDefault, out var matchingDefault);
+        var firstOfCompany = FirstFor(ofCompany, channel, out var mandatoryCompany, out var matchingCompany);
+        var firstOfUser = FirstFor(ofUser, channel, out _, out var matchingUser);
+        var matching = matchingDefault + matchingCompany + matchingUser;
         if (matching == 0)
         {
             return (null, null);
         }
 
-        var applied = mandatoryDefault ?? mandatoryCompany ?? ofUser ?? ofCompany ?? ofDefault!;
-        return (applied, matching == 1 ? null : SkippedOfOverridable(company, user, channel, applied, matching - 1));
+        var applied = mandatoryDefault ?? mandatoryCompany ?? firstOfUser ?? firstOfCompany ?? firstOfDefault!;
+        if (matching == 1)
+        {
+            return (applied, null);
+        }
+
+        var skipped = new SkippedSubscription[matching - 1];
+        var next = AddSkippedOfOverridable(ofDefault, channel, applied, skipped, 0);
+        next = AddSkippedOfOverridable(ofCompany, channel, applied, skipped, next);
+        AddSkippedOfOverridable(ofUser, channel, applied, skipped, next);
+        return (applied, skipped);
     }
 
     /// <summary>
-    /// The second pass over the subscriptions: each matching subscription other than <paramref name="applied"/>, in level
-    /// order, in an array of the exact size (D282).
+    /// The first subscription of one owner for <paramref name="channel"/>, its first mandatory one, and the number of its
+    /// subscriptions for the channel.
     /// </summary>
-    private SkippedSubscription[] SkippedOfOverridable(CompanyId? company, UserId? user, ChannelId channel, Subscription applied, int count)
+    private static Subscription? FirstFor(List<Subscription> ofOwner, ChannelId channel, out Subscription? mandatory, out int matching)
     {
-        var skipped = new SkippedSubscription[count];
-        var next = 0;
-        foreach (var subscription in _subscriptions)
+        Subscription? first = null;
+        (mandatory, matching) = (null, 0);
+        foreach (var subscription in ofOwner)
         {
-            if (IsForTheScopeUsers(subscription, company, user, channel) && !ReferenceEquals(subscription, applied))
+            if (IsFor(subscription, channel))
+            {
+                matching++;
+                first ??= subscription;
+                mandatory ??= subscription.Mandatory ? subscription : null;
+            }
+        }
+
+        return first;
+    }
+
+    /// <summary>
+    /// The second pass over the subscriptions of one owner: each subscription for <paramref name="channel"/> other than
+    /// <paramref name="applied"/>, in level order, into an array of the exact size (D282).
+    /// </summary>
+    private static int AddSkippedOfOverridable(
+        List<Subscription> ofOwner, ChannelId channel, Subscription applied, SkippedSubscription[] skipped, int next)
+    {
+        foreach (var subscription in ofOwner)
+        {
+            if (IsFor(subscription, channel) && !ReferenceEquals(subscription, applied))
             {
                 skipped[next++] = new SkippedSubscription(SourceOf(subscription), ReasonOfOverridable(subscription, applied));
             }
         }
 
-        return next == skipped.Length ? skipped : skipped[..next];
+        return next;
     }
 
     private static SkipReason ReasonOfOverridable(Subscription skipped, Subscription applied) =>
         applied.Mandatory && skipped.Owner.Level > applied.Owner.Level ? SkipReason.Locked : SkipReason.Overridden;
 
-    private static bool IsForTheScopeUsers(Subscription subscription, CompanyId? company, UserId? user, ChannelId channel) =>
-        subscription.Recipients.Kind == RecipientKind.ScopeUsers
-        && (subscription.Channel == channel || subscription is { Kind: SubscriptionKind.OptOut, Channel: null })
-        && subscription.Owner.Level switch
+    private static bool IsFor(Subscription subscription, ChannelId channel) =>
+        subscription.Channel == channel || subscription is { Kind: SubscriptionKind.OptOut, Channel: null };
+
+    /// <summary>
+    /// Puts a subscription for the scope users into the index of its owner, and a channel subscription of the default level
+    /// or a company for other recipients into the index of the fixed part (C-6). So each user and channel reads only the
+    /// subscriptions of its owners.
+    /// </summary>
+    private void IndexByOwner(Subscription subscription)
+    {
+        if (subscription.Recipients.Kind == RecipientKind.ScopeUsers)
         {
-            SubscriptionLevel.Default => true,
-            SubscriptionLevel.Company => company is not null && subscription.Owner.Company == company,
-            _ => user is not null && subscription.Owner.User == user,
-        };
+            _scopeUsersSubscriptions.Add(subscription);
+        }
+        else if (subscription.Kind == SubscriptionKind.Channel && subscription.Owner.Level != SubscriptionLevel.User)
+        {
+            _fixedSubscriptions.Add(subscription);
+        }
+    }
 
     private static bool IsOwnedBy(Subscription subscription, CompanyId company) =>
         subscription.Owner.Level == SubscriptionLevel.Company && subscription.Owner.Company == company;
-
-    private static bool IsDefaultOrOwnedBy(Subscription subscription, CompanyId company) =>
-        subscription.Owner.Level == SubscriptionLevel.Default || IsOwnedBy(subscription, company);
 
     private void Add(DeliveryTarget target, ChannelDescriptor channel, UserProfile? user, CompanyId? company, Candidate candidate)
     {
@@ -563,6 +596,46 @@ internal sealed class ResolutionRun
 
     private static SubscriptionSource SourceOf(Subscription subscription) =>
         new(subscription.Id, subscription.Owner, subscription.Recipients.Kind, subscription.Mandatory);
+
+    /// <summary>The subscriptions of each owner, in the order of the subscriptions of the run.</summary>
+    private sealed class OwnerIndex
+    {
+        /// <summary>The list of an owner with no subscription. Nobody adds to it.</summary>
+        public static readonly List<Subscription> None = [];
+
+        private readonly Dictionary<CompanyId, List<Subscription>> _ofCompanies = [];
+        private readonly Dictionary<UserId, List<Subscription>> _ofUsers = [];
+
+        public List<Subscription> OfDefault { get; } = [];
+
+        public List<Subscription> Of(CompanyId company) => _ofCompanies.GetValueOrDefault(company, None);
+
+        public List<Subscription> Of(UserId user) => _ofUsers.GetValueOrDefault(user, None);
+
+        public void Add(Subscription subscription)
+        {
+            var owner = subscription.Owner;
+            var subscriptions = owner.Level switch
+            {
+                SubscriptionLevel.Default => OfDefault,
+                SubscriptionLevel.Company => ListOf(_ofCompanies, owner.Company!.Value),
+                _ => ListOf(_ofUsers, owner.User!.Value),
+            };
+            subscriptions.Add(subscription);
+        }
+
+        private static List<Subscription> ListOf<TKey>(Dictionary<TKey, List<Subscription>> lists, TKey key)
+            where TKey : notnull
+        {
+            if (!lists.TryGetValue(key, out var subscriptions))
+            {
+                subscriptions = [];
+                lists.Add(key, subscriptions);
+            }
+
+            return subscriptions;
+        }
+    }
 
     private readonly record struct Candidate(Subscription Subscription, TargetSource Source, SkippedSubscription[]? Skipped);
 

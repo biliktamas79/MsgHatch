@@ -30,6 +30,10 @@ public static class PerfSubscriptions
             new UserId($"{user}"), Acme, user % 2 == 0 ? "hu" : "en",
             new Dictionary<ChannelId, string> { [EmailChannel.Id] = $"client{user}@acme.example" }))];
 
+    /// <summary>The subscriptions of <see cref="Subscriptions"/>, and an email subscription in English of each of <paramref name="users"/>.</summary>
+    public static IReadOnlyList<Subscription> WithASubscriptionOfEachUser(IEnumerable<UserProfile> users) =>
+        [.. Subscriptions, .. users.Select(static user => Of(SubscriptionOwner.ForUser(user.Id), SubscriptionKind.Channel, new EmailChannelSettings("en")))];
+
     private static Subscription Of(SubscriptionOwner owner, SubscriptionKind kind, EmailChannelSettings? settings) =>
         new(
             Guid.NewGuid(), 1, owner, Type, kind, kind == SubscriptionKind.Channel ? EmailChannel.Id : null, settings,

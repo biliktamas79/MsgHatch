@@ -58,6 +58,10 @@ A default or company subscription with the recipients `SubscriptionRecipients.Ad
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- A resolution indexes the subscriptions of its run by owner one time, so each user and channel reads only the subscriptions of its owners (C-6). A scope with 10,000 users that each own a subscription resolves in about 15 ms, and no longer in about 2 s.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `ISubscriptionQueries.GetSubscriptionsAsync` and `ISubscriptionStore.QueryAsync` give a `SubscriptionPage` of at most `SubscriptionQuery.Limit` items, 100 by default and at most 500, in the ordinal order of the id text, with the cursor `Next` for the query value `After` (D377). A store of the host implements the page and the new `ISubscriptionStore.CountAsync`.

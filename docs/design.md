@@ -2263,7 +2263,7 @@ The target is zero allocation in the MsgHatch hot path. Some allocations stay, b
 | Each traffic count (D343) | The counter of a key in the bucket of its second, only after a closed second of that bucket with no count of the key | The count itself: the read of the clock, the lookup of the counter, and the add with `Interlocked` |
 | Each closed second of the traffic monitor | The closed second of each tenant with its rows, which the history keeps for `HistorySeconds`, and one second for each watch of the tenant | A count |
 | Each cached subscription lookup | The string cache key, the result list, and the work of the cache backend. The list of the missing owners, only on a miss. | The store call that a cache hit replaces, an owner part string, and an enumerator of the owners (D282) |
-| Each resolution of subscriptions | For each target and channel: the route with its trace or the opt-out decision, the skipped subscriptions, and the scratch of the pair and its index entry. For each run: the indexes of the channels, the users, and the companies, and the subscriptions in level order (D282). | An enumerator, a list of the matching subscriptions, and a list for a pair with one candidate |
+| Each resolution of subscriptions | For each target and channel: the route with its trace or the opt-out decision, the skipped subscriptions, and the scratch of the pair and its index entry. For each run: the indexes of the channels, the users, and the companies, the subscriptions in level order (D282), and the index of the subscriptions by owner (C-6). | An enumerator, a list of the matching subscriptions, and a list for a pair with one candidate |
 | Each span and measurement | The activity and its tags, only when a listener samples the span | A span with no listener, and a metric measurement with up to 8 tags in a `TagList` (section 4.21) |
 
 The library does not serialize in the pipeline. Each store serializes one time, with its own serializer.
@@ -2314,6 +2314,16 @@ Measured cost of the Liquid engine (phase 23, D206). A Liquid render is outside 
 Measured cost of the Liquid engine on Fluid 3 (phase 62, D362), on 2026-12-02 with the machine of phase 34, .NET 10.0.15, Release, 500,000 calls after 200,000 warmup calls, with `GC.GetTotalAllocatedBytes(true)`. The probes are outside the repository:
 - Through the engine, a prepare with a hit of the parse cache and a render of a short html part with a loop over two lines allocate 1,528 B, and take about 1.1 to 1.9 µs. The same part with a captured text and a layout partial allocates 2,673 B, and takes about 2.1 µs. The engine of phase 61 on Fluid 2.41.2 allocates 6,280 B for the first part, and takes about 10 to 11.6 µs. The bytes repeat exactly in each run, and the times vary from run to run.
 - A render with Fluid alone, with no engine, allocates 1,120 B and takes 0.49 µs on Fluid 3.0.1, and allocates 1,928 B and takes 0.83 µs on Fluid 2.41.2.
+
+Measured performance fixes of phase 65 (D382), on 2026-12-03 with the machine, the runtime, and BenchmarkDotNet of phase 34. The column "Before" ran at the commit `98dbd22`, and the column "After" with the fix:
+
+| Benchmark | Before | After | Item |
+|---|---|---|---|
+| `SubscriptionResolver.Resolve`, 100 users with a subscription of each user | 71.9 µs, 56.3 KB | 22.9 µs, 75.7 KB | C-6 |
+| `SubscriptionResolver.Resolve`, 10,000 users with a subscription of each user | 2,048 ms, 5,440 KB | 15.4 ms, 7,221 KB | C-6 |
+| `SubscriptionResolver.Resolve`, 10,000 users with no subscription of a user | 4.57 ms, 3,878 KB | 5.46 ms, 3,879 KB | C-6 |
+
+- C-6: the run indexes its subscriptions by owner one time, so each user and channel reads only the rows of its owners. A scope with 10,000 users that each own a subscription resolves about 130 times faster. The index costs about 1.1 KB for each run. A user that owns a subscription allocates about 340 B more than a user with no subscription, and about 160 B more before the fix. A scope with no subscription of a user resolves in the same time: the difference is less than the standard deviation of 1.2 ms of the run before.
 
 ### 4.12 Error handling
 
