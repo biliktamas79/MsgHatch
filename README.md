@@ -86,6 +86,8 @@ flowchart LR
 | [`MsgHatch.Subscriptions.Data.Sqlite`](src/MsgHatch.Subscriptions.Data.Sqlite/README.md) | The SQLite subscription store, on one file or on one file for each tenant | 10, done; 17, done |
 | [`MsgHatch.Subscriptions.Caching.Hybrid`](src/MsgHatch.Subscriptions.Caching.Hybrid/README.md) | The HybridCache backend of the subscription cache | 11, done |
 | [`MsgHatch.Subscriptions.Caching.FusionCache`](src/MsgHatch.Subscriptions.Caching.FusionCache/README.md) | The FusionCache backend of the subscription cache | 11, done |
+| `MsgHatch.Caching.Hybrid` | The HybridCache backend of the tenant cache. |
+| `MsgHatch.Caching.FusionCache` | The FusionCache backend of the tenant cache. |
 | [`MsgHatch.Subscriptions.Api.Contracts`](src/MsgHatch.Subscriptions.Api.Contracts/README.md) | The bodies of the subscription HTTP API, with their mappings in both directions | 26, done |
 | [`MsgHatch.Subscriptions.Api.Client`](src/MsgHatch.Subscriptions.Api.Client/README.md) | The HTTP client of the subscription management API, behind `ISubscriptionQueries`, `ISubscriptionCommands`, and `IRoutingVerifier` | 27, done |
 | [`MsgHatch.Subscriptions.AdminUI`](src/MsgHatch.Subscriptions.AdminUI/README.md) | The admin pages of the subscriptions and of the routing verification, and the subscription counts of each message type | 28, 30, 31, and 32, done |
