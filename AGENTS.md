@@ -204,6 +204,15 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 - Expected failures are `ErrorOr<T>` or `Error?` values. Do not add custom exception types.
 - Write each error text, exception text, and options or setup failure as the rule or the cause, with its data (D397): "BaseAddress must be an absolute URI.", "maxCount must be 1 or more. It is 0.", or "The outbox has no outgoing message with the id {id}.". Give the limit and the actual length or count, and the fix when one fix is clear. Never put an address, a payload value, rendered text, a secret, a token, or a connection string into a text.
 - Write each log method as a source-generated `[LoggerMessage]` extension method of `ILogger`, and call it as `logger.EventName(...)`.
+- A new cache uses the pattern of the subscription cache and the tenant cache (D39, D412, the section "Caching" of `README.md`):
+  - A caching wrapper of the store interface, inside its logging wrapper: logging, caching, store (section 4.15).
+  - A backend contract in the core package, and the backends on HybridCache and FusionCache in their own packages, so the core package has no cache dependency. An in-process default backend only when the feature needs a cache with no package.
+  - Reads go through the cache, and a miss reads the store and sets the entry. Writes go to the store, and then remove the entries that they change, also after an error and an exception.
+  - A generation of each change, so a read that started before a change removes the entry that it set.
+  - An error of the backend never fails a call: the wrapper reads the store, and logs a warning with the operation.
+  - Options with `Expiration` and `KeyPrefix`, and a key that ends with the version of its stored format. A distributed level stores the UTF-8 JSON of a source-generated context, so the host needs no serializer.
+  - A public invalidation service for a change outside the library, for example `ITenantCache.InvalidateAsync`.
+  - The use cases of the backend in a contract base `{Interface}TestsBase<T>`, and a subclass for each backend.
 - Turn a sequence into an array or a list with a collection expression, for example `[.. items]`, not with a LINQ `ToArray()` or `ToList()`. `.editorconfig` sets IDE0305 to error.
 - Read the time only through `TimeProvider`. The analyzer rule `RS0030` blocks the direct clock APIs.
 - Read each setting only through a typed options class with data validation attributes and a source-generated validator. The analyzer rule `RS0030` blocks the `IConfiguration` indexer.

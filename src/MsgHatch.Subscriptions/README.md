@@ -38,6 +38,19 @@ A cache package selects the cache backend and turns on the subscription cache, f
 
 After a change of the subscription data outside the library, for example a direct database update, the host calls `ISubscriptionCache` of the tenant to clear the cache. A change through the subscription store needs no call. `ISubscriptionCache` is a tenant service, so it never clears the cache of another tenant.
 
+The caching wrapper caches only `FindForDeliveryAsync`, the read of each event, with one entry for each tenant, message type, and owner. A miss reads all missing owners with one store call. The reads of the management API go to the store. A change through the store removes the entries of its owner by their tag. A read that started before a change removes the list that it set. An error of the backend never fails a call. With a distributed level such as Redis, and with a FusionCache backplane, a change in one process reaches the cache of each process.
+
+```mermaid
+flowchart TB
+    router["Subscription router<br/>each event"] -- "FindForDeliveryAsync" --> logging
+    queries["ISubscriptionQueries<br/>admin reads"] --> logging
+    commands["ISubscriptionCommands<br/>admin writes"] --> logging
+    logging["Logging wrapper"] --> caching["Caching wrapper<br/>one entry for each owner and message type"]
+    caching -- "miss, admin read, write" --> store["ISubscriptionStore<br/>file, SQLite, EF Core, MongoDB"]
+    caching -- "get, set, remove by tag" --> backend["ISubscriptionCacheBackend<br/>HybridCache, FusionCache"]
+    backend -. "set by the host" .-> redis["Redis<br/>distributed level, backplane"]
+```
+
 ## Traffic monitoring
 
 With the traffic monitoring of `MsgHatch.Domain`, `UseSubscriptions` also selects the company of a user for the seconds of a company, in each order of the setup calls:

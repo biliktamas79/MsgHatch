@@ -18,6 +18,27 @@ The [architecture overview](docs/architecture.md) draws these stages and the flo
 6. **Store.** Each complete message goes into the outbox. The event consumer, which routes and composes, does not send.
 7. **Publish.** One publisher for each channel sends the messages of its channel, retries a failed send, and records each try. The event consumer and the publishers run in one process with no poll of the outbox, or each publisher runs in its own process and can stop and deploy without the others.
 
+## Caching
+
+MsgHatch caches the data that each request or each event reads, and that changes rarely: the subscriptions of `MsgHatch.Subscriptions`, and the stored tenants of `MsgHatch.Domain`. Each cache uses one pattern:
+
+- A caching wrapper sits between the logging wrapper and the store. A read goes through the cache, and a miss reads the store and sets the entry.
+- A write goes to the store, and then removes the cached entries that the write changes. A read that started before a change removes the entry that it set, so the cache keeps no entry from before the change.
+- The cache talks to a backend contract of the core package. A backend package implements the contract on HybridCache or on FusionCache, so the core package has no cache dependency.
+- The host adds a distributed level such as Redis to HybridCache or FusionCache, and a backplane to FusionCache. Then a change in one process reaches the cache of each process. An expiration stays as the safety net.
+- An error of the cache never fails a call. The wrapper reads the store, and logs the error.
+
+```mermaid
+flowchart LR
+    hot["Hot path<br/>each request or event"] --> logging["Logging wrapper"]
+    admin["Management API<br/>reads and writes"] --> logging
+    logging --> caching["Caching wrapper"]
+    caching -- "miss, write" --> store["Store"]
+    caching -- "get, set, remove" --> backend["Cache backend contract"]
+    backend --> impl["In-process default,<br/>HybridCache, FusionCache"]
+    impl -. "set by the host" .-> redis["Redis<br/>distributed level, backplane"]
+```
+
 ## Core requirements
 - A simple routing contract: the event goes in, and the recipients and channels come out. The composer of each channel builds its messages.
 - Flexible message templating, with exchangeable template engines.
