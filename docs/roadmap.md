@@ -5876,6 +5876,34 @@ Commits, one for each concern, with its tests and its README entries:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 42 packages of the version of item 13. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new contract tests on the local containers, and the owner sees the page Tenants in `AdminUiExample`.
 
+Commits 1 to 15 hold items 1 to 14 in the order of the plan. Commit 1 is `2b4985e`, with the old title "Plan phase 67 with D391 to D396 of the tenant registry", from before the swap of the numbers of phases 66 and 67. One more commit, "Cache the stored tenants", comes after commit 12 and before the version raise, with D403 on the owner's yes during the phase.
+
+Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404:
+
+| Fact | Source |
+|---|---|
+| The tool `dotnet-ef` 10.0.2 is installed as a global tool, so the migrations needed no download. The EF Core tools made the migration `AddTenantEntry` of the SQL Server, PostgreSQL, and MySQL packages and of the SQLite migrations of the unit tests with `StoreMigrationsCodeGenerator`, and the test of no pending model change of each package passes. | The tools, and the tests of each provider package |
+| `ConfiguredTenantSource` finds a new id after a change of a JSON configuration file that reloads. After a reload with ids that are not valid, `IOptionsMonitor` throws the validation failure out of `IConfigurationRoot.Reload()`, and out of each `CurrentValue` until a valid reload, so the source gives `ValidationFailed`. | A probe test, and the test of the reload |
+| An instance of version 0.16.1, a worktree of `94de4e0`, opened a SQLite file with the table `MsgHatchTenantEntry`, passed the version check of D376, and wrote a registry entry. | A probe test |
+| Kestrel and the test server keep an escaped `/` of a route value as `%2F`, but unescape `%25`, so the route value `a%2Fb` can be the tenant `a/b` or the tenant `a%2Fb`. Kestrel sets the raw request target, and the test server sets none. So the tenant routes read the last segment of the raw target, and their tests run on Kestrel at the loopback address. | A probe test, and the endpoint tests |
+| Each new test failed before its change or in a break run, except the tests that the open points below name. | The break runs |
+| The build of the solution has no errors and no warnings. `pwsh ./coverage.ps1` ran 50 unit test projects with 8,698 passed tests, 0 failed, 2 skipped (the Linux tests of the named pipe signal on Windows), and a line coverage of 96.5 %. `pwsh ./pack.ps1` passed with 42 packages of the version 0.17.0. | The runs of 2026-12-04 |
+
+The implementation changed the plan in these points:
+- D403, on the owner's yes during the phase: `UseStoredTenants` reads the tenants through a cache. The cache reads the list one time and again after `TenantRegistryOptions.RefreshInterval`, looks up a tenant that it does not have by its key in the store, and changes at once after a save or a delete of the process. So the item "A cache of the stored tenants" of "Not in this phase" no longer holds, and `ContainsAsync` no longer calls `GetTenantAsync` for each request. The owner: "Does Tenant store have a caching wrapper in the plans? tenants change rarely, but are accessed for each request", "caching wrapper could reload the list or lookup the store if a tenantId is missing", and "Add it in phase 66".
+- A command of a tenant key gives `Rejected`, as D394 says, through the public rule `TenantEntryRules.CheckChange`. The registry commands give `ValidationFailed` in that case, so the words "as the registry commands do" of item 6 hold for the refusal and not for the error type.
+- The page of a new tenant is `TenantEditPage` at `/msghatch/tenants/new`, and `CursorPager` has the texts of its buttons, so the tenant list shows Previous and Next.
+- The tenant routes read the tenant id from the raw request target (the facts above).
+- The test of D370 with `UseStoredTenants` on the SQLite tenant stores is in `MsgHatch.AspNetCore.Tests.Unit`, which references the test types of the SQLite stores.
+
+Open points for the owner:
+- These tests had no break run of their own: the 400 and 415 tests of the tenant routes, the JSON and mapping tests of the tenant bodies, the rows of `TenantEntryRules` other than the length of the display name, the validator rows of the options, and the tests of the README examples. The break runs covered the code of each commit, and each break failed at least one test.
+- The integration projects of the EF Core and MongoDB stores did not run, because they need the owner's yes: the new subclasses of `TenantRegistryStoreTestsBase` on SQL Server, PostgreSQL, and MySQL, also with the JSON column type, and on MongoDB, the new table lists, and the explain test of the MongoDB lookup. So the probe "A MongoDB `Find` with a filter on `_id` uses the index `_id_`" is a test that waits for that run.
+- The owner checks the page Tenants in `AdminUiExample`, with a token that has the role `TenantRegistryAdmin`.
+- A delete of a tenant in another process counts in the cache after the refresh interval. A change signal between the processes is a later step.
+- The owner asked whether tenant ids in lower case only make the code simpler. The answer: it changes the rule of `TenantId` (D73, D114) after the freeze of phase 64, so it needs its own decision and phase.
+- `MapMsgHatchTenants` maps the read and the write routes in one group with one policy. A host with a read-only role for the tenants needs a second group, which is not in this phase.
+
 ### Phase 67: SMTP email client
 
 Goal: one email client sends through each provider that speaks SMTP, with the pattern of the SES and Resend clients (D398).
