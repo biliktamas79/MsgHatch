@@ -5986,11 +5986,11 @@ Checked facts (2026-12-04, from the API of nuget.org, the local NuGet cache, the
     - `docs/stores.md` gets `providerResponse` in the tries of an outgoing message, with the rule that a try with no `providerResponse` reads as null.
     - Section 4.12 adds the SMTP client to the clients that ask the classifiers. Section 4.15 adds the SMTP client to the wrapper of `IEmailClient`. Section 4.16 gets the range 3500 to 3599.
     - Section 5.1 gets the folders, section 5.3 gets the package in the list of the AOT packages (D411), and section 5.5 gets the two test projects.
-    - Section 5.6 has 43 packages. Section 6 adds SMTP to the risk "Duplicate emails": SMTP has no idempotency key, and the Message-ID of D409 lets a receiver find a duplicate.
+    - Section 5.6 has 45 packages. Section 6 adds SMTP to the risk "Duplicate emails": SMTP has no idempotency key, and the Message-ID of D409 lets a receiver find a duplicate.
     - The package README has the setup, the options table, the TLS modes, the login with a password and with a token source, the receipt, and the error mapping. Its examples show Office 365 with a token source, the SMTP endpoint of Amazon SES, and a relay with no TLS on the same machine. The token source of the example calls a method of the host, and names `Azure.Identity` only in its text, so the tests need no identity package.
     - The root `README.md` gets the package. The README of `MsgHatch.Channels.Email` names the SMTP client in its list of client packages. That change is only in the README, so that package gets no entry of a version.
-    - `AGENTS.md` gets the project in the table of the projects, the command of the integration tests with its settings, and 43 packages in the text of the pack check.
-12. `VersionPrefix` raises the minor of the version of phase 66, because this phase adds a feature. When phase 66 has the version of its plan, the version is 0.18.0. The README of the new package starts its version history with 0.18.0. The README of each package that item 6 changes gets an entry: `MsgHatch.Domain`, `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.MongoDb`, `MsgHatch.Api.Contracts`, and `MsgHatch.AdminUI`. The texts of the version in the release phase become this version, and the texts of the release phase name 43 packages. The plan of phase 68 gets the SMTP package in its counts (D411).
+    - `AGENTS.md` gets the project in the table of the projects, the command of the integration tests with its settings, and 45 packages in the text of the pack check.
+12. `VersionPrefix` raises the minor of the version of phase 66, because this phase adds a feature. When phase 66 has the version of its plan, the version is 0.18.0. The README of the new package starts its version history with 0.18.0. The README of each package that item 6 changes gets an entry: `MsgHatch.Domain`, `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.MongoDb`, `MsgHatch.Api.Contracts`, and `MsgHatch.AdminUI`. The texts of the version in the release phase become this version, and the texts of the release phase name 45 packages. The plan of phase 68 gets the SMTP package in its counts (D411).
 
 Not in this phase:
 - Attachments, DKIM, S/MIME, and `MimeKit.Cryptography`. The provider signs the email.
@@ -6052,7 +6052,54 @@ Commits, one for each concern, with its tests and its README entries:
 10. "Record the commits and the checked facts of phase 67 in the plan"
 11. "Record phase 67 as done in README and AGENTS.md"
 
-Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 43 packages of the version of item 12. When the owner allows the image pull, `SmtpEmailClientIntegTests` passes on Mailpit. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new case of `RecordTryAsync` on the local containers. When the owner wants it, the owner sends one email through a real provider, for example Office 365 with a token source or the SMTP endpoint of Amazon SES.
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with 45 packages of the version of item 12. When the owner allows the image pull, `SmtpEmailClientIntegTests` passes on Mailpit. When the owner allows the run, the integration projects of the EF Core and MongoDB stores pass the new case of `RecordTryAsync` on the local containers. When the owner wants it, the owner sends one email through a real provider, for example Office 365 with a token source or the SMTP endpoint of Amazon SES.
+
+Commits 1 to 11 hold items 1 to 12 in the order of the plan:
+1. `429834f` "Plan phase 67 with D403 to D411 of the SMTP email client"
+2. `ce1b30c` "Keep the response of the provider with each publish try"
+3. `778fb08` "Add the SMTP email client package with its options and setup"
+4. `40395b3` "Map the SMTP replies and exceptions to errors"
+5. `4d1400c` "Keep a pool of the SMTP connections"
+6. `b52140e` "Log in to SMTP with an OAuth2 access token of the host"
+7. `3fdf90b` "Test the SMTP client against Mailpit"
+8. `460925a` "Describe the SMTP client in the design, the READMEs, and AGENTS.md"
+9. `2ff5c67` "Raise the version to 0.18.0"
+10. "Record the commits and the checked facts of phase 67 in the plan"
+11. "Record phase 67 as done in README and AGENTS.md"
+
+Checked facts (2026-12-04), on Windows 11 build 26300 with the .NET SDK 10.0.404:
+
+| Fact | Source |
+|---|---|
+| The owner allowed the downloads of MailKit 5.0.0, MimeKit.Core 5.0.0, and the image `axllent/mailpit:v1.34.1`. The restore pruned `System.Formats.Asn1`, so it needed no download. `Testcontainers` 4.17.0 came from the local cache: the cache had 1,172 package folders before and after its restore. | The restores, and the yes of the owner |
+| `MailKit.dll` 5.0.0 and `MimeKit.Core.dll` 5.0.0 have the metadata `IsAotCompatible` and `IsTrimmable`. The package builds with `IsAotCompatible` and no warning. `MaxLength` and `Range(Type, ...)` of the options need the suppression of IL2026, as in the other AOT packages. | The metadata of the assemblies, and the build |
+| `SendResult.ResponseText` holds the text of the reply with no status code, for example `2.0.0 Ok: queued as 4FQX2`. MailKit 5 writes no Bcc header. When the server offers `AUTH PLAIN LOGIN XOAUTH2`, a login with a password uses PLAIN. | The unit tests on `FakeSmtpServer` |
+| A refused login (535, 550, or 454) gives `AuthenticationException` after MailKit tries PLAIN and then LOGIN, so a test scripts the reply to AUTH two times. A reply 530 to MAIL FROM gives `SmtpServiceNotAuthenticatedException`. A server with no STARTTLS gives `NotSupportedException`, and a certificate that fails the check gives `SslHandshakeException`. A closed connection gives `SmtpProtocolException`, and a server that does not answer gives `TimeoutException`. Both disconnect. A reply 550 to RCPT TO gives `SmtpCommandException` with `RecipientNotAccepted`, keeps the connection, and sends no DATA. A local part with letters outside 7-bit ASCII goes to a server with no SMTPUTF8 with no error. | Probe tests on `FakeSmtpServer` |
+| A client that reads `IOptions<SmtpOptions>.Value` in its constructor makes the startup validation fail two times, because the setup validation of MsgHatch resolves the client. So the client reads the options at each call, as the Resend client does. | The startup test |
+| When the server closes an idle connection of the pool, the next send on it gives `Unavailable` (`SMTP: IOException`). The send after it opens a new connection. | A probe test |
+| The reply to the end of an email: Postfix and Mailpit give `250 2.0.0 Ok: queued as {id}`, with the id of the Mailpit database. The SMTP interface of Amazon SES gives `250 Ok {message id}`. No Microsoft page confirms the form of Exchange Online, so it gives a null id. Microsoft confirms the reply `550 5.7.30 Basic authentication is not supported for Client Submission`. | The source of Mailpit, the docs of Amazon SES, and a blog post of Microsoft |
+| Mailpit v1.34.1 gives STARTTLS and implicit TLS with the PEM certificate and the PKCS #8 EC key that Testcontainers copies into the container. `/readyz` answers when Mailpit is ready. `MP_SMTP_AUTH_ACCEPT_ANY` keeps the user name of the login in `Username`. `PUT /api/v1/chaos` changes the triggers between two tests. `MessageID` has no angle brackets. The text and the HTML arrive with no change. | `SmtpEmailClientIntegTests` |
+| Mailpit writes each recipient of the envelope that no To or Cc header has into a Bcc header of its stored copy. So the integration test cannot see a Bcc header of the client, and the unit test on `FakeSmtpServer` checks the data. | A probe test |
+| The source-generated `DeliveryEndpointJson` writes and reads the init property `PublishTry.ProviderResponse`. | The test of the contracts, which fails with `[JsonIgnore]` |
+| Each new test failed before its change or in a break run. The break runs failed only the targeted tests: 16 in commit 3, 15 in commit 4, 23 in commit 5, 20 in commit 6, 8 on Mailpit in commit 7, and the README check in commit 8. | The break runs |
+| The build of the solution has no errors and no warnings. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,007 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passed with 45 packages of the version 0.18.0. Its only warnings are the 4 warnings of the example projects with no packaging, as before phase 67. No run downloaded a package: the cache had 1,172 package folders before and after each run. `SmtpEmailClientIntegTests` passed with 12 tests on Mailpit v1.34.1. | The runs of 2026-12-04 |
+
+The implementation changed the plan in these points:
+- 45 packages in place of 43, because phase 66 added the cache packages `MsgHatch.Caching.Hybrid` and `MsgHatch.Caching.FusionCache` after the plan (D412, D413). The version 0.18.0 follows 0.17.1 of phase 69.
+- `EmailClientTestsBase` asserts only `ProviderMessageId` of the receipt, because the SMTP receipt also has a response.
+- A `UserName` with no `Password` and no token source fails at startup, because the table of item 2 has no rule for a user name alone.
+- `UseSmtp` sets the default port of `Tls` with `PostConfigure`, so `IOptions<SmtpOptions>` gives the port.
+- The client also implements `IDisposable`, as the dispatch signals do, so a sync dispose of the service provider does not throw. The sync dispose closes the idle connections with no QUIT.
+- The client gets the token before the connect, so a failed token source opens no connection. An exception of the source goes to the classifiers of the host first (D407). The event 3500 has the message "The login of the SMTP account failed", so it also fits a failed source.
+- The open step of the pool gives `ErrorOr<SmtpClient>`, so an error of the token source reaches the send with no exception type of its own.
+- The README examples of Office 365, of the SMTP interface of Amazon SES, and of a relay came with commits 6 and 8.
+- The four subscription store packages with an exact dependency on a changed data package get no README entry, as in phase 66, because item 12 does not list them.
+
+Open points for the owner:
+- When the server closes an idle connection of the pool, the next send gives one `Unavailable`. A retry on a new connection when the first command on a connection of the pool fails is not in the plan.
+- The integration tests have no test of XOAUTH2, because the Mailpit tests log in with a password. The unit tests on `FakeSmtpServer` cover the token source.
+- The integration projects of the EF Core and MongoDB stores did not run the new case of `RecordTryAsync`, because they need the yes of the owner. They build with no warning.
+- `pwsh ./coverage.ps1 -IncludeIntegration` did not run, and no email went through a real provider.
 
 ### Phase 68: AOT for the other packages
 
