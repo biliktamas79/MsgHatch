@@ -52,6 +52,17 @@ public static class TenantEntryRules
             : null;
     }
 
+    /// <summary>
+    /// Checks a change of the tenants: the tenants belong to the whole system, so only the commands of
+    /// <see cref="TenantKey.None"/> change them (D394).
+    /// </summary>
+    /// <param name="key">The tenant key of the commands.</param>
+    /// <returns>Null for <see cref="TenantKey.None"/>, or <see cref="Errors.Rejected"/>.</returns>
+    public static Error? CheckChange(TenantKey key) =>
+        key.Tenant is { } tenant
+            ? new Error(Errors.Rejected, $"The tenants belong to the whole system, so only the commands of TenantKey.None change them (D394). These commands have the tenant {tenant.Value}.")
+            : null;
+
     private static Error? CheckText(string? text, string name, int maxLength) =>
         text is null ? null
         : string.IsNullOrWhiteSpace(text) ? Invalid($"{name} must be null or have a character that is not white space. It has only white space.")

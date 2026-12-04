@@ -21,6 +21,8 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 Each interface has its own named HTTP client. The host adds its handlers with `configureHttp`, for example a handler that adds a token. Each setup method binds its options from its own section under the root of `AddMsgHatch`, by default `MsgHatch:RegistryApiClient` and `MsgHatch:DeliveryApiClient`, and a value from code wins. An overload takes the base address: `UseRegistryApiClient(new Uri("https://api.example.com/"))`.
 
+`UseTenantApiClient` selects the client of `ITenantQueries` and `ITenantCommands` of the tenant routes of `MapMsgHatchTenants` (D394), with the options of the section `TenantApiClient`. Each call runs `TenantEntryRules` first, and a command of a tenant key gives `Rejected`, with no HTTP call.
+
 ## Traffic client
 
 `UseTrafficApiClient` selects the client of the traffic hub of `MapMsgHatchTraffic` for `ITrafficQueries`, for example for the live traffic page of `MsgHatch.AdminUI`:
@@ -42,6 +44,13 @@ The client is a service of the host, so all its connections use one identity: th
 |---|---|---|---|
 | `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/registry` | Required. The prefix of `MapMsgHatchRegistry` on the host. |
+| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
+
+[//]: # (options: TenantApiClientOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
+| `Prefix` | `string` | `/tenants` | Required. The prefix of `MapMsgHatchTenants` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
 
 [//]: # (options: DeliveryApiClientOptions)
@@ -77,6 +86,10 @@ The client is a service of the host, so all its connections use one identity: th
 ```
 
 ## Version history
+
+### 0.17.0 (2026-12-04)
+
+- `UseTenantApiClient` and `TenantApiClientOptions`: the HTTP client of `ITenantQueries` and `ITenantCommands` of the tenant registry (D394), with the options of the section `TenantApiClient` under the root, by default `MsgHatch:TenantApiClient`. It escapes the tenant id of the path, runs `TenantEntryRules` first, and gives `Rejected` for a command of a tenant key, with no HTTP call.
 
 ### 0.16.1 (2026-12-03)
 

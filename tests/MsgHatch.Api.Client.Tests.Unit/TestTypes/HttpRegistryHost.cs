@@ -15,7 +15,7 @@ namespace MsgHatch.Api.Client.Tests.Unit.TestTypes;
 
 /// <summary>
 /// The host of the HTTP clients of <c>MsgHatch.Api.Client</c> (D271, D294): a web application on a <see cref="TestServer"/> that
-/// maps the registry endpoints and both delivery route groups with their default prefixes on the services of a test, and a
+/// maps the registry endpoints, both delivery route groups, and the tenant endpoints with their default prefixes on the services of a test, and a
 /// client host with no role whose HTTP client uses the handler of the <see cref="TestServer"/> as its primary handler. The
 /// server checks no setup at its start, as the in-process host builds its services with no check.
 /// </summary>
@@ -57,6 +57,7 @@ public sealed class HttpRegistryHost : IRegistryQueriesTestHost<IRegistryQueries
         builder.Services.RemoveAll<IStartupValidator>();
         var server = builder.Build();
         server.MapMsgHatchRegistry();
+        server.MapMsgHatchTenants();
         server.MapMsgHatchDelivery(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
         server.MapMsgHatchDeliveryContent(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
         await server.StartAsync(TestContext.Current.CancellationToken);

@@ -17,7 +17,7 @@ public sealed class ReadmeUnitTests
 
     [Fact]
     public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(
-        typeof(RegistryApiClientOptions), typeof(DeliveryApiClientOptions), typeof(TrafficApiClientOptions));
+        typeof(RegistryApiClientOptions), typeof(DeliveryApiClientOptions), typeof(TrafficApiClientOptions), typeof(TenantApiClientOptions));
 
     [Fact]
     public async Task Setup_SettingsOfTheReadme_ResolvesTheClient()

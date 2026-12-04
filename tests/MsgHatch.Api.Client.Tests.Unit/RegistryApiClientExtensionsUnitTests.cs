@@ -180,7 +180,7 @@ public sealed class RegistryApiClientExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            ("DeliveryApiClientExtensions, DeliveryApiClientOptions, RegistryApiClientExtensions, RegistryApiClientOptions, TrafficApiClientExtensions, TrafficApiClientOptions", ""),
+            ("DeliveryApiClientExtensions, DeliveryApiClientOptions, RegistryApiClientExtensions, RegistryApiClientOptions, TenantApiClientExtensions, TenantApiClientOptions, TrafficApiClientExtensions, TrafficApiClientOptions", ""),
             (string.Join(", ", types.Select(static type => type.Name).Order(StringComparer.Ordinal)), string.Join(", ", httpTypes)));
     }
 

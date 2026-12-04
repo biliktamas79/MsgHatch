@@ -23,6 +23,10 @@ It also reads an outcome as a number, which the default JSON protocol of SignalR
 
 ## Version history
 
+### 0.17.0 (2026-12-04)
+
+- The bodies of the tenant routes (D394): `TenantEntryRequest` of a save, `TenantEntryResponse` of one tenant, and `TenantPageResponse` of a page, with their JSON context `TenantEndpointJson`. `ToEntry` and `ToPage` give `Errors.SerializationFailed` for a tenant id that is not valid.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: each member of a UTC time of the delivery requests ends with `Utc`: `PurgeRequest.FinishedBeforeUtc`, and `CreatedFromUtc`, `CreatedToUtc`, and `DueBeforeUtc` of `InboxFilterRequest` and `OutboxFilterRequest`, also in the JSON (D379).

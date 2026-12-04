@@ -40,6 +40,8 @@ public sealed class ReadmeUnitTests
             .RequireAuthorization("DeliveryContent");
         app.MapMsgHatchRegistry()
             .RequireAuthorization("RegistryAdmin");
+        app.MapMsgHatchTenants()
+            .RequireAuthorization("TenantRegistryAdmin");
         #endregion
 
         // Assert

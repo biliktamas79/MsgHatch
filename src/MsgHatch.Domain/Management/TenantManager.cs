@@ -50,7 +50,7 @@ internal sealed class TenantManager(TenantKey key, ITenantRegistryStore? store, 
 
     public async ValueTask<ErrorOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
-        if ((CheckGlobalChange() ?? TenantEntryRules.Check(entry) ?? (store is null ? NoStore() : null)) is { } refused)
+        if ((TenantEntryRules.CheckChange(key) ?? TenantEntryRules.Check(entry) ?? (store is null ? NoStore() : null)) is { } refused)
         {
             return refused;
         }
@@ -61,14 +61,8 @@ internal sealed class TenantManager(TenantKey key, ITenantRegistryStore? store, 
     }
 
     public async ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
-        (CheckGlobalChange() ?? TenantEntryRules.Check(tenant) ?? (store is null ? NoStore() : null))
+        (TenantEntryRules.CheckChange(key) ?? TenantEntryRules.Check(tenant) ?? (store is null ? NoStore() : null))
         ?? await store!.DeleteTenantAsync(tenant, ct);
-
-    /// <summary>The error of a change of the tenants through the services of a tenant, because the list belongs to the whole system (D394).</summary>
-    private Error? CheckGlobalChange() =>
-        key.Tenant is { } tenant
-            ? new Error(Errors.Rejected, $"The tenants belong to the whole system, so only the commands of TenantKey.None change them (D394). These commands have the tenant {tenant.Value}.")
-            : null;
 
     private static Error NoStore() =>
         new(Errors.NotFound, "The host has no tenant registry store, so it cannot read or change the tenants (D394). Call a store setup method that registers one, for example UseInMemoryStores, or call UseTenantRegistryStore.");

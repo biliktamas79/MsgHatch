@@ -12,7 +12,7 @@ dotnet add package MsgHatch.AspNetCore
 
 ## Setup
 
-The host registers MsgHatch with `AddMsgHatch` of `MsgHatch.Domain`, and then maps the three route groups:
+The host registers MsgHatch with `AddMsgHatch` of `MsgHatch.Domain`, and then maps the four route groups:
 
 [//]: # (snippet: setup)
 ```csharp
@@ -22,9 +22,11 @@ app.MapMsgHatchDeliveryContent()
     .RequireAuthorization("DeliveryContent");
 app.MapMsgHatchRegistry()
     .RequireAuthorization("RegistryAdmin");
+app.MapMsgHatchTenants()
+    .RequireAuthorization("TenantRegistryAdmin");
 ```
 
-`MapMsgHatchDelivery` maps the overview: the traffic, the lists of the inbox and the outbox, the retry, the cancel, the purge, and the pause and the resume of a channel. `MapMsgHatchDeliveryContent` maps the content of a message. Both groups have the default prefix `/delivery`, and a host maps both with the same prefix. `MapMsgHatchRegistry` maps the channels and the message types under `/registry`. The HTTP client of `MsgHatch.Api.Client` calls the same routes.
+`MapMsgHatchDelivery` maps the overview: the traffic, the lists of the inbox and the outbox, the retry, the cancel, the purge, and the pause and the resume of a channel. `MapMsgHatchDeliveryContent` maps the content of a message. Both groups have the default prefix `/delivery`, and a host maps both with the same prefix. `MapMsgHatchRegistry` maps the channels and the message types under `/registry`. `MapMsgHatchTenants` maps the list, the read, the save, and the delete of the tenants of the tenant registry under `/tenants` (D394). Its routes act on the list of all tenants, so they take no `tenantId` and ask no `CanAccess`, and the policy of the group decides. A route reads the tenant id of the path from the raw request target, unescaped one time, so an id with `/` or `%` round-trips. The HTTP client of `MsgHatch.Api.Client` calls the same routes.
 
 ## Tenants
 
@@ -63,6 +65,11 @@ app.MapMsgHatchTraffic().RequireAuthorization();
 The host calls `services.AddSignalR()`. The hub has the default path `/hubs/traffic`. `CanWatch` takes the token of the call, and the hub awaits it, so a rule can read a database (D378). `GetScopes` gives the tenants and the companies that `CanWatch` allows, and the streaming method `Watch(tenant, company)` gives the kept seconds of the scope first, and then each closed second. With no `CanWatch`, each watch fails with `Rejected`, and `GetScopes` gives no scope. An id that is not valid gives `ValidationFailed`. A connection has at most 10 watches at a time, and the next watch gives `Rejected`. An error is a `HubException` with the name of its error type. The hub reads its rules from the services, so it also works with Azure SignalR Service. A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.Default` of `MsgHatch.Api.Contracts` first in the `PayloadSerializerOptions` of the JSON protocol of SignalR. The client of `MsgHatch.Api.Client` watches the hub.
 
 ## Version history
+
+### 0.17.0 (2026-12-04)
+
+- `MapMsgHatchTenants(prefix = "/tenants")` maps `GET {prefix}` with `limit` and `after`, and `GET`, `PUT`, and `DELETE {prefix}/{tenant}`, on `ITenantQueries` and `ITenantCommands` of `TenantKey.None` (D394). The routes take no `tenantId` and ask no `CanAccess`. The errors are problem details with `errorType`, as in the other routes. A route reads the tenant id from the raw request target of Kestrel, because the server keeps an escaped `/` of a route value as `%2F`.
+- With `UseStoredTenants` or `UseConfiguredTenants` of `MsgHatch.Domain`, the check of D370 of the management routes asks the selected tenant source.
 
 ### 0.16.1 (2026-12-03)
 

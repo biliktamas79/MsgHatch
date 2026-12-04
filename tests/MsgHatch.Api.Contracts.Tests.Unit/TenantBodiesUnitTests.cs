@@ -1,0 +1,98 @@
+using System.Text.Json;
+using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Management;
+using MsgHatch.Domain.Persistence;
+
+namespace MsgHatch.Api.Contracts.Tests.Unit;
+
+/// <summary>The bodies of the tenant endpoints and their mappings (D228, D394).</summary>
+public sealed class TenantBodiesUnitTests
+{
+    private static readonly DateTime _now = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void ToEntry_BodyOfAnEntry_GivesTheSameEntry()
+    {
+        // Arrange
+        var entry = new TenantEntry(new TenantId("Zürich"), "Zürich shops", "The shops of the city", 3, _now);
+
+        // Act
+        var mapped = TenantEntryResponse.From(entry).ToEntry();
+
+        // Assert
+        Assert.Equal(entry, mapped.Value);
+    }
+
+    [Fact]
+    public void ToEntry_TenantIdThatIsNotValid_GivesSerializationFailed()
+    {
+        // Arrange
+        var body = new TenantEntryResponse("", null, null, 1, _now); // an empty tenant id
+
+        // Act
+        var entry = body.ToEntry();
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, entry.Error?.Type);
+    }
+
+    [Fact]
+    public void ToPage_BodyOfAPage_GivesTheSamePage()
+    {
+        // Arrange
+        var page = new TenantPage([new TenantEntry(new TenantId("a"), null, null, 1, _now), new TenantEntry(new TenantId("b"), "B", null, 2, _now)], new TenantId("b"));
+
+        // Act
+        var mapped = TenantPageResponse.From(page).ToPage();
+
+        // Assert
+        Assert.Equal(page, mapped.Value);
+    }
+
+    public static TheoryData<string, TenantPageResponse> InvalidPageRows => new()
+    {
+        { "no list", new TenantPageResponse(null!, null) },
+        { "an item with an empty tenant id", new TenantPageResponse([new TenantEntryResponse("", null, null, 1, _now)], null) },
+        { "an empty cursor", new TenantPageResponse([], "") },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidPageRows))]
+    public void ToPage_BodyThatIsNotValid_GivesSerializationFailed(string row, TenantPageResponse body)
+    {
+        // Arrange
+
+        // Act
+        var page = body.ToPage();
+
+        // Assert
+        Assert.Equal((row, Errors.SerializationFailed), (row, page.Error?.Type));
+    }
+
+    [Fact]
+    public void From_EntryWithTheExpectedRevision_GivesTheBodyOfThePutWithCamelCaseNames()
+    {
+        // Arrange
+        var entry = new TenantEntry(new TenantId("north"), "North", null, 2, _now);
+
+        // Act
+        var json = JsonSerializer.Serialize(TenantEntryRequest.From(entry), TenantEndpointJson.Default.TenantEntryRequest);
+
+        // Assert
+        Assert.Equal("""{"revision":2,"displayName":"North","description":null}""", json);
+    }
+
+    [Fact]
+    public void Deserialize_RequestWithNoRevision_ThrowsJsonException_D385()
+    {
+        // Arrange
+        const string json = """{ "displayName": "North" }"""; // no revision
+
+        // Act
+        var exception = Record.Exception(() => JsonSerializer.Deserialize(json, TenantEndpointJson.Default.TenantEntryRequest));
+
+        // Assert
+        Assert.IsType<JsonException>(exception);
+    }
+}

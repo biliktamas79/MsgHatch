@@ -20,6 +20,7 @@
     <Compile Include="..\Shared\ErrorProblems.Responses.cs" Link="Shared\ErrorProblems.Responses.cs" />
     <Compile Include="..\Shared\DeliveryApiRoutes.cs" Link="Shared\DeliveryApiRoutes.cs" />
     <Compile Include="..\Shared\RegistryApiRoutes.cs" Link="Shared\RegistryApiRoutes.cs" />
+    <Compile Include="..\Shared\TenantApiRoutes.cs" Link="Shared\TenantApiRoutes.cs" />
     <Compile Include="..\Shared\ApiResults.cs" Link="Shared\ApiResults.cs" />
     <Compile Include="..\Shared\ApiClientSetup.cs" Link="Shared\ApiClientSetup.cs" />
     <Compile Include="..\Shared\TrafficHubNames.cs" Link="Shared\TrafficHubNames.cs" />
