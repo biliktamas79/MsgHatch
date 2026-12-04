@@ -426,7 +426,7 @@ public sealed class MsgHatchBuilder
         ArgumentNullException.ThrowIfNull(factory);
         Setup.Select(typeof(ITenantRegistryStore), setupMethod ?? nameof(UseTenantRegistryStore));
         Services.AddSingleton(services => Loggers.Wrap(
-            services, factory(services),
+            services, CachingOf(services, factory(services)),
             static (services, inner) => new TenantRegistryStoreLoggingWrapper(
                 inner, Loggers.For<TenantRegistryStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>())));
         return this;
@@ -539,14 +539,24 @@ public sealed class MsgHatchBuilder
 
     /// <summary>
     /// Selects the tenants of the registered <see cref="ITenantRegistryStore"/> as the tenant source, with its logging
-    /// wrapper (D391, D393). The source reads the store for each call with no cache, so a new tenant counts at once. Its list
-    /// has the ordinal order of the ids, and its lookup reads one entry by its key. With no tenant registry store, the
-    /// startup validation fails. A second selection of a tenant source gives a setup error (D62).
+    /// wrapper (D391, D393), and its cache (D403). The cache reads the list of the tenants one time and again after
+    /// <see cref="TenantRegistryOptions.RefreshInterval"/>, and looks up a tenant that it does not have in the store, so a new
+    /// tenant counts at once. A save and a delete through the store of this process change the cache at once. The list has
+    /// the ordinal order of the ids. The options bind from the section <c>TenantRegistry</c> under the root of
+    /// <c>AddMsgHatch</c>, by default <c>MsgHatch:TenantRegistry</c>. With no tenant registry store, the startup validation
+    /// fails. A second selection of a tenant source gives a setup error (D62).
     /// </summary>
     /// <returns>This builder.</returns>
-    public MsgHatchBuilder UseStoredTenants() =>
-        UseTenantSource(
-            static services => new StoredTenantSource(services.GetRequiredService<ITenantRegistryStore>()), nameof(UseStoredTenants));
+    public MsgHatchBuilder UseStoredTenants()
+    {
+        Services.AddOptions<TenantRegistryOptions>().BindConfiguration(SectionPathOf(TenantRegistryOptions.SectionKey)).ValidateOnStart();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TenantRegistryOptions>, TenantRegistryOptionsValidator>());
+        Services.TryAddSingleton(static services => new TenantRegistryCache(
+            services.GetRequiredService<IOptions<TenantRegistryOptions>>(), services.GetRequiredService<TimeProvider>()));
+        return UseTenantSource(
+            static services => new StoredTenantSource(services.GetRequiredService<ITenantRegistryStore>(), services.GetRequiredService<TenantRegistryCache>()),
+            nameof(UseStoredTenants));
+    }
 
     /// <summary>
     /// Selects one storage for each tenant with the tenant source of the host (D125, D393), as
@@ -759,6 +769,10 @@ public sealed class MsgHatchBuilder
         Services.PostConfigure(configure);
         return this;
     }
+
+    /// <summary>The store with the cache of <see cref="UseStoredTenants"/> inside its logging wrapper, or the store with no cache (D403).</summary>
+    private static ITenantRegistryStore CachingOf(IServiceProvider services, ITenantRegistryStore store) =>
+        services.GetService<TenantRegistryCache>() is { } cache ? new CachingTenantRegistryStore(store, cache) : store;
 
     private bool HasRegistrationOf(Type service) => Services.Any(descriptor => descriptor.ServiceType == service);
 

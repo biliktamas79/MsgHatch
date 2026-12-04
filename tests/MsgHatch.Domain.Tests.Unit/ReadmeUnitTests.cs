@@ -25,7 +25,7 @@ public sealed class ReadmeUnitTests
     public void Readme_OptionsTables_NameEachOption() =>
         ReadmeCheck.AssertOptionsTables(
             typeof(MsgHatchOptions), typeof(DispatchOptions), typeof(RetryOptions), typeof(ChannelDownOptions),
-            typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions), typeof(ConfiguredTenantOptions));
+            typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions), typeof(ConfiguredTenantOptions), typeof(TenantRegistryOptions));
 
     [Fact]
     public async Task UseConfiguredTenants_ExampleOfTheReadme_GivesTheIdsInTheOrderOfTheSettings()
