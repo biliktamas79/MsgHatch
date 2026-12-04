@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>The HybridCache backend of the MsgHatch tenant cache.</Description>
+    <PackageTags>messaging;tenants;caching;hybridcache</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MsgHatch.Domain\MsgHatch.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\TenantCacheFormat.cs" Link="Shared\TenantCacheFormat.cs" />
+  </ItemGroup>
+
+</Project>

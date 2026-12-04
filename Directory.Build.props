@@ -102,7 +102,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/GeneratorRun.cs" Link="Shared/GeneratorRun.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.SourceGeneration.'))" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/SharedDistributedCache.cs" Link="Shared/SharedDistributedCache.cs"
-      Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Subscriptions.Caching.')) And $(MSBuildProjectName.EndsWith('.Tests.Unit'))" />
+      Condition="($(MSBuildProjectName.StartsWith('MsgHatch.Subscriptions.Caching.')) Or $(MSBuildProjectName.StartsWith('MsgHatch.Caching.'))) And $(MSBuildProjectName.EndsWith('.Tests.Unit'))" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/CallUntilTheClose.cs" Link="Shared/CallUntilTheClose.cs"
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.AdminUI.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Subscriptions.AdminUI.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Templates.AdminUI.Tests.Unit'" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

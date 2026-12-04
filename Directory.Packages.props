@@ -54,7 +54,7 @@
     <PackageVersion Include="MongoDB.Driver" Version="3.*" />
   </ItemGroup>
 
-  <ItemGroup Label="MsgHatch.Subscriptions.Caching.Hybrid">
+  <ItemGroup Label="MsgHatch.Subscriptions.Caching.Hybrid, MsgHatch.Caching.Hybrid">
     <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.*" />
   </ItemGroup>
 
