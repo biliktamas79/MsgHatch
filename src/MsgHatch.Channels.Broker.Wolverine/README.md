@@ -22,6 +22,10 @@ The startup validation fails when the host did not register Wolverine, or when `
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D401). WolverineFx 6 supports native AOT with the handler code that the host writes at build time and `TypeLoadMode.Static`, and its assemblies have the metadata `IsTrimmable` and `IsAotCompatible`. So the trim and AOT analyzers check the code of the package in each build, and each warning is an error. The API does not change.
+
 ### 0.16.0 (2026-12-02)
 
 - The texts of the errors, the exceptions, and the options and setup failures state the rule that a value breaks, or the cause of the failure (D397). They give the data to find and fix the fault, for example the limit and the actual length, or the id of the message. The error codes do not change.

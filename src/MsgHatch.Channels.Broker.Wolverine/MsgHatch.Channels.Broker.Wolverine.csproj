@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The Wolverine client of the MsgHatch broker channel.</Description>
     <PackageTags>messaging;broker;wolverine</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
