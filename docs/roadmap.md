@@ -6122,6 +6122,67 @@ Commits, one for each concern, with its tests and its README entries:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 43 packages of the version of item 8, `pwsh ./aot-check.ps1` passes, and the CI run of the last commit passes with the new step.
 
+### Phase 69: Context ids of the log events
+
+Goal: each log event of the library projects holds the meaningless ids of its fact, so a log query finds the events of one tenant, company, user, subscription, message, message type, or channel (D37). Each log call stays free of allocations.
+
+Starting point: the commits of phase 66, at the version 0.17.0. During phase 66 the owner changed D37: "Logs should contain the tenantId where it is available", and "Change that D37 to allow meaningless Ids in logs to help diagnosing execution and investigating issues." Then the owner asked: "Review all logging related codes in all MsgHatch library projects and align to this updated rule to include necessary contextual info, like IDs of tenant, company, channel, subscription, msg, and user if it's not a PII like an email address.", and "Keep logging code as efficient as we can, try to keep it allocation-free". An inventory of the 205 events of the 30 log files of `src` came first. This phase comes after phase 66 and before phases 67 and 68, and takes the next free number. Phases 67 and 68 raise the minor of 0.17.1, so their versions stay 0.18.0 and 0.19.0.
+
+Done (status: done, version 0.17.1):
+
+1. The rule (D37, section 4.16): an event holds each id of its fact that the code has. A delivery target gives its id as `UserId` or as `CompanyId` by its kind. A filter of a query counts only when it names one thing, and a list of ids gives its id only when it has one id. No event holds an address, a payload value, rendered text, a template text, channel settings, a note, or a domain event. No metric tag and no span attribute changed.
+2. The property names: `CompanyId`, `UserId`, `SubscriptionId`, `MessageId` for a received message, `OutgoingMessageId`, `MessageType`, and `Channel`. A new tenant property is `Tenant`, as in each event of the same flow. The traffic event 3402 has `Company`, as the watch events 3403 and 3404 have.
+3. `MsgHatch.Domain`:
+   - The send of the transport (1350, 1351), the record of a try (1306, 1307), and the dispatch exception (1400) hold `MessageId` of the received message, `MessageType`, `UserId`, and `CompanyId`. The internal `TargetLogIds` gives the user id and the company id of a target.
+   - The add of the outbox (1300, 1301) holds the received message and the type of the first message.
+   - The management events of the inbox (1214, 1215), the outbox (1318, 1319), and the delivery (1800, 1801, 1803) hold the id of the call and the ids of the filters, through the internal `MessageLogIds`. A failed pause or resume (1801) holds the channel.
+   - The failed notify of the dispatch signal (1010) holds the received message, its type, its tenant, and its flags. The skipped route (1012) and the failed route (1013) hold `UserId` and `CompanyId` of the target. The failed traffic call (3402) holds the company of the watch.
+4. `MsgHatch.Subscriptions`: the store events of a query and a count (1102, 1103, 1140, 1141) and the manager events of the lists (1122 to 1125, 1142, 1143) hold `MessageType`, `CompanyId`, and `UserId` of the filters. The read (1104, 1126), the add and the create (1106, 1107, 1128, 1129), and the update (1108, 1109, 1130, 1131) hold the type, the channel, and the company and the user of the owner. The company events of the recipient directory (1114 to 1117) hold `CompanyId`. The opt-out (1118) holds the user or the company of the target. The cache backend failure (1135) holds the type and the owner. The traffic lookup failure (1138) holds `UserId`. The verifier (1136, 1137) holds the message type of the request.
+5. `MsgHatch.Templates`: each of its 29 events got an id. The events of a template (2000 to 2003, 2008 to 2013, 2016, 2019, 2020, 2023 to 2032) hold `CompanyId` of the template scope. The lists of the templates (2014, 2015, 2017, 2018) hold `MessageType` and `CompanyId` of their filter, and the list of the declared parts (2021, 2022) holds `MessageType` of its filter.
+6. The channels: the broker publish (2300, 2301) holds the tenant. The Resend event 3000 holds the HTTP `Status` as a number and the error name as `Reason`.
+7. The calls that did work when the level was off:
+   - The event 1803 makes the text of its filters only when the logger writes the level Information.
+   - The router reads its opt-outs for the event 1118 with an index, so the loop allocates no enumerator.
+   - The event 3000 makes no text of the status.
+   - The pipeline resolves its logger one time for each scope, at its first record, and no longer with each record.
+8. The comments that cited D37 as a ban of the user id and the company id now state the new rule.
+9. The tests: each event that got an id has an assertion of the property with `GetStructuredStateValue`. The test of the filters of 1803 now expects the user id of the target. The tests of the subscription client and of the template client now expect the ids in the events of the logging wrapper, and no id in the HTTP log of the client.
+10. `VersionPrefix` 0.17.1, with an entry in the READMEs of `MsgHatch.Domain`, `MsgHatch.Subscriptions`, `MsgHatch.Templates`, `MsgHatch.Channels.Broker`, and `MsgHatch.Channels.Email.Resend`. The public API did not change, because each log class is internal.
+11. The design: sections 4.15, 4.16, 4.19, and the section of the HTTP clients get the rule and the property names.
+
+Events with no change, and why:
+- 1802 and 1804: a pause, a resume, a delete of the test data, and a purge act on all tenants through `TenantKey.None` only (D106), so the tenant of the key is always null.
+- 1402: the down state belongs to the whole channel.
+- 2100, 2310, and 3000: the fact is the account, the topic, or the API key, so the message id that found it is not an id of the fact.
+- 2004 to 2007: `IEmailClient.SendAsync` has no tenant, and the channel is the event itself.
+- 1004 to 1009: the wrapper of `INotificationService` has only the CLR name of the event type, and not its message type.
+- 1105 and 1127: a failed read has no subscription to read the owner from. The events hold the subscription id.
+- 1112 and 1113: the users are a list, so the events hold the count.
+- The events of the data packages and of the dispatch signals: no id is in scope.
+
+Checked facts (2026-12-04):
+
+| Fact | Source |
+|---|---|
+| The analyzer rule CA1873 flagged a method call as an argument of the log calls of the level Debug and of a level parameter, and not of the levels Warning and Error. The build makes it an error. A property, a conditional access, and a local pass. So `TargetLogIds.Of` runs before the log call. | The build of `MsgHatch.Domain` |
+| `MsgHatch.Domain.Tests.Unit` passed with 2,204 tests, `MsgHatch.Subscriptions.Tests.Unit` with 576, `MsgHatch.Subscriptions.Api.Client.Tests.Unit` with 169, `MsgHatch.Templates.Tests.Unit` with 440, `MsgHatch.Templates.Api.Client.Tests.Unit` with 159, `MsgHatch.Channels.Broker.Tests.Unit` with 72, `MsgHatch.Channels.Broker.AmazonSns.Tests.Unit` with 129, and `MsgHatch.Channels.Email.Resend.Tests.Unit` with 94, each with 0 failed. | The runs of each project |
+| `dotnet build MsgHatch.slnx` gave 0 errors and 0 warnings. | The build of 2026-12-04 |
+| The break runs passed a null, an empty Guid, or another value in place of each new id. They failed 31 tests of `MsgHatch.Domain.Tests.Unit`, 32 of `MsgHatch.Subscriptions.Tests.Unit`, 1 of the subscription client, 35 of `MsgHatch.Templates.Tests.Unit`, 1 of the template client, 2 of the broker, and 3 of Resend, each with `Assert.Equal`, and only the new or changed tests. | The break runs |
+
+Commits:
+1. `e10918d` "Log the context ids of the delivery events"
+2. `a4b3dc4` "Log the context ids of the subscription events"
+3. `0f06730` "Log the tenant of a broker publish and the status of a Resend key error"
+4. `dbc5606` "Log the company of the template scope in the template events"
+5. `2aede42` "Raise the version to 0.17.1"
+6. `007385f` "Name the template events with the company id exactly in the README"
+7. "Record phase 69 of the context ids of the log events"
+
+Open points for the owner:
+- No benchmark ran for the allocation fixes. A unit test in the Debug build cannot count the allocations of an async wrapper (the lessons of `AGENTS.md`), so the fixes have no test of their own.
+- `pwsh ./coverage.ps1`, `pwsh ./pack.ps1`, the unit test projects that this phase did not change, and the integration projects did not run.
+- The tenant property of the new events is `Tenant`, as in the other events of the same flow, and not `TenantId`.
+
 ### Release 1.0.0
 
 The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.

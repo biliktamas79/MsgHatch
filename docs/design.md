@@ -2466,7 +2466,7 @@ These interfaces get a logging wrapper (D36):
 | `IPayloadLoader<TEvent, TPayload>` | Consumer | `PayloadLoaderLoggingWrapper<TEvent, TPayload>` |
 | `IEmailClient` | Library (SES, Resend) or consumer | `EmailClientLoggingWrapper` |
 | `ITemplateEngine<TPayload>` | Library or consumer | `TemplateEngineLoggingWrapper<TPayload>` |
-| `ITemplateQueries` and `ITemplateCommands` | `MsgHatch.Templates` or an HTTP client | `TemplateQueriesLoggingWrapper` and `TemplateCommandsLoggingWrapper` (D244). They log the message type, the language, the part, and counts, and never a text, a company id, or the message of an issue. |
+| `ITemplateQueries` and `ITemplateCommands` | `MsgHatch.Templates` or an HTTP client | `TemplateQueriesLoggingWrapper` and `TemplateCommandsLoggingWrapper` (D244). They log the message type, the company id of the template scope (D37), the language, the part, and counts, and never a text or the message of an issue. |
 | `ITemplateStore` | Library or consumer | `TemplateStoreLoggingWrapper` |
 | `ITemplateWriter` of a writable `ITemplateStore` | Library or consumer | `TemplateWriterLoggingWrapper`, which is also the `ITemplateStore` of the store, so a cast of the registered store finds the writer (D218) |
 | `IBrokerClient` | Library (Wolverine, Amazon SNS) or consumer | `BrokerClientLoggingWrapper` |
@@ -2486,9 +2486,9 @@ What a logging wrapper logs:
 - One exception: `TemplateEngineLoggingWrapper` logs `Errors.NotFound` of a `TemplateRequest` with `Optional` true at the Debug level, because a message can omit an optional part, for example the text body of an email. So each email with no text template does not log an error.
 - A second exception: `TemplateEngineLoggingWrapper` logs a check with issues, and `Errors.TemplateInvalid` of `CheckAsync`, at the Information level, because a text that the check rejects is the input of an operator, not a fault of the system (D219, D241). It logs only the number of the issues, with the event 2016. A check that passes logs at the Debug level. The wrapper never logs the text.
 - A third exception: `TemplateEngineLoggingWrapper` logs `Errors.TemplateInvalid` of the render of a draft (event 2032), and `TemplateQueriesLoggingWrapper` logs `Errors.TemplateInvalid` of a preview (event 2030), at the Information level, because the edit page asks for a preview after each pause in typing, and a draft with an open tag is the input of an operator (D258).
-- A wrapper logs only these values: message ids, outgoing message ids, tenant ids, message types, channels, content types, message flags, try numbers, counts, error data, elapsed times, and the subscription ids, levels, and sources of a resolution trace. The structured property `MessageFlags` lets log analytics leave test messages out.
+- A wrapper logs only these values: the meaningless ids of the fact of the event (D37), content types, message flags, try numbers, counts, error data, elapsed times, and the levels and sources of a resolution trace. The ids are the id of the received message, the id of the outgoing message, the tenant id, the company id, the user id, the subscription id, the message type, and the channel. An event holds each id of its fact that the code has (section 4.16). The structured property `MessageFlags` lets log analytics leave test messages out.
 - The wrapper of a tenant service logs the tenant of its key.
-- A wrapper never logs a channel address, a payload value, rendered text, or a domain event (D37).
+- A wrapper never logs a channel address, an email address, a payload value, rendered text, a template text, channel settings, a note, or a domain event (D37).
 - Each async wrapper method has `[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]`, so a call that completes asynchronously does not allocate a state machine.
 - For `RunAsync`, the dispatcher wrappers log the start and the stop of the loop at the Information level. The wrappers of the inner components log each claim and each send.
 
@@ -2546,6 +2546,14 @@ Each namespace has one `internal static partial class Log` with `[LoggerMessage]
 | RabbitMQ dispatch signal | 3200 to 3299 |
 | PostgreSQL dispatch signal | 3300 to 3399 |
 | Traffic monitoring | 3400 to 3499 |
+
+The ids of an event (D37, phase 69):
+- The structured property names are `Tenant`, `CompanyId`, `UserId`, `SubscriptionId`, `MessageId` for a received message, `OutgoingMessageId`, `MessageType`, and `Channel`. An event whose fact is a tenant, for example a lookup of the tenant source or of the tenant cache, names it `TenantId`. The traffic events keep the name `Company` of their watch.
+- A delivery target gives its id as `UserId` or as `CompanyId` by its kind. A target of the kind `Tenant` or `Addresses` gives neither. The events of an outgoing message hold the id of its received message as `MessageId`, so one query finds the events of a received message from the inbox to each channel.
+- A filter of a query is an id of the fact only when it names one thing. A list of ids gives its id only when it has one id, and an event never holds a list of ids. The template scope is a company id, so the template events hold it as `CompanyId`.
+- An event of a fact of the whole system holds no tenant. For example, a pause, a resume, a delete of the test data, and a purge act on all tenants (D106), so the events 1802 and 1804 hold no tenant. An event of an account, an API key, or a topic, for example 2100, 2310, and 3000, holds no message id.
+- A log call passes only values that exist: a field, a property, the `Value` or the `Name` of an id struct, a `Guid`, a count, or an enum. It makes no text, no array, and no enumerator. A value that needs work, for example the text of the filters of the event 1803, comes only when `ILogger.IsEnabled` gives true for the level of the event. The analyzer rule CA1873 flags a method call as an argument of a log call, and the build makes each warning an error, so a wrapper reads the ids of a target into locals before the call.
+- A metric tag and a span attribute hold no id (D37).
 
 ### 4.17 Subscription router and management
 
@@ -2784,7 +2792,7 @@ The check that the `finishedBeforeUtc` of `PurgeAsync` is not after the time fro
 
 `PauseChannelAsync` and `ResumeChannelAsync` with a channel that is not registered give `Errors.NotFound`.
 
-The library has no user concept for an operator. `DeliveryCommandsLoggingWrapper` logs each change at the Information level: the action, the channel, the filters of the query, and the counts. `DeliveryQueriesLoggingWrapper` logs each read at the Debug level with the count. Both wrappers keep the event ids 1800 to 1804 of the delivery manager. The host adds who did the action, for example in its HTTP log.
+The library has no user concept for an operator. `DeliveryCommandsLoggingWrapper` logs each change at the Information level: the action, the channel, the filters of the query, the meaningless ids of the call and of its filters (D37), and the counts. `DeliveryQueriesLoggingWrapper` logs each read at the Debug level with the count and the same ids. Both wrappers keep the event ids 1800 to 1804 of the delivery manager. The host adds who did the action, for example in its HTTP log.
 
 HTTP endpoints (D54, D109). `MsgHatch.AspNetCore` maps two route groups, so that the host can give the content a stricter authorization policy:
 - `MapMsgHatchDelivery(this IEndpointRouteBuilder routes, string prefix = "/delivery")` maps the overview and the actions.
@@ -3137,7 +3145,7 @@ Client packages (D227). Each package has only the package `Microsoft.Extensions.
 - The template API has no template id (D224), so `TemplateSource.Key.Id` of a read is a stable id of the lookup. A caller reads it as opaque, and sends back only the version.
 - The subscription client calls the routes with no `/me`, because a `/me` route narrows each query to the signed-in user, and a browser calls it (D154). It reads the settings of a channel with the entry `Settings:{channel}` of the registry of its host, or gives `JsonChannelSettings` (D229), and a request names the settings type of typed settings (D247). A row of a verification report has its trace only when the host registers the trace type `Trace:Subscription`.
 - A create is not idempotent. So a host does not retry a `POST`, for example with a retry handler of `configureHttp`.
-- `IHttpClientFactory` of .NET 10 logs the URI of each request with the query as `*`, for example `Start processing HTTP request GET http://localhost/templates?*`. So the log of the client holds no user id and no company id. The path holds only the message type, the language, the part, the kind, or the id of a subscription. A host that sets the switch `System.Net.Http.DisableUriRedaction` gets the query in its log.
+- `IHttpClientFactory` of .NET 10 logs the URI of each request with the query as `*`, for example `Start processing HTTP request GET http://localhost/templates?*`. So the HTTP log of the client holds no user id and no company id. The logging wrapper of the interface logs these ids, as D37 allows. The path holds only the message type, the language, the part, the kind, or the id of a subscription. A host that sets the switch `System.Net.Http.DisableUriRedaction` gets the query in its log.
 
 Setup of a Blazor admin UI (D235). The admin UI uses the clients for all reads and writes, so the API host runs the validation, the engine checks, and the cache invalidation in one place:
 
