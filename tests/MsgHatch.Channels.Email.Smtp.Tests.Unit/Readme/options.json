@@ -1,0 +1,11 @@
+{
+  "MsgHatch": {
+    "Smtp": {
+      "Host": "smtp.example.com",
+      "Tls": "StartTls",
+      "UserName": "shop@example.com",
+      "SenderEmail": "noreply@example.com",
+      "SenderName": "Example Shop"
+    }
+  }
+}

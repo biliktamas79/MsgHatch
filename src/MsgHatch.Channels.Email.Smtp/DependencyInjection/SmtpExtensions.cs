@@ -1,0 +1,44 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using MsgHatch.Channels.Email.DependencyInjection;
+using MsgHatch.Domain.DependencyInjection;
+
+namespace MsgHatch.Channels.Email.Smtp.DependencyInjection;
+
+/// <summary>The setup methods of the SMTP package (section 4.7, D60, D61).</summary>
+public static class SmtpExtensions
+{
+    /// <summary>
+    /// Selects SMTP for the email channel: the options, <see cref="SmtpEmailClient"/> as the <see cref="IEmailClient"/>
+    /// with its logging wrapper, and the email transport. The options bind from the section <c>Smtp</c> under the root of
+    /// <c>AddMsgHatch</c>, by default <c>MsgHatch:Smtp</c>, and a value from code wins. An empty <see cref="SmtpOptions.Port"/>
+    /// becomes 587 for <see cref="SmtpTls.StartTls"/>, 465 for <see cref="SmtpTls.Implicit"/>, and 25 for <see cref="SmtpTls.None"/>.
+    /// The client is a singleton of its own, so that DI disposes it.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder UseSmtp(this MsgHatchBuilder builder, Action<SmtpOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var options = builder.Services.AddOptions<SmtpOptions>().BindConfiguration(builder.SectionPathOf(SmtpOptions.SectionKey));
+        if (configure is not null)
+        {
+            options.Configure(configure);
+        }
+
+        options.PostConfigure(static o => o.Port ??= DefaultPortOf(o.Tls));
+        options.ValidateOnStart();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SmtpOptions>, SmtpOptionsValidator>());
+        builder.Services.TryAddSingleton<SmtpEmailClient>();
+        return builder.UseEmailClient(static services => services.GetRequiredService<SmtpEmailClient>());
+    }
+
+    private static int DefaultPortOf(SmtpTls tls) => tls switch
+    {
+        SmtpTls.Implicit => 465,
+        SmtpTls.None => 25,
+        _ => 587,
+    };
+}

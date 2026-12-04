@@ -1,5 +1,4 @@
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
-using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Channels.Email.Tests.Unit.Contracts;
@@ -29,7 +28,7 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
         var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(new PublishReceipt(providerMessageId), result.Value);
+        Assert.Equal(providerMessageId, result.Value.ProviderMessageId);
     }
 
     [Fact]

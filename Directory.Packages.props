@@ -30,6 +30,10 @@
     <PackageVersion Include="Microsoft.Extensions.Http" Version="10.*" />
   </ItemGroup>
 
+  <ItemGroup Label="MsgHatch.Channels.Email.Smtp">
+    <PackageVersion Include="MailKit" Version="5.*" />
+  </ItemGroup>
+
   <ItemGroup Label="MsgHatch.Channels.Broker.Wolverine">
     <PackageVersion Include="WolverineFx" Version="6.*" />
   </ItemGroup>

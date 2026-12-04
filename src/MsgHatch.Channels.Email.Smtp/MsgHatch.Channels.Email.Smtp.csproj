@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>The SMTP client of the MsgHatch email channel, on MailKit.</Description>
+    <PackageTags>messaging;email;smtp</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MsgHatch.Channels.Email\MsgHatch.Channels.Email.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\DisplayNames.cs" Link="Shared\DisplayNames.cs" />
+  </ItemGroup>
+
+</Project>

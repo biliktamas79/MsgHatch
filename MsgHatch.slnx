@@ -29,6 +29,7 @@
     <Project Path="src/MsgHatch.Channels.Email/MsgHatch.Channels.Email.csproj" />
     <Project Path="src/MsgHatch.Channels.Email.AmazonSes/MsgHatch.Channels.Email.AmazonSes.csproj" />
     <Project Path="src/MsgHatch.Channels.Email.Resend/MsgHatch.Channels.Email.Resend.csproj" />
+    <Project Path="src/MsgHatch.Channels.Email.Smtp/MsgHatch.Channels.Email.Smtp.csproj" />
     <Project Path="src/MsgHatch.Channels.SignalR/MsgHatch.Channels.SignalR.csproj" />
   </Folder>
   <Folder Name="/src/Data/">
@@ -100,6 +101,7 @@
     <Project Path="tests/MsgHatch.Channels.Email.AmazonSes.Tests.Unit/MsgHatch.Channels.Email.AmazonSes.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Resend.Tests.Integration/MsgHatch.Channels.Email.Resend.Tests.Integration.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Resend.Tests.Unit/MsgHatch.Channels.Email.Resend.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.Channels.Email.Smtp.Tests.Unit/MsgHatch.Channels.Email.Smtp.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Tests.Performance/MsgHatch.Channels.Email.Tests.Performance.csproj" />
     <Project Path="tests/MsgHatch.Channels.Email.Tests.Unit/MsgHatch.Channels.Email.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Channels.SignalR.Tests.Unit/MsgHatch.Channels.SignalR.Tests.Unit.csproj" />
