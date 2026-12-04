@@ -23,6 +23,7 @@ services.AddMsgHatchTemplatesAdminUI()
 ### 0.16.1 (2026-12-03)
 
 - The Liquid editor tokenizes a text one time, merges the text spans and the HTML spans in one pass, and finds the issues of a text one time until the text changes (I-5). One keystroke in a Liquid email of 2,000 lines takes about 0.17 s, and no longer about 21 s.
+- The Liquid editor shows the delimiters and the filter names in the colors `--bs-info-text-emphasis` and `--bs-success-text-emphasis` of Bootstrap, in place of `--bs-purple` and `--bs-teal`, which had a contrast of about 2.1:1 to 2.4:1. The new colors have enough contrast in the light and the dark mode (I-15, D266).
 
 ### 0.16.0 (2026-12-02)
 
