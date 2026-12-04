@@ -316,6 +316,22 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void InputChannel_NotAName_ShowsValidationFailedAndReadsNothing_I19()
+    {
+        // Arrange
+        var cut = Render<OutboxListPage>();
+        DeliveryQueries.ClearReceivedCalls();
+
+        // Act
+        cut.Find("#msghatch-outbox-channel").Input("1Email"); // not valid: the first character is a digit
+        Time.Advance(TimeSpan.FromMilliseconds(500));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal("400", cut.Find(".alert-danger").GetAttribute("data-error-code")));
+        DeliveryQueries.DidNotReceiveWithAnyArgs().GetOutgoingMessagesAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ChangeStatus_WhileAnEarlierQueryRuns_ShowsOnlyTheAnswerOfTheLastQuery()
     {
         // Arrange

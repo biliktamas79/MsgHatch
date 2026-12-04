@@ -187,7 +187,7 @@
         MessageType? type = null;
         if (_typeFilter.Length > 0)
         {
-            var parsed = TemplateRouteValues.TypeOf(_typeFilter);
+            var parsed = MessageType.Create(_typeFilter);
             if (parsed.IsError)
             {
                 _entries = parsed.Error;

@@ -53,8 +53,8 @@ internal sealed class DeliveryFilters
     public ErrorOr<OutboxQuery> ToOutboxQuery(int limit, MessageCursor? after)
     {
         var status = Optional(Status, StatusOf);
-        var type = Optional(Type, TypeOf);
-        var channel = Optional(Channel, static text => NameOf(text, "channel", static valid => new ChannelId(valid)));
+        var type = Optional(Type, MessageType.Create);
+        var channel = Optional(Channel, ChannelId.Create);
         var target = TargetOf();
         var source = Optional<Guid>(Source, static text => Guid.TryParse(text, out var id) ? id : Invalid("The source message must be a GUID, the id of a received message."));
         return (status.Error ?? type.Error ?? channel.Error ?? target.Error ?? source.Error) is { } invalid
@@ -68,7 +68,7 @@ internal sealed class DeliveryFilters
     public ErrorOr<InboxQuery> ToInboxQuery(int limit, MessageCursor? after)
     {
         var status = Optional(Status, StatusOf);
-        var type = Optional(Type, TypeOf);
+        var type = Optional(Type, MessageType.Create);
         return (status.Error ?? type.Error) is { } invalid
             ? invalid
             : new InboxQuery(Ids: null, status.Value, type.Value, CreatedFromUtc, CreatedToUtc, DueBeforeUtc: null, IncludeTest, limit, after);
@@ -104,7 +104,6 @@ internal sealed class DeliveryFilters
             ? status
             : Invalid($"The status must be one of {string.Join(", ", Enum.GetNames<DeliveryStatus>())}, with the same case.");
 
-    private static ErrorOr<MessageType> TypeOf(string text) => NameOf(text, "message type", static valid => new MessageType(valid));
 
     private static DateTime? Utc(DateTime? time) => time is { } value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null;
 
@@ -118,18 +117,6 @@ internal sealed class DeliveryFilters
 
         var parsed = parse(text.Trim());
         return parsed.IsError ? parsed.Error : parsed.Value;
-    }
-
-    private static ErrorOr<T> NameOf<T>(string text, string kind, Func<string, T> create)
-    {
-        try
-        {
-            return create(text);
-        }
-        catch (ArgumentException exception)
-        {
-            return Invalid($"The {kind} filter must be a valid {kind} name. {exception.Message}");
-        }
     }
 
     private static Error Invalid(string message) => new(Errors.ValidationFailed, message);

@@ -8,7 +8,7 @@ internal static class TemplateRouteValues
 {
     public static ErrorOr<TemplateLookup> LookupOf(string typeName, string language, string? companyId, string part, string kindName)
     {
-        var type = TypeOf(typeName);
+        var type = MessageType.Create(typeName);
         if (type.IsError)
         {
             return type.Error;
@@ -21,18 +21,6 @@ internal static class TemplateRouteValues
 
         var lookup = new TemplateLookup(type.Value, language, string.IsNullOrWhiteSpace(companyId) ? null : companyId, part, kind);
         return TemplateLookupRules.Check(lookup) is { } broken ? broken : lookup;
-    }
-
-    public static ErrorOr<MessageType> TypeOf(string typeName)
-    {
-        try
-        {
-            return new MessageType(typeName);
-        }
-        catch (ArgumentException)
-        {
-            return Invalid($"The message type {typeName} must start with an ASCII letter, and have only ASCII letters, digits, and _.");
-        }
     }
 
     private static TemplatePartKind? KindOf(string kindName) => kindName switch
