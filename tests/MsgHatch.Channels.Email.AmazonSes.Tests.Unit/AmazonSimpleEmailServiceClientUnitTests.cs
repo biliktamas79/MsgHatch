@@ -55,7 +55,22 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "a MAIL FROM domain that is not verified", new MailFromDomainNotVerifiedException("Not verified."), 403 },
         { "an unknown identity", new NotFoundException("Not found."), 403 },
         { "another exception", new InvalidOperationException("Defect."), 500 },
+        { "D446: an access key that AWS does not know", ARefusedCredential("UnrecognizedClientException"), 401 },
+        { "D446: an access key that AWS does not know, of the query protocol", ARefusedCredential("InvalidClientTokenId"), 401 },
+        { "D446: a wrong signature", ARefusedCredential("SignatureDoesNotMatch"), 401 },
+        { "D446: a wrong signature, of the JSON protocol", ARefusedCredential("InvalidSignatureException"), 401 },
+        { "D446: an incomplete signature", ARefusedCredential("IncompleteSignature"), 401 },
+        { "D446: no access key", ARefusedCredential("MissingAuthenticationToken"), 401 },
+        { "D446: no access key, of the JSON protocol", ARefusedCredential("MissingAuthenticationTokenException"), 401 },
+        { "D446: an expired token", ARefusedCredential("ExpiredToken"), 401 },
+        { "D446: an expired token, of the JSON protocol", ARefusedCredential("ExpiredTokenException"), 401 },
     };
+
+    public static TheoryData<string> RefusedCredentialCodeRows =>
+    [
+        "UnrecognizedClientException", "InvalidClientTokenId", "SignatureDoesNotMatch", "InvalidSignatureException", "IncompleteSignature",
+        "MissingAuthenticationToken", "MissingAuthenticationTokenException", "ExpiredToken", "ExpiredTokenException",
+    ];
 
     public static TheoryData<string, string?, string?, double?> WaitHeaderRows => new()
     {
@@ -359,6 +374,54 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     }
 
     [Fact]
+    public async Task SendAsync_RefusedCredentials_LogsTheCriticalRecord2101WithTheAwsErrorCodeAndNoTextOfTheException_D450()
+    {
+        // Arrange
+        _ses.SendEmailAsync(default!, Ct).ThrowsAsyncForAnyArgs(ARefusedCredential("UnrecognizedClientException"));
+        var id = Guid.NewGuid();
+
+        // Act
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal(
+            (LogLevel.Critical, 2101, "UnrecognizedClientException", false, false),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains(_address, StringComparison.Ordinal),
+                (result.Error?.Message ?? _address).Contains(_address, StringComparison.Ordinal)));
+        await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusedCredentialCodeRows))]
+    public async Task SendAsync_RefusedCredentialsOfTheRealSdk_ReturnsUnauthenticated_D446(string code)
+    {
+        // Arrange
+        using var ses = FakeSesHttp.ClientThatAnswers(HttpStatusCode.Forbidden, code, new Dictionary<string, string>());
+        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+
+        // Act
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((code, Errors.Unauthenticated), (code, result.Error?.Type));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_RefusedCredentialsOfTheRealSdk_ReturnsUnauthenticated_D446()
+    {
+        // Arrange
+        using var ses = FakeSesHttp.ClientThatAnswers(HttpStatusCode.Forbidden, "UnrecognizedClientException", new Dictionary<string, string>());
+        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+
+        // Act
+        var error = await client.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
+    [Fact]
     public async Task CheckHealthAsync_ResponseWithNoSendingEnabled_ReturnsNull()
     {
         // Arrange
@@ -397,6 +460,9 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
 
     private static AmazonSimpleEmailServiceV2Exception AnAccessDenied() =>
         new($"User {_address} is not authorized to perform this action.", AwsErrorType.Sender, "AccessDeniedException", "request-1", HttpStatusCode.Forbidden);
+
+    private static AmazonSimpleEmailServiceV2Exception ARefusedCredential(string errorCode) =>
+        new($"The security token of {_address} is not valid.", AwsErrorType.Sender, errorCode, "request-1", HttpStatusCode.Forbidden);
 
     private static AmazonSimpleEmailServiceV2Exception AnHttpError(int statusCode) =>
         new("HTTP error.", AwsErrorType.Receiver, "InternalFailure", "request-1", (HttpStatusCode)statusCode);

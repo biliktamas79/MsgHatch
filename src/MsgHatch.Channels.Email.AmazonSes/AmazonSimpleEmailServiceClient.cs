@@ -106,6 +106,7 @@ public sealed class AmazonSimpleEmailServiceClient(
         OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => SesError(type, exception),
         TooManyRequestsException or LimitExceededException => SesError(Errors.RateLimited, exception),
+        AmazonServiceException refused when AwsCredentialFailures.IsRefused(refused) => RefusedCredentialsErrorOf(refused),
         SendingPausedException or AccountSuspendedException or AmazonServiceException { StatusCode: HttpStatusCode.Forbidden } =>
             AccountErrorOf(exception),
         HttpRequestException or AmazonServiceException { StatusCode: >= HttpStatusCode.InternalServerError } =>
@@ -116,9 +117,19 @@ public sealed class AmazonSimpleEmailServiceClient(
     };
 
     /// <summary>
+    /// The error of credentials that AWS refused (D446). The reason of the log record is the error code of AWS, for
+    /// example <c>UnrecognizedClientException</c> (D450).
+    /// </summary>
+    private Error RefusedCredentialsErrorOf(AmazonServiceException exception)
+    {
+        _logger.CredentialsRefused(exception.ErrorCode);
+        return SesError(Errors.Unauthenticated, exception);
+    }
+
+    /// <summary>
     /// The error of an account that SES does not let send: a paused or suspended account, or a 403 of missing permissions
-    /// or invalid credentials (G-3 of D385). The reason of the log record is the error code of AWS, for example
-    /// <c>AccessDeniedException</c>, or else the name of the exception type.
+    /// (G-3 of D385). The reason of the log record is the error code of AWS, for example <c>AccessDeniedException</c>, or
+    /// else the name of the exception type.
     /// </summary>
     private Error AccountErrorOf(Exception exception)
     {

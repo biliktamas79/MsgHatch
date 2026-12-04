@@ -50,13 +50,17 @@ services.AddMsgHatch()
 
 ## Permissions
 
-The credentials need two IAM actions: `ses:SendEmail` for each email, and `ses:GetAccount` for the health check of the channel. When SES refuses a call with 403, for example for a missing permission or for credentials that are not valid, the client logs the Critical record 2100 with the error code of AWS, and gives `Errors.Unavailable`. The channel then stays down until the health check passes (D106).
+The credentials need two IAM actions: `ses:SendEmail` for each email, and `ses:GetAccount` for the health check of the channel. When AWS refuses the credentials, for example an access key that AWS does not know, the client logs the Critical record 2101 with the error code of AWS, and gives `Errors.Unauthenticated` (D446). When SES refuses a call with 403 for another reason, for example a missing permission, the client logs the Critical record 2100 with the error code of AWS, and gives `Errors.Unavailable`. The channel then stays down until the health check passes (D106).
 
 ## Addresses
 
 Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with an address and an optional display name (D389). SES accepts only 7-bit ASCII, so the client writes a display name with other letters in the encoded-word syntax of RFC 2047, and a domain with other letters in Punycode. It reads the name and the address of each value with no new parse. A local part with other letters, and a domain with no Punycode, stay as they are, and SES refuses the email. SES accepts at most 50 addresses in To, Cc, and Bcc together.
 
 ## Version history
+
+### 0.20.0 (2026-12-05)
+
+- Breaking: credentials that AWS refuses give `Errors.Unauthenticated` (D440) and the Critical record 2101 with the error code of AWS, in place of `Errors.Unavailable` and the record 2100 (D446, D450). The codes are `UnrecognizedClientException`, `InvalidClientTokenId`, `SignatureDoesNotMatch`, `InvalidSignatureException`, `IncompleteSignature`, `MissingAuthenticationToken`, `MissingAuthenticationTokenException`, `ExpiredToken`, and `ExpiredTokenException`. The type is transient, so the messages stay pending, and the channel goes down after `ErrorThreshold` errors, as before. The public API does not change.
 
 ### 0.19.0 (2026-12-04)
 

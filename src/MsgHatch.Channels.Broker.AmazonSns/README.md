@@ -52,6 +52,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.20.0 (2026-12-05)
+
+- Breaking: credentials that AWS refuses give `Errors.Unauthenticated` (D440) and the Critical record 2311 with the error code of AWS, in place of `Errors.Exception` and no record (D446, D450). The codes are `InvalidClientTokenId`, `UnrecognizedClientException`, `SignatureDoesNotMatch`, `InvalidSignatureException`, `IncompleteSignature`, `MissingAuthenticationToken`, `MissingAuthenticationTokenException`, `ExpiredToken`, and `ExpiredTokenException`, and the exception `InvalidSecurityException`. The type is transient, so the messages stay pending, and the channel goes down after `ErrorThreshold` errors (D86). The public API does not change.
+
 ### 0.19.0 (2026-12-04)
 
 - The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.

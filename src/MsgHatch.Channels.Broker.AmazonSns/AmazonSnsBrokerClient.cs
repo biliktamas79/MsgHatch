@@ -25,7 +25,8 @@ namespace MsgHatch.Channels.Broker.AmazonSns;
 /// subscription with raw message delivery, and discards a message with more attributes there with no error to the
 /// sender (D301). A header name or value that SNS does not accept gives <see cref="Errors.ValidationFailed"/> too.
 /// A missing topic, a missing permission, and an error of the KMS key give <see cref="Errors.Unavailable"/> and a
-/// Critical log, so the messages stay pending until an administrator acts (D302). A throttle of <c>Publish</c> comes
+/// Critical log, so the messages stay pending until an administrator acts (D302). Credentials that AWS refused give
+/// <see cref="Errors.Unauthenticated"/> and a Critical log of their own (D446, D450). A throttle of <c>Publish</c> comes
 /// from the SDK as the base exception with the code <c>Throttled</c>, so the client also reads the throttle codes and
 /// the status 429. An error has the wait of the header <c>x-amz-retry-after</c> in milliseconds, or else of the header
 /// <c>Retry-After</c> in seconds, as <see cref="Error.RetryAfter"/>, or no wait when the response has neither (D306).
@@ -156,6 +157,8 @@ public sealed partial class AmazonSnsBrokerClient(
         _ when _classifiers.Classify(exception) is { } type => SnsError(type, exception),
         ThrottledException or KMSThrottlingException or AmazonServiceException { ErrorCode: "Throttled" or "Throttling" or "KMSThrottling" }
             or AmazonServiceException { StatusCode: HttpStatusCode.TooManyRequests } => SnsError(Errors.RateLimited, exception),
+        AmazonServiceException refused when refused is InvalidSecurityException || AwsCredentialFailures.IsRefused(refused) =>
+            RefusedCredentialsErrorOf(refused),
         NotFoundException or AuthorizationErrorException or KMSAccessDeniedException or KMSDisabledException or KMSInvalidStateException
             or KMSNotFoundException or KMSOptInRequiredException => AdministratorErrorOf(exception),
         InvalidParameterException or InvalidParameterValueException or JsonException or NotSupportedException => SnsError(Errors.Rejected, exception),
@@ -163,6 +166,16 @@ public sealed partial class AmazonSnsBrokerClient(
             SnsError(Errors.Unavailable, exception),
         _ => SnsError(Errors.Exception, exception),
     };
+
+    /// <summary>
+    /// The error of credentials that AWS refused (D446). The reason of the log record is the error code of AWS, for
+    /// example <c>InvalidClientTokenId</c>, or else the name of the exception type (D450).
+    /// </summary>
+    private Error RefusedCredentialsErrorOf(AmazonServiceException exception)
+    {
+        _logger.CredentialsRefused(exception.ErrorCode is { Length: > 0 } code ? code : exception.GetType().Name);
+        return SnsError(Errors.Unauthenticated, exception);
+    }
 
     private Error AdministratorErrorOf(Exception exception)
     {

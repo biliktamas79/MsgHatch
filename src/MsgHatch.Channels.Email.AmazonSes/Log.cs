@@ -9,4 +9,9 @@ internal static partial class Log
         EventId = 2100, Level = LogLevel.Critical,
         Message = "Amazon SES refuses each email of the account: {Reason}. An administrator must act.")]
     public static partial void AccountCannotSend(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        EventId = 2101, Level = LogLevel.Critical,
+        Message = "Amazon SES refuses the credentials of the AWS SDK: {Reason}. An administrator must act.")]
+    public static partial void CredentialsRefused(this ILogger logger, string reason);
 }

@@ -67,9 +67,25 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         { "an HTTP 499 response", AnHttpError(499), 500 },
         { "an HTTP 500 response", AnHttpError(500), 503 },
         { "an HTTP 501 response", AnHttpError(501), 503 },
-        { "another SNS exception", new InvalidSecurityException("Invalid security."), 500 },
+        { "another SNS exception", new EndpointDisabledException("Endpoint is disabled."), 500 },
         { "another exception", new InvalidOperationException("Defect."), 500 },
+        { "D446: an access key that AWS does not know", ARefusedCredential("InvalidClientTokenId"), 401 },
+        { "D446: an access key that AWS does not know, of the JSON protocol", ARefusedCredential("UnrecognizedClientException"), 401 },
+        { "D446: a wrong signature", ARefusedCredential("SignatureDoesNotMatch"), 401 },
+        { "D446: a wrong signature, of the JSON protocol", ARefusedCredential("InvalidSignatureException"), 401 },
+        { "D446: an incomplete signature", ARefusedCredential("IncompleteSignature"), 401 },
+        { "D446: no access key", ARefusedCredential("MissingAuthenticationToken"), 401 },
+        { "D446: no access key, of the JSON protocol", ARefusedCredential("MissingAuthenticationTokenException"), 401 },
+        { "D446: an expired token", ARefusedCredential("ExpiredToken"), 401 },
+        { "D446: an expired token, of the JSON protocol", ARefusedCredential("ExpiredTokenException"), 401 },
+        { "D446: a credential signature that is not valid", new InvalidSecurityException("The credential signature isn't valid: x-secret."), 401 },
     };
+
+    public static TheoryData<string> RefusedCredentialCodeRows =>
+    [
+        "InvalidClientTokenId", "UnrecognizedClientException", "SignatureDoesNotMatch", "InvalidSignatureException", "IncompleteSignature",
+        "MissingAuthenticationToken", "MissingAuthenticationTokenException", "ExpiredToken", "ExpiredTokenException", "InvalidSecurity",
+    ];
 
     public static TheoryData<string, Exception> SerializerFailureRows => new()
     {
@@ -375,6 +391,53 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     }
 
     [Fact]
+    public async Task PublishAsync_RefusedCredentials_LogsTheCriticalRecord2311WithTheAwsErrorCodeAndNoTextOfTheException_D450()
+    {
+        // Arrange
+        _sns.PublishAsync(default(PublishRequest)!, Ct).ThrowsAsyncForAnyArgs(ARefusedCredential("InvalidClientTokenId"));
+
+        // Act
+        var result = await Client.PublishAsync(APublish(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal(
+            (LogLevel.Critical, 2311, "InvalidClientTokenId", false, false),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains("x-secret", StringComparison.Ordinal),
+                (result.Error?.Message ?? "x-secret").Contains("x-secret", StringComparison.Ordinal)));
+        await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusedCredentialCodeRows))]
+    public async Task PublishAsync_RefusedCredentialsOfTheRealSdk_ReturnsUnauthenticated_D446(string code)
+    {
+        // Arrange
+        using var sns = FakeSnsHttp.ClientThatAnswers(HttpStatusCode.Forbidden, code, new Dictionary<string, string>());
+        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+
+        // Act
+        var result = await client.PublishAsync(APublish(), Ct);
+
+        // Assert
+        Assert.Equal((code, Errors.Unauthenticated), (code, result.Error?.Type));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_RefusedCredentialsOfTheRealSdk_ReturnsUnauthenticated_D446()
+    {
+        // Arrange
+        using var sns = FakeSnsHttp.ClientThatAnswers(HttpStatusCode.Forbidden, "InvalidClientTokenId", new Dictionary<string, string>());
+        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+
+        // Act
+        var error = await client.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
+    [Fact]
     public async Task PublishAsync_RejectedMessage_LogsNothing()
     {
         // Arrange
@@ -508,6 +571,9 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
 
     private static AmazonSimpleNotificationServiceException AnHttpError(int statusCode) =>
         new("HTTP error.", AwsErrorType.Receiver, "InternalFailure", "request-1", (HttpStatusCode)statusCode);
+
+    private static AmazonSimpleNotificationServiceException ARefusedCredential(string errorCode) =>
+        new("The security token is not valid: x-secret.", AwsErrorType.Sender, errorCode, "request-1", HttpStatusCode.Forbidden);
 
     private static AmazonSimpleNotificationServiceException AServiceError(string errorCode, int statusCode) =>
         new("Rate exceeded.", AwsErrorType.Sender, errorCode, "request-1", (HttpStatusCode)statusCode);
