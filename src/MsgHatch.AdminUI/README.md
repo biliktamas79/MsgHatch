@@ -29,6 +29,10 @@ The admin UI example of the repository shows a complete host: [`AdminUiApplicati
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The page Live traffic renders at most one time each second, so the backfill of the kept seconds renders one time at its end, and not one time for each second (I-4). Its history computes the bars one time for each change of its seconds or its interval.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: `TrafficBarData` has `FromUtc` and `ToUtc` in place of `StartUtc` and `EndUtc`, and each public type of the live traffic page has its own file (D379).

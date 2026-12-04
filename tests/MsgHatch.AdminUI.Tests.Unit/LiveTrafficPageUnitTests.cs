@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using MsgHatch.AdminUI.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
@@ -13,13 +14,19 @@ namespace MsgHatch.AdminUI.Tests.Unit;
 
 /// <summary>
 /// The live traffic page (D348) with a substitute of <see cref="ITrafficQueries"/> of <see cref="TenantKey.None"/>: the
-/// scopes, the watch of a scope, the seconds and the errors of the watch, and the end of the watch.
+/// scopes, the watch of a scope, the seconds and the errors of the watch, and the end of the watch. The page renders at
+/// most one time each second, so a test that sends more than one item moves the fake clock by 1 second after the page
+/// reads them.
 /// </summary>
 public sealed class LiveTrafficPageUnitTests : BunitContext
 {
     private static readonly DateTime _start = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>The upper limit of a wait for the page, so a defect fails the test and does not hang the run.</summary>
+    private static readonly TimeSpan _hangGuard = TimeSpan.FromSeconds(30);
     private readonly ITrafficQueries _queries = Substitute.For<ITrafficQueries>();
     private readonly Dictionary<(string? Tenant, string? Company), Watch> _watches = [];
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
     public LiveTrafficPageUnitTests()
     {
@@ -28,6 +35,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         _queries.WatchAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(call => WatchOf(call.ArgAt<string?>(0), call.ArgAt<string?>(1)).ItemsAsync(call.ArgAt<CancellationToken>(2)));
         Services.AddKeyedSingleton(TenantKey.None, _queries);
+        Services.AddSingleton<TimeProvider>(_time);
         Services.AddMsgHatchAdminUI();
     }
 
@@ -87,6 +95,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
 
         // Act
         WatchOf("north", null).Send(ASecond(0, outgoing: [Tries(1)]));
+        AfterTheReadOf(WatchOf("north", null)).Advance(TimeSpan.FromSeconds(1));
 
         // Assert
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-error-code]")));
@@ -127,6 +136,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         // Arrange
         var cut = Render<LiveTrafficPage>();
         Array.ForEach([.. Enumerable.Range(0, 10).Select(static second => ASecond(second, outgoing: [Tries(1)]))], WatchOf("north", null).Send);
+        AfterTheReadOf(WatchOf("north", null)).Advance(TimeSpan.FromSeconds(1));
         cut.WaitForAssertion(() => Assert.Equal(["00:00:00 to 00:00:05 UTC (5 s)", "00:00:05 to 00:00:10 UTC (5 s)"], TimesOfTheBars(cut)));
 
         // Act
@@ -134,6 +144,25 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(10, cut.FindAll("[data-bar]").Count));
+    }
+
+    [Fact]
+    public void Render_BackfillOfSixHundredSeconds_RendersTheBarsAtMostTwoTimes()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("#msghatch-live-tenant option").Count));
+        var countsOfOneRender = CountsOfTheRender(cut, ASecond(0, outgoing: [Tries(1)]));
+        AfterTheReadOf(WatchOf("north", null)).Advance(TimeSpan.FromSeconds(1));
+        var countBefore = cut.RenderCount;
+
+        // Act
+        Array.ForEach([.. Enumerable.Range(1, 599).Select(static second => ASecond(second, outgoing: [Tries(1)]))], WatchOf("north", null).Send);
+        AfterTheReadOf(WatchOf("north", null)).Advance(TimeSpan.FromSeconds(1));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal("00:09:55 to 00:10:00 UTC (5 s)", TimesOfTheBars(cut).Last()));
+        Assert.InRange(cut.RenderCount - countBefore, countsOfOneRender, 2 * countsOfOneRender);
     }
 
     [Fact]
@@ -165,6 +194,28 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     private static string CellsOf(AngleSharp.Dom.IElement row) =>
         string.Join(' ', row.QuerySelectorAll("td").Select(static cell => cell.TextContent.Trim()));
 
+    /// <summary>
+    /// The increase of <c>RenderCount</c> of bUnit when the page renders one time for the first second of a watch. bUnit
+    /// counts a render of the page, and also the changes of its child components.
+    /// </summary>
+    private int CountsOfTheRender(IRenderedComponent<LiveTrafficPage> cut, TrafficSecond first)
+    {
+        var countBefore = cut.RenderCount;
+        WatchOf("north", null).Send(first);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-bar]")));
+        return cut.RenderCount - countBefore;
+    }
+
+    /// <summary>
+    /// Waits until the page showed each item that the test sent, and gives the clock to move. A wait for a render cannot
+    /// see this, because the page keeps an item with no render until 1 second after its last render.
+    /// </summary>
+    private FakeTimeProvider AfterTheReadOf(Watch watch)
+    {
+        Assert.True(watch.Idle.Wait(_hangGuard, Xunit.TestContext.Current.CancellationToken));
+        return _time;
+    }
+
     private Watch WatchOf(string? tenant, string? company)
     {
         lock (_watches)
@@ -183,10 +234,38 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     private sealed class Watch
     {
         private readonly Channel<ErrorOr<TrafficSecond>> _items = Channel.CreateUnbounded<ErrorOr<TrafficSecond>>();
+        private readonly Lock _gate = new();
+        private TaskCompletionSource _idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public bool Ended { get; private set; }
 
-        public void Send(ErrorOr<TrafficSecond> item) => _items.Writer.TryWrite(item);
+        /// <summary>
+        /// Completes when the page asks for the next item and no sent item is left. The page asks only after it showed the
+        /// item before, so the page then showed each sent item.
+        /// </summary>
+        public Task Idle
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _idle.Task;
+                }
+            }
+        }
+
+        public void Send(ErrorOr<TrafficSecond> item)
+        {
+            lock (_gate)
+            {
+                if (_idle.Task.IsCompleted)
+                {
+                    _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                }
+
+                _items.Writer.TryWrite(item);
+            }
+        }
 
         public void Send(TrafficSecond second) => Send(ErrorOr<TrafficSecond>.ForValue(second));
 
@@ -204,6 +283,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
 
         private async Task<ErrorOr<TrafficSecond>?> NextOrNullAsync(CancellationToken ct)
         {
+            CompleteIdleWhenNoItemIsLeft();
             try
             {
                 return await _items.Reader.ReadAsync(ct);
@@ -211,6 +291,17 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
             catch (OperationCanceledException)
             {
                 return null;
+            }
+        }
+
+        private void CompleteIdleWhenNoItemIsLeft()
+        {
+            lock (_gate)
+            {
+                if (_items.Reader.Count == 0)
+                {
+                    _idle.TrySetResult();
+                }
             }
         }
     }

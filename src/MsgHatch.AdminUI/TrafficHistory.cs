@@ -7,7 +7,8 @@ namespace MsgHatch.AdminUI;
 /// The closed seconds of the scope of the live traffic page (D348), and the parts of the page that it draws from them. The
 /// page groups the seconds into bars of its own <see cref="Interval"/>, aligned to the clock, so a change of the interval
 /// groups the kept seconds again at once, with no gap and no lost count. The switch <see cref="ShowTest"/> hides the test
-/// traffic with no call to the server.
+/// traffic with no call to the server. The history groups its seconds one time for each change of its seconds or its
+/// interval, and each member reads these groups.
 /// </summary>
 public sealed class TrafficHistory
 {
@@ -25,12 +26,21 @@ public sealed class TrafficHistory
 
     private static readonly int[] _timeTickSteps = [5, 10, 15, 30, 60, 120, 300, 600];
     private readonly Queue<TrafficSecond> _seconds = new();
+    private List<TrafficBarData>? _groups;
 
     /// <summary>True to show the rows and the bar parts of the test messages.</summary>
     public bool ShowTest { get; set; }
 
     /// <summary>The length of a bar in seconds, <see cref="MinIntervalSeconds"/> to <see cref="MaxIntervalSeconds"/>.</summary>
-    public int Interval { get; set; } = 5;
+    public int Interval
+    {
+        get;
+        set
+        {
+            field = value;
+            _groups = null;
+        }
+    } = 5;
 
     /// <summary>The kept seconds, oldest first.</summary>
     public IReadOnlyList<TrafficSecond> Seconds => [.. _seconds];
@@ -46,7 +56,11 @@ public sealed class TrafficHistory
     }
 
     /// <summary>Removes the kept seconds, for example before the watch of another scope.</summary>
-    public void Clear() => _seconds.Clear();
+    public void Clear()
+    {
+        _seconds.Clear();
+        _groups = null;
+    }
 
     /// <summary>Adds a closed second, and drops the oldest one above <see cref="Capacity"/>.</summary>
     /// <param name="second">The closed second.</param>
@@ -58,6 +72,8 @@ public sealed class TrafficHistory
         {
             _seconds.Dequeue();
         }
+
+        _groups = null;
     }
 
     /// <summary>The received rows of <see cref="Latest"/> that the switch shows.</summary>
@@ -170,10 +186,9 @@ public sealed class TrafficHistory
         return (groups[^1].StartSecond + Interval - spanSeconds, spanSeconds);
     }
 
-    private List<TrafficBarData> Groups()
-    {
-        var interval = Interval;
-        return
+    private List<TrafficBarData> Groups() => _groups ??= GroupsOf(Interval);
+
+    private List<TrafficBarData> GroupsOf(int interval) =>
         [
             .. _seconds
                 .GroupBy(second => UnixSecondOf(second) / interval * interval)
@@ -181,7 +196,6 @@ public sealed class TrafficHistory
                     group.Key, group.Count(), [.. group], TriesOf(group, test: false), TriesOf(group, test: true)))
                 .TakeLast(BarCount),
         ];
-    }
 
     /// <summary>
     /// The lines of the tooltip of a bar: the time, the tries, and the tries per second. While <see cref="ShowTest"/> is

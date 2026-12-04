@@ -3,6 +3,7 @@
 @using MsgHatch.Domain.Traffic
 @implements IAsyncDisposable
 @inject IServiceProvider Services
+@inject TimeProvider Time
 @* The live traffic page (D348): the closed seconds of a tenant or of one company from ITrafficQueries of TenantKey.None, grouped into bars of the interval of the page. *@
 
 <AdminListPage Title="Live traffic">
@@ -152,6 +153,8 @@
     private Error? _error;
     private CancellationTokenSource? _watch;
     private Task _watching = Task.CompletedTask;
+    private long _shownAt;
+    private bool _showPending;
 
     private ITrafficQueries Queries => Services.GetRequiredKeyedService<ITrafficQueries>(TenantKey.None);
 
@@ -200,6 +203,7 @@
         _watch = new CancellationTokenSource();
         _history.Clear();
         _error = null;
+        _showPending = false;
         _watching = ShowSecondsAsync(_watch.Token);
     }
 
@@ -211,7 +215,7 @@
         }
     }
 
-    /// <summary>Shows a second or an error of the watch on the renderer, unless the page started another watch since.</summary>
+    /// <summary>Keeps a second or an error of the watch, unless the page started another watch since.</summary>
     private void Show(ErrorOr<TrafficSecond> item, CancellationToken ct)
     {
         if (ct.IsCancellationRequested)
@@ -229,6 +233,51 @@
             _history.Add(item.Value);
         }
 
+        RenderAtMostOnceASecond(ct);
+    }
+
+    /// <summary>
+    /// Renders at once when the last render is 1 second old or older. Otherwise one render follows 1 second after the last
+    /// one, so the backfill of the kept seconds renders one time at its end, and not one time for each second (I-4).
+    /// </summary>
+    private void RenderAtMostOnceASecond(CancellationToken ct)
+    {
+        var wait = TimeSpan.FromSeconds(1) - Time.GetElapsedTime(_shownAt);
+        if (wait <= TimeSpan.Zero)
+        {
+            Render();
+        }
+        else if (!_showPending)
+        {
+            _showPending = true;
+            _ = RenderLaterAsync(wait, ct);
+        }
+    }
+
+    private async Task RenderLaterAsync(TimeSpan wait, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(wait, Time, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                _showPending = false;
+                Render();
+            }
+        });
+    }
+
+    private void Render()
+    {
+        _shownAt = Time.GetTimestamp();
         StateHasChanged();
     }
 
