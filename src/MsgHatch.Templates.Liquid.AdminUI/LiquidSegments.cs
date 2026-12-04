@@ -2,22 +2,26 @@ using MsgHatch.Templates.AdminUI;
 
 namespace MsgHatch.Templates.Liquid.AdminUI;
 
+/// <summary>
+/// The segments of a Liquid text: the Liquid spans, and in an html part the HTML spans of each text span. The text is
+/// tokenized one time, and one pass merges the text spans with the HTML spans, because both are in the order of the text
+/// (I-5).
+/// </summary>
 internal static class LiquidSegments
 {
     private const char _codeMask = 'x';
 
     public static List<TextSegment> Of(string text, Dictionary<int, string> marks, bool html)
     {
-        var htmlSpans = html ? HtmlTokenizer.Tokenize(MaskLiquidCode(text)) : [];
+        var liquidSpans = LiquidTokenizer.Tokenize(text);
+        var htmlSpans = html ? HtmlTokenizer.Tokenize(MaskLiquidCode(text, liquidSpans)) : [];
         var segments = new List<TextSegment>();
-        foreach (var span in LiquidTokenizer.Tokenize(text))
+        var firstHtmlSpan = 0;
+        foreach (var span in liquidSpans)
         {
             if (html && span.Kind == LiquidSpanKind.Text)
             {
-                foreach (var piece in HtmlPiecesOf(htmlSpans, span.Start, span.Start + span.Length))
-                {
-                    AddWithMarks(segments, piece, marks);
-                }
+                firstHtmlSpan = AddHtmlPieces(segments, htmlSpans, firstHtmlSpan, span.Start, span.Start + span.Length, marks);
             }
             else
             {
@@ -41,10 +45,10 @@ internal static class LiquidSegments
         _ => "liquid-text",
     };
 
-    private static string MaskLiquidCode(string text)
+    private static string MaskLiquidCode(string text, IReadOnlyList<LiquidSpan> liquidSpans)
     {
         var masked = text.ToCharArray();
-        foreach (var span in LiquidTokenizer.Tokenize(text))
+        foreach (var span in liquidSpans)
         {
             if (span.Kind != LiquidSpanKind.Text)
             {
@@ -55,17 +59,31 @@ internal static class LiquidSegments
         return new string(masked);
     }
 
-    private static IEnumerable<TextSegment> HtmlPiecesOf(IReadOnlyList<HtmlSpan> htmlSpans, int start, int end)
+    /// <summary>
+    /// Adds the pieces of the HTML spans inside one text span, from the first HTML span that can reach it. It gives the
+    /// first HTML span that can reach the next text span: an HTML span that ends after this text span can also cover the
+    /// next one.
+    /// </summary>
+    private static int AddHtmlPieces(
+        List<TextSegment> segments, IReadOnlyList<HtmlSpan> htmlSpans, int first, int start, int end, Dictionary<int, string> marks)
     {
-        foreach (var span in htmlSpans)
+        while (first < htmlSpans.Count && htmlSpans[first].Start + htmlSpans[first].Length <= start)
         {
+            first++;
+        }
+
+        for (var index = first; index < htmlSpans.Count && htmlSpans[index].Start < end; index++)
+        {
+            var span = htmlSpans[index];
             var pieceStart = Math.Max(start, span.Start);
             var pieceEnd = Math.Min(end, span.Start + span.Length);
             if (pieceEnd > pieceStart)
             {
-                yield return new TextSegment(pieceStart, pieceEnd - pieceStart, HtmlTokenizer.CssClassOf(span.Kind));
+                AddWithMarks(segments, new TextSegment(pieceStart, pieceEnd - pieceStart, HtmlTokenizer.CssClassOf(span.Kind)), marks);
             }
         }
+
+        return first;
     }
 
     private static void AddWithMarks(List<TextSegment> segments, TextSegment piece, Dictionary<int, string> marks)

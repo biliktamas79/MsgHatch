@@ -21,6 +21,8 @@
 
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(500);
     private CancellationTokenSource? _pending;
+    private string? _foundIn;
+    private IReadOnlyList<TemplateIssue> _textIssues = [];
     private IReadOnlyList<TemplateIssue> _checkIssues = [];
     private Error? _checkError;
 
@@ -88,7 +90,19 @@
         return _pending;
     }
 
-    private List<TemplateIssue> AllIssues() => [.. LiquidTokenizer.FindIssues(Text), .. _checkIssues, .. Issues];
+    private List<TemplateIssue> AllIssues() => [.. TextIssues(), .. _checkIssues, .. Issues];
+
+    /// <summary>The issues that the tokenizer finds in the text, found one time for each text (I-5).</summary>
+    private IReadOnlyList<TemplateIssue> TextIssues()
+    {
+        if (!string.Equals(_foundIn, Text, StringComparison.Ordinal))
+        {
+            _textIssues = LiquidTokenizer.FindIssues(Text);
+            _foundIn = Text;
+        }
+
+        return _textIssues;
+    }
 
     private Dictionary<int, string> MarkedOffsets()
     {

@@ -20,6 +20,10 @@ services.AddMsgHatchTemplatesAdminUI()
 
 ## Version history
 
+### 0.16.1 (2026-12-03)
+
+- The Liquid editor tokenizes a text one time, merges the text spans and the HTML spans in one pass, and finds the issues of a text one time until the text changes (I-5). One keystroke in a Liquid email of 2,000 lines takes about 0.17 s, and no longer about 21 s.
+
 ### 0.16.0 (2026-12-02)
 
 - Breaking: each component is sealed (D380). A host uses the pages and does not derive from them.
