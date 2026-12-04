@@ -82,6 +82,21 @@ An engine with partials, for example the Liquid engine, reads each partial as a 
 
 The template setup methods register the template management API in the process: `ITemplateQueries` reads the templates and their parts, checks a template, and renders a preview. `ITemplateCommands` saves and deletes the templates. Each is a scoped tenant service with a logging wrapper. The commands check a written text of a declared part with the engine of its payload type. A partial of `TemplatePartials.Type` has a free name, so the parts of a message type do not list it. The commands check a partial with the Liquid engine, and a host with no Liquid registration gets `Errors.NotFound` for it. A partial has no preview of its own, because no registration renders it alone. `UseTemplateQueries` and `UseTemplateCommands` select another implementation, for example the HTTP client of `MsgHatch.Templates.Api.Client` with `UseTemplateApiClient`. `MsgHatch.Templates.AspNetCore` maps the HTTP endpoints with `MapMsgHatchTemplates`, and `MsgHatch.Templates.AdminUI` has the admin pages.
 
+## Performance
+
+The benchmarks of the repository give these figures for version 0.16.1. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The template is a subject with two placeholders, and the store of the engine gives a template that it made before the measurement. So the figures show only the cost of MsgHatch. A store that reads a file or a database adds the time of that read.
+
+| Operation | Mean time | Per second | Allocated |
+|---|---|---|---|
+| `PrepareAsync` of the placeholder engine, with a hit of the parsed template cache | 0.69 µs | 1,400,000 | 0 B |
+| `PrepareAsync` of the placeholder engine for a new template version, with one parse | 1.52 µs | 660,000 | 648 B |
+| `RenderAsync` of the prepared subject | 0.28 µs | 3,600,000 | 144 B |
+| `FindAsync` of `EmbeddedResourceTemplateStore`, with a hit of its source cache | 0.03 µs | 33,000,000 | 0 B |
+
+The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store. A host with a real template store gets fewer operations in one second.
+
+The engine parses each template version one time, and keeps the parsed template in its cache. So only the first use of a version has the cost of a parse.
+
 ## Version history
 
 ### 0.16.1 (2026-12-03)

@@ -52,6 +52,22 @@ A render stops after 100,000 steps, or when its output, a captured text, or a va
 
 The package has no options.
 
+## Performance
+
+The benchmark of the repository gives these figures for version 0.16.1. It ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The subject has two values. The subject with a partial writes the same text, and one of its values is in a `render` partial. The html body has three values, and the email has no text body. The template store and the payload loader give results that they made before the measurement. So the figures show only the cost of MsgHatch and Fluid. A store that reads a file or a database adds the time of that read.
+
+| Operation | Mean time | Per second | Allocated |
+|---|---|---|---|
+| `PrepareAsync`, with a hit of the parsed template cache | 0.64 µs | 1,600,000 | 136 B |
+| `PrepareAsync` for a new template version, with one parse | 8.2 µs | 120,000 | 1,256 B |
+| `RenderAsync` of the prepared subject | 1.78 µs | 560,000 | 944 B |
+| `RenderAsync` of the prepared subject with a `render` partial | 3.75 µs | 270,000 | 1,560 B |
+| The composer of `AsEmail` with `LiquidTemplates.Engine` makes the email of one route, with hits of the parsed template cache | 11.9 µs | 84,000 | 4,248 B |
+
+The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store, no write of the outbox, and no send of the email client. A host with these steps gets fewer operations in one second.
+
+The engine parses each template version one time, and keeps the parsed template in its cache. So only the first use of a version has the cost of a parse. A render allocates the context of Fluid and the output of the part. The times of the render with a partial and of the composer have a standard deviation of about 20 %. `MsgHatch.Templates` has the figures of the placeholder engine, and `MsgHatch.Channels.Email` has the figure of its composer.
+
 ## Version history
 
 ### 0.16.1 (2026-12-03)

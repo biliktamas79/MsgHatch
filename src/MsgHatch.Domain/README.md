@@ -227,6 +227,29 @@ The traffic monitoring of `UseTrafficMonitoring` keeps its closed seconds for an
 
 The sections of a channel under the root, for example `Retry:Email`, `ChannelDown:Email`, and `TestDelivery:Email`, by default `MsgHatch:Retry:Email`, `MsgHatch:ChannelDown:Email`, and `MsgHatch:TestDelivery:Email`, bind for each message type that the host registers on that channel.
 
+## Performance
+
+The benchmarks of the repository give these figures for version 0.16.1. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. Each router, composer, store, and transport of a benchmark gives a result that it made before the measurement. So the figures show only the cost of MsgHatch, and a real store or transport adds its own time and bytes. The allocated bytes include the bytes of all threads.
+
+| Operation | Mean time | Per second | Allocated |
+|---|---|---|---|
+| `INotificationService.ProcessAsync` of one event with 1 route, on the in-memory stores | 1.09 µs | 920,000 | 688 B |
+| `ProcessAsync` of one event with 100 routes | 25.6 µs | 39,000 | 30,793 B |
+| `ProcessAsync` of one event with 10,000 routes | 4,520 µs | 220 | 3,004,556 B |
+| One send of `IOutboxDispatcher.DispatchPendingAsync`, in a batch of 100 messages | 0.21 µs | 4,800,000 | 115 B |
+| One send of `DispatchPendingAsync`, with a transport that ends asynchronously | 0.29 µs | 3,400,000 | 303 B |
+| One send of `IOutboxDispatcher.RunAsync`, in a batch of 100 messages that a signal wakes | 0.90 µs | 1,100,000 | 214 B |
+| One claim of the in-memory outbox, next to 10,000 finished messages | 0.19 µs | 5,300,000 | 936 B |
+| One store call through the logging wrapper, with the Debug level off | 0.05 µs | 20,000,000 | 0 B |
+| One count of the traffic monitoring | 0.03 µs | 33,000,000 | 0 B |
+| `DeterministicId.Create` | 0.25 µs | 4,000,000 | 0 B |
+
+The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations in one second. Each operation runs on one thread, except a send, which runs on the up to 8 workers of the default `MaxDegreeOfParallelism`. The figure includes no real store and no real transport. A host with a real store and a real transport gets fewer operations in one second.
+
+Each further route of an event allocates about 300 B. The bytes of one send are the publish try, and a share of the claim of its batch.
+
+The traffic monitor keeps about 53 B for a closed second of a tenant with no traffic in that second. It keeps about 453 B for a busy second with 2 received rows and 6 outgoing rows. So with the default `HistorySeconds` of 600, a busy tenant keeps about 270 KB. A tenant with no traffic in its kept seconds and no watcher keeps no memory.
+
 ## Version history
 
 ### 0.16.1 (2026-12-03)
