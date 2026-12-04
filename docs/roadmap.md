@@ -5778,7 +5778,7 @@ The implementation changed the plan in these points:
 - I-8 needs no public member: `AdminDialog` imports its module at each open and each Escape, and disposes it. Escape clicks the first enabled button in `[data-actions-start]`, so the page that owns the dialog closes it. The test contexts set the module of the dialog to the loose mode of bUnit.
 - The RabbitMQ test of F-13 is an integration test, and the MongoDB test of F-13 is a unit test (the facts above).
 - The limit of an escaped tenant of the inbox of the file store is 184 characters, not 147.
-- The budget of `DispatchPendingAsync` does not hold after A-2: 115 B in place of at most 110 B. The 6 B are the share of the lease end of each claim in a batch of 100 messages, and a send costs the same as before A-2 (the facts above). The target is a question for the owner.
+- The budget of `DispatchPendingAsync` does not hold after A-2: 115 B in place of at most 110 B. The 6 B are the share of the lease end of each claim in a batch of 100 messages, and a send costs the same as before A-2 (the facts above). The owner raised the target to at most 120 B.
 - G-13 uses MSGHATCH001 with a general message for a containing type, and no new rule id. G-3 logs the AWS error code as the reason of the event 2100. G-17 changes the SES client only, and the Resend options keep the same pattern.
 - The fix of E-1 is in the commit af5d577 of phase 64, so commit 23 adds only its test.
 - The copyright of X-4 changes the metadata of the 42 packages, but only the packages that the phase changes get a README entry. The 4 packages with an exact dependency on a changed package get an entry for that dependency.
