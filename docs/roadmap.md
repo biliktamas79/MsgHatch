@@ -5895,7 +5895,7 @@ Items:
 
 Goal: each package outside the API boundary whose code and dependencies allow it is AOT-compatible, and a check in the workflow keeps it so. The design records why each other package is not (D237, D399 to D402).
 
-Starting point: the commits of phase 67. The owner asked: "Investigate and report which packages would be ready for AOT and which ones would need only small changes to make them AOT ready", then "Yes, plan phase 68", and then "does AOT ready packages have a unit or other test ensuring they stay AOT ready, so protecting from a regression?". Today the build is the only guard: `IsAotCompatible` turns on the analyzers, and `TreatWarningsAsErrors` makes each warning an error. No check reads the dependencies, and no check finds a removed flag.
+Starting point: the commits of phase 67. The owner asked: "Investigate and report which packages would be ready for AOT and which ones would need only small changes to make them AOT ready", then "Yes, plan phase 68", and then "does AOT ready packages have a unit or other test ensuring they stay AOT ready, so protecting from a regression?". The owner approved the plan of phase 68 with D399 to D402: "Approve, record it". Today the build is the only guard: `IsAotCompatible` turns on the analyzers, and `TreatWarningsAsErrors` makes each warning an error. No check reads the dependencies, and no check finds a removed flag.
 
 Checked facts (2026-12-04, on a copy of `9efa408` in a temporary folder, with the local NuGet cache as the only source):
 
