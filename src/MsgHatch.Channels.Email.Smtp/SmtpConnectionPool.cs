@@ -8,7 +8,7 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// The open connections of one <see cref="SmtpEmailClient"/> (D406). At most <paramref name="maxConnections"/> calls use a
 /// connection at the same time. A call takes the idle connection that a call gave back last, or opens a new one. A
 /// connection with no use for <paramref name="idleTimeout"/> closes with QUIT at the take. A connection that MailKit
-/// disconnected does not go back.
+/// disconnected does not go back. When the server closed an idle connection, the call uses a new connection one time.
 /// </summary>
 /// <param name="maxConnections">The most calls that use a connection at the same time.</param>
 /// <param name="idleTimeout">The time with no use after which a connection closes.</param>
@@ -25,26 +25,24 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
         await _slots.WaitAsync(ct);
         try
         {
-            var connection = await TakeIdleAsync();
-            if (connection is null)
+            if (await TakeIdleAsync() is { } idle)
             {
-                var opened = await open(ct);
-                if (opened.IsError)
+                try
                 {
-                    return opened.Error!;
+                    return await UseAndGiveBackAsync(idle, use, ct);
                 }
-
-                connection = opened.Value;
+                catch (Exception exception) when (ServerClosedTheConnection(exception))
+                {
+                }
             }
 
-            try
+            var opened = await open(ct);
+            if (opened.IsError)
             {
-                return await use(connection, ct);
+                return opened.Error!;
             }
-            finally
-            {
-                await GiveBackAsync(connection);
-            }
+
+            return await UseAndGiveBackAsync(opened.Value, use, ct);
         }
         finally
         {
@@ -71,6 +69,25 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             await CloseIdleAsync();
+        }
+    }
+
+    /// <summary>
+    /// A server that ends an idle connection resets it, closes it with no reply, or replies 421 and closes it. MailKit gives
+    /// these three exceptions, and disconnects.
+    /// </summary>
+    private static bool ServerClosedTheConnection(Exception exception) =>
+        exception is IOException or SmtpProtocolException or SmtpCommandException { StatusCode: SmtpStatusCode.ServiceNotAvailable };
+
+    private async Task<TResult> UseAndGiveBackAsync<TResult>(SmtpClient connection, Func<SmtpClient, CancellationToken, Task<TResult>> use, CancellationToken ct)
+    {
+        try
+        {
+            return await use(connection, ct);
+        }
+        finally
+        {
+            await GiveBackAsync(connection);
         }
     }
 

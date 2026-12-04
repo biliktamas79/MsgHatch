@@ -491,6 +491,90 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     }
 
     [Fact]
+    public async Task SendAsync_ServerClosedTheIdleConnection_SendsTheEmailOnANewConnection_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        Server.CloseConnections();
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((false, 2, 1), (result.IsError, Server.Sessions.Count, Server.Sessions[1].Data.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerRepliesWith421AndClosesTheIdleConnection_SendsTheEmailOnANewConnection_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        Server.RepliesAndClosesAt("MAIL", "421 4.4.2 localhost Error: timeout exceeded");
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((false, 2, 1), (result.IsError, Server.Sessions.Count, Server.Sessions[1].Data.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerClosedTheIdleConnectionAndClosesTheNewOne_GivesUnavailableAfterOneMoreTry_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        Server.CloseConnections();
+        Server.ClosesAt("MAIL");
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, 2), (result.Error?.Type, Server.Sessions.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerClosesANewConnection_GivesUnavailableWithNoSecondTry_D406()
+    {
+        // Arrange
+        Server.ClosesAt("MAIL");
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, Server.Sessions.Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_IdleConnectionAndAReply451ToMailFrom_GivesUnavailableWithNoSecondTry_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        Server.Replies("MAIL", "451 4.3.0 Try again later");
+
+        // Act
+        var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, Server.Sessions.Count));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_ServerClosedTheIdleConnection_SendsNoopOnANewConnection_D406()
+    {
+        // Arrange
+        await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        Server.CloseConnections();
+
+        // Act
+        var error = await Client.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(((Error?)null, 2, true), (error, Server.Sessions.Count, Server.Sessions[1].Commands.Contains("NOOP")));
+    }
+
+    [Fact]
     public async Task CheckHealthAsync_AfterASend_SendsNoopOnTheConnectionOfThePool_D406()
     {
         // Arrange

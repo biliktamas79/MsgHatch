@@ -85,6 +85,9 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     /// <summary>At the next command of the verb, the server closes the connection with no reply.</summary>
     public void ClosesAt(string verb) => ScriptOf(verb).Enqueue(new Scripted(Reply: null, Hold: null, Closes: true, Hangs: false));
 
+    /// <summary>At the next command of the verb, the server gives the reply, for example <c>421</c>, and then closes the connection.</summary>
+    public void RepliesAndClosesAt(string verb, string reply) => ScriptOf(verb).Enqueue(new Scripted(reply, Hold: null, Closes: true, Hangs: false));
+
     /// <summary>At the next command of the verb, the server waits for <see cref="Hold.Release"/> before its default reply.</summary>
     public Hold HoldsAt(string verb)
     {
@@ -249,6 +252,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
         return scripted switch
         {
             { Hangs: true } => HangAsync(stream),
+            { Closes: true, Reply: { } last } => CloseAfterAsync(stream, last),
             { Closes: true } => Task.FromResult(false),
             { Hold: { } hold } => ReplyAfterAsync(stream, hold, defaultReply),
             _ => ReplyAsync(stream, reply!),
@@ -259,6 +263,12 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     {
         await WriteAsync(stream, reply);
         return true;
+    }
+
+    private static async Task<bool> CloseAfterAsync(Stream stream, string reply)
+    {
+        await WriteAsync(stream, reply);
+        return false;
     }
 
     private async Task<bool> ReplyAfterAsync(Stream stream, Hold hold, string reply)
