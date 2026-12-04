@@ -18,7 +18,7 @@ services.AddMsgHatch()
     .UseAmazonSnsBroker();
 ```
 
-`UseAmazonSnsBroker` selects the SNS client and the broker transport. It registers an `IAmazonSimpleNotificationService` client for the region of the options when the host has not registered one, so the AWS SDK gives the credentials. It binds `AmazonSnsOptions` from the section `AmazonSns` under the root of `AddMsgHatch`, by default `MsgHatch:AmazonSns`, and validates them at the start of the host. A value from code wins over the configuration:
+`UseAmazonSnsBroker` selects the SNS client and the broker transport. It registers an `IAmazonSimpleNotificationService` client for the region of the options when the host has not registered one, so the AWS SDK gives the credentials. That client has `MaxErrorRetry` 0, so the AWS SDK makes no retry. The outbox tries a failed publish again with its own delays, and records each try (D414). It binds `AmazonSnsOptions` from the section `AmazonSns` under the root of `AddMsgHatch`, by default `MsgHatch:AmazonSns`, and validates them at the start of the host. A value from code wins over the configuration:
 
 [//]: # (snippet: setup-code)
 ```csharp
@@ -51,6 +51,10 @@ services.AddMsgHatch()
 ```
 
 ## Version history
+
+### 0.17.2 (2026-12-04)
+
+- The SNS client that the setup registers sets `MaxErrorRetry` to 0, so the AWS SDK makes no retry, as the SES client does (D414). Before, the SDK default was 2, so one try of the outbox sent up to 3 requests. A retry of the SDK after a timeout could publish a message a second time, the history showed one try, and the down state of the channel came later. A client that the host registers keeps its own settings.
 
 ### 0.16.1 (2026-12-03)
 

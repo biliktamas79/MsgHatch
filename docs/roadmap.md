@@ -6250,6 +6250,44 @@ Open points for the owner:
 - `pwsh ./coverage.ps1`, `pwsh ./pack.ps1`, the unit test projects that this phase did not change, and the integration projects did not run.
 - The tenant property of the new events is `Tenant`, as in the other events of the same flow, and not `TenantId`.
 
+### Phase 70: No retry of the AWS SDK in the SNS client
+
+Goal: the SNS client that `UseAmazonSnsBroker` registers makes no retry of its own, as the SES client of G-12 does, so each try of the outbox is one `Publish` request (D414).
+
+Starting point: the commits of phase 69, at the version 0.17.1. The owner asked: "Do we miss resiliency strategies in MsgHatch, like for example Polly or .NET pipelines for retries with exponential backoff and jitter, or circuit-breaker?" The check found these strategies in the library:
+- The retries of each message, with an exponential delay, a jitter, and the wait of the provider (D33, D87, D306).
+- The down state of a channel, a circuit breaker for all publisher instances, with one health check at a time (D86, D106).
+- The end of the lease, the time limit of each send.
+- The workers and the queue of each dispatch loop, the limit of the parallel sends.
+- The execution strategy of the EF Core stores, and the busy wait of SQLite (D342).
+
+The one gap was the SNS client, which kept the retries of the AWS SDK. The owner then asked: "Yes, fix it here", and "Align the documentation as well". This phase comes after phase 69 and before phases 67 and 68, and takes the next free number. Phases 67 and 68 raise the minor of 0.17.2, so their versions stay 0.18.0 and 0.19.0.
+
+Done (status: done, version 0.17.2):
+
+1. `UseAmazonSnsBroker` builds the SNS client with `AmazonSimpleNotificationServiceConfig` and `MaxErrorRetry` 0, for the region of the options and for the region of the AWS SDK. A client that the host registers keeps its own settings.
+2. The test `UseAmazonSnsBroker_RegionOrTheRegionOfTheAwsSdk_RegistersAnSnsClientWithNoRetryOfTheSdk_D414` of `AmazonSnsBrokerExtensionsUnitTests` has one row for each of the two paths.
+3. `VersionPrefix` 0.17.2, with an entry in the README of `MsgHatch.Channels.Broker.AmazonSns`. The public API did not change.
+4. The design: D414, and the rows of `UseAmazonSes` and `UseAmazonSnsBroker` in the table of the setup methods.
+5. `AGENTS.md` and `README.md` name phase 70 and D414.
+
+Checked facts (2026-12-04):
+
+| Fact | Source |
+|---|---|
+| The SNS client of SDK 4 has `MaxErrorRetry` 2 by default: before the fix, the new test failed in both rows with the actual value 2. | The run before the fix |
+| `MsgHatch.Channels.Broker.AmazonSns.Tests.Unit` passed with 131 tests, and `MsgHatch.Channels.Email.AmazonSes.Tests.Unit` with 106. | The run after the fix |
+| `dotnet build MsgHatch.slnx` gave 0 errors and 0 warnings. | The build of 2026-12-04 |
+
+Commits:
+1. `1c47083` "Turn off the retries of the AWS SDK in the SNS client"
+2. `0a22a48` "Raise the version to 0.17.2"
+3. "Record phase 70 of the SNS client with no retry of the AWS SDK"
+
+Open points for the owner:
+- The SNS integration tests did not run, because they need the topic and the queue of the owner.
+- `pwsh ./coverage.ps1` and `pwsh ./pack.ps1` did not run.
+
 ### Release 1.0.0
 
 The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
@@ -6294,6 +6332,137 @@ Commits:
 The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-N` goes on commit 5.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 45 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 45 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
+
+### Phase 71: Inbound MassTransit adapter
+
+Goal: a host receives its domain events from a MassTransit bus, for example on RabbitMQ, and gives them to MsgHatch with no hand-written consumer for each message type. The adapter works for a `Publish` and for a `Send` to a named queue (D415 to D424).
+
+Starting point: the commits of the phases before it. On 2026-12-04, a gap analysis of an email service of the owner, which MsgHatch replaces, found a gap that stays after phase 67. The host needs a hand-written MassTransit consumer for each message type, and each consumer calls `INotificationService.ProcessAsync`. The owner decided that an inbound MassTransit adapter is worth a phase. Today the roadmap has a MassTransit client only for outgoing messages (D134, the section "Later phases"). Other sessions work on phase 70 and plan phase 72 at the same time, so this phase has the number 71. The owner approved the plan of phase 71 with D415 to D424: "Approve as planned". The facts of the code below are from `ea08131`, at the version 0.17.1:
+- `INotificationService` has `ProcessAsync` and `AcceptAsync`. Each takes the event, a `MessageContext`, and a token, and gives `ErrorOr<NotificationResult>` or `ErrorOr<Guid>`. Each gives an error and does not throw (section 4.12).
+- `MessageContext` is a `readonly record struct` with `Guid MessageId`, `TenantId? Tenant`, and `MessageFlags Flags` (D115).
+- `NotificationResult` holds the counts `Stored`, `Failed`, and `Skipped`, and the error of each failed route. A failed route does not fail the event (section 4.8).
+- The logging wrapper of `INotificationService` logs each process (1004, 1005) and each accept (1008, 1009) with the message id, the event type, the tenant, the flags, and the error.
+- `BrokerTransport` writes the headers `msghatch-id`, `msghatch-tenant`, `msghatch-test` with the value `true`, and `msghatch-redirect`.
+- `TenantId.Create(string?)` gives `ErrorOr<TenantId>`. `MsgHatchBuilder.AddMessage<TEvent>` has no constraint on `TEvent`.
+- `UseWolverineBroker` adds its startup check as the options validation of the internal type `WolverineBrokerSetupCheck`. `UseInboxStore` has the parameter `lifetime`, and a storage package selects `Scoped` for the inbox in the transaction of the host (D332).
+- No log event has an id from 3600 to 3699. Phase 67 plans the range 3500 to 3599.
+- `src` has 44 packable projects. Section 5.6 of the design still says 42 packages.
+
+The use case: the email service has 8 hand-written consumers on 6 receive endpoints, on MassTransit 8.5.7 with RabbitMQ. One queue has 4 consumers, and one queue has none. Each endpoint has `PrefetchCount` 1 and `ConcurrentMessageLimit` 1, and the bus has no retry policy. Each consumer ignores the result of its send, so a failed email is lost today. One producer publishes 4 of the message types. Another producer sends 3 of them to the named queues of the service. The message types are classes with a namespace and settable properties, in shared packages with no MsgHatch type (D16).
+
+Checked facts (2026-12-04, from the API of nuget.org, the local NuGet cache, the docs of MassTransit through Context7, the pages of Massient, the bytes of the cached assemblies, and a probe of MassTransit 8.5.10 on its in-memory transport, restored only from the local cache):
+
+| Fact | Source |
+|---|---|
+| MassTransit 8.5.12 of 2026-10-21 is the latest version 8. MassTransit, MassTransit.Abstractions, and MassTransit.RabbitMQ 8.5.x have the license expression Apache-2.0. | The registration API and the nuspec files of nuget.org, the nuspec files of 8.5.10 in the local cache |
+| MassTransit 9.0.0 of 2026-01-06 to 9.3.0 of 2026-11-18 have no license expression. Their license URL is `https://massient.com/license`. | The nuspec files of nuget.org |
+| Massient: "Support for v8 ends December 31, 2026." Version 9 and later need a MassTransit license. An organization with less than 1 million USD of gross annual revenue can get a discount of 100 %, with no commercial support. The license agreement applies only to version 9 and later, and version 8 stays free and open source under its original license. | The FAQ of massient.com, massient.com/legal |
+| On net10.0, MassTransit 8.5.10 and 8.5.12 depend only on MassTransit.Abstractions and on 5 packages `Microsoft.Extensions.*` 10.0.0. MassTransit.RabbitMQ 8.5.12 depends on `RabbitMQ.Client` 7.2.2, the version of `Directory.Packages.props`. | The nuspec files |
+| The local cache has MassTransit 8.5.10 and earlier versions, and no 8.5.11 or 8.5.12. So a restore of `8.*` needs a download. | The local cache |
+| `MessageContext.MessageId` of MassTransit is `Guid?`. MassTransit sets it for each `Publish` and `Send`. | The probe |
+| A consumer of `T` on a receive endpoint gets a `Publish` of `T` and a `Send` to `queue:{name}`. MassTransit binds the exchange of each consumed message type to the queue. | The probe, the page "Consumers" of the MassTransit docs |
+| `e.Consumer<T>(context)` resolves `T` from a new DI scope for each message, and each message got another scoped instance. With no DI registration of `T`, no consume ran, and each message went to `{queue}_error`. | The probe |
+| A header of the producer, for example `msghatch-tenant` and `msghatch-test`, reaches `ConsumeContext.Headers` unchanged. | The probe |
+| With no retry policy, a consumer that throws runs one time. MassTransit moves the message to `{queue}_error`, and publishes `Fault<T>` with the type and the text of the exception. With `UseMessageRetry(r => r.Immediate(2))`, the consumer runs 3 times. `r.Ignore<InvalidOperationException>(e => e.Data[key] is false)` stops the retries of such an exception. | The probe, the page "Exceptions" of the MassTransit docs |
+| The in-memory transport wrote no header `MT-Fault-*` into a moved message. The docs say that the error queue keeps the details of the exception as headers. | The probe, the page "Exceptions" |
+| With no listener on the `ActivitySource` `MassTransit`, MassTransit writes no `MT-Activity-Id`, and `Activity.Current` is null in the consumer, also when the producer has an activity. With a listener, the consumer runs inside the span `{queue} process` of MassTransit, with the trace id of the producer, and `MT-Activity-Id` holds a W3C id of that trace. | The probe |
+| MassTransit refuses a message type with no namespace when it makes the bus: "Messages types must have a valid namespace". | The probe |
+| With the reflection of System.Text.Json off, as `PublishAot` sets it, the first `Publish` fails with `NotSupportedException` for the `JsonTypeInfo` of the message. | The probe |
+| The net10.0 assemblies of MassTransit, MassTransit.Abstractions, and MassTransit.RabbitMQ 8.5.10 have no metadata `IsTrimmable` or `IsAotCompatible`, and no attribute `RequiresUnreferencedCode` or `RequiresDynamicCode`. `MassTransit.dll` uses `DefineDynamicAssembly` of Reflection.Emit. | The bytes of the cached assemblies |
+| MassTransit has the `ActivitySource` `MassTransit` and its own metrics, for example `messaging.masstransit.consume`, `messaging.masstransit.consume.duration`, `messaging.masstransit.consume.errors`, and `messaging.masstransit.consume.retries`. | The strings of `MassTransit.dll` 8.5.10 |
+| The test harness `ITestHarness` of MassTransit 8 is in the package `MassTransit`. | The probe |
+
+1. The package `MsgHatch.Inbound.MassTransit` (D415, D416, D423):
+   - The project references `MsgHatch.Domain` and `MassTransit`. `Directory.Packages.props` gets `MassTransit` with the version `8.*` in its own item group, with the label of D416.
+   - The project sets the `Description` "The inbound MassTransit adapter of MsgHatch: it gives the events of a MassTransit bus to MsgHatch, with no consumer for each message type.", and the `PackageTags` `messaging;masstransit;rabbitmq;inbox`. It sets no `IsAotCompatible`.
+   - Each public method of its setup classes gets the two attributes of D423.
+   - `MsgHatch.slnx` gets the project and its two test projects.
+2. The options `MassTransitInboundOptions`, with the section key `MassTransitInbound`, so the default section is `MsgHatch:MassTransitInbound` (D329), and the internal source-generated validator `MassTransitInboundOptionsValidator` (D64):
+
+   | Option | Type | Default | Rule |
+   |---|---|---|---|
+   | `Mode` | `MassTransitInboundMode` | `Process` | `Process` or `Accept` (D418). A value that the enum does not define fails. |
+
+3. The setup (D60, D417, D418): `UseMassTransitInbound(Action<MassTransitInboundOptions>? configure = null)` binds the options with `BindConfiguration`, adds the validator, and calls `ValidateOnStart`. It registers the internal `MassTransitEventConsumer<>` as a scoped open generic type. It adds the startup check as the options validation of an internal check type, as `UseWolverineBroker` does:
+   - With `Accept`, the host has an inbox tenant store with the lifetime `Singleton`. So no inbox store and the inbox in the transaction of the host (D331) both fail.
+   - With `Process`, the roles of the host have `Consumer` (D105).
+   - Each failure text names `UseMassTransitInbound`, the rule, and the fix (D397).
+4. The endpoint method (D417): `MsgHatchConsumer<TEvent>(this IReceiveEndpointConfigurator endpoint, IRegistrationContext context) where TEvent : class` calls `endpoint.Consumer<MassTransitEventConsumer<TEvent>>(context)`. When MassTransit makes the bus, the method throws `InvalidOperationException` when the host did not call `UseMassTransitInbound`, or when `TEvent` has no `AddMessage` registration. The text names the type and the call that fixes it.
+5. The tenant function (D419): `MessageBuilder<TEvent>.WithMassTransitTenant(Func<TEvent, TenantId?> tenant)` registers the function of the message type. A second call for one message type replaces the function, as a second call of `WithScope` does.
+6. The consumer `MassTransitEventConsumer<TEvent>` (D419, D420):
+   - It makes the `MessageContext` from `ConsumeContext.MessageId`, the tenant function or the header `msghatch-tenant`, and the header `msghatch-test`.
+   - It calls `ProcessAsync` or `AcceptAsync` by the mode, with `ConsumeContext.CancellationToken`.
+   - A result or an inbox id returns. An error throws the exception of D420, and `OperationCancelled` with the cancelled token throws `OperationCanceledException`.
+7. The log events 3600 `MessageIdMissing` and 3601 `HeaderInvalid` in the internal `Log` class of the package (D422). The package has no span and no metric (D421, D422).
+8. The design and the docs:
+   - Section 2 gets the term "Inbound adapter": a package that receives the domain events from a bus library, and gives each event to `INotificationService` (D415). Section 3 keeps D415 to D424.
+   - Section 4.1 adds the adapter to the step Trigger. Section 4.2 gets the project, and section 4.7 the setup methods and the endpoint method.
+   - Section 4.12 adds the exception of D420 as the signal of a failed consume. Section 4.16 gets the range 3600 to 3699. Section 4.21 gets the trace of a consumed event (D421).
+   - Section 5.1 gets the folders. Section 5.3 lists the package with the cause of D423. Section 5.5 gets the two test projects. Section 5.6 gets the count of the packages of `pack.ps1`.
+   - Section 6 adds the adapter to the risk "MassTransit license", with the end of the fixes of version 8 on 2026-12-31.
+   - `docs/architecture.md` adds the MassTransit bus as a source of the step Trigger.
+   - The package README has the setup, the options table, the endpoint calls of a host with named queues and several message types on one queue, the two modes, the tenant and the test headers, the tenant function, the outcome of D420 with the retry filter, the trace setup of D421, and the move from a hand-written consumer.
+   - The root `README.md` gets the package. `AGENTS.md` gets the area "Inbound" in the table of the projects, the command of the integration tests with its settings, and the count of the packages.
+9. `VersionPrefix` raises the minor of the version before this phase, because the phase adds a feature. When phases 67, 68, and 70 have the versions of their plans, and phase 72 comes after this phase, the version is 0.20.0. The README of the new package starts its version history with this version. The texts of the version in the release phase become this version.
+
+Not in this phase:
+- MassTransit 9, and a test of the package on MassTransit 9 (D416).
+- The outgoing client `MsgHatch.Channels.Broker.MassTransit` of the section "Later phases".
+- An inbound adapter for Wolverine or another library, and an inbound contract in the core (D415).
+- A mode for each message type, and a function of the host for the whole `MessageContext` (D418, D419).
+- `Accept` with the inbox in the transaction of the host, for example through the transactional outbox of MassTransit (D418).
+- A span, a metric, or a read of `MT-Activity-Id` in the adapter (D421, D422).
+- The message id from the header `msghatch-id`.
+- A change of `ExampleApp`, which needs no server and keeps its HTTP trigger.
+- A change in the repositories of the use case. The owner moves the email service to the adapter in its own repository.
+
+Checks before the code:
+- With the owner's yes for the download of MassTransit 8.5.12 and MassTransit.RabbitMQ 8.5.12: the restore of `8.*` with the pinned `RabbitMQ.Client` 7.2.2 gives no NU1605.
+- The stop of a bus during a consume: whether MassTransit 8 cancels `ConsumeContext.CancellationToken`, and whether an `OperationCanceledException` with that token puts the message back into the queue or moves it to `{queue}_error`. When it moves it, D420 goes back to the owner.
+- On RabbitMQ: whether `{queue}_error` keeps the headers `MT-Fault-ExceptionType` and `MT-Fault-Message`, and whether the error queue of an auto-delete endpoint is durable, for the cleanup of D424.
+- Whether `e.Consumer<T>(context)` resolves the closed type of the internal open generic consumer.
+- Which public member of `MsgHatch.Domain` tells the adapter whether a CLR type has an `AddMessage` registration, and how the startup check reads the lifetime of the inbox tenant store. When one of them needs a new public member of `MsgHatch.Domain`, the plan names it, and the README of `MsgHatch.Domain` gets an entry.
+- Whether a `Send` with `MessageId` set to null reaches the consumer with a null id, for the test of the event 3600.
+- Whether a build of the package with `IsAotCompatible` gives a warning at a call into MassTransit, so that the text of D423 states the real cause.
+
+Tests, each one failed first:
+- `MsgHatchConsumerUnitTests` on the in-memory transport of MassTransit, with a substitute of `INotificationService` (D424):
+  - A `Publish` and a `Send` to `queue:{name}` each call `ProcessAsync` one time, with the event and the `MessageContext` of the message id of MassTransit, no tenant, and no flags.
+  - Two message types on one endpoint each reach their own `ProcessAsync<TEvent>`.
+  - Two messages resolve `INotificationService` in two DI scopes.
+  - The tenant rows: the header `north` gives the tenant `north`, no header gives null, and the function of `WithMassTransitTenant` wins over the header. A header of white space calls nothing, moves the message to the error queue, and logs 3601.
+  - The test flag rows: no header, `true`, `TRUE`, and `false` give their flags. `yes` calls nothing, moves the message, and logs 3601.
+  - A message with no id calls nothing, moves the message, and logs 3600.
+  - A result with a failed route completes the message: one call, and no `Fault<TEvent>`.
+  - The error rows: `Unavailable` with `Immediate(2)` gives 3 calls, the error queue, and a `Fault<TEvent>` with the exception type `System.InvalidOperationException`. `ValidationFailed` with the retry filter of the README gives 1 call. Each error with no retry policy gives 1 call. The exception holds `MsgHatch.Transient` by the error type, and the type of `Error.Exception` as its inner exception.
+  - `Accept` calls `AcceptAsync` and not `ProcessAsync`, an inbox id completes the message, and `Unavailable` moves it.
+  - A stop of the bus during a call gives the result of the check before the code.
+  - The bus of an unregistered `TEvent`, and of a host with no `UseMassTransitInbound`, fails to start with `InvalidOperationException`.
+- `MsgHatchConsumerPipelineUnitTests` with the real pipeline on the in-memory stores and a substitute router: a published event with 2 routes stores 2 outgoing messages, and a second delivery of the same message id stores nothing more (D11). With `Accept`, the inbox holds the event with its tenant and its test flag.
+- `MsgHatchConsumerTelemetryUnitTests` in the xUnit collection `Telemetry` (D421): with listeners on `MassTransit` and `MsgHatch`, the `process` span has the trace id of the span of the producer. With no listener on `MassTransit`, it has another trace id.
+- `MassTransitInboundExtensionsUnitTests`: the bind of `{root}:MassTransitInbound:Mode`, a value from code that wins, and the startup checks of item 3. `Accept` with no inbox store, `Accept` with a scoped inbox store of `UseInboxStore(factory, lifetime: ServiceLifetime.Scoped)`, and `Process` with the roles `Publisher` each fail. `Process` with no inbox store starts. Each public method of the setup classes has the two attributes of D423.
+- `MassTransitInboundOptionsValidatorUnitTests`: `Process` and `Accept` pass, and an undefined value fails with the name of the property.
+- `PublicSurfaceUnitTests`, `PublicRecordsUnitTests` when the package has a public record, and `ReadmeUnitTests` of the new package.
+- `MsgHatchConsumerIntegTests` on RabbitMQ (D424), each endpoint with `PrefetchCount` 1 and `ConcurrentMessageLimit` 1, and the real pipeline on the in-memory stores:
+  - A `Publish` and a `Send` to the named queue each store the outgoing messages of the event.
+  - A permanent error moves the message to `{queue}_error`, with the header `MT-Fault-ExceptionType` when the check confirms it.
+  - A transient error with the retry of the README runs 3 times, and then moves the message.
+  - A stop of the bus during a call gives the result of the check before the code.
+  - Each test deletes its queues and exchanges.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 71 with D415 to D424 of the inbound MassTransit adapter"
+2. "Add the inbound MassTransit adapter package with its options and setup" (D415, D416, D417, D418, D423)
+3. "Give the message id, the tenant, and the test flag of a MassTransit message to MsgHatch" (D419, D422)
+4. "Map the results and the errors of MsgHatch to the outcome of a MassTransit consume" (D420)
+5. "Accept the MassTransit events into the inbox when the host selects it" (D418)
+6. "Test the inbound MassTransit adapter on RabbitMQ" (D424)
+7. "Describe the inbound MassTransit adapter in the design, the READMEs, and AGENTS.md" (D421, D422)
+8. "Raise the version to 0.20.0"
+9. "Record the commits and the checked facts of phase 71 in the plan"
+10. "Record phase 71 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, and `pwsh ./pack.ps1` passes with one package more than the phase before, of the version of item 9. When the owner allows the run, `MsgHatchConsumerIntegTests` passes on the local RabbitMQ. When the owner wants it, the owner tries the package in a branch of the email service, outside this repository.
 
 ### Later phases
 

@@ -42,13 +42,13 @@ public static class AmazonSnsBrokerExtensions
     private static AmazonSimpleNotificationServiceClient SnsClientOf(string? region, string section) =>
         region is null
             ? SnsClientOfTheRegionOfTheAwsSdk(section)
-            : new AmazonSimpleNotificationServiceClient(RegionEndpoint.GetBySystemName(region));
+            : new AmazonSimpleNotificationServiceClient(new AmazonSimpleNotificationServiceConfig { RegionEndpoint = RegionEndpoint.GetBySystemName(region), MaxErrorRetry = 0 });
 
     private static AmazonSimpleNotificationServiceClient SnsClientOfTheRegionOfTheAwsSdk(string section)
     {
         try
         {
-            return new AmazonSimpleNotificationServiceClient();
+            return new AmazonSimpleNotificationServiceClient(new AmazonSimpleNotificationServiceConfig { MaxErrorRetry = 0 });
         }
         catch (AmazonClientException)
         {
