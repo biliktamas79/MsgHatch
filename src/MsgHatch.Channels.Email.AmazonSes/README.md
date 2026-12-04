@@ -58,6 +58,10 @@ Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change. The rule `MaxLength(100)` of `SenderName` suppresses the trim warning IL2026 of the attribute, because the source-generated validator checks the rule with no reflection. A name of more than 100 characters still fails the startup validation.
+
 ### 0.16.1 (2026-12-03)
 
 - A 403 of SES gives the error of the account: the Critical record 2100 with the error code of AWS, for example `AccessDeniedException`, and `Errors.Unavailable`, so the channel goes down until the health check passes (G-3). Before, a 403 gave `Errors.Exception`. The README names the IAM actions `ses:SendEmail` and `ses:GetAccount`: with no `ses:GetAccount`, the health check fails, and the channel stays down.

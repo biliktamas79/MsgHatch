@@ -49,6 +49,10 @@ The example has no `ApiKey`, because the key comes from a secret store, for exam
 
 ## Version history
 
+### 0.19.0 (2026-12-04)
+
+- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change. The rule `MaxLength(100)` of `SenderName` suppresses the trim warning IL2026 of the attribute, because the source-generated validator checks the rule with no reflection. A name of more than 100 characters still fails the startup validation.
+
 ### 0.17.1 (2026-12-04)
 
 - The Critical event 3000 of an error of the API key holds the HTTP `Status` and the error name as `Reason`, which is null when Resend gives no name. The event no longer makes a text of the status, so it allocates no string.

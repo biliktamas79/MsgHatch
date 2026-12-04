@@ -3,6 +3,7 @@
   <PropertyGroup>
     <Description>The Amazon SES client of the MsgHatch email channel.</Description>
     <PackageTags>messaging;email;aws;ses</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
