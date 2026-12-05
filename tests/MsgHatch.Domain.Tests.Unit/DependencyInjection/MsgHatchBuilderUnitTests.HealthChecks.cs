@@ -257,6 +257,82 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Fact]
+    public async Task WithOutboxBacklogHealthCheck_NoOptions_RegistersTheDefaultNameTagsTimeoutAndTheStatusDegraded_D435()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().WithOutboxBacklogHealthCheck();
+        await using var provider = services.Build();
+
+        // Act
+        var registration = provider.Registration("msghatch-outbox-backlog");
+
+        // Assert
+        Assert.Equal((HealthStatus.Degraded, Timeout.InfiniteTimeSpan), (registration.FailureStatus, registration.Timeout));
+        Assert.Equal(["msghatch", "msghatch-backlog"], registration.Tags.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task WithOutboxBacklogHealthCheck_OptionsUnderTheRootMessaging_BindsTheOptionsOfTheConfiguration()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["Messaging:BacklogCheck:Name"] = "backlog",
+            ["Messaging:BacklogCheck:Tags:0"] = "ready",
+            ["Messaging:BacklogCheck:Timeout"] = "00:00:02",
+            ["Messaging:BacklogCheck:CacheDuration"] = "00:00:10",
+            ["Messaging:BacklogCheck:StuckAfter"] = "00:30:00",
+        });
+        services.AddMsgHatch(configSectionPath: "Messaging").UseInMemoryStores().WithOutboxBacklogHealthCheck();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<BacklogCheckOptions>>().Value;
+
+        // Assert
+        Assert.Equal(
+            ("backlog", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(30)),
+            (options.Name, options.Timeout, options.CacheDuration, options.StuckAfter));
+        Assert.Equal(["ready", "msghatch", "msghatch-backlog"], provider.Registration("backlog").Tags);
+    }
+
+    [Fact]
+    public async Task WithOutboxBacklogHealthCheck_ChangeInASecondCallAndAValueInTheConfiguration_TheValueFromCodeWins()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:BacklogCheck:Name"] = "configuration" });
+        services.AddMsgHatch().UseInMemoryStores().WithOutboxBacklogHealthCheck().WithOutboxBacklogHealthCheck(static o => o.Name = "code");
+        await using var provider = services.Build();
+
+        // Act
+        var names = provider.Registrations().Select(static registration => registration.Name);
+
+        // Assert
+        Assert.Equal(["code"], names);
+    }
+
+    [Fact]
+    public async Task WithOutboxBacklogHealthCheck_HostWithNoOutboxDispatchStore_FailsTheStartupValidation_D432()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.EnableLogging = false)
+            .UseInboxStore(static (_, _) => Substitute.For<IInboxStore>())
+            .UseInboxDispatchStore(static _ => Substitute.For<IInboxDispatchStore>())
+            .WithOutboxBacklogHealthCheck(); // no outbox dispatch store
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("WithOutboxBacklogHealthCheck needs an IOutboxDispatchStore", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task AddMsgHatch_NoHealthCheckCall_RegistersNoHealthCheckService()
     {
         // Arrange

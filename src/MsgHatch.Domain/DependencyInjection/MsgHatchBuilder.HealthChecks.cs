@@ -75,6 +75,37 @@ public sealed partial class MsgHatchBuilder
                 ? tenants.CheckEachStorageAsync
                 : CheckOneStorage(services.GetRequiredService<IOutboxDispatchStore>().CheckHealthAsync));
 
+    /// <summary>
+    /// Adds the outbox backlog check to the health checks of the host (D430, D431, D434): whether a due message of a channel
+    /// waits longer than <c>StuckAfter</c>. One count of the pending messages of all tenants serves the runs of
+    /// <c>CacheDuration</c>, and a run after it starts one count and gives the last counts with no wait. The registration
+    /// has the failure status <c>Degraded</c>, because the check shows no store error (D435). It calls
+    /// <c>AddHealthChecks</c>. The options bind from the section <c>BacklogCheck</c> under the root of <c>AddMsgHatch</c>, by
+    /// default <c>MsgHatch:BacklogCheck</c>, and a value from code wins in each order of the calls. A second call adds no
+    /// second registration, and its change also applies. A host with no outbox dispatch store fails the startup validation.
+    /// </summary>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder WithOutboxBacklogHealthCheck(Action<BacklogCheckOptions>? configure = null)
+    {
+        if (Setup.HealthChecks.TryAdd(
+            nameof(WithOutboxBacklogHealthCheck), new HealthCheckSetup(nameof(WithOutboxBacklogHealthCheck), typeof(IOutboxDispatchStore))))
+        {
+            Services.AddOptions<BacklogCheckOptions>().BindConfiguration(SectionPathOf(BacklogCheckOptions.SectionKey)).ValidateOnStart();
+            Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BacklogCheckOptions>, BacklogCheckOptionsValidator>());
+            AddHealthCheckRegistration<BacklogCheckOptions>(Options.DefaultName, static (services, options) =>
+            {
+                var check = new BacklogHealthCheck(
+                    services.GetRequiredService<IOutboxDispatchStore>(), options, services.GetRequiredService<TimeProvider>());
+                return new HealthCheckRegistration(
+                    options.Name, _ => check, HealthStatus.Degraded, HealthCheckTags.Of(options.Tags, "msghatch-backlog"), options.Timeout);
+            });
+        }
+
+        ConfigureHealthCheck(Options.DefaultName, configure);
+        return this;
+    }
+
     private MsgHatchBuilder WithStoreHealthCheck(
         string optionsName,
         string setupMethod,

@@ -8,10 +8,9 @@ namespace MsgHatch.Domain.Health;
 
 /// <summary>
 /// The inbox store check or the outbox store check (D430, D431, D434). A successful claim of a dispatch loop of the store
-/// that is newer than <c>TrafficWindow</c>, with no failed last claim, gives <c>Healthy</c> with no store call. Else one
-/// shared refresh calls the health check of the store in each storage (D441), and the check keeps its result for
-/// <c>CacheDuration</c>. The refresh uses no token of a run, so the cancel of a run stops only its own wait. The result
-/// holds only names, counts, and ages (D433).
+/// that is newer than <c>TrafficWindow</c>, with no failed last claim, gives <c>Healthy</c> with no store call. Else each
+/// run waits for one shared refresh of <see cref="KeptRefresh{T}"/>, which calls the health check of the store in each
+/// storage (D441). The result holds only names, counts, and ages (D433).
 /// </summary>
 /// <param name="store">The topic of the loops of the store, <c>inbox</c> or <c>outbox</c>, which also names the store in a description.</param>
 /// <param name="loops">The dispatch loops of the process.</param>
@@ -25,10 +24,8 @@ internal sealed class StoreHealthCheck(
     StoreCheckOptions options,
     TimeProvider time) : IHealthCheck
 {
-    private readonly Lock _lock = new();
-    private Task<ErrorOr<StorageCheck>>? _refresh;
-    private ErrorOr<StorageCheck>? _kept;
-    private long _keptAt;
+    private readonly KeptRefresh<StorageCheck> _storages = new(
+        async ct => await checkStorages(ct), options.CacheDuration, waitForEachRefresh: true, time);
 
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
@@ -38,7 +35,7 @@ internal sealed class StoreHealthCheck(
             return HealthCheckResult.Healthy($"The {store} store answered a claim {WholeSeconds(time.GetUtcNowDateTime() - atUtc)} seconds ago.");
         }
 
-        var storages = await StoragesAsync().WaitAsync(cancellationToken);
+        var storages = await _storages.GetAsync().WaitAsync(cancellationToken);
         return ResultOf(storages, claimError, context.Registration.FailureStatus);
     }
 
@@ -68,39 +65,12 @@ internal sealed class StoreHealthCheck(
         return (claimError, answeredAtUtc);
     }
 
-    private Task<ErrorOr<StorageCheck>> StoragesAsync()
+    private HealthCheckResult ResultOf(Kept<StorageCheck> storages, ErrorType? claimError, HealthStatus failureStatus)
     {
-        lock (_lock)
-        {
-            if (_kept is { } kept && time.GetElapsedTime(_keptAt) < options.CacheDuration)
-            {
-                return Task.FromResult(kept);
-            }
-
-            return _refresh ??= Task.Run(RefreshAsync);
-        }
-    }
-
-    private async Task<ErrorOr<StorageCheck>> RefreshAsync()
-    {
-        var storages = await Boundary.RunAsync(
-            static async check => (ErrorOr<StorageCheck>)await check(CancellationToken.None), checkStorages, CancellationToken.None);
-        lock (_lock)
-        {
-            _kept = storages;
-            _keptAt = time.GetTimestamp();
-            _refresh = null;
-        }
-
-        return storages;
-    }
-
-    private HealthCheckResult ResultOf(ErrorOr<StorageCheck> storages, ErrorType? claimError, HealthStatus failureStatus)
-    {
-        if (storages.IsError)
+        if (storages.StoreError is { } storeError)
         {
             return new HealthCheckResult(
-                failureStatus, $"The {store} store failed with {storages.Error.Type.Name}.", data: new Dictionary<string, object> { ["error"] = storages.Error.Type.Name });
+                failureStatus, $"The {store} store failed with {storeError.Name}.", data: new Dictionary<string, object> { ["error"] = storeError.Name });
         }
 
         var check = storages.Value;
