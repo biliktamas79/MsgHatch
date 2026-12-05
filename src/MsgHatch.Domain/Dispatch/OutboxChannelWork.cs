@@ -18,7 +18,8 @@ namespace MsgHatch.Domain.Dispatch;
 /// message with the transport of the channel (section 4.8, publishing). It upgrades a message of an old envelope version
 /// before the send, and records the try of the claimed message (section 4.13). It creates no DI scope (D130). It counts
 /// the transient errors in a row of its transport, marks the channel down for all publisher instances at the threshold,
-/// and runs the health check of a down channel (D86, D106).
+/// and runs the health check of a down channel (D86, D106). The work of a message with a stored trace context runs in
+/// the logger scope <c>LinkedTraceId</c> (D454).
 /// </summary>
 // ponytail: fixed check interval, a growing interval if long outages need it
 internal sealed class OutboxChannelWork(
@@ -83,6 +84,7 @@ internal sealed class OutboxChannelWork(
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ItemResult> ProcessAsync(OutgoingMessage message, CancellationToken recordCt, CancellationToken ct)
     {
+        using var linkedTrace = LinkedTraceScope.Begin(logger, message.TraceParent);
         try
         {
             return _down is null ? await PublishAsync(message, recordCt, ct) : ItemResult.None;

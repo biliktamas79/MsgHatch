@@ -9,6 +9,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Pipeline;
+using MsgHatch.Domain.Telemetry;
 using MsgHatch.Domain.Time;
 
 namespace MsgHatch.Domain.Dispatch;
@@ -17,7 +18,8 @@ namespace MsgHatch.Domain.Dispatch;
 /// The work of the inbox loop: it claims the received messages, and runs the steps 2 to 6 for each one in its own DI
 /// scope, with the tenant of the message (section 4.8, D126, D130). It is the outer boundary of the consumer code of
 /// the pipeline, so an exception of a router or a loader fails the message with <see cref="Errors.Exception"/>, and the
-/// log event 1401 has the exception (D368).
+/// log event 1401 has the exception (D368). The work of a message with a stored trace context runs in the logger scope
+/// <c>LinkedTraceId</c> (D454).
 /// </summary>
 internal sealed class InboxWork(
     IInboxDispatchStore store, IServiceScopeFactory scopes, FrozenDictionary<MessageType, IMessageHandler> handlers,
@@ -42,6 +44,7 @@ internal sealed class InboxWork(
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ItemResult> ProcessAsync(ReceivedMessage message, CancellationToken recordCt, CancellationToken ct)
     {
+        using var linkedTrace = LinkedTraceScope.Begin(logger, message.TraceParent);
         try
         {
             var processed = await RunPipelineAsync(message, ct);
