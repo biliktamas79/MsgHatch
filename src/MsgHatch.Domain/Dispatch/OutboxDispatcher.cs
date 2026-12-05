@@ -27,6 +27,7 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
         var downOptions = services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>();
         var testDelivery = services.GetRequiredService<IOptionsMonitor<TestDeliveryOptions>>();
         var metrics = services.GetRequiredService<MsgHatchMetrics>();
+        var created = services.GetRequiredService<DispatchLoops>();
         var logger = Loggers.For<OutboxDispatcher>(services);
         var upgrades = services.GetRequiredService<MsgHatchSetup>().Messages
             .SelectMany(static message => message.EnvelopeUpgrades)
@@ -38,16 +39,18 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
                 new OutboxChannelWork(
                     transport, store, upgrades, options, downOptions.Get(transport.Channel.Name),
                     testDelivery.Get(transport.Channel.Name), retryOptions, time, metrics, logger),
-                options, signal, time, metrics, logger)),
+                options, signal, time, metrics, created, logger)),
         ]);
     }
 
     private static DispatchLoop<OutgoingMessage> ObservedLoop(
-        OutboxChannelWork work, DispatchOptions options, IDispatchSignal signal, TimeProvider time, MsgHatchMetrics metrics, ILogger logger)
+        OutboxChannelWork work, DispatchOptions options, IDispatchSignal signal, TimeProvider time, MsgHatchMetrics metrics,
+        DispatchLoops created, ILogger logger)
     {
         var loop = new DispatchLoop<OutgoingMessage>(work, options, signal, time, logger);
         metrics.ObserveQueue(work.Channel.Name, () => loop.QueueLength);
         metrics.ObserveChannel(work.Channel, () => work.LastClaimWasDown);
+        created.Add(loop);
         return loop;
     }
 

@@ -11,6 +11,7 @@
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.*" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.*" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics" Version="10.*" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.*" />
   </ItemGroup>
 
   <ItemGroup Label="MsgHatch.SourceGeneration and MsgHatch.SourceGeneration.Http: exact, the Roslyn of the compiler of SDK 10.0.100, the minimum SDK of global.json, because a compiler does not load a generator that references a newer Roslyn">

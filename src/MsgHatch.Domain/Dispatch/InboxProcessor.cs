@@ -25,6 +25,7 @@ internal sealed class InboxProcessor(DispatchLoop<ReceivedMessage> loop) : IInbo
             services.GetRequiredService<IOptionsMonitor<RetryOptions>>(), time, logger);
         var loop = new DispatchLoop<ReceivedMessage>(work, options, services.GetRequiredService<IDispatchSignal>(), time, logger);
         services.GetRequiredService<MsgHatchMetrics>().ObserveQueue(DispatchTopic.Inbox.Name, () => loop.QueueLength);
+        services.GetRequiredService<DispatchLoops>().Add(loop);
         return new InboxProcessor(loop);
     }
 

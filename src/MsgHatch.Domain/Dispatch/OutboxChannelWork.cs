@@ -36,6 +36,8 @@ internal sealed class OutboxChannelWork(
 
     public ChannelId Channel => transport.Channel;
 
+    public ChannelDown? Down => _down;
+
     /// <summary>True when the last claim of the loop gave a down state, for the gauge <c>msghatch.channel.down</c>.</summary>
     public bool LastClaimWasDown => _lastClaimWasDown;
 

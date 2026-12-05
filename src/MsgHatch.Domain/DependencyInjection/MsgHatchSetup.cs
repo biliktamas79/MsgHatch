@@ -29,6 +29,9 @@ internal sealed class MsgHatchSetup(string configSectionPath)
 
     public HashSet<ChannelId> ChannelsWithOptions { get; } = [];
 
+    /// <summary>The health checks that a setup method added, so a second call for the same check adds no second registration (D432).</summary>
+    public HashSet<string> HealthChecks { get; } = new(StringComparer.Ordinal);
+
     public IOpenRouterFactory? OpenRouterFactory { get; set; }
 
     /// <summary>The setup method that selects one storage for each tenant, which needs a selected tenant source (D393), or null.</summary>

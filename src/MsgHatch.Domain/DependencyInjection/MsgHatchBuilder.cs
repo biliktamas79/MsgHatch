@@ -23,7 +23,7 @@ namespace MsgHatch.Domain.DependencyInjection;
 /// method that registers a message type starts with <c>Add</c> (D61). The builder records each selection of an
 /// implementation (D62).
 /// </summary>
-public sealed class MsgHatchBuilder
+public sealed partial class MsgHatchBuilder
 {
     internal MsgHatchBuilder(IServiceCollection services, MsgHatchSetup setup)
     {

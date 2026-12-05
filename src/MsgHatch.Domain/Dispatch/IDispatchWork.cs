@@ -11,6 +11,9 @@ internal interface IDispatchWork<T>
 {
     DispatchTopic Topic { get; }
 
+    /// <summary>The down state of the channel from the last claim, or null for the inbox and for an up channel (D436).</summary>
+    ChannelDown? Down { get; }
+
     /// <summary>Runs before each claim of the claim loop, with the state that the last claim gave.</summary>
     ValueTask BeforeClaimAsync(CancellationToken ct);
 

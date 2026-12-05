@@ -9,11 +9,13 @@ namespace MsgHatch.Domain.Dispatch;
 /// One dispatch loop (section 4.9): a claim loop writes the claimed messages into a bounded work queue, and the send
 /// workers read it. The claim loop waits for the earliest of a signal of its topic, the next due time, a time that a
 /// worker gives to it, and the poll delay (D102, D103). A claim round that throws, for example a health check of a
-/// transport of the host, is logged, and the loop tries again after the poll delay (section 4.12).
+/// transport of the host, is logged, and the loop tries again after the poll delay (section 4.12). The loop keeps the time and
+/// the error of its last claim for the health checks (D436), in volatile fields with no allocation.
 /// </summary>
 /// <typeparam name="T">The message type.</typeparam>
 internal sealed class DispatchLoop<T>(
     IDispatchWork<T> work, DispatchOptions options, IDispatchSignal signal, TimeProvider time, ILogger logger)
+    : IDispatchLoopState
     where T : class
 {
     private readonly Lock _gate = new();
@@ -22,6 +24,8 @@ internal sealed class DispatchLoop<T>(
     private DateTime? _wakeDueUtc;
     private volatile Channel<T>? _queue;
     private int _running;
+    private long _lastClaimTicks;
+    private volatile ErrorType? _lastClaimError;
 
     private enum Wake
     {
@@ -32,6 +36,19 @@ internal sealed class DispatchLoop<T>(
 
     /// <summary>The messages in the work queue of the running loop, for the gauge <c>msghatch.queue.length</c>.</summary>
     public int QueueLength => _queue?.Reader.Count ?? 0;
+
+    public DispatchTopic Topic => work.Topic;
+
+    public bool IsRunning => Volatile.Read(ref _running) == 1;
+
+    public LastClaim LastClaim
+    {
+        get
+        {
+            var ticks = Volatile.Read(ref _lastClaimTicks);
+            return new LastClaim(ticks == 0 ? null : new DateTime(ticks, DateTimeKind.Utc), _lastClaimError, work.Down);
+        }
+    }
 
     /// <summary>Runs the loop until the token is cancelled. A second call while the loop runs throws (D385).</summary>
     /// <exception cref="InvalidOperationException">The loop runs already.</exception>
@@ -124,6 +141,7 @@ internal sealed class DispatchLoop<T>(
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            RecordClaim(time.GetUtcNowDateTime(), Errors.Exception);
             logger.ClaimRoundFailed(work.Topic.Name, pollDelay.TotalSeconds, exception);
             await Task.Delay(pollDelay, time, ct);
             return Longer(pollDelay);
@@ -163,12 +181,22 @@ internal sealed class DispatchLoop<T>(
     {
         try
         {
-            return await work.ClaimAsync(maxCount, nowUtc, ct);
+            var claimed = await work.ClaimAsync(maxCount, nowUtc, ct);
+            RecordClaim(nowUtc, claimed.IsError ? claimed.Error.Type : null);
+            return claimed;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            RecordClaim(nowUtc, Errors.Exception);
             return Boundary.ErrorOf(exception);
         }
+    }
+
+    /// <summary>Writes the error before the time, so a reader that reads the time first sees the error of that claim.</summary>
+    private void RecordClaim(DateTime nowUtc, ErrorType? error)
+    {
+        _lastClaimError = error;
+        Volatile.Write(ref _lastClaimTicks, nowUtc.Ticks);
     }
 
     /// <returns>True when a signal woke the loop, and false when a due time came.</returns>

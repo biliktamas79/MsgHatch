@@ -26,6 +26,8 @@ internal sealed class InboxWork(
 {
     public DispatchTopic Topic => DispatchTopic.Inbox;
 
+    public ChannelDown? Down => null;
+
     public ValueTask BeforeClaimAsync(CancellationToken ct) => ValueTask.CompletedTask;
 
     public ValueTask BeforeBatchAsync(CancellationToken ct) => ValueTask.CompletedTask;
