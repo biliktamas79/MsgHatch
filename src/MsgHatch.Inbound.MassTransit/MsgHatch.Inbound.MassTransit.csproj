@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>The inbound MassTransit adapter of MsgHatch: it gives the events of a MassTransit bus to MsgHatch, with no consumer for each message type.</Description>
+    <PackageTags>messaging;masstransit;rabbitmq;inbox</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MsgHatch.Domain\MsgHatch.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MassTransit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\NotTrimSafe.cs" Link="Shared\NotTrimSafe.cs" />
+  </ItemGroup>
+
+</Project>

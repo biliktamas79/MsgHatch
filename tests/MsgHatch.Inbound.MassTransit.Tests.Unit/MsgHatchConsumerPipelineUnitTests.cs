@@ -1,0 +1,89 @@
+using MassTransit;
+using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.Inbox;
+using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
+
+namespace MsgHatch.Inbound.MassTransit.Tests.Unit;
+
+/// <summary>
+/// The consumer with the real pipeline of MsgHatch on the in-memory stores and a substitute router (D11, D418). The class
+/// is in the collection of the telemetry tests, because its process spans would reach their listeners.
+/// </summary>
+[Collection(SequentialTelemetry.Name)]
+public sealed class MsgHatchConsumerPipelineUnitTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task MsgHatchConsumer_PublishedEventWithTwoRoutes_StoresTwoOutgoingMessages()
+    {
+        // Arrange
+        await using var provider = InboundTestHost.PipelineHost(MassTransitInboundMode.Process);
+        var consumes = await provider.StartedWithWatch();
+        var messageId = NewId.NextGuid();
+
+        // Act
+        await provider.Harness().Bus.Publish(new OrderPlaced { OrderId = "o-1" }, c => c.MessageId = messageId, Ct);
+        var exception = await consumes.NextEndAsync(Ct);
+
+        // Assert
+        Assert.Null(exception);
+        Assert.Equal([("a1", messageId), ("a2", messageId)], Outgoing(provider));
+    }
+
+    [Fact]
+    public async Task MsgHatchConsumer_SecondDeliveryOfTheSameMessageId_StoresNothingMore_D11()
+    {
+        // Arrange
+        await using var provider = InboundTestHost.PipelineHost(MassTransitInboundMode.Process);
+        var consumes = await provider.StartedWithWatch();
+        var messageId = NewId.NextGuid();
+        await provider.Harness().Bus.Publish(new OrderPlaced { OrderId = "o-2" }, c => c.MessageId = messageId, Ct);
+        await consumes.NextEndAsync(Ct);
+        var first = OutgoingIds(provider);
+
+        // Act
+        await provider.Harness().Bus.Publish(new OrderPlaced { OrderId = "o-2" }, c => c.MessageId = messageId, Ct);
+        var exception = await consumes.NextEndAsync(Ct);
+
+        // Assert
+        Assert.Null(exception);
+        Assert.Equal(2, first.Length);
+        Assert.Equal(first, OutgoingIds(provider));
+    }
+
+    [Fact]
+    public async Task MsgHatchConsumer_ModeAccept_AddsTheEventWithItsTenantAndTestFlagToTheInbox()
+    {
+        // Arrange
+        await using var provider = InboundTestHost.PipelineHost(MassTransitInboundMode.Accept);
+        var consumes = await provider.StartedWithWatch();
+        var messageId = NewId.NextGuid();
+
+        // Act
+        await provider.Harness().Bus.Publish(new OrderPlaced { OrderId = "o-3" }, c =>
+        {
+            c.MessageId = messageId;
+            c.Headers.Set("msghatch-tenant", "north");
+            c.Headers.Set("msghatch-test", "true");
+        }, Ct);
+        var exception = await consumes.NextEndAsync(Ct);
+
+        // Assert
+        Assert.Null(exception);
+        var received = Assert.Single(provider.GetRequiredService<InMemoryInboxStore>().GetMessages());
+        Assert.Equal((messageId, "north", MessageFlags.Test), (received.Delivery.Id, received.Tenant?.Value, received.Flags));
+        Assert.Empty(provider.GetRequiredService<InMemoryOutboxStore>().GetMessages());
+    }
+
+    private static (string Text, Guid SourceMessageId)[] Outgoing(IServiceProvider provider) =>
+        [.. provider.GetRequiredService<InMemoryOutboxStore>().GetMessages()
+            .Select(static m => (((TestEnvelope)m.Content).Text, m.SourceMessageId))
+            .Order()];
+
+    private static Guid[] OutgoingIds(IServiceProvider provider) =>
+        [.. provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static m => m.Delivery.Id).Order()];
+}
