@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MsgHatch.Domain.Dispatch;
@@ -7,6 +8,7 @@ using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace MsgHatch.Data.EFCore.Tests.Unit.DependencyInjection;
 
@@ -32,6 +34,61 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
 
         // Assert
         _ = _signal.Received(1).NotifyAsync(DispatchTopic.Inbox, Ct);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_InboxRowAndANotifyThatThrows_ReturnsAndLogsTheEvent2700WithTheException_D469()
+    {
+        // Arrange
+        var thrown = new InvalidOperationException("signal");
+        _signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(thrown);
+        await using var provider = await BuildWithHostContextAsync(signal: _signal);
+        await using var scope = provider.CreateAsyncScope();
+        await StageAsync(scope);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => HostOf(scope).SaveChangesAsync(Ct));
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 2700);
+        Assert.Equal(
+            ((Exception?)null, Errors.Exception.Code.ToString(CultureInfo.InvariantCulture), (Exception?)thrown),
+            (exception, record.GetStructuredStateValue("ErrorCode"), record.Exception));
+    }
+
+    [Fact]
+    public async Task CommitAsync_TransactionOfTheHostAndANotifyThatThrows_EndsWithNoExceptionAndLogsTheEvent2700_D469()
+    {
+        // Arrange
+        _signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("signal"));
+        await using var provider = await BuildWithHostContextAsync(signal: _signal);
+        await using var scope = provider.CreateAsyncScope();
+        await using var transaction = await HostOf(scope).Database.BeginTransactionAsync(Ct);
+        await StageAsync(scope);
+        await HostOf(scope).SaveChangesAsync(Ct);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => transaction.CommitAsync(Ct));
+
+        // Assert
+        Assert.Null(exception);
+        Assert.Single(provider.LogRecords(), static r => r.Id.Id == 2700);
+    }
+
+    [Fact]
+    public async Task SaveChanges_InboxRowAndANotifyThatThrows_LogsTheEvent2700_D469()
+    {
+        // Arrange
+        _signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("signal"));
+        await using var provider = await BuildWithHostContextAsync(signal: _signal);
+        await using var scope = provider.CreateAsyncScope();
+        await StageAsync(scope);
+
+        // Act
+        HostOf(scope).SaveChanges();
+
+        // Assert
+        Assert.Single(provider.LogRecords(), static r => r.Id.Id == 2700);
     }
 
     [Fact]

@@ -8,5 +8,6 @@ internal static partial class Log
     [LoggerMessage(
         EventId = 2700, Level = LogLevel.Warning,
         Message = "Dispatch signal notify of the topic {Topic} after the commit of the host failed: {ErrorCode} {ErrorName} {ErrorMessage}")]
-    public static partial void HostCommitNotifyFailed(this ILogger logger, string topic, int errorCode, string errorName, string? errorMessage);
+    public static partial void HostCommitNotifyFailed(
+        this ILogger logger, string topic, int errorCode, string errorName, string? errorMessage, Exception? exception);
 }

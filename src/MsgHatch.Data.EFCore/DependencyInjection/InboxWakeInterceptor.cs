@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using MsgHatch.Data.EFCore.Messages;
 using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Data.EFCore.DependencyInjection;
 
@@ -154,11 +155,31 @@ internal sealed class InboxWakeInterceptor(IDispatchSignal signal, ILogger<Inbox
         }
     }
 
+    /// <summary>
+    /// Notifies the inbox topic after the save or the commit of the host. A failure gives the event 2700, and never leaves the
+    /// save or the commit of the host, which the database already holds (D469).
+    /// </summary>
     private async Task NotifyAsync(CancellationToken ct)
     {
-        if (await signal.NotifyAsync(DispatchTopic.Inbox, ct) is { } error)
+        if (await NotifySafelyAsync(ct) is { } error)
         {
-            logger.HostCommitNotifyFailed(DispatchTopic.Inbox.Name, error.Type.Code, error.Type.Name, error.Message);
+            logger.HostCommitNotifyFailed(DispatchTopic.Inbox.Name, error.Type.Code, error.Type.Name, error.Message, error.Exception);
+        }
+    }
+
+    private async ValueTask<Error?> NotifySafelyAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await signal.NotifyAsync(DispatchTopic.Inbox, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return new Error(Errors.OperationCancelled);
+        }
+        catch (Exception exception)
+        {
+            return new Error(Errors.Exception, exception.GetType().Name, exception);
         }
     }
 
