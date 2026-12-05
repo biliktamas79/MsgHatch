@@ -131,6 +131,7 @@
     <Project Path="tests/MsgHatch.Dispatch.RabbitMq.Tests.Unit/MsgHatch.Dispatch.RabbitMq.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/tests/Inbound/">
+    <Project Path="tests/MsgHatch.Inbound.MassTransit.Tests.Integration/MsgHatch.Inbound.MassTransit.Tests.Integration.csproj" />
     <Project Path="tests/MsgHatch.Inbound.MassTransit.Tests.Unit/MsgHatch.Inbound.MassTransit.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/tests/Subscriptions/">

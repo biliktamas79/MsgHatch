@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Pipeline;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.DependencyInjection;
 using NSubstitute;
@@ -95,26 +96,34 @@ public static class InboundTestHost
     public static void Accepts<TEvent>(this INotificationService notifications, ErrorOr<Guid> result) =>
         notifications.AcceptAsync(Arg.Any<TEvent>(), Arg.Any<MessageContext>(), Arg.Any<CancellationToken>()).Returns(result);
 
-    /// <summary>
-    /// A host with the real pipeline of MsgHatch on the in-memory stores, the adapter in the given mode, and the test bus.
-    /// The router of <see cref="OrderPlaced"/> gives two routes on the test channel, with the addresses <c>a1</c> and <c>a2</c>.
-    /// </summary>
+    /// <summary>A host with the real pipeline of MsgHatch on the in-memory stores, the adapter in the given mode, and the test bus.</summary>
     public static ServiceProvider PipelineHost(MassTransitInboundMode mode)
     {
-        var router = PipelineDoubles.RouterGiving<OrderPlaced>(
-            static () => [TestRoutes.ARoute("u1", address: "a1"), TestRoutes.ARoute("u2", address: "a2")]);
-        var composer = PipelineDoubles.EchoComposer<OrderPlaced, TestEnvelope>(static route => new TestEnvelope(PipelineDoubles.TextOf(route)));
         var services = TestHost.CreateServices();
-        services.AddMsgHatch()
+        services.AddOrderPipeline(mode, TwoRoutes());
+        services.AddTestBus(static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
+        return services.Build();
+    }
+
+    /// <summary>
+    /// Adds the real pipeline of MsgHatch on the in-memory stores, with the router for <see cref="OrderPlaced"/>, a composer
+    /// on the test channel that writes the address of each route, and the adapter in the given mode.
+    /// </summary>
+    public static MsgHatchBuilder AddOrderPipeline(this IServiceCollection services, MassTransitInboundMode mode, IMessageRouter<OrderPlaced> router)
+    {
+        var composer = PipelineDoubles.EchoComposer<OrderPlaced, TestEnvelope>(static route => new TestEnvelope(PipelineDoubles.TextOf(route)));
+        return services.AddMsgHatch()
             .AddTestChannel()
             .UseInMemoryStores()
             .AddMessage("OrderPlaced", 1, InboundJsonContext.Default.OrderPlaced, m => m
                 .WithRouter((_, _) => router)
                 .AsChannel(TestChannel.Id, "TestEnvelope", 1, TestJsonContext.Default.TestEnvelope, (_, _) => composer))
             .UseMassTransitInbound(o => o.Mode = mode);
-        services.AddTestBus(static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
-        return services.Build();
     }
+
+    /// <summary>A router that gives two routes on the test channel, with the addresses <c>a1</c> and <c>a2</c>.</summary>
+    public static IMessageRouter<OrderPlaced> TwoRoutes() =>
+        PipelineDoubles.RouterGiving<OrderPlaced>(static () => [TestRoutes.ARoute("u1", address: "a1"), TestRoutes.ARoute("u2", address: "a2")]);
 
     /// <summary>Starts the test harness, and connects a <see cref="ConsumeWatch"/> to its bus.</summary>
     public static async Task<ConsumeWatch> StartedWithWatch(this IServiceProvider provider)

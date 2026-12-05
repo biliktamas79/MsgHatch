@@ -42,6 +42,10 @@
     <PackageVersion Include="MassTransit" Version="8.*" />
   </ItemGroup>
 
+  <ItemGroup Label="MsgHatch.Inbound.MassTransit.Tests.Integration: MassTransit 9 and later need a commercial license (section 5.5)">
+    <PackageVersion Include="MassTransit.RabbitMQ" Version="8.*" />
+  </ItemGroup>
+
   <ItemGroup Label="MsgHatch.Channels.Broker.AmazonSns">
     <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.*" />
   </ItemGroup>
