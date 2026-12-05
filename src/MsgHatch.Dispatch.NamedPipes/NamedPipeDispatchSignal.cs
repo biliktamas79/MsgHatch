@@ -9,10 +9,14 @@ namespace MsgHatch.Dispatch.NamedPipes;
 /// process get each notification at once through an <see cref="InProcessDispatchSignal"/>. The process that waits for a
 /// topic serves the pipe of the topic, and another process that notifies the topic writes into that pipe. While the
 /// pipe of a topic cannot be served, <see cref="WaitAsync"/> returns <see cref="Errors.Unavailable"/>, and the loop uses
-/// its fallback wait (D102, D103).
+/// its fallback wait (D102, D103). <see cref="DisposeAsync"/> stops each pipe server at once, and lets each writer write
+/// the notification that waits for at most 2 seconds (D467). <see cref="Dispose"/> stops both at once.
 /// </summary>
-internal sealed class NamedPipeDispatchSignal(string pipeNamePrefix, ILogger<NamedPipeDispatchSignal> logger) : IDispatchSignal, IDisposable
+internal sealed class NamedPipeDispatchSignal(string pipeNamePrefix, TimeProvider time, ILogger<NamedPipeDispatchSignal> logger)
+    : IDispatchSignal, IDisposable, IAsyncDisposable
 {
+    private static readonly TimeSpan _writeLimitAtTheDispose = TimeSpan.FromSeconds(2);
+
     private readonly InProcessDispatchSignal _local = new();
     private readonly Guid _instance = Guid.NewGuid();
     private readonly Lock _gate = new();
@@ -37,6 +41,22 @@ internal sealed class NamedPipeDispatchSignal(string pipeNamePrefix, ILogger<Nam
 
     public void Dispose()
     {
+        foreach (var writer in StopServing())
+        {
+            writer.Dispose();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        var writers = StopServing();
+        using var limit = new CancellationTokenSource(_writeLimitAtTheDispose, time);
+        await Task.WhenAll(writers.Select(writer => writer.WriteTheWaitingNotificationAndStopAsync(limit.Token)));
+    }
+
+    /// <summary>Stops each pipe server, and takes the writers, so no new server or writer starts.</summary>
+    private PipeWriter[] StopServing()
+    {
         lock (_gate)
         {
             _disposed = true;
@@ -45,13 +65,10 @@ internal sealed class NamedPipeDispatchSignal(string pipeNamePrefix, ILogger<Nam
                 server.Dispose();
             }
 
-            foreach (var writer in _writers.Values)
-            {
-                writer.Dispose();
-            }
-
+            PipeWriter[] writers = [.. _writers.Values];
             _servers.Clear();
             _writers.Clear();
+            return writers;
         }
     }
 

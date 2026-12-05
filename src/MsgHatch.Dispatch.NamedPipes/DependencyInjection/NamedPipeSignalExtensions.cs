@@ -38,6 +38,7 @@ public static class NamedPipeSignalExtensions
         return builder.UseDispatchSignal(
             static services => new NamedPipeDispatchSignal(
                 services.GetRequiredService<IOptions<NamedPipeSignalOptions>>().Value.PipeNamePrefix,
+                services.GetRequiredService<TimeProvider>(),
                 services.GetService<ILogger<NamedPipeDispatchSignal>>() ?? NullLogger<NamedPipeDispatchSignal>.Instance),
             nameof(UseNamedPipeDispatchSignal));
     }

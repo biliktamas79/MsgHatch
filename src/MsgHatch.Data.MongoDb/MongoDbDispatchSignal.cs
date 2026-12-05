@@ -24,9 +24,10 @@ namespace MsgHatch.Data.MongoDb;
 /// notifications before one insert become one document for each topic.
 /// </para>
 /// <para>
-/// <see cref="DisposeAsync"/> stops the watch and the inserts, and returns when both ended. A container that disposes
-/// synchronously calls <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the dispose, or that
-/// starts after it, returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
+/// <see cref="DisposeAsync"/> stops the watch at once, lets the inserts of the topics that wait run for at most 2 seconds,
+/// then stops them, and returns when both ended (D467). A container that disposes synchronously calls
+/// <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the dispose, or that starts after it,
+/// returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
 /// </para>
 /// </summary>
 internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
@@ -40,6 +41,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     private const string _createdAtUtc = "createdAtUtc";
 
     private static readonly TimeSpan _pauseBeforeTheNextWatch = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _insertLimitAtTheDispose = TimeSpan.FromSeconds(2);
 
     private static readonly CreateIndexModel<BsonDocument> _expiry = new(
         new BsonDocument(_createdAtUtc, 1), new CreateIndexOptions { Name = "IX_msghatch_signals_Created", ExpireAfter = TimeSpan.FromMinutes(1) });
@@ -49,6 +51,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     private readonly ILogger _logger;
     private readonly InProcessDispatchSignal _local = new();
     private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationTokenSource _insertStop = new();
     private readonly string _id = Guid.NewGuid().ToString("N");
     private readonly PipelineDefinition<ChangeStreamDocument<BsonDocument>, BsonDocument> _insertsOfOthers;
     private readonly MongoDbStorage _signals;
@@ -100,14 +103,25 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
         return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
     }
 
-    /// <summary>Stops the watch and the inserts.</summary>
-    public void Dispose() => _stop.Cancel();
+    /// <summary>Stops the watch and the inserts at once. A topic that waits for its insert is lost.</summary>
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _insertStop.Cancel();
+        _insertWaits.Writer.TryComplete();
+    }
 
-    /// <summary>Stops the watch and the inserts, and returns when both ended.</summary>
+    /// <summary>
+    /// Stops the watch at once, and the inserts after they inserted the topics that wait, or after 2 seconds (D467).
+    /// Returns when both ended.
+    /// </summary>
     /// <returns>A task that completes when both ended.</returns>
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync();
+        _insertWaits.Writer.TryComplete();
+        await _inserting.WaitAsync(_insertLimitAtTheDispose, _time).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _insertStop.CancelAsync();
         await Task.WhenAll(_inserting, Volatile.Read(ref _watching) ?? Task.CompletedTask).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
@@ -157,16 +171,16 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     {
         try
         {
-            await foreach (var _ in _insertWaits.Reader.ReadAllAsync(_stop.Token))
+            await foreach (var _ in _insertWaits.Reader.ReadAllAsync(_insertStop.Token))
             {
                 BsonDocument[] notifications = [.. TakeTheTopicsToInsert().Select(NotificationOf)];
                 if (notifications.Length > 0)
                 {
-                    Volatile.Write(ref _lastInsertError, await _signals.RunAsync(() => InsertAsync(notifications), _stop.Token));
+                    Volatile.Write(ref _lastInsertError, await _signals.RunAsync(() => InsertAsync(notifications), _insertStop.Token));
                 }
             }
         }
-        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+        catch (OperationCanceledException) when (_insertStop.IsCancellationRequested)
         {
         }
     }
@@ -179,7 +193,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
 
     private async ValueTask<Error?> InsertAsync(BsonDocument[] notifications)
     {
-        await _signals.Documents.InsertManyAsync(notifications, cancellationToken: _stop.Token);
+        await _signals.Documents.InsertManyAsync(notifications, cancellationToken: _insertStop.Token);
         return null;
     }
 

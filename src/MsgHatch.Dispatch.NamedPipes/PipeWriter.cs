@@ -11,7 +11,8 @@ namespace MsgHatch.Dispatch.NamedPipes;
 /// the next poll (D102, D190). After <see cref="_failedConnectsBeforeWarning"/> failed connects in a row, the writer
 /// logs one Warning, and at the next connect one Information, so that a process of another OS user or with another
 /// prefix shows in the log (D191). The write loop owns its connection, and closes it when it ends, so a dispose during
-/// a write does not close the connection under the write (F-12).
+/// a write does not close the connection under the write (F-12). The loop ends when its queue is completed and empty, or
+/// at the stop.
 /// </summary>
 internal sealed class PipeWriter : IDisposable
 {
@@ -28,18 +29,18 @@ internal sealed class PipeWriter : IDisposable
     private readonly Func<bool> _ownerServes;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
+    private readonly Task _writing;
     private NamedPipeClientStream? _client;
     private int _failedConnects;
 
-    private PipeWriter(string pipeName, string topic, Guid owner, Func<bool> ownerServes, ILogger logger) =>
-        (_pipeName, _topic, _ownerId, _ownerServes, _logger) = (pipeName, topic, owner.ToByteArray(), ownerServes, logger);
-
-    public static PipeWriter Start(string pipeName, string topic, Guid owner, Func<bool> ownerServes, ILogger logger)
+    private PipeWriter(string pipeName, string topic, Guid owner, Func<bool> ownerServes, ILogger logger)
     {
-        var writer = new PipeWriter(pipeName, topic, owner, ownerServes, logger);
-        _ = writer.WriteAllAsync();
-        return writer;
+        (_pipeName, _topic, _ownerId, _ownerServes, _logger) = (pipeName, topic, owner.ToByteArray(), ownerServes, logger);
+        _writing = WriteAllAsync();
     }
+
+    public static PipeWriter Start(string pipeName, string topic, Guid owner, Func<bool> ownerServes, ILogger logger) =>
+        new(pipeName, topic, owner, ownerServes, logger);
 
     public void Notify() => _pending.Writer.TryWrite(true);
 
@@ -47,6 +48,20 @@ internal sealed class PipeWriter : IDisposable
     {
         _stop.Cancel();
         _pending.Writer.TryComplete();
+    }
+
+    /// <summary>
+    /// Takes no new notification, writes the notification that waits until <paramref name="limit"/> is cancelled, and then
+    /// stops (D467).
+    /// </summary>
+    /// <param name="limit">The end of the time for the write.</param>
+    /// <returns>A task that completes when the write loop ended.</returns>
+    public async Task WriteTheWaitingNotificationAndStopAsync(CancellationToken limit)
+    {
+        _pending.Writer.TryComplete();
+        await _writing.WaitAsync(limit).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _stop.CancelAsync();
+        await _writing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     private async Task WriteAllAsync()

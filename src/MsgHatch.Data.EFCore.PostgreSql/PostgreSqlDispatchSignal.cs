@@ -24,12 +24,14 @@ namespace MsgHatch.Data.EFCore.PostgreSql;
 /// <see cref="NotifyAsync"/> notifies the loops of the own process at once, and a writer in the background runs
 /// <c>SELECT pg_notify('msghatch_dispatch', @payload)</c> on a pooled connection, one time for each topic. The payload is
 /// <c>{sender}:{topic}</c>, so the signal skips its own notifications. Many notifications before one write become one
-/// notification for each topic.
+/// notification for each topic. The connection of the writer also has the <c>Timeout</c> of the connection string, or else
+/// 5 seconds (D467).
 /// </para>
 /// <para>
-/// <see cref="DisposeAsync"/> stops the writer and the listening connection, and returns when both ended. A container
-/// that disposes synchronously calls <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the
-/// dispose, or that starts after it, returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
+/// <see cref="DisposeAsync"/> stops the listening connection at once, lets the writer write the topics that wait for at
+/// most 2 seconds, then stops it, and returns when both ended (D467). A container that disposes synchronously calls
+/// <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the dispose, or that starts after it,
+/// returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
 /// </para>
 /// </summary>
 internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
@@ -41,6 +43,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     private const int _defaultConnectTimeoutSeconds = 5;
 
     private static readonly TimeSpan _pauseBeforeTheNextListen = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _writeLimitAtTheDispose = TimeSpan.FromSeconds(2);
 
     private readonly Func<NpgsqlConnection> _newConnection;
     private readonly Func<NpgsqlConnection> _newListenConnection;
@@ -48,6 +51,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     private readonly ILogger _logger;
     private readonly InProcessDispatchSignal _local = new();
     private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationTokenSource _writeStop = new();
     private readonly string _sender = Guid.NewGuid().ToString("N");
     private readonly ConcurrentDictionary<DispatchTopic, bool> _topicsToWrite = new();
     private readonly Channel<bool> _writeWaits =
@@ -64,7 +68,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     /// <param name="time">The clock of the pause before the signal listens again.</param>
     /// <param name="logger">The logger of a connection that does not listen.</param>
     public PostgreSqlDispatchSignal(string connectionString, TimeProvider time, ILogger<PostgreSqlDispatchSignal> logger)
-        : this(() => new NpgsqlConnection(connectionString), ListenConnectionsOf(connectionString), time, logger)
+        : this(WriteConnectionsOf(connectionString), ListenConnectionsOf(connectionString), time, logger)
     {
     }
 
@@ -113,33 +117,56 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
         return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
     }
 
-    /// <summary>Stops the listening connection and the writer.</summary>
-    public void Dispose() => _stop.Cancel();
+    /// <summary>Stops the listening connection and the writer at once. A topic that waits for its write is lost.</summary>
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _writeStop.Cancel();
+        _writeWaits.Writer.TryComplete();
+    }
 
-    /// <summary>Stops the listening connection and the writer, and returns when both ended.</summary>
+    /// <summary>
+    /// Stops the listening connection at once, and the writer after it wrote the topics that wait, or after 2 seconds
+    /// (D467). Returns when both ended.
+    /// </summary>
     /// <returns>A task that completes when both ended.</returns>
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync();
+        _writeWaits.Writer.TryComplete();
+        await _writing.WaitAsync(_writeLimitAtTheDispose, _time).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _writeStop.CancelAsync();
         await Task.WhenAll(_writing, Volatile.Read(ref _listening) ?? Task.CompletedTask).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
+
+    private static Func<NpgsqlConnection> WriteConnectionsOf(string connectionString)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        var writeConnectionString = WithTheDefaultTimeout(new NpgsqlConnectionStringBuilder(connectionString)).ConnectionString;
+        return () => new NpgsqlConnection(writeConnectionString);
     }
 
     private static Func<NpgsqlConnection> ListenConnectionsOf(string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        var listen = new NpgsqlConnectionStringBuilder(connectionString) { Multiplexing = false };
+        var listen = WithTheDefaultTimeout(new NpgsqlConnectionStringBuilder(connectionString) { Multiplexing = false });
         if (listen.KeepAlive == 0)
         {
             listen.KeepAlive = _defaultKeepaliveSeconds;
         }
 
-        if (!SetsATimeout(listen))
-        {
-            listen.Timeout = _defaultConnectTimeoutSeconds;
-        }
-
         var listenConnectionString = listen.ConnectionString;
         return () => new NpgsqlConnection(listenConnectionString);
+    }
+
+    private static NpgsqlConnectionStringBuilder WithTheDefaultTimeout(NpgsqlConnectionStringBuilder connectionString)
+    {
+        if (!SetsATimeout(connectionString))
+        {
+            connectionString.Timeout = _defaultConnectTimeoutSeconds;
+        }
+
+        return connectionString;
     }
 
     /// <summary>
@@ -153,7 +180,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     {
         try
         {
-            await foreach (var _ in _writeWaits.Reader.ReadAllAsync(_stop.Token))
+            await foreach (var _ in _writeWaits.Reader.ReadAllAsync(_writeStop.Token))
             {
                 if (TakeTheTopicsToWrite() is { Length: > 0 } topics)
                 {
@@ -161,7 +188,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
                 }
             }
         }
-        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+        catch (OperationCanceledException) when (_writeStop.IsCancellationRequested)
         {
         }
     }
@@ -178,17 +205,17 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
         try
         {
             await using var connection = _newConnection();
-            await connection.OpenAsync(_stop.Token);
+            await connection.OpenAsync(_writeStop.Token);
             foreach (var topic in topics)
             {
                 await using var command = new NpgsqlCommand(_notify, connection);
                 command.Parameters.AddWithValue("payload", $"{_sender}:{topic.Name}");
-                await command.ExecuteNonQueryAsync(_stop.Token);
+                await command.ExecuteNonQueryAsync(_writeStop.Token);
             }
 
             return null;
         }
-        catch (Exception exception) when (!_stop.IsCancellationRequested)
+        catch (Exception exception) when (!_writeStop.IsCancellationRequested)
         {
             return new Error(Errors.Unavailable, exception.Message, exception);
         }

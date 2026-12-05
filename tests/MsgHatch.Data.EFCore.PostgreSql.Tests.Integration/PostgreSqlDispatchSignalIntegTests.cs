@@ -228,6 +228,22 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
         Assert.Null(await CompletedAsync(wait));
     }
 
+    [Fact]
+    public async Task DisposeAsync_RightAfterANotification_WritesTheNotificationForTheOtherSignal_D467()
+    {
+        // Arrange
+        var notifier = HostOn(_database.ConnectionString, _time);
+        await ListensAsync(Signal);
+        var wait = Signal.WaitAsync(_topic, Ct);
+        await notifier.Signal.NotifyAsync(_topic, Ct);
+
+        // Act
+        await notifier.DisposeAsync();
+
+        // Assert
+        Assert.Null(await CompletedAsync(wait));
+    }
+
     private IDispatchSignal NewSignal() => NewSignal(_database.ConnectionString);
 
     private IDispatchSignal NewSignal(string connectionString)

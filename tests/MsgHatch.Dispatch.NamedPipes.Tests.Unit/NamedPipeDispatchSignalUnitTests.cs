@@ -54,6 +54,21 @@ public sealed class NamedPipeDispatchSignalUnitTests : DispatchSignalTestsBase<I
     }
 
     [Fact]
+    public async Task DisposeAsync_RightAfterANotification_WritesTheNotificationToTheWaitingContainer_D467()
+    {
+        // Arrange
+        var notifier = _hosts.NewHost();
+        var wait = Signal.WaitAsync(_topic, Ct);
+        await notifier.GetRequiredService<IDispatchSignal>().NotifyAsync(_topic, Ct);
+
+        // Act
+        await notifier.DisposeAsync();
+
+        // Assert
+        Assert.Null(await CompletedAsync(wait));
+    }
+
+    [Fact]
     public async Task WaitAsync_LinuxWithTheRuntimeFolderOfTheUser_ServesThePipeInThatFolderAndNotInTheTempFolder_D385()
     {
         // Arrange

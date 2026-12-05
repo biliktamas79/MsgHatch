@@ -113,6 +113,24 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         Assert.Equal(bytesAtTheReturn, network.BytesFromTheClients);
     }
 
+    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    public async Task DisposeAsync_RightAfterANotification_PublishesTheNotificationForTheOtherSignal_D467()
+    {
+        // Arrange
+        var receiver = _hosts.NewSignal();
+        var host = _hosts.NewHost();
+        var notifier = host.GetRequiredService<IDispatchSignal>();
+        await ConnectedAsync(receiver, notifier);
+        var wait = receiver.WaitAsync(_topic, Ct);
+        await notifier.NotifyAsync(_topic, Ct);
+
+        // Act
+        await host.DisposeAsync();
+
+        // Assert
+        Assert.Null(await CompletedAsync(wait));
+    }
+
     private static TcpForwarder NetworkToTheBroker()
     {
         Assert.SkipWhen(RabbitMqBroker.Uri.Scheme == "amqps", "The forwarder of the test gives the broker another host name, which breaks TLS.");

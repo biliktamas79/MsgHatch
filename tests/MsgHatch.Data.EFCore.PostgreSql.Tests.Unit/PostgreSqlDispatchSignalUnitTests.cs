@@ -35,7 +35,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     /// <summary>A real time between two notifications, so the writer of the signal can try a write.</summary>
     private static readonly TimeSpan _timeForAWrite = TimeSpan.FromMilliseconds(20);
 
-    /// <summary>More than the listen timeout of 5 seconds (D461), and less than the default timeout of Npgsql, 15 seconds.</summary>
+    /// <summary>More than the connect timeout of 5 seconds of the signal (D461, D467), and less than the default timeout of Npgsql, 15 seconds.</summary>
     private static readonly TimeSpan _moreThanTheListenTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>More than a timeout of 1 second in the connection string, and less than the listen timeout of 5 seconds.</summary>
@@ -194,6 +194,34 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task NotifyAsync_SilentDatabaseAndNoTimeoutInTheConnectionString_ReturnsUnavailableAfterTheWriteTimeout_D467()
+    {
+        // Arrange
+        using var database = new SilentListener();
+        using var host = HostOn(ConnectionStringOf(database.Port), TestHost.NewFakeTime());
+
+        // Act
+        var error = await NotifyUntilAnErrorAsync(host.Signal, _moreThanTheListenTimeout);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error.Type);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_SilentDatabaseAndATimeoutInTheConnectionString_KeepsTheTimeoutOfTheConnectionString_D467()
+    {
+        // Arrange
+        using var database = new SilentListener();
+        using var host = HostOn($"{ConnectionStringOf(database.Port)};Timeout=1", TestHost.NewFakeTime());
+
+        // Act
+        var error = await NotifyUntilAnErrorAsync(host.Signal, _moreThanATimeoutOf1Second);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error.Type);
+    }
+
+    [Fact]
     public async Task WaitAsync_CallerCancelsWhileItConnects_ReturnsOperationCancelled()
     {
         // Arrange
@@ -214,7 +242,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     public async Task NotifyAsync_AfterAFailedWrite_ReturnsUnavailable()
     {
         // Act
-        var error = await NotifyUntilAnErrorAsync(_signal);
+        var error = await NotifyUntilAnErrorAsync(_signal, TestHost.HangGuard);
 
         // Assert
         Assert.Equal(Errors.Unavailable, error.Type);
@@ -244,7 +272,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         using var host = HostOn(dataSource, ConnectionStringOf(stores.Port), _time);
 
         // Act
-        var error = await NotifyUntilAnErrorAsync(host.Signal);
+        var error = await NotifyUntilAnErrorAsync(host.Signal, TestHost.HangGuard);
 
         // Assert
         Assert.Equal((Errors.Unavailable, true, 0), (error.Type, _database.Connections > 0, stores.Connections));
@@ -275,12 +303,12 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     }
 
     /// <summary>
-    /// Notifies until a notification returns an error. The signal writes the notifications in the background, and only the
-    /// result of the next notification shows that a write failed.
+    /// Notifies until a notification returns an error, for at most <paramref name="limit"/> of real time. The signal writes
+    /// the notifications in the background, and only the result of the next notification shows that a write failed.
     /// </summary>
-    private static async Task<Error> NotifyUntilAnErrorAsync(IDispatchSignal signal)
+    private static async Task<Error> NotifyUntilAnErrorAsync(IDispatchSignal signal, TimeSpan limit)
     {
-        using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
+        using var hang = new CancellationTokenSource(limit, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
         Error? error;
         while ((error = await signal.NotifyAsync(_topic, guard.Token)) is null)

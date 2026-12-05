@@ -192,6 +192,22 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
         Assert.Null(await CompletedAsync(wait));
     }
 
+    [Fact]
+    public async Task DisposeAsync_RightAfterANotification_InsertsTheNotificationForTheOtherSignal_D467()
+    {
+        // Arrange
+        var notifier = HostOn(_connectionString, _database.Database.DatabaseNamespace.DatabaseName, _time);
+        await OpenTheWatchAsync();
+        var wait = Signal.WaitAsync(_topic, Ct);
+        await notifier.Signal.NotifyAsync(_topic, Ct);
+
+        // Act
+        await notifier.DisposeAsync();
+
+        // Assert
+        Assert.Null(await CompletedAsync(wait));
+    }
+
     [Theory]
     [MemberData(nameof(DocumentThatIsNoTopicRows))]
     public async Task WaitAsync_InsertOfADocumentThatIsNoTopic_DoesNotCompleteTheWaitOfItsName_F8(

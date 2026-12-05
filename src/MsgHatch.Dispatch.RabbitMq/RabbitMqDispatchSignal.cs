@@ -18,13 +18,16 @@ namespace MsgHatch.Dispatch.RabbitMq;
 /// its own exclusive queue with a name from the server, and gives each topic of another signal instance to the local
 /// signal. While the signal has no connection, <see cref="WaitAsync"/> and <see cref="NotifyAsync"/> return
 /// <see cref="Errors.Unavailable"/>, so the loop uses its fallback wait (D102, D103). The signal connects again after
-/// <see cref="_reconnectPause"/>. <see cref="DisposeAsync"/> stops the connection, and returns when it is closed. A
-/// container that disposes synchronously calls <see cref="Dispose"/>, which only stops it (F-13).
+/// <see cref="_reconnectPause"/>. <see cref="DisposeAsync"/> starts no new connection, lets the open connection publish the
+/// topics that wait for at most 2 seconds, and returns when the connection is closed (D467). The consumer reads its queue
+/// until that end, because it shares the connection. A container that disposes synchronously calls <see cref="Dispose"/>,
+/// which only stops it (F-13).
 /// </summary>
 internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, TimeProvider time, ILogger<RabbitMqDispatchSignal> logger)
     : IDispatchSignal, IDisposable, IAsyncDisposable
 {
     private static readonly TimeSpan _reconnectPause = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _publishLimitAtTheDispose = TimeSpan.FromSeconds(2);
 
     private readonly InProcessDispatchSignal _local = new();
     private readonly string _instance = Guid.NewGuid().ToString("N");
@@ -35,6 +38,7 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
 
     private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationTokenSource _publishStop = new();
     private readonly Lock _gate = new();
     private Task? _run;
     private CancellationTokenSource? _attempt;
@@ -60,17 +64,29 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
         return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
     }
 
-    public void Dispose() => _stop.Cancel();
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _publishStop.Cancel();
+        _publishNeeded.Writer.TryComplete();
+    }
 
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync();
+        _publishNeeded.Writer.TryComplete();
         Task? run;
         lock (_gate)
         {
             run = _run;
         }
 
+        if (run is not null)
+        {
+            await run.WaitAsync(_publishLimitAtTheDispose, time).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        await _publishStop.CancelAsync();
         if (run is not null)
         {
             await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -142,7 +158,7 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
 
     private async Task ServeAsync()
     {
-        using var lost = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        using var lost = CancellationTokenSource.CreateLinkedTokenSource(_publishStop.Token);
         ShutdownEventArgs? shutdown = null;
         AsyncEventHandler<ShutdownEventArgs> onShutdown = async (_, args) =>
         {
