@@ -57,4 +57,10 @@ internal static partial class Log
         Message = "The dispatch loop of {Topic} released claimed messages at the stop, but the notify of the topic failed: {ErrorCode} {ErrorName} {ErrorMessage}. The loops of other processes claim them at their next poll")]
     public static partial void ReleasedMessagesNotifyFailed(
         this ILogger logger, string topic, int errorCode, string errorName, string? errorMessage, Exception? exception);
+
+    [LoggerMessage(
+        EventId = 1409, Level = LogLevel.Warning,
+        Message = "Channel {Channel} is up again, but the notify of its topic failed: {ErrorCode} {ErrorName} {ErrorMessage}. The loops of the other processes send its messages at their next poll")]
+    public static partial void ChannelUpNotifyFailed(
+        this ILogger logger, string channel, int errorCode, string errorName, string? errorMessage, Exception? exception);
 }

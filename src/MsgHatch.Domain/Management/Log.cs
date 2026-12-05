@@ -40,4 +40,11 @@ internal static partial class Log
         EventId = 1804, Level = LogLevel.Information,
         Message = "Delivery {Operation} deleted {InboxMessages} received and {OutboxMessages} outgoing messages in {ElapsedMs} ms")]
     public static partial void MessagesDeleted(this ILogger logger, string operation, int inboxMessages, int outboxMessages, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 1805, Level = LogLevel.Warning,
+        Message = "Delivery {Operation} of tenant {Tenant} stored its change, but the notify of the topic {Topic} failed: {ErrorCode} {ErrorName} {ErrorMessage}. The loops find the messages at their next poll")]
+    public static partial void ChangeNotifyFailed(
+        this ILogger logger, string operation, string? tenant, string topic, int errorCode, string errorName, string? errorMessage,
+        Exception? exception);
 }

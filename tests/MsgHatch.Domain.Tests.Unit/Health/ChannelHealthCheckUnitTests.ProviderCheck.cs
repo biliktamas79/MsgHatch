@@ -54,6 +54,28 @@ public sealed partial class ChannelHealthCheckUnitTests
     }
 
     [Fact]
+    public async Task CheckHealthAsync_ProviderCheckThatMarksTheChannelUpWithANotifyThatThrows_LogsTheEvents1409And1403_D469()
+    {
+        // Arrange
+        DownChannelsGive(DownForErrors(TestChannel.Id));
+        MarksChangeTheStoredState();
+        var transport = ATransportWhoseCheckGives(null);
+        var signal = Substitute.For<IDispatchSignal>();
+        signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("signal"));
+        await using var provider = _doubles.Build(
+            more: builder => builder.WithChannelHealthCheck(TestChannel.Id).UseDispatchSignal(_ => signal), transports: transport);
+        await provider.CheckAsync(_name, Ct);
+
+        // Act
+        var entry = await provider.CheckUntilAsync(_name, static entry => entry.Data["state"] is "Up", Ct);
+
+        // Assert
+        int[] events = [.. provider.LogRecords().Select(static record => record.Id.Id).Where(static id => id is 1403 or 1409)];
+        Assert.Equal(HealthStatus.Healthy, entry.Status);
+        Assert.Equal([1409, 1403], events);
+    }
+
+    [Fact]
     public async Task CheckHealthAsync_TenRunsDuringAProviderCheck_StartNoSecondProviderCheck_D437()
     {
         // Arrange

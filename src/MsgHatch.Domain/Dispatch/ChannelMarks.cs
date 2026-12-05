@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -13,7 +14,7 @@ namespace MsgHatch.Domain.Dispatch;
 /// <see cref="ChannelDownReason.Errors"/>.
 /// </summary>
 internal sealed class ChannelMarks(
-    IOutboxDispatchStore outbox, IDispatchSignal signal, IOptionsMonitor<ChannelDownOptions> downOptions, TimeProvider time)
+    IOutboxDispatchStore outbox, IDispatchSignal signal, IOptionsMonitor<ChannelDownOptions> downOptions, TimeProvider time, ILogger logger)
 {
     /// <summary>Marks the channel up or down from the result of a check, and gives true when the store changed the state.</summary>
     public ValueTask<ErrorOr<bool>> MarkAsync(ChannelId channel, Error? health, CancellationToken ct) =>
@@ -22,9 +23,9 @@ internal sealed class ChannelMarks(
     private async ValueTask<ErrorOr<bool>> MarkUpAsync(ChannelId channel, CancellationToken ct)
     {
         var up = await outbox.SetChannelUpAsync(channel, ChannelDownReason.Errors, time.GetUtcNowDateTime(), ct);
-        if (up is { IsSuccess: true, Value: true })
+        if (up is { IsSuccess: true, Value: true } && await signal.NotifySafelyAsync(DispatchTopic.ForChannel(channel), ct) is { } error)
         {
-            _ = await signal.NotifyAsync(DispatchTopic.ForChannel(channel), ct);
+            logger.ChannelUpNotifyFailed(channel.Name, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
 
         return up;

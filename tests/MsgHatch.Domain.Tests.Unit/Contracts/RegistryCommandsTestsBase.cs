@@ -9,6 +9,7 @@ using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace MsgHatch.Domain.Tests.Unit.Contracts;
 
@@ -187,6 +188,22 @@ public abstract class RegistryCommandsTestsBase<T>
 
         // Assert
         await signal.Received(1).NotifyAsync(DispatchTopic.ForChannel(TestChannel.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CheckChannelAsync_NewUpRowWithANotifyThatThrows_GivesAChange_D469()
+    {
+        // Arrange
+        var signal = ASignal();
+        signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("signal"));
+        await using var host = await StartWithACheckAsync(error: null, services => services.AddSingleton(signal));
+        await Store(host).SetChannelDownAsync(ADown(ChannelDownReason.Errors), Ct);
+
+        // Act
+        var check = await host.Service(TenantKey.None).CheckChannelAsync(TestChannel.Id, Ct);
+
+        // Assert
+        Assert.Equal((true, true), (check.Value.Healthy, check.Value.Changed));
     }
 
     [Fact]

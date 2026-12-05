@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
@@ -30,7 +31,8 @@ internal sealed class DeliveryManager(
     IDispatchSignal signal,
     IOptionsMonitor<RetryOptions> retryOptions,
     MsgHatchJson json,
-    TimeProvider time) : IDeliveryQueries, IDeliveryCommands
+    TimeProvider time,
+    ILogger logger) : IDeliveryQueries, IDeliveryCommands
 {
     private const int _bulkPageLimit = 500;
 
@@ -45,7 +47,8 @@ internal sealed class DeliveryManager(
             tenantServices.GetRequiredService<IDispatchSignal>(),
             tenantServices.GetRequiredService<IOptionsMonitor<RetryOptions>>(),
             tenantServices.GetRequiredService<MsgHatchJson>(),
-            tenantServices.GetRequiredService<TimeProvider>());
+            tenantServices.GetRequiredService<TimeProvider>(),
+            Loggers.For<DeliveryCommandsLoggingWrapper>(tenantServices));
 
     public async ValueTask<ErrorOr<IReadOnlyList<ChannelStatus>>> GetChannelsAsync(CancellationToken ct)
     {
@@ -85,7 +88,7 @@ internal sealed class DeliveryManager(
             return resumed.Error;
         }
 
-        await NotifyIgnoringErrorsAsync(DispatchTopic.ForChannel(channel), ct);
+        await NotifyAfterTheChangeAsync(nameof(ResumeChannelAsync), DispatchTopic.ForChannel(channel), ct);
         return null;
     }
 
@@ -170,7 +173,7 @@ internal sealed class DeliveryManager(
             async page => await inbox.RetryAsync(IdsOf(page), time.GetUtcNowDateTime(), addedTries, ct));
         if (result is { IsSuccess: true, Value.Changed: > 0 })
         {
-            await NotifyIgnoringErrorsAsync(DispatchTopic.Inbox, ct);
+            await NotifyAfterTheChangeAsync(nameof(RetryReceivedAsync), DispatchTopic.Inbox, ct);
         }
 
         return result;
@@ -198,7 +201,7 @@ internal sealed class DeliveryManager(
             page => RetryEachContentTypeAsync(page, changedChannels, ct));
         foreach (var channel in changedChannels)
         {
-            await NotifyIgnoringErrorsAsync(DispatchTopic.ForChannel(channel), ct);
+            await NotifyAfterTheChangeAsync(nameof(RetryOutgoingAsync), DispatchTopic.ForChannel(channel), ct);
         }
 
         return result;
@@ -305,9 +308,15 @@ internal sealed class DeliveryManager(
 
     /// <summary>
     /// Notifies the loops of a topic after a change. A failed notification does not fail the change, which the store
-    /// already holds: a loop claims the messages at its next poll.
+    /// already holds: it gives the event 1805, and a loop claims the messages at its next poll (D469).
     /// </summary>
-    private async Task NotifyIgnoringErrorsAsync(DispatchTopic topic, CancellationToken ct) => _ = await signal.NotifyAsync(topic, ct);
+    private async Task NotifyAfterTheChangeAsync(string operation, DispatchTopic topic, CancellationToken ct)
+    {
+        if (await signal.NotifySafelyAsync(topic, ct) is { } error)
+        {
+            logger.ChangeNotifyFailed(operation, key.Tenant?.Value, topic.Name, error.Type.Code, error.Type.Name, error.Message, error.Exception);
+        }
+    }
 
     private static ChannelStatus StatusOf(ChannelDescriptor descriptor, IReadOnlyList<ChannelDown> downs, IReadOnlyList<MessageCount> counts)
     {

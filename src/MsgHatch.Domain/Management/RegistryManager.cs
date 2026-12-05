@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -22,17 +24,18 @@ namespace MsgHatch.Domain.Management;
 /// </summary>
 internal sealed class RegistryManager(
     TenantKey key, IMessageRegistry registry, IRegistryWriter? writer, IOutboxDispatchStore outbox, IEnumerable<ITransport> transports,
-    IOptionsMonitor<ChannelDownOptions> downOptions, IDispatchSignal signal, TimeProvider time, ProviderAnswers answers)
+    IOptionsMonitor<ChannelDownOptions> downOptions, IDispatchSignal signal, TimeProvider time, ProviderAnswers answers, ILogger dispatchLogger)
     : IRegistryQueries, IRegistryCommands
 {
-    private readonly ChannelMarks _marks = new(outbox, signal, downOptions, time);
+    private readonly ChannelMarks _marks = new(outbox, signal, downOptions, time, dispatchLogger);
 
     public static RegistryManager Create(IServiceProvider services, TenantKey key) =>
         new(
             key, services.GetRequiredService<IMessageRegistry>(), services.GetService<IRegistryWriter>(),
             services.GetRequiredService<IOutboxDispatchStore>(), services.GetServices<ITransport>(),
             services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>(), services.GetRequiredService<IDispatchSignal>(),
-            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ProviderAnswers>());
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ProviderAnswers>(),
+            Loggers.For<OutboxDispatcher>(services));
 
     public async ValueTask<ErrorOr<IReadOnlyList<RegistryChannel>>> GetChannelsAsync(CancellationToken ct)
     {

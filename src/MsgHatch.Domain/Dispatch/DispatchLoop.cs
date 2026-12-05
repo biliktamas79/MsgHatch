@@ -368,22 +368,10 @@ internal sealed class DispatchLoop<T>(
         }
 
         logger.ClaimedMessagesReleased(work.Topic.Name, released.Value, messages.Count);
-        if (released.Value > 0 && await NotifySafelyAsync(recordCt) is { } notifyError)
+        if (released.Value > 0 && await signal.NotifySafelyAsync(work.Topic, recordCt) is { } notifyError)
         {
             logger.ReleasedMessagesNotifyFailed(
                 work.Topic.Name, notifyError.Type.Code, notifyError.Type.Name, notifyError.Message, notifyError.Exception);
-        }
-    }
-
-    private async ValueTask<Error?> NotifySafelyAsync(CancellationToken recordCt)
-    {
-        try
-        {
-            return await signal.NotifyAsync(work.Topic, recordCt);
-        }
-        catch (Exception exception)
-        {
-            return Boundary.ErrorOf(exception);
         }
     }
 

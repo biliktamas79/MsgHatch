@@ -142,7 +142,8 @@ public sealed partial class MsgHatchBuilder
                     services.GetServices<ITransport>().FirstOrDefault(transport => transport.Channel == channel),
                     services.GetRequiredService<ProviderAnswers>().Of(channel),
                     new ChannelMarks(
-                        store, services.GetRequiredService<IDispatchSignal>(), services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>(), time),
+                        store, services.GetRequiredService<IDispatchSignal>(), services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>(), time,
+                        Loggers.For<OutboxDispatcher>(services)),
                     Loggers.For<OutboxDispatcher>(services));
                 return new HealthCheckRegistration(
                     options.Name, _ => check, HealthStatus.Degraded, HealthCheckTags.Of(options.Tags, "msghatch-channel"), options.Timeout);
