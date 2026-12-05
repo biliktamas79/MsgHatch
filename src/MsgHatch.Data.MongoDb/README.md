@@ -61,7 +61,7 @@ services.AddMsgHatch()
     .UseMongoDbDispatchSignal();
 ```
 
-`DisposeAsync` of the signal stops the watch at once, and inserts the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once (D467). `Dispose` stops both at once.
+`DisposeAsync` of the signal stops the watch at once, and inserts the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once (D467). `Dispose` stops both at once. At the stop, the signal closes the cursor of the watch in the background, because MongoDB.Driver waits up to 10 seconds for the kill of a cursor when the server does not answer.
 
 ## Health check
 
@@ -72,6 +72,7 @@ The inbox store and the outbox store implement `CheckHealthAsync` of their dispa
 ### 0.24.1 (2026-12-05)
 
 - `DisposeAsync` of the MongoDB signal inserts the waiting notifications for at most 2 seconds before the writer stops, while the watch stops at once (D467). Before, the dispose stopped the writer first, so the notification of the release at the stop could be lost.
+- At the stop, the signal closes the cursor of its watch in the background (D467). MongoDB.Driver waits up to 10 seconds for the kill of a cursor when the server does not answer, and this wait held `Dispose` and `DisposeAsync` for 10 seconds or more.
 
 ### 0.24.0 (2026-12-05)
 

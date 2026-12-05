@@ -96,7 +96,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/TestListeners.cs" Link="Shared/TestListeners.cs"
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.PostgreSql.Tests.Unit'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/TcpForwarder.cs" Link="Shared/TcpForwarder.cs"
-      Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.PostgreSql.Tests.Integration'" />
+      Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.PostgreSql.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/DispatchSignalHost.cs" Link="Shared/DispatchSignalHost.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Data.EFCore.PostgreSql.Tests')) Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ContractEnums.cs" Link="Shared/ContractEnums.cs"

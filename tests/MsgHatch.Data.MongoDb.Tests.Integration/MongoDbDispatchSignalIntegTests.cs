@@ -209,6 +209,35 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
     }
 
     [Theory]
+    [InlineData("no notification waits for its insert", false)]
+    [InlineData("a notification waits for its insert", true)]
+    public async Task DisposeAsync_ServerThatStopsAnswering_EndsWithinTheInsertLimitOfTwoSeconds_D467(string row, bool aNotificationWaits)
+    {
+        // Arrange
+        var url = new MongoUrlBuilder(_connectionString);
+        using var forwarder = new TcpForwarder(url.Server.Host, url.Server.Port);
+        (url.Server, url.DirectConnection, url.ReplicaSetName) = (new MongoServerAddress("127.0.0.1", forwarder.Port), true, null);
+        await using var host = new DispatchSignalHost(TestHost.CreateServices(TimeProvider.System), builder => builder
+            .UseMongoDbStores(options => (options.ConnectionString, options.DatabaseName) = (url.ToString(), _database.Database.DatabaseNamespace.DatabaseName))
+            .UseMongoDbDispatchSignal());
+        await SignalWatch.OpenAsync(host.Signal, _database);
+        forwarder.Pause(); // the server stops answering, and each socket stays open
+        if (aNotificationWaits)
+        {
+            await host.Signal.NotifyAsync(_topic, Ct);
+        }
+
+        var start = TimeProvider.System.GetTimestamp();
+
+        // Act
+        await host.DisposeAsync().AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        var elapsed = TimeProvider.System.GetElapsedTime(start);
+        Assert.True(elapsed <= TimeSpan.FromSeconds(4), $"{row}: the dispose took {elapsed.TotalMilliseconds:F0} ms.");
+    }
+
+    [Theory]
     [MemberData(nameof(DocumentThatIsNoTopicRows))]
     public async Task WaitAsync_InsertOfADocumentThatIsNoTopic_DoesNotCompleteTheWaitOfItsName_F8(
         string row, string collection, BsonDocument document, string topicName)

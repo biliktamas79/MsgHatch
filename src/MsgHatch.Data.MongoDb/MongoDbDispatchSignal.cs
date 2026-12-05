@@ -225,17 +225,24 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     {
         try
         {
-            using var changes = await _database.WatchAsync(_insertsOfOthers, cancellationToken: _stop.Token);
-            WorksAgain();
-            while (await changes.MoveNextAsync(_stop.Token))
+            var changes = await _database.WatchAsync(_insertsOfOthers, cancellationToken: _stop.Token);
+            try
             {
-                foreach (var change in changes.Current)
+                WorksAgain();
+                while (await changes.MoveNextAsync(_stop.Token))
                 {
-                    if (TopicOf(change) is { } topic)
+                    foreach (var change in changes.Current)
                     {
-                        await _local.NotifyAsync(topic, CancellationToken.None);
+                        if (TopicOf(change) is { } topic)
+                        {
+                            await _local.NotifyAsync(topic, CancellationToken.None);
+                        }
                     }
                 }
+            }
+            finally
+            {
+                CloseWithoutHoldingTheStop(changes);
             }
 
             return null;
@@ -243,6 +250,23 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
         catch (Exception exception) when (!_stop.IsCancellationRequested)
         {
             return exception;
+        }
+    }
+
+    /// <summary>
+    /// MongoDB.Driver closes a cursor in its <c>Dispose</c> with a kill command, and waits for it up to 10 seconds on the
+    /// thread of the dispose, with no token and no setting. At the stop, the dispose can run inside the cancel of the stop
+    /// token. So at the stop the dispose runs on the thread pool, and the stop of the signal does not wait for it (D467).
+    /// </summary>
+    private void CloseWithoutHoldingTheStop(IDisposable changes)
+    {
+        if (_stop.IsCancellationRequested)
+        {
+            _ = Task.Run(changes.Dispose);
+        }
+        else
+        {
+            changes.Dispose();
         }
     }
 
