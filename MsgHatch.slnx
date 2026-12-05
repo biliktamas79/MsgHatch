@@ -45,6 +45,9 @@
     <Project Path="src/MsgHatch.Dispatch.NamedPipes/MsgHatch.Dispatch.NamedPipes.csproj" />
     <Project Path="src/MsgHatch.Dispatch.RabbitMq/MsgHatch.Dispatch.RabbitMq.csproj" />
   </Folder>
+  <Folder Name="/src/Inbound/">
+    <Project Path="src/MsgHatch.Inbound.MassTransit/MsgHatch.Inbound.MassTransit.csproj" />
+  </Folder>
   <Folder Name="/src/Subscriptions/">
     <Project Path="src/MsgHatch.Subscriptions/MsgHatch.Subscriptions.csproj" />
     <Project Path="src/MsgHatch.Subscriptions.AdminUI/MsgHatch.Subscriptions.AdminUI.csproj" />
@@ -126,6 +129,9 @@
     <Project Path="tests/MsgHatch.Dispatch.NamedPipes.Tests.Unit/MsgHatch.Dispatch.NamedPipes.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Dispatch.RabbitMq.Tests.Integration/MsgHatch.Dispatch.RabbitMq.Tests.Integration.csproj" />
     <Project Path="tests/MsgHatch.Dispatch.RabbitMq.Tests.Unit/MsgHatch.Dispatch.RabbitMq.Tests.Unit.csproj" />
+  </Folder>
+  <Folder Name="/tests/Inbound/">
+    <Project Path="tests/MsgHatch.Inbound.MassTransit.Tests.Unit/MsgHatch.Inbound.MassTransit.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/tests/Subscriptions/">
     <Project Path="tests/MsgHatch.Subscriptions.AdminUI.Tests.Unit/MsgHatch.Subscriptions.AdminUI.Tests.Unit.csproj" />

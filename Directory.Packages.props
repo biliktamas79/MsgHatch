@@ -38,6 +38,10 @@
     <PackageVersion Include="WolverineFx" Version="6.*" />
   </ItemGroup>
 
+  <ItemGroup Label="MsgHatch.Inbound.MassTransit: MassTransit 9 and later need a commercial license (section 5.5)">
+    <PackageVersion Include="MassTransit" Version="8.*" />
+  </ItemGroup>
+
   <ItemGroup Label="MsgHatch.Channels.Broker.AmazonSns">
     <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.*" />
   </ItemGroup>
