@@ -61,6 +61,13 @@ With the switch `-IncludeIntegration`, the script also runs each integration tes
 pwsh ./coverage.ps1 -IncludeIntegration
 ```
 
+To run several integration test projects, build the solution one time, and then run each project one at a time with `--no-build`. Each shared project then builds only one time:
+
+```bash
+dotnet build MsgHatch.slnx
+dotnet test tests/MsgHatch.Data.EFCore.Tests.Integration --no-build
+```
+
 From phase 41 on, the pack check (PowerShell 7). It packs the 46 packages in Release into `artifacts/packages`, and fails when a package has a wrong version, wrong metadata, or missing content (section 5.6 of the design). The GitHub workflow `.github/workflows/build.yml` runs `coverage.ps1` and `pack.ps1 -VersionSuffix ci.<run number>` on `ubuntu-latest` on each push of a branch and each pull request, and publishes to nuget.org only on a tag `v<version>`. Never push a tag `v*` unless the owner asks:
 
 ```bash
