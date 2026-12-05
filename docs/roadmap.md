@@ -7318,16 +7318,27 @@ Tests, each one failed first:
   - A sync `SaveChanges` with a notify that throws logs the event 2700.
 - The `ReadmeUnitTests` of `MsgHatch.Domain`, `MsgHatch.Data.EFCore`, and `MsgHatch.Subscriptions.Data.EFCore` check their regions and options tables.
 
-Commits, one for each concern, with its tests and its README entries:
-1. "Plan phase 77 with D469 and D470 of the notify after a stored change"
-2. "Log a failed notify after a delivery command and a channel mark" (items 1 to 3)
-3. "Catch an exception of the inbox wake after the commit of the host" (item 6)
-4. "Describe the notify after a stored change in the design" (item 4)
-5. "Raise the version to 0.24.2" (item 5)
+Commits, one for each concern, with its tests and its README entries (status: done, version 0.24.2):
+1. `5dd4742` "Plan phase 77 with D469 and D470 of the notify after a stored change"
+2. `947e7fb` "Log a failed notify after a delivery command and a channel mark" (items 1 to 3)
+3. `ffbb882` "Catch an exception of the inbox wake after the commit of the host" (item 6)
+4. `b6eedf1` "Describe the notify after a stored change in the design" (item 4)
+5. `4fea157` "Raise the version to 0.24.2" (item 5)
 6. "Record the commits and the checked facts of phase 77 in the plan"
 7. "Record phase 77 as done in README and AGENTS.md"
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.2, and `pwsh ./aot-check.ps1` passes with no change of its list.
+
+Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with the .NET SDK 10.0.404, with no download:
+
+| Fact | Source |
+|---|---|
+| The tag `phase-76` does not exist yet, so the phase starts on `9f093ca`. The facts of the code in the plan are from `9f093ca`. | `git log` |
+| Each new test failed first. On the old code, 5 of the 6 new tests of `DeliveryManagerCommandsUnitTests` failed: the exception of the notify left the command, or no record 1805 existed. The test of a notify that works passed. The new contract test of `CheckChannelAsync` failed with the exception of the notify. The new provider check test failed at the hang guard of 30 seconds, because the state never became "Up": the exception skipped `_state.Refresh()`. The 3 new tests of the inbox wake failed. A helper with no catch of the cancel failed the test of a cancelled caller. | The first runs and the break run, restored with a copy and compared |
+| The contract test of `CheckChannelAsync` asserts only the result of the check, because the HTTP host of `MsgHatch.Api.Client.Tests.Unit` has no fake log collector, and a contract test asserts only what a caller sees. The provider check test covers the event 1409, which `ChannelMarks` writes for both callers. | The first run of `MsgHatch.Api.Client.Tests.Unit` |
+| `Assert.Equal` on a tuple that holds an `int[]` compares the array by reference, so the provider check test asserts the status and the events apart. | The first run of the provider check test |
+| `NotificationPipeline.NotifyAsync` keeps its own catch and the event 1010, as the plan says. | Commit 2 |
+| On `main` at `4fea157`, `pwsh ./coverage.ps1` passes: one build of the solution with no warning, 54 test projects with `--no-build`, 9637 tests passed, 2 skipped, 0 failed, and a line coverage of 96.3 %. `pwsh ./pack.ps1` passes with 46 packages of 0.24.2, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. | The scripts |
 
 ### Later phases
 
