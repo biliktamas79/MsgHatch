@@ -456,6 +456,12 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ## Version history
 
+### 0.23.0 (2026-12-05)
+
+- `TelemetryOptions` has `InboxTrace` of the new enum `InboxTraceMode`, in the section `Telemetry` under the root, and `ConfigureTelemetry` changes it in code (D453). The mode `Parent` makes the `process` span of the first try of an inbox message a child of its stored trace context, with a link to it and to the ambient span (D452). The default `Link` keeps the new trace with a link.
+- An inbox message with no `process` span gives its stored trace context to its outgoing messages, in place of the id of the current activity of the loop (D455).
+- The inbox loop and the outbox loop of each channel begin the logger scope `LinkedTraceId` for each message with a stored trace context, so each log record of the work of the message has the trace id of the stage before it (D454).
+
 ### 0.22.0 (2026-12-05)
 
 - Breaking: `IInboxDispatchStore` and `IOutboxDispatchStore` get `ValueTask<Error?> CheckHealthAsync(CancellationToken ct)`, so a host with its own dispatch store implements it (D439, D441).
