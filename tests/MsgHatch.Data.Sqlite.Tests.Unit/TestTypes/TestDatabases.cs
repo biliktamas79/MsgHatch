@@ -67,10 +67,19 @@ public static class TestDatabases
         return command.ExecuteNonQuery();
     }
 
-    /// <summary>A second connection that holds a <c>BEGIN IMMEDIATE</c> transaction with one change, until the test commits or disposes it.</summary>
+    /// <summary>
+    /// A second connection that holds a <c>BEGIN IMMEDIATE</c> transaction with one change, until the test commits or disposes
+    /// it. Its commit does not flush the disk, so the time of a writer that waits for the lock holds no flush of this commit.
+    /// </summary>
     public static HeldWrite HoldWrite(string connectionString, string sql)
     {
         var connection = Open(connectionString);
+        using (var noFlush = connection.CreateCommand())
+        {
+            noFlush.CommandText = "PRAGMA synchronous = OFF;";
+            noFlush.ExecuteNonQuery();
+        }
+
         var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
