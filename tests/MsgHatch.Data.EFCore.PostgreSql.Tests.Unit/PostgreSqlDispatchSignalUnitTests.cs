@@ -13,6 +13,9 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Tests.Unit;
 /// The PostgreSQL dispatch signal with no server (D334): a listener closes each connection, so each connect fails, or a
 /// silent listener keeps the connect in the handshake of Npgsql. One open of Npgsql can make several TCP connections, one
 /// for each SSL mode that it tries, so a test compares the count of connections with the count after the first listen.
+/// The connection string turns off the GSSAPI encryption: with its default <c>Prefer</c>, Npgsql on a machine with GSSAPI
+/// credentials first opens a connection with it, closes the connection, and opens a second one, so the count of
+/// connections depends on the machine.
 /// The tests wait for the connect with real time and <see cref="TestHost.HangGuard"/>, and end the pause with the fake
 /// clock. The integration tests cover the notifications between signals on a server.
 /// </summary>
@@ -222,7 +225,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     /// <summary>Starts the listening connection: a wait with a cancelled token starts it, and returns at once.</summary>
     private static async Task StartTheListenAsync(IDispatchSignal signal) => _ = await signal.WaitAsync(_topic, new CancellationToken(canceled: true));
 
-    private static string ConnectionStringOf(int port) => $"Host=127.0.0.1;Port={port};Database=signal";
+    private static string ConnectionStringOf(int port) => $"Host=127.0.0.1;Port={port};Database=signal;GssEncryptionMode=Disable";
 
     private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
