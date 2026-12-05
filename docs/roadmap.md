@@ -6816,6 +6816,109 @@ Before commit 1, the plan goes onto the commit of phase 71 on `main`, so that th
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with the new dependency of `MsgHatch.Domain`, `pwsh ./aot-check.ps1` passes, and `ExampleApp` answers `/health`, `/health/live`, and `/health/ready`. The contract tests of `CheckHealthAsync` run on the servers of the integration projects when the owner asks for that run.
 
+### Phase 74: Trace of the inbox stage and the linked trace id in the logs
+
+Goal: a host that sends its traces and logs to Seq, or to another backend that builds a trace only from the parent ids, sees the request and the inbox stage of an event in one trace, and finds the logs of the next stage with one query. On the first try of an inbox message, the `process` span can be a child of the stored trace context (D452, D453). The logs of the inbox stage and of each send get the trace id of the earlier stage as `LinkedTraceId` (D454, D455).
+
+Starting point: the commits of phase 72 (D456). Today MsgHatch gives the request, the inbox stage, and each send as separate traces, which only span links join (D132). Seq builds a trace only from the parent ids, so it does not join them. The owner chose two options: the parent mode for the first try of an inbox message, opt-in, and the linked trace id in the logs (the brief of phase 74). The owner then chose the recommendation of D452, D454, D455, and D456, and `TelemetryOptions` for D453 (2026-12-05). The owner approved the plan of phase 74 with D452 to D456: "Approve it" (2026-12-05). The facts of the code below are from `7881d58`, at the version 0.19.0:
+- `ProcessSpan.Start` of `ProcessAsync` starts the `process` span as a child of `Activity.Current`. `ProcessSpan.StartForReceived` of the inbox processor calls `TraceParents.StartInANewTrace`, which sets `Activity.Current` to null, and starts the span with `parentContext: default` and a link to `ReceivedMessage.TraceParent` (D132).
+- `TraceParents.LinksTo` parses the stored text with `ActivityContext.TryParse(text, null, out context)`, which gives `IsRemote` false.
+- `ProcessSpan.TraceParent` is the id of the span, else the id of `Activity.Current` at the start of the span. The pipeline gives it to each outgoing message through `OutgoingDefaults`. So with no span, the outgoing messages of an inbox message get the context of the loop.
+- `OutboxChannelWork.SendAsync` starts each `send` span with `SendSpan.Start`, in a new trace with a link to `OutgoingMessage.TraceParent`. The span covers the call of the transport and the record of the try. An expired message, a suppressed test message, and a failed upgrade get no `send` span, and `PublishAsync` records their tries.
+- `InboxWork.ProcessAsync` runs the pipeline in a new DI scope through `MessageRegistration`, which calls `NotificationPipeline.ProcessReceivedAsync`, its only caller. Then it records the try. The `process` span ends before the record, and before the events 1401 `ReceivedMessageFailed` and `ReceivedMessageLeaseLost`.
+- The inbox loop logs with `Loggers.For<InboxProcessor>(services)`, and the outbox loops with the logger of the outbox dispatcher. Both come from the logger factory of the host. No code of `src` calls `BeginScope`.
+- `AddCoreOptions` of `AddMsgHatch` binds `MsgHatchOptions` from the root, and `RetryOptions` and `DispatchOptions` with `setup.SectionPathOf(SectionKey)`, each with `ValidateOnStart` and its source-generated validator. `MsgHatchBuilder.ConfigureInboxDispatch` changes `DispatchOptions` in code with `Services.Configure`. No options class of `MsgHatch.Domain.Telemetry` exists. `TestDeliveryOptions.Mode` has `[EnumDataType]`, and the source-generated validator checks it.
+- `MsgHatchTelemetry` names the semantic conventions 1.44.0. The README of `MsgHatch.Domain` has no section about traces, and its section "Options" has no table of telemetry options.
+- The test host of `MsgHatch.Domain.Tests.Unit` calls `AddFakeLogging`. The telemetry tests run in the xUnit collection `Telemetry`.
+- Section 4.11: a send of `DispatchPendingAsync` allocates 115 B, and the target is at most 120 B. The messages of `PerfOutboxStore` have no trace context, so the benchmark cannot see a cost that depends on it.
+- D421 and the README of `MsgHatch.Inbound.MassTransit` of phase 71 tell a host that the inbox processor links to the span of MassTransit when the mode is `Accept`.
+- `docs/architecture.md` draws no trace, so the phase does not change it.
+
+Checked facts (2026-12-05, from the pages of the semantic conventions, Seq, Aspire, and OpenTelemetry .NET, and a probe program in a temporary folder with .NET 10.0.15, `OpenTelemetry` 1.21.0, `Microsoft.Extensions.Diagnostics.Testing` 10.11.1, `Serilog` 4.3.1, and `Serilog.Extensions.Logging` 10.0.0 from the local NuGet cache):
+
+| Fact | Source |
+|---|---|
+| The section "Message creation context as parent of "Process" span" says: "Exclusively for single messages scenarios, the "Process" span MAY use the message's creation context as its parent", "It is NOT RECOMMENDED to use the message creation context as the parent of "Process" spans (by default)", and "it SHOULD add the ambient context as a link". Instrumentations "SHOULD document whether they use the message creation context", and "MAY provide configuration options". The same text is in v1.44.0 and on `main`. | `https://github.com/open-telemetry/semantic-conventions/blob/v1.44.0/docs/messaging/messaging-spans.md`, and the same file on `main` |
+| The section "Consumer spans" says: "For each message it accounts for, the "Process" or "Receive" span SHOULD link to the message's creation context." It gives the batches and an ambient context, for example an HTTP server span, as the reasons for links. The document has the status Development. The latest release is v1.45.0 of 2026-11-02. | The same file, and the latest release of `open-telemetry/semantic-conventions` |
+| Seq takes an event as a span when it has `@SpanId`, `@Start`, and `@TraceId`, and a child span has the id of its parent in `@ParentId`. Neither the page of the tracing nor the page of the OpenTelemetry ingestion mentions span links. The OTLP page puts the resource attributes into `@Resource`, apart from `@Properties`, and does not say how it stores the attributes of a log record. | `https://datalust.co/docs/tracing`, `https://datalust.co/docs/ingestion-with-opentelemetry` |
+| The span model of the Aspire dashboard has `Links` and `BackLinks`. The page "Explore the dashboard" does not mention span links, so the display is not confirmed. | `OtlpSpan.cs` of `src/Aspire.Dashboard/Otlp/Model` in the Aspire repository, `https://aspire.dev/dashboard/explore/` |
+| `IncludeScopes` of the OpenTelemetry logging provider is off by default. With it, the OTLP exporter writes the pairs of each scope as attributes of the log record, and ignores the key `{OriginalFormat}`. | `docs/logs/customizing-the-sdk/README.md`, `OpenTelemetryLoggerOptions.cs`, and the README and `ProtobufOtlpLogSerializer.cs` of `OpenTelemetry.Exporter.OpenTelemetryProtocol` in `open-telemetry/opentelemetry-dotnet` |
+| `ActivityContext.TryParse(text, null, out context)` gives `IsRemote` false, and the overload with `isRemote: true` gives true. `StartActivity` with an explicit parent context and an ambient activity gives a child of the explicit parent, with `HasRemoteParent` true and its link. | The probe |
+| With the default sampler of the OpenTelemetry SDK, a remote parent with the flag "not sampled" gives an activity that is not recorded, with `IsAllDataRequested` false and an id with the flag `00`. A local parent with the same flag gives no activity. A span with no parent and a link is recorded. | The probe |
+| A scope that a logger of one category begins reaches the records of a logger of another category of the same factory: in the OpenTelemetry provider only with `IncludeScopes` true, in `Serilog.Extensions.Logging` as a property with no `Enrich.FromLogContext`, and in `FakeLoggerProvider` in `FakeLogRecord.Scopes`. A record after the end of the scope has no scope. | The probe |
+| One `BeginScope` and its `Dispose` allocated 208 B with the OpenTelemetry provider, 48 B with a logger factory with no provider, and 0 B with `NullLogger`, with the state made one time, in a Release build. | The probe |
+| No probe downloaded a package: the cache had 1,172 package folders before and after the run. | The probe run |
+
+1. The options (D453), in `MsgHatch.Domain.Telemetry`:
+   - The public enum `InboxTraceMode` with `Link` (0) and `Parent`.
+   - The public sealed class `TelemetryOptions` with `const string SectionKey = "Telemetry"`, and `InboxTrace` with the default `Link` and `[EnumDataType(typeof(InboxTraceMode))]`. The XML docs state the two modes and D452.
+   - The internal source-generated validator `TelemetryOptionsValidator` (D64).
+   - `AddCoreOptions` binds the class from `setup.SectionPathOf(TelemetryOptions.SectionKey)`, with `ValidateOnStart` and the validator.
+   - `MsgHatchBuilder.ConfigureTelemetry(Action<TelemetryOptions> configure)` calls `Services.Configure`, as `ConfigureInboxDispatch` does, and throws `ArgumentNullException` for a null action.
+
+   | Option | Type | Default | Rule |
+   |---|---|---|---|
+   | `InboxTrace` | `InboxTraceMode` | `Link` | `Link` or `Parent` (D452). A value that the enum does not define fails. |
+2. The parent mode (D452):
+   - `TraceParents` parses a stored text with `isRemote: true`, for a link and for a parent.
+   - `TraceParents.StartAsAChild(operation, destination, kind, traceParent)` starts the span with the stored context as its parent context. Its links are the stored context and, when `Activity.Current` has the W3C id format, the context of that ambient activity. A text that does not parse starts the span as `StartInANewTrace` does.
+   - `NotificationPipeline` reads `InboxTrace` from `IOptions<TelemetryOptions>` one time, and gives it to `ProcessSpan.StartForReceived`. The span uses `StartAsAChild` when the mode is `Parent` and `received.Delivery.TryCount` is 0, else `StartInANewTrace`, as today.
+   - The XML docs of `ProcessSpan`, `TraceParents`, and `ProcessReceivedAsync` state the two modes.
+3. The context with no inbox span (D455): `ProcessSpan.StartForReceived` gives `received.TraceParent` as the fallback of `TraceParent`, in place of the id of `Activity.Current`. `ProcessSpan.Start` of `ProcessAsync` does not change.
+4. The linked trace id (D454):
+   - The internal sealed class `LinkedTraceScope` of `MsgHatch.Domain.Telemetry` is the scope state: an `IReadOnlyList<KeyValuePair<string, object?>>` with the one pair `LinkedTraceId`, and `ToString` "LinkedTraceId:{id}". It makes the text of the trace id at the first read, and keeps it.
+   - `LinkedTraceScope.Begin(ILogger logger, string? traceParent)` gives null and allocates nothing for a null text or a text that `ActivityContext.TryParse` refuses. Else it gives the scope of the logger.
+   - `InboxWork.ProcessAsync` begins the scope with the stored context of the message before the pipeline, and ends it after the record of the try and the log events of the message.
+   - `OutboxChannelWork.ProcessAsync` begins the scope with the stored context of the message around `PublishAsync`, so a try with no send and a send both have it.
+   - The code has the comment `ponytail: one scope for each message, a property of each log method if the bytes of the scope count in a host`.
+5. The benchmark: `OutboxDispatcherPerfTests` gets the batch of 100 messages with a trace context on each message, and a logger factory with a provider of the benchmark project that implements `ISupportExternalScope`. So it needs no new package. Section 4.11 gets the bytes for each message, and the scope in the budget lines "Each send" and "Each event". There is no benchmark of the inbox loop, so the bytes of the inbox scope come from the probe.
+6. The design: section 3 keeps D452 to D456. D132 names D452 and D455. Section 4.21: the row of the `process` span gets the parent mode, the rules of the trace context get D455, and a new paragraph "Linked trace id in the logs" gives D454 with the settings of the providers and a Seq query. Section 4.16 names the scope `LinkedTraceId`, the one scope of the library. D421 gets one sentence: with `Accept` and `Parent`, the inbox span of the first try is a child of the span of MassTransit.
+7. The READMEs:
+   - `MsgHatch.Domain` gets the section "Traces and logs": the `AddSource` and `AddMeter` calls, the two modes of `InboxTrace` with the trade-offs of D452, the scope `LinkedTraceId` with the settings of the OpenTelemetry provider, Serilog, and the console provider, the Seq query `@TraceId = 'A' or LinkedTraceId = 'A'`, and the bytes of a scope. Its section "Options" gets the table of `TelemetryOptions` in the section `Telemetry` under the root, with `ConfigureTelemetry`.
+   - `MsgHatch.Inbound.MassTransit` gets the sentence of D421 in its trace setup, with no version entry, because its code does not change.
+   - The root `README.md` names the parent mode and the linked trace id in its line about traces and metrics.
+8. `VersionPrefix` 0.23.0 (D456). The README of `MsgHatch.Domain` gets the entry 0.23.0. The texts of the version in the release phase become 0.23.0.
+
+Not in this phase:
+- A parent mode for the `send` spans (D132, D452).
+- The trace id of the request in the logs of a send after an inbox stage in the link mode. Each outgoing message then needs the context of its received message, which changes the stored formats.
+- A span attribute or a metric tag with the linked trace id (D37).
+- The trace state. The comment `ponytail: traceparent only` of `TraceParents` stays.
+- A new version of the semantic conventions in `MsgHatchTelemetry`. The rule of D452 is the same in 1.44.0 and on `main`.
+- An option that turns off the scope, the second alternative of D454.
+- A benchmark of the inbox loop.
+
+Checks before the code: none. The checked facts settle each behavior of .NET, the OpenTelemetry SDK, Serilog, and the fake logger that the plan depends on.
+
+Tests, each one failed first:
+- `InboxProcessorUnitTests.Telemetry.cs`, in the collection `Telemetry`:
+  - `Parent`, first try: the `process` span has the trace id of the stored context, its span id as the parent, `HasRemoteParent` true, and one link to it.
+  - `Parent`, first try in `ProcessPendingAsync` inside an activity of the test: two links, the stored context and the activity.
+  - `Parent`, a message with `TryCount` 1: a new trace with one link, as in the link mode.
+  - `Parent`, a theory over a null and an invalid stored text: a new trace with no link.
+  - `Parent`, a stored context with the flag `00` and a listener that samples as the parent: the span is not recorded, and each outgoing message has the id of the span with the flag `00`.
+  - The default mode: the span is in a new trace with a link, as the test of today shows.
+  - No listener, a theory over both modes: each outgoing message has the stored context of the received message (D455).
+- `InboxProcessorUnitTests.LinkedTraceId.cs`: a router double that logs through a logger of the test host, the event 1013 of a failed route, the event 1401 of a router that throws, and the record of the try each have the one scope pair `LinkedTraceId` with the trace id of the stored context. A message with no stored context gives records with no scope.
+- `OutboxDispatcherUnitTests.LinkedTraceId.cs`: a transport double that logs, the record of the try, the event 1400 of a transport that throws, an expired message, and a suppressed test message each have the scope pair with the trace id of `OutgoingMessage.TraceParent`. A message with no trace context gives records with no scope.
+- `TelemetryOptionsValidatorUnitTests`: `Link` and `Parent` pass, and `(InboxTraceMode)2` fails with the name `InboxTrace`.
+- `ServiceCollectionExtensionsUnitTests`: `{root}:Telemetry:InboxTrace` with `Parent` binds, also under the roots `Messaging` and `App:Messaging`. A value of `ConfigureTelemetry` wins in each order of the calls. An undefined value fails the start of the host. A null action of `ConfigureTelemetry` throws `ArgumentNullException`.
+- `ReadmeUnitTests` of `MsgHatch.Domain`: the options table of `TelemetryOptions` and the code blocks of the section "Traces and logs". `PublicSurfaceUnitTests` and `PublicRecordsUnitTests` of `MsgHatch.Domain` pass.
+- The new benchmark of item 5, in a Release run.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 74 with D452 to D456 of the inbox trace mode and the linked trace id"
+2. "Add the parent mode of the inbox process span" (D452, D453)
+3. "Give the stored trace context to the outgoing messages of an inbox message with no span" (D455)
+4. "Log the trace id of the earlier stage in a scope of each inbox message and each send" (D454)
+5. "Measure the scope of the linked trace id in the dispatch benchmark" (item 5)
+6. "Describe the inbox trace mode and the linked trace id in the design and the READMEs" (items 6 and 7)
+7. "Raise the version to 0.23.0" (D456)
+8. "Record the commits and the checked facts of phase 74 in the plan"
+9. "Record phase 74 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.23.0, and `pwsh ./aot-check.ps1` passes with no change of its list. The phase changes no integration project. When the owner wants it, the owner checks one trace of an `AcceptAsync` in Seq with the parent mode, and the query of D454.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
