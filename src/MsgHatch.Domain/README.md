@@ -473,6 +473,13 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ## Version history
 
+### 0.24.1 (2026-12-05)
+
+- At a stop, the dispatch loops release the claimed messages that no worker started at once, while the running pipelines and sends end (D464). Before, the release waited for each running pipeline and send and for their records, so a slow send or store could use up the 5 seconds of D383 before the release. A message that a worker reads after the stop goes into a second release after the workers end. `ProcessPendingAsync` and `DispatchPendingAsync` release the positions of their batch that did not start at the cancel at once.
+- The tenant dispatch stores of `UseStorageForEachTenant` release in the store of each tenant at the same time, so a store that answers slowly does not hold the others. An exception of one store becomes `Errors.Exception`, and the other stores still release their messages. A claim whose tenant claim is cancelled at the stop keeps the messages that it claimed before, so the loop releases them (D465).
+- An exception of the notify after a release no longer leaves `RunAsync`.
+- The new section "Stop of the host" gives the grace period of the container: a `ShutdownTimeout` of 20 seconds and a grace period of 30 seconds (D463).
+
 ### 0.24.0 (2026-12-05)
 
 - Breaking: `IInboxDispatchStore` and `IOutboxDispatchStore` get `ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<T> messages, DateTime nowUtc, CancellationToken ct)` with no default implementation (D457, D459), so a dispatch store of the host implements it. The store releases each given message whose stored lease end equals the lease end of the given message: it sets `NextTryAtUtc` to `nowUtc`, ends the lease, and adds no try. It gives the number of the released messages.

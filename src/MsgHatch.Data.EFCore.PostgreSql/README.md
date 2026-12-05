@@ -139,6 +139,11 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 
 ## Version history
 
+### 0.24.1 (2026-12-05)
+
+- `DisposeAsync` of the PostgreSQL signal writes the waiting notifications for at most 2 seconds before the writer stops, while the listen stops at once (D467). Before, the dispose stopped the writer first, so the notification of the release at the stop could be lost.
+- The connection of the writes of the signal gets the `Timeout` of 5 seconds of D461 when the connection string sets none, as the listening connection does (D467). The setup with an `NpgsqlDataSource` keeps the `Timeout` of the data source.
+
 ### 0.23.0 (2026-12-05)
 
 - The listening connection of the PostgreSQL signal gets a `Timeout` of 5 seconds when the connection string sets none (D461). Npgsql does not cancel a connect that waits for the answer to its SSL request, so before, a stop of the host waited up to 15 seconds for a server that takes the connection and never answers. A `Timeout` in the connection string, and the `Timeout` of a data source of the host, stay.

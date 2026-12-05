@@ -37,6 +37,10 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 
 ## Version history
 
+### 0.24.1 (2026-12-05)
+
+- The package depends on `MsgHatch.Data.EFCore.PostgreSql` with the exact version 0.24.1 (D372), which writes the waiting notifications of its signal at the dispose (D467). Update the two packages together.
+
 ### 0.23.0 (2026-12-05)
 
 - The package depends on `MsgHatch.Data.EFCore.PostgreSql` with the exact version 0.23.0 (D372), which gives the listening connection of the PostgreSQL signal a `Timeout` of 5 seconds (D461). Update the two packages together.

@@ -69,6 +69,10 @@ The inbox store and the outbox store implement `CheckHealthAsync` of their dispa
 
 ## Version history
 
+### 0.24.1 (2026-12-05)
+
+- `DisposeAsync` of the MongoDB signal inserts the waiting notifications for at most 2 seconds before the writer stops, while the watch stops at once (D467). Before, the dispose stopped the writer first, so the notification of the release at the stop could be lost.
+
 ### 0.24.0 (2026-12-05)
 
 - The inbox store and the outbox store implement `ReleaseAsync`: they release a claimed message that the same claim still has (D457), with no change of the stored format or the schema. One unordered bulk write releases the messages.

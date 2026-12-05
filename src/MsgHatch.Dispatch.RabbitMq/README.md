@@ -52,6 +52,10 @@ services.AddMsgHatch()
 
 ## Version history
 
+### 0.24.1 (2026-12-05)
+
+- `DisposeAsync` publishes the waiting notifications for at most 2 seconds before the connection closes, and starts no new connection (D467). Before, the dispose stopped the publisher first, so the notification of the release at the stop could be lost.
+
 ### 0.19.0 (2026-12-04)
 
 - The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
