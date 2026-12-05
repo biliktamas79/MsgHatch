@@ -34,6 +34,15 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var result = await inner.ReleaseAsync(messages, nowUtc, ct);
+        LogManagement(nameof(ReleaseAsync), result.Error, result.IsError ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
+        return result;
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();

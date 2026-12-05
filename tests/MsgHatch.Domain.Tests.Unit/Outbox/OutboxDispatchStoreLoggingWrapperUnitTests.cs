@@ -112,6 +112,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IOutboxDispatchStore.GetChannelStatesAsync), 1321 },
         { nameof(IOutboxDispatchStore.CountAsync), 1317 },
         { nameof(IOutboxDispatchStore.PurgeAsync), 1317 },
+        { nameof(IOutboxDispatchStore.ReleaseAsync), 1317 },
         { nameof(IOutboxDispatchStore.CheckHealthAsync), 1317 },
     };
 
@@ -126,6 +127,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IOutboxDispatchStore.GetChannelStatesAsync), 1320 },
         { nameof(IOutboxDispatchStore.CountAsync), 1316 },
         { nameof(IOutboxDispatchStore.PurgeAsync), 1316 },
+        { nameof(IOutboxDispatchStore.ReleaseAsync), 1316 },
         { nameof(IOutboxDispatchStore.CheckHealthAsync), 1316 },
     };
 
@@ -246,6 +248,26 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task ReleaseAsync_InnerCount_ReturnsTheCountAndLogsItWithTheOperation_D457()
+    {
+        // Arrange
+        var inner = AStoreOf(error: null);
+        inner.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(3)));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        OutgoingMessage[] messages = [TestMessages.AnOutgoingMessage(), TestMessages.AnOutgoingMessage(), TestMessages.AnOutgoingMessage()];
+
+        // Act
+        var released = await store.ReleaseAsync(messages, TestMessages.CreatedAtUtc, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (3, nameof(IOutboxDispatchStore.ReleaseAsync), "3"),
+            (released.Value, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Count")));
+    }
+
+    [Fact]
     public async Task RecordTryAsync_TestMessageOfATenant_LogsTheTenantAndTheTestFlagAndNoChannelAddress()
     {
         // Arrange
@@ -347,6 +369,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             nameof(IOutboxDispatchStore.TryStartChannelCheckAsync) => (await store.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Error,
             nameof(IOutboxDispatchStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Error,
             nameof(IOutboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
+            nameof(IOutboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Error,
             _ => (await store.PurgeAsync(now, 10, Ct)).Error,
         };
     }
@@ -385,6 +408,9 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             case nameof(IOutboxDispatchStore.CheckHealthAsync):
                 _ = inner.Received(1).CheckHealthAsync(Ct);
                 break;
+            case nameof(IOutboxDispatchStore.ReleaseAsync):
+                _ = inner.Received(1).ReleaseAsync(Arg.Is<IReadOnlyList<OutgoingMessage>>(messages => messages.Count == 1 && messages[0] == message), now, Ct);
+                break;
             default:
                 _ = inner.Received(1).PurgeAsync(now, 10, Ct);
                 break;
@@ -412,6 +438,8 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             ? ErrorOr<IReadOnlyList<MessageCount>>.ForValue([])
             : ErrorOr<IReadOnlyList<MessageCount>>.ForError(error)));
         store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
+            error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+        store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
             error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
         store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;

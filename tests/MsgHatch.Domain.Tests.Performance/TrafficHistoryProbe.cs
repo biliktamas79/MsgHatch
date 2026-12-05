@@ -127,6 +127,8 @@ internal sealed class PerfInboxStore : MsgHatch.Domain.Inbox.IInboxDispatchStore
 
     public ValueTask<MsgHatch.Domain.Failures.Error?> FailAsync(ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) => default;
 
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
+
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
 
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;

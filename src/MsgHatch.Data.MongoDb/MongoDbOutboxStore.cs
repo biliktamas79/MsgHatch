@@ -127,6 +127,20 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => Count(_filter.Empty, query, ct);
 
     /// <inheritdoc />
+    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return messages.Count == 0
+            ? 0
+            : await _storage.RunAsync<int>(
+                async () => await MessageOperations.ReleaseAsync(
+                    _storage.Documents,
+                    messages.Select(static message => (_filter.Eq(MessageId, IdText(message.Delivery.Id)), message.Delivery.LeaseUntilUtc)),
+                    nowUtc, ct),
+                ct);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")

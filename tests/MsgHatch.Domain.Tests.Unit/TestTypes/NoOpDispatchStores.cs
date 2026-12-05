@@ -22,6 +22,8 @@ public sealed class NoOpInboxDispatchStore : IInboxDispatchStore
 
     public ValueTask<Error?> FailAsync(ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) => default;
 
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
+
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
 
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
@@ -37,6 +39,8 @@ public sealed class NoOpOutboxDispatchStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
 
     public ValueTask<Error?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct) => new(Error);
+
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
 
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
 

@@ -23,6 +23,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IInboxDispatchStore.FailAsync), 1205 },
         { nameof(IInboxDispatchStore.DeleteTestDataAsync), 1207 },
         { nameof(IInboxDispatchStore.PurgeAsync), 1213 },
+        { nameof(IInboxDispatchStore.ReleaseAsync), 1213 },
         { nameof(IInboxDispatchStore.CheckHealthAsync), 1213 },
     };
 
@@ -33,6 +34,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IInboxDispatchStore.FailAsync), 1204 },
         { nameof(IInboxDispatchStore.DeleteTestDataAsync), 1206 },
         { nameof(IInboxDispatchStore.PurgeAsync), 1212 },
+        { nameof(IInboxDispatchStore.ReleaseAsync), 1212 },
         { nameof(IInboxDispatchStore.CheckHealthAsync), 1212 },
     };
 
@@ -151,6 +153,25 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task ReleaseAsync_InnerCount_ReturnsTheCountAndLogsItWithTheOperation_D457()
+    {
+        // Arrange
+        var inner = AStoreOf(error: null);
+        inner.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(3)));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IInboxDispatchStore>();
+
+        // Act
+        var released = await store.ReleaseAsync([AMessage(), AMessage(), AMessage()], TestMessages.CreatedAtUtc, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (3, nameof(IInboxDispatchStore.ReleaseAsync), "3"),
+            (released.Value, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Count")));
+    }
+
+    [Fact]
     public async Task CompleteAsync_TestMessageOfATenant_LogsTheTenantAndTheTestFlagAndNoEvent()
     {
         // Arrange
@@ -195,6 +216,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
             nameof(IInboxDispatchStore.FailAsync) => await store.FailAsync(message, "Unavailable", now, now.AddSeconds(5), Ct),
             nameof(IInboxDispatchStore.DeleteTestDataAsync) => (await store.DeleteTestDataAsync(Ct)).Error,
             nameof(IInboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
+            nameof(IInboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Error,
             _ => (await store.PurgeAsync(now, 10, Ct)).Error,
         };
     }
@@ -221,6 +243,9 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
             case nameof(IInboxDispatchStore.CheckHealthAsync):
                 _ = inner.Received(1).CheckHealthAsync(Ct);
                 break;
+            case nameof(IInboxDispatchStore.ReleaseAsync):
+                _ = inner.Received(1).ReleaseAsync(Arg.Is<IReadOnlyList<ReceivedMessage>>(messages => messages.Count == 1 && messages[0] == message), now, Ct);
+                break;
             default:
                 _ = inner.Received(1).PurgeAsync(now, 10, Ct);
                 break;
@@ -238,6 +263,8 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         store.DeleteTestDataAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(
             error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
         store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
+            error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+        store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
             error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
         store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;

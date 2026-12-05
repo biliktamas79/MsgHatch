@@ -18,6 +18,9 @@ public sealed class TestOutboxDispatchStore : IOutboxDispatchStore
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct) =>
         ValueTask.FromResult<Error?>(null);
 
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+        ValueTask.FromResult(ErrorOr<int>.ForValue(0));
+
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => ValueTask.FromResult(ErrorOr<int>.ForValue(0));
 
     public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>

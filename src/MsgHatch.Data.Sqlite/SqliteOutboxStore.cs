@@ -42,6 +42,11 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
         WHERE Id = @id AND TryCount = @tryNumber - 1
         """;
 
+    private const string _release = """
+        UPDATE MsgHatchOutbox SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL
+        WHERE LeaseUntilUtc = @leaseUntilUtc AND Id IN (SELECT value FROM json_each(@ids))
+        """;
+
     private const string _isStored = "SELECT COUNT(*) FROM MsgHatchOutbox WHERE Id = @id";
 
     private const string _deleteTestData = "DELETE FROM MsgHatchOutbox WHERE (Flags & 1) <> 0";
@@ -159,6 +164,13 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return ValueTask.FromResult(messages.Count == 0 ? 0 : SqliteFailures.Run(() => ErrorOr<int>.ForValue(Release(messages, nowUtc)), ct));
+    }
+
+    /// <inheritdoc />
     public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -218,6 +230,25 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
             _ = command.ExecuteScalar();
             return (Error?)null;
         }, ct));
+
+    /// <summary>Runs one update for each claim: the messages with the same lease end (D462).</summary>
+    private int Release(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc)
+    {
+        using var connection = SqliteSchema.Core.Open(ConnectionString);
+        var released = 0;
+        foreach (var claim in messages
+            .Where(static message => message.Delivery.LeaseUntilUtc is not null)
+            .GroupBy(static message => message.Delivery.LeaseUntilUtc))
+        {
+            using var command = connection.Command(_release)
+                .With("@leaseUntilUtc", SqliteValues.Time(claim.Key))
+                .With("@ids", SqliteValues.Ids([.. claim.Select(static message => message.Delivery.Id)]))
+                .With("@nowUtc", SqliteValues.Time(nowUtc));
+            released += command.ExecuteNonQuery();
+        }
+
+        return released;
+    }
 
     private Error? RecordTry(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc)
     {

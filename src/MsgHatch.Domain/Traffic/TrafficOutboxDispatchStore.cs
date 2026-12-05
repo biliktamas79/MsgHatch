@@ -32,6 +32,9 @@ internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, Tra
         return error;
     }
 
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+        inner.ReleaseAsync(messages, nowUtc, ct);
+
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
 
     public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => inner.CountAsync(query, ct);

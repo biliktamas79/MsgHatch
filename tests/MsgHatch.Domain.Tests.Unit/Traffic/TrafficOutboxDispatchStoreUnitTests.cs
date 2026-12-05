@@ -116,6 +116,25 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     }
 
     [Fact]
+    public async Task ReleaseAsync_InnerCount_ReturnsTheSameCountAndCountsNoTraffic_D457()
+    {
+        // Arrange
+        var inner = Substitute.For<IOutboxDispatchStore>();
+        OutgoingMessage[] messages = [TrafficMessages.AnOutgoingMessage(), TrafficMessages.AnOutgoingMessage()];
+        inner.ReleaseAsync(messages, _now, Ct).Returns(2);
+        await using var host = TrafficMonitorHost.Start(outbox: inner);
+        await using var watch = host.Watch("north");
+
+        // Act
+        var released = await host.Outbox.ReleaseAsync(messages, _now, Ct);
+
+        // Assert
+        var seconds = await host.AdvanceAsync(watch, 2);
+        Assert.Equal((2, 0), (released.Value, seconds[1].Outgoing.Count));
+        _ = inner.Received(1).ReleaseAsync(messages, _now, Ct);
+    }
+
+    [Fact]
     public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange

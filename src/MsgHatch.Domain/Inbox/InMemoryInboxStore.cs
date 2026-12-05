@@ -72,6 +72,27 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
         }));
 
     /// <inheritdoc />
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        lock (_lock)
+        {
+            var released = 0;
+            foreach (var message in messages)
+            {
+                var position = _messages.FindIndex(stored => KeyOf(stored) == KeyOf(message));
+                if (position >= 0 && _messages[position].Delivery.ReleasedAt(message.Delivery.LeaseUntilUtc, nowUtc) is { } delivery)
+                {
+                    _messages[position] = _messages[position] with { Delivery = delivery };
+                    released++;
+                }
+            }
+
+            return ValueTask.FromResult(ErrorOr<int>.ForValue(released));
+        }
+    }
+
+    /// <inheritdoc />
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         lock (_lock)

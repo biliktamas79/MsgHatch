@@ -338,6 +338,31 @@ internal static class MessageOperations
     public static DateTime? OldestOf(BsonDocument group) =>
         group["oldest"].IsBsonNull ? null : new DateTime(group["oldest"].AsInt64, DateTimeKind.Utc);
 
+    /// <summary>
+    /// Releases each document of a claim whose lease end is still the lease end of that claim (D457), with the filter of
+    /// D373: the document is due at <paramref name="nowUtc"/> again, and has no lease. A claim with no lease end changes
+    /// nothing. It runs one unordered bulk write, and gives the number of the changed documents.
+    /// </summary>
+    /// <param name="documents">The collection.</param>
+    /// <param name="claims">The filter of the key of each message, and the lease end that its claim gave.</param>
+    /// <param name="nowUtc">The current time.</param>
+    /// <param name="ct">The cancellation token.</param>
+    public static async Task<int> ReleaseAsync(
+        IMongoCollection<BsonDocument> documents, IEnumerable<(FilterDefinition<BsonDocument> Key, DateTime? LeaseUntilUtc)> claims,
+        DateTime nowUtc, CancellationToken ct)
+    {
+        var released = Builders<BsonDocument>.Update.Set(NextTryAtUtc, BsonDocuments.Time(nowUtc)).Set(LeaseUntilUtc, BsonNull.Value);
+        WriteModel<BsonDocument>[] updates =
+        [
+            .. claims
+                .Where(static claim => claim.LeaseUntilUtc is not null)
+                .Select(claim => new UpdateOneModel<BsonDocument>(_filter.And(claim.Key, LeaseEndsAt(claim.LeaseUntilUtc)), released)),
+        ];
+        return updates.Length == 0
+            ? 0
+            : (int)(await documents.BulkWriteAsync(updates, new BulkWriteOptions { IsOrdered = false }, ct)).ModifiedCount;
+    }
+
     public static async Task<int> DeleteTestDataAsync(IMongoCollection<BsonDocument> documents, CancellationToken ct) =>
         (int)(await documents.DeleteManyAsync(_filter.BitsAllSet(Flags, _testBit), ct)).DeletedCount;
 

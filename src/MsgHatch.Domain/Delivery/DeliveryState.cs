@@ -72,6 +72,20 @@ public readonly record struct DeliveryState(
             ? this with { Status = DeliveryStatus.Cancelled, LeaseUntilUtc = null }
             : null;
 
+    /// <summary>
+    /// Gives the state after the release of a claimed item that did not start (D457), or null when the release skips the
+    /// item: when <paramref name="claimedLeaseUntilUtc"/> is not null and equals <see cref="LeaseUntilUtc"/>, the check of
+    /// D373, the item is due at <paramref name="nowUtc"/> and has no lease. It keeps each other value: its tries, its last
+    /// try time, its last error, and its status.
+    /// </summary>
+    /// <param name="claimedLeaseUntilUtc">The lease end of the item, as its claim gave it.</param>
+    /// <param name="nowUtc">The current time.</param>
+    /// <returns>The new state, or null for no change.</returns>
+    public DeliveryState? ReleasedAt(DateTime? claimedLeaseUntilUtc, DateTime nowUtc) =>
+        claimedLeaseUntilUtc is not null && claimedLeaseUntilUtc == LeaseUntilUtc
+            ? this with { NextTryAtUtc = nowUtc, LeaseUntilUtc = null }
+            : null;
+
     /// <summary>Gives the finish time of a finished item: <see cref="LastTryAtUtc"/>, or <see cref="CreatedAtUtc"/> for an item with no try.</summary>
     /// <returns>The finish time.</returns>
     public DateTime FinishedAtUtc() => LastTryAtUtc ?? CreatedAtUtc;

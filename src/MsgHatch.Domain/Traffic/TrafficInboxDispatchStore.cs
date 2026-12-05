@@ -42,6 +42,9 @@ internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, Traff
         return failed;
     }
 
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+        inner.ReleaseAsync(messages, nowUtc, ct);
+
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
 
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>

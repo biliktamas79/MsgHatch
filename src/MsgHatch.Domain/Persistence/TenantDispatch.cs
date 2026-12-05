@@ -154,6 +154,36 @@ internal sealed class TenantDispatch<TStore>(
     }
 
     /// <summary>
+    /// Releases each message in the store of its tenant (D457): each store gets only the messages of its key, and the
+    /// counts add up. The next claim of each lane asks each tenant with a released message again. It calls each store, and
+    /// then gives the first error.
+    /// </summary>
+    public async ValueTask<ErrorOr<int>> ReleaseAsync<T>(
+        IReadOnlyList<T> messages, Func<T, TenantId?> tenantOf, Func<TStore, IReadOnlyList<T>, ValueTask<ErrorOr<int>>> release)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        var released = 0;
+        Error? firstError = null;
+        foreach (var group in messages.GroupBy(message => TenantKey.For(tenantOf(message))))
+        {
+            var result = await release(StoreOf(group.Key), [.. group]);
+            if (result.IsError)
+            {
+                firstError ??= result.Error;
+                continue;
+            }
+
+            released += result.Value;
+            if (result.Value > 0)
+            {
+                ForgetNextDue(group.Key);
+            }
+        }
+
+        return firstError is null ? released : firstError;
+    }
+
+    /// <summary>
     /// Checks the store of each storage, the store of <see cref="TenantKey.None"/> first (D441). A store that throws counts as
     /// a failed storage with <see cref="Errors.Exception"/>. A tenant source that fails counts as a failure of the system
     /// storage, because the system storage holds the tenant list (D431). It writes the event 1505 when the store of a tenant

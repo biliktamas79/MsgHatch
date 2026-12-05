@@ -95,10 +95,38 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => Count(tenant: null, query, ct);
 
     /// <inheritdoc />
+    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return messages.Count == 0 ? 0 : await _contexts.RunAsync<int>(async context => await ReleaseEachAsync(context, messages, nowUtc, ct), ct);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _contexts.RunAsync<int>(async context => await MessageQueries.PurgeAsync(context.Outbox, finishedBeforeUtc, maxCount, ct), ct);
+
+    /// <summary>Runs one update for each claim: the messages with the same lease end (D462).</summary>
+    private static async Task<int> ReleaseEachAsync(
+        MsgHatchDbContext context, IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        var released = 0;
+        foreach (var claim in messages
+            .Where(static message => message.Delivery.LeaseUntilUtc is not null)
+            .GroupBy(static message => message.Delivery.LeaseUntilUtc))
+        {
+            var leaseUntilUtc = claim.Key;
+            string[] ids = [.. claim.Select(static message => MessageQueries.Id(message.Delivery.Id))];
+            released += await context.Outbox
+                .Where(row => row.LeaseUntilUtc == leaseUntilUtc && ids.Contains(row.Id))
+                .ExecuteUpdateAsync(
+                    set => set.SetProperty(static row => row.NextTryAtUtc, nowUtc).SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null),
+                    ct);
+        }
+
+        return released;
+    }
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>

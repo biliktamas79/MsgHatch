@@ -12,8 +12,8 @@ namespace MsgHatch.Domain.Outbox;
 /// <summary>
 /// The outbox dispatch store of a setup with one storage for each tenant (D125, section 4.5). A claim asks the store of
 /// <see cref="TenantKey.None"/>, which keeps the down states of the channels, and then the stores of the tenants of the
-/// tenant source in turn. A try goes to the store of the tenant of the message. <c>UseStorageForEachTenant</c>
-/// registers it.
+/// tenant source in turn. A try or a release goes to the store of the tenant of the message.
+/// <c>UseStorageForEachTenant</c> registers it.
 /// </summary>
 internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
 {
@@ -53,6 +53,10 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
         var counts = await _dispatch.CollectAsync(store => store.CountAsync(query, ct), ct);
         return counts.IsError ? counts.Error : ErrorOr<IReadOnlyList<MessageCount>>.ForValue(Sum(counts.Value));
     }
+
+    /// <inheritdoc />
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+        _dispatch.ReleaseAsync(messages, static message => message.Tenant, (store, own) => store.ReleaseAsync(own, nowUtc, ct));
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>

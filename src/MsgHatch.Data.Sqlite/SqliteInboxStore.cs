@@ -38,6 +38,11 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
         WHERE TenantId = @tenantId AND Id = @id AND LeaseUntilUtc IS @leaseUntilUtc
         """;
 
+    private const string _release = """
+        UPDATE MsgHatchInbox SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL
+        WHERE TenantId = @tenantId AND LeaseUntilUtc = @leaseUntilUtc AND Id IN (SELECT value FROM json_each(@ids))
+        """;
+
     private const string _isStored = "SELECT COUNT(*) FROM MsgHatchInbox WHERE TenantId = @tenantId AND Id = @id";
 
     private const string _deleteTestData = "DELETE FROM MsgHatchInbox WHERE (Flags & 1) <> 0";
@@ -117,6 +122,13 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
             .With("@lastError", error), ct));
 
     /// <inheritdoc />
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return ValueTask.FromResult(messages.Count == 0 ? 0 : SqliteFailures.Run(() => ErrorOr<int>.ForValue(Release(messages, nowUtc)), ct));
+    }
+
+    /// <inheritdoc />
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
@@ -141,6 +153,26 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
             _ = command.ExecuteScalar();
             return (Error?)null;
         }, ct));
+
+    /// <summary>Runs one update for each claim of a tenant: the messages with the same lease end and tenant (D462).</summary>
+    private int Release(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc)
+    {
+        using var connection = SqliteSchema.Core.Open(ConnectionString);
+        var released = 0;
+        foreach (var claim in messages
+            .Where(static message => message.Delivery.LeaseUntilUtc is not null)
+            .GroupBy(static message => (message.Delivery.LeaseUntilUtc, message.Tenant)))
+        {
+            using var command = connection.Command(_release)
+                .With("@tenantId", SqliteValues.Tenant(claim.Key.Tenant))
+                .With("@leaseUntilUtc", SqliteValues.Time(claim.Key.LeaseUntilUtc))
+                .With("@ids", SqliteValues.Ids([.. claim.Select(static message => message.Delivery.Id)]))
+                .With("@nowUtc", SqliteValues.Time(nowUtc));
+            released += command.ExecuteNonQuery();
+        }
+
+        return released;
+    }
 
     private Error? Update(ReceivedMessage message, string sql, Func<SqliteCommand, SqliteCommand> withValues, CancellationToken ct)
     {

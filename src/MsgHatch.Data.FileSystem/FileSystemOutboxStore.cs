@@ -70,6 +70,20 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A released file moves from <c>claimed</c> to <c>pending</c>, with <paramref name="nowUtc"/> as its due time and its
+    /// publish tries unchanged. A file that the code cannot read, or that another process holds open, counts as not released,
+    /// and the release goes on with the next message, as a claim does (D-10).
+    /// </remarks>
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return ValueTask.FromResult(messages.Count == 0
+            ? 0
+            : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
+    }
+
+    /// <inheritdoc />
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() => ErrorOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
 
@@ -277,6 +291,47 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         from folder in Directory.Exists(root) ? Directory.EnumerateDirectories(root) : []
         from file in MessageFiles.ReadEach(MessageFiles.FilesOf(folder, statuses), content => _json.DeserializeOutgoing(content))
         select (root, file.Path, file.Message);
+
+    private int ReleaseEach(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc)
+    {
+        var released = 0;
+        foreach (var message in messages)
+        {
+            if (TryRelease(message, nowUtc))
+            {
+                released++;
+            }
+        }
+
+        return released;
+    }
+
+    private bool TryRelease(OutgoingMessage message, DateTime nowUtc)
+    {
+        if (MessageFiles.Find(ChannelFolder(RootOf(message.Flags), message.Channel), MessageFiles.KeyOf(message.Delivery.Id, tenant: null))
+            is not { } path)
+        {
+            return false;
+        }
+
+        try
+        {
+            var oldContent = File.ReadAllBytes(path);
+            var stored = _json.DeserializeOutgoing(oldContent);
+            if (stored.IsError || stored.Value.Delivery.ReleasedAt(message.Delivery.LeaseUntilUtc, nowUtc) is not { } delivery
+                || OutboxFile.Write(_json, stored.Value with { Delivery = delivery }, oldContent, newTry: null) is not { IsSuccess: true } content)
+            {
+                return false;
+            }
+
+            MessageFiles.Replace(path, delivery, content.Value);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     private Error? RecordTry(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc)
     {

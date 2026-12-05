@@ -93,6 +93,21 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
+    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return messages.Count == 0
+            ? 0
+            : await _storage.RunAsync<int>(
+                async () => await MessageOperations.ReleaseAsync(
+                    _storage.Documents,
+                    messages.Select(static message => (
+                        _filter.And(OfTenant(message.Tenant), _filter.Eq(MessageId, IdText(message.Delivery.Id))), message.Delivery.LeaseUntilUtc)),
+                    nowUtc, ct),
+                ct);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")

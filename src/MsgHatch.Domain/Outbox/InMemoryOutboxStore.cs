@@ -98,6 +98,28 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
+    /// <remarks>A released message goes back into the index of the pending messages in its claim order (A-17).</remarks>
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        lock (_lock)
+        {
+            var released = 0;
+            foreach (var message in messages)
+            {
+                if (_slots.TryGetValue(message.Delivery.Id, out var slot)
+                    && _messages[slot.Position].Delivery.ReleasedAt(message.Delivery.LeaseUntilUtc, nowUtc) is { } delivery)
+                {
+                    Put(slot.Position, _messages[slot.Position] with { Delivery = delivery });
+                    released++;
+                }
+            }
+
+            return ValueTask.FromResult(ErrorOr<int>.ForValue(released));
+        }
+    }
+
+    /// <inheritdoc />
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         lock (_lock)

@@ -100,6 +100,13 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
+    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return messages.Count == 0 ? 0 : await _contexts.RunAsync<int>(async context => await ReleaseEachAsync(context, messages, nowUtc, ct), ct);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
@@ -122,6 +129,28 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 return (Error?)null;
             },
             ct);
+
+    /// <summary>Runs one update for each claim of a tenant: the messages with the same lease end and tenant (D462).</summary>
+    private static async Task<int> ReleaseEachAsync(
+        MsgHatchDbContext context, IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    {
+        var released = 0;
+        foreach (var claim in messages
+            .Where(static message => message.Delivery.LeaseUntilUtc is not null)
+            .GroupBy(static message => (message.Delivery.LeaseUntilUtc, message.Tenant)))
+        {
+            var tenant = MessageQueries.Tenant(claim.Key.Tenant);
+            var leaseUntilUtc = claim.Key.LeaseUntilUtc;
+            string[] ids = [.. claim.Select(static message => MessageQueries.Id(message.Delivery.Id))];
+            released += await context.Inbox
+                .Where(row => row.TenantId == tenant && row.LeaseUntilUtc == leaseUntilUtc && ids.Contains(row.Id))
+                .ExecuteUpdateAsync(
+                    set => set.SetProperty(static row => row.NextTryAtUtc, nowUtc).SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null),
+                    ct);
+        }
+
+        return released;
+    }
 
     private ValueTask<Error?> Update(
         ReceivedMessage message, Action<Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder<InboxRow>> setters, CancellationToken ct)

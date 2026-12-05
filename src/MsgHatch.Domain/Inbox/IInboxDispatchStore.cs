@@ -53,6 +53,20 @@ public interface IInboxDispatchStore
     ValueTask<Error?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct);
 
+    /// <summary>
+    /// Releases each given message that its claim still has, at a stop of the host before a worker started it (D457): when
+    /// the stored lease end equals the lease end of the given message, the check of D373, the store sets its
+    /// <c>NextTryAtUtc</c> to <paramref name="nowUtc"/> and its <c>LeaseUntilUtc</c> to null in one atomic operation. It
+    /// adds no try, and keeps the try count, the last try time, the last error, and the status. A message with no lease end,
+    /// a message with another lease end, and a message that is not stored change nothing, and give no error.
+    /// </summary>
+    /// <param name="messages">The messages, as the claim gave them. An empty list gives 0, and calls no storage.</param>
+    /// <param name="nowUtc">The current time, the new due time of each released message.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The number of the released messages, or the error.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="messages"/> is null.</exception>
+    ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct);
+
     /// <summary>Deletes each stored message with <see cref="MessageFlags.Test"/> of all tenants. It deletes no message without the flag.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The number of deleted messages, or the error.</returns>

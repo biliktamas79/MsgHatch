@@ -429,7 +429,82 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         _ = failing.Received(1).PurgeAsync(Now, 10, Ct);
     }
 
+    [Fact]
+    public async Task ReleaseAsync_MessagesOfTwoTenantsAndOfNoTenant_CallsTheStoreOfEachKeyOneTimeWithOnlyItsMessages_D457()
+    {
+        // Arrange
+        var t3 = TenantKey.For(new TenantId("t3"));
+        Stores.Listed.UnionWith([T1.Tenant!.Value, T2.Tenant!.Value, t3.Tenant!.Value]);
+        var (ofNone, ofT1, ofT2) = (AReleasingStore(1), AReleasingStore(1), AReleasingStore(2));
+        var ofT3 = AReleasingStore(0);
+        (Stores.OutboxDispatchStores[TenantKey.None], Stores.OutboxDispatchStores[T1]) = (ofNone, ofT1);
+        (Stores.OutboxDispatchStores[T2], Stores.OutboxDispatchStores[t3]) = (ofT2, ofT3);
+        var (first, second, third, fourth) = (AMessage(T2), AMessage(T1), AMessage(), AMessage(T2));
+
+        // Act
+        var released = await Store.ReleaseAsync([first, second, third, fourth], Now, Ct);
+
+        // Assert
+        Assert.Equal(4, released.Value);
+        _ = ofT2.Received(1).ReleaseAsync(Arg.Is<IReadOnlyList<OutgoingMessage>>(own => own.Count == 2 && own[0] == first && own[1] == fourth), Now, Ct);
+        _ = ofT1.Received(1).ReleaseAsync(Arg.Is<IReadOnlyList<OutgoingMessage>>(own => own.Count == 1 && own[0] == second), Now, Ct);
+        _ = ofNone.Received(1).ReleaseAsync(Arg.Is<IReadOnlyList<OutgoingMessage>>(own => own.Count == 1 && own[0] == third), Now, Ct);
+        _ = ofT3.DidNotReceiveWithAnyArgs().ReleaseAsync(default!, default, Ct);
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_StoreOfATenantFails_CallsTheOtherStoresAndGivesTheError_D457()
+    {
+        // Arrange
+        var (failing, other) = (AReleasingStore(new Error(Errors.Unavailable)), AReleasingStore(1));
+        (Stores.OutboxDispatchStores[T1], Stores.OutboxDispatchStores[T2]) = (failing, other);
+
+        // Act
+        var released = await Store.ReleaseAsync([AMessage(T1), AMessage(T2)], Now, Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, released.Error?.Type);
+        _ = other.ReceivedWithAnyArgs(1).ReleaseAsync(default!, default, Ct);
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_AfterAReleaseOfAMessageOfThatTenant_AsksTheTenantAgain_D457()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+        await Store.ReleaseAsync([claimed], Now, Ct);
+
+        // Act
+        var result = await ClaimAsync();
+
+        // Assert
+        Assert.Equal(message.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_EmptyList_CallsNoStore_D457()
+    {
+        // Arrange
+        var ofNone = AReleasingStore(0);
+        Stores.OutboxDispatchStores[TenantKey.None] = ofNone;
+
+        // Act
+        var released = await Store.ReleaseAsync([], Now, Ct);
+
+        // Assert
+        Assert.Equal(0, released.Value);
+        _ = ofNone.DidNotReceiveWithAnyArgs().ReleaseAsync(default!, default, Ct);
+    }
+
     private static Guid[] IdsIn(InMemoryOutboxStore store) => [.. store.GetMessages().Select(static message => message.Delivery.Id)];
+
+    private static IOutboxDispatchStore AReleasingStore(ErrorOr<int> result)
+    {
+        var store = Substitute.For<IOutboxDispatchStore>();
+        store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
+        return store;
+    }
 
     private static IOutboxDispatchStore AStoreThatFails(Error error)
     {
