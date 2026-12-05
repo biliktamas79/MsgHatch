@@ -22,15 +22,17 @@ namespace MsgHatch.Domain.Management;
 /// </summary>
 internal sealed class RegistryManager(
     TenantKey key, IMessageRegistry registry, IRegistryWriter? writer, IOutboxDispatchStore outbox, IEnumerable<ITransport> transports,
-    IOptionsMonitor<ChannelDownOptions> downOptions, IDispatchSignal signal, TimeProvider time)
+    IOptionsMonitor<ChannelDownOptions> downOptions, IDispatchSignal signal, TimeProvider time, ProviderAnswers answers)
     : IRegistryQueries, IRegistryCommands
 {
+    private readonly ChannelMarks _marks = new(outbox, signal, downOptions, time);
+
     public static RegistryManager Create(IServiceProvider services, TenantKey key) =>
         new(
             key, services.GetRequiredService<IMessageRegistry>(), services.GetService<IRegistryWriter>(),
             services.GetRequiredService<IOutboxDispatchStore>(), services.GetServices<ITransport>(),
             services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>(), services.GetRequiredService<IDispatchSignal>(),
-            services.GetRequiredService<TimeProvider>());
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ProviderAnswers>());
 
     public async ValueTask<ErrorOr<IReadOnlyList<RegistryChannel>>> GetChannelsAsync(CancellationToken ct)
     {
@@ -110,13 +112,17 @@ internal sealed class RegistryManager(
         {
             return Boundary.ErrorOf(exception);
         }
+        finally
+        {
+            answers.Of(channel).Record();
+        }
 
         if (health is { Type: var type } && type == Errors.OperationCancelled)
         {
             return health;
         }
 
-        var changed = health is null ? await MarkUpAsync(channel, ct) : await MarkDownAsync(channel, health, ct);
+        var changed = await _marks.MarkAsync(channel, health, ct);
         return changed.IsError ? changed.Error : new ChannelCheck(channel, health?.Type.Code, health?.Type.Name, changed.Value);
     }
 
@@ -139,27 +145,6 @@ internal sealed class RegistryManager(
     /// <summary>The error of a save or a reset in a host with no registry writer, for example a setup in code (D284).</summary>
     private static Error NoWriter() =>
         new(Errors.NotFound, "The host has no registry writer, so it cannot change the registry settings (D284). Call UseStoredRegistry to keep the registry settings in a store.");
-
-    /// <summary>Ends a down state for errors, and wakes the outbox loop of the channel when the store added the up row.</summary>
-    private async ValueTask<ErrorOr<bool>> MarkUpAsync(ChannelId channel, CancellationToken ct)
-    {
-        var up = await outbox.SetChannelUpAsync(channel, ChannelDownReason.Errors, time.GetUtcNowDateTime(), ct);
-        if (up is { IsSuccess: true, Value: true })
-        {
-            _ = await signal.NotifyAsync(DispatchTopic.ForChannel(channel), ct);
-        }
-
-        return up;
-    }
-
-    private ValueTask<ErrorOr<bool>> MarkDownAsync(ChannelId channel, Error health, CancellationToken ct)
-    {
-        var nowUtc = time.GetUtcNowDateTime();
-        var down = new ChannelDown(
-            channel, ChannelDownReason.Errors, nowUtc, nowUtc + downOptions.Get(channel.Name).CheckInterval, health.Type.Code,
-            health.Type.Name, Note: null);
-        return outbox.SetChannelDownAsync(down, ct);
-    }
 
     /// <summary>The stored entries of the writer by channel and by message type, or no entry for a host with no writer (D286).</summary>
     private async ValueTask<ErrorOr<Entries>> EntriesAsync(CancellationToken ct)

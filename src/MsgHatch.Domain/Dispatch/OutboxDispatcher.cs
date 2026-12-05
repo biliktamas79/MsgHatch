@@ -38,7 +38,8 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
             .. services.GetServices<ITransport>().Select(transport => ObservedLoop(
                 new OutboxChannelWork(
                     transport, store, upgrades, options, downOptions.Get(transport.Channel.Name),
-                    testDelivery.Get(transport.Channel.Name), retryOptions, time, metrics, logger),
+                    testDelivery.Get(transport.Channel.Name), retryOptions, time, metrics, logger,
+                    services.GetRequiredService<ProviderAnswers>().Of(transport.Channel)),
                 options, signal, time, metrics, created, logger)),
         ]);
     }

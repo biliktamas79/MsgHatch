@@ -13,7 +13,7 @@ using static MsgHatch.Domain.Tests.Unit.TestTypes.HealthReports;
 namespace MsgHatch.Domain.Tests.Unit.Health;
 
 /// <summary>The check of one channel of <c>WithChannelHealthCheck</c> (D430, D431, D434), through <see cref="HealthCheckService"/>.</summary>
-public sealed class ChannelHealthCheckUnitTests
+public sealed partial class ChannelHealthCheckUnitTests
 {
     private const string _name = "msghatch-channel-Test";
     private const string _start = "2030-01-01T00:00:00.0000000Z";

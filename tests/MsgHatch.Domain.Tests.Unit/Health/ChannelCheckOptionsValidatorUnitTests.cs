@@ -18,6 +18,7 @@ public sealed class ChannelCheckOptionsValidatorUnitTests
     private const string _downStatus = nameof(ChannelCheckOptions.DownStatus);
     private const string _cacheDuration = nameof(ChannelCheckOptions.CacheDuration);
     private const string _trafficWindow = nameof(ChannelCheckOptions.TrafficWindow);
+    private const string _providerCheckAfter = nameof(ChannelCheckOptions.ProviderCheckAfter);
     private const string _tags = nameof(ChannelCheckOptions.Tags);
     private const string _name = nameof(ChannelCheckOptions.Name);
 
@@ -44,6 +45,15 @@ public sealed class ChannelCheckOptionsValidatorUnitTests
         { TimeSpan.Zero, [] },
         { TimeSpan.FromHours(1), [] },
         { TimeSpan.FromHours(1) + TimeSpan.FromMilliseconds(1), [_trafficWindow] },
+    };
+
+    public static TheoryData<TimeSpan?, string[]> ProviderCheckAfterRows => new()
+    {
+        { null, [] },
+        { TimeSpan.FromMinutes(1) - TimeSpan.FromMilliseconds(1), [_providerCheckAfter] },
+        { TimeSpan.FromMinutes(1), [] },
+        { TimeSpan.FromDays(1), [] },
+        { TimeSpan.FromDays(1) + TimeSpan.FromMilliseconds(1), [_providerCheckAfter] },
     };
 
     public static TheoryData<HealthStatus, string[]> DownStatusRows => new()
@@ -120,6 +130,21 @@ public sealed class ChannelCheckOptionsValidatorUnitTests
         // Arrange
         var options = AValidOptions();
         options.TrafficWindow = value;
+
+        // Act
+        var result = _validator.Validate(_options, options);
+
+        // Assert
+        Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
+    }
+
+    [Theory]
+    [MemberData(nameof(ProviderCheckAfterRows))]
+    public void Validate_ProviderCheckAfter_FailsOutsideTheRange_D437(TimeSpan? value, string[] expectedFailedProperties)
+    {
+        // Arrange
+        var options = AValidOptions();
+        options.ProviderCheckAfter = value;
 
         // Act
         var result = _validator.Validate(_options, options);

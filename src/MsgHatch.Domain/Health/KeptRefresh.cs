@@ -33,6 +33,15 @@ internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<ErrorOr<T
         }
     }
 
+    /// <summary>Starts a refresh now, also within <c>CacheDuration</c>, after a change of the stored state (D437).</summary>
+    public void Refresh()
+    {
+        lock (_lock)
+        {
+            _refresh ??= Task.Run(RefreshAsync);
+        }
+    }
+
     private async Task<Kept<T>> RefreshAsync()
     {
         var loaded = await Boundary.RunAsync(static load => load(CancellationToken.None), load, CancellationToken.None);

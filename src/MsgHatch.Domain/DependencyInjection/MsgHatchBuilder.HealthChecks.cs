@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Health;
@@ -134,9 +135,15 @@ public sealed partial class MsgHatchBuilder
             Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ChannelCheckOptions>, ChannelCheckOptionsValidator>());
             AddHealthCheckRegistration<ChannelCheckOptions>(channel.Name, (services, options) =>
             {
+                var store = services.GetRequiredService<IOutboxDispatchStore>();
+                var time = services.GetRequiredService<TimeProvider>();
                 var check = new ChannelHealthCheck(
-                    channel, services.GetRequiredService<IOutboxDispatchStore>(), services.GetRequiredService<DispatchLoops>(), options,
-                    services.GetRequiredService<TimeProvider>());
+                    channel, store, services.GetRequiredService<DispatchLoops>(), options, time,
+                    services.GetServices<ITransport>().FirstOrDefault(transport => transport.Channel == channel),
+                    services.GetRequiredService<ProviderAnswers>().Of(channel),
+                    new ChannelMarks(
+                        store, services.GetRequiredService<IDispatchSignal>(), services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>(), time),
+                    Loggers.For<OutboxDispatcher>(services));
                 return new HealthCheckRegistration(
                     options.Name, _ => check, HealthStatus.Degraded, HealthCheckTags.Of(options.Tags, "msghatch-channel"), options.Timeout);
             });

@@ -24,7 +24,7 @@ namespace MsgHatch.Domain.Dispatch;
 internal sealed class OutboxChannelWork(
     ITransport transport, IOutboxDispatchStore store, FrozenDictionary<string, IEnvelopeUpgrade> upgrades, DispatchOptions options,
     ChannelDownOptions downOptions, TestDeliveryOptions testDelivery, IOptionsMonitor<RetryOptions> retryOptions, TimeProvider time,
-    MsgHatchMetrics metrics, ILogger logger)
+    MsgHatchMetrics metrics, ILogger logger, ProviderAnswer answer)
     : IDispatchWork<OutgoingMessage>
 {
     private readonly LeaseEnds _leaseEnds = new(options, time);
@@ -109,9 +109,21 @@ internal sealed class OutboxChannelWork(
     private async ValueTask CheckWhenDueAsync(ChannelDown down, CancellationToken ct)
     {
         var nowUtc = time.GetUtcNowDateTime();
-        if (IsCheckDue(down, nowUtc) && await TryStartCheckAsync(nowUtc, ct) && await transport.CheckHealthAsync(ct) is null)
+        if (IsCheckDue(down, nowUtc) && await TryStartCheckAsync(nowUtc, ct) && await CheckProviderAsync(ct) is null)
         {
             await MarkUpAsync(down, nowUtc, ct);
+        }
+    }
+
+    private async ValueTask<Error?> CheckProviderAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await transport.CheckHealthAsync(ct);
+        }
+        finally
+        {
+            answer.Record();
         }
     }
 
@@ -192,7 +204,9 @@ internal sealed class OutboxChannelWork(
         catch (Exception exception) when (!IsCancellationOf(exception, ct))
         {
             span.Finish(PublishOutcome.TransientError, new Error(Errors.Exception));
-            return await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, recordCt);
+            var thrown = await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, recordCt);
+            answer.Record();
+            return thrown;
         }
 
         if (sent.IsError && IsTheEndOfTheLease(lease, ct))
@@ -201,6 +215,7 @@ internal sealed class OutboxChannelWork(
         }
 
         var finishedAtUtc = time.GetUtcNowDateTime();
+        answer.Record();
         if (IsCancelledByTheStop(sent, ct))
         {
             return ItemResult.None;

@@ -45,6 +45,14 @@ public sealed class ChannelCheckOptions : IValidatableObject
     [Range(typeof(TimeSpan), "00:00:00", "01:00:00", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
     public TimeSpan TrafficWindow { get; set; } = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// The greatest age of the last answer of the provider of the channel in this process before a run starts a provider
+    /// check (D437), from 1 minute to 1 day, or null for no provider check.
+    /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The source-generated validator checks this rule with its own copy of the attribute, with no reflection.")]
+    [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    public TimeSpan? ProviderCheckAfter { get; set; } = TimeSpan.FromMinutes(5);
+
     /// <inheritdoc />
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => HealthCheckTags.Validate(Tags);
 }

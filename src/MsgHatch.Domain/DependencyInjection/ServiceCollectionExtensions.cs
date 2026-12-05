@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<MsgHatchJson>();
         services.TryAddSingleton<IDispatchSignal, InProcessDispatchSignal>();
         services.TryAddSingleton<DispatchLoops>();
+        services.TryAddSingleton<ProviderAnswers>();
         services.AddMetrics();
         services.TryAddSingleton<MsgHatchMetrics>();
         services.TryAddScoped<NotificationPipeline>();
