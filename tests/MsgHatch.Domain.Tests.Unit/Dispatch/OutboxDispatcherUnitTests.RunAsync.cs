@@ -434,6 +434,29 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     [Fact]
+    public async Task RunAsync_Cancelled_ReleasesTheMessagesThatDidNotStartInOneCallWithATokenThatTheStopDidNotCancel_D458()
+    {
+        // Arrange
+        OutgoingMessage[] messages = [AMessage(), AMessage(), AMessage()];
+        _doubles.ClaimsGive(TestChannel.Id, Claim(messages));
+        var sendStarted = new TaskCompletionSource();
+        var transport = TestTransports.NeverCompleting(TestChannel.Id, sendStarted);
+        await using var provider = _doubles.Build(
+            static o => (o.EnablePolling, o.MaxDegreeOfParallelism, o.QueueCapacity) = (false, 1, 4), transports: transport);
+        var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
+        await sendStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        await running.DisposeAsync();
+
+        // Assert
+        var release = await _doubles.NextReleaseAsync();
+        OutgoingMessage[] notStarted = [messages[1], messages[2]];
+        Assert.Equal(notStarted, release.Messages);
+        Assert.Equal((_doubles.Now, false, false), (release.NowUtc, release.TokenCancelled, _doubles.HasMoreReleases));
+    }
+
+    [Fact]
     public async Task RunAsync_SameClaimedMessages_RecordsTheSameTriesAsDispatchPendingAsync()
     {
         // Arrange

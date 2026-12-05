@@ -41,6 +41,9 @@ internal sealed class InboxWork(
 
     public DateTime? LeaseUntilUtcOf(ReceivedMessage message) => message.Delivery.LeaseUntilUtc;
 
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+        store.ReleaseAsync(messages, nowUtc, ct);
+
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ItemResult> ProcessAsync(ReceivedMessage message, CancellationToken recordCt, CancellationToken ct)
     {

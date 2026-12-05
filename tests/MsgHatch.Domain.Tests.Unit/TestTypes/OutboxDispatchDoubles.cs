@@ -20,6 +20,7 @@ public sealed class OutboxDispatchDoubles
 {
     private readonly Channel<ClaimCall> _claims = Channel.CreateUnbounded<ClaimCall>();
     private readonly Channel<RecordCall> _records = Channel.CreateUnbounded<RecordCall>();
+    private readonly Channel<ReleaseCall> _releases = Channel.CreateUnbounded<ReleaseCall>();
     private readonly ConcurrentDictionary<ChannelId, ConcurrentQueue<ErrorOr<ClaimResult<OutgoingMessage>>>> _results = new();
 
     public OutboxDispatchDoubles()
@@ -34,6 +35,12 @@ public sealed class OutboxDispatchDoubles
         {
             _records.Writer.TryWrite(new RecordCall(call.ArgAt<OutgoingMessage>(0), call.ArgAt<PublishTry>(1), call.ArgAt<DateTime?>(2)));
             return ValueTask.FromResult<Error?>(null);
+        });
+        Store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(call =>
+        {
+            var messages = call.ArgAt<IReadOnlyList<OutgoingMessage>?>(0) ?? [];
+            _releases.Writer.TryWrite(new ReleaseCall([.. messages], call.ArgAt<DateTime>(1), call.ArgAt<CancellationToken>(2).IsCancellationRequested));
+            return ValueTask.FromResult(ErrorOr<int>.ForValue(messages.Count));
         });
         Store.GetDownChannelsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([])));
         Store.SetChannelDownAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
@@ -63,6 +70,10 @@ public sealed class OutboxDispatchDoubles
     public bool HasMoreClaims => _claims.Reader.TryPeek(out _);
 
     public bool HasMoreRecords => _records.Reader.TryPeek(out _);
+
+    public Task<ReleaseCall> NextReleaseAsync() => _releases.Reader.ReadAsync().AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System);
+
+    public bool HasMoreReleases => _releases.Reader.TryPeek(out _);
 
     public ServiceProvider Build(Action<DispatchOptions>? dispatch = null, Action<MsgHatchBuilder>? more = null, params ITransport[] transports)
     {
@@ -119,4 +130,6 @@ public sealed class OutboxDispatchDoubles
     public readonly record struct ClaimCall(ChannelId Channel, int MaxCount, DateTime NowUtc, TimeSpan Lease);
 
     public readonly record struct RecordCall(OutgoingMessage Message, PublishTry Try, DateTime? NextTryAtUtc);
+
+    public readonly record struct ReleaseCall(IReadOnlyList<OutgoingMessage> Messages, DateTime NowUtc, bool TokenCancelled);
 }

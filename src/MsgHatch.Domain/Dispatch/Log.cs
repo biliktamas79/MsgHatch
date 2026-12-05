@@ -40,4 +40,15 @@ internal static partial class Log
         Message = "Received message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} lost its lease before its result was recorded, so another claim processes it")]
     public static partial void ReceivedMessageLeaseLost(
         this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags);
+
+    [LoggerMessage(
+        EventId = 1406, Level = LogLevel.Information,
+        Message = "The dispatch loop of {Topic} released {Released} of {Count} claimed messages that did not start, at the stop")]
+    public static partial void ClaimedMessagesReleased(this ILogger logger, string topic, int released, int count);
+
+    [LoggerMessage(
+        EventId = 1407, Level = LogLevel.Warning,
+        Message = "The dispatch loop of {Topic} did not release {Count} claimed messages at the stop: {ErrorCode} {ErrorName} {ErrorMessage}. They are due again when their lease ends")]
+    public static partial void ClaimedMessagesReleaseFailed(
+        this ILogger logger, string topic, int count, int errorCode, string errorName, string? errorMessage, Exception? exception);
 }

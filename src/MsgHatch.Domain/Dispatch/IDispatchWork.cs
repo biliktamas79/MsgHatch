@@ -35,6 +35,9 @@ internal interface IDispatchWork<T>
     /// <param name="recordCt">The token of the record of a finished send or pipeline, which the stop does not cancel at once (D383).</param>
     /// <param name="ct">The stop token.</param>
     ValueTask<ItemResult> ProcessAsync(T message, CancellationToken recordCt, CancellationToken ct);
+
+    /// <summary>Releases the claimed messages that the stop kept from <see cref="ProcessAsync"/>, in the store of the work (D457, D458).</summary>
+    ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<T> messages, DateTime nowUtc, CancellationToken ct);
 }
 
 /// <summary>What a processed message counts as in a <see cref="DispatchSummary"/>.</summary>

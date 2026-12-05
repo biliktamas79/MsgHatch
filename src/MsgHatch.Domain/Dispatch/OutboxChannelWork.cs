@@ -81,6 +81,9 @@ internal sealed class OutboxChannelWork(
 
     public DateTime? LeaseUntilUtcOf(OutgoingMessage message) => message.Delivery.LeaseUntilUtc;
 
+    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+        store.ReleaseAsync(messages, nowUtc, ct);
+
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<ItemResult> ProcessAsync(OutgoingMessage message, CancellationToken recordCt, CancellationToken ct)
     {

@@ -10,7 +10,8 @@ namespace MsgHatch.Domain.Dispatch;
 /// workers read it. The claim loop waits for the earliest of a signal of its topic, the next due time, a time that a
 /// worker gives to it, and the poll delay (D102, D103). A claim round that throws, for example a health check of a
 /// transport of the host, is logged, and the loop tries again after the poll delay (section 4.12). The loop keeps the time and
-/// the error of its last claim for the health checks (D436), in volatile fields with no allocation.
+/// the error of its last claim for the health checks (D436), in volatile fields with no allocation. At the stop, it
+/// releases each claimed message that no worker started (D458).
 /// </summary>
 /// <typeparam name="T">The message type.</typeparam>
 internal sealed class DispatchLoop<T>(
@@ -75,7 +76,9 @@ internal sealed class DispatchLoop<T>(
         var queue = Channel.CreateBounded<T>(new BoundedChannelOptions(options.QueueCapacity) { SingleWriter = true });
         _queue = queue;
         using var record = new RecordToken(time, ct);
-        Task[] workers = [.. Enumerable.Range(0, options.MaxDegreeOfParallelism).Select(_ => WorkAsync(queue.Reader, record.Token, ct))];
+        List<T> notStarted = [];
+        Task[] workers =
+            [.. Enumerable.Range(0, options.MaxDegreeOfParallelism).Select(_ => WorkAsync(queue.Reader, notStarted, record.Token, ct))];
         try
         {
             await ClaimUntilCancelledAsync(queue, ct);
@@ -86,6 +89,12 @@ internal sealed class DispatchLoop<T>(
         }
 
         await Task.WhenAll(workers);
+        while (queue.Reader.TryRead(out var message))
+        {
+            notStarted.Add(message);
+        }
+
+        await ReleaseNotStartedAsync(notStarted, record.Token);
     }
 
     public async ValueTask<ErrorOr<DispatchSummary>> RunOnceAsync(int batchSize, CancellationToken ct)
@@ -100,11 +109,25 @@ internal sealed class DispatchLoop<T>(
         work.AfterClaim(claimed.Value);
         var messages = claimed.Value.Messages;
         var outcomes = new ItemOutcome[messages.Count];
+        var started = new bool[messages.Count];
         using var record = new RecordToken(time, ct);
-        await Parallel.ForAsync(
-            0, messages.Count,
-            new ParallelOptions { MaxDegreeOfParallelism = options.MaxDegreeOfParallelism, CancellationToken = ct },
-            async (position, token) => outcomes[position] = (await work.ProcessAsync(messages[position], record.Token, token)).Outcome);
+        try
+        {
+            await Parallel.ForAsync(
+                0, messages.Count,
+                new ParallelOptions { MaxDegreeOfParallelism = options.MaxDegreeOfParallelism, CancellationToken = ct },
+                async (position, token) =>
+                {
+                    started[position] = true;
+                    outcomes[position] = (await work.ProcessAsync(messages[position], record.Token, token)).Outcome;
+                });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            await ReleaseNotStartedAsync([.. messages.Where((_, position) => !started[position])], record.Token);
+            throw;
+        }
+
         ct.ThrowIfCancellationRequested();
         return new DispatchSummary(
             messages.Count, outcomes.Count(static o => o == ItemOutcome.Succeeded), outcomes.Count(static o => o == ItemOutcome.Retried),
@@ -277,13 +300,59 @@ internal sealed class DispatchLoop<T>(
         }
     }
 
-    private async Task WorkAsync(ChannelReader<T> reader, CancellationToken recordCt, CancellationToken ct)
+    /// <summary>
+    /// Releases the claimed messages that no worker started, after the stop (D458). The stop cancels the token of the loop,
+    /// so the release runs with the record token of D383. An error or an exception of the store gives the event 1407, and the
+    /// messages wait for the end of their lease. A release of one message or more notifies the topic, so a loop of another
+    /// process claims them at once.
+    /// </summary>
+    private async ValueTask ReleaseNotStartedAsync(List<T> messages, CancellationToken recordCt)
+    {
+        if (messages.Count == 0)
+        {
+            return;
+        }
+
+        var released = await ReleaseSafelyAsync(messages, recordCt);
+        if (released.IsError)
+        {
+            var error = released.Error;
+            logger.ClaimedMessagesReleaseFailed(work.Topic.Name, messages.Count, error.Type.Code, error.Type.Name, error.Message, error.Exception);
+            return;
+        }
+
+        logger.ClaimedMessagesReleased(work.Topic.Name, released.Value, messages.Count);
+        if (released.Value > 0)
+        {
+            _ = await signal.NotifyAsync(work.Topic, recordCt);
+        }
+    }
+
+    private async ValueTask<ErrorOr<int>> ReleaseSafelyAsync(IReadOnlyList<T> messages, CancellationToken recordCt)
+    {
+        try
+        {
+            // The record token, not ct, on purpose (D383): the stop of the host must not cancel the release of the messages that did not start.
+            return await work.ReleaseAsync(messages, time.GetUtcNowDateTime(), recordCt);
+        }
+        catch (Exception exception)
+        {
+            return Boundary.ErrorOf(exception);
+        }
+    }
+
+    private async Task WorkAsync(ChannelReader<T> reader, List<T> notStarted, CancellationToken recordCt, CancellationToken ct)
     {
         try
         {
             await foreach (var message in reader.ReadAllAsync(ct))
             {
-                ct.ThrowIfCancellationRequested();
+                if (ct.IsCancellationRequested)
+                {
+                    KeepNotStarted(notStarted, message);
+                    return;
+                }
+
                 if (await ProcessOneAsync(message, recordCt, ct) is { } giveAtUtc)
                 {
                     Give(giveAtUtc);
@@ -292,6 +361,14 @@ internal sealed class DispatchLoop<T>(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+        }
+    }
+
+    private void KeepNotStarted(List<T> notStarted, T message)
+    {
+        lock (_gate)
+        {
+            notStarted.Add(message);
         }
     }
 
