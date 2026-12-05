@@ -10,8 +10,9 @@ namespace MsgHatch.Domain.Telemetry;
 /// The <c>process {MessageType}</c> span (D131, D132): of <c>ProcessAsync</c>, a child of <see cref="Activity.Current"/>,
 /// and of the inbox processor, a span with the trace of <see cref="InboxTraceMode"/> (D452): in the link mode, a span in
 /// a new trace with a link to the trace context of the received message, and in the parent mode, on the first try, a
-/// child of that context. With no listener, no span starts, and the outgoing messages get the trace context of
-/// <see cref="Activity.Current"/>.
+/// child of that context. With no span, the outgoing messages of <c>ProcessAsync</c> get the trace context of
+/// <see cref="Activity.Current"/>, and the outgoing messages of the inbox processor get the stored trace context of the
+/// received message (D455).
 /// </summary>
 internal readonly struct ProcessSpan : IDisposable
 {
@@ -44,7 +45,6 @@ internal readonly struct ProcessSpan : IDisposable
 
     public static ProcessSpan StartForReceived(ReceivedMessage received, InboxTraceMode mode)
     {
-        var callerTraceParent = TraceParents.Current();
         var activity = IsAChildOfTheStoredContext(received, mode)
             ? TraceParents.StartAsAChild("process", received.Type.Name, ActivityKind.Consumer, received.TraceParent)
             : TraceParents.StartInANewTrace("process", received.Type.Name, ActivityKind.Consumer, received.TraceParent);
@@ -53,7 +53,7 @@ internal readonly struct ProcessSpan : IDisposable
             SetStartAttributes(activity, received.Type, new MessageContext(received.Delivery.Id, received.Tenant, received.Flags));
         }
 
-        return new ProcessSpan(activity, callerTraceParent);
+        return new ProcessSpan(activity, received.TraceParent);
     }
 
     public void Finish(ErrorOr<NotificationResult> result)

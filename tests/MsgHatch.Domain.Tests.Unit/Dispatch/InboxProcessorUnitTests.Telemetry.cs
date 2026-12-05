@@ -62,6 +62,23 @@ public sealed partial class InboxProcessorUnitTests
         _ = _router.Received(1).RouteAsync(Arg.Is<ReceivedMessage<TestEvent>>(m => m.Delivery.Id == message.Delivery.Id), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(InboxTraceMode.Link)]
+    [InlineData(InboxTraceMode.Parent)]
+    public async Task ProcessPendingAsync_NoListenerInsideAnActivity_GivesEachOutgoingMessageTheStoredContextOfTheReceivedMessage_D455(InboxTraceMode mode)
+    {
+        // Arrange
+        await using var provider = Build(b => b.ConfigureTelemetry(o => o.InboxTrace = mode));
+        await AddAsync(provider, AMessage() with { TraceParent = _messageTraceParent });
+        using var ambient = new Activity("timer of the host").Start();
+
+        // Act
+        await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        Assert.Equal(_messageTraceParent, Assert.Single(provider.GetRequiredService<InMemoryOutboxStore>().GetMessages()).TraceParent);
+    }
+
     [Fact]
     public async Task ProcessPendingAsync_ParentModeAndTheFirstTry_GivesAProcessSpanThatIsAChildOfTheStoredContextWithALinkToIt_D452()
     {
