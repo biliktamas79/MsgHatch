@@ -7231,18 +7231,43 @@ Tests, each one failed first:
 - The integration tests of the PostgreSQL, MongoDB, and RabbitMQ signals on their servers: `NotifyAsync` and at once `DisposeAsync` of one signal, and a second signal on the same server gets the topic.
 - The `ReadmeUnitTests` of the changed packages check their regions and options tables.
 
-Commits, one for each concern, with its tests and its README entries:
-1. "Plan phase 76 with D463 to D468 of the stop of the host"
-2. "Release the claimed messages at once at the stop of a dispatch loop" (items 1 and 2)
-3. "Release in the store of each tenant at the same time, and keep the messages of a cancelled tenant claim" (item 3)
-4. "Close the idle SMTP connections at the same time within 2 seconds" (item 4)
-5. "Write the waiting notifications of the signals at their dispose" (item 5)
-6. "Describe the stop of the host in the design and the docs" (item 6)
-7. "Raise the version to 0.24.1" (item 7)
-8. "Record the commits and the checked facts of phase 76 in the plan" (item 8)
-9. "Record phase 76 as done in README and AGENTS.md"
+Commits, one for each concern, with its tests and its README entries (status: done, version 0.24.1):
+1. `dca7477` "Plan phase 76 with D463 to D468 of the stop of the host"
+2. `8a81b77` "Release the claimed messages at once at the stop of a dispatch loop" (items 1 and 2)
+3. `1acc312` "Release in the store of each tenant at the same time, and keep the messages of a cancelled tenant claim" (item 3)
+4. `0e76350` "Close the idle SMTP connections at the same time within 2 seconds" (item 4)
+5. `a196c27` "Write the waiting notifications of the signals at their dispose" (item 5)
+6. `edc2229` "Describe the stop of the host in the design and the docs" (item 6)
+7. `c2d4a77` "Raise the version to 0.24.1" (item 7)
+8. `84d3d44` "Log a failed notify after the release at the stop" (D464), after the question of the owner about the empty catches
+9. `8654f2b` "Close the cursor of the MongoDB watch in the background at the stop" (D467), after the check of item 8
+10. `422e475` "Record the dispose limit of the MongoDB signal and the check of 25 seconds in D463" (D463)
+11. "Record the commits and the checked facts of phase 76 in the plan" (item 8)
+12. "Record phase 76 as done in README and AGENTS.md"
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.1, and `pwsh ./aot-check.ps1` passes with no change of its list. When the owner allows the run, the signal tests pass on the PostgreSQL, MongoDB, and RabbitMQ servers.
+
+Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with the .NET SDK 10.0.404, with no download:
+
+| Fact | Source |
+|---|---|
+| The facts of the code in the plan are from `8319aec`, the tag `phase-75`. Commit 1 starts on `8319aec` and changes no code, so the facts hold at the start of the code. | `git log` |
+| MailKit 5.0.0 gives no exception from `DisconnectAsync(quit: true, token)` when the token cancels. With a token of 500 ms and a server that takes the QUIT and never answers, the call returned after 518 ms. `IsConnected` was then false, and the server saw the socket close before the dispose of the client. `Disconnect(quit: true, token)` did the same in 766 ms, because its read polls the token. With a token that is cancelled before the call, no QUIT is sent, and the call returns at once with no exception. So `IsAFailedQuit` catches `OperationCanceledException` only as a guard. | The probe of the plan, with `FakeSmtpServer` |
+| `RunOnceAsync` waits for `Parallel.ForAsync` with `WaitAsync(ct)`, in place of the registration on the stop token of item 1. At the cancel, the wait ends, and the loop takes each position that did not start. The release of these positions and the end of the started positions then run at the same time. So no store call runs inside the `Cancel` call of the host. | Commit 2 |
+| A message that a worker reads after the stop has no deterministic test, because the test cannot see the point of such a read. Its release, the second release call after the workers end, uses the same method as the release of the queue. | Commit 2 |
+| NSubstitute runs a `When..Do` hook also at a configuration call `sub.M(...).Returns(...)`, because that call is a real call. So the doubles of the release start their hooks in the `Returns` callback. | The flaky first runs of commit 2 |
+| The release at once splits the release of one stop into two calls when a worker reads a message after the stop. So the tests of D458 whose send or route ended at once raced. Their doubles now end only after the release starts. | Commit 2 |
+| The consumer of `RabbitMqDispatchSignal` reads its queue until the end of the write at the dispose, at most 2 seconds, and does not stop at once as item 5 said, because it shares the connection. A dispose in the pause before a reconnect still ends at once. | Commit 5 |
+| `PipeWriter` gets `WriteTheWaitingNotificationAndStopAsync(limit)` in place of `IAsyncDisposable`, so one limit of 2 seconds covers each writer of a signal. | Commit 5 |
+| Each new test failed first. The old `DispatchLoop.cs` failed 13 of 73 tests, and the loop with no catch of the notify failed 2 of 73. The old `TenantDispatch.cs` failed 8 of 370 tests, and the claim with no check of the claimed messages failed 2 of 370. The old SMTP pool failed the 2 tests of D466 after the tests set a `Timeout` of 5 minutes. With the `Timeout` of 10 seconds of the test options, MailKit ended each QUIT, and one test passed. The old named pipes signal failed its test of D467. The old PostgreSQL signal failed the test with no `Timeout`. The test with `Timeout=1` passed on the old code, because the old code also kept that `Timeout`. A writer that always sets 5 seconds failed it. | The break runs, restored with a copy and a new time, and compared |
+| The catch of the notify of commit 2 dropped a thrown exception and a returned error with no trace. The owner asked about the empty catches, and chose "Yes, fix both" (2026-12-05). Commit 8 logs the Warning event 1408 with the topic and the error, as the pipeline logs the event 1010 (D102). Its 2 tests of the event failed first with no record 1408, and a notify that gives an error for each call failed its test of a notify that works. `EndOfTheStartedAsync` keeps its catch: it takes only the cancel of the loop token, and each other exception leaves through `Task.WhenAll`. | Commit 8, its first run and its break run |
+| `DeliveryManager.NotifyIgnoringErrorsAsync` and `ChannelMarks.MarkUpAsync` also drop an error that `NotifyAsync` returns, with no log. They let an exception through. They are older than phase 76, and phase 76 does not change them. | The review of the notify calls for commit 8 |
+| MongoDB.Driver 3.14.1 closes a cursor in `AsyncCursor.Dispose` with a kill command, with `CancellationToken.None` and a fixed `operationContext.WithTimeout(TimeSpan.FromSeconds(10))`, at lines 469 and 485 of `src/MongoDB.Driver/Core/Operations/AsyncCursor.cs` of the tag `v3.14.1`. The comment "TODO: CSOT implement proper way" shows that `timeoutMS` does not reach it. The public cursor interface has no close with a token. | The source of the driver at its tag |
+| Through a TCP forwarder that stops the traffic and keeps the sockets open, `DisposeAsync` of the MongoDB signal at `c2d4a77` took 10023 ms with no waiting notification, 12020 ms with one, and 38 ms on a network that works. With `connectTimeoutMS=1000`, `socketTimeoutMS=2000`, and both, it took 10009, 10007, and 10019 ms. So no setting of the connection string shortens it. | The probe of item 8, in a test file that the repository does not keep |
+| A timing of each step of `DisposeAsync` showed that `await _stop.CancelAsync()` took 10014 ms with a waiting notification and 1 ms with none. With none, the wait for the watch took the 10 seconds. So the 2 more seconds are the insert limit, which starts after the cancel. The driver path that runs the dispose of the cursor inside the cancel callback is not confirmed. | A temporary build with times, restored with a copy and compared |
+| Commit 9 disposes the cursor on the thread pool at the stop. Its test of a server that stops answering failed first with 10016 ms and 12016 ms, and passed with 154 ms and 2 s. The shared `TcpForwarder` got `Pause`, and the PostgreSQL and RabbitMQ signal tests that link it pass. | Commit 9 and its first run |
+| With the yes of the owner, the signal tests pass on the local servers, one project at a time, after commit 9: `MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` with the filter `DispatchSignal` 20 tests, `MsgHatch.Data.MongoDb.Tests.Integration` 432 tests, and `MsgHatch.Dispatch.RabbitMq.Tests.Integration` 12 tests, with no failure and no skip. In the break runs of commit 5 on the servers, the old PostgreSQL and MongoDB signals of `a196c27^` failed their test of D467 in 3 of 3 runs. The old RabbitMQ signal passed its test of D467 in 3 of 3 runs, so this test does not show the defect of the old signal. The cause is not confirmed. | The integration projects and their break runs |
+| On `main` at `8654f2b`, after commit 9, `pwsh ./coverage.ps1` passes: one build of the solution with no warning, 54 test projects with `--no-build`, 9625 tests passed, 2 skipped, 0 failed, and a line coverage of 96.4 %. `pwsh ./pack.ps1` passes with 46 packages of 0.24.1, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. Commit 10 changes only `docs/design.md`. | The scripts |
 
 ### Later phases
 
