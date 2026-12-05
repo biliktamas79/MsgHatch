@@ -24,9 +24,8 @@ namespace MsgHatch.Domain.Tests.Unit.Dispatch;
 
 /// <summary>The inbox processor through <see cref="IInboxProcessor"/> (section 4.8, the processing of one claimed received message).</summary>
 [Collection(SequentialTelemetry.Name)]
-public sealed class InboxProcessorUnitTests
+public sealed partial class InboxProcessorUnitTests
 {
-    private const string _messageTraceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
     private const string _address = "client1@example.com";
     private static readonly Guid _fixedId = Guid.Parse("11223344-5566-7788-99aa-bbccddeeff00");
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
@@ -476,46 +475,6 @@ public sealed class InboxProcessorUnitTests
         Assert.Equal([MessageFlags.Test], provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static m => m.Flags));
         _ = _router.Received(1).RouteAsync(
             Arg.Is<ReceivedMessage<TestEvent>>(m => m.Delivery.Id == message.Delivery.Id && m.Flags == MessageFlags.Test), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ProcessPendingAsync_ListenerOnTheSource_GivesAProcessSpanInANewTraceWithALinkToTheReceivedMessage()
-    {
-        // Arrange
-        await using var provider = Build();
-        var message = await AddAsync(provider, AMessage(_t1) with { TraceParent = _messageTraceParent });
-        var spans = new ConcurrentQueue<Activity>();
-        using var listener = SequentialTelemetry.ListenTo([MsgHatchTelemetry.SourceName, SequentialTelemetry.TestSource.Name], spans);
-        using var parent = SequentialTelemetry.TestSource.StartActivity("test")!;
-
-        // Act
-        await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
-
-        // Assert
-        var span = Assert.Single(spans, s => Equals(s.GetTagItem("messaging.message.id"), message.Delivery.Id.ToString()));
-        var link = Assert.Single(span.Links);
-        Assert.Equal(
-            ("process TestEvent", ActivityKind.Consumer, default(ActivitySpanId), false, "4bf92f3577b34da6a3ce929d0e0e4736", (object?)"t1"),
-            (span.DisplayName, span.Kind, span.ParentSpanId, span.TraceId == parent.TraceId, link.Context.TraceId.ToString(), span.GetTagItem("msghatch.tenant")));
-        _ = _router.Received(1).RouteAsync(Arg.Is<ReceivedMessage<TestEvent>>(m => m.Delivery.Id == message.Delivery.Id), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ProcessPendingAsync_ListenerOnTheSource_GivesEachOutgoingMessageTheIdOfTheProcessSpanAsTraceParent()
-    {
-        // Arrange
-        await using var provider = Build();
-        var message = await AddAsync(provider, AMessage() with { TraceParent = _messageTraceParent });
-        var spans = new ConcurrentQueue<Activity>();
-        using var listener = SequentialTelemetry.ListenTo([MsgHatchTelemetry.SourceName], spans);
-
-        // Act
-        await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
-
-        // Assert
-        var span = Assert.Single(spans, s => Equals(s.GetTagItem("messaging.message.id"), message.Delivery.Id.ToString()));
-        Assert.Equal(span.Id, Assert.Single(provider.GetRequiredService<InMemoryOutboxStore>().GetMessages()).TraceParent);
-        _ = _router.Received(1).RouteAsync(Arg.Is<ReceivedMessage<TestEvent>>(m => m.Delivery.Id == message.Delivery.Id), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -14,6 +14,7 @@ using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Telemetry;
 using MsgHatch.Domain.Traffic;
 
 namespace MsgHatch.Domain.DependencyInjection;
@@ -748,6 +749,19 @@ public sealed partial class MsgHatchBuilder
     {
         ArgumentNullException.ThrowIfNull(configure);
         Services.Configure(OptionNames.Outbox, configure);
+        return this;
+    }
+
+    /// <summary>
+    /// Changes the telemetry options, for example the trace mode of the inbox span (D452, D453). A value from code wins
+    /// over the section <c>Telemetry</c> under the root of <c>AddMsgHatch</c>, by default <c>MsgHatch:Telemetry</c>.
+    /// </summary>
+    /// <param name="configure">The change of the options.</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder ConfigureTelemetry(Action<TelemetryOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        Services.Configure(configure);
         return this;
     }
 

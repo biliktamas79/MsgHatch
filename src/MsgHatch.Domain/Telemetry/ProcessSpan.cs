@@ -8,8 +8,10 @@ namespace MsgHatch.Domain.Telemetry;
 
 /// <summary>
 /// The <c>process {MessageType}</c> span (D131, D132): of <c>ProcessAsync</c>, a child of <see cref="Activity.Current"/>,
-/// and of the inbox processor, a span in a new trace with a link to the trace context of the received message. With no
-/// listener, no span starts, and the outgoing messages get the trace context of <see cref="Activity.Current"/>.
+/// and of the inbox processor, a span with the trace of <see cref="InboxTraceMode"/> (D452): in the link mode, a span in
+/// a new trace with a link to the trace context of the received message, and in the parent mode, on the first try, a
+/// child of that context. With no listener, no span starts, and the outgoing messages get the trace context of
+/// <see cref="Activity.Current"/>.
 /// </summary>
 internal readonly struct ProcessSpan : IDisposable
 {
@@ -40,10 +42,12 @@ internal readonly struct ProcessSpan : IDisposable
         return new ProcessSpan(activity, callerTraceParent);
     }
 
-    public static ProcessSpan StartForReceived(ReceivedMessage received)
+    public static ProcessSpan StartForReceived(ReceivedMessage received, InboxTraceMode mode)
     {
         var callerTraceParent = TraceParents.Current();
-        var activity = TraceParents.StartInANewTrace("process", received.Type.Name, ActivityKind.Consumer, received.TraceParent);
+        var activity = IsAChildOfTheStoredContext(received, mode)
+            ? TraceParents.StartAsAChild("process", received.Type.Name, ActivityKind.Consumer, received.TraceParent)
+            : TraceParents.StartInANewTrace("process", received.Type.Name, ActivityKind.Consumer, received.TraceParent);
         if (activity is { IsAllDataRequested: true })
         {
             SetStartAttributes(activity, received.Type, new MessageContext(received.Delivery.Id, received.Tenant, received.Flags));
@@ -73,6 +77,10 @@ internal readonly struct ProcessSpan : IDisposable
     }
 
     public void Dispose() => _activity?.Dispose();
+
+    /// <summary>The first try of a message in the parent mode (D452). A retry starts a new trace, so the hours of the retries do not stretch the trace of the request.</summary>
+    private static bool IsAChildOfTheStoredContext(ReceivedMessage received, InboxTraceMode mode) =>
+        mode == InboxTraceMode.Parent && received.Delivery.TryCount == 0;
 
     private static void SetStartAttributes(Activity activity, MessageType type, MessageContext context)
     {

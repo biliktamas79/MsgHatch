@@ -21,9 +21,11 @@ namespace MsgHatch.Domain.Pipeline;
 /// </summary>
 internal sealed class NotificationPipeline(
     IServiceProvider services, IMessageRegistry registry, IOptionsMonitor<RetryOptions> retryOptions, TimeProvider time,
-    MsgHatchMetrics metrics, IDispatchSignal signal)
+    MsgHatchMetrics metrics, IDispatchSignal signal, IOptions<TelemetryOptions> telemetry)
 {
     private const int _oneProcessingInMemory = 1;
+
+    private readonly InboxTraceMode _inboxTrace = telemetry.Value.InboxTrace;
 
     /// <summary>The outcome of a checked route until the composer of its channel writes the outgoing message or the error.</summary>
     private static readonly Error _waitsForItsComposer = new(Errors.Uninitialized, "The route passed the check, and waits for the composer of its channel.");
@@ -80,13 +82,15 @@ internal sealed class NotificationPipeline(
 
     /// <summary>
     /// Runs the steps 2 to 6 for a received message that the inbox processor claimed (section 4.8), in a
-    /// <c>process</c> span of a new trace with a link to the trace context of the message (D132).
+    /// <c>process</c> span with the trace of <see cref="TelemetryOptions.InboxTrace"/>: in the link mode, a span of a new
+    /// trace with a link to the trace context of the message (D132), and in the parent mode, on the first try, a child of
+    /// that context (D452).
     /// </summary>
     public async ValueTask<ErrorOr<NotificationResult>> ProcessReceivedAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        using var span = ProcessSpan.StartForReceived(received);
+        using var span = ProcessSpan.StartForReceived(received, _inboxTrace);
         return await MeasureAsync(registration, received, time.GetUtcNowDateTime(), started, span, ct);
     }
 

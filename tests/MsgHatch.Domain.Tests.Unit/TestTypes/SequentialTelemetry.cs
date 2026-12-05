@@ -14,15 +14,25 @@ public sealed class SequentialTelemetry
 
     public static readonly ActivitySource TestSource = new("MsgHatch.Domain.Tests.Unit.Telemetry");
 
-    public static ActivityListener ListenTo(string[] sourceNames, ConcurrentQueue<Activity> stopped)
+    public static ActivityListener ListenTo(
+        string[] sourceNames, ConcurrentQueue<Activity> stopped, SampleActivity<ActivityContext>? sample = null)
     {
         var listener = new ActivityListener
         {
             ShouldListenTo = source => sourceNames.Contains(source.Name),
-            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = sample ?? (static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded),
             ActivityStopped = stopped.Enqueue,
         };
         ActivitySource.AddActivityListener(listener);
         return listener;
     }
+
+    /// <summary>
+    /// The decision of the default sampler of the OpenTelemetry SDK: a span with a parent that is not sampled is not
+    /// recorded, and each other span is recorded.
+    /// </summary>
+    public static ActivitySamplingResult SampleAsTheParent(ref ActivityCreationOptions<ActivityContext> options) =>
+        options.Parent != default && !options.Parent.TraceFlags.HasFlag(ActivityTraceFlags.Recorded)
+            ? ActivitySamplingResult.PropagationData
+            : ActivitySamplingResult.AllDataAndRecorded;
 }

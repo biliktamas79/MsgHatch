@@ -127,6 +127,8 @@ public static class ServiceCollectionExtensions
         AddDispatchOptions(services, setup, OptionNames.Inbox);
         AddDispatchOptions(services, setup, OptionNames.Outbox);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DispatchOptions>, DispatchOptionsValidator>());
+        services.AddOptions<TelemetryOptions>().BindConfiguration(setup.SectionPathOf(TelemetryOptions.SectionKey)).ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TelemetryOptions>, TelemetryOptionsValidator>());
         services.AddOptions<MsgHatchSetupCheck>().ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MsgHatchSetupCheck>, MsgHatchSetupValidator>());
     }

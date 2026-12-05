@@ -5,6 +5,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Telemetry;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Domain.Tests.Unit.DependencyInjection;
@@ -12,10 +13,10 @@ namespace MsgHatch.Domain.Tests.Unit.DependencyInjection;
 public sealed class ServiceCollectionExtensionsUnitTests
 {
     private static readonly CoreValues _configuredValues =
-        new("de", 11, TimeSpan.FromSeconds(2), 3, 3, 4, 7, TestDeliveryMode.Deliver, TimeSpan.FromMinutes(1));
+        new("de", 11, TimeSpan.FromSeconds(2), 3, 3, 4, 7, TestDeliveryMode.Deliver, TimeSpan.FromMinutes(1), InboxTraceMode.Parent);
 
     private static readonly CoreValues _defaultValues =
-        new("en", 8, TimeSpan.FromSeconds(5), 8, 8, 8, 5, TestDeliveryMode.Suppress, TimeSpan.FromSeconds(30));
+        new("en", 8, TimeSpan.FromSeconds(5), 8, 8, 8, 5, TestDeliveryMode.Suppress, TimeSpan.FromSeconds(30), InboxTraceMode.Link);
 
     public static TheoryData<string?, string> RootRows => new()
     {
@@ -192,6 +193,7 @@ public sealed class ServiceCollectionExtensionsUnitTests
         [$"{root}:ChannelDown:Test:ErrorThreshold"] = "7",
         [$"{root}:TestDelivery:Test:Mode"] = "Deliver",
         [$"{root}:Registry:RefreshInterval"] = "00:01:00",
+        [$"{root}:Telemetry:InboxTrace"] = "Parent",
     };
 
     private static ServiceProvider BuildWithCoreSettings(string? configSectionPath, Dictionary<string, string?> configuration)
@@ -219,7 +221,8 @@ public sealed class ServiceCollectionExtensionsUnitTests
             dispatch.Get("Outbox").MaxDegreeOfParallelism,
             provider.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>().Get("Test").ErrorThreshold,
             provider.GetRequiredService<IOptionsMonitor<TestDeliveryOptions>>().Get("Test").Mode,
-            provider.GetRequiredService<IOptions<RegistryOptions>>().Value.RefreshInterval);
+            provider.GetRequiredService<IOptions<RegistryOptions>>().Value.RefreshInterval,
+            provider.GetRequiredService<IOptions<TelemetryOptions>>().Value.InboxTrace);
     }
 
     private sealed record CoreValues(
@@ -231,7 +234,8 @@ public sealed class ServiceCollectionExtensionsUnitTests
         int OutboxMaxDegreeOfParallelism,
         int ChannelErrorThreshold,
         TestDeliveryMode ChannelTestDeliveryMode,
-        TimeSpan RegistryRefreshInterval);
+        TimeSpan RegistryRefreshInterval,
+        InboxTraceMode InboxTrace);
 
     private sealed class OtherDispatchSignal : IDispatchSignal
     {
