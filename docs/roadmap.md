@@ -6919,6 +6919,138 @@ Commits, one for each concern, with its tests and its README entries:
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.23.0, and `pwsh ./aot-check.ps1` passes with no change of its list. The phase changes no integration project. When the owner wants it, the owner checks one trace of an `AcceptAsync` in Seq with the parent mode, and the query of D454.
 
+### Phase 75: Give-back of the claimed messages that did not start, at a stop of the host
+
+Goal: at a stop of the host, each dispatch loop gives back to its store each claimed message that no worker started, so the message is due again at once and does not wait for the end of its lease. The give-back is a release: the store ends the lease of a message that the same claim still has, and adds no try (D457 to D460).
+
+Starting point: the commits of phase 74 (D460). Today each dispatch loop keeps up to `QueueCapacity` claimed messages that no worker started, 16 by default, and these messages stay leased until their lease ends, after `Lease`, 60 seconds by default. So a restarted host, and each other instance, waits for the rest of the lease. The item of the section "Later phases" planned this as a minor version after 1.0.0. The owner asked for it as a planned phase, and chose the recommendation of each open question of D457 to D460 (2026-12-05). The owner approved the plan of phase 75 with D457 to D460: "Approve the plan" (2026-12-05). The facts of the code below are from `677697b`, at the version 0.20.0:
+- `DispatchOptions` has `MaxDegreeOfParallelism` 8, `QueueCapacity` 16, `Lease` 60 seconds, `LeaseSafetyMargin` 10 seconds, `PollInterval` 1 second, and `MaxPollInterval` 30 seconds by default.
+- `DispatchLoop.RunQueueAsync` starts `MaxDegreeOfParallelism` workers on a bounded work queue. At the stop, the claim loop ends, the loop completes the writer of the queue, and waits for the workers. Nothing reads the messages that stay in the queue.
+- `DispatchLoop.WorkAsync` reads with `ReadAllAsync(ct)`, and calls `ct.ThrowIfCancellationRequested()` after each read. So after the stop, a worker that reads one more message drops it with the throw.
+- `DispatchLoop.RunOnceAsync`, which `ProcessPendingAsync` and `DispatchPendingAsync` call, runs `Parallel.ForAsync` over the claimed batch with the stop token, and then calls `ct.ThrowIfCancellationRequested()`. The messages of the positions that did not start stay leased.
+- `RecordToken` gives the token of D383, which cancels `RecordToken.GraceTime`, 5 seconds, after the stop token. `RunQueueAsync` and `RunOnceAsync` each make one for each run, and give it to `IDispatchWork<T>.ProcessAsync`.
+- `InboxWork.ProcessAsync` and `OutboxChannelWork.ProcessAsync` record nothing for a pipeline or a send that the stop cancelled, so such a message waits for the end of its lease (D383). A worker records nothing for a message of a down channel, and its lease ends by itself (D106).
+- `CompleteAsync` and `FailAsync` of each inbox store change a message only when its stored lease end equals the lease end of the claimed message (D373). The EF Core inbox store runs one `ExecuteUpdateAsync` with the key and the lease end in the filter, the SQLite inbox store an `UPDATE` with `LeaseUntilUtc IS @leaseUntilUtc`, and the MongoDB inbox store an update with the filter of the lease end. `RecordTryAsync` of each outbox store checks the try count, and not the lease end. `DeliveryState.RetriedAt` and `CancelledAt` skip a message with an active lease, so only its claim changes a leased message.
+- `InMemoryOutboxStore` keeps an index of the pending messages of each channel in the claim order of D144 (A-17 of phase 65). Its private method `Put` replaces a message and keeps the index in step.
+- The file stores keep a claimed message in the folder `claimed`, with the lease end as the time prefix of its name. `MessageFiles.Replace` writes a file into the folder of its status, so a file with the status `Pending` goes to `pending`.
+- `TenantInboxDispatchStore` and `TenantOutboxDispatchStore` send `CompleteAsync`, `FailAsync`, and `RecordTryAsync` to the store of the tenant of the message. `TenantDispatch.ForgetNextDue` makes the next claim ask a tenant again.
+- `ITenantSource.ContainsAsync` is a public interface member with a default implementation, and `TenantSourceLoggingWrapper` forwards it.
+- `DeliveryManager` notifies the topic of the inbox or of each changed channel after a retry that changed a message, and ignores the error of the notify.
+- The dispatch loops log the events 1400 to 1405 of `Dispatch/Log.cs`, and the events 1406 to 1499 are free. Section 4.16 allows no list of ids in an event.
+- `MsgHatch.Subscriptions.Data.FileSystem`, `MsgHatch.Subscriptions.Data.Sqlite`, `MsgHatch.Subscriptions.Data.EFCore`, and `MsgHatch.Subscriptions.Data.MongoDb` depend on `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, and `MsgHatch.Data.MongoDb` with the exact version (D372). No package has an exact dependency on `MsgHatch.Domain`.
+- The tests have 4 types that implement a dispatch store: `NoOpDispatchStores`, `TenantTestStores`, `TestOutboxDispatchStore`, and `PerfOutboxStore`. The tests have 31 calls of `Substitute.For` for a dispatch store.
+- Section 4.11: a send of `DispatchPendingAsync` in a batch of 100 messages allocates 115 B, and the target is at most 120 B.
+- `docs/architecture.md` draws the loops as "claim, process, complete" and "claim, send, record the try", with no stop, so the phase does not change it.
+
+Phases 72 and 74 change some of these files before this phase: phase 72 adds `CheckHealthAsync` to both dispatch store interfaces and to each store, and the state of each loop to `DispatchLoop<T>`. Phase 74 adds the scope of the linked trace id to `InboxWork.ProcessAsync` and `OutboxChannelWork.ProcessAsync`. The check before the code reads these facts again on the commit of phase 74.
+
+Checked facts (2026-12-05, from a probe program in a temporary folder with the .NET SDK 10.0.404 of the `global.json` of the repository, a `nuget.config` with only the local NuGet cache as its source, and NSubstitute 6.2.0 with Castle.Core 5.1.1 from that cache):
+
+| Fact | Source |
+|---|---|
+| `dotnet pack` with `EnablePackageValidation` and `PackageValidationBaselinePath` of a local package 1.0.0 passes for a version 1.1.0 that adds an interface member with a default implementation. | The probe |
+| The same pack of a version that adds an interface member with no default implementation fails with the error CP0006 "Cannot add interface member ... because it does not exist on [Baseline]". The SDK 11.0.100 gave the same two results. So the first check of the release phase has its answer: the package validation does not report a new member with a default implementation. | The probe |
+| `Substitute.For<T>()` of NSubstitute 6.2.0 intercepts a default interface member: an unconfigured call gives the default value of the result type and not the default body, and `Returns` and `Received(1)` work. A class that implements the interface with no override of the member runs the default body, so a wrapper with no forward hides its inner store. | The probe |
+| `ChannelReader<T>.ReadAllAsync` with a token that is cancelled before the first read gives no item. After a cancel inside the body of the loop, the inner loop still gives each item that is in the queue. So each worker of today takes one more queued message after the stop, and drops it with the throw. | The probe |
+| `Parallel.ForAsync` with `MaxDegreeOfParallelism` 2 and a cancel in the body of the position 0 started the positions 0 and 1, started no other position, and threw `OperationCanceledException`. | The probe |
+| No probe downloaded a package: the cache had 1,172 package folders before and after the runs. | The cache folder |
+
+1. The released state (D457): the public method `DeliveryState.ReleasedAt(DateTime? claimedLeaseUntilUtc, DateTime nowUtc)` gives the state with `NextTryAtUtc` `nowUtc` and no `LeaseUntilUtc` when `claimedLeaseUntilUtc` is not null and equals `LeaseUntilUtc`. Else it gives null. It keeps each other value. Its XML docs name D457, as `RetriedAt` names D111.
+2. The member (D457, D459), with no default implementation, and with XML docs that state the rule of D457:
+   - `IInboxDispatchStore.ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)` and `IOutboxDispatchStore.ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)`, each with the result `ValueTask<ErrorOr<int>>`, the number of the released messages.
+   - A null list throws `ArgumentNullException`. An empty list gives 0, and calls no storage. A message with no lease end, a message with another lease end, and a message that is not stored count as not released, and give no error.
+3. The stores (D457). Each store maps a failure of its storage as its other members do, for example to `Errors.Unavailable`:
+   - `InMemoryInboxStore` and `InMemoryOutboxStore` apply `ReleasedAt` to each stored message under their lock. The outbox replaces the message with `Put`, which moves it in the index of A-17.
+   - `FileSystemInboxStore` and `FileSystemOutboxStore` work while no claim runs. For each message, the store finds its file in the root of its flags, reads it, and writes the released state with `MessageFiles.Replace`, so the file moves from `claimed` to `pending` with `nowUtc` as its time prefix. A file that the code cannot read, or that another process holds open, counts as not released, and the release goes on with the next message, as the claim does (D-10 of D385).
+   - `SqliteInboxStore` and `SqliteOutboxStore` open one connection, and run one `UPDATE` for each message with `SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL` and the key and `LeaseUntilUtc = @leaseUntilUtc` in the filter: `TenantId` and `Id` for the inbox, `Id` for the outbox. The count is the sum of the changed rows.
+   - `EntityFrameworkInboxStore` and `EntityFrameworkOutboxStore` run one `ExecuteUpdateAsync` for each message on one store context, with the key and the lease end in the filter.
+   - `MongoDbInboxStore` and `MongoDbOutboxStore` run one unordered `BulkWriteAsync` with an `UpdateOne` for each message, with the key and the filter of the lease end that `CompleteAsync` uses. The count is `ModifiedCount`.
+   - The SQLite and EF Core stores have the comment `ponytail: one update for each message, one update for each lease end if a release of many messages is slow`.
+   - No stored format, schema, or migration changes, because a release writes only the columns of a claim.
+4. The wrappers and the composites (D457):
+   - `InboxDispatchStoreLoggingWrapper` and `OutboxDispatchStoreLoggingWrapper` log `ReleaseAsync` as a management call, with `ManagementSucceeded` and the count, or with `ManagementFailed`, as they log `PurgeAsync`.
+   - `TrafficInboxDispatchStore` and `TrafficOutboxDispatchStore` forward the call, and count nothing.
+   - `TenantDispatch` gets one method that both composites use: it groups the messages by `TenantKey.For(message.Tenant)`, calls the store of each key with only its messages, adds the counts, calls `ForgetNextDue` for each key with a released message, and gives the first error after it called each store. `TenantInboxDispatchStore` and `TenantOutboxDispatchStore` call it.
+   - `NoOpDispatchStores`, `TenantTestStores`, `TestOutboxDispatchStore`, and `PerfOutboxStore` of the tests implement the member.
+5. The work of a loop (D458): `IDispatchWork<T>` gets `ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<T> messages, DateTime nowUtc, CancellationToken ct)`. `InboxWork` and `OutboxChannelWork` call the release of their store.
+6. The loop (D458):
+   - `WorkAsync`: a worker that reads a message after the stop puts the message into the list of the loop under the lock of the loop, and ends, in place of `ct.ThrowIfCancellationRequested()`. A worker that waits for a message still ends with the `OperationCanceledException` of `ReadAllAsync`.
+   - `RunQueueAsync`: after `Task.WhenAll(workers)`, the loop adds each message that stays in the queue, with `TryRead`, to the list, and releases the list.
+   - `RunOnceAsync`: a `bool` array marks the position of each body that started. When `Parallel.ForAsync` throws `OperationCanceledException` and the stop token is cancelled, the loop releases each message of a position that did not start, and then throws again.
+   - The release: an empty list makes no call. Else the loop calls `work.ReleaseAsync(messages, time.GetUtcNowDateTime(), record.Token)` inside a catch of each exception, which gives `Boundary.ErrorOf(exception)`. The call has the comment "The record token, not ct, on purpose (D383): the stop of the host must not cancel the release of the messages that did not start."
+   - After a result with a count of 1 or more, the loop calls `signal.NotifyAsync(work.Topic, record.Token)`, and ignores its error.
+   - The loop logs the event 1406 for a result, also for the count 0, and the event 1407 for an error.
+
+   ```mermaid
+   flowchart TB
+       stop(["The stop token of RunAsync is cancelled"]) --> claimEnds["The claim loop ends, and the writer of the work queue completes"]
+       claimEnds --> workers["Each worker ends: a running send or pipeline finishes or cancels,<br/>and a message that a worker reads after the stop goes into the list"]
+       workers --> drain["The loop adds each message that stays in the queue to the list"]
+       drain --> empty{"The list has messages?"}
+       empty -- no --> done(["RunAsync returns"])
+       empty -- yes --> release["work.ReleaseAsync(list, now, record token)"]
+       release -- "error or exception" --> warn["Event 1407, Warning"] --> done
+       release -- "count" --> info["Event 1406, Information"]
+       info --> any{"Count 1 or more?"}
+       any -- yes --> notify["NotifyAsync of the topic"] --> done
+       any -- no --> done
+   ```
+
+7. The log events of `Dispatch/Log.cs` (D458), with the ids of section 4.16 and no list of ids:
+   - 1406 `ClaimedMessagesReleased`, Information: "The dispatch loop of {Topic} released {Released} of {Count} claimed messages that did not start, at the stop".
+   - 1407 `ClaimedMessagesReleaseFailed`, Warning, with the exception or null: "The dispatch loop of {Topic} did not release {Count} claimed messages at the stop: {ErrorCode} {ErrorName} {ErrorMessage}. They are due again when their lease ends".
+8. The design and the docs:
+   - Section 3 keeps D457 to D460. D373 names D457, which uses the same check of the lease end. D383 names D458, whose release uses the same token.
+   - Section 4.6: the code of the two interfaces gets `ReleaseAsync`, and the rules of the dispatch stores get the rule of D457. Section 4.5 adds the release to the calls that the composites send to the store of each tenant.
+   - Section 4.9: part 2 of the loop gives the message that a worker reads after the stop to the release. The paragraph "Shutdown" gets D458, with the notify and the two events. The paragraph of `DispatchPendingAsync` and `ProcessPendingAsync` gets the release of the positions that did not start.
+   - `docs/stores.md`: section 1.5 gets the rule of D457 and `DeliveryState.ReleasedAt`. Section 1.11 gets the release of the composites. Sections 2.4, 3.4, 4.4, and 5.4 each get one line about the release of their store. Section 6 adds `ReleaseAsync` to the atomic members of step 4.
+   - The README of `MsgHatch.Domain`: the row of `IInboxDispatchStore` and `IOutboxDispatchStore` in the section "Extension points" adds the release, and the row of `Lease` in the section "Options" says that a stop releases the claimed messages that did not start.
+9. `VersionPrefix` 0.24.0 (D460). The entries:
+   - `MsgHatch.Domain`: "Breaking: `IInboxDispatchStore` and `IOutboxDispatchStore` get `ReleaseAsync` with no default implementation (D457, D459), so a dispatch store of the host implements it." A second line: at a stop, the dispatch loops release the claimed messages that did not start, notify their topic, and log the events 1406 and 1407 (D458). A third line: the new method `DeliveryState.ReleasedAt` (D457).
+   - `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, and `MsgHatch.Data.MongoDb`: the inbox store and the outbox store release a claimed message that the same claim still has (D457), with no change of the stored format or the schema.
+   - `MsgHatch.Subscriptions.Data.FileSystem`, `MsgHatch.Subscriptions.Data.Sqlite`, `MsgHatch.Subscriptions.Data.EFCore`, and `MsgHatch.Subscriptions.Data.MongoDb`: "The package depends on `{package}` with the exact version 0.24.0 (D372), which releases the claimed messages that did not start at a stop of the host (D457). Update the two packages together."
+   - The texts of the version in the release phase become 0.24.0.
+
+Not in this phase:
+- A default implementation of `ReleaseAsync`, which waits for a new member after 1.0.0 (D459).
+- A release of a message whose pipeline or send started, also when the stop cancelled it (D458).
+- A release of a message that a worker skips for a down channel, or for a lease that ends within `LeaseSafetyMargin` (D106, D458).
+- A release of the messages of a claim that the stop cancelled before its result came back, because the loop does not know them.
+- A release in a second call that does not wait for the workers, the first alternative of D458.
+- A setting of the grace time of D383, or a token of its own for the release.
+- A metric of the released messages.
+
+Checks before the code: the facts of the code again on the commit of phase 74, also the files that phases 72 and 74 change, and the texts of the version in the release phase. The checked facts settle each behavior of the SDK, NSubstitute, and .NET that the plan depends on.
+
+Tests, each one failed first:
+- `InboxStoreTestsBase.ReleaseAsync.cs` and `OutboxStoreTestsBase.ReleaseAsync.cs`, for each store. The integration projects run them on their servers:
+  - A release of a claimed message gives 1, and a claim at `nowUtc` gives the message again, with its try count, its last try time, its last error, and the status `Pending`. The outbox message has no new publish try.
+  - A release of 3 messages of two claims with two lease ends gives 3.
+  - A release after the end of the lease and a second claim gives 0, and the message keeps the lease of the second claim: a claim at `nowUtc` does not give it.
+  - A release after `CompleteAsync`, `FailAsync`, or `RecordTryAsync` of the same claim gives 0, and changes nothing.
+  - A message with no lease end, as `AddAsync` stored it, and a message that is not stored give 0, and change nothing.
+  - An empty list gives 0, and a null list throws `ArgumentNullException`.
+- The new `DeliveryStateUnitTests`: `ReleasedAt` with the same lease end gives the released state with each other value kept. Another lease end, no stored lease end, and no claimed lease end give null.
+- `OutboxDispatcherUnitTests.RunAsync.cs`, with the case of `RunAsync_Cancelled_ReturnsAndSendsNoMessageThatIsStillInTheWorkQueue`: a stop with one worker and a send that never completes gives one call of `ReleaseAsync` with the message that the worker read after the stop and the message that stayed in the queue, and not the message whose send started. The call has `nowUtc` of the `FakeTimeProvider`, and a token that the stop did not cancel.
+- `OutboxDispatcherUnitTests.Release.cs`: a release with a count of 1 or more calls `NotifyAsync` of the topic of the channel one time, and a count of 0 calls no notify. A result gives the event 1406 with the topic and both counts. A store error gives the event 1407 with the error code, and an exception of the store gives it with the exception, and `RunAsync` returns with no exception in both cases. A stop with an empty queue calls no release and logs neither event. `DispatchPendingAsync` with a cancel during the first send of a batch of 3 messages releases the two messages that did not start, and then gives the cancel as today.
+- `InboxProcessorUnitTests`: the same cases for the inbox with a router that never completes, through `RunAsync` and `ProcessPendingAsync`.
+- `InboxDispatchStoreLoggingWrapperUnitTests` and `OutboxDispatchStoreLoggingWrapperUnitTests`: the wrapper forwards the call and its result, and logs the management event with the operation `ReleaseAsync` and the count, or the failure.
+- `TrafficInboxDispatchStoreUnitTests` and `TrafficOutboxDispatchStoreUnitTests`: the wrapper forwards the call and its result, and counts nothing.
+- `TenantInboxDispatchStoreUnitTests.Tenants.cs` and `TenantOutboxDispatchStoreUnitTests.Tenants.cs`: with `UseStorageForEachTenant` and 3 tenants, a release of messages of two tenants and of no tenant calls the store of each of the three keys one time with only its messages, and gives the sum. An error of one store still calls the other stores, and gives that error. After a release with a count of 1 or more, the next claim asks the tenant before `MaxPollInterval`. An empty list calls no store.
+- `OutboxDispatcherPerfTests` of `tests/MsgHatch.Domain.Tests.Performance`: in a Release run, a send of `DispatchPendingAsync` in a batch of 100 messages allocates at most 2 B more than before, from the `bool` array of the batch, and stays within the target of section 4.11.
+- `PublicSurfaceUnitTests` and `PublicRecordsUnitTests` of `MsgHatch.Domain` pass. The `ReadmeUnitTests` of the changed packages check their regions and options tables.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 75 with D457 to D460 of the release of the claimed messages at a stop"
+2. "Release a claimed message that did not start in each dispatch store" (items 1 to 4)
+3. "Release the claimed messages that did not start at the stop of a dispatch loop" (items 5 to 7)
+4. "Describe the release of the claimed messages in the design and the docs" (item 8)
+5. "Raise the version to 0.24.0" (item 9)
+6. "Record the commits and the checked facts of phase 75 in the plan"
+7. "Record phase 75 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.0, and `pwsh ./aot-check.ps1` passes with no change of its list. When the owner allows the run, the contract tests of `ReleaseAsync` pass on the servers of the EF Core and MongoDB integration projects.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
@@ -6945,15 +7077,3 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The OTel .NET SDK keeps at most 2,000 tag combinations for each metric by default, and merges the rest into one overflow series with no error. The README of the option names this limit, and gives the number of tenants that it allows for the instruments of the host.
   - The tenant id then goes to the metrics backend of the host. The README tells this before the host turns the option on.
   - The metrics get no company tag and no user tag. The company is not on the messages, so a tag needs a lookup in the recipient directory for each try. A user id or a company id makes the number of series grow with no limit, and sends customer ids to the backend. A view of one company uses the traffic wrappers of phase 58 and the access rules of the host.
-- The give-back of the claimed messages that did not start, at a stop of the host. Today, each dispatch loop keeps up to `QueueCapacity` claimed messages (16 by default) that no worker started, and these messages stay leased until their lease ends (`Lease`, 60 seconds by default). The item needs no breaking change (item 2 of the release phase), so a minor version after 1.0.0 can add it:
-  - `IInboxDispatchStore` and `IOutboxDispatchStore` get `ReleaseAsync(messages, nowUtc, ct)`. For each message whose stored lease end equals the lease end of its claim (D373), the store sets `NextTryAtUtc` to `nowUtc` and ends the lease. It adds no try, and keeps `TryCount`, `LastTryAtUtc`, `LastError`, and the status. A message was due at its claim, so the release makes it due again at once.
-  - The default implementation of `ReleaseAsync` does nothing. So a store of another storage keeps the behavior of today: the message is due again when its lease ends.
-  - The logging wrappers, the traffic wrappers, and the tenant dispatch stores forward the call, as `TenantSourceLoggingWrapper` forwards `ContainsAsync`. With no forward, the default hides the release of the inner store. The tenant dispatch stores group the messages by tenant.
-  - The memory, file, SQLite, EF Core, and MongoDB stores implement it, and `docs/stores.md` gets the rule. The memory outbox puts each message back into its index of A-17 (phase 65).
-  - At a stop, `DispatchLoop` releases in one call each message that `ProcessAsync` did not get: the messages in the work queue, and a message that a worker took after the stop. `RunOnceAsync` releases each message that `Parallel.ForAsync` did not start. A message whose pipeline or send started is never released.
-  - The call uses the token of D383 (phase 65), because the stop cancels the token of the loop.
-  - Check before the code: whether the package validation with a baseline accepts a new interface member with a default implementation (the first check of the release phase).
-  - Tests, each one failed first:
-    - `InboxStoreTestsBase` and `OutboxStoreTestsBase`: a release makes the message due at `nowUtc` with the same try count, and a release after a second claim changes nothing.
-    - `InboxProcessorUnitTests` and `OutboxDispatcherUnitTests`: a stop with a full work queue releases each queued message, and no started message.
-    - The unit tests of each wrapper check the forward.
