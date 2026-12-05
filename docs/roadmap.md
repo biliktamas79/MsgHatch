@@ -7269,6 +7269,66 @@ Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with
 | With the yes of the owner, the signal tests pass on the local servers, one project at a time, after commit 9: `MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` with the filter `DispatchSignal` 20 tests, `MsgHatch.Data.MongoDb.Tests.Integration` 432 tests, and `MsgHatch.Dispatch.RabbitMq.Tests.Integration` 12 tests, with no failure and no skip. In the break runs of commit 5 on the servers, the old PostgreSQL and MongoDB signals of `a196c27^` failed their test of D467 in 3 of 3 runs. The old RabbitMQ signal passed its test of D467 in 3 of 3 runs, so this test does not show the defect of the old signal. The cause is not confirmed. | The integration projects and their break runs |
 | On `main` at `8654f2b`, after commit 9, `pwsh ./coverage.ps1` passes: one build of the solution with no warning, 54 test projects with `--no-build`, 9625 tests passed, 2 skipped, 0 failed, and a line coverage of 96.4 %. `pwsh ./pack.ps1` passes with 46 packages of 0.24.1, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. Commit 10 changes only `docs/design.md`. | The scripts |
 
+### Phase 77: The notify after a stored change
+
+Goal: a notify after a change that the store already holds never fails the change, and never drops its failure with no trace (D469). The delivery commands, the channel marks, and the inbox wake after the commit of the host log a failed notify, as the dispatch loop does since phase 76.
+
+Starting point: `main` at the tag `phase-76`, or at `9f093ca` (D470), at the version 0.24.1. In phase 76 the owner asked about the empty catches. The review of the calls of `NotifyAsync` then found two call sites that drop the result. Facts of the code on `9f093ca`:
+- `DeliveryManager.NotifyIgnoringErrorsAsync` drops the result of `NotifyAsync`, and has no catch. `ResumeChannelAsync`, `RetryReceivedAsync`, and `RetryOutgoingAsync` call it after the store holds the change. `RetryOutgoingAsync` notifies each changed channel in a loop, so an exception for one channel skips the next channels.
+- `DeliveryCommandsLoggingWrapper` has no catch, so an exception of the notify leaves the command after the change. `DeliveryManager` has no logger. The delivery events 1800 to 1804 come from the two delivery logging wrappers, with their own categories.
+- `ChannelMarks.MarkUpAsync` drops the result of `NotifyAsync`, and has no catch. `RegistryManager.CheckChannelAsync` and the provider check of `ChannelHealthCheck` call `ChannelMarks.MarkAsync`. `ChannelMarks` has no logger.
+- The provider check runs in `Boundary.RunAsync`, and drops its result. So a notify that throws after the store marks the channel up skips the event 1403 and `_state.Refresh()`, with no log. In `CheckChannelAsync`, the exception leaves the command.
+- Phase 76 added `DispatchLoop.NotifySafelyAsync` and the event 1408 (D464). `NotificationPipeline.NotifyAsync` has its own catch and the event 1010 (D102).
+- `InboxWakeInterceptor.NotifyAsync` of `MsgHatch.Data.EFCore` logs an error of `NotifyAsync` as the event 2700, but has no catch. The async save and commit of the host await it, so an exception leaves `SaveChangesAsync` or the commit after the commit. The sync save and commit start it with no wait, so an exception ends as an unobserved task exception, with no log.
+- No package has an exact dependency on `MsgHatch.Domain`. `MsgHatch.Subscriptions.Data.EFCore` depends on `MsgHatch.Data.EFCore` with `ExactVersion="true"` (D372).
+
+1. One notify helper (D469): the internal extension `NotifySafelyAsync(this IDispatchSignal signal, DispatchTopic topic, CancellationToken ct)` in `src/MsgHatch.Domain/Dispatch`. It gives the `Error?` of `NotifyAsync`, `Errors.OperationCancelled` for an `OperationCanceledException` when `ct` is cancelled, and `Boundary.ErrorOf(exception)` for each other exception. `DispatchLoop` calls it in place of its own `NotifySafelyAsync`.
+2. The delivery commands (D469):
+   - `DeliveryManager` gets the logger of `DeliveryCommandsLoggingWrapper` from `Create`.
+   - `NotifyIgnoringErrorsAsync` becomes `NotifyAfterTheChangeAsync(operation, topic, ct)`. It calls the helper, and logs the Warning event 1805 with the operation, the tenant of the key, the topic, and the error.
+   - The command keeps its result. `RetryOutgoingAsync` notifies each changed channel, also after a failed notify.
+3. The channel marks (D469):
+   - `ChannelMarks` gets a logger. `MarkUpAsync` calls the helper, logs the Warning event 1409 with the channel and the error, and gives the result of the store.
+   - The provider check and `RegistryManager` give it the logger of `OutboxDispatcher`, so the events 1402, 1403, and 1409 have one category.
+4. The design and the docs: section 3 keeps D469 and D470. Section 4.16 gets the events 1409 and 1805 next to the events 1402 and 1403, and the exception of the event 2700. The doc comments of the changed members name D469.
+5. `VersionPrefix` 0.24.2 (D470). The entry of `MsgHatch.Domain`: a failed notify after a resume of a channel, a retry of messages, or a channel check that marks a channel up gives the Warning event 1805 or 1409, and the command or the check keeps its result. Before, an error was dropped with no log, and an exception failed the command after the store held the change. The entry of `MsgHatch.Data.EFCore`: an exception of the notify after the save or the commit of the host gives the event 2700 with the exception, and no longer leaves the save or the commit of the host. The entry of D372 for `MsgHatch.Subscriptions.Data.EFCore`. The texts of the version in the release phase become 0.24.2.
+6. The inbox wake after the commit of the host (D469), in `InboxWakeInterceptor` of `MsgHatch.Data.EFCore`: `NotifyAsync` catches each exception of the notify. A cancel of its token gives `Errors.OperationCancelled`, and each other exception gives `Errors.Exception` with the name of the exception type (D368). The event 2700 gets the exception. So an exception never leaves the save or the commit of the host, and the notify of a sync save or commit never ends as an unobserved task exception.
+
+Not in this phase:
+- `NotificationPipeline.NotifyAsync` keeps its own catch and the event 1010. It is on the event path, whose allocations phase 34 measured (section 4.11), and it has no gap.
+- A change of the result types of the delivery and registry commands.
+
+Checks before the code:
+- The facts of the code again on the commit where the phase starts.
+
+Tests, each one failed first:
+- `DeliveryManagerCommandsUnitTests`:
+  - `ResumeChannelAsync` with a notify that throws returns no error, the store holds the channel up, and the event 1805 has `Errors.Exception`.
+  - `ResumeChannelAsync` with a notify that gives `Errors.Unavailable` returns no error, and the event 1805 has that error.
+  - `RetryOutgoingAsync` that changes 2 channels, with a notify that throws for the first channel, notifies both channels, keeps the counts, and logs one event 1805.
+  - `RetryReceivedAsync` with a notify that gives an error keeps the counts, and logs the event 1805 with the tenant of the key.
+  - A notify that throws `OperationCanceledException` with a cancelled token gives the event 1805 with `Errors.OperationCancelled`.
+  - A notify that works logs no event 1805.
+- `RegistryManagerCommandsUnitTests`: `CheckChannelAsync` of a down channel whose check passes, with a notify that throws, gives a `ChannelCheck` with a change, and logs the event 1409.
+- `ChannelHealthCheckUnitTests.ProviderCheck`: a provider check that marks the channel up, with a notify that throws, logs the events 1403 and 1409, and refreshes the state.
+- `InboxProcessorUnitTests.Release.cs`: the 3 tests of the event 1408 pass with the helper.
+- `EntityFrameworkStoreExtensionsUnitTests.Wake.cs` of `tests/MsgHatch.Data.EFCore.Tests.Unit`, on SQLite:
+  - `SaveChangesAsync` of the host with an inbox row and a notify that throws returns the count of the saved rows, and logs the event 2700 with `Errors.Exception` and the exception.
+  - The commit of a transaction of the host with a notify that throws ends with no exception, and logs the event 2700.
+  - A sync `SaveChanges` with a notify that throws logs the event 2700.
+- The `ReadmeUnitTests` of `MsgHatch.Domain`, `MsgHatch.Data.EFCore`, and `MsgHatch.Subscriptions.Data.EFCore` check their regions and options tables.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 77 with D469 and D470 of the notify after a stored change"
+2. "Log a failed notify after a delivery command and a channel mark" (items 1 to 3)
+3. "Catch an exception of the inbox wake after the commit of the host" (item 6)
+4. "Describe the notify after a stored change in the design" (item 4)
+5. "Raise the version to 0.24.2" (item 5)
+6. "Record the commits and the checked facts of phase 77 in the plan"
+7. "Record phase 77 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.2, and `pwsh ./aot-check.ps1` passes with no change of its list.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
