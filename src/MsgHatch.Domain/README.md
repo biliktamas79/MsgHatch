@@ -287,7 +287,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IEnvelopeComposer<TEvent, TEnvelope>` | The envelope of one channel. | `AsChannel`, which a channel package calls |
 | `ITransport` | The send of the outgoing messages of one channel. | `UseTransport` |
 | `IInboxStore`, `IOutboxStore` | The messages of one tenant: add, read, count, retry, and cancel. | `UseInboxStore`, `UseOutboxStore` |
-| `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims and the results of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
+| `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims, the results, and the release at a stop (D457) of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
 | `ITenantRegistryStore` | The tenants of the tenant registry. | `UseTenantRegistryStore` |
 | `ITenantCacheBackend` | The cache of the stored tenants. | `UseTenantCache`, which `UseHybridTenantCache` and `UseFusionTenantCache` call |
@@ -315,7 +315,7 @@ The dispatch loops of the inbox and the outbox have the named options `Inbox` an
 |---|---|---|---|
 | `MaxDegreeOfParallelism` | `int` | `8` | 1 to 256. The send workers of each dispatch loop. |
 | `QueueCapacity` | `int` | `16` | 1 to 4096, and at least `MaxDegreeOfParallelism`. |
-| `Lease` | `TimeSpan` | `00:01:00` | 5 seconds to 1 hour. The lease of a claimed message. |
+| `Lease` | `TimeSpan` | `00:01:00` | 5 seconds to 1 hour. The lease of a claimed message. A stop releases each claimed message that no worker started, so that message does not wait for the end of its lease (D458). |
 | `LeaseSafetyMargin` | `TimeSpan` | `00:00:10` | 0 to 30 minutes, and less than `Lease`. A worker skips a message whose lease ends within this time. |
 | `PollInterval` | `TimeSpan` | `00:00:01` | 10 milliseconds to 10 minutes. The first poll delay after an empty claim. |
 | `MaxPollInterval` | `TimeSpan` | `00:00:30` | 10 milliseconds to 1 hour, and not less than `PollInterval`. |

@@ -60,6 +60,7 @@ The dispatch loops claim the due messages (D103, D144):
 - It is atomic between concurrent dispatchers, also in other processes.
 - `ClaimResult.NextDueAtUtc` is the earliest `NextTryAtUtc` of the pending messages after the claim, with the lease ends of the claimed messages. It is null when no message is pending.
 - The outbox claim takes only the messages of one channel (D104). For a channel with a down state, it claims nothing, and returns the down state (D106).
+- `ReleaseAsync` gives back the claimed messages that a stop of a dispatch loop did not start (D457). For each given message whose stored lease end equals the lease end of the given message, as in `CompleteAsync` (D373), one atomic operation sets `NextTryAtUtc` to `nowUtc` and `LeaseUntilUtc` to null. It adds no try, and keeps the try count, the last try time, the last error, and the status. `DeliveryState.ReleasedAt` gives this state, or null for a message that the release must not change. The result is the number of the released messages. A message with no lease end, with another lease end, or that is not stored is not released, and gives no error.
 
 ### 1.6 Time, errors, and test data
 
@@ -146,6 +147,7 @@ Other rules:
 
 - The claim order of D144 holds only inside the storage of one key. A claim returns the messages of the system storage first, and then the messages of each tenant in turn.
 - `RecordTryAsync`, `CompleteAsync`, and `FailAsync` go to the store of the tenant of the message.
+- `ReleaseAsync` groups the messages by tenant, and calls the store of each tenant with only its messages. It adds the counts, clears the known next due times of each tenant with a released message, and returns the first error after it called each store (D457).
 - The state methods of the channels, `GetChannelStatesAsync` too, go to the store of `TenantKey.None`.
 - `CountAsync` sums the counts of all stores. `DeleteTestDataAsync` and `PurgeAsync` call each store, and `PurgeAsync` stops at `maxCount` messages in total. Each of them returns the first error.
 - The composite asks each tenant store. With many tenants, this sweep costs more time than the sends, so use one shared storage there.
@@ -233,6 +235,7 @@ The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the desig
 - On Windows, a rename goes through a handle of the source. So two processes on one folder can rarely claim one file in the same lease.
 - A claimed file that the code cannot read stays out of the claim. A file with a newer version stays in `claimed` for a newer instance. A file with a permanent error moves to `failed`.
 - The lease write of a claim goes through a temporary file and a rename. On Windows, a rename onto a file that a query of another process holds open fails. Such a file stays out of the claim, stays in `claimed`, and is due again at the end of the lease. The claim takes the other files (D-10 of D385).
+- A release (D457) works while no claim runs. For each message, it finds the file in the root of its flags, reads it, and writes the released state with `MessageFiles.Replace`. So the file moves from `claimed` to `pending`, with `nowUtc` as its time prefix. A file that the code cannot read, or that another process holds open, is not released, and the release goes on with the next file.
 - Each state row of a channel is the file `{channel}/states/{version:D10}.json` (D277). `MessageFiles.TryCreate` writes the whole row to a temporary file, and gives it the path of its version with a call that fails when the file exists: `link()` on Linux and macOS, and `File.Move` with no overwrite on Windows (D312). So of two parallel inserts of one version, only the first succeeds, and a reader never sees half a file. The file with the highest version is the current state.
 - A reader opens a state file with `FileShare.Read | FileShare.Delete`. Windows renames a file through a handle with delete access, so a reader that does not share delete gets a sharing violation on the file that a parallel insert just named.
 - On Unix, `File.Move` with no overwrite is not enough. .NET does it as `lstat` of the target and then `rename`, and `rename` replaces a file that another caller created between the two calls. An error of `link()` other than `EEXIST`, for example on a file system with no hard links, gives `Errors.Unavailable`.
@@ -348,6 +351,8 @@ WHERE Id = @id AND TryCount = @tryNumber - 1
 5. When the first statement reads fewer than `maxCount` rows, a third statement reads `MIN(NextTryAtUtc)` of the pending rows as `NextDueAtUtc`. Else `NextDueAtUtc` is now, because more rows can be due.
 
 A claimed row that the code cannot read stays out of the result. A transient error, for example a newer version, keeps the row pending until the lease ends. A permanent error sets the status `Failed`, ends the lease, and writes `{ErrorName}: {message}` into `LastError`.
+
+A release (D457, D462) opens one connection, and runs one `UPDATE` for each group of messages with the same lease end, and for the inbox also the same tenant: `SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL WHERE LeaseUntilUtc = @leaseUntilUtc AND Id IN (SELECT value FROM json_each(@ids))`, with `TenantId = @tenantId` for the inbox. A message with no lease end gives no update. The count is the sum of the changed rows.
 
 A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that another caller added the version first. `TryStartChannelCheckAsync` is one `UPDATE` of the latest version with the condition `NextCheckAtUtc <= @now`. A changed row count of 1 means that this caller runs the health check. The table `MsgHatchChannelDown` of a database of an earlier phase stays unused, with no data migration.
 
@@ -521,6 +526,8 @@ After each form:
 - The store sorts the claimed rows by `ClaimedDueAtUtc` and `Sequence`. The end of the lease is the next due time of a claimed message (D103).
 - A claimed row that the code cannot read stays out of the result. A transient error keeps the row leased for a newer instance. A permanent error sets the status `Failed`, ends the lease, and writes `{ErrorName}: {message}` into `LastError`.
 - When the claim takes fewer than `maxCount` rows, a query reads `MIN(NextTryAtUtc)` of the pending rows as `NextDueAtUtc`. Else `NextDueAtUtc` is now.
+
+A release (D457, D462) runs one `ExecuteUpdate` for each group of messages with the same lease end, and for the inbox also the same tenant, on one store context. Its filter has the lease end, the tenant of the inbox, and `ids.Contains(row.Id)`. A message with no lease end gives no update, because a filter on a null lease end matches a message that no claim has. The count is the sum of the changed rows.
 
 The outbox claim first reads the latest state row of its channel. With a down row, it claims nothing, and returns the down state as `ClaimResult.Down` (D106). A state row is an EF Core insert on the key `(Channel, Version)`. When another caller added the version first, the insert fails on the key, the store reads that the version is stored, and gives false, so `ChannelState.ChangeAsync` reads the latest row again (D277). `TryStartChannelCheckAsync` reads the latest version, and then runs one `ExecuteUpdate` of that version with the condition `NextCheckAtUtc <= @now`, as the MongoDB store does. One statement with a subquery of the latest version does not run on MySQL, which refuses a subquery on the table of an `UPDATE` with the error 1093 (checked fact of phase 52).
 
@@ -756,6 +763,8 @@ db.MsgHatchOutbox.findOneAndUpdate(
 4. A claimed document that the code cannot read stays out of the result. A transient error, for example a newer version, keeps it leased for a newer instance. A permanent error sets the status `Failed`, ends the lease, and writes `{ErrorName}: {message}` into `lastError`.
 5. When the claim takes fewer than `maxCount` documents, a query reads the earliest due time of the pending documents as `NextDueAtUtc`. Else `NextDueAtUtc` is now.
 
+A release (D457) is one unordered `bulkWrite` with one `updateOne` for each message with a lease end. Its filter has the key of the message and the lease end, as the filter of `CompleteAsync`. The count is the number of the changed documents.
+
 A state row is one `insertOne`, and a duplicate key of the unique index means that another caller added the version first. So no change needs a transaction, also on a server with no replica set (D277). `TryStartChannelCheckAsync` is one `updateOne` of the latest version with the condition `nextCheckAtUtc.t <= now`. The collection `MsgHatchChannelDown` of an earlier phase stays unused.
 
 ### 5.5 Two parts and the tenant field
@@ -821,7 +830,7 @@ A consumer can write a store for another storage. Do these steps:
 1. Implement the dispatch store and its method `For(TenantKey key)`, or two classes on one storage.
 2. Keep the tenant, the flags, the versions, and the tries of each message in fields that a query can read.
 3. Write and read each message with `MsgHatchJson`, and each subscription setting with `ChannelSettingsJson`.
-4. Make `ClaimDueAsync`, `RecordTryAsync`, `RetryAsync`, and `CancelAsync` atomic in your storage. Keep the channel states as insert-only rows with a unique key on the channel and the version, and add each row with `ChannelState.Change` or `ChangeAsync` (section 1.10).
+4. Make `ClaimDueAsync`, `RecordTryAsync`, `ReleaseAsync`, `RetryAsync`, and `CancelAsync` atomic in your storage. Keep the channel states as insert-only rows with a unique key on the channel and the version, and add each row with `ChannelState.Change` or `ChangeAsync` (section 1.10).
 5. Register the store with `UseInboxStore`, `UseOutboxStore`, `UseInboxDispatchStore`, and `UseOutboxDispatchStore`, with `UseSubscriptionStore`, or with `UseRegistrySettingsStore`.
 6. Add one subclass of each contract base class, for example `OutboxStoreTestsBase<TStore>`, `SubscriptionStoreTestsBase<TStore>`, `RegistrySettingsStoreTestsBase<TStore>`, and `TenantRegistryStoreTestsBase<TStore>` (section 5.5 of the design).
 7. Keep a schema version in your storage, and a golden-file sample for each released version of your own types.
