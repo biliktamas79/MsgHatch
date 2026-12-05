@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Health;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
@@ -103,6 +104,45 @@ public sealed partial class MsgHatchBuilder
         }
 
         ConfigureHealthCheck(Options.DefaultName, configure);
+        return this;
+    }
+
+    /// <summary>
+    /// Adds the check of one channel to the health checks of the host (D430, D431, D434): the stored state of the channel,
+    /// up, down for errors with the status <c>DownStatus</c>, or paused with the status <c>Degraded</c>. A claim of the
+    /// outbox loop of the channel within <c>TrafficWindow</c> gives its down state with no store call. Else one read of the
+    /// down channels serves the runs of <c>CacheDuration</c>, and a run after it starts one read and gives the last state
+    /// with no wait. The registration has the failure status <c>Degraded</c>, because the check shows no store error
+    /// (D435). It calls <c>AddHealthChecks</c>. The options bind from the section <c>ChannelCheck:{Channel}</c> under the root
+    /// of <c>AddMsgHatch</c>, by default <c>MsgHatch:ChannelCheck:{Channel}</c>, and a value from code wins in each order of
+    /// the calls. A second call for the same channel adds no second registration, and its change also applies. A channel
+    /// that the registry does not have, and a host with no outbox dispatch store, fail the startup validation.
+    /// </summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder WithChannelHealthCheck(ChannelId channel, Action<ChannelCheckOptions>? configure = null)
+    {
+        if (Setup.HealthChecks.TryAdd(
+            $"{nameof(WithChannelHealthCheck)}:{channel.Name}",
+            new HealthCheckSetup(nameof(WithChannelHealthCheck), typeof(IOutboxDispatchStore), channel)))
+        {
+            Services.AddOptions<ChannelCheckOptions>(channel.Name)
+                .Configure(options => options.Name = $"msghatch-channel-{channel.Name}")
+                .BindConfiguration($"{SectionPathOf(ChannelCheckOptions.SectionKey)}:{channel.Name}")
+                .ValidateOnStart();
+            Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ChannelCheckOptions>, ChannelCheckOptionsValidator>());
+            AddHealthCheckRegistration<ChannelCheckOptions>(channel.Name, (services, options) =>
+            {
+                var check = new ChannelHealthCheck(
+                    channel, services.GetRequiredService<IOutboxDispatchStore>(), services.GetRequiredService<DispatchLoops>(), options,
+                    services.GetRequiredService<TimeProvider>());
+                return new HealthCheckRegistration(
+                    options.Name, _ => check, HealthStatus.Degraded, HealthCheckTags.Of(options.Tags, "msghatch-channel"), options.Timeout);
+            });
+        }
+
+        ConfigureHealthCheck(channel.Name, configure);
         return this;
     }
 

@@ -63,5 +63,5 @@ internal sealed class MsgHatchSetup(string configSectionPath)
 
 internal readonly record struct ImplementationSelection(Type Service, string SetupMethod);
 
-/// <summary>A health check of a setup method, and the dispatch store that it reads, or null.</summary>
-internal readonly record struct HealthCheckSetup(string SetupMethod, Type? Store);
+/// <summary>A health check of a setup method, the dispatch store that it reads or null, and the channel of a channel check or null.</summary>
+internal readonly record struct HealthCheckSetup(string SetupMethod, Type? Store, ChannelId? Channel = null);

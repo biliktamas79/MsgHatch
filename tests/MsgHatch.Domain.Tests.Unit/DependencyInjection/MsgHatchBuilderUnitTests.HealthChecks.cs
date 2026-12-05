@@ -333,6 +333,105 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Fact]
+    public async Task WithChannelHealthCheck_NoOptions_RegistersTheDefaultNameTagsTimeoutAndTheStatusDegraded_D435()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().AddTestChannel().WithChannelHealthCheck(TestChannel.Id);
+        await using var provider = services.Build();
+
+        // Act
+        var registration = provider.Registration("msghatch-channel-Test");
+
+        // Assert
+        Assert.Equal((HealthStatus.Degraded, Timeout.InfiniteTimeSpan), (registration.FailureStatus, registration.Timeout));
+        Assert.Equal(["msghatch", "msghatch-channel"], registration.Tags.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task WithChannelHealthCheck_TwoChannelsAndOptionsUnderTheRootMessaging_BindsTheOptionsOfEachChannel()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["Messaging:ChannelCheck:Test:Name"] = "test",
+            ["Messaging:ChannelCheck:Test:Tags:0"] = "ready",
+            ["Messaging:ChannelCheck:Test:Timeout"] = "00:00:02",
+            ["Messaging:ChannelCheck:Test:DownStatus"] = "Unhealthy",
+            ["Messaging:ChannelCheck:Test:CacheDuration"] = "00:00:10",
+            ["Messaging:ChannelCheck:Test:TrafficWindow"] = "00:02:00",
+        });
+        services.AddMsgHatch(configSectionPath: "Messaging").UseInMemoryStores().AddTestChannel().AddSecondTestChannel()
+            .WithChannelHealthCheck(TestChannel.Id).WithChannelHealthCheck(TestChannel.SecondId);
+        await using var provider = services.Build();
+        var monitor = provider.GetRequiredService<IOptionsMonitor<ChannelCheckOptions>>();
+
+        // Act
+        var (test, second) = (monitor.Get("Test"), monitor.Get("Second"));
+
+        // Assert
+        Assert.Equal(
+            ("test", TimeSpan.FromSeconds(2), HealthStatus.Unhealthy, TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(2)),
+            (test.Name, test.Timeout, test.DownStatus, test.CacheDuration, test.TrafficWindow));
+        Assert.Equal(("msghatch-channel-Second", HealthStatus.Degraded), (second.Name, second.DownStatus));
+        Assert.Equal(["test", "msghatch-channel-Second"], provider.Registrations().Select(static registration => registration.Name));
+    }
+
+    [Fact]
+    public async Task WithChannelHealthCheck_ChangeInTheFirstCallAndAValueInTheConfiguration_TheValueFromCodeWins()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:ChannelCheck:Test:Name"] = "configuration" });
+        services.AddMsgHatch().UseInMemoryStores().AddTestChannel().WithChannelHealthCheck(TestChannel.Id, static o => o.Name = "code");
+        await using var provider = services.Build();
+
+        // Act
+        var names = provider.Registrations().Select(static registration => registration.Name);
+
+        // Assert
+        Assert.Equal(["code"], names);
+    }
+
+    [Fact]
+    public async Task WithChannelHealthCheck_ChannelThatTheRegistryDoesNotHave_FailsTheStartupValidation_D432()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.EnableLogging = false).UseInMemoryStores().AddTestChannel()
+            .WithChannelHealthCheck(TestChannel.SecondId); // no channel Second
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("WithChannelHealthCheck adds a check of the channel Second", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WithChannelHealthCheck_TwoChannelsAndNoOutboxDispatchStore_FailsTheStartupValidationOneTime_D432()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(static o => o.EnableLogging = false)
+            .UseInboxStore(static (_, _) => Substitute.For<IInboxStore>())
+            .UseInboxDispatchStore(static _ => Substitute.For<IInboxDispatchStore>())
+            .AddTestChannel().AddSecondTestChannel()
+            .WithChannelHealthCheck(TestChannel.Id).WithChannelHealthCheck(TestChannel.SecondId); // no outbox dispatch store
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        Assert.Single(
+            Assert.IsType<OptionsValidationException>(exception).Failures,
+            static failure => failure.StartsWith("WithChannelHealthCheck needs an IOutboxDispatchStore", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task AddMsgHatch_NoHealthCheckCall_RegistersNoHealthCheckService()
     {
         // Arrange

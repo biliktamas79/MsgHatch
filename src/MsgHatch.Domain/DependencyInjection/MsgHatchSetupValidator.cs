@@ -10,7 +10,7 @@ namespace MsgHatch.Domain.DependencyInjection;
 /// <summary>
 /// The startup validation of the setup (section 4.7): the outbox stores, one root of the configuration sections (D328),
 /// one selection for each interface (D62), one value in code for each shared options class (D150), a registry settings
-/// store for the stored registry (section 4.20), a tenant source for a storage for each tenant (D393), a tenant registry store for the stored tenants (D391), a dispatch store for each health check that reads one (D432), one transport for each channel (D129), unique content types, unique message type names, and the rules of the channel
+/// store for the stored registry (section 4.20), a tenant source for a storage for each tenant (D393), a tenant registry store for the stored tenants (D391), a dispatch store for each health check that reads one and a registered channel for each channel check (D432), one transport for each channel (D129), unique content types, unique message type names, and the rules of the channel
 /// registrations and the payload loaders of each message type (D135). With the role
 /// <see cref="MsgHatchRoles.Consumer"/>, a router for each message type (D95), and with the role
 /// <see cref="MsgHatchRoles.Publisher"/>, at least one transport (D105). With no role, no message type and no outbox store
@@ -28,6 +28,7 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
             .. MissingTenantSource(),
             .. MissingTenantRegistryStore(),
             .. HealthChecksWithNoStore(),
+            .. HealthChecksOfUnknownChannels(),
             .. OtherConfigSectionPaths(),
             .. Duplicates(setup.Selections, "select an implementation of", "Only one setup method may select the implementation of an interface (D62)."),
             .. Duplicates(setup.SharedOptionsValues, "give a value in code to", "Only one setup method may give a value in code to a shared options class (D150)."),
@@ -75,7 +76,14 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
         setup.HealthChecks.Values
             .Where(check => check.Store is { } store && !IsSelected(store))
             .Select(static check =>
-                $"{check.SetupMethod} needs an {check.Store!.Name} (D432), but no setup method selects one. Call UseInMemoryStores, UseSqliteStores, or another store setup method, or remove the call of {check.SetupMethod}.");
+                $"{check.SetupMethod} needs an {check.Store!.Name} (D432), but no setup method selects one. Call UseInMemoryStores, UseSqliteStores, or another store setup method, or remove the call of {check.SetupMethod}.")
+            .Distinct(StringComparer.Ordinal);
+
+    private IEnumerable<string> HealthChecksOfUnknownChannels() =>
+        setup.HealthChecks.Values
+            .Where(check => check.Channel is { } channel && !setup.Channels.Exists(descriptor => descriptor.Id == channel))
+            .Select(static check =>
+                $"{check.SetupMethod} adds a check of the channel {check.Channel!.Value.Name}, but the registry has no channel {check.Channel.Value.Name} (D432). Register the channel, for example with its channel setup method, or remove the call of {check.SetupMethod}.");
 
     private IEnumerable<string> OtherConfigSectionPaths() =>
         setup.OtherConfigSectionPaths.Count == 0
