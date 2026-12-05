@@ -356,4 +356,8 @@ internal sealed class TenantDispatch<TStore>(
 /// <param name="Failed">The number of the storages whose store failed its check.</param>
 /// <param name="SystemFailed">True when the store of the system storage or the tenant source failed.</param>
 /// <param name="FirstError">The first error, or null when each store answers.</param>
-internal readonly record struct StorageCheck(int Storages, int Failed, bool SystemFailed, Error? FirstError);
+internal readonly record struct StorageCheck(int Storages, int Failed, bool SystemFailed, Error? FirstError)
+{
+    /// <summary>The check of a host with one storage, the system storage.</summary>
+    public static StorageCheck OfOne(Error? error) => new(1, error is null ? 0 : 1, SystemFailed: error is not null, error);
+}

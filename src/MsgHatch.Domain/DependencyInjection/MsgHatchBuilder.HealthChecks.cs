@@ -4,7 +4,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Health;
+using MsgHatch.Domain.Inbox;
+using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 
 namespace MsgHatch.Domain.DependencyInjection;
 
@@ -21,7 +25,7 @@ public sealed partial class MsgHatchBuilder
     /// <returns>This builder.</returns>
     public MsgHatchBuilder WithDispatchHealthCheck(Action<DispatchCheckOptions>? configure = null)
     {
-        if (Setup.HealthChecks.Add("dispatch"))
+        if (Setup.HealthChecks.TryAdd(nameof(WithDispatchHealthCheck), new HealthCheckSetup(nameof(WithDispatchHealthCheck), Store: null)))
         {
             Services.AddOptions<DispatchCheckOptions>().BindConfiguration(SectionPathOf(DispatchCheckOptions.SectionKey)).ValidateOnStart();
             Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DispatchCheckOptions>, DispatchCheckOptionsValidator>());
@@ -36,6 +40,71 @@ public sealed partial class MsgHatchBuilder
         ConfigureHealthCheck(Options.DefaultName, configure);
         return this;
     }
+
+    /// <summary>
+    /// Adds the inbox store check to the health checks of the host (D430, D431, D434): whether the inbox dispatch store
+    /// answers, with its health check in each storage (D441). A successful claim of the inbox loop of the process within
+    /// <c>TrafficWindow</c> gives <c>Healthy</c> with no store call. It calls <c>AddHealthChecks</c>. The options bind from
+    /// the section <c>StoreCheck:Inbox</c> under the root of <c>AddMsgHatch</c>, by default <c>MsgHatch:StoreCheck:Inbox</c>,
+    /// and a value from code wins in each order of the calls. A second call adds no second registration, and its change
+    /// also applies. A host with no inbox dispatch store fails the startup validation.
+    /// </summary>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder WithInboxStoreHealthCheck(Action<StoreCheckOptions>? configure = null) =>
+        WithStoreHealthCheck(
+            OptionNames.Inbox, nameof(WithInboxStoreHealthCheck), typeof(IInboxDispatchStore), "inbox", configure,
+            static services => services.GetService<TenantInboxDispatchStore>() is { } tenants
+                ? tenants.CheckEachStorageAsync
+                : CheckOneStorage(services.GetRequiredService<IInboxDispatchStore>().CheckHealthAsync));
+
+    /// <summary>
+    /// Adds the outbox store check to the health checks of the host (D430, D431, D434): whether the outbox dispatch store
+    /// answers, with its health check in each storage (D441). A successful claim of an outbox loop of the process within
+    /// <c>TrafficWindow</c> gives <c>Healthy</c> with no store call. It calls <c>AddHealthChecks</c>. The options bind from
+    /// the section <c>StoreCheck:Outbox</c> under the root of <c>AddMsgHatch</c>, by default
+    /// <c>MsgHatch:StoreCheck:Outbox</c>, and a value from code wins in each order of the calls. A second call adds no second
+    /// registration, and its change also applies. A host with no outbox dispatch store fails the startup validation.
+    /// </summary>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>This builder.</returns>
+    public MsgHatchBuilder WithOutboxStoreHealthCheck(Action<StoreCheckOptions>? configure = null) =>
+        WithStoreHealthCheck(
+            OptionNames.Outbox, nameof(WithOutboxStoreHealthCheck), typeof(IOutboxDispatchStore), "outbox", configure,
+            static services => services.GetService<TenantOutboxDispatchStore>() is { } tenants
+                ? tenants.CheckEachStorageAsync
+                : CheckOneStorage(services.GetRequiredService<IOutboxDispatchStore>().CheckHealthAsync));
+
+    private MsgHatchBuilder WithStoreHealthCheck(
+        string optionsName,
+        string setupMethod,
+        Type dispatchStore,
+        string store,
+        Action<StoreCheckOptions>? configure,
+        Func<IServiceProvider, Func<CancellationToken, ValueTask<StorageCheck>>> checkStorages)
+    {
+        if (Setup.HealthChecks.TryAdd(setupMethod, new HealthCheckSetup(setupMethod, dispatchStore)))
+        {
+            Services.AddOptions<StoreCheckOptions>(optionsName)
+                .Configure(options => options.Name = $"msghatch-{store}-store")
+                .BindConfiguration($"{SectionPathOf(StoreCheckOptions.SectionKey)}:{optionsName}")
+                .ValidateOnStart();
+            Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<StoreCheckOptions>, StoreCheckOptionsValidator>());
+            AddHealthCheckRegistration<StoreCheckOptions>(optionsName, (services, options) =>
+            {
+                var check = new StoreHealthCheck(
+                    store, services.GetRequiredService<DispatchLoops>(), checkStorages(services), options, services.GetRequiredService<TimeProvider>());
+                return new HealthCheckRegistration(
+                    options.Name, _ => check, options.FailureStatus, HealthCheckTags.Of(options.Tags, "msghatch-store"), options.Timeout);
+            });
+        }
+
+        ConfigureHealthCheck(optionsName, configure);
+        return this;
+    }
+
+    private static Func<CancellationToken, ValueTask<StorageCheck>> CheckOneStorage(Func<CancellationToken, ValueTask<Error?>> check) =>
+        async ct => StorageCheck.OfOne(await check(ct));
 
     /// <summary>
     /// Adds the registration of a check to the options of <c>HealthCheckService</c>, from the options of the check, so the

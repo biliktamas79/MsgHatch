@@ -20,7 +20,7 @@ public sealed class TenantTestStores
     private readonly List<(TenantKey Key, InMemoryInboxStore Store)> _inbox = [];
     private readonly List<(TenantKey Key, InMemoryOutboxStore Store)> _outbox = [];
 
-    public TenantTestStores(string? maxPollInterval = null)
+    public TenantTestStores(string? maxPollInterval = null, Action<MsgHatchBuilder>? more = null)
     {
         var services = TestHost.CreateServices(configuration: maxPollInterval is null ? null : new Dictionary<string, string?>
         {
@@ -28,12 +28,13 @@ public sealed class TenantTestStores
             ["MsgHatch:Dispatch:Outbox:MaxPollInterval"] = maxPollInterval,
         });
         services.AddSingleton(this);
-        services.AddMsgHatch(static o => o.EnableLogging = false)
+        var builder = services.AddMsgHatch(static o => o.EnableLogging = false)
             .UseStorageForEachTenant<TestTenantSource>(
                 (_, key) => InboxOf(key).For(key),
                 (_, key) => InboxDispatchStores.GetValueOrDefault(key) ?? InboxOf(key),
                 (_, key) => OutboxOf(key).For(key),
                 (_, key) => OutboxDispatchStores.GetValueOrDefault(key) ?? OutboxOf(key));
+        more?.Invoke(builder);
         Provider = services.Build();
     }
 

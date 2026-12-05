@@ -29,8 +29,11 @@ internal sealed class MsgHatchSetup(string configSectionPath)
 
     public HashSet<ChannelId> ChannelsWithOptions { get; } = [];
 
-    /// <summary>The health checks that a setup method added, so a second call for the same check adds no second registration (D432).</summary>
-    public HashSet<string> HealthChecks { get; } = new(StringComparer.Ordinal);
+    /// <summary>
+    /// The health checks that a setup method added, by the key of the check, so a second call for the same check adds no
+    /// second registration, and the startup validation finds a check with no store (D432).
+    /// </summary>
+    public Dictionary<string, HealthCheckSetup> HealthChecks { get; } = new(StringComparer.Ordinal);
 
     public IOpenRouterFactory? OpenRouterFactory { get; set; }
 
@@ -59,3 +62,6 @@ internal sealed class MsgHatchSetup(string configSectionPath)
 }
 
 internal readonly record struct ImplementationSelection(Type Service, string SetupMethod);
+
+/// <summary>A health check of a setup method, and the dispatch store that it reads, or null.</summary>
+internal readonly record struct HealthCheckSetup(string SetupMethod, Type? Store);
