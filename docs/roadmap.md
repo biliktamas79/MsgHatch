@@ -7042,16 +7042,16 @@ Checked facts (2026-12-05, from a probe program in a temporary folder with the .
 3. The stores (D457). Each store maps a failure of its storage as its other members do, for example to `Errors.Unavailable`:
    - `InMemoryInboxStore` and `InMemoryOutboxStore` apply `ReleasedAt` to each stored message under their lock. The outbox replaces the message with `Put`, which moves it in the index of A-17.
    - `FileSystemInboxStore` and `FileSystemOutboxStore` work while no claim runs. For each message, the store finds its file in the root of its flags, reads it, and writes the released state with `MessageFiles.Replace`, so the file moves from `claimed` to `pending` with `nowUtc` as its time prefix. A file that the code cannot read, or that another process holds open, counts as not released, and the release goes on with the next message, as the claim does (D-10 of D385).
-   - `SqliteInboxStore` and `SqliteOutboxStore` open one connection, and run one `UPDATE` for each message with `SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL` and the key and `LeaseUntilUtc = @leaseUntilUtc` in the filter: `TenantId` and `Id` for the inbox, `Id` for the outbox. The count is the sum of the changed rows.
-   - `EntityFrameworkInboxStore` and `EntityFrameworkOutboxStore` run one `ExecuteUpdateAsync` for each message on one store context, with the key and the lease end in the filter.
+   - `SqliteInboxStore` and `SqliteOutboxStore` open one connection, and run one `UPDATE` for each group of messages with the same lease end, and for the inbox also the same tenant (D462). The update has `SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL`, and `LeaseUntilUtc = @leaseUntilUtc` and `Id IN (SELECT value FROM json_each(@ids))` in the filter, with `TenantId = @tenantId` for the inbox. The count is the sum of the changed rows.
+   - `EntityFrameworkInboxStore` and `EntityFrameworkOutboxStore` run one `ExecuteUpdateAsync` for each group of messages with the same lease end, and for the inbox also the same tenant, on one store context. The filter has the lease end, the tenant of the inbox, and `ids.Contains(row.Id)` (D462).
    - `MongoDbInboxStore` and `MongoDbOutboxStore` run one unordered `BulkWriteAsync` with an `UpdateOne` for each message, with the key and the filter of the lease end that `CompleteAsync` uses. The count is `ModifiedCount`.
-   - The SQLite and EF Core stores have the comment `ponytail: one update for each message, one update for each lease end if a release of many messages is slow`.
+   - The SQLite, EF Core, and MongoDB stores skip a message with no lease end. D462 replaced the plan of one update for each message with the comment `ponytail: one update for each message, one update for each lease end if a release of many messages is slow`.
    - No stored format, schema, or migration changes, because a release writes only the columns of a claim.
 4. The wrappers and the composites (D457):
    - `InboxDispatchStoreLoggingWrapper` and `OutboxDispatchStoreLoggingWrapper` log `ReleaseAsync` as a management call, with `ManagementSucceeded` and the count, or with `ManagementFailed`, as they log `PurgeAsync`.
    - `TrafficInboxDispatchStore` and `TrafficOutboxDispatchStore` forward the call, and count nothing.
    - `TenantDispatch` gets one method that both composites use: it groups the messages by `TenantKey.For(message.Tenant)`, calls the store of each key with only its messages, adds the counts, calls `ForgetNextDue` for each key with a released message, and gives the first error after it called each store. `TenantInboxDispatchStore` and `TenantOutboxDispatchStore` call it.
-   - `NoOpDispatchStores`, `TenantTestStores`, `TestOutboxDispatchStore`, and `PerfOutboxStore` of the tests implement the member.
+   - `NoOpDispatchStores`, `TestOutboxDispatchStore`, `PerfOutboxStore`, and `PerfInboxStore` of `TrafficHistoryProbe` implement the member.
 5. The work of a loop (D458): `IDispatchWork<T>` gets `ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<T> messages, DateTime nowUtc, CancellationToken ct)`. `InboxWork` and `OutboxChannelWork` call the release of their store.
 6. The loop (D458):
    - `WorkAsync`: a worker that reads a message after the stop puts the message into the list of the loop under the lock of the loop, and ends, in place of `ct.ThrowIfCancellationRequested()`. A worker that waits for a message still ends with the `OperationCanceledException` of `ReadAllAsync`.
@@ -7120,16 +7120,31 @@ Tests, each one failed first:
 - `OutboxDispatcherPerfTests` of `tests/MsgHatch.Domain.Tests.Performance`: in a Release run, a send of `DispatchPendingAsync` in a batch of 100 messages allocates at most 2 B more than before, from the `bool` array of the batch, and stays within the target of section 4.11.
 - `PublicSurfaceUnitTests` and `PublicRecordsUnitTests` of `MsgHatch.Domain` pass. The `ReadmeUnitTests` of the changed packages check their regions and options tables.
 
-Commits, one for each concern, with its tests and its README entries:
-1. "Plan phase 75 with D457 to D460 of the release of the claimed messages at a stop"
-2. "Release a claimed message that did not start in each dispatch store" (items 1 to 4)
-3. "Release the claimed messages that did not start at the stop of a dispatch loop" (items 5 to 7)
-4. "Describe the release of the claimed messages in the design and the docs" (item 8)
-5. "Raise the version to 0.24.0" (item 9)
+Commits, one for each concern, with its tests and its README entries (status: done, version 0.24.0):
+1. `18613de` "Plan phase 75 with D457 to D460 of the release of the claimed messages at a stop"
+2. `27c2da8` "Release a claimed message that did not start in each dispatch store" (items 1 to 4, D462)
+3. `677e41a` "Release the claimed messages that did not start at the stop of a dispatch loop" (items 5 to 7)
+4. `6080c95` "Describe the release of the claimed messages in the design and the docs" (item 8)
+5. `38fd1c5` "Raise the version to 0.24.0" (item 9)
 6. "Record the commits and the checked facts of phase 75 in the plan"
 7. "Record phase 75 as done in README and AGENTS.md"
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.0, and `pwsh ./aot-check.ps1` passes with no change of its list. When the owner allows the run, the contract tests of `ReleaseAsync` pass on the servers of the EF Core and MongoDB integration projects.
+
+Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with the .NET SDK 10.0.404, with no download:
+
+| Fact | Source |
+|---|---|
+| Each fact of the code in the plan, from `677697b` at 0.20.0, holds on `main` at `018eb84`, with one change. The tests have 5 types that implement a dispatch store: `NoOpInboxDispatchStore`, `NoOpOutboxDispatchStore`, `TestOutboxDispatchStore`, `PerfOutboxStore`, and `PerfInboxStore` of `TrafficHistoryProbe`. `TenantTestStores` keeps substitutes, and implements no store. The tests had 43 calls of `Substitute.For` for a dispatch store, and have 49 after the phase. | The code at `018eb84` |
+| The owner chose one update for each lease end, and for the inbox also each tenant, in the SQLite and EF Core stores (D462). So item 3 has no ponytail comment. The MongoDB stores keep one unordered bulk write, which is one call to the server. | The question to the owner, D462 |
+| With no skip of a message with no lease end, the EF Core store and the MongoDB store release a stored message that no claim has, because their filter on a null lease end matches it. So the SQLite, EF Core, and MongoDB stores skip such a message. | The break runs B16 of commit 2 and M02 |
+| A setup call of `ReturnsForAnyArgs` on a substitute member that already has a function runs that function with the arguments of the setup call, here a null list. So the release function of `OutboxDispatchDoubles` reads a null list as an empty list. | The first run of `OutboxDispatcherUnitTests.Release.cs` |
+| After the stop, a worker whose send never completes takes one more message from the work queue, as the probe of the plan said. The release gets that message first, and then the message that stayed in the queue. | `RunAsync_Cancelled_ReleasesTheMessagesThatDidNotStartInOneCallWithATokenThatTheStopDidNotCancel_D458` |
+| Each new test failed first: the 17 break runs B01 to B17 of commit 2, the 15 break runs C01 to C15 of commit 3, and the 2 break runs M01 and M02 of the MongoDB release on the server. | The break runs, restored with a copy and a new time, and compared |
+| BenchmarkDotNet out of process does not build, because the folder `.claude/worktrees` has two more copies of the project `MsgHatch.Domain.Tests.Performance`. With `--inProcess`, as in phase 74, a send of `DispatchPendingAsync` in a batch of 100 messages allocates 123 B before the phase and 125 B after it, so the `bool` array adds 2 B. `RunAsync_OneBatch` gave 224 B to 258 B in 3 runs before the phase, and 238 B to 243 B in 3 runs after it, so its change is in the noise. | `OutboxDispatcherPerfTests` in Release |
+| The contract tests of `ReleaseAsync` pass on the local servers, one project at a time after one build of the solution: `MsgHatch.Data.EFCore.Tests.Integration` 1074, `MsgHatch.Data.EFCore.SqlServer.Tests.Integration` 845, `MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` 866, `MsgHatch.Data.EFCore.MySql.Tests.Integration` 493, and `MsgHatch.Data.MongoDb.Tests.Integration` 429 tests, with no failure. | The integration projects at commit 5, before the rebase |
+| One run of `MsgHatch.Data.EFCore.Tests.Unit` gave 935 passed, 0 failed, and the exit code 1. The next run of the same build gave the exit code 0. The cause is not known. | The test run before commit 2 |
+| On `main` after the rebase onto `da01792`, `pwsh ./coverage.ps1` passes: one build of the solution with no warning, 54 test projects with `--no-build`, 9601 tests passed, 2 skipped, 0 failed, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passes with 46 packages of 0.24.0, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. The rebase changed no file of the phase. | The three scripts |
 
 ### Later phases
 
