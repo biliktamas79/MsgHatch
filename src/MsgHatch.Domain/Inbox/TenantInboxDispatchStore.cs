@@ -62,6 +62,14 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         _dispatch.DeleteAsync(maxCount, (store, left) => store.PurgeAsync(finishedBeforeUtc, left, ct), ct);
 
+    /// <inheritdoc />
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => (await CheckEachStorageAsync(ct)).FirstError;
+
+    /// <summary>Checks the store of each storage, for the store check of the health checks (D441).</summary>
+    internal ValueTask<StorageCheck> CheckEachStorageAsync(CancellationToken ct) =>
+        _dispatch.CheckEachAsync(store => store.CheckHealthAsync(ct), ct);
+
     /// <summary>
     /// Puts the internal wrapper around the tenant store of a key: after a successful <c>AddAsync</c> or
     /// <c>RetryAsync</c>, the next claim asks that tenant again.

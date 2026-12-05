@@ -62,6 +62,33 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task CheckHealthAsync_DeletedRootFolder_GivesUnavailable_D441()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        StoreFolders.Delete(Store.RootPath);
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_EmptyRootFolder_GivesNoErrorAndLeavesNoFile_D441()
+    {
+        // Arrange
+        Directory.CreateDirectory(Store.RootPath);
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(((ErrorType?)null, 0), (error?.Type, Directory.EnumerateFiles(Store.RootPath, "*", SearchOption.AllDirectories).Count()));
+    }
+
+    [Fact]
     public async Task AddAsync_ChannelsThatDifferOnlyInCase_StoresThemInTwoFolders_D385()
     {
         // Arrange

@@ -109,6 +109,20 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         _contexts.RunAsync<int>(async context => await MessageQueries.DeleteTestDataAsync(context.Inbox, ct), ct);
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// It opens a connection, and reads the table <c>Inbox</c> with a query that gives no row (D441). The query selects a
+    /// column, because EF Core sends no SQL for an <c>Any</c> with a filter that is always false.
+    /// </remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+        _contexts.RunAsync(
+            async context =>
+            {
+                _ = await context.Inbox.AsNoTracking().Where(static _ => false).Select(static row => row.Sequence).ToListAsync(ct);
+                return (Error?)null;
+            },
+            ct);
+
     private ValueTask<Error?> Update(
         ReceivedMessage message, Action<Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder<InboxRow>> setters, CancellationToken ct)
     {

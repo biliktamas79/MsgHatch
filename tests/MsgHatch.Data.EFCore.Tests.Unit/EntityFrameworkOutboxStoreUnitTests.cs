@@ -30,6 +30,20 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
     }
 
     [Fact]
+    public async Task CheckHealthAsync_DatabaseWithNoTable_GivesUnavailable_D441()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        _database.Execute("DROP TABLE Outbox");
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    [Fact]
     public async Task AddAsync_MessageWithNoTenantAndATrace_WritesTheEnumValuesAsTextTheFlagsAsAnIntegerAnEmptyTenantTheTraceTypeAndNoTries_D375()
     {
         // Arrange

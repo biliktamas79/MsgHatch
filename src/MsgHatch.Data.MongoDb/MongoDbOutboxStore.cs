@@ -189,6 +189,10 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 cancellationToken: ct)).MatchedCount > 0,
             ct);
 
+    /// <inheritdoc />
+    /// <remarks>It sends the command <c>ping</c>, and reads the collection with a filter that matches no document (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => _storage.CheckHealthAsync(ct);
+
     private async Task<ChannelState?> LatestStateAsync(ChannelId channel, CancellationToken ct) =>
         await _states.Documents.Find(_filter.Eq(_channel, channel.Name)).Sort(Builders<BsonDocument>.Sort.Descending(_version)).FirstOrDefaultAsync(ct)
             is { } document ? StateOf(document) : null;

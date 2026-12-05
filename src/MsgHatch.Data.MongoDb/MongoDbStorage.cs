@@ -75,6 +75,20 @@ internal sealed class MongoDbStorage
         return result.Error;
     }
 
+    /// <summary>
+    /// The health check of the store of the collection (D441): it sends the command <c>ping</c>, and reads the collection with
+    /// an <c>_id</c> filter that matches no document, because no <c>_id</c> is <c>MinKey</c>.
+    /// </summary>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+        RunAsync(
+            async () =>
+            {
+                _ = await Database.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1), cancellationToken: ct);
+                _ = await Documents.Find(Builders<BsonDocument>.Filter.Eq("_id", BsonMinKey.Value)).Limit(1).ToListAsync(ct);
+                return (Error?)null;
+            },
+            ct);
+
     /// <summary>Reads one stored document, and gives the error of that document in place of an exception.</summary>
     public static ErrorOr<T> Read<T>(Func<ErrorOr<T>> read)
     {

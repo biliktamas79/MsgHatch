@@ -115,6 +115,23 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
         Assert.Equal((2, counts, 3, downs, true, false, states, true), results);
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable);
+        var inner = Substitute.For<IOutboxDispatchStore>();
+        inner.CheckHealthAsync(Ct).Returns(expected);
+        await using var provider = BuildWith(inner, enableLogging: false);
+
+        // Act
+        var error = await provider.GetRequiredService<IOutboxDispatchStore>().CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Same(expected, error);
+        _ = inner.Received(1).CheckHealthAsync(Ct);
+    }
+
     private static ServiceProvider BuildWith(IOutboxDispatchStore inner, bool enableLogging)
     {
         var services = TestHost.CreateServices();

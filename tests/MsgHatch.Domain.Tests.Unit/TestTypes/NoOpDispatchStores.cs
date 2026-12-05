@@ -25,6 +25,8 @@ public sealed class NoOpInboxDispatchStore : IInboxDispatchStore
     public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
 
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
+
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => default;
 }
 
 /// <inheritdoc cref="NoOpInboxDispatchStore"/>
@@ -51,4 +53,6 @@ public sealed class NoOpOutboxDispatchStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) => default;
 
     public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) => default;
+
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => default;
 }

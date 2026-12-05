@@ -84,6 +84,8 @@ public sealed class PerfOutboxStore : IOutboxStore, IOutboxDispatchStore
     public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(ErrorOr<bool>.ForValue(false));
 
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+
     private static OutgoingMessage<PerfEnvelope> MessageOf(int user, DateTime leaseUntilUtc) =>
         new(
             SchemaVersion: 1,

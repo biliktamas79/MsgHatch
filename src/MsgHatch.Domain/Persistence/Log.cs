@@ -37,6 +37,17 @@ internal static partial class Log
         this ILogger logger, LogLevel level, string tenantId, double elapsedMs, int errorCode, string errorName, string? errorMessage);
 
     [LoggerMessage(
+        EventId = 1505,
+        Message = "Health check of the store of the tenant {TenantId} failed: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void TenantStoreCheckFailed(
+        this ILogger logger, LogLevel level, string tenantId, int errorCode, string errorName, string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 1506, Level = LogLevel.Information,
+        Message = "Health check of the store of the tenant {TenantId} passes again")]
+    public static partial void TenantStoreCheckPassed(this ILogger logger, string tenantId);
+
+    [LoggerMessage(
         EventId = 2919, Level = LogLevel.Debug,
         Message = "Tenant registry store GetTenantsAsync gave {TenantCount} tenants in {ElapsedMs} ms")]
     public static partial void TenantRegistryRead(this ILogger logger, int tenantCount, double elapsedMs);

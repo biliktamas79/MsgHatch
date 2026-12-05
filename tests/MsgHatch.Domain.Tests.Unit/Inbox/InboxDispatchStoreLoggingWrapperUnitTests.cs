@@ -23,6 +23,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IInboxDispatchStore.FailAsync), 1205 },
         { nameof(IInboxDispatchStore.DeleteTestDataAsync), 1207 },
         { nameof(IInboxDispatchStore.PurgeAsync), 1213 },
+        { nameof(IInboxDispatchStore.CheckHealthAsync), 1213 },
     };
 
     public static TheoryData<string, int> SucceededEventRows => new()
@@ -32,6 +33,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IInboxDispatchStore.FailAsync), 1204 },
         { nameof(IInboxDispatchStore.DeleteTestDataAsync), 1206 },
         { nameof(IInboxDispatchStore.PurgeAsync), 1212 },
+        { nameof(IInboxDispatchStore.CheckHealthAsync), 1212 },
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -192,6 +194,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
             nameof(IInboxDispatchStore.CompleteAsync) => await store.CompleteAsync(message, now, Ct),
             nameof(IInboxDispatchStore.FailAsync) => await store.FailAsync(message, "Unavailable", now, now.AddSeconds(5), Ct),
             nameof(IInboxDispatchStore.DeleteTestDataAsync) => (await store.DeleteTestDataAsync(Ct)).Error,
+            nameof(IInboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
             _ => (await store.PurgeAsync(now, 10, Ct)).Error,
         };
     }
@@ -215,6 +218,9 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
             case nameof(IInboxDispatchStore.DeleteTestDataAsync):
                 _ = inner.Received(1).DeleteTestDataAsync(Ct);
                 break;
+            case nameof(IInboxDispatchStore.CheckHealthAsync):
+                _ = inner.Received(1).CheckHealthAsync(Ct);
+                break;
             default:
                 _ = inner.Received(1).PurgeAsync(now, 10, Ct);
                 break;
@@ -233,6 +239,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
             error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
         store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
             error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+        store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;
     }
 

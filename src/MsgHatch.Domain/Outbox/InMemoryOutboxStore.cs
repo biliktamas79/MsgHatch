@@ -174,6 +174,10 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
+    /// <remarks>The in-memory store always answers (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+
+    /// <inheritdoc />
     public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct)
     {

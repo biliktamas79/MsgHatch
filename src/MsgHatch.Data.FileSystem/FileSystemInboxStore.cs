@@ -85,6 +85,10 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
             ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
 
+    /// <inheritdoc />
+    /// <remarks>It checks that the root folder exists, and creates, reads, and deletes a probe file in the folder of the store (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult(ProbeFile.Check(RootPath, _root));
+
     private int Purge(DateTime finishedBeforeUtc, int maxCount)
     {
         (string Root, string Path, ReceivedMessage Message)[] purged =

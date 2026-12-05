@@ -46,4 +46,6 @@ internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, Traff
 
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
+
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
 }

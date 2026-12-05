@@ -117,6 +117,10 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() => ErrorOr<bool>.ForValue(TryMoveNextCheck(channel, nowUtc, nextCheckAtUtc))));
 
+    /// <inheritdoc />
+    /// <remarks>It checks that the root folder exists, and creates, reads, and deletes a probe file in the folder of the store (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult(ProbeFile.Check(RootPath, _root));
+
     private ErrorOr<ClaimResult<OutgoingMessage>> Claim(ChannelId channel, int maxCount, DateTime nowUtc, DateTime leaseUntilUtc)
     {
         string[] folders = [ChannelFolder(_root, channel), ChannelFolder(_testRoot, channel)];

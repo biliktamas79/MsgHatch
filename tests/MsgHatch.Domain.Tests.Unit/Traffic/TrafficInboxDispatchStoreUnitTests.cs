@@ -100,6 +100,23 @@ public sealed class TrafficInboxDispatchStoreUnitTests
         Assert.Equal((claimed, 2, 3), results);
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable);
+        var inner = Substitute.For<IInboxDispatchStore>();
+        inner.CheckHealthAsync(Ct).Returns(expected);
+        await using var provider = BuildWith(inner, enableLogging: false);
+
+        // Act
+        var error = await provider.GetRequiredService<IInboxDispatchStore>().CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Same(expected, error);
+        _ = inner.Received(1).CheckHealthAsync(Ct);
+    }
+
     private static ServiceProvider BuildWith(IInboxDispatchStore inner, bool enableLogging)
     {
         var services = TestHost.CreateServices();

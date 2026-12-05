@@ -83,6 +83,10 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
+    /// <remarks>The in-memory store always answers (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+
+    /// <inheritdoc />
     public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         if (maxCount < 1)

@@ -46,6 +46,8 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
 
     private const string _deleteTestData = "DELETE FROM MsgHatchOutbox WHERE (Flags & 1) <> 0";
 
+    private const string _checkHealth = "SELECT 1 FROM MsgHatchOutbox LIMIT 0";
+
     private const string _stateColumns =
         "Channel, Version, Kind, SinceUtc, PreviousKind, PreviousDurationMs, Reason, NextCheckAtUtc, ErrorCode, ErrorName, Note";
 
@@ -205,6 +207,17 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
                 .With("@channel", channel.Name)
                 .With("@nowUtc", SqliteValues.Time(nowUtc))
                 .With("@nextCheckAtUtc", SqliteValues.Time(nextCheckAtUtc))) > 0), ct));
+
+    /// <inheritdoc />
+    /// <remarks>It opens a connection, and reads the table <c>MsgHatchOutbox</c> with a query that gives no row (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+        ValueTask.FromResult(SqliteFailures.Run(() =>
+        {
+            using var connection = SqliteSchema.Core.Open(ConnectionString);
+            using var command = connection.Command(_checkHealth);
+            _ = command.ExecuteScalar();
+            return (Error?)null;
+        }, ct));
 
     private Error? RecordTry(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc)
     {

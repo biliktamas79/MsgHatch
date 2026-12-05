@@ -61,6 +61,10 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
                 ct);
 
     /// <inheritdoc />
+    /// <remarks>It sends the command <c>ping</c>, and reads the collection with a filter that matches no document (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => _storage.CheckHealthAsync(ct);
+
+    /// <inheritdoc />
     public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);

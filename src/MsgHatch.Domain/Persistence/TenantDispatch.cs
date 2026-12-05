@@ -23,6 +23,7 @@ internal sealed class TenantDispatch<TStore>(
     private readonly Dictionary<TenantKey, DueTimes> _dueTimes = [];
     private readonly Dictionary<string, DateTime> _sweptAtUtc = [];
     private readonly Dictionary<string, TenantId> _lastGivers = [];
+    private readonly HashSet<TenantKey> _failedChecks = [];
 
     public TStore StoreOf(TenantKey key) => _stores.GetOrAdd(key, storeOf);
 
@@ -150,6 +151,75 @@ internal sealed class TenantDispatch<TStore>(
         }
 
         return deleted;
+    }
+
+    /// <summary>
+    /// Checks the store of each storage, the store of <see cref="TenantKey.None"/> first (D441). A store that throws counts as
+    /// a failed storage with <see cref="Errors.Exception"/>. A tenant source that fails counts as a failure of the system
+    /// storage, because the system storage holds the tenant list (D431). It writes the event 1505 when the store of a tenant
+    /// starts to fail, and the event 1506 when it passes again (D438).
+    /// </summary>
+    // ponytail: one storage after the other, checks at the same time with a limit if many tenant storages make the check slow
+    public async ValueTask<StorageCheck> CheckEachAsync(Func<TStore, ValueTask<Error?>> check, CancellationToken ct)
+    {
+        var system = await CheckOneAsync(check, TenantKey.None, ct);
+        var listed = await tenants.GetTenantsAsync(ct);
+        if (listed.IsError)
+        {
+            return new StorageCheck(1, system is null ? 0 : 1, SystemFailed: true, system ?? listed.Error);
+        }
+
+        var (failed, firstError) = system is null ? (0, (Error?)null) : (1, system);
+        foreach (var tenant in listed.Value)
+        {
+            var error = await CheckOneAsync(check, TenantKey.For(tenant), ct);
+            RecordCheck(tenant, error);
+            if (error is not null)
+            {
+                failed++;
+                firstError ??= error;
+            }
+        }
+
+        return new StorageCheck(listed.Value.Count + 1, failed, SystemFailed: system is not null, firstError);
+    }
+
+    private async ValueTask<Error?> CheckOneAsync(Func<TStore, ValueTask<Error?>> check, TenantKey key, CancellationToken ct)
+    {
+        try
+        {
+            return await check(StoreOf(key));
+        }
+        catch (Exception exception) when (!(exception is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return Boundary.ErrorOf(exception);
+        }
+    }
+
+    /// <summary>Logs only a change of the check of a tenant store, so a failed storage gives one record when it starts to fail and one when it recovers.</summary>
+    private void RecordCheck(TenantId tenant, Error? error)
+    {
+        var key = TenantKey.For(tenant);
+        bool changed;
+        lock (_lock)
+        {
+            changed = error is null ? _failedChecks.Remove(key) : _failedChecks.Add(key);
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        if (error is null)
+        {
+            logger.TenantStoreCheckPassed(tenant.Value);
+        }
+        else
+        {
+            var level = ErrorLogLevels.For(error);
+            logger.TenantStoreCheckFailed(level, tenant.Value, error.Type.Code, error.Type.Name, error.Message);
+        }
     }
 
     private async ValueTask<ErrorOr<IReadOnlyList<TenantKey>>> KeysAsync(CancellationToken ct)
@@ -280,3 +350,10 @@ internal sealed class TenantDispatch<TStore>(
         public Dictionary<string, DateTime?> NextDueAtUtc { get; } = [];
     }
 }
+
+/// <summary>The result of the health check of each storage of a dispatch composite (D441).</summary>
+/// <param name="Storages">The number of the checked storages, the system storage included.</param>
+/// <param name="Failed">The number of the storages whose store failed its check.</param>
+/// <param name="SystemFailed">True when the store of the system storage or the tenant source failed.</param>
+/// <param name="FirstError">The first error, or null when each store answers.</param>
+internal readonly record struct StorageCheck(int Storages, int Failed, bool SystemFailed, Error? FirstError);

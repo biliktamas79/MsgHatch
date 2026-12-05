@@ -42,6 +42,8 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
 
     private const string _deleteTestData = "DELETE FROM MsgHatchInbox WHERE (Flags & 1) <> 0";
 
+    private const string _checkHealth = "SELECT 1 FROM MsgHatchInbox LIMIT 0";
+
     private const string _document = $$"""
         json_object(
             'schemaVersion', SchemaVersion, 'delivery', {{SqliteValues.DeliveryDocument}}, 'tenant', NULLIF(TenantId, ''),
@@ -127,6 +129,17 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
             using var connection = SqliteSchema.Core.Open(ConnectionString);
             using var command = connection.Command(_deleteTestData);
             return ErrorOr<int>.ForValue(command.ExecuteNonQuery());
+        }, ct));
+
+    /// <inheritdoc />
+    /// <remarks>It opens a connection, and reads the table <c>MsgHatchInbox</c> with a query that gives no row (D441).</remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+        ValueTask.FromResult(SqliteFailures.Run(() =>
+        {
+            using var connection = SqliteSchema.Core.Open(ConnectionString);
+            using var command = connection.Command(_checkHealth);
+            _ = command.ExecuteScalar();
+            return (Error?)null;
         }, ct));
 
     private Error? Update(ReceivedMessage message, string sql, Func<SqliteCommand, SqliteCommand> withValues, CancellationToken ct)

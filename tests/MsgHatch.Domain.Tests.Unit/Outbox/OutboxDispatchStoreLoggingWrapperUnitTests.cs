@@ -112,6 +112,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IOutboxDispatchStore.GetChannelStatesAsync), 1321 },
         { nameof(IOutboxDispatchStore.CountAsync), 1317 },
         { nameof(IOutboxDispatchStore.PurgeAsync), 1317 },
+        { nameof(IOutboxDispatchStore.CheckHealthAsync), 1317 },
     };
 
     public static TheoryData<string, int> SucceededEventRows => new()
@@ -125,6 +126,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         { nameof(IOutboxDispatchStore.GetChannelStatesAsync), 1320 },
         { nameof(IOutboxDispatchStore.CountAsync), 1316 },
         { nameof(IOutboxDispatchStore.PurgeAsync), 1316 },
+        { nameof(IOutboxDispatchStore.CheckHealthAsync), 1316 },
     };
 
     [Theory]
@@ -344,6 +346,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             nameof(IOutboxDispatchStore.GetChannelStatesAsync) => (await store.GetChannelStatesAsync(now, Ct)).Error,
             nameof(IOutboxDispatchStore.TryStartChannelCheckAsync) => (await store.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Error,
             nameof(IOutboxDispatchStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Error,
+            nameof(IOutboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
             _ => (await store.PurgeAsync(now, 10, Ct)).Error,
         };
     }
@@ -379,6 +382,9 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             case nameof(IOutboxDispatchStore.CountAsync):
                 _ = inner.Received(1).CountAsync(new TrafficQuery(), Ct);
                 break;
+            case nameof(IOutboxDispatchStore.CheckHealthAsync):
+                _ = inner.Received(1).CheckHealthAsync(Ct);
+                break;
             default:
                 _ = inner.Received(1).PurgeAsync(now, 10, Ct);
                 break;
@@ -407,6 +413,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             : ErrorOr<IReadOnlyList<MessageCount>>.ForError(error)));
         store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
             error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+        store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;
     }
 

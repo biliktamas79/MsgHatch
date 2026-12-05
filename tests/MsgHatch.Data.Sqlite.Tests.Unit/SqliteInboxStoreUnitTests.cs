@@ -40,6 +40,20 @@ public sealed class SqliteInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task CheckHealthAsync_DatabaseWithNoTable_GivesUnavailable_D441()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        TestDatabases.Execute(Store.ConnectionString, "DROP TABLE MsgHatchInbox");
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    [Fact]
     public async Task AddAsync_CancelledToken_ReturnsOperationCancelledAndWritesNothing()
     {
         // Arrange

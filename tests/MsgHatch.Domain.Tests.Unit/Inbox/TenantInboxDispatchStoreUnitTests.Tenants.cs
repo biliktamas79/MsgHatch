@@ -6,6 +6,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace MsgHatch.Domain.Tests.Unit.Inbox;
 
@@ -116,4 +117,89 @@ public sealed partial class TenantInboxDispatchStoreUnitTests
     }
 
     private static Guid[] IdsIn(InMemoryInboxStore store) => [.. store.GetMessages().Select(static message => message.Delivery.Id)];
+
+    [Fact]
+    public async Task CheckHealthAsync_FailedStoreOfATenant_GivesItsError()
+    {
+        // Arrange
+        Stores.Listed.UnionWith([T1.Tenant!.Value, T2.Tenant!.Value]);
+        Stores.InboxDispatchStores[T1] = AStoreWhoseChecksGive(new Error(Errors.Unavailable));
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_TwoChecksOfTheSameFailedStore_WritesTheEvent1505OneTimeWithTheTenant_D438()
+    {
+        // Arrange
+        Stores.Listed.Add(T1.Tenant!.Value);
+        Stores.InboxDispatchStores[T1] = AStoreWhoseChecksGive(new Error(Errors.Unavailable), new Error(Errors.Unavailable));
+        await Store.CheckHealthAsync(Ct);
+
+        // Act
+        await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        var record = Assert.Single(Stores.Provider.LogRecords());
+        Assert.Equal((1505, LogLevel.Warning, "t1"), (record.Id.Id, record.Level, record.GetStructuredStateValue("TenantId")));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_CheckAfterTheRecovery_WritesTheEvent1506WithTheTenant_D438()
+    {
+        // Arrange
+        Stores.Listed.Add(T1.Tenant!.Value);
+        Stores.InboxDispatchStores[T1] = AStoreWhoseChecksGive(new Error(Errors.Unavailable), (Error?)null);
+        await Store.CheckHealthAsync(Ct);
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Null(error);
+        Assert.Equal(
+            [(1505, LogLevel.Warning, "t1"), (1506, LogLevel.Information, "t1")],
+            Stores.Provider.LogRecords().Select(static record => (record.Id.Id, record.Level, record.GetStructuredStateValue("TenantId"))));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_StoreOfATenantThrows_GivesErrorsException_D368()
+    {
+        // Arrange
+        var throwing = Substitute.For<IInboxDispatchStore>();
+        throwing.CheckHealthAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("secret@example.com"));
+        Stores.Listed.Add(T1.Tenant!.Value);
+        Stores.InboxDispatchStores[T1] = throwing;
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal((Errors.Exception, nameof(InvalidOperationException)), (error?.Type, error?.Message));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_TenantSourceFails_GivesItsError()
+    {
+        // Arrange
+        Stores.TenantsError = new Error(Errors.RateLimited);
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.RateLimited, error?.Type);
+    }
+
+    private static IInboxDispatchStore AStoreWhoseChecksGive(Error? first, params Error?[] then)
+    {
+        var store = Substitute.For<IInboxDispatchStore>();
+        store.CheckHealthAsync(default).ReturnsForAnyArgs(
+            ValueTask.FromResult(first), [.. then.Select(static error => ValueTask.FromResult(error))]);
+        return store;
+    }
 }

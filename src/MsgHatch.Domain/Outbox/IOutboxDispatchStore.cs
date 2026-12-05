@@ -123,4 +123,13 @@ public interface IOutboxDispatchStore
     /// <returns>True when this caller runs the health check, or the error.</returns>
     ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct);
+
+    /// <summary>
+    /// Checks that the store answers, for the store check of the health checks (D441). The store decides how it checks
+    /// itself, and the check changes no message: a file store creates, reads, and deletes a probe file, and a database store
+    /// opens its connection and reads its table with a query that gives no row.
+    /// </summary>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>Null when the store answers, else the error.</returns>
+    ValueTask<Error?> CheckHealthAsync(CancellationToken ct);
 }

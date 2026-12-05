@@ -162,6 +162,20 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                 .ExecuteUpdateAsync(set => set.SetProperty(static row => row.NextCheckAtUtc, nextCheckAtUtc), ct) > 0,
             ct);
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// It opens a connection, and reads the table <c>Outbox</c> with a query that gives no row (D441). The query selects a
+    /// column, because EF Core sends no SQL for an <c>Any</c> with a filter that is always false.
+    /// </remarks>
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+        _contexts.RunAsync(
+            async context =>
+            {
+                _ = await context.Outbox.AsNoTracking().Where(static _ => false).Select(static row => row.Sequence).ToListAsync(ct);
+                return (Error?)null;
+            },
+            ct);
+
     /// <summary>
     /// Writes the try and the delivery state after it, only when the stored <c>TryCount</c> is still the count that the
     /// store read. A false result means that another writer changed the row first (section 4.5, D27).

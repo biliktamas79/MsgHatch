@@ -57,6 +57,15 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         return result;
     }
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var error = await inner.CheckHealthAsync(ct);
+        LogManagement(nameof(CheckHealthAsync), error, 0, time.GetElapsedTime(started).TotalMilliseconds);
+        return error;
+    }
+
     private void LogClaim(ErrorOr<ClaimResult<ReceivedMessage>> result, double elapsedMs)
     {
         if (result.IsError)

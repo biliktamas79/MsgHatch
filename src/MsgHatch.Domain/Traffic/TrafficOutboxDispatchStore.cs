@@ -51,4 +51,6 @@ internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, Tra
 
     public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         inner.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
+
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
 }

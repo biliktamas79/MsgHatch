@@ -41,4 +41,6 @@ public sealed class TestOutboxDispatchStore : IOutboxDispatchStore
     public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(ErrorOr<bool>.ForValue(false));
+
+    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
 }

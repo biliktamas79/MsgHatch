@@ -83,6 +83,14 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         SystemStore.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
 
+    /// <inheritdoc />
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => (await CheckEachStorageAsync(ct)).FirstError;
+
+    /// <summary>Checks the store of each storage, for the store check of the health checks (D441).</summary>
+    internal ValueTask<StorageCheck> CheckEachStorageAsync(CancellationToken ct) =>
+        _dispatch.CheckEachAsync(store => store.CheckHealthAsync(ct), ct);
+
     /// <summary>
     /// Puts the internal wrapper around the tenant store of a key: after a successful <c>AddAsync</c> or
     /// <c>RetryAsync</c>, the next claim of each channel asks that tenant again.

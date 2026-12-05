@@ -28,6 +28,20 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
     }
 
     [Fact]
+    public async Task CheckHealthAsync_DatabaseWithNoTable_GivesUnavailable_D441()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        _database.Execute("DROP TABLE Inbox");
+
+        // Act
+        var error = await Store.CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    [Fact]
     public async Task AddAsync_SameIdWithNoTenantAndATenant_WritesTwoNumberedRowsWithTheTenantTheStatusAsTextAndTheFlagsAsAnInteger_D375()
     {
         // Arrange
