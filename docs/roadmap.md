@@ -6639,19 +6639,53 @@ Tests, each one failed first:
   - A stop of the bus during a call gives the result of the check before the code.
   - Each test deletes its queues and exchanges.
 
-Commits, one for each concern, with its tests and its README entries:
-1. "Plan phase 71 with D415 to D424 of the inbound MassTransit adapter"
-2. "Add the inbound MassTransit adapter package with its options and setup" (D415, D416, D417, D418, D423)
-3. "Give the message id, the tenant, and the test flag of a MassTransit message to MsgHatch" (D419, D422)
-4. "Map the results and the errors of MsgHatch to the outcome of a MassTransit consume" (D420)
-5. "Accept the MassTransit events into the inbox when the host selects it" (D418)
-6. "Test the inbound MassTransit adapter on RabbitMQ" (D424)
-7. "Describe the inbound MassTransit adapter in the design, the READMEs, and AGENTS.md" (D421, D422)
-8. "Raise the version to 0.21.0"
+Commits, one for each concern, with its tests and its README entries (status: done, version 0.21.0):
+1. `90b341d` "Plan phase 71 with D415 to D424 of the inbound MassTransit adapter"
+2. `c0420df` "Add the inbound MassTransit adapter package with its options and setup" (D415, D416, D417, D418, D423)
+3. `6d75e54` "Give the message id, the tenant, and the test flag of a MassTransit message to MsgHatch" (D419, D422)
+4. `3043a9b` "Map the results and the errors of MsgHatch to the outcome of a MassTransit consume" (D420)
+5. `8890387` "Accept the MassTransit events into the inbox when the host selects it" (D418)
+6. `90c82f8` "Test the inbound MassTransit adapter on RabbitMQ" (D424)
+7. `d92cf22` "Describe the inbound MassTransit adapter in the design, the READMEs, and AGENTS.md" (D421, D422)
+8. `5e00912` "Raise the version to 0.21.0"
 9. "Record the commits and the checked facts of phase 71 in the plan"
 10. "Record phase 71 as done in README and AGENTS.md"
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of the version of item 9, and `pwsh ./aot-check.ps1` passes with no change of its list. When the owner allows the run, `MsgHatchConsumerIntegTests` passes on the local RabbitMQ. When the owner wants it, the owner tries the package in a branch of the email service, outside this repository.
+
+Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with the .NET SDK 10.0.404, MassTransit 8.5.12, and the local RabbitMQ container of the owner:
+
+| Fact | Source |
+|---|---|
+| The owner allowed the download of MassTransit, MassTransit.Abstractions, and MassTransit.RabbitMQ 8.5.12: "Yes, download (Recommended)". The restore added only these 3 versions. Each other dependency came from the cache, for example `RabbitMQ.Client` 7.2.2 and `Microsoft.Extensions.*` 10.0.0. The cache had 1,172 package ids after the phase, as after phase 73. Each later restore used only the cache. | The cache folder, the restore of the probe |
+| The restore of `MassTransit` and `MassTransit.RabbitMQ` `8.*` with the pinned `RabbitMQ.Client` 7.2.2 gives no NU1605. | The build of the integration project |
+| `e.Consumer<T>(context)` resolves the closed type of the internal open generic consumer `MassTransitEventConsumer<>`, which `TryAddScoped(typeof(...))` registers. | The probe on the in-memory transport |
+| A `Send` with `MessageId` set to null reaches the consumer with a null id, so the test of the event 3600 sends one. | The probe, `MsgHatchConsumer_MessageWithNoId_CallsNothingMovesTheMessageAndLogsMessageIdMissing` |
+| `IMessageRegistry.MessageTypes[].EventType` tells whether a CLR type has an `AddMessage` registration, and the `ServiceDescriptor` of `IInboxStore` in `builder.Services` gives the lifetime of the inbox tenant store. So the adapter needs no new public member of `MsgHatch.Domain`, and its README gets no entry. | The code of `MsgHatch.Domain` at `d6d303d` |
+| A build of the package with `IsAotCompatible` gives no warning at a call into MassTransit, because MassTransit 8.5.12 has no trim attributes and no metadata `IsTrimmable` or `IsAotCompatible`. So the text of D423 names the real cause: the serializer with reflection and `DefineDynamicAssembly`. | The build of the probe |
+| White space is a valid tenant id: `TenantId.Create` takes 1 to 256 characters with no control character. So the plan row "a header of white space logs 3601" was wrong, and the row takes an empty header. MassTransit keeps a header of white space and an empty header unchanged. | The test of the empty header, the probe of the headers |
+| The test harness of MassTransit lists each message id only one time. So its list of the consumed messages has no consume of a moved message in the error queue, and no second delivery of one message. The tests watch the error queue and each consume with their own observers `ErrorQueueWatch` and `ConsumeWatch`. | The tests of commits 3 to 5 |
+| On the in-memory transport, a stop of the bus during a consume waits for the consume. MassTransit cancels `ConsumeContext.CancellationToken` only when the stop token is cancelled, and then records the `OperationCanceledException` of the adapter as a consume fault. It does not move the message to `{queue}_error`. | The probe, `MsgHatchConsumer_StopOfTheBusDuringACall_ThrowsOperationCanceledExceptionWithTheCancelledToken` |
+| With the real pipeline on the in-memory stores, a second delivery of the same MassTransit message id stores no more outgoing messages (D11). With `Accept`, the inbox holds the event with the tenant of the header and the test flag. The tenant `north` needs no tenant setup with `UseInMemoryStores`. | `MsgHatchConsumerPipelineUnitTests` |
+| With listeners on `MassTransit` and `MsgHatch`, the `process` span has the trace id of the producer. With a listener only on `MsgHatch`, it has another trace id (D421). | `MsgHatchConsumerTelemetryUnitTests` |
+| On RabbitMQ, `{queue}_error` keeps the header `MT-Fault-ExceptionType` with `System.InvalidOperationException`, and the AMQP property `message-id` holds the message id of MassTransit. MassTransit makes `{queue}_error` durable and with no auto-delete for a durable endpoint. | `MsgHatchConsumerIntegTests`, `rabbitmqctl list_queues` of a probe run that kept its queues |
+| On RabbitMQ, a stop of the bus with a cancelled stop token during a consume gives `OperationCanceledException`, and moves nothing to `{queue}_error`. After the stop and the dispose of the services, the queue has 0 ready messages and 0 consumers for at least 10 seconds: MassTransit keeps its channel open, and does not acknowledge the message. After the end of the test process, the queue had the message as ready, with 0 unacknowledged messages. So D420 stays, and the integration test asserts only the exception and the empty error queue. | 3 probe runs of the stop test, `rabbitmqctl list_queues` |
+| Each new unit test and each changed row failed in a break run, and passed after the restore. Commit 4: the inner exception and the row 400 of the retry filter failed in round A, the stop test failed with the cancel break, and 9 tests failed in round B, where the consumer ignored each error. Commit 5: the 3 Accept tests failed before the code, the pipeline tests failed with a new message id for each process, and each trace row failed in its own run. Commit 6: the 5 integration tests failed with no call of MsgHatch, and the stop test failed with the cancel break. | The break runs of 2026-12-05 |
+| On the yes of the owner ("you can use the dev-rabbit local container"), `MsgHatch.Inbound.MassTransit.Tests.Integration` passed with 5 tests, in 2 runs. The worktree had no settings, so the owner chose a copy of the file `appsettings.Local.json` of the RabbitMQ dispatch signal project of the main checkout for the run, and the copy and its copy in the build output were deleted after it. No queue or exchange with the name of the project stayed on the broker. | The runs of 2026-12-05, `rabbitmqctl list_queues` and `list_exchanges` |
+| After the last code commit, `dotnet build MsgHatch.slnx` has no errors and no warnings. `pwsh ./coverage.ps1` ran 54 unit test projects with 9,165 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. The new project `MsgHatch.Inbound.MassTransit.Tests.Unit` passed 54 tests. `pwsh ./pack.ps1` passed with 46 packages of the version 0.21.0, with no warning. `pwsh ./aot-check.ps1` passed: the 34 AOT packages pass the checks, and the trimmed publish of `tests/AotProbe` gives only the allowed warnings, with no change of its list. | The runs of 2026-12-05, after `5e00912` |
+
+The implementation changed the plan in these points:
+- The invalid tenant row takes an empty header in place of a header of white space, because white space is a valid tenant id.
+- The integration endpoints are durable and not auto-delete, because an auto-delete queue loses the message of a stopped bus. Each test deletes its queues and exchanges. The endpoints set `PublishFaults` to false, so a test makes no fault exchange, and the test of a permanent error reads the header of the error queue in place of `Fault<TEvent>`.
+- The stop test on RabbitMQ asserts the exception and the empty error queue. The return of the message comes only when the connection of MassTransit closes, and the package README says so.
+- The pipeline tests and the telemetry tests came with commit 5. The pipeline tests are in the collection of the telemetry tests, because their `process` spans would reach the listeners of the telemetry tests.
+- The README sections of the modes and of the outcome came with the code commits 4 and 5. Commit 7 added the sections of the trace and of the move from a hand-written consumer.
+- The integration project references the unit test project, and both build the host with `InboundTestHost.AddOrderPipeline`.
+
+Open points for the owner:
+- The check of the error queue of an auto-delete endpoint did not run, because the tests use no auto-delete endpoint.
+- The bus endpoint of MassTransit is a temporary auto-delete queue with a name of MassTransit, not of the project.
+- `pwsh ./coverage.ps1 -IncludeIntegration` did not run.
 
 ### Phase 72: Health checks
 
