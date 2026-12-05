@@ -32,6 +32,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 | Caching | `MsgHatch.Caching.Hybrid`, `MsgHatch.Caching.FusionCache` |
 | Subscriptions | `MsgHatch.Subscriptions`, `MsgHatch.Subscriptions.Data.FileSystem`, `MsgHatch.Subscriptions.Data.Sqlite`, `MsgHatch.Subscriptions.Data.EFCore`, `MsgHatch.Subscriptions.Data.EFCore.SqlServer`, `MsgHatch.Subscriptions.Data.EFCore.PostgreSql`, `MsgHatch.Subscriptions.Data.EFCore.MySql`, `MsgHatch.Subscriptions.Data.MongoDb`, `MsgHatch.Subscriptions.Caching.Hybrid`, `MsgHatch.Subscriptions.Caching.FusionCache`, `MsgHatch.Subscriptions.AspNetCore` |
 | Dispatch signal | `MsgHatch.Dispatch.NamedPipes`, `MsgHatch.Dispatch.RabbitMq` |
+| Inbound | `MsgHatch.Inbound.MassTransit` |
 | API contracts | `MsgHatch.Api.Contracts`, `MsgHatch.Subscriptions.Api.Contracts`, `MsgHatch.Templates.Api.Contracts` |
 | API clients | `MsgHatch.Api.Client`, `MsgHatch.Subscriptions.Api.Client`, `MsgHatch.Templates.Api.Client` |
 | Admin UIs | `MsgHatch.AdminUI`, `MsgHatch.Subscriptions.AdminUI`, `MsgHatch.Templates.AdminUI`, `MsgHatch.Templates.Liquid.AdminUI` |
@@ -60,7 +61,7 @@ With the switch `-IncludeIntegration`, the script also runs each integration tes
 pwsh ./coverage.ps1 -IncludeIntegration
 ```
 
-From phase 41 on, the pack check (PowerShell 7). It packs the 45 packages in Release into `artifacts/packages`, and fails when a package has a wrong version, wrong metadata, or missing content (section 5.6 of the design). The GitHub workflow `.github/workflows/build.yml` runs `coverage.ps1` and `pack.ps1 -VersionSuffix ci.<run number>` on `ubuntu-latest` on each push of a branch and each pull request, and publishes to nuget.org only on a tag `v<version>`. Never push a tag `v*` unless the owner asks:
+From phase 41 on, the pack check (PowerShell 7). It packs the 46 packages in Release into `artifacts/packages`, and fails when a package has a wrong version, wrong metadata, or missing content (section 5.6 of the design). The GitHub workflow `.github/workflows/build.yml` runs `coverage.ps1` and `pack.ps1 -VersionSuffix ci.<run number>` on `ubuntu-latest` on each push of a branch and each pull request, and publishes to nuget.org only on a tag `v<version>`. Never push a tag `v*` unless the owner asks:
 
 ```bash
 pwsh ./pack.ps1
@@ -187,6 +188,12 @@ From phase 40 on, the RabbitMQ dispatch signal tests need a RabbitMQ broker, for
 dotnet test tests/MsgHatch.Dispatch.RabbitMq.Tests.Integration
 ```
 
+From phase 71 on, the tests of the inbound MassTransit adapter need a RabbitMQ broker, for example a local container. Put its URI into `RabbitMqIntegration:Uri` of `tests/MsgHatch.Inbound.MassTransit.Tests.Integration/appsettings.Local.json`, which git ignores. `appsettings.json` next to it describes the key. The name of each queue and exchange of a test starts with the name of the project and a run id, and each test deletes them at its end, also the error queue of MassTransit (D424). With no URI, each test is skipped:
+
+```bash
+dotnet test tests/MsgHatch.Inbound.MassTransit.Tests.Integration
+```
+
 From phase 54 on, the tests that need no server are in unit test projects, also for the EF Core provider packages, the MongoDB packages, and the schema migrator (D330). They need no setup:
 
 ```bash
@@ -240,7 +247,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 - The library stores, transports, template stores, and registries are thread-safe singletons. Only a received message gets a DI scope.
 - The core packages never reference `MsgHatch.Subscriptions`. The core knows only the router contract `IMessageRouter<TEvent>` and the composer contract `IEnvelopeComposer<TEvent, TEnvelope>`.
 - The 34 AOT packages set `IsAotCompatible` (D237, D399, section 5.2 of the design): the packages of the API boundary (`MsgHatch.Domain`, `MsgHatch.Subscriptions`, `MsgHatch.Templates`, the contracts packages, the client packages, the two management `.AspNetCore` packages, and the admin UI packages), `MsgHatch.AspNetCore`, the channel packages, the file and SQLite store packages, the dispatch signal packages, and the 4 cache packages. Each warning of the trim and AOT analyzers is an error. Use no `MakeGenericType`, `Activator.CreateInstance`, assembly scan, or dynamic proxy in them, and give each type parameter that reaches `ActivatorUtilities` the attribute `DynamicallyAccessedMembers(PublicConstructors)`. A new package that its dependencies allow sets the flag, and goes into the list of `aot-check.ps1` and the references and trimmer roots of `tests/AotProbe` in the same commit.
-- The 8 EF Core packages, the 2 MongoDB packages, and `MsgHatch.Templates.Liquid` set no `IsAotCompatible`, because a dependency blocks them (D400). Each public method of their setup classes gets `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` with a text of `NotTrimSafe` (`src/Shared/NotTrimSafe.cs`), and the unit test `AotAttributesUnitTests` of each package checks both attributes.
+- The 8 EF Core packages, the 2 MongoDB packages, `MsgHatch.Templates.Liquid`, and `MsgHatch.Inbound.MassTransit` set no `IsAotCompatible`, because a dependency blocks them (D400, D423). Each public method of their setup classes gets `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` with a text of `NotTrimSafe` (`src/Shared/NotTrimSafe.cs`), and the unit test `AotAttributesUnitTests` of each package checks both attributes.
 - An admin page resolves only the query and command interfaces of `TenantKey.None` (D235, D249). The one exception is `MessageTypeListPage`, which also resolves the registered `IMessageTypeColumn` services, and a column resolves only the query interfaces of `TenantKey.None` (D275). An admin page sets no render mode, and uses the CSS classes of Bootstrap 5 (D239). A list page uses `AdminListPage`, an edit page or a view page uses `AdminEditPage`, a dialog uses `AdminDialog`, and the buttons of a page or a dialog go into `AdminActions`: Cancel or Back on the left, and the main action on the right (D259 to D261, D264). A page uses only the color variables of Bootstrap, so the host selects the dark mode (D266). The setup method of an admin UI package keeps its pages in a trimmed host with `DynamicDependency` (D250). A template editor derives from `TemplateEditorBase`, and a package registers it with `AddTemplateEditor<TEditor>(engine)` (D240).
 - The management APIs have a query interface and a command interface each (D231). An implementation runs the stateless rules first, `SubscriptionDraftRules`, `RoutingVerificationRules`, `TemplateLookupRules`, or `DeliveryRules` (D234, D248, D292). The HTTP bodies and their mappings are in the contracts packages, and the route paths and `ErrorProblems` are internal sources in `src/Shared` (D228, D233). A client package declares its routes in an internal interface with `[HttpApi]`, and the generator writes its HTTP calls (D236). Its adapters run the same rules first, so a client gives the error of a rule with no HTTP call.
 

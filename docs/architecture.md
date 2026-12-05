@@ -9,6 +9,7 @@ flowchart TD
     sources["Event sources<br/>broker, HTTP API, host service"]
     accept["AcceptAsync"]
     process["ProcessAsync<br/>for a resilient broker"]
+    massTransit["MassTransit bus<br/>MsgHatchConsumer of the inbound adapter"]
     inbox[("Inbox<br/>one row for each event")]
     inboxLoop["Inbox loop<br/>claim, process, complete"]
     subgraph pipeline["Pipeline"]
@@ -22,11 +23,14 @@ flowchart TD
 
     sources --> accept --> inbox --> inboxLoop --> router
     sources --> process --> router
+    massTransit -->|"mode Accept"| accept
+    massTransit -->|"mode Process"| process
     router --> loader --> composer --> outbox --> outboxLoop --> transports
 ```
 
 - `AcceptAsync` writes the event into the inbox, and returns. The inbox loop then runs the pipeline for each claimed event (D12).
 - `ProcessAsync` runs the pipeline at once, with no inbox row. A caller uses it when its source is a resilient broker that delivers the event again after an error (D12).
+- The inbound adapter `MsgHatch.Inbound.MassTransit` gives each event of a MassTransit bus to `ProcessAsync` or to `AcceptAsync` by its mode, with no consumer of the host for each message type (D415, D418).
 - The router gives one route for each target and channel. The router of `MsgHatch.Subscriptions` resolves the subscriptions of the default, the company, and the user level.
 - The composer of each channel builds one outgoing message for each route. The outbox stores each message. The event consumer does not send (D101).
 - Each channel has its own outbox loop. The loop claims the due messages, calls the transport, and records each try with its outcome. A failed try gets a retry, and an expired or suppressed message gets its outcome with no call of the transport.

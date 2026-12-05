@@ -82,6 +82,20 @@ e.UseMessageRetry(r =>
 e.MsgHatchConsumer<OrderPlaced>(context);
 ```
 
+## Trace
+
+The adapter has no span of its own (D421). When the host listens to the source `MassTransit`, the `process` span of MsgHatch is a child of the consume span of MassTransit, in the trace of the producer. With no listener on `MassTransit`, MassTransit makes no span, and the `process` span starts a new trace. So a host that wants one trace from the producer to each send adds `AddSource("MassTransit")` and `AddSource("MsgHatch")` to its tracer setup.
+
+## Move from a hand-written consumer
+
+A host with a hand-written consumer for each message type moves to the adapter in three steps:
+
+1. Register each message type with `AddMessage`, and call `UseMassTransitInbound`.
+2. In each receive endpoint, put `e.MsgHatchConsumer<TEvent>(context)` in place of the consumer of the message type. Keep the queue name, the endpoint settings, and the retry policy.
+3. Remove the consumer classes and their registrations.
+
+The message types stay in their packages, with no MsgHatch type. The producers do not change. A consumer that ignored the result of its call lost each failed event. The adapter gives each error to MassTransit, so the retry policy and the error queue of the endpoint get the failed events.
+
 ## Options
 
 [//]: # (options: MassTransitInboundOptions)
