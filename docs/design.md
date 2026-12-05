@@ -2660,6 +2660,7 @@ The ids of an event (D37, phase 69):
 The health checks (D438):
 - `TenantDispatch` writes the event 1505 when the store of a tenant fails its health check, at its first check or after a check with no error, with the tenant id and the error. Its level comes from `ErrorLogLevels`. It writes the event 1506, at the level Information, when the store of a tenant passes its health check again. So a failed storage gives one record, and not one record for each run.
 - The provider check of a channel check writes the events 1402 `ChannelDown` and 1403 `ChannelUp` of the dispatch loop for a change, with the category of `OutboxDispatcher`.
+- A channel check that marks a channel up writes the Warning event 1409 when the notify of its topic fails, with the channel, the error, and the category of `OutboxDispatcher` (D469). A resume of a channel or a retry of messages writes the Warning event 1805 when the notify after the change fails, with the operation, the tenant of the key, the topic, and the error. The event 2700 of `MsgHatch.Data.EFCore` holds the exception of a failed notify after the save or the commit of the host.
 - A result of a check writes no log record. A call of `CheckHealthAsync` of a dispatch store goes through the logging wrapper of the store, as each other call does.
 
 The logger scope (D454):
