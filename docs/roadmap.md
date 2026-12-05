@@ -7146,6 +7146,104 @@ Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with
 | One run of `MsgHatch.Data.EFCore.Tests.Unit` gave 935 passed, 0 failed, and the exit code 1. The next run of the same build gave the exit code 0. The cause is not known. | The test run before commit 2 |
 | On `main` after the rebase onto `da01792`, `pwsh ./coverage.ps1` passes: one build of the solution with no warning, 54 test projects with `--no-build`, 9601 tests passed, 2 skipped, 0 failed, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passes with 46 packages of 0.24.0, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. The rebase changed no file of the phase. | The three scripts |
 
+### Phase 76: The stop of the host
+
+Goal: at a stop of the host, a store or a server that answers slowly, or does not answer, does not hold the release or the dispose of another store or service. The loop releases the claimed messages that did not start at once (D464). The tenant composites release in each store at the same time, and keep the messages of a cancelled claim (D465). The SMTP pool and the signals end their network work at the dispose within 2 seconds (D466, D467). The README of `MsgHatch.Domain` gives the grace period of the container (D463).
+
+Starting point: `main` at the tag `phase-75`, `8319aec`, at the version 0.24.0 (D468). The owner asked for an investigation of the stop: "Investigate the shutdown sequence for cases where a store loses connection, so it takes more time to respond. Such a case shouldn't prevent another store's shutdown." Then the owner asked for the fixes: "focus on the fixes for the findings above" (2026-12-05). The owner chose the recommendation of each question of D464, D466, and D467, and the values 20 seconds and 30 seconds of D463. The facts of the code below are from `8319aec`:
+- The library has no hosted service. The host gives its stop token to `IInboxProcessor.RunAsync` and `IOutboxDispatcher.RunAsync`. `OutboxDispatcher.RunAsync` runs the loop of each channel at the same time with `Task.WhenAll`. The claim, the waits, the pipeline, and the send use the stop token. The records of D383, the release of D458, and the notify after the release use the record token, which cancels 5 seconds after the stop token.
+- `DispatchLoop.RunQueueAsync` waits for `Task.WhenAll(workers)`, then takes the messages that stay in the work queue, and then calls `ReleaseNotStartedAsync`. The drain and the release are not in a `finally` block.
+- `ReleaseNotStartedAsync` calls `signal.NotifyAsync(work.Topic, recordCt)` with no catch.
+- `DispatchLoop.RunOnceAsync` marks `started[position]` in the body of `Parallel.ForAsync`, and releases the positions that did not start after `Parallel.ForAsync` throws. `Parallel.ForAsync` throws only after each started body ends.
+- `InboxWork.ProcessAsync` and `OutboxChannelWork.ProcessAsync` catch each exception, so a worker ends only with the `OperationCanceledException` of its token.
+- `TenantDispatch.ReleaseAsync` calls the store of each key one after the other, with no catch of an exception.
+- `TenantDispatch.ClaimAsync` gives the cancel of the claim of a tenant as its result, and drops the messages that the round claimed from the tenants before it. `ClaimOfOneTenantAsync` lets an `OperationCanceledException` through when the stop token is cancelled.
+- `SmtpConnectionPool.Dispose` and `DisposeAsync` send QUIT to one idle connection after another, with `CancellationToken.None`. `IsAFailedQuit` catches `IOException`, `TimeoutException`, `MailKit.ProtocolException`, and `MailKit.CommandException`.
+- `PostgreSqlDispatchSignal`, `MongoDbDispatchSignal`, and `RabbitMqDispatchSignal` write a notification in a background writer, which their `_stop` token ends. `NotifyAsync` only marks the topic and wakes the writer. `DisposeAsync` cancels `_stop` first, and then waits for the background tasks.
+- `PipeWriter` of the named pipes signal also writes in the background until its `_stop` token cancels. `NamedPipeDispatchSignal` implements `IDisposable` only.
+- The writer connection of `PostgreSqlDispatchSignal` comes from `_newConnection`. Only the listening connection gets the `Timeout` of D461.
+- `MsgHatch.Subscriptions.Data.EFCore.PostgreSql` and `MsgHatch.Subscriptions.Data.MongoDb` reference `MsgHatch.Data.EFCore.PostgreSql` and `MsgHatch.Data.MongoDb` with `ExactVersion="true"` (D372). No package has an exact dependency on `MsgHatch.Domain`, `MsgHatch.Channels.Email.Smtp`, `MsgHatch.Dispatch.RabbitMq`, or `MsgHatch.Dispatch.NamedPipes`.
+
+1. The release at once (D464), in `DispatchLoop`:
+   - `RunQueueAsync`: the `finally` block that completes the writer of the work queue also takes each message that stays in the queue with `TryRead`, and starts their release with the record token. The loop then waits for the workers, and then for that release.
+   - A worker that reads a message after the stop still puts it into the list of the loop, and ends (D458). After the workers end, a second call releases this list when it has messages.
+   - `RunOnceAsync`: an `int` state for each position, which a body changes from "not started" to "started" with `Interlocked.CompareExchange`. A body whose position is not "not started" returns at once. A registration on the stop token changes each position that is still "not started" to "released", and starts the release of these messages at once. After `Parallel.ForAsync` throws, the loop waits for that release, and then throws again, as today.
+   - Each release call keeps the events 1406 and 1407 of D458, and notifies the topic after a count of 1 or more.
+2. The notify of a release (D464): `ReleaseNotStartedAsync` calls `NotifyAsync` inside a catch of each exception, and ignores the exception, as it ignores the error of the result. So an exception of the notify does not leave `RunAsync`.
+3. The tenant composites (D465), in `TenantDispatch`:
+   - `ReleaseAsync` starts the release in the store of each key at the same time, and waits for each call. An exception of a call becomes `Boundary.ErrorOf(exception)` for its key. The counts add up, `ForgetNextDue` runs for each key with a released message, and the result is the first error in the order of the keys, as today.
+   - `ClaimAsync`: when the claim of a tenant gives `Errors.OperationCancelled`, or throws `OperationCanceledException` with the stop token cancelled, the claim gives the messages of the round with no error when it has 1 or more. With no message, it gives the cancel, as today.
+4. The SMTP pool (D466), in `SmtpConnectionPool`:
+   - An internal constant of 2 seconds for the QUIT at the dispose, with a token from `new CancellationTokenSource(limit, timeProvider)`.
+   - `DisposeAsync` sends QUIT to each idle connection at the same time with one such token, waits for each QUIT, and then disposes each connection.
+   - `Dispose` sends QUIT to one idle connection after another with one such token.
+   - A connection that a send gives back after the dispose closes with its own such token.
+   - `IsAFailedQuit` also catches `OperationCanceledException`, so a QUIT that the limit cancels counts as a failed QUIT, and the connection still closes.
+5. The signals (D467):
+   - `PostgreSqlDispatchSignal`, `MongoDbDispatchSignal`, and `RabbitMqDispatchSignal`: `DisposeAsync` stops the listen, the watch, or the consumer at once, as today. The writer gets its own token, which cancels 2 seconds after the start of the dispose, or when each waiting topic is written. The dispose waits for both, and returns.
+   - `NamedPipeDispatchSignal` and `PipeWriter` get `IAsyncDisposable` with the same rule: the pipe server stops at once, and each writer writes its waiting notification for at most 2 seconds. `Dispose` stays as today.
+   - `PostgreSqlDispatchSignal`: the writer connection gets the `Timeout` of 5 seconds of D461 when the connection string sets none, with the same check of `NpgsqlConnectionStringBuilder.Keys`. The setup with an `NpgsqlDataSource` keeps the `Timeout` of the data source.
+6. The design and the docs:
+   - Section 3 keeps D463 to D468. D458 names D464, which changes the time of its release. D383 names D464, because the records and the release use its token at the same time.
+   - Section 4.5: the composites release in the store of each tenant at the same time, and a cancelled claim keeps its messages (D465).
+   - Section 4.9: the paragraph "Shutdown" gets the release at once of D464, and the new paragraph "Stop of the host (D463)".
+   - `docs/stores.md` section 1.11 gets the rules of D465.
+   - The README of `MsgHatch.Domain` gets the section "Stop of the host" before the section "Extension points", with the rule and the values of D463, and the release at once of D464. The draft of the investigation had 30 seconds and 40 seconds, and the section gets 20 seconds and 30 seconds.
+   - The READMEs of the SMTP package and of the 4 signal packages state the limit of 2 seconds at the dispose (D466, D467).
+7. `VersionPrefix` 0.24.1 (D468). The entries:
+   - `MsgHatch.Domain`: at a stop, the dispatch loops release the claimed messages that did not start at once, while the running pipelines and sends end (D464). The tenant dispatch stores release in the store of each tenant at the same time, and a cancelled claim keeps its messages (D465). An exception of the notify after a release no longer leaves `RunAsync`.
+   - `MsgHatch.Channels.Email.Smtp`: the dispose of the connection pool sends QUIT to the idle connections at the same time, and waits at most 2 seconds (D466).
+   - `MsgHatch.Data.EFCore.PostgreSql`, `MsgHatch.Data.MongoDb`, `MsgHatch.Dispatch.RabbitMq`, and `MsgHatch.Dispatch.NamedPipes`: the dispose of the signal writes the waiting notifications for at most 2 seconds (D467). The PostgreSQL entry also names the `Timeout` of 5 seconds of the writer connection.
+   - `MsgHatch.Subscriptions.Data.EFCore.PostgreSql` and `MsgHatch.Subscriptions.Data.MongoDb`: "The package depends on `{package}` with the exact version 0.24.1 (D372), which writes the waiting notifications of its signal at the dispose (D467). Update the two packages together."
+   - The texts of the version in the release phase become 0.24.1.
+8. The check of the MongoDB watch: a probe measures `DisposeAsync` of `MongoDbDispatchSignal` while a TCP forwarder in the probe stops to forward between the signal and the local server. The investigation found a dispose of the change stream cursor with no token, which can wait about 10 seconds. The phase records the measured time as a checked fact. When the dispose waits more than 2 seconds, the phase asks the owner before a change.
+
+Not in this phase:
+- A time limit for a store call that ignores its token, for example the SSL request of Npgsql (D461) or the busy wait of SQLite. The README section of D463 tells the host to set the connect timeout of its connection string.
+- The one lock of the file stores for all channels. The file stores are for development, on a local disk.
+- A message that a worker starts in the same instant as the stop. It waits for the end of its lease, as D383 says for a message that started.
+- A change of the dispose of the MongoDB watch, before the check of item 8 and the yes of the owner.
+- A setting of the 2 seconds of D466 and D467, or of the 5 seconds of D383.
+- A `ShutdownTimeout` that the library sets. The host sets it (D463).
+- The claim of the tenants at the same time while the host runs, an item of "Later phases".
+
+Checks before the code:
+- The facts of the code again on the commit where the phase starts.
+- A probe of MailKit 5: `SmtpClient.DisconnectAsync(quit: true, token)` and `Disconnect(quit: true, token)` against a TCP listener that takes the QUIT and never answers. The probe records whether a cancel of the token ends the call with `OperationCanceledException`, and whether the dispose of the client then closes the socket.
+- The check of item 8.
+
+Tests, each one failed first:
+- `OutboxDispatcherUnitTests.Release.cs`:
+  - A stop with one worker and a send that never completes calls `ReleaseAsync` with the messages of the work queue before the send ends (D464).
+  - A message that a worker reads after the stop goes into a second call of `ReleaseAsync` after the workers end.
+  - A notify that throws: `RunAsync` returns with no exception, and the event 1406 has the count.
+  - `DispatchPendingAsync` with `MaxDegreeOfParallelism` 1, a batch of 3 messages, and a cancel during the first send calls `ReleaseAsync` with the two other messages before the first send ends.
+- `InboxProcessorUnitTests.Release.cs`: the same cases for the inbox, with a router that never completes, through `RunAsync` and `ProcessPendingAsync`.
+- `TenantInboxDispatchStoreUnitTests.Tenants.cs` and `TenantOutboxDispatchStoreUnitTests.Tenants.cs`, with `UseStorageForEachTenant` and 3 tenants:
+  - A release where the store of the first tenant does not answer calls the stores of the two other tenants before the first store answers.
+  - A release where the store of one tenant throws gives `Errors.Exception`, and the two other stores still release their messages.
+  - A cancel during the claim of the second tenant gives the messages of the first tenant with no error, and a cancel during the claim of the first tenant gives the cancel.
+- `SmtpEmailClientUnitTests` of `tests/MsgHatch.Channels.Email.Smtp.Tests.Unit`, through `UseSmtp` and the dispose of the service provider, with `FakeSmtpServer` in a mode that takes each QUIT and never answers. The pool is internal, so the tests reach it only through the public setup:
+  - `DisposeAsync` with 3 idle connections sends 3 QUIT commands before the fake clock moves, returns when the fake clock moves 2 seconds, and the listener sees each socket close.
+  - `Dispose` returns when the fake clock moves 2 seconds in total.
+- The unit tests of the PostgreSQL signal: the writer connection of a connection string with no `Timeout` gets 5 seconds, and a connection string with a `Timeout` keeps it, as for the listening connection of D461.
+- The unit tests of the named pipes signal: `NotifyAsync` and at once `DisposeAsync` of one signal, and a second signal of the same pipe name prefix gets the topic.
+- The integration tests of the PostgreSQL, MongoDB, and RabbitMQ signals on their servers: `NotifyAsync` and at once `DisposeAsync` of one signal, and a second signal on the same server gets the topic.
+- The `ReadmeUnitTests` of the changed packages check their regions and options tables.
+
+Commits, one for each concern, with its tests and its README entries:
+1. "Plan phase 76 with D463 to D468 of the stop of the host"
+2. "Release the claimed messages at once at the stop of a dispatch loop" (items 1 and 2)
+3. "Release in the store of each tenant at the same time, and keep the messages of a cancelled tenant claim" (item 3)
+4. "Close the idle SMTP connections at the same time within 2 seconds" (item 4)
+5. "Write the waiting notifications of the signals at their dispose" (item 5)
+6. "Describe the stop of the host in the design and the docs" (item 6)
+7. "Raise the version to 0.24.1" (item 7)
+8. "Record the commits and the checked facts of phase 76 in the plan" (item 8)
+9. "Record phase 76 as done in README and AGENTS.md"
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.1, and `pwsh ./aot-check.ps1` passes with no change of its list. When the owner allows the run, the signal tests pass on the PostgreSQL, MongoDB, and RabbitMQ servers.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
@@ -7160,6 +7258,7 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The markers are needed only in the text of the template store. An email client can remove them from a sent email, because the builder never reads a sent email.
   - The phase checks the license of each JavaScript library that it uses.
 - SMS and push channels.
+- The claim of the tenant dispatch stores at the same time while the host runs. Today a claim round asks one tenant after another, so a store of one tenant that lost its connection delays the claim of each tenant after it, up to its connect timeout in each round (the investigation of phase 76). The phase claims from the tenants at the same time with a limit, or skips a tenant whose store failed for a time.
 - Batched try records: one store call records the tries of several sent messages, for more throughput on one channel.
 - More direct broker clients, one for each SDK, with the same pattern as SNS: `Azure.Messaging.ServiceBus`, `Confluent.Kafka`, and `RabbitMQ.Client`.
 - More framework clients: Rebus, SlimMessageBus, and `MsgHatch.Channels.Broker.MassTransit` on MassTransit 8 (section 6). SlimMessageBus is a light publish abstraction with transport plugins. Its phase first checks that the client uses no outbox of SlimMessageBus.
