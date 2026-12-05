@@ -75,24 +75,29 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     {
         foreach (var reply in replies)
         {
-            ScriptOf(verb).Enqueue(new Scripted(reply, Hold: null, Closes: false, Hangs: false));
+            ScriptOf(verb).Enqueue(new Scripted(reply, Hold: null, Closes: false, Hang: null));
         }
     }
 
-    /// <summary>At the next command of the verb, the server reads each later line, and never answers.</summary>
-    public void HangsAt(string verb) => ScriptOf(verb).Enqueue(new Scripted(Reply: null, Hold: null, Closes: false, Hangs: true));
+    /// <summary>At the next command of the verb, the server reads each later line, and never answers, until the client closes the connection.</summary>
+    public Hang HangsAt(string verb)
+    {
+        var hang = new Hang();
+        ScriptOf(verb).Enqueue(new Scripted(Reply: null, Hold: null, Closes: false, hang));
+        return hang;
+    }
 
     /// <summary>At the next command of the verb, the server closes the connection with no reply.</summary>
-    public void ClosesAt(string verb) => ScriptOf(verb).Enqueue(new Scripted(Reply: null, Hold: null, Closes: true, Hangs: false));
+    public void ClosesAt(string verb) => ScriptOf(verb).Enqueue(new Scripted(Reply: null, Hold: null, Closes: true, Hang: null));
 
     /// <summary>At the next command of the verb, the server gives the reply, for example <c>421</c>, and then closes the connection.</summary>
-    public void RepliesAndClosesAt(string verb, string reply) => ScriptOf(verb).Enqueue(new Scripted(reply, Hold: null, Closes: true, Hangs: false));
+    public void RepliesAndClosesAt(string verb, string reply) => ScriptOf(verb).Enqueue(new Scripted(reply, Hold: null, Closes: true, Hang: null));
 
     /// <summary>At the next command of the verb, the server waits for <see cref="Hold.Release"/> before its default reply.</summary>
     public Hold HoldsAt(string verb)
     {
         var hold = new Hold();
-        ScriptOf(verb).Enqueue(new Scripted(Reply: null, hold, Closes: false, Hangs: false));
+        ScriptOf(verb).Enqueue(new Scripted(Reply: null, hold, Closes: false, Hang: null));
         return hold;
     }
 
@@ -152,6 +157,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
         finally
         {
             session.Connection.Dispose();
+            session.Close();
         }
     }
 
@@ -251,7 +257,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
         reply = scripted is null || scripted.Hold is not null ? defaultReply : scripted.Reply;
         return scripted switch
         {
-            { Hangs: true } => HangAsync(stream),
+            { Hang: { } hang } => HangAsync(stream, hang),
             { Closes: true, Reply: { } last } => CloseAfterAsync(stream, last),
             { Closes: true } => Task.FromResult(false),
             { Hold: { } hold } => ReplyAfterAsync(stream, hold, defaultReply),
@@ -278,8 +284,9 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
         return await ReplyAsync(stream, reply);
     }
 
-    private static async Task<bool> HangAsync(Stream stream)
+    private static async Task<bool> HangAsync(Stream stream, Hang hang)
     {
+        hang.Reach();
         while (await ReadLineAsync(stream) is not null)
         {
         }
@@ -360,7 +367,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
         return null;
     }
 
-    private sealed record Scripted(string? Reply, Hold? Hold, bool Closes, bool Hangs);
+    private sealed record Scripted(string? Reply, Hold? Hold, bool Closes, Hang? Hang);
 
     /// <summary>A held reply: <see cref="Reached"/> completes when the command arrives, and the reply goes after <see cref="Release"/>.</summary>
     internal sealed class Hold
@@ -378,10 +385,25 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     }
 }
 
+/// <summary>A command that the server never answers: <see cref="Reached"/> completes when the command arrives.</summary>
+internal sealed class Hang
+{
+    private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task Reached => _reached.Task;
+
+    public void Reach() => _reached.TrySetResult();
+}
+
 /// <summary>One connection of <see cref="FakeSmtpServer"/>.</summary>
 internal sealed class SmtpSession(int number, TcpClient connection)
 {
+    private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public int Number { get; } = number;
+
+    /// <summary>Completes when the server ends the connection, for example after the client closed it.</summary>
+    public Task Closed => _closed.Task;
 
     public TcpClient Connection { get; } = connection;
 
@@ -401,4 +423,6 @@ internal sealed class SmtpSession(int number, TcpClient connection)
     public bool Tls { get; set; }
 
     public bool Quit { get; set; }
+
+    public void Close() => _closed.TrySetResult();
 }

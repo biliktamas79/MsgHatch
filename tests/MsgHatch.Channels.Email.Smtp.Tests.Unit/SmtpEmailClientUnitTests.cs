@@ -664,6 +664,46 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     }
 
     [Fact]
+    public async Task DisposeAsync_ThreeIdleConnectionsAndNoReplyToQuit_SendsEachQuitAtOnceAndReturnsAfter2Seconds_D466()
+    {
+        // Arrange
+        var time = DomainTestHost.NewFakeTime();
+        var client = await AClientWithThreeIdleConnectionsAsync(time);
+        Hang[] quits = [Server.HangsAt("QUIT"), Server.HangsAt("QUIT"), Server.HangsAt("QUIT")];
+
+        // Act
+        var disposing = client.DisposeAsync().AsTask();
+        await Task.WhenAll(quits.Select(static quit => quit.Reached)).WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        time.Advance(TimeSpan.FromSeconds(2));
+
+        // Assert
+        await disposing.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        await Task.WhenAll(Server.Sessions.Select(static session => session.Closed)).WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        Assert.Equal(3, Server.Sessions.Count(static session => session.Quit));
+    }
+
+    [Fact]
+    public async Task Dispose_ThreeIdleConnectionsAndNoReplyToQuit_ReturnsAfter2SecondsInTotalAndClosesEachConnection_D466()
+    {
+        // Arrange
+        var time = DomainTestHost.NewFakeTime();
+        var client = await AClientWithThreeIdleConnectionsAsync(time);
+        var firstQuit = Server.HangsAt("QUIT");
+        Server.HangsAt("QUIT");
+        Server.HangsAt("QUIT");
+
+        // Act
+        var disposing = Task.Run(client.Dispose, Ct);
+        await firstQuit.Reached.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        time.Advance(TimeSpan.FromSeconds(2));
+
+        // Assert
+        await disposing.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        await Task.WhenAll(Server.Sessions.Select(static session => session.Closed)).WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        Assert.Equal(3, Server.Sessions.Count);
+    }
+
+    [Fact]
     public async Task SendAsync_TokenSource_LogsInWithXoauth2WithTheUserNameAndTheToken_D408()
     {
         // Arrange
@@ -807,6 +847,25 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var source = Substitute.For<ISmtpAccessTokenSource>();
         source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromException<ErrorOr<string>>(new HttpRequestException()));
         return source;
+    }
+
+    /// <summary>
+    /// Sends three emails at the same time, so the pool opens three connections, and keeps them idle after the sends. The
+    /// read timeout of 5 minutes ends no QUIT in a test, so only the limit of the dispose ends it.
+    /// </summary>
+    private async Task<SmtpEmailClient> AClientWithThreeIdleConnectionsAsync(TimeProvider time)
+    {
+        var client = ClientOf(Server, static o => (o.MaxConnections, o.Timeout) = (3, TimeSpan.FromMinutes(5)), timeProvider: time);
+        FakeSmtpServer.Hold[] ends = [Server.HoldsAt(FakeSmtpServer.End), Server.HoldsAt(FakeSmtpServer.End), Server.HoldsAt(FakeSmtpServer.End)];
+        Task[] sends = [.. Enumerable.Range(0, 3).Select(_ => client.SendAsync(_messageId, TestMessages.AnEmail(), Ct).AsTask())];
+        await Task.WhenAll(ends.Select(static end => end.Reached)).WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        foreach (var end in ends)
+        {
+            end.Release();
+        }
+
+        await Task.WhenAll(sends).WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        return client;
     }
 
     private static SmtpEmailClient ClientOf(

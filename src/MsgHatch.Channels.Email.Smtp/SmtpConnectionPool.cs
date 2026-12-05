@@ -9,12 +9,16 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// connection at the same time. A call takes the idle connection that a call gave back last, or opens a new one. A
 /// connection with no use for <paramref name="idleTimeout"/> closes with QUIT at the take. A connection that MailKit
 /// disconnected does not go back. When the server closed an idle connection, the call uses a new connection one time.
+/// The dispose waits at most 2 seconds for the replies to QUIT (D466), so a server that does not answer holds no other
+/// dispose of the host.
 /// </summary>
 /// <param name="maxConnections">The most calls that use a connection at the same time.</param>
 /// <param name="idleTimeout">The time with no use after which a connection closes.</param>
 /// <param name="timeProvider">The clock of the idle time.</param>
 internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeout, TimeProvider timeProvider) : IDisposable, IAsyncDisposable
 {
+    private static readonly TimeSpan _quitLimit = TimeSpan.FromSeconds(2);
+
     private readonly SemaphoreSlim _slots = new(maxConnections, maxConnections);
     private readonly ConcurrentStack<(SmtpClient Connection, long GivenBackAt)> _idle = new();
     private int _disposed;
@@ -51,21 +55,25 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
     }
 
     /// <summary>
-    /// Closes each idle connection with QUIT, and waits for each reply. A connection that a call uses closes with QUIT when
-    /// the call gives it back.
+    /// Closes each idle connection with QUIT, one after the other, and waits at most 2 seconds for all replies (D466). A
+    /// connection that a call uses closes with QUIT when the call gives it back.
     /// </summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
+            using var limit = QuitLimit();
             while (_idle.TryPop(out var idle))
             {
-                Close(idle.Connection);
+                Close(idle.Connection, limit.Token);
             }
         }
     }
 
-    /// <summary>Closes each idle connection with QUIT. A connection that a call uses closes with QUIT when the call gives it back.</summary>
+    /// <summary>
+    /// Closes each idle connection with QUIT at the same time, and waits at most 2 seconds for the replies (D466). A
+    /// connection that a call uses closes with QUIT when the call gives it back.
+    /// </summary>
     /// <returns>A task that completes when each idle connection is closed.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -103,7 +111,7 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
                 return idle.Connection;
             }
 
-            await CloseAsync(idle.Connection);
+            await CloseAsync(idle.Connection, CancellationToken.None);
         }
 
         return null;
@@ -126,19 +134,25 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
 
     private async Task CloseIdleAsync()
     {
+        using var limit = QuitLimit();
+        List<Task> closes = [];
         while (_idle.TryPop(out var idle))
         {
-            await CloseAsync(idle.Connection);
+            closes.Add(CloseAsync(idle.Connection, limit.Token));
         }
+
+        await Task.WhenAll(closes);
     }
 
-    private static void Close(SmtpClient connection)
+    private CancellationTokenSource QuitLimit() => new(_quitLimit, timeProvider);
+
+    private static void Close(SmtpClient connection, CancellationToken limit)
     {
         using (connection)
         {
             try
             {
-                connection.Disconnect(quit: true, CancellationToken.None);
+                connection.Disconnect(quit: true, limit);
             }
             catch (Exception exception) when (IsAFailedQuit(exception))
             {
@@ -146,13 +160,13 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
         }
     }
 
-    private static async Task CloseAsync(SmtpClient connection)
+    private static async Task CloseAsync(SmtpClient connection, CancellationToken limit)
     {
         using (connection)
         {
             try
             {
-                await connection.DisconnectAsync(quit: true, CancellationToken.None);
+                await connection.DisconnectAsync(quit: true, limit);
             }
             catch (Exception exception) when (IsAFailedQuit(exception))
             {
@@ -161,5 +175,5 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
     }
 
     private static bool IsAFailedQuit(Exception exception) =>
-        exception is IOException or TimeoutException or MailKit.ProtocolException or MailKit.CommandException;
+        exception is IOException or TimeoutException or OperationCanceledException or MailKit.ProtocolException or MailKit.CommandException;
 }
