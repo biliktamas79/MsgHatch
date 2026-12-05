@@ -106,8 +106,10 @@ public sealed class AmazonSimpleEmailServiceClient(
         OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => SesError(type, exception),
         TooManyRequestsException or LimitExceededException => SesError(Errors.RateLimited, exception),
-        SendingPausedException or AccountSuspendedException or AmazonServiceException { StatusCode: HttpStatusCode.Forbidden } =>
-            AccountErrorOf(exception),
+        AmazonServiceException refused when AwsCredentialFailures.IsRefused(refused) => RefusedCredentialsErrorOf(refused),
+        _ when AwsCredentialFailures.IsSourceFailure(exception) => CredentialSourceErrorOf(exception),
+        SendingPausedException or AccountSuspendedException
+            or AmazonServiceException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => AccountErrorOf(exception),
         HttpRequestException or AmazonServiceException { StatusCode: >= HttpStatusCode.InternalServerError } =>
             SesError(Errors.Unavailable, exception),
         MessageRejectedException or BadRequestException or MailFromDomainNotVerifiedException or NotFoundException =>
@@ -116,9 +118,30 @@ public sealed class AmazonSimpleEmailServiceClient(
     };
 
     /// <summary>
-    /// The error of an account that SES does not let send: a paused or suspended account, or a 403 of missing permissions
-    /// or invalid credentials (G-3 of D385). The reason of the log record is the error code of AWS, for example
-    /// <c>AccessDeniedException</c>, or else the name of the exception type.
+    /// The error of credentials that AWS refused (D446). The reason of the log record is the error code of AWS, for
+    /// example <c>UnrecognizedClientException</c> (D450).
+    /// </summary>
+    private Error RefusedCredentialsErrorOf(AmazonServiceException exception)
+    {
+        _logger.CredentialsRefused(exception.ErrorCode);
+        return SesError(Errors.Unauthenticated, exception);
+    }
+
+    /// <summary>
+    /// The error of a credential source of the AWS SDK that gave no credentials (D449). The reason of the log record is the
+    /// name of the exception type, because the text of the exception names profiles and files of the machine (D450).
+    /// </summary>
+    private Error CredentialSourceErrorOf(Exception exception)
+    {
+        var reason = exception.GetType().Name;
+        _logger.CredentialsUnavailable(reason);
+        return SesError(Errors.CredentialsUnavailable, exception);
+    }
+
+    /// <summary>
+    /// The error of an account that SES does not let send: a paused or suspended account, or a 401 or 403 of missing
+    /// permissions (G-3 of D385, D447). The reason of the log record is the error code of AWS, for example <c>AccessDeniedException</c>, or
+    /// else the name of the exception type.
     /// </summary>
     private Error AccountErrorOf(Exception exception)
     {

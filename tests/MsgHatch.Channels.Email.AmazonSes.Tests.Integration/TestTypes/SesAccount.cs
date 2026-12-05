@@ -25,11 +25,16 @@ public static class SesAccount
     /// <summary>The domain of the sender, for an address that SES must refuse.</summary>
     public static string SenderDomain => Settings.SenderEmail![(Settings.SenderEmail!.LastIndexOf('@') + 1)..].TrimEnd('>');
 
-    public static IAmazonSimpleEmailServiceV2 NewSesClient() =>
+    /// <summary>The example access key of the AWS docs, which belongs to no account, so AWS refuses it (D446).</summary>
+    public static AWSCredentials ExampleKeyOfTheAwsDocs { get; } =
+        new BasicAWSCredentials("AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
+
+    /// <summary>An SES client for the region or the endpoint of the settings, with the credentials of the settings or the given credentials.</summary>
+    public static IAmazonSimpleEmailServiceV2 NewSesClient(AWSCredentials? credentials = null) =>
         string.IsNullOrWhiteSpace(Settings.ServiceUrl)
-            ? new AmazonSimpleEmailServiceV2Client(Credentials(), RegionEndpoint.GetBySystemName(Settings.Region))
+            ? new AmazonSimpleEmailServiceV2Client(credentials ?? Credentials(), RegionEndpoint.GetBySystemName(Settings.Region))
             : new AmazonSimpleEmailServiceV2Client(
-                Credentials(), new AmazonSimpleEmailServiceV2Config { ServiceURL = Settings.ServiceUrl, AuthenticationRegion = Settings.Region });
+                credentials ?? Credentials(), new AmazonSimpleEmailServiceV2Config { ServiceURL = Settings.ServiceUrl, AuthenticationRegion = Settings.Region });
 
     private static AWSCredentials Credentials() =>
         string.IsNullOrWhiteSpace(Settings.SessionToken)

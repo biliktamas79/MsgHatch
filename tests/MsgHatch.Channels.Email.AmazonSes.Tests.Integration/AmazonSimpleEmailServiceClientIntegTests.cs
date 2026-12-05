@@ -1,3 +1,4 @@
+using Amazon.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Email.AmazonSes.DependencyInjection;
 using MsgHatch.Channels.Email.AmazonSes.Tests.Integration.TestTypes;
@@ -95,6 +96,33 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         Assert.Null(error);
     }
 
+    [Fact(Skip = SesAccount.NotConfigured, SkipUnless = nameof(SesAccount.IsConfigured), SkipType = typeof(SesAccount))]
+    public async Task SendAsync_ExampleKeyOfTheAwsDocs_ReturnsUnauthenticated_D446()
+    {
+        // Arrange
+        await using var provider = HostWith(credentials: SesAccount.ExampleKeyOfTheAwsDocs);
+        var email = new EmailMessage([An(SesAccount.Settings.Recipient!)], "MsgHatch test: refused credentials", "<p>Refused</p>");
+
+        // Act
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, result.Error?.Type);
+    }
+
+    [Fact(Skip = SesAccount.NotConfigured, SkipUnless = nameof(SesAccount.IsConfigured), SkipType = typeof(SesAccount))]
+    public async Task CheckHealthAsync_ExampleKeyOfTheAwsDocs_ReturnsUnauthenticated_D446()
+    {
+        // Arrange
+        await using var provider = HostWith(credentials: SesAccount.ExampleKeyOfTheAwsDocs);
+
+        // Act
+        var error = await provider.GetRequiredService<IEmailClient>().CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
     /// <summary>The recipient with a label after <c>+</c>, which the mailbox simulator and most inboxes accept as the same mailbox.</summary>
     private static string Labeled(string label)
     {
@@ -103,10 +131,10 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         return $"{recipient[..at]}+{label}{recipient[at..]}";
     }
 
-    private static ServiceProvider HostWith(string? senderName = null)
+    private static ServiceProvider HostWith(string? senderName = null, AWSCredentials? credentials = null)
     {
         var services = TestHost.CreateServices();
-        services.AddSingleton(static _ => SesAccount.NewSesClient());
+        services.AddSingleton(_ => SesAccount.NewSesClient(credentials));
         services.AddMsgHatch().UseAmazonSes(o =>
         {
             o.SenderEmail = SesAccount.Settings.SenderEmail!;

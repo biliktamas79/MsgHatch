@@ -1,3 +1,4 @@
+using Amazon.Runtime;
 using Amazon.SQS;
 using Amazon.SQS.Model;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +7,7 @@ using MsgHatch.Channels.Broker.AmazonSns.Tests.Integration.TestTypes;
 using MsgHatch.Channels.Broker.AmazonSns.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Broker.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 [assembly: AssemblyFixture(typeof(NoAwsCredentials))]
@@ -58,10 +60,36 @@ public sealed class AmazonSnsBrokerClientIntegTests
         Assert.Null(error);
     }
 
-    private static ServiceProvider HostWith(string topicArn)
+    [Fact(Skip = SnsAccount.NotConfigured, SkipUnless = nameof(SnsAccount.IsConfigured), SkipType = typeof(SnsAccount))]
+    public async Task PublishAsync_ExampleKeyOfTheAwsDocs_ReturnsUnauthenticated_D446()
+    {
+        // Arrange
+        await using var provider = HostWith(SnsAccount.Settings.TopicArn!, SnsAccount.ExampleKeyOfTheAwsDocs);
+
+        // Act
+        var result = await provider.GetRequiredService<IBrokerClient>().PublishAsync(APublish(Guid.NewGuid().ToString()), Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, result.Error?.Type);
+    }
+
+    [Fact(Skip = SnsAccount.NotConfigured, SkipUnless = nameof(SnsAccount.IsConfigured), SkipType = typeof(SnsAccount))]
+    public async Task CheckHealthAsync_ExampleKeyOfTheAwsDocs_ReturnsUnauthenticated_D446()
+    {
+        // Arrange
+        await using var provider = HostWith(SnsAccount.Settings.TopicArn!, SnsAccount.ExampleKeyOfTheAwsDocs);
+
+        // Act
+        var error = await provider.GetRequiredService<IBrokerClient>().CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
+    private static ServiceProvider HostWith(string topicArn, AWSCredentials? credentials = null)
     {
         var services = TestHost.CreateServices();
-        services.AddSingleton(static _ => SnsAccount.NewSnsClient());
+        services.AddSingleton(_ => SnsAccount.NewSnsClient(credentials));
         services.AddMsgHatch().UseAmazonSnsBroker(o =>
         {
             o.Region = SnsAccount.Settings.Region;

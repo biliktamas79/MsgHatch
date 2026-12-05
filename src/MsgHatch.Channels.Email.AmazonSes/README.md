@@ -50,13 +50,37 @@ services.AddMsgHatch()
 
 ## Permissions
 
-The credentials need two IAM actions: `ses:SendEmail` for each email, and `ses:GetAccount` for the health check of the channel. When SES refuses a call with 403, for example for a missing permission or for credentials that are not valid, the client logs the Critical record 2100 with the error code of AWS, and gives `Errors.Unavailable`. The channel then stays down until the health check passes (D106).
+The credentials need two IAM actions: `ses:SendEmail` for each email, and `ses:GetAccount` for the health check of the channel. The section [Errors](#errors) gives the error and the log event of refused credentials and of a missing permission.
 
 ## Addresses
 
 Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with an address and an optional display name (D389). SES accepts only 7-bit ASCII, so the client writes a display name with other letters in the encoded-word syntax of RFC 2047, and a domain with other letters in Punycode. It reads the name and the address of each value with no new parse. A local part with other letters, and a domain with no Punycode, stay as they are, and SES refuses the email. SES accepts at most 50 addresses in To, Cc, and Bcc together.
 
+## Errors
+
+The client returns an `Error` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<AmazonSimpleEmailServiceClient, TClassifier>()` adds. Then the built-in mapping applies:
+
+| Failure | Error | Log event |
+|---|---|---|
+| A throttle: `TooManyRequestsException` or `LimitExceededException` | `RateLimited` | |
+| Credentials that AWS refuses: the AWS error code `UnrecognizedClientException`, `InvalidClientTokenId`, `SignatureDoesNotMatch`, `InvalidSignatureException`, `IncompleteSignature`, `MissingAuthenticationToken`, `MissingAuthenticationTokenException`, `ExpiredToken`, or `ExpiredTokenException` | `Unauthenticated` | 2101, Critical |
+| No credentials from the credential source of the AWS SDK: an `AmazonClientException`, for example `ProfileNotFoundException`, or `ProcessAWSCredentialException`, `FederatedAuthenticationFailureException`, or `FederatedAuthenticationCancelledException` | `CredentialsUnavailable` | 2102, Critical |
+| An account that cannot send: `SendingPausedException`, `AccountSuspendedException`, or each other AWS error with the status 401 or 403, for example a missing permission | `Unavailable` | 2100, Critical |
+| No network, or an AWS error with the status 500 or more | `Unavailable` | |
+| A refused email: `MessageRejectedException`, `BadRequestException`, `MailFromDomainNotVerifiedException`, or `NotFoundException` | `Rejected` | |
+| Each other exception | `Exception` | |
+
+The reason of the events 2100 and 2101 is the AWS error code, and the reason of the event 2102 is the name of the exception type. The message of an error is `Amazon SES:` and the name of the exception type, because the text of an SES exception can contain an address or the name of a profile. An error has the wait that SES asked for in its response as `RetryAfter`. The health check uses the same mapping, and gives `Unavailable` when sending is disabled for the account. The errors of the credentials and of the account are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors, until the health check passes.
+
+The client of `UseAmazonSes` gets its credentials from the default credential chain of the AWS SDK, for example from the environment variables, a profile, or the role of the container or the instance. With no credentials, no request reaches AWS. A host that registers its own `IAmazonSimpleEmailServiceV2` with its own credential provider adds a classifier for the exceptions of that provider, because the built-in mapping cannot tell them from an error of SES.
+
 ## Version history
+
+### 0.20.0 (2026-12-05)
+
+- Breaking: credentials that AWS refuses give `Errors.Unauthenticated` (D440) and the Critical record 2101 with the error code of AWS, in place of `Errors.Unavailable` and the record 2100 (D446, D450). The codes are `UnrecognizedClientException`, `InvalidClientTokenId`, `SignatureDoesNotMatch`, `InvalidSignatureException`, `IncompleteSignature`, `MissingAuthenticationToken`, `MissingAuthenticationTokenException`, `ExpiredToken`, and `ExpiredTokenException`. The type is transient, so the messages stay pending, and the channel goes down after `ErrorThreshold` errors, as before. The public API does not change.
+- Breaking: an AWS error with the status 401, for example `NotAuthorized`, gives the error of the account: the Critical record 2100 with the error code of AWS, and `Errors.Unavailable`, as a 403 does (D447). Before, it gave `Errors.Exception` and no record.
+- Breaking: a credential source of the AWS SDK that gives no credentials gives `Errors.CredentialsUnavailable` (D440) and the Critical record 2102 with the name of the exception type, in place of `Errors.Exception` and no record (D449, D450). This is each `AmazonClientException`, for example the default credential chain with no credentials or a missing profile (`ProfileNotFoundException`), and `ProcessAWSCredentialException`, `FederatedAuthenticationFailureException`, and `FederatedAuthenticationCancelledException`. No request reaches AWS. The message of the error and of the record never holds the text of the exception, because it names profiles and files of the machine.
 
 ### 0.19.0 (2026-12-04)
 

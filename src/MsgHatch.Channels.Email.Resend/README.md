@@ -47,7 +47,31 @@ services.AddMsgHatch()
 
 The example has no `ApiKey`, because the key comes from a secret store, for example the user secrets or an environment variable `MsgHatch__Resend__ApiKey`.
 
+## Errors
+
+The client returns an `Error` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. The mapping of a send:
+
+| Failure | Error | Log event |
+|---|---|---|
+| The rate limit or the daily quota: 429 | `RateLimited` | |
+| A status 500 or more | `Unavailable` | |
+| An error of the API key: each 401, or a 403 `restricted_api_key` or `suspended_api_key` | `Unauthenticated` | 3000, Critical |
+| A send in progress under the same idempotency key: 409 `concurrent_idempotent_requests` | `Unavailable` | |
+| Each other error response, for example a 422 `missing_required_field` | `Rejected` | |
+| No network | `Unavailable` | |
+| Each other exception | `Exception` | |
+
+The classifiers of the host, which `AddExceptionClassifier<ResendEmailClient, TClassifier>()` adds, decide for an exception before the built-in mapping. An error response is not an exception, so they do not see it. The event 3000 holds the HTTP status and the error name of Resend.
+
+The health check reads `GET /domains`. A 401 `restricted_api_key` is a success, because it comes from a valid key that can only send. A 401 other than `restricted_api_key`, a 400 `validation_error`, and a 403 `restricted_api_key` or `suspended_api_key` give `Unauthenticated`. A 429 gives `RateLimited`, and each other error gives `Unavailable`. The health check writes no log event.
+
+The message of an error has only the HTTP status and the error name of Resend, for example `Resend: HTTP 401 validation_error`, because the message of a Resend error can contain an address. An error response has the wait of its header `retry-after` in seconds as `RetryAfter`. The errors of the API key are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors, until the health check passes.
+
 ## Version history
+
+### 0.20.0 (2026-12-05)
+
+- Breaking: an error of the API key gives `Errors.Unauthenticated` (D440), in place of `Errors.Unavailable` (D448). A send gives it for each 401, and for a 403 `restricted_api_key` or `suspended_api_key`, with the Critical event 3000 as before. The health check gives it for a 401 other than `restricted_api_key`, for a 400 `validation_error`, and for a 403 `restricted_api_key` or `suspended_api_key`, with no event as before. A 401 `restricted_api_key` of the health check stays a success, because it comes from a valid key that can only send. The type is transient, so the messages stay pending, and the channel goes down after `ErrorThreshold` errors, as before. The public API does not change.
 
 ### 0.19.0 (2026-12-04)
 

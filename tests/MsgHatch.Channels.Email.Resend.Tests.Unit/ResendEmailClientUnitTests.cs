@@ -46,10 +46,10 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         { "a recipient that the resend.dev sender cannot reach", 403, FakeResendApi.ErrorBody(403, "validation_error", $"You can only send testing emails to your own email address ({_address})."), 403 },
         { "a changed body under the same idempotency key", 409, FakeResendApi.ErrorBody(409, "invalid_idempotent_request", "The body does not match."), 403 },
         { "a send in progress under the same idempotency key", 409, FakeResendApi.ErrorBody(409, "concurrent_idempotent_requests", "Another request is in progress."), 503 },
-        { "a missing API key", 401, FakeResendApi.ErrorBody(401, "missing_api_key", "Missing API key."), 503 },
-        { "an invalid API key", 401, FakeResendApi.ErrorBody(401, "validation_error", "API key is invalid"), 503 },
-        { "an inactive API key", 403, FakeResendApi.ErrorBody(403, "restricted_api_key", "API key is not active"), 503 },
-        { "a suspended API key", 403, FakeResendApi.ErrorBody(403, "suspended_api_key", "This API key is suspended"), 503 },
+        { "a missing API key", 401, FakeResendApi.ErrorBody(401, "missing_api_key", "Missing API key."), 401 },
+        { "an invalid API key", 401, FakeResendApi.ErrorBody(401, "validation_error", "API key is invalid"), 401 },
+        { "an inactive API key", 403, FakeResendApi.ErrorBody(403, "restricted_api_key", "API key is not active"), 401 },
+        { "a suspended API key", 403, FakeResendApi.ErrorBody(403, "suspended_api_key", "This API key is suspended"), 401 },
         { "the rate limit", 429, FakeResendApi.ErrorBody(429, "rate_limit_exceeded", "Too many requests."), 429 },
         { "the daily quota", 429, FakeResendApi.ErrorBody(429, "daily_quota_exceeded", "You have exceeded your daily email sending quota."), 429 },
         { "an HTTP 499 response with no body", 499, "", 403 },
@@ -84,8 +84,10 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
     public static TheoryData<string, int, string, int> HealthErrorRows => new()
     {
         { "the rate limit", 429, FakeResendApi.ErrorBody(429, "rate_limit_exceeded", "Too many requests."), 429 },
-        { "an invalid API key", 400, FakeResendApi.ErrorBody(400, "validation_error", "API key is invalid"), 503 },
-        { "an inactive API key", 403, FakeResendApi.ErrorBody(403, "restricted_api_key", "API key is not active"), 503 },
+        { "an invalid API key", 400, FakeResendApi.ErrorBody(400, "validation_error", "API key is invalid"), 401 },
+        { "a missing API key", 401, FakeResendApi.ErrorBody(401, "missing_api_key", "Missing API key."), 401 },
+        { "an inactive API key", 403, FakeResendApi.ErrorBody(403, "restricted_api_key", "API key is not active"), 401 },
+        { "a suspended API key", 403, FakeResendApi.ErrorBody(403, "suspended_api_key", "This API key is suspended"), 401 },
         { "an HTTP 500 response", 500, FakeResendApi.ErrorBody(500, "application_error", "An unexpected error occurred."), 503 },
     };
 

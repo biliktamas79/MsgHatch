@@ -3,6 +3,7 @@ using MsgHatch.Channels.Email.Resend.DependencyInjection;
 using MsgHatch.Channels.Email.Resend.Tests.Integration.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
@@ -15,6 +16,8 @@ namespace MsgHatch.Channels.Email.Resend.Tests.Integration;
 /// </summary>
 public sealed class ResendEmailClientIntegTests
 {
+    private const string _apiKeyThatResendDoesNotKnow = "re_MsgHatchTestKeyThatResendDoesNotKnow";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
@@ -95,6 +98,33 @@ public sealed class ResendEmailClientIntegTests
         Assert.Null(error);
     }
 
+    [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
+    public async Task SendAsync_ApiKeyThatResendDoesNotKnow_ReturnsUnauthenticated_D448()
+    {
+        // Arrange
+        await using var provider = HostWith(apiKey: _apiKeyThatResendDoesNotKnow);
+        var email = new EmailMessage([An(ResendAccount.Settings.Recipient!)], "MsgHatch test: refused API key", "<p>Refused</p>");
+
+        // Act
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, result.Error?.Type);
+    }
+
+    [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
+    public async Task CheckHealthAsync_ApiKeyThatResendDoesNotKnow_ReturnsUnauthenticated_D448()
+    {
+        // Arrange
+        await using var provider = HostWith(apiKey: _apiKeyThatResendDoesNotKnow);
+
+        // Act
+        var error = await provider.GetRequiredService<IEmailClient>().CheckHealthAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unauthenticated, error?.Type);
+    }
+
     /// <summary>The recipient with a label after <c>+</c>, which the Resend test address and most inboxes accept as the same mailbox.</summary>
     private static string Labeled(string label)
     {
@@ -103,12 +133,12 @@ public sealed class ResendEmailClientIntegTests
         return $"{recipient[..at]}+{label}{recipient[at..]}";
     }
 
-    private static ServiceProvider HostWith(string? senderName = null)
+    private static ServiceProvider HostWith(string? senderName = null, string? apiKey = null)
     {
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseResend(o =>
         {
-            o.ApiKey = ResendAccount.Settings.ApiKey!;
+            o.ApiKey = apiKey ?? ResendAccount.Settings.ApiKey!;
             o.SenderEmail = ResendAccount.Settings.SenderEmail!;
             o.SenderName = senderName;
         });

@@ -6430,19 +6430,47 @@ Tests, each one failed first:
 - The integration tests of item 8.
 - `ReadmeUnitTests` of the 3 packages.
 
-Commits, one for each concern, with its tests and its README entries:
-1. "Plan phase 73 with D446 to D451 of the credential errors of the AWS and Resend clients"
-2. "Give Unauthenticated for refused AWS credentials" (D446, D450)
-3. "Give Unavailable for each missing AWS permission" (D447)
-4. "Give CredentialsUnavailable when the AWS SDK has no credentials" (D449, D450)
-5. "Give Unauthenticated for a refused Resend API key" (D448)
-6. "Test the refused credentials against the endpoints of AWS and Resend"
-7. "Describe the credential errors in the design and the READMEs"
-8. "Raise the version to 0.20.0"
-9. "Record the commits and the checked facts of phase 73 in the plan"
-10. "Record phase 73 as done in README and AGENTS.md"
+Commits, one for each concern, with its tests and its README entries (status: done, version 0.20.0):
+1. `2aa94d4` "Plan phase 73 with D446 to D451 of the credential errors of the AWS and Resend clients"
+2. `27fcda0` "Give Unauthenticated for refused AWS credentials" (D446, D450)
+3. `31eb0fc` "Give Unavailable for each missing AWS permission" (D447)
+4. `7bad153` "Give CredentialsUnavailable when the AWS SDK has no credentials" (D449, D450)
+5. `0ad4562` "Give Unauthenticated for a refused Resend API key" (D448)
+6. `333e988` "Test the refused credentials against the endpoints of AWS and Resend"
+7. `e02fbea` "Describe the credential errors in the design and the READMEs"
+8. `f3592b2` "Raise the version to 0.20.0"
+9. `d15252a` "Record the commits and the checked facts of phase 73 in the plan"
+10. `df1ddde` "Record phase 73 as done in README and AGENTS.md"
+11. "Record the integration test run of phase 73 in the plan"
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 45 packages of the version of D451, and `pwsh ./aot-check.ps1` of phase 68 passes. When the owner allows the run, the SES, Resend, and SNS integration tests pass on the accounts of the owner.
+
+Checked facts (2026-12-05), on Windows 11 build 26300 with the .NET SDK 10.0.404:
+
+| Fact | Source |
+|---|---|
+| Each new unit test and each changed row failed before the change of the client. Commit 2: 20 tests of SES and 22 of SNS, with `Exception` or `Unavailable` in place of `Unauthenticated`. Commit 3: 2 of SES and 8 of SNS. The row of `AuthorizationErrorException` with the reason of its type passed before and after, so the reason of an exception with a type of its own did not change. Commit 4: 8 of SES and 8 of SNS. Commit 5: 8 rows of Resend. | The runs before each change |
+| The SNS SDK 4.1.0.3 gives `InvalidSecurityException` for an answer 403 with the code `InvalidSecurity`, and the base exception with its code for each code of D446, so the test of the real SDK passes in each of its 10 rows. | `PublishAsync_RefusedCredentialsOfTheRealSdk_ReturnsUnauthenticated_D446` on `FakeSnsHttp` |
+| A real SES or SNS client with the default credential chain, in the test process with no AWS credentials and `AWS_PROFILE` of a missing profile, gives `CredentialsUnavailable`, and its fake handler gets no request, for `SendEmail`, `GetAccount`, `Publish`, and `GetTopicAttributes`. Before the change, each one gave `Exception`, also with no request. | The tests `..._NoAwsCredentials_ReturnsCredentialsUnavailableAndSendsNoRequest_D449` |
+| The contract test `CheckHealthAsync_ProviderCannotSend_ReturnsUnavailable` of the email clients failed for Resend after the change, with `Unauthenticated`, because its driver answered `CannotSend` with a 403 `suspended_api_key`. | The run of commit 5 |
+| The analyzer rule CA1873 refuses a method call as the argument of a log call, so the reason of the event 2310 goes into a local first, as before. | The build of commit 3 |
+| After the last code commit, `dotnet build MsgHatch.slnx` has no errors and no warnings. The unit tests of the changed projects pass: SES 136, SNS 170, and Resend 96. `pwsh ./coverage.ps1` ran 53 unit test projects with 9,111 passed tests, 0 failed, 2 skipped, and a line coverage of 96.5 %. `pwsh ./pack.ps1` passed with 45 packages of the version 0.20.0, with only the 4 warnings of the example projects. `pwsh ./aot-check.ps1` passed with the 34 AOT packages. | The runs of 2026-12-05 |
+| The 3 integration test projects build with no errors and no warnings. | The build of commit 6 |
+| On the yes of the owner, `MsgHatch.Channels.Email.AmazonSes.Tests.Integration` passed with 7 tests and `MsgHatch.Channels.Email.Resend.Tests.Integration` with 7, on the accounts of the owner. The worktree had no settings, so the owner chose a copy of the two files `appsettings.Local.json` of the main checkout for the run, and the copies were deleted after it. `MsgHatch.Channels.Broker.AmazonSns.Tests.Integration` skipped its 4 tests, because no checkout has SNS settings. | The run of 2026-12-05 |
+| A break run gave `Unavailable` in place of `Unauthenticated` in the SES client and the Resend client. The 4 new SES and Resend integration tests then failed with `Unavailable`, and passed again after the restore. So the example key of the AWS docs gives an AWS error code of D446 on SES v2, and a made-up key gives a key error of D448 on `POST /emails` and `GET /domains`. | The break run of 2026-12-05 |
+| No run downloaded a package: the cache had 1,172 package ids before and after the checks, and no version folder of the cache is newer than the start of the phase. | The cache folder |
+
+The implementation changed the plan in these points:
+- The README entry 0.20.0 of each package came with each code commit, as the rules of `AGENTS.md` ask. So commit 7 added only the sections "Errors", the section "Permissions" of SES, and the design.
+- The driver of the email client contract of Resend answers `CannotSend` with a 503 `service_unavailable` in place of a 403 `suspended_api_key`, because D448 makes the key error `Unauthenticated`. The rows of `HealthErrorRows` cover the key errors.
+- The row "another SNS exception" takes `EndpointDisabledException`.
+- `FakeSesHttp` and `FakeSnsHttp` have a public handler that counts the requests, and a factory with the default credential chain of the AWS SDK.
+- The SNS event 2311 of an `InvalidSecurityException` with no AWS error code gives the name of the exception type as the reason.
+- The SNS test of D447 has a row for each of the 4 codes, and the row of `AuthorizationErrorException`, which keeps the name of its type as the reason.
+
+Open points for the owner:
+- The SNS integration tests did not run, because no checkout has SNS settings. So the 2 new SNS tests did not fail first. They send the example key of the AWS docs to SNS, and publish no message.
+- `pwsh ./coverage.ps1 -IncludeIntegration` did not run.
 
 ### Release 1.0.0
 
