@@ -71,6 +71,18 @@ curl -X DELETE -H "Authorization: Bearer $(dotnet user-jwts create --project exa
 
 Each delivery route writes its errors as problem details with the member `errorType` (D233), for example 503 for `Unavailable`.
 
+The health endpoints need no token (D430):
+
+- `/health` runs each check.
+- `/health/live` runs only the check of the dispatch loops, which has the tag `live`. Use it for a liveness probe.
+- `/health/ready` runs the checks with the tag `ready`: the inbox store, the outbox store, the outbox backlog, and the channels Email, SignalR, and Broker. Use it for a readiness probe.
+
+Each endpoint gives the text `Healthy`, `Degraded`, or `Unhealthy`. The status is 200 for `Healthy` and `Degraded`, and 503 for `Unhealthy`:
+
+```bash
+curl http://localhost:5080/health/ready
+```
+
 ## Start the admin UI
 
 1. Make a token with the roles `TemplateAdmin`, `RegistryAdmin`, `TenantRegistryAdmin`, `DeliveryAdmin`, and `DeliveryContent`. This command also stores the token in the user secrets of `AdminUiExample`:

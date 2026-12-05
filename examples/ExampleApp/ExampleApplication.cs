@@ -2,9 +2,11 @@ using ExampleApp.Channels;
 using ExampleApp.Traffic;
 using System.Security.Claims;
 using JasperFx.CodeGeneration;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MsgHatch.AspNetCore;
 using MsgHatch.Channels.Email;
 using MsgHatch.Channels.SignalR;
+using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Channels.Broker.Wolverine.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Channels.Email.DependencyInjection;
@@ -19,8 +21,8 @@ namespace ExampleApp;
 /// <summary>
 /// The web app of the example, in one process with both roles (D101, D102): the event consumer, the publishers of email,
 /// SignalR, and the broker, the subscription endpoints, the delivery endpoints, the registry endpoints, the template
-/// endpoints, the SignalR hub of the notifications, the traffic hub of the library (D349), and the hub of the traffic
-/// simulator.
+/// endpoints, the SignalR hub of the notifications, the traffic hub of the library (D349), the hub of the traffic
+/// simulator, and the health endpoints (D430).
 /// </summary>
 public static class ExampleApplication
 {
@@ -57,6 +59,15 @@ public static class ExampleApplication
     /// <summary>The route of the SignalR hub.</summary>
     public const string HubRoute = "/hubs/notifications";
 
+    /// <summary>The route of the health endpoint with each check.</summary>
+    public const string HealthRoute = "/health";
+
+    /// <summary>The tag and the route suffix of the checks of a liveness probe: the dispatch loops of the process.</summary>
+    public const string LiveTag = "live";
+
+    /// <summary>The tag and the route suffix of the checks of a readiness probe: the stores, the backlog, and the channels.</summary>
+    public const string ReadyTag = "ready";
+
     /// <summary>Registers the services of the example, and maps its endpoints.</summary>
     /// <param name="builder">The builder of the web app.</param>
     /// <returns>The web app, not started.</returns>
@@ -64,9 +75,16 @@ public static class ExampleApplication
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddExampleMsgHatch()
+            .WithDispatchHealthCheck(static o => o.Tags.Add(LiveTag))
+            .WithInboxStoreHealthCheck(static o => o.Tags.Add(ReadyTag))
+            .WithOutboxStoreHealthCheck(static o => o.Tags.Add(ReadyTag))
+            .WithOutboxBacklogHealthCheck(static o => o.Tags.Add(ReadyTag))
             .UseEmailClient<LogEmailClient>()
+            .WithEmailHealthCheck(static o => o.Tags.Add(ReadyTag))
             .UseSignalR<NotificationHub>()
+            .WithSignalRHealthCheck(static o => o.Tags.Add(ReadyTag))
             .UseWolverineBroker()
+            .WithBrokerHealthCheck(static o => o.Tags.Add(ReadyTag))
             .UseTrafficMonitoring()
             .ConfigureInboxDispatch(static o => o.EnablePolling = false)
             .ConfigureOutboxDispatch(static o => o.EnablePolling = false);
@@ -99,8 +117,14 @@ public static class ExampleApplication
         app.MapMsgHatchRegistry(RegistryPrefix).RequireAuthorization(RegistryAdmin);
         app.MapMsgHatchTemplates(TemplatesPrefix).RequireAuthorization(TemplateAdmin);
         app.MapMsgHatchTenants(TenantsPrefix).RequireAuthorization(TenantRegistryAdmin);
+        app.MapHealthChecks(HealthRoute).AllowAnonymous();
+        app.MapHealthChecks($"{HealthRoute}/{LiveTag}", ProbeOf(LiveTag)).AllowAnonymous();
+        app.MapHealthChecks($"{HealthRoute}/{ReadyTag}", ProbeOf(ReadyTag)).AllowAnonymous();
         return app;
     }
+
+    /// <summary>The options of a probe endpoint: only the checks with the tag of the probe.</summary>
+    private static HealthCheckOptions ProbeOf(string tag) => new() { Predicate = registration => registration.Tags.Contains(tag) };
 
     /// <summary>The <c>/me</c> routes: the user of the token, and the channels Email and SignalR, so an end user cannot name the broker (D385).</summary>
     private static void MeOptions(MySubscriptionEndpointOptions options)

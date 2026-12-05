@@ -7,12 +7,15 @@ using ExampleApp.Tests.Unit.TestTypes;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MsgHatch.Channels.Email;
 using MsgHatch.Channels.Email.DependencyInjection;
+using MsgHatch.Channels.SignalR;
 using ExampleApp.Notices;
 using MsgHatch.Channels.Broker;
 using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Management;
 using MsgHatch.Subscriptions;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
@@ -292,6 +295,84 @@ public sealed class ExampleApplicationUnitTests : IDisposable
         // Assert
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
     }
+
+    [Theory]
+    [InlineData("/health")]
+    [InlineData("/health/live")]
+    [InlineData("/health/ready")]
+    public async Task HealthRoute_StartedAppWithNoToken_Gives200AndHealthy_D430(string path)
+    {
+        // Arrange
+        await using var example = ExampleWebApp.Build(_configuration);
+        await example.App.StartAsync(Ct);
+        await AnswerEachProviderAsync(example);
+
+        // Act
+        using var response = await example.App.GetTestClient().GetAsync(path, Ct);
+
+        // Assert
+        Assert.Equal((HttpStatusCode.OK, "Healthy"), (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Theory]
+    [InlineData("/health/live", "Healthy")]
+    [InlineData("/health/ready", "Degraded")]
+    public async Task HealthRoute_PausedChannel_GivesDegradedOnlyOnTheRoutesWithTheChannelCheck_D433(string path, string expected)
+    {
+        // Arrange
+        ReadTheStoredStateInTheEmailCheck();
+        await using var example = ExampleWebApp.Build(_configuration);
+        await example.App.StartAsync(Ct);
+        await AnswerEachProviderAsync(example);
+        await using (var scope = example.App.Services.CreateAsyncScope())
+        {
+            Assert.Null(await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None).PauseChannelAsync(EmailChannel.Id, note: null, Ct));
+        }
+
+        // Act
+        using var response = await example.App.GetTestClient().GetAsync(path, Ct);
+
+        // Assert
+        Assert.Equal((HttpStatusCode.OK, expected), (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Theory]
+    [InlineData(ExampleApplication.LiveTag, new[] { "msghatch-dispatch" })]
+    [InlineData(
+        ExampleApplication.ReadyTag,
+        new[] { "msghatch-inbox-store", "msghatch-outbox-store", "msghatch-outbox-backlog", "msghatch-channel-Email", "msghatch-channel-SignalR", "msghatch-channel-Broker" })]
+    public async Task Build_TagOfAProbe_SelectsItsChecks_D430(string tag, string[] expectedChecks)
+    {
+        // Arrange
+        await using var example = ExampleWebApp.Build(_configuration);
+
+        // Act
+        var checks = example.App.Services.Registrations().Where(registration => registration.Tags.Contains(tag)).Select(static registration => registration.Name);
+
+        // Assert
+        Assert.Equal(expectedChecks, checks);
+    }
+
+    /// <summary>
+    /// Checks each channel with <c>CheckChannelAsync</c>, so the last answer of each provider is new, and a run of a
+    /// channel check starts no provider check (D437). A provider check runs in the background, so it can outlive the app
+    /// and keep its database file open at the delete of the file.
+    /// </summary>
+    private static async Task AnswerEachProviderAsync(ExampleWebApp example)
+    {
+        await using var scope = example.App.Services.CreateAsyncScope();
+        var commands = scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None);
+        foreach (var channel in new[] { EmailChannel.Id, SignalRChannel.Id, BrokerChannel.Id })
+        {
+            Assert.False((await commands.CheckChannelAsync(channel, Ct)).IsError);
+        }
+    }
+
+    /// <summary>
+    /// Sets the <c>TrafficWindow</c> of the Email check to 0, so the check reads the stored state and not the last claim of
+    /// the loop (D434). The example has no poll, so its loop claims again only after a signal.
+    /// </summary>
+    private void ReadTheStoredStateInTheEmailCheck() => _configuration[$"MsgHatch:ChannelCheck:{EmailChannel.Id.Name}:TrafficWindow"] = "00:00:00";
 
     private static async Task<HttpResponseMessage> SendAsync(ExampleWebApp example, HttpMethod method, string path, string? body, string role)
     {
