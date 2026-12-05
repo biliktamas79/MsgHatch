@@ -49,7 +49,7 @@ dotnet test MsgHatch.slnx
 dotnet test tests/MsgHatch.Domain.Tests.Unit --filter "FullyQualifiedName~ErrorOrUnitTests"
 ```
 
-The coverage report of the unit tests (PowerShell 7). It writes `artifacts/coverage/index.html`, and fails when the line coverage of the production code is less than 90 %:
+The coverage report of the unit tests (PowerShell 7). It builds `MsgHatch.slnx` one time, and then runs each test project with `--no-build`, so each project builds only one time. It writes `artifacts/coverage/index.html`, and fails when the line coverage of the production code is less than 90 %:
 
 ```bash
 pwsh ./coverage.ps1

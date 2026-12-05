@@ -1,7 +1,8 @@
 #!/usr/bin/env pwsh
-# Runs each unit test project with coverage, and writes the HTML report to artifacts/coverage.
+# Builds MsgHatch.slnx one time, then runs each unit test project with coverage and --no-build, so each project
+# builds only one time. Writes the HTML report to artifacts/coverage.
 # With -IncludeIntegration, it also runs each integration test project with a server set: its folder, or the folder of an
-# integration test project that it references, has appsettings.Local.json. Such a project runs as dotnet test runs it.
+# integration test project that it references, has appsettings.Local.json. Such a project also runs with --no-build.
 # Fails when the line coverage of the production code is less than -MinimumLineCoverage percent.
 param([double]$MinimumLineCoverage = 90, [switch]$IncludeIntegration)
 
@@ -21,6 +22,9 @@ function Test-ServerSetting([IO.FileInfo]$project) {
 dotnet tool restore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+dotnet build (Join-Path $PSScriptRoot 'MsgHatch.slnx')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $projects = @(Get-ChildItem $tests -Recurse -Filter '*.Tests.Unit.csproj')
 if ($IncludeIntegration) {
     $integration = @(Get-ChildItem $tests -Recurse -Filter '*.Tests.Integration.csproj' | Where-Object { Test-ServerSetting $_ })
@@ -29,7 +33,7 @@ if ($IncludeIntegration) {
 }
 
 foreach ($project in $projects) {
-    dotnet test $project.FullName --collect 'XPlat Code Coverage' --results-directory $raw
+    dotnet test $project.FullName --no-build --collect 'XPlat Code Coverage' --results-directory $raw
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
