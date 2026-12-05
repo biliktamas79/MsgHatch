@@ -11,7 +11,8 @@ namespace MsgHatch.Domain.Tests.Performance;
 /// <summary>
 /// The outbox of the dispatch benchmarks, in both parts. A claim gives a batch of messages that the store made before
 /// the measurement, and the store records nothing, so the store allocates nothing and keeps no message. With
-/// <see cref="ClaimOnce"/>, only the next claim gives the batch, and the claims after it give no message.
+/// <see cref="ClaimOnce"/>, only the next claim gives the batch, and the claims after it give no message. A store with a
+/// trace context gives it to each message of the batch.
 /// </summary>
 public sealed class PerfOutboxStore : IOutboxStore, IOutboxDispatchStore
 {
@@ -26,16 +27,19 @@ public sealed class PerfOutboxStore : IOutboxStore, IOutboxDispatchStore
     private readonly bool _always;
     private int _armed;
 
-    private PerfOutboxStore(int batchSize, bool always)
+    private PerfOutboxStore(int batchSize, bool always, string? traceParent = null)
     {
         _always = always;
         var leaseUntilUtc = new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        OutgoingMessage[] messages = [.. Enumerable.Range(1, batchSize).Select(user => MessageOf(user, leaseUntilUtc))];
+        OutgoingMessage[] messages = [.. Enumerable.Range(1, batchSize).Select(user => MessageOf(user, leaseUntilUtc, traceParent))];
         _batch = ValueTask.FromResult(ErrorOr<ClaimResult<OutgoingMessage>>.ForValue(new ClaimResult<OutgoingMessage>(messages, NextDueAtUtc: null)));
     }
 
     /// <summary>A store whose each claim gives the batch.</summary>
     public static PerfOutboxStore EachClaim(int batchSize) => new(batchSize, always: true);
+
+    /// <summary>A store whose each claim gives the batch, with the trace context on each message.</summary>
+    public static PerfOutboxStore EachClaimWithATraceContext(int batchSize, string traceParent) => new(batchSize, always: true, traceParent);
 
     /// <summary>A store whose claim gives the batch only after <see cref="ClaimOnce"/>.</summary>
     public static PerfOutboxStore AfterArm(int batchSize) => new(batchSize, always: false);
@@ -86,12 +90,12 @@ public sealed class PerfOutboxStore : IOutboxStore, IOutboxDispatchStore
 
     public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
 
-    private static OutgoingMessage<PerfEnvelope> MessageOf(int user, DateTime leaseUntilUtc) =>
+    private static OutgoingMessage<PerfEnvelope> MessageOf(int user, DateTime leaseUntilUtc, string? traceParent) =>
         new(
             SchemaVersion: 1,
             new DeliveryState(
                 Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 0, MaxTryCount: 8, DateTime.UnixEpoch, LastTryAtUtc: null,
                 NextTryAtUtc: leaseUntilUtc, leaseUntilUtc, ExpiresAtUtc: null, LastError: null),
             SourceMessageId: Guid.NewGuid(), Tenant: null, PerfChannel.Type, PerfChannel.Id, new DeliveryTarget(DeliveryTargetKind.User, $"u{user}"),
-            "Perf:PerfEnvelope", ContentVersion: 1, MessageFlags.None, TraceParent: null, Trace: null, new PerfEnvelope("Your order is on its way."));
+            "Perf:PerfEnvelope", ContentVersion: 1, MessageFlags.None, traceParent, Trace: null, new PerfEnvelope("Your order is on its way."));
 }
