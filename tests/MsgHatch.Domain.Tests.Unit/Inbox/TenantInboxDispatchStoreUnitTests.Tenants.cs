@@ -263,6 +263,119 @@ public sealed partial class TenantInboxDispatchStoreUnitTests
         _ = ofNone.DidNotReceiveWithAnyArgs().ReleaseAsync(default!, default, Ct);
     }
 
+    [Fact]
+    public async Task ReleaseAsync_StoreOfTheFirstTenantDoesNotAnswer_CallsTheStoresOfTheOtherTenantsBeforeItAnswers_D465()
+    {
+        // Arrange
+        var t3 = TenantKey.For(new TenantId("t3"));
+        var firstAnswers = new TaskCompletionSource<ErrorOr<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var silent = Substitute.For<IInboxDispatchStore>();
+        silent.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(new ValueTask<ErrorOr<int>>(firstAnswers.Task));
+        var (ofT2, ofT3) = (AStoreThatSignalsItsRelease(), AStoreThatSignalsItsRelease());
+        (Stores.InboxDispatchStores[T1], Stores.InboxDispatchStores[T2], Stores.InboxDispatchStores[t3]) = (silent, ofT2.Store, ofT3.Store);
+        var releasing = Store.ReleaseAsync([AMessage(T1), AMessage(T2), AMessage(t3)], Now, Ct).AsTask();
+
+        // Act
+        await Task.WhenAll(ofT2.Called, ofT3.Called).WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        firstAnswers.SetResult(1);
+
+        // Assert
+        var released = await releasing.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        Assert.Equal(3, released.Value);
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_StoreOfATenantThrows_ReleasesInTheOtherStoresAndGivesErrorsException_D465()
+    {
+        // Arrange
+        var t3 = TenantKey.For(new TenantId("t3"));
+        var throwing = Substitute.For<IInboxDispatchStore>();
+        throwing.ReleaseAsync(default!, default, Ct).ThrowsAsyncForAnyArgs(new IOException("disk"));
+        var (ofT2, ofT3) = (AReleasingStore(1), AReleasingStore(1));
+        (Stores.InboxDispatchStores[T1], Stores.InboxDispatchStores[T2], Stores.InboxDispatchStores[t3]) = (throwing, ofT2, ofT3);
+
+        // Act
+        var released = await Store.ReleaseAsync([AMessage(T1), AMessage(T2), AMessage(t3)], Now, Ct);
+
+        // Assert
+        Assert.Equal(Errors.Exception, released.Error?.Type);
+        _ = ofT2.ReceivedWithAnyArgs(1).ReleaseAsync(default!, default, Ct);
+        _ = ofT3.ReceivedWithAnyArgs(1).ReleaseAsync(default!, default, Ct);
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_StoreOfTheSecondTenantGivesOperationCancelled_GivesTheMessagesOfTheFirstTenantWithNoError_D465()
+    {
+        // Arrange
+        var ofT1 = await AddAsync(AMessage(T1));
+        var cancelled = Substitute.For<IInboxDispatchStore>();
+        cancelled.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<ClaimResult<ReceivedMessage>>>(new Error(Errors.OperationCancelled)));
+        Stores.Listed.Add(T2.Tenant!.Value);
+        Stores.InboxDispatchStores[T2] = cancelled;
+
+        // Act
+        var result = await ClaimAsync();
+
+        // Assert
+        Assert.Equal(ofT1.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_StoreOfTheSecondTenantThrowsTheCancelOfTheStop_GivesTheMessagesOfTheFirstTenantWithNoError_D465()
+    {
+        // Arrange
+        var ofT1 = await AddAsync(AMessage(T1));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        Stores.Listed.Add(T2.Tenant!.Value);
+        Stores.InboxDispatchStores[T2] = AStoreThatCancelsTheStopAtItsClaim(stop);
+
+        // Act
+        var result = await Store.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), stop.Token);
+
+        // Assert
+        Assert.Equal(ofT1.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_StoreOfTheFirstTenantThrowsTheCancelOfTheStop_ThrowsTheCancel_D465()
+    {
+        // Arrange
+        await AddAsync(AMessage(T2));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        Stores.Listed.Add(T1.Tenant!.Value);
+        Stores.InboxDispatchStores[T1] = AStoreThatCancelsTheStopAtItsClaim(stop);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => Store.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), stop.Token).AsTask());
+
+        // Assert
+        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+    }
+
+    private static (IInboxDispatchStore Store, Task Called) AStoreThatSignalsItsRelease()
+    {
+        var called = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = Substitute.For<IInboxDispatchStore>();
+        store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(_ =>
+        {
+            called.TrySetResult();
+            return ValueTask.FromResult(ErrorOr<int>.ForValue(1));
+        });
+        return (store, called.Task);
+    }
+
+    /// <summary>A store whose claim cancels the stop, and then gives the cancel of the stop token as an exception.</summary>
+    private static IInboxDispatchStore AStoreThatCancelsTheStopAtItsClaim(CancellationTokenSource stop)
+    {
+        var store = Substitute.For<IInboxDispatchStore>();
+        store.ClaimDueAsync(default, default, default, default).ReturnsForAnyArgs(_ =>
+        {
+            stop.Cancel();
+            return ValueTask.FromCanceled<ErrorOr<ClaimResult<ReceivedMessage>>>(stop.Token);
+        });
+        return store;
+    }
+
     private static IInboxDispatchStore AReleasingStore(ErrorOr<int> result)
     {
         var store = Substitute.For<IInboxDispatchStore>();

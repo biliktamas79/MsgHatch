@@ -77,10 +77,19 @@ internal sealed class TenantDispatch<TStore>(
                 continue;
             }
 
-            var result = await ClaimOfOneTenantAsync(claim, key, maxCount - messages.Count, ct);
+            ErrorOr<ClaimResult<T>> result;
+            try
+            {
+                result = await ClaimOfOneTenantAsync(claim, key, maxCount - messages.Count, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested && messages.Count > 0)
+            {
+                return new ClaimResult<T>(messages, nextDueAtUtc);
+            }
+
             if (result.IsError && result.Error.Type == Errors.OperationCancelled)
             {
-                return result.Error;
+                return ClaimedBeforeTheCancel(messages, nextDueAtUtc, result.Error);
             }
 
             if (result.IsError)
@@ -97,6 +106,13 @@ internal sealed class TenantDispatch<TStore>(
 
         return new ClaimResult<T>(messages, nextDueAtUtc);
     }
+
+    /// <summary>
+    /// The claim of a tenant was cancelled at the stop. The messages that the round claimed from the tenants before it stay
+    /// with the loop, which releases them (D464, D465). With no such message, the claim gives the cancel.
+    /// </summary>
+    private static ErrorOr<ClaimResult<T>> ClaimedBeforeTheCancel<T>(List<T> messages, DateTime? nextDueAtUtc, Error cancel) =>
+        messages.Count > 0 ? new ClaimResult<T>(messages, nextDueAtUtc) : cancel;
 
     /// <summary>Calls each store, the store of <see cref="TenantKey.None"/> first, and stops at the first error.</summary>
     public async ValueTask<ErrorOr<List<T>>> CollectAsync<T>(Func<TStore, ValueTask<ErrorOr<IReadOnlyList<T>>>> call, CancellationToken ct)
@@ -155,18 +171,21 @@ internal sealed class TenantDispatch<TStore>(
 
     /// <summary>
     /// Releases each message in the store of its tenant (D457): each store gets only the messages of its key, and the
-    /// counts add up. The next claim of each lane asks each tenant with a released message again. It calls each store, and
-    /// then gives the first error.
+    /// counts add up. The next claim of each lane asks each tenant with a released message again. It calls each store at
+    /// the same time, so a store that does not answer holds no other store (D465). An exception of a store is the error of
+    /// its key. After each call ends, it gives the first error in the order of the keys.
     /// </summary>
     public async ValueTask<ErrorOr<int>> ReleaseAsync<T>(
         IReadOnlyList<T> messages, Func<T, TenantId?> tenantOf, Func<TStore, IReadOnlyList<T>, ValueTask<ErrorOr<int>>> release)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        IGrouping<TenantKey, T>[] groups = [.. messages.GroupBy(message => TenantKey.For(tenantOf(message)))];
+        var results = await Task.WhenAll(groups.Select(group => ReleaseInTheStoreOfAsync(group.Key, [.. group], release)));
         var released = 0;
         Error? firstError = null;
-        foreach (var group in messages.GroupBy(message => TenantKey.For(tenantOf(message))))
+        for (var position = 0; position < groups.Length; position++)
         {
-            var result = await release(StoreOf(group.Key), [.. group]);
+            var result = results[position];
             if (result.IsError)
             {
                 firstError ??= result.Error;
@@ -176,11 +195,24 @@ internal sealed class TenantDispatch<TStore>(
             released += result.Value;
             if (result.Value > 0)
             {
-                ForgetNextDue(group.Key);
+                ForgetNextDue(groups[position].Key);
             }
         }
 
         return firstError is null ? released : firstError;
+    }
+
+    private async Task<ErrorOr<int>> ReleaseInTheStoreOfAsync<T>(
+        TenantKey key, IReadOnlyList<T> messages, Func<TStore, IReadOnlyList<T>, ValueTask<ErrorOr<int>>> release)
+    {
+        try
+        {
+            return await release(StoreOf(key), messages);
+        }
+        catch (Exception exception)
+        {
+            return Boundary.ErrorOf(exception);
+        }
     }
 
     /// <summary>
