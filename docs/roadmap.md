@@ -6831,24 +6831,54 @@ Tests, each one failed first. They use the setup methods and `HealthCheckService
 - `PublicSurfaceUnitTests` passes with no change. The `ReadmeUnitTests` of the changed packages check the regions and the options tables.
 - `ExampleApp.Tests.Unit`: `/health/ready` gives 200 with the text `Healthy`.
 
-Commits, one for each concern, with its tests and its README entries:
-1. "Plan phase 72 with D430 to D439 and D441 of the health checks"
-2. "Add the health check of the dispatch loops" (items 1 to 3, and the dispatch parts of items 4 and 10)
-3. "Check the health of each dispatch store" (item 5)
-4. "Add the health checks of the inbox store and the outbox store" (item 6, and the store parts of items 4, 10, and 11)
-5. "Add the health check of the outbox backlog" (item 7, and the backlog parts of items 4, 10, and 11)
-6. "Add a health check for each channel" (item 8, and the channel parts of items 4, 10, and 11)
-7. "Check the provider of an idle channel in its health check" (item 9)
-8. "Add the health check short forms of the channel packages" (item 10)
-9. "Check the health of ExampleApp at /health" (item 12)
-10. "Describe the health checks in the design, the READMEs, and AGENTS.md" (item 13)
-11. "Raise the version to 0.22.0" (item 14)
+Commits, one for each concern, with its tests and its README entries (status: done, version 0.22.0):
+1. `99a8c66` "Plan phase 72 with D430 to D439 and D441 of the health checks"
+2. `b62466a` "Add the health check of the dispatch loops" (items 1 to 3, and the dispatch parts of items 4 and 10)
+3. `20d6c99` "Check the health of each dispatch store" (item 5)
+4. `837f663` "Add the health checks of the inbox store and the outbox store" (item 6, and the store parts of items 4, 10, and 11)
+5. `0cdd3a4` "Add the health check of the outbox backlog" (item 7, and the backlog parts of items 4, 10, and 11)
+6. `56502ce` "Add a health check for each channel" (item 8, and the channel parts of items 4, 10, and 11)
+7. `9d8ddcb` "Check the provider of an idle channel in its health check" (item 9)
+8. `08ab2ef` "Add the health check short forms of the channel packages" (item 10)
+9. `4ce8cef` "Check the health of ExampleApp at /health" (item 12)
+10. `f79b372` "Describe the health checks in the design, the READMEs, and AGENTS.md" (item 13)
+11. `79314cd` "Raise the version to 0.22.0" (item 14)
 12. "Record the commits and the checked facts of phase 72 in the plan"
 13. "Record phase 72 as done in README and AGENTS.md"
 
 Before commit 1, the plan goes onto the commit of phase 71 on `main`, so that the rows D430 to D439 and D441 come after the row D429 in section 3. Phase 71 and phase 72 both add rows after D414, so a merge of two branches with no such rebase gives a conflict there. The fix keeps both blocks in the order of the ids.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with the new dependency of `MsgHatch.Domain`, `pwsh ./aot-check.ps1` passes, and `ExampleApp` answers `/health`, `/health/live`, and `/health/ready`. The contract tests of `CheckHealthAsync` run on the servers of the integration projects when the owner asks for that run.
+
+Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with the .NET SDK 10.0.404, `Microsoft.Extensions.Diagnostics.HealthChecks` 10.0.15, and the local database containers of the owner:
+
+| Fact | Source |
+|---|---|
+| The owner allowed the download of `Microsoft.Extensions.Diagnostics.HealthChecks` and `Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions` 10.0.15: "Yes, download (Recommended)". The cache had only 10.0.11. Each later restore used only the cache. | The question to the owner, the restore with `RestoreSources` set to the cache |
+| The source-generated options validator checks a `[Range]` of a `TimeSpan?`, an `[AllowedValues]` of a `HealthStatus`, and `IValidatableObject` of the options class. So the options classes need no validator of their own. | The probe before commit 2 |
+| `AddInboxDispatchStore` and `AddOutboxDispatchStore` call `Setup.Select` with the type of the dispatch store on each path: the in-memory stores, each `Use...` method, and `UseStorageForEachTenant`. So the startup validation knows whether the host has a dispatch store. | The code of `MsgHatch.Domain` at `99a8c66` |
+| The EF Core query of no row, `Where(static _ => false)` with a select of the sequence, gives `Unavailable` for a missing table on SQLite. It runs on SQL Server, PostgreSQL, and MySQL: the contract tests of `CheckHealthAsync` pass on each server. | `EntityFrameworkInboxStoreUnitTests` and `EntityFrameworkOutboxStoreUnitTests`, the integration run |
+| `docs/architecture.md` had no diagram of the down state of a channel. So the flowchart of the health checks and the provider check went into the new section "Health checks". | `docs/architecture.md` at `99a8c66` |
+| `ExampleApplication.Build` adds `MsgHatchWorker` as a hosted service, so the start of the test server runs the dispatch loops. | The code of `ExampleApp` at `99a8c66` |
+| The probe of the file stores needs only the root folder. It creates the folder of the store, as the store does at its first write. So the test of a deleted folder deletes the root folder. | The unit tests of the file stores of commit 3 |
+| The counts of the storages and the failed storages are internal results of the tenant composites. So their tests go through the data of the store check of commit 4 with `UseStorageForEachTenant`. The tests of the events 1505 and 1506 call `CheckHealthAsync` of the composite through the dispatch store interface. | `StoreHealthCheckUnitTests`, `TenantInboxDispatchStoreUnitTests.Tenants.cs`, `TenantOutboxDispatchStoreUnitTests.Tenants.cs` |
+| `HealthCheckService` runs each check in `Task.Run`. A run that does not end within `Timeout` gets the description "A timeout occurred while running check." and no data. A cancel of the token of the caller makes `CheckHealthAsync` of `HealthCheckService` throw `OperationCanceledException`. | The probe of commit 4, `StoreHealthCheckUnitTests` |
+| `HealthCheckService` starts the second run of the test of two runs during a refresh in `Task.Run`. So the second run can join the refresh, or read the kept result after it. Both give one store call. | `CheckHealthAsync_TwoRunsDuringARefresh_MakeOneStoreCall_D434` |
+| A claim shortcut of a store check gives a description and no data. | `StoreHealthCheckUnitTests` |
+| The backlog check takes the age of the oldest due message at the time of the count. So a kept result shows the ages of its count, and the data holds the ages as whole seconds of type `long`. | `BacklogHealthCheckUnitTests` |
+| `ProviderAnswer.IsOlderThan` uses `>=`, the complement of "newer than" of D434. The loop writes the answer time after it reads the finish time of the send. So a run at exactly `ProviderCheckAfter` after the answer starts a provider check. | `ChannelHealthCheckUnitTests.ProviderCheck.cs` |
+| The provider check writes `ChannelDown` (1402) and `ChannelUp` (1403) with the logger category of `OutboxDispatcher`, as the loop does. | The code of commit 7, `ChannelHealthCheckUnitTests.ProviderCheck.cs` |
+| A test can not show with no wait that no background call comes. The provider check starts in the background, and its call comes 5 to 17 ms after the run. So a test of no provider check fails at a break only when the call comes before its assertion. The break runs with no answer write after a due check and in `CheckChannelAsync` passed in the run of the class, and failed in 2 of 2 runs of the test alone. | The break runs of commit 7, the probe of the delay |
+| The nullable analysis makes a call on the transport of a host with no transport a compile error. So the branch of a host with no transport has no break run. | The build of commit 7 |
+| The configuration binder keeps the default of a `TimeSpan?` for an empty value. So only code sets `ProviderCheckAfter` to null. | The probe of commit 9 |
+| A provider check in the background holds the SQLite file of `ExampleApp`, so the cleanup of a test fails with an `IOException`. The tests of the health routes call `CheckChannelAsync` for each channel first, so no provider check starts. | `ExampleApplicationUnitTests` |
+| `ExampleApp` has no poll, so a pause shows at the next claim of a loop, or after `TrafficWindow` (D434). The test of a paused channel sets `TrafficWindow` of the Email check to 0. | `HealthRoute_PausedChannel_GivesDegradedOnlyOnTheRoutesWithTheChannelCheck_D433` |
+| `AllowAnonymous` of the health routes changes nothing today, because `ExampleApp` has no fallback policy. It keeps the routes open when a later change adds one. | The code of `ExampleApp` |
+| The tests of `ExampleApp` show `/health`, `/health/live`, and `/health/ready` on its test server. The phase did not start the app itself, because a start changes `msghatch-example.db` in the working folder. | `ExampleApplicationUnitTests` |
+| BenchmarkDotNet finds the project file of the benchmarks also in the worktrees of other sessions under `.claude/worktrees`, and gives NA. A run with `--inProcess` from the root of the repository works. The write of the answer time adds no allocated byte: 123 B and 238 B before and after, and 322 B before and 315 B after for the yielding transport, whose bytes vary from run to run. | `OutboxDispatcherPerfTests`, Release, in process |
+| Each new test failed first: each break run of commit 2, and 87 break runs of commits 3 to 10, failed their tests. The 2 exceptions are the break runs of the provider check above. | The break runs, restored with `cp` and compared with `cmp` |
+| `pwsh ./coverage.ps1` passes with a line coverage of 96.6 %: 9401 unit tests passed, 2 skipped, and 0 failed in 54 projects. Each new class of the phase has 100 %. `pwsh ./pack.ps1` passes with 46 packages of version 0.22.0, and `MsgHatch.Domain` depends on `Microsoft.Extensions.Diagnostics.HealthChecks` 10.0.15. `pwsh ./aot-check.ps1` passes with the 34 AOT packages, with no change of its list of allowed warnings. | The gates after commit 11 |
+| With the owner's yes, the 8 EF Core integration projects and the 2 MongoDB integration projects passed one at a time on the local containers of SQL Server, PostgreSQL, MySQL, and MongoDB: 4054 tests, 0 failed, and 0 skipped. The tests with `CheckHealthAsync` in their names: 12 in `MsgHatch.Data.EFCore.Tests.Integration`, 10 in each of the SQL Server and PostgreSQL projects, 6 in the MySQL project, and 4 in the MongoDB project. | The integration run after commit 11 |
 
 ### Phase 74: Trace of the inbox stage and the linked trace id in the logs
 
