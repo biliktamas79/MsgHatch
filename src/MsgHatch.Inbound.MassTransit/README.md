@@ -54,6 +54,25 @@ services.AddMsgHatch()
     .UseMassTransitInbound();
 ```
 
+## Outcome of a consume
+
+- A result of `ProcessAsync` completes the message, also with failed or skipped routes. The pipeline logs each failed route, and a second try gives the same route error.
+- An error makes the adapter throw `InvalidOperationException`, because MassTransit knows a failure only as an exception. The text names the event type, the message id, and the name and the code of the error type, never the message of the error. `InnerException` is the exception of the error when it has one, and `Data["MsgHatch.Transient"]` holds whether the error type is transient.
+- MassTransit then applies the retry policy of the endpoint, moves the message to the queue `{queue}_error` after the last try, and publishes `Fault<TEvent>`. With no retry policy, the first error moves the message. A permanent error moves the message too, so the error queue keeps the event for a fix and a move back.
+- A cancel of the consume gives `OperationCanceledException` with the token of the consume, so a stop of the bus is not a failure of the message. MassTransit cancels that token only when the stop token of the bus is cancelled, for example at the end of the shutdown timeout of the host. Until then, the stop waits for the consume.
+
+A retry filter retries only a transient error, and moves a message with a permanent error at once:
+
+[//]: # (snippet: retry)
+```csharp
+e.UseMessageRetry(r =>
+{
+    r.Immediate(2);
+    r.Ignore<InvalidOperationException>(static x => x.Data["MsgHatch.Transient"] is false);
+});
+e.MsgHatchConsumer<OrderPlaced>(context);
+```
+
 ## Options
 
 [//]: # (options: MassTransitInboundOptions)

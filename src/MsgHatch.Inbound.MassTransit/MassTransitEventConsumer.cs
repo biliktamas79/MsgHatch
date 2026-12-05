@@ -36,7 +36,25 @@ internal sealed class MassTransitEventConsumer<TEvent>(
             throw Failure(messageContext.Error!, context.MessageId);
         }
 
-        _ = await notifications.ProcessAsync(context.Message, messageContext.Value, context.CancellationToken);
+        var result = await notifications.ProcessAsync(context.Message, messageContext.Value, context.CancellationToken);
+        if (result.IsError)
+        {
+            throw FailureOfTheCall(result.Error!, context);
+        }
+    }
+
+    /// <summary>
+    /// A cancel of the consume context is a stop of the bus, not a failure of the message, so it gives
+    /// <see cref="OperationCanceledException"/> with the token of the consume context (D420).
+    /// </summary>
+    private static InvalidOperationException FailureOfTheCall(Error error, ConsumeContext context)
+    {
+        if (error.Type == Errors.OperationCancelled)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+        }
+
+        return Failure(error, context.MessageId);
     }
 
     private ErrorOr<MessageContext> MessageContextOf(ConsumeContext<TEvent> context)
