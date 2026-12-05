@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Routing;
 
@@ -74,6 +75,26 @@ public static class MassTransitInboundExtensions
         }
 
         endpoint.Consumer<MassTransitEventConsumer<TEvent>>(context);
+    }
+
+    /// <summary>
+    /// Registers the tenant function of the message type for the inbound MassTransit adapter (D419). The adapter then takes
+    /// the tenant of each consumed event from the function, and does not read the header <c>msghatch-tenant</c>. A second
+    /// call for one message type replaces the function.
+    /// </summary>
+    /// <typeparam name="TEvent">The type of the domain event.</typeparam>
+    /// <param name="message">The builder of the message type.</param>
+    /// <param name="tenant">The function that gives the tenant of an event, or null for an event of no tenant.</param>
+    /// <returns>The builder of the message type.</returns>
+    [RequiresUnreferencedCode(NotTrimSafe.MassTransit)]
+    [RequiresDynamicCode(NotTrimSafe.MassTransit)]
+    public static MessageBuilder<TEvent> WithMassTransitTenant<TEvent>(this MessageBuilder<TEvent> message, Func<TEvent, TenantId?> tenant)
+        where TEvent : class
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(tenant);
+        message.Services.Replace(ServiceDescriptor.Singleton(new MassTransitTenant<TEvent>(tenant)));
+        return message;
     }
 
     private static void AddStartupChecks(IServiceCollection services) =>

@@ -2,6 +2,7 @@ using MassTransit;
 using MassTransit.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.DependencyInjection;
@@ -38,6 +39,35 @@ public sealed class ReadmeUnitTests
 
         // Assert
         Assert.Equal(MassTransitInboundMode.Process, provider.InboundOptions().Mode);
+    }
+
+    [Fact]
+    public async Task WithMassTransitTenant_FunctionOfTheReadme_GivesTheTenantOfTheEvent()
+    {
+        // Arrange
+        var notifications = Substitute.For<INotificationService>();
+        notifications.Processes<OrderPlaced>(InboundTestHost.Stored);
+        var services = TestHost.CreateServices();
+        #region readme:tenant
+        services.AddMsgHatch()
+            .AddMessage("OrderPlaced", 1, InboundJsonContext.Default.OrderPlaced, m => m
+                .WithMassTransitTenant(static e => e.Tenant is null ? null : TenantId.Create(e.Tenant).Value))
+            .UseMassTransitInbound();
+        #endregion
+        services.AddTestBus(static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
+        services.ReplaceNotifications(notifications);
+        await using var provider = services.Build();
+        var harness = provider.Harness();
+        await harness.Start();
+        var messageId = NewId.NextGuid();
+
+        // Act
+        await harness.Bus.Publish(new OrderPlaced { OrderId = "o-1", Tenant = "north" }, c => c.MessageId = messageId, Ct);
+
+        // Assert
+        Assert.True(await harness.Consumed.Any<OrderPlaced>(Ct));
+        await notifications.Received(1).ProcessAsync(
+            Arg.Any<OrderPlaced>(), new MessageContext(messageId, TenantId.Create("north").Value), Arg.Any<CancellationToken>());
     }
 
     [Fact]

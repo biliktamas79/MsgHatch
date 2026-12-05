@@ -23,12 +23,47 @@ public static class InboundTestHost
             .AddMessage("OrderShipped", 1, InboundJsonContext.Default.OrderShipped, static _ => { });
 
     /// <summary>Adds the test harness of MassTransit with one receive endpoint on the queue <see cref="Queue"/>.</summary>
-    public static IServiceCollection AddTestBus(this IServiceCollection services, Action<IBusRegistrationContext, IReceiveEndpointConfigurator> endpoint) =>
-        services.AddMassTransitTestHarness(x =>
+    public static IServiceCollection AddTestBus(this IServiceCollection services, Action<IBusRegistrationContext, IReceiveEndpointConfigurator> endpoint)
+    {
+        var errors = new ErrorQueueWatch();
+        services.AddSingleton(errors);
+        return services.AddMassTransitTestHarness(x =>
         {
             x.SetTestTimeouts(testInactivityTimeout: TimeSpan.FromSeconds(1));
-            x.UsingInMemory((context, bus) => bus.ReceiveEndpoint(Queue, e => endpoint(context, e)));
+            x.UsingInMemory((context, bus) =>
+            {
+                bus.ReceiveEndpoint(Queue, e => endpoint(context, e));
+                bus.ReceiveEndpoint($"{Queue}_error", e =>
+                {
+                    e.ConfigureConsumeTopology = false;
+                    e.Handler<OrderPlaced>(c => Recorded(errors, c));
+                    e.Handler<OrderShipped>(c => Recorded(errors, c));
+                });
+            });
         });
+    }
+
+    /// <summary>Waits for the first message that MassTransit moves to the error queue of <see cref="Queue"/>, and gives its message id.</summary>
+    public static async Task<Guid?> MessageIdInTheErrorQueue(this IServiceProvider provider, CancellationToken ct) =>
+        (await provider.GetRequiredService<ErrorQueueWatch>().FirstAsync(ct)).MessageId;
+
+    private static Task Recorded(ErrorQueueWatch errors, ConsumeContext context)
+    {
+        errors.Add(context);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Publishes the event with its message id, and with the header when the value is not null.</summary>
+    public static Task PublishWithHeader<T>(this ITestHarness harness, T message, Guid? messageId, string header, string? value, CancellationToken ct)
+        where T : class =>
+        harness.Bus.Publish(message, c =>
+        {
+            c.MessageId = messageId;
+            if (value is not null)
+            {
+                c.Headers.Set(header, value);
+            }
+        }, ct);
 
     /// <summary>Replaces <see cref="INotificationService"/> after the setup with one substitute for all DI scopes.</summary>
     public static void ReplaceNotifications(this IServiceCollection services, INotificationService notifications) =>

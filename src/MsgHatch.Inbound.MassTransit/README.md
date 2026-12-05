@@ -35,6 +35,25 @@ bus.ReceiveEndpoint("orders", e =>
 
 A consumer of a message type makes MassTransit bind the exchange of the type to the queue of the endpoint, so the endpoint gets each `Publish` of the type and each `Send` to its queue. MassTransit makes a DI scope for each message, so `INotificationService` and the router get the scope of the message. When MassTransit makes the bus, `MsgHatchConsumer` throws `InvalidOperationException` when the host did not call `UseMassTransitInbound`, or when the event type has no `AddMessage` registration. A message type of MassTransit is a class with a namespace.
 
+## Message context
+
+The adapter makes the `MessageContext` of each event from the MassTransit message:
+
+- The message id is the `MessageId` of MassTransit, which MassTransit sets for each `Publish` and `Send`. So a second delivery of one message stores nothing more. A message with no id, for example from a producer outside MassTransit, fails, and the adapter logs the event 3600.
+- The tenant comes from the tenant function of the message type, when it has one. Else it comes from the header `msghatch-tenant`, else the event has no tenant.
+- The header `msghatch-test` with the value `true`, in each letter case, makes a test message. The value `false` and no header make a real message.
+- A header value that is not valid fails, and the adapter logs the event 3601 with the name of the header, never its value. So a test message never goes out as a real message.
+
+The broker channel of MsgHatch writes the same headers, so an event of another MsgHatch host keeps its tenant and its test flag. The adapter trusts each producer on the bus. `WithMassTransitTenant` sets the tenant function of a message type, and a second call replaces it:
+
+[//]: # (snippet: tenant)
+```csharp
+services.AddMsgHatch()
+    .AddMessage("OrderPlaced", 1, InboundJsonContext.Default.OrderPlaced, m => m
+        .WithMassTransitTenant(static e => e.Tenant is null ? null : TenantId.Create(e.Tenant).Value))
+    .UseMassTransitInbound();
+```
+
 ## Options
 
 [//]: # (options: MassTransitInboundOptions)

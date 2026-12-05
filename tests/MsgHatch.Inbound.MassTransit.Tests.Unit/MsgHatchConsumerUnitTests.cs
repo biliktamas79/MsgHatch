@@ -12,7 +12,7 @@ using MessageContext = MsgHatch.Domain.Delivery.MessageContext;
 namespace MsgHatch.Inbound.MassTransit.Tests.Unit;
 
 /// <summary>The endpoint method <c>MsgHatchConsumer</c> and its consumer on the in-memory transport of MassTransit (D417, D424).</summary>
-public sealed class MsgHatchConsumerUnitTests
+public sealed partial class MsgHatchConsumerUnitTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
