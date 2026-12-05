@@ -6499,7 +6499,7 @@ Starting point: the commits of phases 65 to 68, and of each phase that the owner
 5. Describe the phase: the root `README.md` with the install from nuget.org, and `AGENTS.md`.
 
 Checks before the code:
-- Whether the package validation with a baseline reports a new interface member that has a default implementation. If it does, the rule of item 2 does not work.
+- Whether the package validation with a baseline reports a new interface member that has a default implementation. If it does, the rule of item 2 does not work. The probe of phase 75 answers this check (D459): with the .NET SDK 10.0.404 and a baseline package in a local folder, the package validation does not report such a member, so the rule of item 2 works. It gives the error CP0006 for a new interface member with no default implementation.
 - What `dotnet pack` does with a baseline version for a package that is not on nuget.org yet, so that item 4 has the right rule for a new package.
 - Whether a pack with a baseline reads nuget.org at each run, and what it does with no network.
 - Whether the Microsoft documentation now says if trusted publishing can push a new package id.
