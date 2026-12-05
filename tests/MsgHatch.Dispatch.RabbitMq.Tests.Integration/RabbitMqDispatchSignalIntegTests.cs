@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Dispatch.RabbitMq.Tests.Integration.TestTypes;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
@@ -19,6 +20,12 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
     private static readonly DispatchTopic _topic = DispatchTopic.ForChannel(TestChannel.Id);
     private static readonly TimeSpan _reconnectPause = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _gapBetweenNotifications = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// The channels of a host that notifies their topics at its stop (D458). With this many topics, the publisher of the
+    /// notifier is still busy at the dispose, so a dispose that stops it drops topics.
+    /// </summary>
+    private const int _channelsOfTheStoppedHost = 1000;
 
     /// <summary>A real time in which a signal that ends its connection after the dispose sends its close frames.</summary>
     private static readonly TimeSpan _timeForALateClose = TimeSpan.FromMilliseconds(300);
@@ -114,21 +121,30 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
     }
 
     [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
-    public async Task DisposeAsync_RightAfterANotification_PublishesTheNotificationForTheOtherSignal_D467()
+    public async Task DisposeAsync_RightAfterTheNotificationsOfManyChannels_PublishesEachNotificationForTheOtherSignal_D467()
     {
         // Arrange
         var receiver = _hosts.NewSignal();
         var host = _hosts.NewHost();
         var notifier = host.GetRequiredService<IDispatchSignal>();
         await ConnectedAsync(receiver, notifier);
-        var wait = receiver.WaitAsync(_topic, Ct);
-        await notifier.NotifyAsync(_topic, Ct);
+        DispatchTopic[] topics = [.. Enumerable.Range(1, _channelsOfTheStoppedHost).Select(i => DispatchTopic.ForChannel(new ChannelId($"Channel{i}")))];
+        Task<Error?>[] waits = [.. topics.Select(topic => receiver.WaitAsync(topic, Ct).AsTask())];
+        await NotifyEachAsync(notifier, topics);
 
         // Act
         await host.DisposeAsync();
 
         // Assert
-        Assert.Null(await CompletedAsync(wait));
+        Assert.Equal(Enumerable.Repeat<Error?>(null, _channelsOfTheStoppedHost), await Task.WhenAll(waits).WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct));
+    }
+
+    private static async Task NotifyEachAsync(IDispatchSignal notifier, DispatchTopic[] topics)
+    {
+        foreach (var topic in topics)
+        {
+            await notifier.NotifyAsync(topic, Ct);
+        }
     }
 
     private static TcpForwarder NetworkToTheBroker()
