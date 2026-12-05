@@ -37,6 +37,35 @@ flowchart TD
 - The dispatch signal wakes the loops after each write, so a host can turn the poll off (D102).
 - The inbox and the outbox are durable. A message survives a restart, and each try stays on record until a purge.
 
+## Health checks
+
+A run of a store check or a channel check of `HealthCheckService` reads the state of this process first, and calls a store only when that state is too old (D434):
+
+```mermaid
+flowchart TB
+    run(["A run of a store check or a channel check"]) --> claim{"A claim of a loop of this process<br/>newer than TrafficWindow?"}
+    claim -- "yes, with no error" --> fromClaim["Result from the claim, with no store call<br/>store check: Healthy<br/>channel check: the down state of the claim"]
+    claim -- "no, or the claim failed" --> kept{"A kept result newer<br/>than CacheDuration?"}
+    kept -- yes --> keptResult["The kept result"]
+    kept -- no --> kind{"Kind of check"}
+    kind -- "store check" --> health["Wait for one shared refresh:<br/>CheckHealthAsync"]
+    kind -- "channel check" --> first{"A kept state exists?"}
+    first -- yes --> stale["Start one refresh of GetDownChannelsAsync<br/>and give the kept state with no wait"]
+    first -- no --> wait["Wait for the first refresh<br/>of GetDownChannelsAsync"]
+    wait -- "store error" --> unknown["Degraded, state Unknown"]
+    health --> answers{"The store answers?"}
+    answers -- "no, in the system storage" --> failure["FailureStatus"]
+    answers -- "no, only in tenant storages" --> tenants["Degraded, and the log has the tenant ids"]
+    answers -- yes --> failedClaim{"The last claim failed?"}
+    failedClaim -- yes --> claimError["Degraded with claimError"]
+    failedClaim -- no --> healthy["Healthy"]
+```
+
+- The dispatch check reads only the state of the loops in memory: whether each loop runs (D436).
+- The backlog check counts the pending messages of the outbox with the cache of a channel check: only its first run waits for a count.
+- The provider check (D437). A channel stays up in the stored state until a send fails, so a run of a channel check also checks the provider of an idle channel. When the last answer of the transport of the channel in this process is older than `ProviderCheckAfter`, the run starts one call of `ITransport.CheckHealthAsync` in the background, and gives its result with no wait. The call marks the channel down or up, as `CheckChannelAsync` does, and the next run shows the new state.
+- A result holds no tenant id and no text of an exception (D433). A store that fails only in tenant storages gives `Degraded`, and the log has the tenant ids (D438).
+
 ## The live traffic
 
 `UseTrafficMonitoring` counts the traffic of a process with two thin wrappers of the dispatch stores, as a logging wrapper does (D343). The messages flow through the wrappers with no change: a wrapper adds one count in memory after the inner store returns no error.

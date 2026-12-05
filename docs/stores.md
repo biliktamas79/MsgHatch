@@ -161,6 +161,19 @@ A tenant registry store keeps the tenants of the whole system (D391, section 4.2
 - `GetTenantAsync` reads one entry by its key in the storage, for example with a primary key or the `_id` of a document. `UseStoredTenants` calls it for each request of a management route, so it must not read the whole list.
 - An id with an accented letter, or with characters that a file name escapes, round-trips.
 
+### 1.13 Health check
+
+`IInboxDispatchStore` and `IOutboxDispatchStore` each have `CheckHealthAsync`, with the shape of `ITransport.CheckHealthAsync` (D441). The store checks of the health checks call it (section 4.27 of the design):
+
+- The check gives no error when the store can read its storage, and the error of `ErrorType` when it cannot. It changes no message, and writes no row that a query or a claim reads.
+- The check reads as little as it can. A store check calls it only when no claim of the loops of the store is newer than `TrafficWindow`, and keeps its result for `CacheDuration` (D434).
+- The in-memory stores give no error.
+- The file stores check that the root folder exists, and that the process can create, read, and delete a probe file with the extension `.probe` in the folder of the store. The store creates its folder, as it does at its first write. The file stores read only the message files, so a probe file that a crash leaves is no message.
+- The SQLite stores run `SELECT 1 FROM MsgHatchInbox LIMIT 0` or `SELECT 1 FROM MsgHatchOutbox LIMIT 0`, so a missing table gives an error.
+- The EF Core stores run a query of no row on their table, `Where(_ => false)`, on each provider. A missing table gives an error.
+- The MongoDB stores send `ping` to the database, and read no document of their collection with a filter on the `_id` `MinKey`.
+- With a storage for each tenant, `TenantInboxDispatchStore` and `TenantOutboxDispatchStore` check the store of each storage, and give the first error. The store check counts the storages and the failed storages, and the events 1505 and 1506 have the tenant ids (D438).
+
 ## 2. JSON file stores
 
 `MsgHatch.Data.FileSystem` keeps one JSON file for each message (D26). `UseFileStores(rootPath)` selects the inbox and the outbox under one root folder.
@@ -812,6 +825,7 @@ A consumer can write a store for another storage. Do these steps:
 5. Register the store with `UseInboxStore`, `UseOutboxStore`, `UseInboxDispatchStore`, and `UseOutboxDispatchStore`, with `UseSubscriptionStore`, or with `UseRegistrySettingsStore`.
 6. Add one subclass of each contract base class, for example `OutboxStoreTestsBase<TStore>`, `SubscriptionStoreTestsBase<TStore>`, `RegistrySettingsStoreTestsBase<TStore>`, and `TenantRegistryStoreTestsBase<TStore>` (section 5.5 of the design).
 7. Keep a schema version in your storage, and a golden-file sample for each released version of your own types.
-8. For one storage for each tenant, call `UseStorageForEachTenant` with the four parts of the storage of each key, in place of the four methods of step 5 (section 1.11).
+8. Implement `CheckHealthAsync` of the two dispatch stores, with a read of the storage that changes no message (section 1.13).
+9. For one storage for each tenant, call `UseStorageForEachTenant` with the four parts of the storage of each key, in place of the four methods of step 5 (section 1.11).
 
 The in-memory stores of `MsgHatch.Domain` follow each rule and pass each contract base class, so they are the reference implementation (D119).

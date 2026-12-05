@@ -4,6 +4,7 @@ using MsgHatch.Domain.Caching;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
@@ -26,7 +27,8 @@ public sealed class ReadmeUnitTests
     public void Readme_OptionsTables_NameEachOption() =>
         ReadmeCheck.AssertOptionsTables(
             typeof(MsgHatchOptions), typeof(DispatchOptions), typeof(RetryOptions), typeof(ChannelDownOptions),
-            typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions), typeof(ConfiguredTenantOptions), typeof(TenantCacheOptions));
+            typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions), typeof(ConfiguredTenantOptions), typeof(TenantCacheOptions),
+            typeof(DispatchCheckOptions), typeof(StoreCheckOptions), typeof(BacklogCheckOptions), typeof(ChannelCheckOptions));
 
     [Fact]
     public async Task UseConfiguredTenants_ExampleOfTheReadme_GivesTheIdsInTheOrderOfTheSettings()
@@ -70,6 +72,30 @@ public sealed class ReadmeUnitTests
 
         // Assert
         Assert.Equal(900, provider.GetRequiredService<IOptions<TrafficOptions>>().Value.HistorySeconds);
+    }
+
+    [Fact]
+    public async Task WithHealthChecks_ExampleOfTheReadme_GivesTheTagLiveToTheDispatchCheckAndReadyToTheOthers_D430()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        #region readme:health-checks
+        services.AddMsgHatch()
+            .UseInMemoryStores()
+            .WithDispatchHealthCheck(static o => o.Tags.Add("live"))
+            .WithInboxStoreHealthCheck(static o => o.Tags.Add("ready"))
+            .WithOutboxStoreHealthCheck(static o => o.Tags.Add("ready"))
+            .WithOutboxBacklogHealthCheck(static o => o.Tags.Add("ready"));
+        #endregion
+        await using var provider = services.Build();
+
+        // Act
+        var checks = provider.Registrations().Select(static registration => (registration.Name, registration.Tags.Contains("live"), registration.Tags.Contains("ready")));
+
+        // Assert
+        Assert.Equal(
+            [("msghatch-dispatch", true, false), ("msghatch-inbox-store", false, true), ("msghatch-outbox-store", false, true), ("msghatch-outbox-backlog", false, true)],
+            checks);
     }
 
     [Fact]

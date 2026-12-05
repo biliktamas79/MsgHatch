@@ -61,6 +61,10 @@ services.AddMsgHatch()
     .UseMongoDbDispatchSignal();
 ```
 
+## Health check
+
+The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It sends `ping` to the database, and reads no document of its collection. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch.Domain` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+
 ## Version history
 
 ### 0.19.0 (2026-12-04)

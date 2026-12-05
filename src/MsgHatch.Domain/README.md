@@ -135,6 +135,105 @@ await monitor.RunAsync(stoppingToken);
 
 The monitor closes each second two seconds after its start, and keeps the closed seconds of each tenant for `HistorySeconds`. `ITrafficQueries.GetScopesAsync` gives the tenants and the companies that the traffic named. A watch adds no tenant and no company, and a watch of a tenant with no traffic gets an empty second for each closed second. `WatchAsync(tenant, company, ct)` gives the kept seconds of a tenant or of one company first, and then each closed second, until a cancel. An error is an item of the stream. The second of a company has the tries of its company targets, and with `MsgHatch.Subscriptions` also the tries of its users. The monitor counts only the traffic of its own process. `MapMsgHatchTraffic` of `MsgHatch.AspNetCore` streams the seconds to a SignalR client, for example the live traffic page of `MsgHatch.AdminUI`.
 
+## Health checks
+
+`MsgHatch.Domain` gives five kinds of checks for `Microsoft.Extensions.Diagnostics.HealthChecks` (D430). Each setup method adds one registration, and the host maps the endpoints:
+
+[//]: # (snippet: health-checks)
+```csharp
+services.AddMsgHatch()
+    .UseInMemoryStores()
+    .WithDispatchHealthCheck(static o => o.Tags.Add("live"))
+    .WithInboxStoreHealthCheck(static o => o.Tags.Add("ready"))
+    .WithOutboxStoreHealthCheck(static o => o.Tags.Add("ready"))
+    .WithOutboxBacklogHealthCheck(static o => o.Tags.Add("ready"));
+```
+
+| Setup method | Registration | Result |
+|---|---|---|
+| `WithDispatchHealthCheck` | `msghatch-dispatch` | Whether each dispatch loop of the process runs. A loop runs from the start of its `RunAsync` to its end, so a host that adds this check runs `IInboxProcessor.RunAsync` and `IOutboxDispatcher.RunAsync` in a worker. |
+| `WithInboxStoreHealthCheck`, `WithOutboxStoreHealthCheck` | `msghatch-inbox-store`, `msghatch-outbox-store` | Whether the dispatch store answers, with its `CheckHealthAsync` (D441). |
+| `WithOutboxBacklogHealthCheck` | `msghatch-outbox-backlog` | Whether a due message of a channel waits longer than `StuckAfter`, with the count and the age of each channel. |
+| `WithChannelHealthCheck(channel)` | `msghatch-channel-{Channel}` | The stored state of the channel: up, down for errors, or paused. |
+
+Each channel package has a short form of `WithChannelHealthCheck` with the id of its channel: `WithEmailHealthCheck`, `WithSignalRHealthCheck`, and `WithBrokerHealthCheck`. Call it after the setup method of the channel.
+
+Each registration has the tag `msghatch` and the tag of its kind: `msghatch-dispatch`, `msghatch-store`, `msghatch-backlog`, or `msghatch-channel`. The `Tags` of the options add the tags of the host, for example `live` and `ready` for the probes of Kubernetes. Map them with `MapHealthChecks` of ASP.NET Core and a predicate on the tag. The dispatch check suits a liveness probe, because only a restart starts a loop that stopped. The other checks suit a readiness probe.
+
+A result holds only names, states, error names, times, counts, and ages (D433). It holds no tenant id, no message id, no note of a pause, and no text of an exception. A store that fails only in the storages of tenants gives `Degraded`, and the log has the tenant ids (D431, D438).
+
+A store check and a channel check first read the last claim of the dispatch loops of this process. A claim newer than `TrafficWindow` gives the result with no store call. Else the check keeps its last result for `CacheDuration` (D434):
+
+```mermaid
+flowchart TB
+    run(["A run of a store check or a channel check"]) --> claim{"A claim of a loop of this process<br/>newer than TrafficWindow?"}
+    claim -- "yes, with no error" --> fromClaim["Result from the claim, with no store call<br/>store check: Healthy<br/>channel check: the down state of the claim"]
+    claim -- "no, or the claim failed" --> kept{"A kept result newer<br/>than CacheDuration?"}
+    kept -- yes --> keptResult["The kept result"]
+    kept -- no --> kind{"Kind of check"}
+    kind -- "store check" --> health["Wait for one shared refresh:<br/>CheckHealthAsync"]
+    kind -- "channel check" --> first{"A kept state exists?"}
+    first -- yes --> stale["Start one refresh of GetDownChannelsAsync<br/>and give the kept state with no wait"]
+    first -- no --> wait["Wait for the first refresh<br/>of GetDownChannelsAsync"]
+    wait -- "store error" --> unknown["Degraded, state Unknown"]
+    health --> answers{"The store answers?"}
+    answers -- "no, in the system storage" --> failure["FailureStatus"]
+    answers -- "no, only in tenant storages" --> tenants["Degraded, and the log has the tenant ids"]
+    answers -- yes --> failedClaim{"The last claim failed?"}
+    failedClaim -- yes --> claimError["Degraded with claimError"]
+    failedClaim -- no --> healthy["Healthy"]
+```
+
+A channel check also checks the provider of an idle channel (D437). When the last answer of the transport of the channel in this process is older than `ProviderCheckAfter`, a run starts one call of `ITransport.CheckHealthAsync` in the background, and gives its result with no wait. An answer is the end of each send, of each check of a down channel by the dispatch loop, of each `CheckChannelAsync`, and of each provider check. The provider check has a time limit of 30 seconds. A failed check marks an up channel down, and a check with no error brings a channel that is down for errors up, as `CheckChannelAsync` does. A paused channel, a host with no transport of the channel, and a null `ProviderCheckAfter` get no provider check.
+
+A setup method of a check that reads a store that the host does not have, or a channel that the registry does not have, fails the startup validation (D432).
+
+The dispatch check has the options section `DispatchCheck` under the root, by default `MsgHatch:DispatchCheck`:
+
+[//]: # (options: DispatchCheckOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `Name` | `string` | `msghatch-dispatch` | Required. The name of the registration. |
+| `Tags` | `IList<string>` | none | The tags of the host. A tag must not be empty or white space. The registration also has the tags `msghatch` and `msghatch-dispatch`. |
+| `Timeout` | `TimeSpan?` | none | 1 millisecond to 5 minutes. The time limit of a run. |
+| `FailureStatus` | `HealthStatus` | `Unhealthy` | `Unhealthy` or `Degraded`. The status when a dispatch loop does not run. |
+
+The inbox store check and the outbox store check have the named options `Inbox` and `Outbox` in the section `StoreCheck` under the root, by default `MsgHatch:StoreCheck`:
+
+[//]: # (options: StoreCheckOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `Name` | `string` | `msghatch-inbox-store`, `msghatch-outbox-store` | Required. The name of the registration. |
+| `Tags` | `IList<string>` | none | The tags of the host. A tag must not be empty or white space. The registration also has the tags `msghatch` and `msghatch-store`. |
+| `Timeout` | `TimeSpan?` | none | 1 millisecond to 5 minutes. The time limit of a run. |
+| `FailureStatus` | `HealthStatus` | `Unhealthy` | `Unhealthy` or `Degraded`. The status when the store fails in the system storage, throws, or does not answer within `Timeout`. |
+| `CacheDuration` | `TimeSpan` | `00:00:05` | 0 to 5 minutes. The time that the check keeps the result of the store. 0 turns the cache off. |
+| `TrafficWindow` | `TimeSpan` | `00:01:00` | 0 to 1 hour. The greatest age of a successful claim of a loop of the store that the check accepts in place of a store call. 0 turns this off. |
+
+The backlog check has the options section `BacklogCheck` under the root, by default `MsgHatch:BacklogCheck`:
+
+[//]: # (options: BacklogCheckOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `Name` | `string` | `msghatch-outbox-backlog` | Required. The name of the registration. |
+| `Tags` | `IList<string>` | none | The tags of the host. A tag must not be empty or white space. The registration also has the tags `msghatch` and `msghatch-backlog`. |
+| `Timeout` | `TimeSpan?` | none | 1 millisecond to 5 minutes. The time limit of a run. |
+| `CacheDuration` | `TimeSpan` | `00:01:00` | 0 to 5 minutes. The time that the check keeps the counts. A count reads each pending message. 0 turns the cache off. |
+| `StuckAfter` | `TimeSpan` | `00:15:00` | 1 minute to 1 day. The greatest age of the oldest due message of a channel with the status `Healthy`. |
+
+A channel check has the named options of the channel name in the section `ChannelCheck` under the root, by default `MsgHatch:ChannelCheck`:
+
+[//]: # (options: ChannelCheckOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `Name` | `string` | `msghatch-channel-{Channel}` | Required. The name of the registration. |
+| `Tags` | `IList<string>` | none | The tags of the host. A tag must not be empty or white space. The registration also has the tags `msghatch` and `msghatch-channel`. |
+| `Timeout` | `TimeSpan?` | none | 1 millisecond to 5 minutes. The time limit of a run. |
+| `DownStatus` | `HealthStatus` | `Degraded` | `Unhealthy` or `Degraded`. The status of a channel that is down for errors. |
+| `CacheDuration` | `TimeSpan` | `00:00:05` | 0 to 5 minutes. The time that the check keeps the state that it read. 0 turns the cache off. |
+| `TrafficWindow` | `TimeSpan` | `00:01:00` | 0 to 1 hour. The greatest age of a claim of the outbox loop of the channel whose down state the check accepts in place of a store call. 0 turns this off. |
+| `ProviderCheckAfter` | `TimeSpan?` | `00:05:00` | 1 minute to 1 day. The greatest age of the last answer of the provider before a run starts a provider check. Only code sets null, which turns the provider check off. |
+
 ## Extension points
 
 A host or a package replaces a part of MsgHatch through one interface and its setup method. The store, channel, and signal packages call these setup methods in their own `Use...` methods.

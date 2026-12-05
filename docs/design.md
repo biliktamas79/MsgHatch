@@ -631,7 +631,7 @@ Steps 3 to 5 run inside the composer of each channel registration (D96). The pip
 
 | Project | Target | References | Packages | Content |
 |---|---|---|---|---|
-| `src/MsgHatch.Domain` | `net10.0` | none | `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions`, `Microsoft.Extensions.Options`, `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Diagnostics` | Failures, identities, the tenant key, the routing contract, the registry reader and writer, delivery types, persistence, the in-memory stores, pipeline, inbox, outbox, dispatch, telemetry, the traffic monitoring (D343 to D345), and the DI builder |
+| `src/MsgHatch.Domain` | `net10.0` | none | `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions`, `Microsoft.Extensions.Options`, `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.Diagnostics`, `Microsoft.Extensions.Diagnostics.HealthChecks` | Failures, identities, the tenant key, the routing contract, the registry reader and writer, delivery types, persistence, the in-memory stores, pipeline, inbox, outbox, dispatch, telemetry, the traffic monitoring (D343 to D345), the health checks (D430, section 4.27), and the DI builder |
 | `src/MsgHatch.Api.Contracts` | `net10.0` | `MsgHatch.Domain` | none | The error metadata of the HTTP APIs: `ErrorTypeBody` and its JSON context `ApiErrorJson` (D227, D233), the bodies of the registry API with their JSON context `RegistryEndpointJson` (D270), the bodies of the delivery API with their JSON context `DeliveryEndpointJson` (D291), and the JSON of the traffic hub `TrafficHubJson` (D347) |
 | `src/MsgHatch.Api.Client` | `net10.0` | `MsgHatch.Api.Contracts`, and `MsgHatch.SourceGeneration.Http` as an analyzer | `Microsoft.Extensions.Http`, `Microsoft.AspNetCore.SignalR.Client` | The HTTP client of the core APIs: `IRegistryQueries` and `IRegistryCommands` over HTTP with `UseRegistryApiClient`, `IDeliveryQueries` and `IDeliveryCommands` over HTTP with `UseDeliveryApiClient` (D271, D283, D294, section 4.23), and `ITrafficQueries` over the traffic hub with `UseTrafficApiClient` (D347) |
 | `src/MsgHatch.Subscriptions.Api.Contracts` | `net10.0` | `MsgHatch.Subscriptions`, `MsgHatch.Api.Contracts` | none | The bodies of the subscription HTTP API, their JSON context, `SettingsJson`, and `JsonChannelSettings`, with no HTTP concern (D227, D228, D229) |
@@ -2106,6 +2106,12 @@ Startup validation, with `ValidateOnStart`:
 
 A host runs this validation when it starts. Without a host, the consumer calls `IStartupValidator.Validate()`.
 
+Health checks (D432, D435, section 4.27). `WithDispatchHealthCheck`, `WithInboxStoreHealthCheck`, `WithOutboxStoreHealthCheck`, `WithOutboxBacklogHealthCheck`, and `WithChannelHealthCheck(channel)` of `MsgHatchBuilder` each add one registration of `HealthCheckService`:
+- The first call for a check calls `AddHealthChecks`, binds the options of the check from its section under the root, and adds one `IConfigureOptions<HealthCheckServiceOptions>`. It builds the registration from the options, with the constructor of `HealthCheckRegistration` that takes a factory.
+- A second call for the same check adds no second registration. It adds its action with `Services.Configure`, so the action of the code wins over the configuration in each order of the calls.
+- `MsgHatchSetup.HealthChecks` keeps the checks of the setup. The startup validation fails for a channel check of a channel that the registry does not have, and for a check that reads a dispatch store that no setup method selects. The message names the setup method.
+- The channel packages give the short forms `WithEmailHealthCheck`, `WithSignalRHealthCheck`, and `WithBrokerHealthCheck`, which give the id of their channel.
+
 ### 4.8 Processing
 
 Processing of one domain event:
@@ -2243,6 +2249,10 @@ Hosting (D101, D102). The same registration code serves each of these layouts:
 `DispatchPendingAsync` claims one batch of at most `batchSize` messages for each published channel, and `ProcessPendingAsync` claims one batch for the inbox. Each one processes its batches with `Parallel.ForAsync` over the positions of the batch and `MaxDegreeOfParallelism` (D281), and returns one `DispatchSummary`. They use the same function for each message as `RunAsync`. Before each claim, `DispatchPendingAsync` reads the down states of the channels from the store, and runs a due check of a down channel first.
 
 Shutdown: when the token is cancelled, each claim loop stops and completes the writer of its work queue. Each worker finishes or cancels its current send, and then stops. A cancelled send records no try. The messages that are still in a work queue are not sent. They become due again when their lease ends.
+
+State of a loop (D436). Each dispatch loop keeps whether it runs, from the start of `RunAsync` to its end, and its last claim: the time, the error, and for the outbox loop of a channel the down state of the claim. The dispatch check, the store checks, and the channel checks read this state in memory (section 4.27).
+
+Provider answers (D437). `ProviderAnswers` keeps the time of the last answer of the transport of each channel in the process, as a timestamp of `TimeProvider`. `OutboxChannelWork` writes it at the end of each send and of each check of a down channel, with one volatile write and no allocation. `CheckChannelAsync` writes it after its check. A channel check reads it, and starts a provider check when the answer is older than `ProviderCheckAfter`.
 
 The validation of `DispatchOptions` at startup (section 4.4) requires `LeaseSafetyMargin` to be less than `Lease`, and `QueueCapacity` to be at least `MaxDegreeOfParallelism`.
 
@@ -2628,6 +2638,11 @@ The ids of an event (D37, phase 69):
 - An event of a fact of the whole system holds no tenant. For example, a pause, a resume, a delete of the test data, and a purge act on all tenants (D106), so the events 1802 and 1804 hold no tenant. An event of an account, an API key, or a topic, for example 2100, 2310, and 3000, holds no message id.
 - A log call passes only values that exist: a field, a property, the `Value` or the `Name` of an id struct, a `Guid`, a count, or an enum. It makes no text, no array, and no enumerator. A value that needs work, for example the text of the filters of the event 1803, comes only when `ILogger.IsEnabled` gives true for the level of the event. The analyzer rule CA1873 flags a method call as an argument of a log call, and the build makes each warning an error, so a wrapper reads the ids of a target into locals before the call.
 - A metric tag and a span attribute hold no id (D37).
+
+The health checks (D438):
+- `TenantDispatch` writes the event 1505 when the store of a tenant fails its health check, at its first check or after a check with no error, with the tenant id and the error. Its level comes from `ErrorLogLevels`. It writes the event 1506, at the level Information, when the store of a tenant passes its health check again. So a failed storage gives one record, and not one record for each run.
+- The provider check of a channel check writes the events 1402 `ChannelDown` and 1403 `ChannelUp` of the dispatch loop for a change, with the category of `OutboxDispatcher`.
+- A result of a check writes no log record. A call of `CheckHealthAsync` of a dispatch store goes through the logging wrapper of the store, as each other call does.
 
 ### 4.17 Subscription router and management
 
@@ -3509,6 +3524,66 @@ HTTP endpoints and client (D394). `MapMsgHatchTenants(this IEndpointRouteBuilder
 - `UseTenantApiClient` in `MsgHatch.Api.Client` selects the HTTP client through `UseTenantQueries` and `UseTenantCommands`, with `TenantApiClientOptions` (`BaseAddress`, `Prefix` `/tenants`, and `Timeout`) of the section `TenantApiClient`, the shared setup source of H-15, and the internal interface `ITenantApi` with `[HttpApi]`. Its adapters run `TenantEntryRules` first, and a command of a tenant key gives `Rejected` of `TenantEntryRules.CheckChange`, with no HTTP call.
 
 Admin UI (D394, D395). `MsgHatch.AdminUI` has the list page `TenantListPage` at `/msghatch/tenants` with `AdminListPage`, 25 tenants on a page, and `CursorPager` with the texts Previous and Next over the cursor of the server. `TenantEditPage` with `AdminEditPage` is the page of a new tenant at `/msghatch/tenants/new`, with the field of the tenant id, and the edit page at `/msghatch/tenants/{tenant}/edit`. A save sends the revision of the last read, or 0 for a new tenant, and a saved new tenant goes to its edit page. A conflict reads the tenant again. The delete asks in `DeleteDialog`, which tells that the delete removes the entry only, and that with a storage for each tenant the pending messages of the tenant wait until the tenant is added again. The pages follow the rules of phases 64 and 65: sealed components, the life of a page of D384, and `NavigationLock` of I-21. `TenantAdminRoutes.TenantEdit` escapes the tenant id as one segment of the path.
+
+### 4.27 Health checks
+
+`MsgHatch.Domain` gives five kinds of checks for `Microsoft.Extensions.Diagnostics.HealthChecks` (D430). The check types are internal, and a setup method of `MsgHatchBuilder` adds each one (D432, section 4.7):
+
+| Check | Setup method | Registration | Tags | Status of a failure |
+|---|---|---|---|---|
+| Dispatch | `WithDispatchHealthCheck` | `msghatch-dispatch` | `msghatch`, `msghatch-dispatch` | `FailureStatus`, by default `Unhealthy` |
+| Inbox store | `WithInboxStoreHealthCheck` | `msghatch-inbox-store` | `msghatch`, `msghatch-store` | `FailureStatus`, by default `Unhealthy` |
+| Outbox store | `WithOutboxStoreHealthCheck` | `msghatch-outbox-store` | `msghatch`, `msghatch-store` | `FailureStatus`, by default `Unhealthy` |
+| Outbox backlog | `WithOutboxBacklogHealthCheck` | `msghatch-outbox-backlog` | `msghatch`, `msghatch-backlog` | `Degraded` |
+| Channel | `WithChannelHealthCheck(channel)` | `msghatch-channel-{Channel}` | `msghatch`, `msghatch-channel` | `Degraded`, and `DownStatus` for a channel that is down for errors |
+
+The `Tags` of the options add the tags of the host. The options classes `DispatchCheckOptions`, `StoreCheckOptions` with the names `Inbox` and `Outbox`, `BacklogCheckOptions`, and `ChannelCheckOptions` with the name of each channel bind from `{root}:DispatchCheck`, `{root}:StoreCheck:{name}`, `{root}:BacklogCheck`, and `{root}:ChannelCheck:{Channel}` (D435).
+
+The results (D431, D433). A topic is `inbox` or `outbox:{Channel}`. Each description follows D397:
+
+| Check | State | Status | Data | Description, for example |
+|---|---|---|---|---|
+| Dispatch | Each loop runs | `Healthy` | `{topic}`: `Running` | "2 dispatch loops run." |
+| Dispatch | A loop does not run, or the process has no loop | `FailureStatus` | `{topic}`: `NotRunning` | "The dispatch loop outbox:Email does not run. A worker of the host must run IOutboxDispatcher.RunAsync." |
+| Store | The store answers in each storage | `Healthy` | `storages`: the number of the checked storages | "The inbox store answers in 41 storages." |
+| Store | A claim of a loop of the store newer than `TrafficWindow` had no error | `Healthy` | none | "The inbox store answered a claim 3 seconds ago." |
+| Store | The store fails only in tenant storages | `Degraded` | `storages`, `failedStorages`, and `error`: the first error name | "The inbox store of 2 of 41 storages failed with Unavailable. The log has the tenant ids." |
+| Store | The store fails in the system storage, or throws | `FailureStatus` | `error`: the error name, with `storages` and `failedStorages` | "The outbox store failed with Unavailable." |
+| Store | The store does not answer within `Timeout` | `FailureStatus` | none | The text of `HealthCheckService`: "A timeout occurred while running check." |
+| Store | The last claim of a loop of the store failed, and the health check of the store passes | `Degraded` | `claimError`: the error name | "The last claim of the outbox failed with Timeout, and the health check of the store passes." |
+| Backlog | No due message is older than `StuckAfter` | `Healthy` | For each channel with pending messages, `{topic}:pending`: the count, and `{topic}:oldestDueSeconds`: the age in whole seconds at the time of the count | "12 outgoing messages are pending, and the oldest due message waits for 3 seconds." |
+| Backlog | A due message of a channel is older than `StuckAfter` | `Degraded` | The same data | "The oldest due message of the channel Email waits for 1200 seconds. StuckAfter is 900 seconds." |
+| Backlog | A refresh gives a store error or throws, after a count | The status of the kept result | The kept data, `storeError`: the error name, and `countUtc`: the time of the last count in ISO 8601 | "12 outgoing messages are pending. The outbox store failed with Unavailable, so these counts are from 2030-01-01T10:00:00.0000000Z." |
+| Backlog | Each count since the start of the process failed | `Degraded` | `state`: `Unknown`, and `storeError`: the error name | "The backlog of the outbox is unknown. The outbox store failed with Unavailable." |
+| Channel | Up | `Healthy` | `state`: `Up` | "The channel Email is up." |
+| Channel | Down for errors | `DownStatus` | `state`: `Errors`, `error`: the error name, and `sinceUtc`: the start in ISO 8601 | "The channel Email is down for errors (Unavailable) since 2030-01-01T10:00:00.0000000Z." |
+| Channel | Paused by a person | `Degraded` | `state`: `Operator`, and `sinceUtc` | "The channel Email is paused since 2030-01-01T10:00:00.0000000Z." |
+| Channel | A refresh gives a store error or throws, after a read of the state | The status of the kept state | The data of the kept state, `storeError`: the error name, and `stateReadUtc`: the time of the last read in ISO 8601 | "The channel Email is up. The outbox store failed with Unavailable, so this state is from 2030-01-01T10:00:00.0000000Z." |
+| Channel | Each read since the start of the process failed | `Degraded` | `state`: `Unknown`, and `storeError`: the error name | "The state of the channel Email is unknown. The outbox store failed with Unavailable." |
+
+Rules of a result:
+- Each check shows only its own facts. Only a store check shows a store error.
+- A result holds only names, states, error names, times in UTC, counts, and ages in whole seconds. It holds no tenant id, no company id, no user id, no message id, no note of a pause, no error message, and no text of an exception. A result has no `Exception` (D433).
+- A store check calls `CheckHealthAsync` of its dispatch store, which changes no message (D441). With a storage for each tenant, it checks the store of each storage. A store that fails only in the storages of tenants gives `Degraded` with the counts, and the events 1505 and 1506 have the tenant ids (D431, D438, section 4.16). Section 1.13 of `docs/stores.md` has the check of each store.
+
+The result cache (D434):
+- A store check and a channel check first read the last claim of the loops of this process (section 4.9). A claim newer than `TrafficWindow` gives the result with no store call: a successful claim shows that its store answers, and the claim of the outbox loop of a channel gives the down state of that channel. A host with no poll shows a change of the stored state, for example a pause, at the next claim of the loop, or after `TrafficWindow`.
+- Else a store check, the backlog check, and a channel check keep their last result for `CacheDuration`. A run within `CacheDuration` gives the kept result. The class `KeptRefresh<T>` keeps the result of one check, so two checks that read one store make their own calls.
+- After `CacheDuration`, a run of a store check waits for one shared refresh. A run of the backlog check or of a channel check starts one refresh, and gives the kept result with no wait. Only their first run waits for its refresh.
+- A refresh runs with no token of a run, so a run that its caller cancels gives the refresh to the next run. A refresh with a store error keeps the last result, and adds the store error and the time of the last read.
+- `HealthCheckService` runs each check in `Task.Run`. A run that does not end within `Timeout` gets the text of `HealthCheckService` and no data. A cancel of the token of the caller makes `CheckHealthAsync` of `HealthCheckService` throw `OperationCanceledException`. These are checked facts of phase 72.
+
+The provider check (D437):
+- A run of a channel check starts the provider check when the channel is not paused, the host has the transport of the channel, `ProviderCheckAfter` is not null, and the last answer of the provider in the process is older than `ProviderCheckAfter` (section 4.9). A compare-and-swap of a field of the check lets one run start it, so a burst of runs starts one check. The run gives its result with no wait.
+- The provider check calls `ITransport.CheckHealthAsync` with a time limit of 30 seconds of its own, and writes the time of the answer. It marks the channel up or down through the internal type `ChannelMarks`, which `CheckChannelAsync` also uses (D283). It writes the event 1402 or 1403 for a change, and starts a refresh of the kept state, so the next run shows the new state. It catches each exception, and a call that throws changes no state.
+- A host with no transport of the channel reads only the stored state. The configuration binder keeps the default of `ProviderCheckAfter` for an empty value, so only code sets it to null. This is a checked fact of phase 72.
+- One provider check runs for each channel and each process. So each publisher process calls the provider. A guard across processes with `TryStartChannelCheckAsync` is a later item, and the code has a `ponytail` comment on this limit.
+
+The probes of Kubernetes:
+- The dispatch check suits a liveness probe, because a loop that stopped starts again only with a restart of the process. Give it a tag, for example `live`.
+- The store checks, the backlog check, and the channel checks suit a readiness probe, for example with the tag `ready`.
+- The host maps the endpoints with `MapHealthChecks` and a predicate on the tag. `ExampleApp` maps `/health`, `/health/live`, and `/health/ready`.
+- The default probe timeout of Kubernetes is 1 second. A run never waits for a provider. After its first result, a run of the backlog check or of a channel check never waits for a store.
 
 ## 5. Repository and conventions
 

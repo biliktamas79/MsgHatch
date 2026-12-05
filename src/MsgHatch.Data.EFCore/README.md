@@ -184,6 +184,10 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 }
 ```
 
+## Health check
+
+The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It runs a query of no row on its table on each provider, so a missing table gives an error. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch.Domain` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+
 ## Version history
 
 ### 0.19.0 (2026-12-04)

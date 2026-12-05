@@ -96,6 +96,10 @@ message.WithPayload<OrderEmail, OrderLoader>(static p => p
 
 The settings of a subscription have no `From`, so a person with the right to write subscriptions cannot send as another address of the domain.
 
+## Health check
+
+`WithEmailHealthCheck` adds the health check of the email channel with `WithChannelHealthCheck` of `MsgHatch.Domain` (D432): the registration `msghatch-channel-Email` with the options of the section `ChannelCheck:Email` under the root. Call it after the setup method of the email client, for example `UseAmazonSes`, so the options of the check are next to the setup of the channel, for example `WithEmailHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch.Domain` has the results and the options.
+
 ## Performance
 
 The benchmarks of the repository give these figures for version 0.16.1. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The registration uses `AsEmail` with the placeholder engine. The template has a subject with two placeholders, an html body with three placeholders, and no text body. The template store and the payload loader give results that they made before the measurement, so the figure shows only the cost of MsgHatch.

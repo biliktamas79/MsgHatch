@@ -26,6 +26,10 @@ services.AddMsgHatch()
 
 In the payload builder of a message type, `AsBroker(name, version, json)` registers the broker message of one payload type. The content type is `Broker:{name}`, and the JSON type information of `BrokerEnvelope<TPayload>` comes from a source-generated JSON context of the host. A broker message has no expiry by default. The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
 
+## Health check
+
+`WithBrokerHealthCheck` adds the health check of the broker channel with `WithChannelHealthCheck` of `MsgHatch.Domain` (D432): the registration `msghatch-channel-Broker` with the options of the section `ChannelCheck:Broker` under the root. Call it after the setup method of the broker client, for example `UseWolverineBroker`, so the options of the check are next to the setup of the channel, for example `WithBrokerHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch.Domain` has the results and the options.
+
 ## Version history
 
 ### 0.19.0 (2026-12-04)
