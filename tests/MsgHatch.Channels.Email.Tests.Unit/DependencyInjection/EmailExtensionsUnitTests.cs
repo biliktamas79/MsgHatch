@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
@@ -15,6 +17,7 @@ using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using NSubstitute;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 using OptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
+using HealthReports = MsgHatch.Domain.Tests.Unit.TestTypes.HealthReports;
 
 namespace MsgHatch.Channels.Email.Tests.Unit.DependencyInjection;
 
@@ -572,6 +575,22 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
         Assert.Equal(
             [from, from],
             provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(static message => ((OutgoingMessage<EmailMessage>)message).Envelope.From?.ToString()));
+    }
+
+    [Fact]
+    public async Task WithEmailHealthCheck_DownStatusUnhealthy_AddsTheCheckOfTheEmailChannelWithTheOptions_D432()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseEmailClient(static _ => Substitute.For<IEmailClient>()).WithEmailHealthCheck(static o => o.DownStatus = HealthStatus.Unhealthy);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<ChannelCheckOptions>>().Get(EmailChannel.Id.Name);
+
+        // Assert
+        Assert.Equal(("msghatch-channel-Email", HealthStatus.Unhealthy), (options.Name, options.DownStatus));
+        Assert.Equal(["msghatch-channel-Email"], HealthReports.Registrations(provider).Select(static registration => registration.Name));
     }
 
     private static void TwoOrderEmails(

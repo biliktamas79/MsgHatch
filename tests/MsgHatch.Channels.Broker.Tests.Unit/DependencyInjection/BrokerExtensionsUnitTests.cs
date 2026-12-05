@@ -1,9 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Channels.Broker.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
@@ -98,5 +101,21 @@ public sealed class BrokerExtensionsUnitTests
         // Assert
         await client.Received(1).PublishAsync(
             Arg.Is<BrokerPublish>(publish => publish.MessageId == message.Delivery.Id && !publish.Headers.ContainsKey("msghatch-redirect")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WithBrokerHealthCheck_DownStatusUnhealthy_AddsTheCheckOfTheBrokerChannelWithTheOptions_D432()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseBrokerClient(static _ => Substitute.For<IBrokerClient>()).WithBrokerHealthCheck(static o => o.DownStatus = HealthStatus.Unhealthy);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<ChannelCheckOptions>>().Get(BrokerChannel.Id.Name);
+
+        // Assert
+        Assert.Equal(("msghatch-channel-Broker", HealthStatus.Unhealthy), (options.Name, options.DownStatus));
+        Assert.Equal(["msghatch-channel-Broker"], provider.Registrations().Select(static registration => registration.Name));
     }
 }

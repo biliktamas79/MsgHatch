@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Persistence;
 
 namespace MsgHatch.Channels.Broker.DependencyInjection;
@@ -39,6 +40,19 @@ public static class BrokerExtensions
         builder.Services.AddSingleton(services => WithLogging(services, factory(services)));
         return AddBrokerChannel(builder).UseTransport(static services =>
             new BrokerTransport(services.GetRequiredService<IBrokerClient>(), services.GetRequiredService<IContentTypeRegistry>()));
+    }
+
+    /// <summary>
+    /// Adds the health check of the broker channel with <c>WithChannelHealthCheck</c> (D432): the registration
+    /// <c>msghatch-channel-Broker</c>, with the options of the configuration section <c>ChannelCheck:Broker</c>.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="configure">The change of the options of the check, which wins over the configuration.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder WithBrokerHealthCheck(this MsgHatchBuilder builder, Action<ChannelCheckOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.WithChannelHealthCheck(BrokerChannel.Id, configure);
     }
 
     /// <summary>

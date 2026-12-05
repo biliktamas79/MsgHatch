@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Health;
 
 namespace MsgHatch.Channels.SignalR.DependencyInjection;
 
@@ -27,6 +28,19 @@ public static class SignalRExtensions
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddSignalR();
         return AddSignalRChannel(builder).UseTransport<SignalRTransport<THub>>();
+    }
+
+    /// <summary>
+    /// Adds the health check of the SignalR channel with <c>WithChannelHealthCheck</c> (D432): the registration
+    /// <c>msghatch-channel-SignalR</c>, with the options of the configuration section <c>ChannelCheck:SignalR</c>.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="configure">The change of the options of the check, which wins over the configuration.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder WithSignalRHealthCheck(this MsgHatchBuilder builder, Action<ChannelCheckOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.WithChannelHealthCheck(SignalRChannel.Id, configure);
     }
 
     /// <summary>

@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.SignalR.DependencyInjection;
 using MsgHatch.Channels.SignalR.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
@@ -147,5 +149,21 @@ public sealed class SignalRExtensionsUnitTests
         hub.Clients.Received(1).User("u1");
         hub.Clients.DidNotReceiveWithAnyArgs().Group(default!);
         await hub.Proxy.Received(1).SendCoreAsync("TestEvent", Arg.Is<object?[]>(arguments => arguments.Length == 1 && Equals(arguments[0], message.Envelope.Payload)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WithSignalRHealthCheck_DownStatusUnhealthy_AddsTheCheckOfTheSignalRChannelWithTheOptions_D432()
+    {
+        // Arrange
+        var services = SignalRHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseSignalR<TestHub>().WithSignalRHealthCheck(static o => o.DownStatus = HealthStatus.Unhealthy);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<ChannelCheckOptions>>().Get(SignalRChannel.Id.Name);
+
+        // Assert
+        Assert.Equal(("msghatch-channel-SignalR", HealthStatus.Unhealthy), (options.Name, options.DownStatus));
+        Assert.Equal(["msghatch-channel-SignalR"], provider.Registrations().Select(static registration => registration.Name));
     }
 }

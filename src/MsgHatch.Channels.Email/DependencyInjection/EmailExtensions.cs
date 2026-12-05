@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Templates;
@@ -40,6 +41,19 @@ public static class EmailExtensions
         ArgumentNullException.ThrowIfNull(factory);
         builder.Services.AddSingleton(services => EmailLoggers.Wrap(services, factory(services)));
         return AddEmailChannel(builder).UseTransport(static services => new EmailTransport(services.GetRequiredService<IEmailClient>()));
+    }
+
+    /// <summary>
+    /// Adds the health check of the email channel with <c>WithChannelHealthCheck</c> (D432): the registration
+    /// <c>msghatch-channel-Email</c>, with the options of the configuration section <c>ChannelCheck:Email</c>.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="configure">The change of the options of the check, which wins over the configuration.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder WithEmailHealthCheck(this MsgHatchBuilder builder, Action<ChannelCheckOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.WithChannelHealthCheck(EmailChannel.Id, configure);
     }
 
     /// <summary>
