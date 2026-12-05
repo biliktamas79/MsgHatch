@@ -6865,7 +6865,7 @@ Starting point: the commits of phase 72 (D456). Today MsgHatch gives the request
 - `MsgHatchTelemetry` names the semantic conventions 1.44.0. The README of `MsgHatch.Domain` has no section about traces, and its section "Options" has no table of telemetry options.
 - The test host of `MsgHatch.Domain.Tests.Unit` calls `AddFakeLogging`. The telemetry tests run in the xUnit collection `Telemetry`.
 - Section 4.11: a send of `DispatchPendingAsync` allocates 115 B, and the target is at most 120 B. The messages of `PerfOutboxStore` have no trace context, so the benchmark cannot see a cost that depends on it.
-- D421 and the README of `MsgHatch.Inbound.MassTransit` of phase 71 tell a host that the inbox processor links to the span of MassTransit when the mode is `Accept`.
+- D421 tells a host that the inbox processor links to the span of MassTransit when the mode is `Accept`. The section "Trace" of the README of `MsgHatch.Inbound.MassTransit` of phase 71 describes only the mode `Process`, where the `process` span is a child of the consume span of MassTransit. It does not name the link of the mode `Accept` (checked at `7da5df1`).
 - `docs/architecture.md` draws no trace, so the phase does not change it.
 
 Checked facts (2026-12-05, from the pages of the semantic conventions, Seq, Aspire, and OpenTelemetry .NET, and a probe program in a temporary folder with .NET 10.0.15, `OpenTelemetry` 1.21.0, `Microsoft.Extensions.Diagnostics.Testing` 10.11.1, `Serilog` 4.3.1, and `Serilog.Extensions.Logging` 10.0.0 from the local NuGet cache):
@@ -6909,7 +6909,7 @@ Checked facts (2026-12-05, from the pages of the semantic conventions, Seq, Aspi
 6. The design: section 3 keeps D452 to D456. D132 names D452 and D455. Section 4.21: the row of the `process` span gets the parent mode, the rules of the trace context get D455, and a new paragraph "Linked trace id in the logs" gives D454 with the settings of the providers and a Seq query. Section 4.16 names the scope `LinkedTraceId`, the one scope of the library. D421 gets one sentence: with `Accept` and `Parent`, the inbox span of the first try is a child of the span of MassTransit.
 7. The READMEs:
    - `MsgHatch.Domain` gets the section "Traces and logs": the `AddSource` and `AddMeter` calls, the two modes of `InboxTrace` with the trade-offs of D452, the scope `LinkedTraceId` with the settings of the OpenTelemetry provider, Serilog, and the console provider, the Seq query `@TraceId = 'A' or LinkedTraceId = 'A'`, and the bytes of a scope. Its section "Options" gets the table of `TelemetryOptions` in the section `Telemetry` under the root, with `ConfigureTelemetry`.
-   - `MsgHatch.Inbound.MassTransit` gets the sentence of D421 in its trace setup, with no version entry, because its code does not change.
+   - The section "Trace" of the README of `MsgHatch.Inbound.MassTransit` gets two sentences: with `Accept`, the inbox processor links to the span of MassTransit (D421), and with `Accept` and `Parent`, the inbox span of the first try is a child of that span. The README gets no version entry, because the code of the package does not change.
    - The root `README.md` names the parent mode and the linked trace id in its line about traces and metrics.
 8. `VersionPrefix` 0.23.0 (D456). The README of `MsgHatch.Domain` gets the entry 0.23.0. The texts of the version in the release phase become 0.23.0.
 
