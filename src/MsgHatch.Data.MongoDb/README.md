@@ -61,6 +61,8 @@ services.AddMsgHatch()
     .UseMongoDbDispatchSignal();
 ```
 
+`DisposeAsync` of the signal stops the watch at once, and inserts the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once (D467). `Dispose` stops both at once.
+
 ## Health check
 
 The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It sends `ping` to the database, and reads no document of its collection. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch.Domain` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).

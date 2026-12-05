@@ -135,7 +135,7 @@ A claim of a composite:
 2. Claims from the store of `TenantKey.None`. With a down state of the channel there, it claims nothing more, and returns that state (D106). An error of this store fails the claim.
 3. Asks the store of each tenant in turn, from the tenant after the last one that gave messages, until it has `maxCount` messages.
 4. Skips a tenant whose known next due time is later than now, or that has no pending message. One claim in each `MaxPollInterval` asks all tenants.
-5. Skips a tenant whose store gives an error, and logs the error with the tenant, event 1502 (D173). `Errors.OperationCancelled` fails the claim.
+5. Skips a tenant whose store gives an error, and logs the error with the tenant, event 1502 (D173). A cancel of the claim of a tenant, as `Errors.OperationCancelled` or as `OperationCanceledException` at the stop, fails the claim only when the claim has no message yet. Else the claim gives the messages that it claimed before the cancel, with no error, so the loop releases them at the stop (D465).
 
 The known next due times:
 
@@ -147,7 +147,7 @@ Other rules:
 
 - The claim order of D144 holds only inside the storage of one key. A claim returns the messages of the system storage first, and then the messages of each tenant in turn.
 - `RecordTryAsync`, `CompleteAsync`, and `FailAsync` go to the store of the tenant of the message.
-- `ReleaseAsync` groups the messages by tenant, and calls the store of each tenant with only its messages. It adds the counts, clears the known next due times of each tenant with a released message, and returns the first error after it called each store (D457).
+- `ReleaseAsync` groups the messages by tenant, and calls the store of each tenant with only its messages, at the same time. So a store that answers slowly at the stop does not hold the release in the other stores (D465). An exception of one store becomes `Errors.Exception` for its tenant (D368), and the other stores still release their messages. It adds the counts, clears the known next due times of each tenant with a released message, and returns the first error after each call ended (D457).
 - The state methods of the channels, `GetChannelStatesAsync` too, go to the store of `TenantKey.None`.
 - `CountAsync` sums the counts of all stores. `DeleteTestDataAsync` and `PurgeAsync` call each store, and `PurgeAsync` stops at `maxCount` messages in total. Each of them returns the first error.
 - The composite asks each tenant store. With many tenants, this sweep costs more time than the sends, so use one shared storage there.

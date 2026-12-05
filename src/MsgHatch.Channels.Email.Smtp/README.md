@@ -24,7 +24,7 @@ services.AddMsgHatch()
     .UseSmtp(o => o.SenderName = "Example Shop");
 ```
 
-The client is a singleton of DI, so DI disposes it at the stop of the host. The dispose sends QUIT on each idle connection, and a connection that a send uses gets QUIT at the end of the send. The sync dispose waits at most `Timeout` for each reply.
+The client is a singleton of DI, so DI disposes it at the stop of the host. The dispose sends QUIT on each idle connection, and a connection that a send uses gets QUIT at the end of the send. `DisposeAsync` sends QUIT on the idle connections at the same time, and the sync dispose sends it on one connection after another. Both wait at most 2 seconds in total for the replies, and then close each connection (D466). A connection that a send gives back after the dispose gets QUIT with its own 2 seconds.
 
 ## Options
 

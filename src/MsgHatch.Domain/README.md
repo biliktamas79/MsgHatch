@@ -276,6 +276,23 @@ A provider writes the property only when it writes scopes:
 
 A scope allocates 152 B for each message in the dispatch benchmark, which has a provider that takes the scopes and writes no record. With the OpenTelemetry provider, a scope allocated 208 B, and with no logger nothing. The scope makes the text of the trace id only when a provider reads it.
 
+## Stop of the host
+
+The host starts `RunAsync` of each dispatcher from its own `BackgroundService`. At `SIGTERM`, for example from `docker stop` or from Kubernetes, the .NET host cancels the token of the loops. It then waits for each hosted service for up to `HostOptions.ShutdownTimeout`, 30 seconds by default, and disposes the services.
+
+At the stop, each loop releases at once each claimed message that no worker started, so a loop of another process can claim it (D458, D464). At the same time, the loops record the result of each finished send or pipeline. The records and the release have 5 seconds (D383). The container runtime sends `SIGKILL` when its grace period ends. After `SIGKILL`, no record, no release, and no `Dispose` runs. A claimed message then waits for the end of its lease, and a finished send with no record goes again after the lease.
+
+Give the container a grace period that is longer than the stop of the host (D463):
+
+- Make the grace period longer than `ShutdownTimeout`, plus the time of the `Dispose` calls, plus the time of a `preStop` hook of Kubernetes.
+- Docker and Docker Compose wait only 10 seconds by default. Kubernetes waits 30 seconds, and this time includes the `preStop` hook. Both are too short for the default `ShutdownTimeout` of 30 seconds.
+- Set `ShutdownTimeout` to 20 seconds with `services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(20))`. Set a grace period of 30 seconds: `stop_grace_period: 30s` in a Compose file, `docker stop --time 30`, or `terminationGracePeriodSeconds: 30` in the pod spec, which is the default of Kubernetes. A stop that ends sooner does not wait for the grace period.
+- If the platform does not let you change the grace period, set a shorter `ShutdownTimeout`. Make it shorter than the grace period less the time of the `Dispose` calls, and longer than 5 seconds.
+- Set the connect timeout of the connection string of each store, for example `Timeout` of Npgsql. A call that ignores its token waits for a store that does not answer until this timeout.
+- Start the host with the exec form, for example `ENTRYPOINT ["dotnet", "App.dll"]`. With the shell form, the shell is process 1. It does not pass `SIGTERM` on, so the host gets only `SIGKILL`.
+
+The grace period of 30 seconds leaves 10 seconds for the `Dispose` calls. When their servers do not answer, the SMTP pool takes at most 2 seconds of them (D466), and the PostgreSQL signal at most 5 seconds (D461, D467). The other dispatch signals write their waiting notifications for at most 2 seconds (D467).
+
 ## Extension points
 
 A host or a package replaces a part of MsgHatch through one interface and its setup method. The store, channel, and signal packages call these setup methods in their own `Use...` methods.

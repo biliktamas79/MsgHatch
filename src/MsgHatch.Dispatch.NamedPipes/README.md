@@ -32,6 +32,8 @@ On Linux, the pipe of a topic is a socket in the folder of `XDG_RUNTIME_DIR`, fo
 
 With no `XDG_RUNTIME_DIR`, for example in a container, the socket is in the temp folder, for example `/tmp/CoreFxPipe_shop.inbox`. Each local user can write that folder, so a process of another user can take the name first, and the signal then stops until the name is free. The poll still delivers each message. In a container with one user, this is no risk. On macOS, each user has their own temp folder.
 
+`DisposeAsync` of the signal stops its pipe servers at once, and writes the notifications that wait for at most 2 seconds, so a loop of another process claims the released messages of the stop at once (D467). `Dispose` stops both at once.
+
 ## Options
 
 [//]: # (options: NamedPipeSignalOptions)
