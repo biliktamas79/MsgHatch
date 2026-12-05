@@ -199,6 +199,61 @@ public sealed partial class InboxProcessorUnitTests
     }
 
     [Fact]
+    public async Task RunAsync_NotifyThrowsAfterTheRelease_LogsTheWarning1408WithTheExceptionError_D464()
+    {
+        // Arrange
+        var signal = AnInboxSignalThatDoesNotWork();
+        var thrown = new InvalidOperationException("signal");
+        signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(thrown);
+        await using var provider = BuildWithAReleaseOfTwo(signal, out var releaseStarted);
+        var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted);
+
+        // Act
+        await running.DisposeAsync();
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1408);
+        Assert.Equal(
+            (LogLevel.Warning, DispatchTopic.Inbox.Name, Errors.Exception.Code.ToString(CultureInfo.InvariantCulture), (Exception?)thrown),
+            (record.Level, record.GetStructuredStateValue("Topic"), record.GetStructuredStateValue("ErrorCode"), record.Exception));
+    }
+
+    [Fact]
+    public async Task RunAsync_NotifyGivesAnErrorAfterTheRelease_LogsTheWarning1408WithTheError_D464()
+    {
+        // Arrange
+        var signal = AnInboxSignalThatDoesNotWork();
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        await using var provider = BuildWithAReleaseOfTwo(signal, out var releaseStarted);
+        var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted);
+
+        // Act
+        await running.DisposeAsync();
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1408);
+        Assert.Equal(
+            (LogLevel.Warning, Errors.Unavailable.Code.ToString(CultureInfo.InvariantCulture)),
+            (record.Level, record.GetStructuredStateValue("ErrorCode")));
+    }
+
+    [Fact]
+    public async Task RunAsync_NotifyWorksAfterTheRelease_LogsNoEvent1408_D464()
+    {
+        // Arrange
+        var signal = AnInboxSignalThatDoesNotWork();
+        await using var provider = BuildWithAReleaseOfTwo(signal, out var releaseStarted);
+        var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted);
+
+        // Act
+        await running.DisposeAsync();
+
+        // Assert
+        _ = signal.Received(1).NotifyAsync(DispatchTopic.Inbox, Arg.Any<CancellationToken>());
+        Assert.DoesNotContain(provider.LogRecords(), static r => r.Id.Id == 1408);
+    }
+
+    [Fact]
     public async Task ProcessPendingAsync_CancelDuringARouteThatIgnoresItsToken_ReleasesTheTwoThatDidNotStartBeforeTheRouteEnds_D464()
     {
         // Arrange
@@ -295,6 +350,14 @@ public sealed partial class InboxProcessorUnitTests
             ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>(messages, null))),
             ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([], null))));
         return store;
+    }
+
+    private ServiceProvider BuildWithAReleaseOfTwo(IDispatchSignal signal, out Task releaseStarted)
+    {
+        var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(2)));
+        releaseStarted = SignalsTheRelease(store).Task;
+        return Build(OneWorker(b => b.UseInboxDispatchStore(_ => store).UseDispatchSignal(_ => signal)));
     }
 
     private static IDispatchSignal AnInboxSignalThatDoesNotWork()

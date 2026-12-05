@@ -349,7 +349,8 @@ internal sealed class DispatchLoop<T>(
     /// Releases the claimed messages that no worker started, after the stop (D458). The stop cancels the token of the loop,
     /// so the release runs with the record token of D383. An error or an exception of the store gives the event 1407, and the
     /// messages wait for the end of their lease. A release of one message or more notifies the topic, so a loop of another
-    /// process claims them at once.
+    /// process claims them at once. An error or an exception of the notify gives the event 1408, and does not leave
+    /// <c>RunAsync</c> (D464).
     /// </summary>
     private async ValueTask ReleaseNotStartedAsync(List<T> messages, CancellationToken recordCt)
     {
@@ -367,20 +368,22 @@ internal sealed class DispatchLoop<T>(
         }
 
         logger.ClaimedMessagesReleased(work.Topic.Name, released.Value, messages.Count);
-        if (released.Value > 0)
+        if (released.Value > 0 && await NotifySafelyAsync(recordCt) is { } notifyError)
         {
-            await NotifyIgnoringFailuresAsync(recordCt);
+            logger.ReleasedMessagesNotifyFailed(
+                work.Topic.Name, notifyError.Type.Code, notifyError.Type.Name, notifyError.Message, notifyError.Exception);
         }
     }
 
-    private async ValueTask NotifyIgnoringFailuresAsync(CancellationToken recordCt)
+    private async ValueTask<Error?> NotifySafelyAsync(CancellationToken recordCt)
     {
         try
         {
-            _ = await signal.NotifyAsync(work.Topic, recordCt);
+            return await signal.NotifyAsync(work.Topic, recordCt);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            return Boundary.ErrorOf(exception);
         }
     }
 
