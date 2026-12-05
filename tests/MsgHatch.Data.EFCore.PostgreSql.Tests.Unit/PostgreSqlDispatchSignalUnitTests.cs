@@ -35,6 +35,12 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     /// <summary>A real time between two notifications, so the writer of the signal can try a write.</summary>
     private static readonly TimeSpan _timeForAWrite = TimeSpan.FromMilliseconds(20);
 
+    /// <summary>More than the listen timeout of 5 seconds (D461), and less than the default timeout of Npgsql, 15 seconds.</summary>
+    private static readonly TimeSpan _moreThanTheListenTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>More than a timeout of 1 second in the connection string, and less than the listen timeout of 5 seconds.</summary>
+    private static readonly TimeSpan _moreThanATimeoutOf1Second = TimeSpan.FromSeconds(3);
+
     private readonly ClosingListener _database = new();
     private readonly FakeTimeProvider _time = TestHost.NewFakeTime();
     private readonly DispatchSignalHost _host;
@@ -157,6 +163,34 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
 
         // Assert
         Assert.Equal(Errors.Unavailable, (await CompletedAsync(wait))?.Type);
+    }
+
+    [Fact]
+    public async Task WaitAsync_SilentDatabaseAndNoTimeoutInTheConnectionString_ReturnsUnavailableAfterTheListenTimeout_D461()
+    {
+        // Arrange
+        using var database = new SilentListener();
+        using var host = HostOn(ConnectionStringOf(database.Port), TestHost.NewFakeTime());
+
+        // Act
+        var error = await host.Signal.WaitAsync(_topic, Ct).AsTask().WaitAsync(_moreThanTheListenTimeout, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    [Fact]
+    public async Task WaitAsync_SilentDatabaseAndATimeoutInTheConnectionString_KeepsTheTimeoutOfTheConnectionString_D461()
+    {
+        // Arrange
+        using var database = new SilentListener();
+        using var host = HostOn($"{ConnectionStringOf(database.Port)};Timeout=1", TestHost.NewFakeTime());
+
+        // Act
+        var error = await host.Signal.WaitAsync(_topic, Ct).AsTask().WaitAsync(_moreThanATimeoutOf1Second, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, error?.Type);
     }
 
     [Fact]

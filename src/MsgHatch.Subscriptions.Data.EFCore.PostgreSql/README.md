@@ -37,6 +37,10 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 
 ## Version history
 
+### 0.23.0 (2026-12-05)
+
+- The package depends on `MsgHatch.Data.EFCore.PostgreSql` with the exact version 0.23.0 (D372), which gives the listening connection of the PostgreSQL signal a `Timeout` of 5 seconds (D461). Update the two packages together.
+
 ### 0.19.0 (2026-12-04)
 
 - `UseEntityFrameworkPostgreSqlSubscriptionStore` has `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because EF Core is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.

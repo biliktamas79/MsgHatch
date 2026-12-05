@@ -73,7 +73,8 @@ The listening connection needs a session of its own on the server:
 - A pooler in transaction mode, for example PgBouncer, does not support `LISTEN`. The connection string must reach the server, or a pooler in session mode.
 - The listening connection has no multiplexing, also when the connection string sets `Multiplexing=true`, because Npgsql does not wait for notifications in that mode.
 - A firewall that drops idle connections can end a listening connection with no error. So the listening connection has a keepalive of 30 seconds: Npgsql sends a message on it after each 30 seconds with no traffic. A `Keepalive` in the connection string, for example `Keepalive=60`, replaces the 30 seconds.
-- A host whose connection needs more than a connection string, for example a password provider, passes its `NpgsqlDataSource` to `UsePostgreSqlDispatchSignal(dataSource)`. The data source connects to the database of the stores. It must have no multiplexing, else the call throws `ArgumentException`. The listening connection then has the `Keepalive` of the data source, so set one, for example `Keepalive=30`. The host disposes the data source.
+- A server that takes the connection and never answers keeps a connect in its handshake until the connect timeout, and Npgsql does not cancel this wait. A stop of the host waits for the connect. So the listening connection has a `Timeout` of 5 seconds, and a stop waits at most 5 seconds for it. A `Timeout` in the connection string, for example `Timeout=15`, replaces the 5 seconds.
+- A host whose connection needs more than a connection string, for example a password provider, passes its `NpgsqlDataSource` to `UsePostgreSqlDispatchSignal(dataSource)`. The data source connects to the database of the stores. It must have no multiplexing, else the call throws `ArgumentException`. The listening connection then has the `Keepalive` and the `Timeout` of the data source, so set a `Keepalive`, for example `Keepalive=30`, and a short `Timeout`, for example `Timeout=5`. The host disposes the data source.
 
 ## JSON columns
 
@@ -136,6 +137,10 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
 ```
 
 ## Version history
+
+### 0.23.0 (2026-12-05)
+
+- The listening connection of the PostgreSQL signal gets a `Timeout` of 5 seconds when the connection string sets none (D461). Npgsql does not cancel a connect that waits for the answer to its SSL request, so before, a stop of the host waited up to 15 seconds for a server that takes the connection and never answers. A `Timeout` in the connection string, and the `Timeout` of a data source of the host, stay.
 
 ### 0.19.0 (2026-12-04)
 

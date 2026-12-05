@@ -16,8 +16,10 @@ namespace MsgHatch.Data.EFCore.PostgreSql;
 /// fallback wait (section 4.9), and the signal connects again after a pause of 5 seconds. The listening connection has no
 /// multiplexing, because Npgsql does not wait for notifications in that mode. It has the <c>Keepalive</c> of the connection
 /// string, or else 30 seconds, so Npgsql sends a message after each 30 seconds with no traffic, and a firewall that drops
-/// idle connections keeps it open. A pooler in transaction mode, for example PgBouncer, does not support <c>LISTEN</c>, so
-/// the connection string must reach the server or a pooler in session mode.
+/// idle connections keeps it open. It has the <c>Timeout</c> of the connection string, or else 5 seconds, because Npgsql
+/// does not cancel a connect that waits for the answer to its SSL request, and a stop waits for the connect (D461). A pooler
+/// in transaction mode, for example PgBouncer, does not support <c>LISTEN</c>, so the connection string must reach the
+/// server or a pooler in session mode.
 /// <para>
 /// <see cref="NotifyAsync"/> notifies the loops of the own process at once, and a writer in the background runs
 /// <c>SELECT pg_notify('msghatch_dispatch', @payload)</c> on a pooled connection, one time for each topic. The payload is
@@ -36,6 +38,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     private const string _notify = "SELECT pg_notify('msghatch_dispatch', @payload)";
 
     private const int _defaultKeepaliveSeconds = 30;
+    private const int _defaultConnectTimeoutSeconds = 5;
 
     private static readonly TimeSpan _pauseBeforeTheNextListen = TimeSpan.FromSeconds(5);
 
@@ -130,9 +133,21 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
             listen.KeepAlive = _defaultKeepaliveSeconds;
         }
 
+        if (!SetsATimeout(listen))
+        {
+            listen.Timeout = _defaultConnectTimeoutSeconds;
+        }
+
         var listenConnectionString = listen.ConnectionString;
         return () => new NpgsqlConnection(listenConnectionString);
     }
+
+    /// <summary>
+    /// Whether the connection string sets <c>Timeout</c>. <see cref="NpgsqlConnectionStringBuilder.Keys"/> lists only the keys
+    /// of the connection string, and <c>ContainsKey</c> is also true for a key that keeps its default.
+    /// </summary>
+    private static bool SetsATimeout(NpgsqlConnectionStringBuilder connectionString) =>
+        connectionString.Keys.Cast<string>().Contains(nameof(connectionString.Timeout), StringComparer.OrdinalIgnoreCase);
 
     private async Task WriteTheTopicsUntilDisposedAsync()
     {
