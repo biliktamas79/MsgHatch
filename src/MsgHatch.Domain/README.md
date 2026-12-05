@@ -456,6 +456,12 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ## Version history
 
+### 0.24.0 (2026-12-05)
+
+- Breaking: `IInboxDispatchStore` and `IOutboxDispatchStore` get `ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<T> messages, DateTime nowUtc, CancellationToken ct)` with no default implementation (D457, D459), so a dispatch store of the host implements it. The store releases each given message whose stored lease end equals the lease end of the given message: it sets `NextTryAtUtc` to `nowUtc`, ends the lease, and adds no try. It gives the number of the released messages.
+- At a stop, the dispatch loops release the claimed messages that no worker started, so these messages do not wait for the end of their lease. `ProcessPendingAsync` and `DispatchPendingAsync` release the messages of their batch that did not start before the cancel. A release of one message or more notifies the topic of the loop. The loop logs the Information event 1406 with both counts, or the Warning event 1407 for a store error or an exception (D458).
+- The new method `DeliveryState.ReleasedAt(DateTime? claimedLeaseUntilUtc, DateTime nowUtc)` gives the released state, or null when the message has no lease end or the two lease ends differ (D457).
+
 ### 0.23.0 (2026-12-05)
 
 - `TelemetryOptions` has `InboxTrace` of the new enum `InboxTraceMode`, in the section `Telemetry` under the root, and `ConfigureTelemetry` changes it in code (D453). The mode `Parent` makes the `process` span of the first try of an inbox message a child of its stored trace context, with a link to it and to the ambient span (D452). The default `Link` keeps the new trace with a link.

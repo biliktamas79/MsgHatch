@@ -41,6 +41,10 @@ A call of the store with a cancelled token gives `Errors.OperationCancelled`, an
 
 ## Version history
 
+### 0.24.0 (2026-12-05)
+
+- The package depends on `MsgHatch.Data.Sqlite` with the exact version 0.24.0 (D372), which releases the claimed messages that did not start at a stop of the host (D457). Update the two packages together.
+
 ### 0.22.0 (2026-12-05)
 
 - The package depends on `MsgHatch.Data.Sqlite` with the exact version 0.22.0 (D372), which adds `CheckHealthAsync` to its inbox store and its outbox store (D441). Update the two packages together.

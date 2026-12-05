@@ -50,6 +50,10 @@ The inbox store and the outbox store implement `CheckHealthAsync` of their dispa
 
 ## Version history
 
+### 0.24.0 (2026-12-05)
+
+- The inbox store and the outbox store implement `ReleaseAsync`: they release a claimed message that the same claim still has (D457), with no change of the stored format or the schema. The file of a released message moves from `claimed` to `pending`.
+
 ### 0.22.0 (2026-12-05)
 
 - The inbox store and the outbox store implement `CheckHealthAsync` with a read of the storage that changes no message (D441).
