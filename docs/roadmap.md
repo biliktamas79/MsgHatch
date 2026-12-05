@@ -6970,18 +6970,34 @@ Tests, each one failed first:
 - `ReadmeUnitTests` of `MsgHatch.Domain`: the options table of `TelemetryOptions` and the code blocks of the section "Traces and logs". `PublicSurfaceUnitTests` and `PublicRecordsUnitTests` of `MsgHatch.Domain` pass.
 - The new benchmark of item 5, in a Release run.
 
-Commits, one for each concern, with its tests and its README entries:
-1. "Plan phase 74 with D452 to D456 of the inbox trace mode and the linked trace id"
-2. "Add the parent mode of the inbox process span" (D452, D453)
-3. "Give the stored trace context to the outgoing messages of an inbox message with no span" (D455)
-4. "Log the trace id of the earlier stage in a scope of each inbox message and each send" (D454)
-5. "Measure the scope of the linked trace id in the dispatch benchmark" (item 5)
-6. "Describe the inbox trace mode and the linked trace id in the design and the READMEs" (items 6 and 7)
-7. "Raise the version to 0.23.0" (D456)
+Commits, one for each concern, with its tests and its README entries (status: done, version 0.23.0):
+1. `27bbdcf` "Plan phase 74 with D452 to D456 of the inbox trace mode and the linked trace id"
+2. `0536d39` "Add the parent mode of the inbox process span" (D452, D453)
+3. `c0a7b89` "Give the stored trace context to the outgoing messages of an inbox message with no span" (D455)
+4. `3c2d583` "Log the trace id of the earlier stage in a scope of each inbox message and each send" (D454)
+5. `092af95` "Measure the scope of the linked trace id in the dispatch benchmark" (item 5)
+6. `972ac6b` "Describe the inbox trace mode and the linked trace id in the design and the READMEs" (items 6 and 7)
+7. `a4e17db` "Raise the version to 0.23.0" (D456)
 8. "Record the commits and the checked facts of phase 74 in the plan"
 9. "Record phase 74 as done in README and AGENTS.md"
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.23.0, and `pwsh ./aot-check.ps1` passes with no change of its list. The phase changes no integration project. When the owner wants it, the owner checks one trace of an `AcceptAsync` in Seq with the parent mode, and the query of D454.
+
+Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with the .NET SDK 10.0.404 and .NET 10.0.15, with no download:
+
+| Fact | Source |
+|---|---|
+| Each fact of the code in the plan, from `7881d58` at 0.19.0, holds on `main` at `fc68d73`. Phase 72 added `ProviderAnswer` to `OutboxChannelWork`, which changes no item of the plan. | The code of `MsgHatch.Domain` at `fc68d73` |
+| `ActivityContext.TryParse` allocates 144 B for a valid trace parent: the texts of the trace id and of the span id. A text that it refuses allocates nothing. It accepts each version of 2 lowercase hexadecimal characters but `ff`, and does not check the 3 dashes. So `LinkedTraceScope` checks the same rule with no allocation, and makes the text of the trace id at the first read (D454). The scope tests have a row for each rule. | A probe program with .NET 10.0.15, `OutboxDispatcherUnitTests.LinkedTraceId.cs` |
+| The configuration binder takes the text `2` for the enum `InboxTraceMode`, and the validator then refuses the value at the start of the host. | `AddMsgHatch_UndefinedInboxTraceInTheSection_FailsTheStartupValidation` |
+| The ambient activity of the caller of `ProcessPendingAsync` flows into the pipeline. So in the parent mode, the span links to it, and with no listener, the outgoing messages got its id before D455. | `InboxProcessorUnitTests.Telemetry.cs`, and the test of D455 against the code of commit 2 |
+| `StartActivity` calls `ActivityStopped` also for a span that the sampler does not record, so the test of a stored context with the flag `00` reads the span with `Recorded` false. | `ProcessPendingAsync_ParentModeAndAStoredContextThatIsNotSampled_...` |
+| `Services.Configure` throws `ArgumentNullException` for a null action. So a break run with no null guard in `ConfigureTelemetry` passes its test, as it does for `ConfigureInboxDispatch`. | The break run B11 of commit 2 |
+| An `[OptionsValidator]` of a class with no attribute to validate does not build (SYSLIB1203). | The break run B9 of commit 2 |
+| Each new test failed first: 11 of 12 break runs of commit 2 (with the 2 builds of B6 and B9 again), the test of D455 against the code of commit 2, the 14 scope tests against the code of commit 3, and the 12 break runs of commit 4 failed their tests. | The break runs, restored with a write of the backup bytes and a new time, and compared |
+| The README tests of commit 6 fail when a code block of the section "Traces and logs" differs from its region, and when `telemetry.json` holds another mode. A wrong default in the options table of `TelemetryOptions` passes, because `ReadmeCheck.AssertOptionsTables` compares only the names of the options. | The break runs R1 to R3 of commit 6 |
+| In a Release run of `OutboxDispatcherPerfTests`, a send of `DispatchPendingAsync` allocates 123 B with no trace context, as after phase 72, and 275 B with a trace context and `ScopeLoggerProvider`, which takes the scopes and writes no record. So the scope adds 152 B for each send. The README says it. The run used `--inProcess` with the artifacts in a temporary folder. | `OutboxDispatcherPerfTests` in Release |
+| On `main` after the rebase onto `485a05a`, `pwsh ./coverage.ps1` passes: one build of the solution with no warning, 54 test projects with `--no-build`, 9444 tests passed, 2 skipped, 0 failed, and a line coverage of 96.6 %. `pwsh ./pack.ps1` passes with 46 packages of 0.23.0, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. The rebase changed no file under `src/`. Two earlier coverage runs before the rebase each failed on one timing test in code that the phase does not change: the 140 ms limit of `SqliteOutboxStoreUnitTests.AddAsync_AnotherConnectionHoldsTheWriteLockFor30Ms_CompletesWithin140Ms` (226 ms, and 435 of 435 passed alone), and `PostgreSqlDispatchSignalUnitTests.WaitAsync_SignalIsDisposedDuringTheWait_ReturnsUnavailable`, which `485a05a` fixes. | The three scripts |
 
 ### Phase 75: Give-back of the claimed messages that did not start, at a stop of the host
 
