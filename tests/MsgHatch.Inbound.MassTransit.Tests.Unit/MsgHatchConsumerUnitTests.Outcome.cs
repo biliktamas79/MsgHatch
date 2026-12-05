@@ -144,7 +144,7 @@ public sealed partial class MsgHatchConsumerUnitTests
             .Returns(call => CancelledAfterTheToken(started, call.ArgAt<CancellationToken>(2)));
         await using var provider = OrdersHost(notifications, static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
         var harness = await StartedHarness(provider);
-        var faults = new ConsumeFaultWatch();
+        var faults = new ConsumeWatch();
         harness.Bus.ConnectConsumeObserver(faults);
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
@@ -158,7 +158,7 @@ public sealed partial class MsgHatchConsumerUnitTests
         await stopping.WaitAsync(guard.Token);
 
         // Assert
-        var exception = Assert.IsType<OperationCanceledException>(await faults.FirstAsync(Ct));
+        var exception = Assert.IsType<OperationCanceledException>(await faults.FirstFaultAsync(Ct));
         Assert.True(exception.CancellationToken.IsCancellationRequested);
         await notifications.Received(1).ProcessAsync(
             Arg.Any<OrderPlaced>(), Arg.Any<MessageContext>(), Arg.Is<CancellationToken>(static t => t.IsCancellationRequested));

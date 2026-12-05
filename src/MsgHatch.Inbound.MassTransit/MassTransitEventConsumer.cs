@@ -1,6 +1,7 @@
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -11,11 +12,13 @@ namespace MsgHatch.Inbound.MassTransit;
 
 /// <summary>
 /// The MassTransit consumer of one message type (D417). MassTransit resolves it from the DI scope of each message, so
-/// <see cref="INotificationService"/> and the router get the scope of the message.
+/// <see cref="INotificationService"/> and the router get the scope of the message. The mode of the options selects
+/// <c>ProcessAsync</c> or <c>AcceptAsync</c> (D418).
 /// </summary>
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 internal sealed class MassTransitEventConsumer<TEvent>(
     INotificationService notifications,
+    IOptions<MassTransitInboundOptions> options,
     ILogger<MassTransitEventConsumer<TEvent>>? logger = null,
     MassTransitTenant<TEvent>? tenant = null) : IConsumer<TEvent>
     where TEvent : class
@@ -36,11 +39,25 @@ internal sealed class MassTransitEventConsumer<TEvent>(
             throw Failure(messageContext.Error!, context.MessageId);
         }
 
-        var result = await notifications.ProcessAsync(context.Message, messageContext.Value, context.CancellationToken);
-        if (result.IsError)
+        var error = options.Value.Mode == MassTransitInboundMode.Accept
+            ? await AcceptAsync(context, messageContext.Value)
+            : await ProcessAsync(context, messageContext.Value);
+        if (error is not null)
         {
-            throw FailureOfTheCall(result.Error!, context);
+            throw FailureOfTheCall(error, context);
         }
+    }
+
+    private async ValueTask<Error?> ProcessAsync(ConsumeContext<TEvent> context, MessageContext messageContext)
+    {
+        var result = await notifications.ProcessAsync(context.Message, messageContext, context.CancellationToken);
+        return result.IsError ? result.Error : null;
+    }
+
+    private async ValueTask<Error?> AcceptAsync(ConsumeContext<TEvent> context, MessageContext messageContext)
+    {
+        var inboxId = await notifications.AcceptAsync(context.Message, messageContext, context.CancellationToken);
+        return inboxId.IsError ? inboxId.Error : null;
     }
 
     /// <summary>

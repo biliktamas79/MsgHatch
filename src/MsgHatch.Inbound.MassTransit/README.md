@@ -35,6 +35,15 @@ bus.ReceiveEndpoint("orders", e =>
 
 A consumer of a message type makes MassTransit bind the exchange of the type to the queue of the endpoint, so the endpoint gets each `Publish` of the type and each `Send` to its queue. MassTransit makes a DI scope for each message, so `INotificationService` and the router get the scope of the message. When MassTransit makes the bus, `MsgHatchConsumer` throws `InvalidOperationException` when the host did not call `UseMassTransitInbound`, or when the event type has no `AddMessage` registration. A message type of MassTransit is a class with a namespace.
 
+## Modes
+
+The option `Mode` selects the call of the adapter for all message types of the host:
+
+- `Process`, the default, calls `ProcessAsync`. The adapter routes each event in the consume, and stores its outgoing messages. The host needs the role `Consumer`.
+- `Accept` calls `AcceptAsync`. The adapter adds each event to the inbox, and the inbox processor of a host with the role `Consumer` routes the event later. The host needs an inbox store with the lifetime `Singleton`. The inbox in the transaction of the host does not work, because the adapter never saves the context of the host.
+
+The startup validation of the host fails when the host does not meet the need of its mode, and the text names the fix.
+
 ## Message context
 
 The adapter makes the `MessageContext` of each event from the MassTransit message:
@@ -56,7 +65,7 @@ services.AddMsgHatch()
 
 ## Outcome of a consume
 
-- A result of `ProcessAsync` completes the message, also with failed or skipped routes. The pipeline logs each failed route, and a second try gives the same route error.
+- A result of `ProcessAsync` completes the message, also with failed or skipped routes. An inbox id of `AcceptAsync` also completes the message. The pipeline logs each failed route, and a second try gives the same route error.
 - An error makes the adapter throw `InvalidOperationException`, because MassTransit knows a failure only as an exception. The text names the event type, the message id, and the name and the code of the error type, never the message of the error. `InnerException` is the exception of the error when it has one, and `Data["MsgHatch.Transient"]` holds whether the error type is transient.
 - MassTransit then applies the retry policy of the endpoint, moves the message to the queue `{queue}_error` after the last try, and publishes `Fault<TEvent>`. With no retry policy, the first error moves the message. A permanent error moves the message too, so the error queue keeps the event for a fix and a move back.
 - A cancel of the consume gives `OperationCanceledException` with the token of the consume, so a stop of the bus is not a failure of the message. MassTransit cancels that token only when the stop token of the bus is cancelled, for example at the end of the shutdown timeout of the host. Until then, the stop waits for the consume.

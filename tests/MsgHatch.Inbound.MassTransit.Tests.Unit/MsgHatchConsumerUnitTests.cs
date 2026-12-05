@@ -135,10 +135,12 @@ public sealed partial class MsgHatchConsumerUnitTests
         Assert.StartsWith("MsgHatchConsumer<OrderPlaced> needs the inbound MassTransit adapter", Assert.IsType<InvalidOperationException>(exception).Message, StringComparison.Ordinal);
     }
 
-    private static ServiceProvider OrdersHost(INotificationService notifications, Action<IBusRegistrationContext, IReceiveEndpointConfigurator> endpoint)
+    private static ServiceProvider OrdersHost(
+        INotificationService notifications, Action<IBusRegistrationContext, IReceiveEndpointConfigurator> endpoint,
+        MassTransitInboundMode mode = MassTransitInboundMode.Process)
     {
         var services = TestHost.CreateServices();
-        services.AddMsgHatch().AddOrderMessages().UseMassTransitInbound();
+        services.AddMsgHatch().AddOrderMessages().UseMassTransitInbound(o => o.Mode = mode);
         services.AddTestBus(endpoint);
         services.ReplaceNotifications(notifications);
         return services.Build();
