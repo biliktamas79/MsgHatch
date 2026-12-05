@@ -407,6 +407,13 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ## Version history
 
+### 0.22.0 (2026-12-05)
+
+- Breaking: `IInboxDispatchStore` and `IOutboxDispatchStore` get `ValueTask<Error?> CheckHealthAsync(CancellationToken ct)`, so a host with its own dispatch store implements it (D439, D441).
+- The health checks of `Microsoft.Extensions.Diagnostics.HealthChecks`: `WithDispatchHealthCheck`, `WithInboxStoreHealthCheck`, `WithOutboxStoreHealthCheck`, `WithOutboxBacklogHealthCheck`, and `WithChannelHealthCheck`, with the options classes `DispatchCheckOptions`, `StoreCheckOptions`, `BacklogCheckOptions`, and `ChannelCheckOptions` (D430 to D436).
+- A channel check checks the provider of an idle channel in the background when its last answer is older than `ProviderCheckAfter` (D437).
+- The events 1505 and 1506 record a failed health check of the store of a tenant and its recovery, with the tenant id. The package depends on `Microsoft.Extensions.Diagnostics.HealthChecks` (D438).
+
 ### 0.18.0 (2026-12-04)
 
 - `PublishReceipt` and `PublishTry` have the init property `ProviderResponse`: the text of the reply of the provider for a success, with no status code, or null (D409). Their constructors and their deconstruction do not change. The dispatch copies the response from the receipt to the try, and `MsgHatchJson.DeserializeTries` reads a try with no `providerResponse` as null.

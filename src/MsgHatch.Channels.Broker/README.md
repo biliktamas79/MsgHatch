@@ -32,6 +32,10 @@ In the payload builder of a message type, `AsBroker(name, version, json)` regist
 
 ## Version history
 
+### 0.22.0 (2026-12-05)
+
+- `WithBrokerHealthCheck` adds the health check of the broker channel, with the options of its channel check (D432).
+
 ### 0.19.0 (2026-12-04)
 
 - The type parameter `TClient` of `UseBrokerClient<TClient>` has the attribute `DynamicallyAccessedMembers(PublicConstructors)`, so a trimmed host keeps the public constructors of the client (D399). The package sets `IsAotCompatible`, so the trim and AOT analyzers check its code in each build. The API does not change. A host that runs the trim analyzer and gives its own type parameter to `UseBrokerClient` gets IL2091, and adds the same attribute to its type parameter.

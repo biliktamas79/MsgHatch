@@ -190,6 +190,10 @@ The inbox store and the outbox store implement `CheckHealthAsync` of their dispa
 
 ## Version history
 
+### 0.22.0 (2026-12-05)
+
+- The inbox store and the outbox store implement `CheckHealthAsync` with a read of the storage that changes no message (D441).
+
 ### 0.19.0 (2026-12-04)
 
 - `UseEntityFrameworkStores`, `MigrateMsgHatchAsync`, `ScriptMsgHatchMigrations`, `MapMsgHatchInbox`, and `UseEntityFrameworkStoreDialect` have `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because EF Core is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.

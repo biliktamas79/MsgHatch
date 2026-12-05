@@ -50,6 +50,10 @@ The inbox store and the outbox store implement `CheckHealthAsync` of their dispa
 
 ## Version history
 
+### 0.22.0 (2026-12-05)
+
+- The inbox store and the outbox store implement `CheckHealthAsync` with a read of the storage that changes no message (D441).
+
 ### 0.19.0 (2026-12-04)
 
 - The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
