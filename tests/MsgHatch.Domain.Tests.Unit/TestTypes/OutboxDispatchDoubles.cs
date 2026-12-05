@@ -22,6 +22,8 @@ public sealed class OutboxDispatchDoubles
     private readonly Channel<RecordCall> _records = Channel.CreateUnbounded<RecordCall>();
     private readonly Channel<ReleaseCall> _releases = Channel.CreateUnbounded<ReleaseCall>();
     private readonly ConcurrentDictionary<ChannelId, ConcurrentQueue<ErrorOr<ClaimResult<OutgoingMessage>>>> _results = new();
+    private readonly TaskCompletionSource _releaseStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Func<int, ValueTask<ErrorOr<int>>> _releaseResult = static count => ValueTask.FromResult(ErrorOr<int>.ForValue(count));
 
     public OutboxDispatchDoubles()
     {
@@ -40,7 +42,8 @@ public sealed class OutboxDispatchDoubles
         {
             var messages = call.ArgAt<IReadOnlyList<OutgoingMessage>?>(0) ?? [];
             _releases.Writer.TryWrite(new ReleaseCall([.. messages], call.ArgAt<DateTime>(1), call.ArgAt<CancellationToken>(2).IsCancellationRequested));
-            return ValueTask.FromResult(ErrorOr<int>.ForValue(messages.Count));
+            _releaseStarted.TrySetResult();
+            return _releaseResult(messages.Count);
         });
         Store.GetDownChannelsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([])));
         Store.SetChannelDownAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
@@ -74,6 +77,14 @@ public sealed class OutboxDispatchDoubles
     public Task<ReleaseCall> NextReleaseAsync() => _releases.Reader.ReadAsync().AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System);
 
     public bool HasMoreReleases => _releases.Reader.TryPeek(out _);
+
+    /// <summary>Completes at the first call of <see cref="IOutboxDispatchStore.ReleaseAsync"/>.</summary>
+    public Task ReleaseStarted => _releaseStarted.Task;
+
+    /// <summary>Each release gives <paramref name="result"/> in place of the count of its messages.</summary>
+    public void ReleaseGives(ErrorOr<int> result) => _releaseResult = _ => ValueTask.FromResult(result);
+
+    public void ReleaseThrows(Exception exception) => _releaseResult = _ => ValueTask.FromException<ErrorOr<int>>(exception);
 
     public ServiceProvider Build(Action<DispatchOptions>? dispatch = null, Action<MsgHatchBuilder>? more = null, params ITransport[] transports)
     {

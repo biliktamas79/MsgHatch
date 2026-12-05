@@ -440,7 +440,7 @@ public sealed partial class OutboxDispatcherUnitTests
         OutgoingMessage[] messages = [AMessage(), AMessage(), AMessage()];
         _doubles.ClaimsGive(TestChannel.Id, Claim(messages));
         var sendStarted = new TaskCompletionSource();
-        var transport = TestTransports.NeverCompleting(TestChannel.Id, sendStarted);
+        var transport = TestTransports.EndingAfter(TestChannel.Id, sendStarted, _doubles.ReleaseStarted);
         await using var provider = _doubles.Build(
             static o => (o.EnablePolling, o.MaxDegreeOfParallelism, o.QueueCapacity) = (false, 1, 4), transports: transport);
         var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);

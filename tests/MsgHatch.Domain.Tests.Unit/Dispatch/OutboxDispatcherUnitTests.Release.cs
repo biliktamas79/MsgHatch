@@ -36,7 +36,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         var signal = ASignalThatDoesNotWork();
-        _doubles.Store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(0)));
+        _doubles.ReleaseGives(0);
         await using var provider = BuildWithAStopAfterTheFirstSend(b => b.UseDispatchSignal(_ => signal), out var stopAsync);
 
         // Act
@@ -54,7 +54,7 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task RunAsync_StoreErrorAtTheRelease_LogsTheEvent1407WithTheErrorCodeAndReturns_D458()
     {
         // Arrange
-        _doubles.Store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.Unavailable)));
+        _doubles.ReleaseGives(new Error(Errors.Unavailable));
         await using var provider = BuildWithAStopAfterTheFirstSend(more: null, out var stopAsync);
 
         // Act
@@ -72,7 +72,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         var thrown = new InvalidOperationException("store");
-        _doubles.Store.ReleaseAsync(default!, default, Ct).ThrowsAsyncForAnyArgs(thrown);
+        _doubles.ReleaseThrows(thrown);
         await using var provider = BuildWithAStopAfterTheFirstSend(more: null, out var stopAsync);
 
         // Act
@@ -123,6 +123,74 @@ public sealed partial class OutboxDispatcherUnitTests
         Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, release.TokenCancelled));
     }
 
+    [Fact]
+    public async Task RunAsync_StopDuringASendThatIgnoresItsToken_ReleasesTheQueuedMessagesBeforeTheSendEnds_D464()
+    {
+        // Arrange
+        OutgoingMessage[] messages = [AMessage(), AMessage(), AMessage()];
+        _doubles.ClaimsGive(TestChannel.Id, Claim(messages));
+        var sendStarted = new TaskCompletionSource();
+        var sendEnds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var provider = _doubles.Build(
+            static o => (o.EnablePolling, o.MaxDegreeOfParallelism, o.QueueCapacity) = (false, 1, 4),
+            transports: TestTransports.EndingAfter(TestChannel.Id, sendStarted, sendEnds.Task));
+        var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
+        await sendStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        var stopping = running.StopAsync();
+        var release = await _doubles.NextReleaseAsync();
+        sendEnds.SetResult();
+        await stopping;
+
+        // Assert
+        OutgoingMessage[] notStarted = [messages[1], messages[2]];
+        Assert.Equal(notStarted, release.Messages);
+        Assert.Equal((false, false), (release.TokenCancelled, _doubles.HasMoreReleases));
+    }
+
+    [Fact]
+    public async Task RunAsync_NotifyThrowsAfterTheRelease_ReturnsAndLogsTheEvent1406WithTheCount_D464()
+    {
+        // Arrange
+        var signal = ASignalThatDoesNotWork();
+        signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("signal"));
+        await using var provider = BuildWithAStopAfterTheFirstSend(b => b.UseDispatchSignal(_ => signal), out var stopAsync);
+
+        // Act
+        var exception = await Record.ExceptionAsync(stopAsync);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1406);
+        Assert.Equal(((Exception?)null, "2"), (exception, record.GetStructuredStateValue("Released")));
+    }
+
+    [Fact]
+    public async Task DispatchPendingAsync_CancelDuringASendThatIgnoresItsToken_ReleasesTheTwoThatDidNotStartBeforeTheSendEnds_D464()
+    {
+        // Arrange
+        OutgoingMessage[] messages = [AMessage(), AMessage(), AMessage()];
+        _doubles.ClaimsGive(TestChannel.Id, Claim(messages));
+        var sendStarted = new TaskCompletionSource();
+        var sendEnds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var provider = _doubles.Build(
+            static o => o.MaxDegreeOfParallelism = 1, transports: TestTransports.EndingAfter(TestChannel.Id, sendStarted, sendEnds.Task));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var dispatching = provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, stop.Token).AsTask();
+        await sendStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        await stop.CancelAsync();
+        var release = await _doubles.NextReleaseAsync();
+        sendEnds.SetResult();
+
+        // Assert
+        var summary = await dispatching.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        OutgoingMessage[] notStarted = [messages[1], messages[2]];
+        Assert.Equal(notStarted, release.Messages);
+        Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, _doubles.HasMoreReleases));
+    }
+
     private static IDispatchSignal ASignalThatDoesNotWork()
     {
         var signal = Substitute.For<IDispatchSignal>();
@@ -131,8 +199,8 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     /// <summary>
-    /// Starts a loop with one worker, whose send of the first of three claimed messages never completes. The stop then
-    /// releases the two other messages.
+    /// Starts a loop with one worker, whose send of the first of three claimed messages ignores its token, and ends only
+    /// after the release starts. The stop then releases the two other messages in one call (D464).
     /// </summary>
     private ServiceProvider BuildWithAStopAfterTheFirstSend(Action<MsgHatchBuilder>? more, out Func<Task> stopAsync)
     {
@@ -140,7 +208,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var sendStarted = new TaskCompletionSource();
         var provider = _doubles.Build(
             static o => (o.EnablePolling, o.MaxDegreeOfParallelism, o.QueueCapacity) = (false, 1, 4), more,
-            TestTransports.NeverCompleting(TestChannel.Id, sendStarted));
+            TestTransports.EndingAfter(TestChannel.Id, sendStarted, _doubles.ReleaseStarted));
         var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         stopAsync = async () =>
         {

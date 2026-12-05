@@ -27,6 +27,26 @@ public static class TestTransports
         return transport;
     }
 
+    /// <summary>
+    /// A transport whose send ignores its token, and completes only after <paramref name="end"/> completes.
+    /// <paramref name="sendStarted"/> completes at the first send.
+    /// </summary>
+    public static ITransport EndingAfter(ChannelId channel, TaskCompletionSource sendStarted, Task end)
+    {
+        var transport = Substitute.For<ITransport>();
+        transport.Channel.Returns(channel);
+        transport.SendAsync(default!, default, default)
+            .ReturnsForAnyArgs(_ => new ValueTask<ErrorOr<PublishReceipt>>(WaitForTheEndAsync(sendStarted, end)));
+        return transport;
+    }
+
+    private static async Task<ErrorOr<PublishReceipt>> WaitForTheEndAsync(TaskCompletionSource sendStarted, Task end)
+    {
+        sendStarted.TrySetResult();
+        await end.WaitAsync(TestHost.HangGuard, TimeProvider.System);
+        return new Error(Errors.OperationCancelled);
+    }
+
     private static async Task<ErrorOr<PublishReceipt>> WaitUntilCancelledAsync(TaskCompletionSource sendStarted, CancellationToken ct)
     {
         sendStarted.TrySetResult();

@@ -40,10 +40,11 @@ public sealed partial class InboxProcessorUnitTests
     {
         // Arrange
         var signal = AnInboxSignalThatDoesNotWork();
+        var notified = SignalsTheNotify(signal);
         await using var provider = Build(OneWorker(b => b.UseDispatchSignal(_ => signal)));
         await AddAsync(provider, AMessage());
         await AddAsync(provider, AMessage());
-        var running = await RunUntilTheFirstRouteAsync(provider);
+        var running = await RunUntilTheFirstRouteAsync(provider, notified.Task);
 
         // Act
         await running.DisposeAsync();
@@ -59,8 +60,9 @@ public sealed partial class InboxProcessorUnitTests
         var signal = AnInboxSignalThatDoesNotWork();
         var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
         store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(0)));
+        var releaseStarted = SignalsTheRelease(store);
         await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store).UseDispatchSignal(_ => signal)));
-        var running = await RunUntilTheFirstRouteAsync(provider);
+        var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted.Task);
 
         // Act
         await running.DisposeAsync();
@@ -79,8 +81,9 @@ public sealed partial class InboxProcessorUnitTests
         // Arrange
         var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
         store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.Unavailable)));
+        var releaseStarted = SignalsTheRelease(store);
         await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store)));
-        var running = await RunUntilTheFirstRouteAsync(provider);
+        var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted.Task);
 
         // Act
         var exception = await Record.ExceptionAsync(running.DisposeAsync().AsTask);
@@ -99,8 +102,9 @@ public sealed partial class InboxProcessorUnitTests
         var thrown = new InvalidOperationException("store");
         var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
         store.ReleaseAsync(default!, default, Ct).ThrowsAsyncForAnyArgs(thrown);
+        var releaseStarted = SignalsTheRelease(store);
         await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store)));
-        var running = await RunUntilTheFirstRouteAsync(provider);
+        var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted.Task);
 
         // Act
         var exception = await Record.ExceptionAsync(running.DisposeAsync().AsTask);
@@ -151,6 +155,77 @@ public sealed partial class InboxProcessorUnitTests
         Assert.Equal(leases, messages.Select(m => Stored(provider, m).Delivery.LeaseUntilUtc).Order());
     }
 
+    [Fact]
+    public async Task RunAsync_StopDuringARouteThatIgnoresItsToken_ReleasesTheQueuedMessagesBeforeTheRouteEnds_D464()
+    {
+        // Arrange
+        ReceivedMessage[] messages = [AMessage(), AMessage(), AMessage()];
+        var store = AStoreThatClaimsOnce(messages);
+        var releaseStarted = SignalsTheRelease(store);
+        var routeEnds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store)));
+        var running = await RunUntilTheFirstRouteAsync(provider, routeEnds.Task);
+
+        // Act
+        var stopping = running.StopAsync();
+        await releaseStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        routeEnds.SetResult();
+        await stopping;
+
+        // Assert
+        ReceivedMessage[] notStarted = [messages[1], messages[2]];
+        _ = store.Received(1).ReleaseAsync(
+            Arg.Is<IReadOnlyList<ReceivedMessage>>(m => m.SequenceEqual(notStarted)), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RunAsync_NotifyThrowsAfterTheRelease_ReturnsAndLogsTheEvent1406WithTheCount_D464()
+    {
+        // Arrange
+        var signal = AnInboxSignalThatDoesNotWork();
+        signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("signal"));
+        var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(2)));
+        var releaseStarted = SignalsTheRelease(store);
+        await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store).UseDispatchSignal(_ => signal)));
+        var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted.Task);
+
+        // Act
+        var exception = await Record.ExceptionAsync(running.DisposeAsync().AsTask);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1406);
+        Assert.Equal(((Exception?)null, "2"), (exception, record.GetStructuredStateValue("Released")));
+    }
+
+    [Fact]
+    public async Task ProcessPendingAsync_CancelDuringARouteThatIgnoresItsToken_ReleasesTheTwoThatDidNotStartBeforeTheRouteEnds_D464()
+    {
+        // Arrange
+        ReceivedMessage[] messages = [AMessage(), AMessage(), AMessage()];
+        var store = AStoreThatClaimsOnce(messages);
+        var releaseStarted = SignalsTheRelease(store);
+        var routeStarted = new TaskCompletionSource();
+        var routeEnds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        RouterEndsAfter(routeStarted, routeEnds.Task);
+        await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store)));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var processing = provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, stop.Token).AsTask();
+        await routeStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        await stop.CancelAsync();
+        await releaseStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        routeEnds.SetResult();
+
+        // Assert
+        var summary = await processing.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        ReceivedMessage[] notStarted = [messages[1], messages[2]];
+        Assert.Equal(Errors.OperationCancelled, summary.Error?.Type);
+        _ = store.Received(1).ReleaseAsync(
+            Arg.Is<IReadOnlyList<ReceivedMessage>>(m => m.SequenceEqual(notStarted)), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
     private static Action<MsgHatchBuilder> OneWorker(Action<MsgHatchBuilder>? more = null) => b =>
     {
         b.ConfigureInboxDispatch(static o => (o.EnablePolling, o.MaxDegreeOfParallelism) = (false, 1));
@@ -165,6 +240,42 @@ public sealed partial class InboxProcessorUnitTests
         var running = new RunningLoop(provider.GetRequiredService<IInboxProcessor>().RunAsync);
         await routeStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
         return running;
+    }
+
+    /// <summary>Starts the loop, and waits for the first route, which ignores its token and ends only after <paramref name="routeEnds"/>.</summary>
+    private async Task<RunningLoop> RunUntilTheFirstRouteAsync(ServiceProvider provider, Task routeEnds)
+    {
+        var routeStarted = new TaskCompletionSource();
+        RouterEndsAfter(routeStarted, routeEnds);
+        var running = new RunningLoop(provider.GetRequiredService<IInboxProcessor>().RunAsync);
+        await routeStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        return running;
+    }
+
+    private void RouterEndsAfter(TaskCompletionSource routeStarted, Task routeEnds) =>
+        _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(call => EndAfterAsync(routeStarted, routeEnds, call.ArgAt<CancellationToken>(1)));
+
+    private static async ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> EndAfterAsync(
+        TaskCompletionSource routeStarted, Task routeEnds, CancellationToken ct)
+    {
+        routeStarted.TrySetResult();
+        await routeEnds.WaitAsync(TestHost.HangGuard, TimeProvider.System, CancellationToken.None);
+        ct.ThrowIfCancellationRequested();
+        return ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]);
+    }
+
+    private static TaskCompletionSource SignalsTheRelease(IInboxDispatchStore store)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.WhenForAnyArgs(static s => s.ReleaseAsync(default!, default, default)).Do(_ => started.TrySetResult());
+        return started;
+    }
+
+    private static TaskCompletionSource SignalsTheNotify(IDispatchSignal signal)
+    {
+        var notified = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        signal.WhenForAnyArgs(static s => s.NotifyAsync(default, default)).Do(_ => notified.TrySetResult());
+        return notified;
     }
 
     private void RouterNeverCompletes(TaskCompletionSource routeStarted) =>

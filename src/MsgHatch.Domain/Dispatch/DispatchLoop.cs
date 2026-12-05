@@ -11,7 +11,7 @@ namespace MsgHatch.Domain.Dispatch;
 /// worker gives to it, and the poll delay (D102, D103). A claim round that throws, for example a health check of a
 /// transport of the host, is logged, and the loop tries again after the poll delay (section 4.12). The loop keeps the time and
 /// the error of its last claim for the health checks (D436), in volatile fields with no allocation. At the stop, it
-/// releases each claimed message that no worker started (D458).
+/// releases each claimed message that no worker started at once, while the started messages end (D458, D464).
 /// </summary>
 /// <typeparam name="T">The message type.</typeparam>
 internal sealed class DispatchLoop<T>(
@@ -19,6 +19,10 @@ internal sealed class DispatchLoop<T>(
     : IDispatchLoopState
     where T : class
 {
+    private const int _positionNotStarted = 0;
+    private const int _positionStarted = 1;
+    private const int _positionReleased = 2;
+
     private readonly Lock _gate = new();
     private DateTime? _givenAtUtc;
     private CancellationTokenSource? _wake;
@@ -79,6 +83,7 @@ internal sealed class DispatchLoop<T>(
         List<T> notStarted = [];
         Task[] workers =
             [.. Enumerable.Range(0, options.MaxDegreeOfParallelism).Select(_ => WorkAsync(queue.Reader, notStarted, record.Token, ct))];
+        Task releaseOfTheQueue;
         try
         {
             await ClaimUntilCancelledAsync(queue, ct);
@@ -86,15 +91,23 @@ internal sealed class DispatchLoop<T>(
         finally
         {
             queue.Writer.TryComplete();
+            releaseOfTheQueue = ReleaseNotStartedAsync(TakeQueued(queue.Reader), record.Token).AsTask();
         }
 
         await Task.WhenAll(workers);
-        while (queue.Reader.TryRead(out var message))
+        await releaseOfTheQueue;
+        await ReleaseNotStartedAsync(notStarted, record.Token);
+    }
+
+    private static List<T> TakeQueued(ChannelReader<T> reader)
+    {
+        List<T> queued = [];
+        while (reader.TryRead(out var message))
         {
-            notStarted.Add(message);
+            queued.Add(message);
         }
 
-        await ReleaseNotStartedAsync(notStarted, record.Token);
+        return queued;
     }
 
     public async ValueTask<ErrorOr<DispatchSummary>> RunOnceAsync(int batchSize, CancellationToken ct)
@@ -109,22 +122,26 @@ internal sealed class DispatchLoop<T>(
         work.AfterClaim(claimed.Value);
         var messages = claimed.Value.Messages;
         var outcomes = new ItemOutcome[messages.Count];
-        var started = new bool[messages.Count];
+        var states = new int[messages.Count];
         using var record = new RecordToken(time, ct);
+        var processing = Parallel.ForAsync(
+            0, messages.Count,
+            new ParallelOptions { MaxDegreeOfParallelism = options.MaxDegreeOfParallelism, CancellationToken = ct },
+            async (position, token) =>
+            {
+                if (TryStart(states, position))
+                {
+                    outcomes[position] = (await work.ProcessAsync(messages[position], record.Token, token)).Outcome;
+                }
+            });
         try
         {
-            await Parallel.ForAsync(
-                0, messages.Count,
-                new ParallelOptions { MaxDegreeOfParallelism = options.MaxDegreeOfParallelism, CancellationToken = ct },
-                async (position, token) =>
-                {
-                    started[position] = true;
-                    outcomes[position] = (await work.ProcessAsync(messages[position], record.Token, token)).Outcome;
-                });
+            await processing.WaitAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            await ReleaseNotStartedAsync([.. messages.Where((_, position) => !started[position])], record.Token);
+            await Task.WhenAll(
+                ReleaseNotStartedAsync(TakeNotStarted(messages, states), record.Token).AsTask(), EndOfTheStartedAsync(processing, ct));
             throw;
         }
 
@@ -132,6 +149,34 @@ internal sealed class DispatchLoop<T>(
         return new DispatchSummary(
             messages.Count, outcomes.Count(static o => o == ItemOutcome.Succeeded), outcomes.Count(static o => o == ItemOutcome.Retried),
             outcomes.Count(static o => o == ItemOutcome.Failed));
+    }
+
+    private static bool TryStart(int[] states, int position) =>
+        Interlocked.CompareExchange(ref states[position], _positionStarted, _positionNotStarted) == _positionNotStarted;
+
+    private static List<T> TakeNotStarted(IReadOnlyList<T> messages, int[] states)
+    {
+        List<T> notStarted = [];
+        for (var position = 0; position < messages.Count; position++)
+        {
+            if (Interlocked.CompareExchange(ref states[position], _positionReleased, _positionNotStarted) == _positionNotStarted)
+            {
+                notStarted.Add(messages[position]);
+            }
+        }
+
+        return notStarted;
+    }
+
+    private static async Task EndOfTheStartedAsync(Task processing, CancellationToken ct)
+    {
+        try
+        {
+            await processing;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
     }
 
     private async Task ClaimUntilCancelledAsync(Channel<T> queue, CancellationToken ct)
@@ -324,7 +369,18 @@ internal sealed class DispatchLoop<T>(
         logger.ClaimedMessagesReleased(work.Topic.Name, released.Value, messages.Count);
         if (released.Value > 0)
         {
+            await NotifyIgnoringFailuresAsync(recordCt);
+        }
+    }
+
+    private async ValueTask NotifyIgnoringFailuresAsync(CancellationToken recordCt)
+    {
+        try
+        {
             _ = await signal.NotifyAsync(work.Topic, recordCt);
+        }
+        catch (Exception)
+        {
         }
     }
 
