@@ -234,6 +234,48 @@ A channel check has the named options of the channel name in the section `Channe
 | `TrafficWindow` | `TimeSpan` | `00:01:00` | 0 to 1 hour. The greatest age of a claim of the outbox loop of the channel whose down state the check accepts in place of a store call. 0 turns this off. |
 | `ProviderCheckAfter` | `TimeSpan?` | `00:05:00` | 1 minute to 1 day. The greatest age of the last answer of the provider before a run starts a provider check. Only code sets null, which turns the provider check off. |
 
+## Traces and logs
+
+A host turns on the traces and the metrics of MsgHatch in its OpenTelemetry setup with `AddSource(MsgHatchTelemetry.SourceName)` and `AddMeter(MsgHatchTelemetry.MeterName)` (D131). The `process` span of `ProcessAsync` is a child of the current span, for example the span of an HTTP request. Each `send` span starts a new trace, with a link to the trace context of its outgoing message (D132).
+
+The `process` span of the inbox processor follows `InboxTrace` of `TelemetryOptions` (D452, D453):
+- `Link`, the default, starts a new trace with a link to the trace context that `AcceptAsync` stored. The messaging semantic conventions recommend this mode.
+- `Parent` makes the span of the first try of a message a child of the stored trace context, with a link to that context, and a link to the current span of the loop when it has one. So a backend that builds a trace only from the parent ids, for example Seq, shows the request and the inbox stage in one trace. A retry starts a new trace with a link, as in the link mode, so the hours of the retries do not stretch the trace of the request.
+
+[//]: # (snippet: telemetry)
+```csharp
+services.AddMsgHatch()
+    .UseInMemoryStores()
+    .ConfigureTelemetry(o => o.InboxTrace = InboxTraceMode.Parent);
+```
+
+[//]: # (snippet: telemetry)
+```json
+{
+  "MsgHatch": {
+    "Telemetry": {
+      "InboxTrace": "Parent"
+    }
+  }
+}
+```
+
+The parent mode has these trade-offs:
+- The sampling decision of the caller also applies to the inbox stage. A stored context with the flag "not sampled" gives a span that the OpenTelemetry SDK does not record, and the outgoing messages carry the id of that span with the same flag.
+- A retry is a trace of its own, so the first try and a retry of the same message look different.
+- A tail sampler that waits a fixed time for the spans of a trace can decide before a late `process` span arrives, for example after a long wait in the inbox.
+
+When the inbox processor starts no span, because no listener samples it, each outgoing message gets the stored trace context of its received message (D455). So a later send links to the trace of the caller, also in a process with no listener on the source `MsgHatch`.
+
+The inbox loop and the outbox loop of each channel begin the logger scope `LinkedTraceId` for each claimed message with a stored trace context (D454). Its value is the trace id of that context, as 32 lowercase hexadecimal characters: the trace of the request for the inbox stage of an `AcceptAsync`, and the trace of the `process` span for a send. Each log record of the work of the message gets it: the events of MsgHatch, of the channel packages, of the router, and of the template engines, and the records of host code and of the libraries that the work calls. So the Seq query `@TraceId = 'A' or LinkedTraceId = 'A'` finds the logs of the trace `A` and of the stage after it. With the parent mode, the sends of the first try of an inbox message are also in the result. A message with no stored context begins no scope.
+
+A provider writes the property only when it writes scopes:
+- The OpenTelemetry logging provider needs `IncludeScopes = true`, in `AddOpenTelemetry` of the logging builder or in the section `Logging:OpenTelemetry`. Its OTLP exporter then writes the property as an attribute of the log record.
+- `Serilog.Extensions.Logging` adds the property to each event with no setting.
+- The console provider needs `IncludeScopes = true`, for example in `AddSimpleConsole`, and then writes `LinkedTraceId:{id}`.
+
+A scope allocates 152 B for each message in the dispatch benchmark, which has a provider that takes the scopes and writes no record. With the OpenTelemetry provider, a scope allocated 208 B, and with no logger nothing. The scope makes the text of the trace id only when a provider reads it.
+
 ## Extension points
 
 A host or a package replaces a part of MsgHatch through one interface and its setup method. The store, channel, and signal packages call these setup methods in their own `Use...` methods.
@@ -355,6 +397,13 @@ The tenants of `UseConfiguredTenants` are in the section `Tenants` under the roo
   }
 }
 ```
+
+The traces of the inbox stage have the section `Telemetry` under the root, by default `MsgHatch:Telemetry` (D453). `ConfigureTelemetry` changes them in code, and a value from code wins:
+
+[//]: # (options: TelemetryOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `InboxTrace` | `InboxTraceMode` | `Link` | `Link` or `Parent` (D452). A value that the enum does not define fails. The trace of the `process` span of the inbox processor. |
 
 [//]: # (snippet: options)
 ```json

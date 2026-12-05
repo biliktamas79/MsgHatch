@@ -84,7 +84,7 @@ e.MsgHatchConsumer<OrderPlaced>(context);
 
 ## Trace
 
-The adapter has no span of its own (D421). When the host listens to the source `MassTransit`, the `process` span of MsgHatch is a child of the consume span of MassTransit, in the trace of the producer. With no listener on `MassTransit`, MassTransit makes no span, and the `process` span starts a new trace. So a host that wants the `process` span in the trace of the producer adds `AddSource("MassTransit")` and `AddSource("MsgHatch")` to its tracer setup. Each send starts a new trace, with a link to the `process` span (D132).
+The adapter has no span of its own (D421). When the host listens to the source `MassTransit`, the `process` span of MsgHatch is a child of the consume span of MassTransit, in the trace of the producer. With no listener on `MassTransit`, MassTransit makes no span, and the `process` span starts a new trace. So a host that wants the `process` span in the trace of the producer adds `AddSource("MassTransit")` and `AddSource("MsgHatch")` to its tracer setup. Each send starts a new trace, with a link to the `process` span (D132). With the mode `Accept`, the inbox processor links its `process` span to the span of MassTransit (D421). With `Accept` and the parent mode of `InboxTrace` of `MsgHatch.Domain` (D452), the `process` span of the first try is a child of that span.
 
 ## Move from a hand-written consumer
 

@@ -11,6 +11,7 @@ using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Telemetry;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Traffic;
 using MsgHatch.Tests.Shared;
@@ -28,7 +29,7 @@ public sealed class ReadmeUnitTests
         ReadmeCheck.AssertOptionsTables(
             typeof(MsgHatchOptions), typeof(DispatchOptions), typeof(RetryOptions), typeof(ChannelDownOptions),
             typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions), typeof(ConfiguredTenantOptions), typeof(TenantCacheOptions),
-            typeof(DispatchCheckOptions), typeof(StoreCheckOptions), typeof(BacklogCheckOptions), typeof(ChannelCheckOptions));
+            typeof(DispatchCheckOptions), typeof(StoreCheckOptions), typeof(BacklogCheckOptions), typeof(ChannelCheckOptions), typeof(TelemetryOptions));
 
     [Fact]
     public async Task UseConfiguredTenants_ExampleOfTheReadme_GivesTheIdsInTheOrderOfTheSettings()
@@ -96,6 +97,39 @@ public sealed class ReadmeUnitTests
         Assert.Equal(
             [("msghatch-dispatch", true, false), ("msghatch-inbox-store", false, true), ("msghatch-outbox-store", false, true), ("msghatch-outbox-backlog", false, true)],
             checks);
+    }
+
+    [Fact]
+    public async Task ConfigureTelemetry_ExampleOfTheReadme_SelectsTheParentMode_D452()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+
+        // Act
+        #region readme:telemetry
+        services.AddMsgHatch()
+            .UseInMemoryStores()
+            .ConfigureTelemetry(o => o.InboxTrace = InboxTraceMode.Parent);
+        #endregion
+        await using var provider = services.Build();
+
+        // Assert
+        Assert.Equal(InboxTraceMode.Parent, provider.GetRequiredService<IOptions<TelemetryOptions>>().Value.InboxTrace);
+    }
+
+    [Fact]
+    public async Task AddMsgHatch_TelemetrySettingsOfTheReadme_SelectTheParentMode_D453()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("telemetry.json"));
+        services.AddMsgHatch().UseInMemoryStores();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TelemetryOptions>>().Value;
+
+        // Assert
+        Assert.Equal(InboxTraceMode.Parent, options.InboxTrace);
     }
 
     [Fact]
