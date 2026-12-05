@@ -111,6 +111,10 @@ The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`:
 
 ## Version history
 
+### 0.24.2 (2026-12-05)
+
+- The package depends on `MsgHatch.Data.EFCore` with the exact version 0.24.2 (D372), which catches an exception of the inbox wake after the commit of the host (D469). Update the two packages together.
+
 ### 0.24.0 (2026-12-05)
 
 - The package depends on `MsgHatch.Data.EFCore` with the exact version 0.24.0 (D372), which releases the claimed messages that did not start at a stop of the host (D457). Update the two packages together.

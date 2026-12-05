@@ -473,6 +473,10 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 
 ## Version history
 
+### 0.24.2 (2026-12-05)
+
+- A failed notify after a resume of a channel or a retry of messages gives the Warning event 1805, and a failed notify after a channel check that marks a channel up gives the Warning event 1409. The command or the check keeps its result (D469). Before, an error of the notify was dropped with no log, and an exception failed the command after the store held the change, or skipped the event 1403 of a provider check.
+
 ### 0.24.1 (2026-12-05)
 
 - At a stop, the dispatch loops release the claimed messages that no worker started at once, while the running pipelines and sends end (D464). Before, the release waited for each running pipeline and send and for their records, so a slow send or store could use up the 5 seconds of D383 before the release. A message that a worker reads after the stop goes into a second release after the workers end. `ProcessPendingAsync` and `DispatchPendingAsync` release the positions of their batch that did not start at the cancel at once.

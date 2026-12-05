@@ -190,6 +190,10 @@ The inbox store and the outbox store implement `CheckHealthAsync` of their dispa
 
 ## Version history
 
+### 0.24.2 (2026-12-05)
+
+- An exception of the notify after the save or the commit of the host no longer leaves the save or the commit, and gives the event 2700 with the exception (D469). Before, it left `SaveChangesAsync` or the commit after the database held the change, and after a sync save or commit it ended as an unobserved task exception with no log.
+
 ### 0.24.0 (2026-12-05)
 
 - The inbox store and the outbox store implement `ReleaseAsync`: they release a claimed message that the same claim still has (D457), with no change of the stored format or the schema. One `ExecuteUpdate` releases the messages of one lease end, and for the inbox of one tenant (D462).
