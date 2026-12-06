@@ -19,7 +19,7 @@ public sealed class ErrorProblemsUnitTests
         { nameof(Errors.CredentialsUnavailable), 503 },
         { nameof(Errors.UnsupportedVersion), 500 },
         { nameof(Errors.RateLimited), 429 },
-        { nameof(Errors.OperationCancelled), 500 },
+        { nameof(Errors.OperationCancelled), 499 },
         { nameof(Errors.Uninitialized), 500 },
         { nameof(Errors.Exception), 500 },
         { nameof(Errors.Unavailable), 503 },
