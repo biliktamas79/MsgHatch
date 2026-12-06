@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text;
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
@@ -127,6 +128,26 @@ public sealed class FileSystemInboxStoreUnitTests()
         // Assert
         Assert.Equal(message.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
     }
+
+    [Fact]
+    public async Task GetAsync_MessageFileThatIsNotJson_GivesTheSentenceWithThePathInsideTheStoreAndThePosition_D499()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var file = Assert.Single(StoreFolders.MessageFiles(Store.RootPath, "inbox"));
+        File.WriteAllText(file, "nmarker-7f3a"); // the message file holds no JSON literal
+
+        // Act
+        var read = await TenantStore(T1).GetAsync(message.Delivery.Id, Ct);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
+        Assert.Matches(SentenceOf($"inbox/pending/{Path.GetFileName(file)}", "JsonReaderException"), read.Error?.Message);
+    }
+
+    /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>
+    private static string SentenceOf(string file, string exceptionType) =>
+        $@"^The file store cannot read the JSON of the file {Regex.Escape(file)}\. Correct the file, or move it out of the folder of the store\. {exceptionType} \(line 0, byte \d+\)$";
 
     [Fact]
     public async Task ClaimDueAsync_FileThatTheCodeCannotRead_MovesItToTheFailedFolderAndClaimsTheOtherMessage()

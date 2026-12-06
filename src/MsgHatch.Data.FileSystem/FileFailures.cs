@@ -8,15 +8,20 @@ namespace MsgHatch.Data.FileSystem;
 /// system failure gives <see cref="Errors.Unavailable"/>, and a file that a person changed into invalid JSON gives
 /// <see cref="Errors.SerializationFailed"/>. A file of a newer format version gives <see cref="Errors.UnsupportedVersion"/> (D376).
 /// A name of more than 255 characters gives <see cref="Errors.ValidationFailed"/>, because a retry cannot store it (D385).
-/// The error of a file that a store cannot read names the file by its name, with no folder path, so that a person can find
-/// it (D397, D490). The message of each error of an exception holds the name of the exception type and its
-/// <see cref="Exception.HResult"/>, never the text of the exception (D490). A fixed sentence of the cause comes first for a
+/// The error of a file that a store cannot read names the file by its path inside the store, the path relative to the root
+/// folder of the store with <c>/</c> between its parts, so that a person can find it, and holds no folder of the machine
+/// (D397, D499). A path that is not under the root folder gives only the file name. A file with invalid JSON gives one form
+/// for each read: "The file store cannot read the JSON of the file {file}. Correct the file, or move it out of the folder of
+/// the store.", and then the type and the position of the JSON error (D498). The message of each error of an exception holds
+/// the name of the exception type and its <see cref="Exception.HResult"/>, never the text of the exception (D490). A fixed sentence of the cause comes first for a
 /// refused access, a failed file operation, and a name that is too long (D496). An <see cref="InvalidDataException"/> keeps
 /// its message, because the library throws it with its own text.
 /// </summary>
 internal static class FileFailures
 {
     private const int _maxNameLength = 255;
+
+    private const string _messageOfTheFile = "MsgHatch.FileStore.MessageOfTheFile";
 
     private static readonly char[] _separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
 
@@ -61,19 +66,23 @@ internal static class FileFailures
     }
 
     /// <summary>Names the file in the error of a read of the file.</summary>
-    public static ErrorOr<T> InFile<T>(this ErrorOr<T> read, string path) => read.IsError ? InFile(read.Error!, path) : read;
+    public static ErrorOr<T> InFile<T>(this ErrorOr<T> read, string root, string path) => read.IsError ? InFile(read.Error!, root, path) : read;
 
     /// <summary>Names the file in the error of a read of the file, and gives the fix for a file with invalid JSON or an invalid value.</summary>
-    public static Error InFile(Error error, string path) => error with
+    public static Error InFile(Error error, string root, string path) => error with
     {
         Message = error.Exception is JsonException or ArgumentException
-            ? InvalidJson(path, error.Message)
-            : $"The file store cannot read the file {Path.GetFileName(path)}. {error.Message}",
+            ? InvalidJson(root, path, error.Message)
+            : $"The file store cannot read the file {FileOf(root, path)}. {error.Message}",
     };
 
-    /// <summary>Runs a read of the JSON of a file, and names the file in a <see cref="JsonException"/> of the read.</summary>
+    /// <summary>
+    /// Runs a read of the JSON of a file. A <see cref="JsonException"/> of the read keeps the message of the file in its
+    /// <see cref="Exception.Data"/>, and goes on to <see cref="Run"/>, so its error has the same sentence as an error of
+    /// <see cref="InFile(Error, string, string)"/> (D499, D503).
+    /// </summary>
     /// <exception cref="JsonException">The file holds invalid JSON.</exception>
-    public static T ReadJson<T>(string path, Func<T> read)
+    public static T ReadJson<T>(string root, string path, Func<T> read)
     {
         try
         {
@@ -81,13 +90,26 @@ internal static class FileFailures
         }
         catch (JsonException exception)
         {
-            throw new JsonException(
-                InvalidJson(path, exception.Message), exception.Path, exception.LineNumber, exception.BytePositionInLine, exception);
+            exception.Data[_messageOfTheFile] = InvalidJson(root, path, StoreErrorTexts.OfJson(exception));
+            throw;
         }
     }
 
-    private static string InvalidJson(string path, string? reason) =>
-        $"The file store cannot read the JSON of the file {Path.GetFileName(path)}. Correct the file, or move it out of the folder of the store. {reason}";
+    /// <summary>
+    /// The file of a message: the path inside the store, with <c>/</c> between its parts on each operating system, or the file
+    /// name for a path that is not under the root folder (D499).
+    /// </summary>
+    public static string FileOf(string root, string path)
+    {
+        var relative = Path.GetRelativePath(root, path);
+        return IsOutsideTheRoot(relative) ? Path.GetFileName(path) : relative.Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+    private static bool IsOutsideTheRoot(string relative) =>
+        Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+    private static string InvalidJson(string root, string path, string? reason) =>
+        $"The file store cannot read the JSON of the file {FileOf(root, path)}. Correct the file, or move it out of the folder of the store. {reason}";
 
     private static Error? ErrorOf(Exception exception) => exception switch
     {
@@ -101,7 +123,7 @@ internal static class FileFailures
             $"The user of the process must have read and write access to the folder of the file store. {StoreErrorTexts.WithHResult(exception)}",
             exception),
         IOException => new Error(Errors.Unavailable, $"A file operation of the file store failed. {StoreErrorTexts.WithHResult(exception)}", exception),
-        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
+        JsonException json => new Error(Errors.SerializationFailed, json.Data[_messageOfTheFile] as string ?? StoreErrorTexts.OfJson(json), exception),
         InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };

@@ -105,7 +105,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         ValueTask.FromResult(FileFailures.Run(() => ErrorOr<IReadOnlyList<ChannelDown>>.ForValue(
         [
             .. ChannelFolders().Select(static folder => StateFilesOf(folder).LastOrDefault()).OfType<string>()
-                .Select(static path => ReadStateFile(path).ToDown()).OfType<ChannelDown>(),
+                .Select(path => ReadStateFile(path).ToDown()).OfType<ChannelDown>(),
         ])));
 
     /// <inheritdoc />
@@ -196,7 +196,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         }
 
         var content = File.ReadAllBytes(path);
-        var message = _json.DeserializeOutgoing(content).InFile(path);
+        var message = _json.DeserializeOutgoing(content).InFile(RootPath, path);
         if (message.IsError)
         {
             return message.Error;
@@ -207,7 +207,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             return ErrorOr<OutgoingMessageHistory?>.ForValue(null);
         }
 
-        var tries = OutboxFile.ReadTries(id, content).InFile(path);
+        var tries = OutboxFile.ReadTries(id, content).InFile(RootPath, path);
         return tries.IsError ? tries.Error : new OutgoingMessageHistory(message.Value, tries.Value);
     }
 
@@ -342,7 +342,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         }
 
         var oldContent = File.ReadAllBytes(path);
-        var stored = _json.DeserializeOutgoing(oldContent).InFile(path);
+        var stored = _json.DeserializeOutgoing(oldContent).InFile(RootPath, path);
         if (stored.IsError || stored.Value.Delivery.TryCount != publishTry.TryNumber - 1)
         {
             return stored.Error;
@@ -424,7 +424,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     }
 
     /// <summary>Reads a state file, or gives null when another caller holds it open with no sharing.</summary>
-    private static ChannelState? StateFileOrNull(string path)
+    private ChannelState? StateFileOrNull(string path)
     {
         try
         {
@@ -455,10 +455,10 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     /// Reads a state file with a share of delete. Windows renames a file through a handle with delete access, so a reader
     /// that does not share delete fails on the file that a parallel <see cref="TryAddState"/> just named.
     /// </summary>
-    private static ChannelState ReadStateFile(string path)
+    private ChannelState ReadStateFile(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        return VersionedFile.Read(stream, FileStoreJsonContext.Default.ChannelState, path);
+        return VersionedFile.Read(stream, FileStoreJsonContext.Default.ChannelState, RootPath, path);
     }
 
     private static OutgoingMessage Leased(OutgoingMessage message, DateTime leaseUntilUtc) =>

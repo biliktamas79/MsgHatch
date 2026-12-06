@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
@@ -169,6 +170,25 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task ClaimDueAsync_StateFileThatIsNotJson_GivesTheSentenceWithThePathInsideTheStoreAndThePosition_D499()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        WriteChannelFile(_firstStateFile, "nmarker-7f3a"); // the state file holds no JSON literal
+
+        // Act
+        var result = await ClaimAsync();
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Matches(SentenceOf("outbox/^test/states/0000000001.json", "JsonReaderException"), result.Error?.Message);
+    }
+
+    /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>
+    private static string SentenceOf(string file, string exceptionType) =>
+        $@"^The file store cannot read the JSON of the file {Regex.Escape(file)}\. Correct the file, or move it out of the folder of the store\. {exceptionType} \(line 0, byte \d+\)$";
+
+    [Fact]
     public async Task ClaimDueAsync_SecondStoreOnTheSameFolder_ClaimsTheMessageOfTheFirstStore()
     {
         // Arrange
@@ -303,7 +323,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
-    public async Task GetAsync_FileThatIsNotJson_NamesTheFileWithNoFolderPath_D490()
+    public async Task GetAsync_MessageFileThatIsNotJson_GivesTheSentenceWithThePathInsideTheStoreAndThePosition_D499()
     {
         // Arrange
         var id = Guid.NewGuid();
@@ -314,14 +334,11 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var history = await Store.For(TenantKey.None).GetAsync(id, Ct);
 
         // Assert
-        var message = Assert.IsType<string>(history.Error?.Message);
-        Assert.Equal(
-            (true, false),
-            (message.Contains(fileName, StringComparison.Ordinal), message.Contains(Store.RootPath, StringComparison.OrdinalIgnoreCase)));
+        Assert.Matches(SentenceOf($"outbox/^test/failed/{fileName}", "JsonReaderException"), history.Error?.Message);
     }
 
     [Fact]
-    public async Task GetAsync_FileOfANewerSchemaVersion_NamesTheFileWithNoFolderPath_D490()
+    public async Task GetAsync_FileOfANewerSchemaVersion_NamesThePathInsideTheStoreWithNoRootFolder_D499()
     {
         // Arrange
         var id = Guid.NewGuid();
@@ -333,9 +350,9 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         var message = Assert.IsType<string>(history.Error?.Message);
-        Assert.Equal(
-            ((ErrorType?)Errors.UnsupportedVersion, true, false),
-            (history.Error?.Type, message.Contains(fileName, StringComparison.Ordinal), message.Contains(Store.RootPath, StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(Errors.UnsupportedVersion, history.Error?.Type);
+        Assert.Contains($"outbox/^test/failed/{fileName}", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Store.RootPath, message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

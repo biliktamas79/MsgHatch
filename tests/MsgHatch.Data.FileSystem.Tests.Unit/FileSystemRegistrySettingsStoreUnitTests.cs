@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -119,6 +120,25 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         // Assert
         Assert.Equal(Errors.SerializationFailed, entries.Error?.Type);
     }
+
+    [Fact]
+    public async Task GetEntriesAsync_ChannelFileThatIsNotJson_GivesTheSentenceWithThePathInsideTheStoreAndThePosition_D499()
+    {
+        // Arrange
+        Directory.CreateDirectory(Path.Combine(Store.RootPath, "registry", "channels"));
+        await File.WriteAllTextAsync(Path.Combine(Store.RootPath, "registry", "channels", "X.json"), "nmarker-7f3a", Ct); // the file holds no JSON literal
+
+        // Act
+        var entries = await Store.GetEntriesAsync(Ct);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, entries.Error?.Type);
+        Assert.Matches(SentenceOf("registry/channels/X.json", "JsonReaderException"), entries.Error?.Message);
+    }
+
+    /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>
+    private static string SentenceOf(string file, string exceptionType) =>
+        $@"^The file store cannot read the JSON of the file {Regex.Escape(file)}\. Correct the file, or move it out of the folder of the store\. {exceptionType} \(line 0, byte \d+\)$";
 
     [Theory]
     [InlineData("channels", """{"schemaVersion":2,"channel":"X","enabled":true,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""")]

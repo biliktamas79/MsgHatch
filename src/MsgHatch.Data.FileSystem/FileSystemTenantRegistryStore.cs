@@ -63,10 +63,10 @@ public sealed class FileSystemTenantRegistryStore : ITenantRegistryStore
         return path;
     }
 
-    private static TenantEntry ReadFile(string path)
+    private TenantEntry ReadFile(string path)
     {
         using var stream = File.OpenRead(path);
-        return VersionedFile.Read(stream, FileStoreJsonContext.Default.TenantEntry, path);
+        return VersionedFile.Read(stream, FileStoreJsonContext.Default.TenantEntry, RootPath, path);
     }
 
     private Error? Create(TenantEntry entry) =>

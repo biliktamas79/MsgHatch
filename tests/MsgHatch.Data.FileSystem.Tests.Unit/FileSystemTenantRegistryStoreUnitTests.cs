@@ -102,7 +102,7 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
     }
 
     [Fact]
-    public async Task GetTenantAsync_FileOfANewerSchemaVersion_NamesTheFileWithNoFolderPath_D490()
+    public async Task GetTenantAsync_FileOfANewerSchemaVersion_NamesThePathInsideTheStoreWithNoRootFolder_D499()
     {
         // Arrange
         await WriteTenantFileAsync("north.json", """{"schemaVersion":2,"tenant":"north","revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}"""); // the version 2 is newer than the code
@@ -112,13 +112,12 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
 
         // Assert
         var message = Assert.IsType<string>(entry.Error?.Message);
-        Assert.Equal(
-            (true, false),
-            (message.Contains("north.json", StringComparison.Ordinal), message.Contains(Store.RootPath, StringComparison.OrdinalIgnoreCase)));
+        Assert.Contains("registry/tenants/north.json", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Store.RootPath, message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public async Task GetTenantAsync_FileThatIsNotJsonWithAMarker_GivesTheTypeAndThePositionAndNoMarker_D498()
+    public async Task GetTenantAsync_FileThatIsNotJsonWithAMarker_GivesTheSentenceWithThePathInsideTheStoreAndThePosition_D499()
     {
         // Arrange
         await WriteTenantFileAsync("north.json", "nmarker-7f3a"); // the file holds no JSON literal
@@ -127,10 +126,8 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var entry = await Store.GetTenantAsync(North, Ct);
 
         // Assert
-        var message = Assert.IsType<string>(entry.Error?.Message);
-        Assert.Equal(
-            (Errors.SerializationFailed, true, false),
-            (entry.Error?.Type, Regex.IsMatch(message, @"^JsonException \(line 0, byte \d+\)$"), message.Contains("marker-7f3a", StringComparison.Ordinal)));
+        Assert.Equal(Errors.SerializationFailed, entry.Error?.Type);
+        Assert.Matches(SentenceOf("registry/tenants/north.json", "JsonReaderException"), entry.Error?.Message);
     }
 
     [Fact]
@@ -193,6 +190,10 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         // Assert
         Assert.Equal((Errors.Unavailable, stored), (error?.Type, await StoredAsync(North)));
     }
+
+    /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>
+    private static string SentenceOf(string file, string exceptionType) =>
+        $@"^The file store cannot read the JSON of the file {Regex.Escape(file)}\. Correct the file, or move it out of the folder of the store\. {exceptionType} \(line 0, byte \d+\)$";
 
     private string TenantFile(string name) => Path.Combine(Store.RootPath, "registry", "tenants", name);
 

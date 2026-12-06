@@ -70,15 +70,15 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         return path;
     }
 
-    private static IEnumerable<T> ReadAll<T>(string folder, JsonTypeInfo<T> json) =>
+    private IEnumerable<T> ReadAll<T>(string folder, JsonTypeInfo<T> json) =>
         Directory.Exists(folder)
             ? [.. Directory.EnumerateFiles(folder, "*.json").Select(path => ReadFile(path, json))]
             : [];
 
-    private static T ReadFile<T>(string path, JsonTypeInfo<T> json)
+    private T ReadFile<T>(string path, JsonTypeInfo<T> json)
     {
         using var stream = File.OpenRead(path);
-        return VersionedFile.Read(stream, json, path);
+        return VersionedFile.Read(stream, json, RootPath, path);
     }
 
     private Error? Save<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf) =>

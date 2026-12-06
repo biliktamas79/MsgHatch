@@ -26,14 +26,14 @@ internal static class VersionedFile
 
     /// <exception cref="JsonException">The file holds no JSON object, or a version that is not a number.</exception>
     /// <exception cref="InvalidDataException">The version of the file is newer than the code.</exception>
-    public static T Read<T>(Stream stream, JsonTypeInfo<T> json, string path) => FileFailures.ReadJson(path, () =>
+    public static T Read<T>(Stream stream, JsonTypeInfo<T> json, string root, string path) => FileFailures.ReadJson(root, path, () =>
     {
         var file = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException("The file must hold a JSON object.");
         var version = VersionOf(file);
         return version > _currentSchemaVersion
             ? throw new InvalidDataException(string.Create(
                 CultureInfo.InvariantCulture,
-                $"The schema version of the file {Path.GetFileName(path)} must be at most {_currentSchemaVersion}, the version of this code. It is {version}. Update the MsgHatch packages to the version that wrote the file."))
+                $"The schema version of the file {FileFailures.FileOf(root, path)} must be at most {_currentSchemaVersion}, the version of this code. It is {version}. Update the MsgHatch packages to the version that wrote the file."))
             : file.Deserialize(json)!;
     });
 

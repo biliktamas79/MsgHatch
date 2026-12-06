@@ -165,11 +165,11 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     {
         try
         {
-            return FileFailures.ReadJson(path, () => ReadDocument(path).ToSubscription(_settingsJson)).InFile(path);
+            return FileFailures.ReadJson(RootPath, path, () => ReadDocument(path).ToSubscription(_settingsJson)).InFile(RootPath, path);
         }
         catch (ArgumentException exception)
         {
-            return FileFailures.InFile(new Error(Errors.SerializationFailed, exception.Message, exception), path);
+            return FileFailures.InFile(new Error(Errors.SerializationFailed, exception.Message, exception), RootPath, path);
         }
     }
 
@@ -188,7 +188,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     /// <summary>The rules 2.4.1 to 2.4.3 of the subscription domain, under the lock of the owner folder (D385).</summary>
     private bool ConflictsWithASubscriptionOfTheOwner(Subscription subscription) =>
         FilesOf(OwnerFolder(subscription.Type, subscription.Owner))
-            .Select(path => FileFailures.ReadJson(path, () => ReadDocument(path)))
+            .Select(path => FileFailures.ReadJson(RootPath, path, () => ReadDocument(path)))
             .Any(stored => stored.Id != subscription.Id && ConflictsWith(stored, subscription));
 
     private static bool ConflictsWith(SubscriptionFile stored, Subscription subscription) =>
