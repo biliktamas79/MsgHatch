@@ -32,7 +32,7 @@ public sealed partial class RegistryEndpointsUnitTests
         }));
 
         // Act
-        var response = await host.Client.PostAsync(new Uri($"/registry/channels/{channel}/check", UriKind.Relative), content: null, Ct);
+        var response = await host.Client.SendAsync(CheckRequestOf(channel), Ct);
 
         // Assert
         Assert.Equal(
@@ -73,11 +73,14 @@ public sealed partial class RegistryEndpointsUnitTests
     public async Task PostChannelCheck_ChannelThatIsNotValidOrNotRegistered_GivesItsStatus(string channel, HttpStatusCode expected)
     {
         // Act
-        var response = await _host.Client.PostAsync(new Uri($"/registry/channels/{channel}/check", UriKind.Relative), content: null, Ct);
+        var response = await _host.Client.SendAsync(CheckRequestOf(channel), Ct);
 
         // Assert
         Assert.Equal(expected, response.StatusCode);
     }
+
+    /// <summary>The check has no body, so the request sends <c>{}</c> as JSON, as the HTTP client does (D487).</summary>
+    private static HttpRequestMessage CheckRequestOf(string channel) => RequestOf("POST", $"/registry/channels/{channel}/check", "{}");
 
     private static string? TextOf(object? argument) => argument switch
     {

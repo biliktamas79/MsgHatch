@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
@@ -12,7 +13,9 @@ namespace MsgHatch.AspNetCore;
 /// own access rule. Each group requires authorization, so the default policy of the host applies (D474). The host adds its
 /// policy on each returned group, for example with <c>.RequireAuthorization("DeliveryAdmin")</c> and
 /// <c>.RequireAuthorization("DeliveryContent")</c>, and both policies apply. A host that wants anonymous routes calls
-/// <c>.AllowAnonymous()</c> on the returned group. The three groups have one prefix.
+/// <c>.AllowAnonymous()</c> on the returned group. The three groups have one prefix. Each group checks the content type in
+/// one filter: a <c>POST</c> or a <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c>
+/// with a body that is not JSON (D487).
 /// </summary>
 public static class DeliveryEndpoints
 {
@@ -92,6 +95,7 @@ public static class DeliveryEndpoints
     {
         var options = new DeliveryEndpointOptions();
         configure?.Invoke(options);
-        return routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization();
+        return routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization()
+            .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
     }
 }

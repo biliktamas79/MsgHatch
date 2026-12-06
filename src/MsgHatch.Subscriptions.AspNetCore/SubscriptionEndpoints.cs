@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Identity;
@@ -19,7 +20,9 @@ public static class SubscriptionEndpoints
     /// accept each company id and user id, so they are for administrators. Each route requires authorization, so the
     /// default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its
     /// policy on the returned group, for example with <c>.RequireAuthorization("SubscriptionAdmin")</c>, and both policies
-    /// apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
+    /// apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. A <c>POST</c> or
+    /// a <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c> with a body that is not
+    /// JSON (D487).
     /// <see cref="MapMsgHatchMySubscriptions"/> maps the routes of the end users as a separate group (D357).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
@@ -33,7 +36,8 @@ public static class SubscriptionEndpoints
         ArgumentNullException.ThrowIfNull(prefix);
         var options = new SubscriptionEndpointOptions();
         configure?.Invoke(options);
-        var group = routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization();
+        var group = routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization()
+            .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
         new SubscriptionRoutes(signedInUser: null, signedInTenant: null, signedInChannels: null).MapTo(group);
         SubscriptionRoutes.MapVerificationTo(group);
         return group;
@@ -48,7 +52,9 @@ public static class SubscriptionEndpoints
     /// <see cref="IServiceProviderIsService"/> and resolves no source, and services with no such service count as a host
     /// with a tenant source (D494). Each route requires authorization, so the default policy of the host applies, and a host
     /// with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply.
-    /// A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
+    /// A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. A <c>POST</c> or a
+    /// <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c> with a body that is not
+    /// JSON (D487).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="configure">The options, with <see cref="MySubscriptionEndpointOptions.CurrentUser"/>.</param>
@@ -77,7 +83,8 @@ public static class SubscriptionEndpoints
                 nameof(configure));
         }
 
-        var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me).RequireAuthorization();
+        var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me).RequireAuthorization()
+            .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
         HashSet<ChannelId> channels = [.. options.Channels];
         new SubscriptionRoutes(currentUser, options.CurrentTenant, channels).MapTo(group);
         return group;

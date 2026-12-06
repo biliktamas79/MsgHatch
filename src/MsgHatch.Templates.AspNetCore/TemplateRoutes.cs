@@ -66,60 +66,54 @@ internal static class TemplateRoutes
 
     private static Task<IResult> SaveTemplateAsync(
         HttpContext context, string messageType, string language, string part, string kind, string? companyId) =>
-        !context.Request.HasReadableJsonContentType()
-            ? Task.FromResult<IResult>(TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType))
-            : RunAsync(context, async (ITemplateCommands commands) =>
+        RunAsync(context, async (ITemplateCommands commands) =>
+        {
+            var lookup = LookupOf(messageType, language, part, kind, companyId);
+            if (lookup.IsError)
             {
-                var lookup = LookupOf(messageType, language, part, kind, companyId);
-                if (lookup.IsError)
-                {
-                    return Problem(lookup.Error);
-                }
+                return Problem(lookup.Error);
+            }
 
-                var body = await ReadAsync(context, _json.TemplateSaveRequest);
-                return body.IsError ? Problem(body.Error) : Json(
-                    await commands.SaveTemplateAsync(lookup.Value, body.Value.Text, body.Value.Version, context.RequestAborted),
-                    TemplateEntryResponse.From,
-                    _json.TemplateEntryResponse);
-            });
+            var body = await ReadAsync(context, _json.TemplateSaveRequest);
+            return body.IsError ? Problem(body.Error) : Json(
+                await commands.SaveTemplateAsync(lookup.Value, body.Value.Text, body.Value.Version, context.RequestAborted),
+                TemplateEntryResponse.From,
+                _json.TemplateEntryResponse);
+        });
 
     private static Task<IResult> CheckTemplateAsync(
         HttpContext context, string messageType, string language, string part, string kind, string? companyId) =>
-        !context.Request.HasReadableJsonContentType()
-            ? Task.FromResult<IResult>(TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType))
-            : RunAsync(context, async (ITemplateQueries queries) =>
+        RunAsync(context, async (ITemplateQueries queries) =>
+        {
+            var lookup = LookupOf(messageType, language, part, kind, companyId);
+            if (lookup.IsError)
             {
-                var lookup = LookupOf(messageType, language, part, kind, companyId);
-                if (lookup.IsError)
-                {
-                    return Problem(lookup.Error);
-                }
+                return Problem(lookup.Error);
+            }
 
-                var body = await ReadAsync(context, _json.TemplateCheckRequest);
-                return body.IsError ? Problem(body.Error) : Json(
-                    await queries.CheckTemplateAsync(lookup.Value, body.Value.Text, context.RequestAborted),
-                    static issues => [.. issues.Select(TemplateIssueResponse.From)],
-                    _json.IReadOnlyListTemplateIssueResponse);
-            });
+            var body = await ReadAsync(context, _json.TemplateCheckRequest);
+            return body.IsError ? Problem(body.Error) : Json(
+                await queries.CheckTemplateAsync(lookup.Value, body.Value.Text, context.RequestAborted),
+                static issues => [.. issues.Select(TemplateIssueResponse.From)],
+                _json.IReadOnlyListTemplateIssueResponse);
+        });
 
     private static Task<IResult> PreviewTemplateAsync(
         HttpContext context, string messageType, string language, string part, string kind, string? companyId) =>
-        !context.Request.HasReadableJsonContentType()
-            ? Task.FromResult<IResult>(TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType))
-            : RunAsync(context, async (ITemplateQueries queries) =>
+        RunAsync(context, async (ITemplateQueries queries) =>
+        {
+            var lookup = LookupOf(messageType, language, part, kind, companyId);
+            if (lookup.IsError)
             {
-                var lookup = LookupOf(messageType, language, part, kind, companyId);
-                if (lookup.IsError)
-                {
-                    return Problem(lookup.Error);
-                }
+                return Problem(lookup.Error);
+            }
 
-                var body = await ReadAsync(context, _json.TemplatePreviewRequest);
-                return body.IsError ? Problem(body.Error) : Json(
-                    await queries.PreviewTemplateAsync(lookup.Value, body.Value.Text, context.RequestAborted),
-                    static previews => [.. previews.Select(TemplatePreviewResponse.From)],
-                    _json.IReadOnlyListTemplatePreviewResponse);
-            });
+            var body = await ReadAsync(context, _json.TemplatePreviewRequest);
+            return body.IsError ? Problem(body.Error) : Json(
+                await queries.PreviewTemplateAsync(lookup.Value, body.Value.Text, context.RequestAborted),
+                static previews => [.. previews.Select(TemplatePreviewResponse.From)],
+                _json.IReadOnlyListTemplatePreviewResponse);
+        });
 
     private static Task<IResult> DeleteTemplateAsync(
         HttpContext context, string messageType, string language, string part, string kind, string? companyId) =>

@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Api.Contracts;
@@ -68,18 +67,9 @@ internal static class DeliveryRoutes
             return id.IsError ? Problem(id.Error!) : NoContent(await commands.PauseChannelAsync(id.Value, body.Note, context.RequestAborted));
         }));
 
-    /// <summary>
-    /// The resume has no body, but a content type that is not JSON gives 415 and calls no service, as
-    /// <see cref="WithBodyAsync"/> does. So a form of another site cannot post it (D156, D385).
-    /// </summary>
     private static Task<IResult> ResumeAsync(HttpContext context, string channel) =>
         RunGlobalAsync(context, async commands =>
         {
-            if (!context.Request.HasReadableJsonContentType())
-            {
-                return UnsupportedMediaType();
-            }
-
             var id = ChannelOf(channel);
             return id.IsError ? Problem(id.Error!) : NoContent(await commands.ResumeChannelAsync(id.Value, context.RequestAborted));
         });
@@ -193,23 +183,15 @@ internal static class DeliveryRoutes
         new([.. page.Items.Select(response)], page.Next is { } next ? DeliveryApiRoutes.CursorText(next) : null);
 
     /// <summary>
-    /// Reads the JSON body, and runs the action with it. A content type that is not JSON gives 415 and calls no
-    /// service, so a form of another site cannot post a body as text (D156). Invalid JSON gives 400 with the error type
-    /// <see cref="Errors.ValidationFailed"/>.
+    /// Reads the JSON body, and runs the action with it. The filter of the route group checked the content type before
+    /// (D487). Invalid JSON gives 400 with the error type <see cref="Errors.ValidationFailed"/>.
     /// </summary>
     public static async Task<IResult> WithBodyAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo, Func<T, Task<IResult>> action)
         where T : class
     {
-        if (!context.Request.HasReadableJsonContentType())
-        {
-            return UnsupportedMediaType();
-        }
-
         var body = await ReadAsync(context, typeInfo);
         return body.IsError ? Problem(body.Error!) : await action(body.Value);
     }
-
-    private static ProblemHttpResult UnsupportedMediaType() => TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType);
 
     private static async Task<ErrorOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
         where T : class

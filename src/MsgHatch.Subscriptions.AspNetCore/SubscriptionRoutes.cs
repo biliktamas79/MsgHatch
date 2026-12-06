@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
@@ -44,11 +43,6 @@ internal sealed class SubscriptionRoutes(
 
     private static async Task<IResult> VerifyAsync(HttpContext context)
     {
-        if (!context.Request.HasReadableJsonContentType())
-        {
-            return UnsupportedMediaType();
-        }
-
         var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
         if (key.IsError)
         {
@@ -116,11 +110,6 @@ internal sealed class SubscriptionRoutes(
     private Task<IResult> CreateAsync(HttpContext context) =>
         RunAsync(context, async caller =>
         {
-            if (!context.Request.HasReadableJsonContentType())
-            {
-                return UnsupportedMediaType();
-            }
-
             var draft = caller.DraftOf(await ReadAsync(context, _json.SubscriptionRequest));
             if (draft.IsError)
             {
@@ -141,11 +130,6 @@ internal sealed class SubscriptionRoutes(
     private Task<IResult> UpdateAsync(HttpContext context, Guid id) =>
         RunAsync(context, async caller =>
         {
-            if (!context.Request.HasReadableJsonContentType())
-            {
-                return UnsupportedMediaType();
-            }
-
             var request = await ReadAsync(context, _json.SubscriptionRequest);
             var draft = caller.DraftOf(request);
             if (draft.IsError)
@@ -209,7 +193,4 @@ internal sealed class SubscriptionRoutes(
 
     private static IResult Json<T, TResponse>(ErrorOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
         result.IsError ? Problem(result.Error) : TypedResults.Json(toResponse(result.Value), typeInfo);
-
-
-    private static ProblemHttpResult UnsupportedMediaType() => TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType);
 }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using MsgHatch.Domain.Identity;
@@ -14,9 +15,12 @@ public static class TemplateEndpoints
     /// templates, and the read, the save, and the delete of one part at <c>{prefix}/{messageType}/{language}/{part}/{kind}</c>
     /// (D231). Each route takes the optional query parameters <c>companyId</c> and <c>tenantId</c>, and uses the services of
     /// <see cref="TenantKey.For"/> that tenant, or of <see cref="TenantKey.None"/>, when
-    /// <see cref="TemplateEndpointOptions.CanAccess"/> allows it (D369). Each route requires authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. The consumer adds its policy, for
-    /// example with <c>.RequireAuthorization("TemplateAdmin")</c>. A request body has at most 8 MiB, and a larger body gives
-    /// 413 (D385).
+    /// <see cref="TemplateEndpointOptions.CanAccess"/> allows it (D369). Each route requires authorization, so the default
+    /// policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the
+    /// returned group, for example with <c>.RequireAuthorization("TemplateAdmin")</c>, and both policies apply. A host that
+    /// wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. A request body has at most 8 MiB, and a
+    /// larger body gives 413 (D385). A <c>POST</c> or a <c>PUT</c> with no readable JSON content type gives 415, and so
+    /// does a <c>DELETE</c> with a body that is not JSON (D487).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -29,7 +33,8 @@ public static class TemplateEndpoints
         ArgumentNullException.ThrowIfNull(prefix);
         var options = new TemplateEndpointOptions();
         configure?.Invoke(options);
-        var group = routes.MapGroup(prefix).WithMetadata(options, new BodySizeLimit()).RequireAuthorization();
+        var group = routes.MapGroup(prefix).WithMetadata(options, new BodySizeLimit()).RequireAuthorization()
+            .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
         TemplateRoutes.MapTo(group);
         return group;
     }
