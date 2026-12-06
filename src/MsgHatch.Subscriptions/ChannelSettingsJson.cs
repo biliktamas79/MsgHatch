@@ -77,7 +77,7 @@ public sealed class ChannelSettingsJson
         }
         catch (JsonException exception)
         {
-            return new Error(Errors.SerializationFailed, exception.Message, exception);
+            return new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(exception), exception);
         }
     }
 

@@ -473,8 +473,15 @@ public sealed class MsgHatchJson
         exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException
             or ArgumentException or NotSupportedException or InvalidCastException or InvalidDataException;
 
+    /// <summary>
+    /// The error of a failed read or write. A <see cref="JsonException"/> gives the name and the position, and no text of the
+    /// stored value (D498). Each other type keeps its message.
+    /// </summary>
     private static Error SerializationFailed(Exception exception) =>
-        new(exception is InvalidDataException ? Errors.UnsupportedVersion : Errors.SerializationFailed, exception.Message, exception);
+        new(
+            exception is InvalidDataException ? Errors.UnsupportedVersion : Errors.SerializationFailed,
+            exception is JsonException json ? StoreErrorTexts.OfJson(json) : exception.Message,
+            exception);
 
     private static Error UnknownTraceDiscriminator(string discriminator) =>
         new(Errors.SerializationFailed, $"The route trace discriminator '{discriminator}' is not registered. Register its trace type with AddTraceType.");

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -117,16 +118,19 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
     }
 
     [Fact]
-    public async Task GetTenantAsync_FileThatIsNotJson_GivesOnlyTheTypeNameAsTheMessage_D490()
+    public async Task GetTenantAsync_FileThatIsNotJsonWithAMarker_GivesTheTypeAndThePositionAndNoMarker_D498()
     {
         // Arrange
-        await WriteTenantFileAsync("north.json", "{ not json"); // the file holds no JSON
+        await WriteTenantFileAsync("north.json", "nmarker-7f3a"); // the file holds no JSON literal
 
         // Act
         var entry = await Store.GetTenantAsync(North, Ct);
 
         // Assert
-        Assert.Equal((typeof(JsonException), "JsonException"), (entry.Error?.Exception?.GetType(), entry.Error?.Message));
+        var message = Assert.IsType<string>(entry.Error?.Message);
+        Assert.Equal(
+            (Errors.SerializationFailed, true, false),
+            (entry.Error?.Type, Regex.IsMatch(message, @"^JsonException \(line 0, byte \d+\)$"), message.Contains("marker-7f3a", StringComparison.Ordinal)));
     }
 
     [Fact]

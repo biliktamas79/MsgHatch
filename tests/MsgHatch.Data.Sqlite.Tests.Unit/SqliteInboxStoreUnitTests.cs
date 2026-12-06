@@ -109,6 +109,23 @@ public sealed class SqliteInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task ClaimDueAsync_RowWithAnEventThatIsNotJsonWithAMarker_StoresTheTypeAndThePositionAsLastError_D498()
+    {
+        // Arrange
+        var unreadable = await AddAsync(AMessage(T1));
+        TestDatabases.Execute(
+            Store.ConnectionString, $"UPDATE MsgHatchInbox SET Content = 'nmarker-7f3a' WHERE Id = '{unreadable.Delivery.Id:D}'"); // the event is no JSON literal
+
+        // Act
+        await ClaimAsync();
+
+        // Assert
+        var lastError = Assert.Single(Assert.Single(TestDatabases.Rows(
+            Store.ConnectionString, $"SELECT LastError FROM MsgHatchInbox WHERE Id = '{unreadable.Delivery.Id:D}'")));
+        Assert.Matches(@"^SerializationFailed: JsonException \(line 0, byte \d+\)$", lastError);
+    }
+
+    [Fact]
     public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_ReturnsUnsupportedVersionAndCreatesNoTable_D376()
     {
         // Arrange

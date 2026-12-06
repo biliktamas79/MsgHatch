@@ -152,7 +152,8 @@ internal sealed class MongoDbStorage
     {
         MongoException mongo => new Error(ErrorTypeOf(mongo), StoreErrorTexts.Of(exception, CodeOf(mongo)), exception),
         TimeoutException => new Error(Errors.Unavailable, StoreErrorTexts.Of(exception), exception),
-        FormatException or ArgumentException or JsonException or InvalidCastException or KeyNotFoundException or BsonException =>
+        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
+        FormatException or ArgumentException or InvalidCastException or KeyNotFoundException or BsonException =>
             new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
         _ => null,
     };

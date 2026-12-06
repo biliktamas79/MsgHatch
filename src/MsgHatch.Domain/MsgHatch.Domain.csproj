@@ -15,4 +15,8 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\StoreErrorTexts.cs" Link="Shared\StoreErrorTexts.cs" />
+  </ItemGroup>
+
 </Project>

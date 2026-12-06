@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MsgHatch.Channels.Broker;
 using MsgHatch.Channels.Email;
 using MsgHatch.Channels.SignalR;
@@ -86,6 +87,21 @@ public sealed class ChannelSettingsJsonUnitTests
 
         // Assert
         Assert.Equal((row, (int?)expectedCode), (row, read.Error?.Type.Code));
+    }
+
+    [Fact]
+    public void Deserialize_SettingsThatAreNotJsonWithAMarker_GivesTheTypeAndThePositionAndNoMarker_D498()
+    {
+        // Arrange
+        const string marker = "marker-7f3a";
+        const string json = $$"""{"language": n{{marker}}}"""; // the value of the language is no JSON literal
+
+        // Act
+        var read = _json.Deserialize("Settings:Email", 1, json);
+
+        // Assert
+        var message = Assert.IsType<string>(read.Error?.Message);
+        Assert.Equal((true, false), (Regex.IsMatch(message, @"^JsonException \(line 0, byte \d+\)$"), message.Contains(marker, StringComparison.Ordinal)));
     }
 
     private static ChannelSettings SettingsOf(string channel) => channel switch

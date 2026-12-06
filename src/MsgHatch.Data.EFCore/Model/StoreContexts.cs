@@ -77,7 +77,8 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
         DbException or DbUpdateException or RetryLimitExceededException or TimeoutException
             or InvalidOperationException { InnerException: null or DbException or DbUpdateException } =>
             new Error(Errors.Unavailable, MessageOf(exception, dialect), exception),
-        FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, MessageOf(exception, dialect), exception),
+        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
+        FormatException or ArgumentException => new Error(Errors.SerializationFailed, MessageOf(exception, dialect), exception),
         _ => null,
     };
 

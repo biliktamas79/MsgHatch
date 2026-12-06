@@ -93,6 +93,8 @@ public sealed partial class MongoDbInboxStoreUnitTests
         { "a driver error with no code", new MongoException("The server marker-7f3a is not reachable."), "MongoException" },
         { "a timeout", new TimeoutException("The server marker-7f3a did not answer."), "TimeoutException" },
         { "a BSON error", new BsonException("The value marker-7f3a is not valid."), "BsonException" },
+        { "a JSON error with a position", new JsonException("The value marker-7f3a is not valid.", path: null, lineNumber: 2, bytePositionInLine: 14), "JsonException (line 2, byte 14)" },
+        { "a JSON error with no position", new JsonException("The value marker-7f3a is not valid."), "JsonException" },
     };
 
     [Theory]
@@ -216,6 +218,22 @@ public sealed partial class MongoDbInboxStoreUnitTests
 
         // Assert
         Assert.Equal("MongoCommandException (-1)", error?.Message);
+    }
+
+    [Fact]
+    public async Task AddAsync_JsonErrorWithANegativePositionInACultureWithAnotherMinusSign_GivesTheInvariantNumbers_D498()
+    {
+        // Arrange
+        InsertThrows(new JsonException("The value is not valid.", path: null, lineNumber: -1, bytePositionInLine: -2));
+        var culture = TestCultures.WithAnotherMinusSign();
+        var store = Store().For(_t1);
+        var message = AMessage();
+
+        // Act
+        var error = await TestCultures.WithCurrentCulture(culture, () => store.AddAsync(message, Ct));
+
+        // Assert
+        Assert.Equal("JsonException (line -1, byte -2)", error?.Message);
     }
 
     [Fact]

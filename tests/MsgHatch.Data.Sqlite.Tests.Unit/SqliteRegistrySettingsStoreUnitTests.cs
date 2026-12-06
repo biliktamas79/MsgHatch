@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.Contracts;
@@ -85,20 +86,23 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
     }
 
     [Fact]
-    public async Task GetEntriesAsync_RowWithInvalidJson_GivesOnlyTheTypeNameAsTheMessage_D490()
+    public async Task GetEntriesAsync_RowWithInvalidJsonWithAMarker_GivesTheTypeAndThePositionAndNoMarker_D498()
     {
         // Arrange
         await Store.GetEntriesAsync(Ct);
         TestDatabases.Execute(
             Store.ConnectionString,
-            "INSERT INTO MsgHatchMessageTypeEntry VALUES ('A', NULL, NULL, 1, '[not json', 1, '2030-01-01T00:00:00.0000000Z')"); // the disabled channels are no JSON
+            "INSERT INTO MsgHatchMessageTypeEntry VALUES ('A', NULL, NULL, 1, '[nmarker-7f3a', 1, '2030-01-01T00:00:00.0000000Z')"); // the disabled channels are no JSON
 
         // Act
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
         var exception = Assert.IsAssignableFrom<JsonException>(entries.Error?.Exception);
-        Assert.Equal(exception.GetType().Name, entries.Error?.Message);
+        var message = Assert.IsType<string>(entries.Error?.Message);
+        Assert.Equal(
+            (true, false),
+            (Regex.IsMatch(message, $@"^{exception.GetType().Name} \(line 0, byte \d+\)$"), message.Contains("marker-7f3a", StringComparison.Ordinal)));
     }
 
     [Fact]

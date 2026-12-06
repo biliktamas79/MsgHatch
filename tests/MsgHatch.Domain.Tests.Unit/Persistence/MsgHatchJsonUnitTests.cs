@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -368,6 +369,38 @@ public sealed class MsgHatchJsonUnitTests
     }
 
     [Fact]
+    public void DeserializeReceived_EventThatIsNotJsonWithAMarker_GivesTheTypeAndThePositionAndNoMarker_D498()
+    {
+        // Arrange
+        const string marker = "marker-7f3a";
+        var stored = _json.Serialize(TestMessages.AReceivedMessage(new TestEvent("x"))).Value;
+        var json = WithRawValue(stored, "event", $"n{marker}"); // the event is no JSON literal
+
+        // Act
+        var read = _json.DeserializeReceived(json);
+
+        // Assert
+        var message = Assert.IsType<string>(read.Error?.Message);
+        Assert.Equal(
+            (Errors.SerializationFailed, true, false),
+            (read.Error?.Type, Regex.IsMatch(message, @"^JsonReaderException \(line 0, byte \d+\)$"), message.Contains(marker, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void DeserializeReceived_EventOfJsonNull_GivesOnlyTheTypeNameAsTheMessage_D498()
+    {
+        // Arrange
+        var stored = _json.Serialize(TestMessages.AReceivedMessage(new TestEvent("x"))).Value;
+        var json = WithValue(stored, "event", null); // the library throws its JsonException with no position
+
+        // Act
+        var read = _json.DeserializeReceived(json);
+
+        // Assert
+        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message));
+    }
+
+    [Fact]
     public void Serialize_UnregisteredTraceType_ReturnsSerializationFailed()
     {
         // Arrange
@@ -500,6 +533,14 @@ public sealed class MsgHatchJsonUnitTests
         var parent = names[..^1].Aggregate(root, static (node, name) => node[name]!);
         parent[names[^1]] = value;
         return JsonSerializer.SerializeToUtf8Bytes(root);
+    }
+
+    /// <summary>Replaces the value of a top-level property with a raw text, which can be no JSON.</summary>
+    private static byte[] WithRawValue(byte[] json, string name, string raw)
+    {
+        const string placeholder = "raw-value-placeholder";
+        var text = Encoding.UTF8.GetString(WithValue(json, name, placeholder));
+        return Encoding.UTF8.GetBytes(text.Replace($"\"{placeholder}\"", raw, StringComparison.Ordinal));
     }
 
     private static byte[] ReadSample(string fileName)

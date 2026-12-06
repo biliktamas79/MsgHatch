@@ -101,7 +101,7 @@ internal static class FileFailures
             $"The user of the process must have read and write access to the folder of the file store. {StoreErrorTexts.WithHResult(exception)}",
             exception),
         IOException => new Error(Errors.Unavailable, $"A file operation of the file store failed. {StoreErrorTexts.WithHResult(exception)}", exception),
-        JsonException => new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
+        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
         InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };

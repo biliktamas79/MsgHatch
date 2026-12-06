@@ -57,7 +57,8 @@ internal static class SqliteFailures
     private static Error? ErrorOf(Exception exception) => exception switch
     {
         SqliteException sqlite => new Error(TypeOf(sqlite), StoreErrorTexts.Of(exception, sqlite.SqliteErrorCode), exception),
-        FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
+        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
+        FormatException or ArgumentException => new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
         InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };
