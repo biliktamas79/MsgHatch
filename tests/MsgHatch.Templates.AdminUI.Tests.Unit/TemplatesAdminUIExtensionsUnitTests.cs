@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,5 +28,21 @@ public sealed class TemplatesAdminUIExtensionsUnitTests
 
         // Assert
         Assert.Empty(withRenderMode);
+    }
+
+    [Fact]
+    public void AddMsgHatchTemplatesAdminUI_DynamicDependencies_KeepEachPageTheirBaseClassAndThePlainEditor_D486()
+    {
+        // Act
+        var pages = typeof(TemplateAdminRoutes).Assembly.GetTypes()
+            .Where(static type => type.GetCustomAttributes<RouteAttribute>().Any())
+            .Select(static type => type.Name)
+            .Concat(["AdminPageBase", "PlainTemplateEditor"]);
+        var kept = typeof(TemplatesAdminUIExtensions).GetMethod(nameof(TemplatesAdminUIExtensions.AddMsgHatchTemplatesAdminUI))!
+            .GetCustomAttributes<DynamicDependencyAttribute>()
+            .Select(static dependency => dependency.Type!.Name);
+
+        // Assert
+        Assert.Equal(pages.Order(StringComparer.Ordinal), kept.Order(StringComparer.Ordinal));
     }
 }
