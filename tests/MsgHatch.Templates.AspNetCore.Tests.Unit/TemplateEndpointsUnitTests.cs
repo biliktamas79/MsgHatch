@@ -85,7 +85,7 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         { 422, HttpStatusCode.UnprocessableEntity },
         { 426, HttpStatusCode.InternalServerError },
         { 429, HttpStatusCode.TooManyRequests },
-        { 460, HttpStatusCode.InternalServerError },
+        { 460, (HttpStatusCode)499 },
         { 499, HttpStatusCode.InternalServerError },
         { 500, HttpStatusCode.InternalServerError },
         { 503, HttpStatusCode.ServiceUnavailable },

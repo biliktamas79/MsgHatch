@@ -16,8 +16,9 @@ internal static partial class ErrorProblems
     private const string _serverErrorDetail = "The request failed on the server. The log of the server has the cause.";
 
     /// <summary>
-    /// Gives the status of a type: 400, 403, 404, 409, 410, 422, 429, or 503, and 500 for each other type. The credential
-    /// errors of a channel give 503, because a 401 tells a client that the server refused its own token (D440).
+    /// Gives the status of a type: 400, 403, 404, 409, 410, 422, 429, 499, or 503, and 500 for each other type. The credential
+    /// errors of a channel give 503, because a 401 tells a client that the server refused its own token (D440). A cancelled
+    /// operation gives 499, the status of a request that the client closed, because it is not an error of the server (D483).
     /// </summary>
     public static int StatusCodeOf(ErrorType type) =>
         type == Errors.ValidationFailed ? 400
@@ -27,6 +28,7 @@ internal static partial class ErrorProblems
         : type == Errors.Expired ? 410
         : type == Errors.TemplateInvalid ? 422
         : type == Errors.RateLimited ? 429
+        : type == Errors.OperationCancelled ? 499
         : type == Errors.Unavailable || type == Errors.Unauthenticated || type == Errors.CredentialsUnavailable ? 503
         : 500;
 
@@ -41,12 +43,12 @@ internal static partial class ErrorProblems
             title: error.Type.Name,
             extensions: new Dictionary<string, object?> { ["errorType"] = ErrorTypeJsonOf(error.Type) });
 
-    /// <summary>An error whose message can have the text of an exception, for example a file path or a text of a database server.</summary>
-    private static bool IsServerError(Error error) =>
-        error.Exception is not null
-        || error.Type == Errors.Unavailable
-        || error.Type == Errors.Exception
-        || error.Type == Errors.SerializationFailed;
+    /// <summary>
+    /// An error with an exception, or with a status of 500 or more (D488). Its message can have the text of an exception or of
+    /// a provider, for example a file path or a text of a database server, so it gets the fixed detail. A new error type with
+    /// a status of 500 or more gets the fixed detail with no change of this rule.
+    /// </summary>
+    private static bool IsServerError(Error error) => error.Exception is not null || StatusCodeOf(error.Type) >= 500;
 
     private static JsonElement ErrorTypeJsonOf(ErrorType type) =>
         JsonSerializer.SerializeToElement(ErrorTypeBody.From(type), ApiErrorJson.Default.ErrorTypeBody);

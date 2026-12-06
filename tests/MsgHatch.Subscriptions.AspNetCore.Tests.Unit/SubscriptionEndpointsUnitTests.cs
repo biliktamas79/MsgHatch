@@ -79,7 +79,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "TemplateInvalid", Errors.TemplateInvalid, 422 },
         { "UnsupportedVersion", Errors.UnsupportedVersion, 500 },
         { "RateLimited", Errors.RateLimited, 429 },
-        { "OperationCancelled", Errors.OperationCancelled, 500 },
+        { "OperationCancelled", Errors.OperationCancelled, 499 },
         { "Uninitialized", Errors.Uninitialized, 500 },
         { "Exception", Errors.Exception, 500 },
         { "Unavailable", Errors.Unavailable, 503 },

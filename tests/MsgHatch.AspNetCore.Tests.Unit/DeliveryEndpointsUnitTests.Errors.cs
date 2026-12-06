@@ -75,6 +75,7 @@ public sealed partial class DeliveryEndpointsUnitTests
         { 422, HttpStatusCode.UnprocessableEntity },
         { 424, HttpStatusCode.ServiceUnavailable },
         { 429, HttpStatusCode.TooManyRequests },
+        { 460, (HttpStatusCode)499 },
         { 500, HttpStatusCode.InternalServerError },
         { 503, HttpStatusCode.ServiceUnavailable },
     };
