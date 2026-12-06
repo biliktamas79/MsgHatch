@@ -11,7 +11,7 @@ public sealed partial class EndpointJsonUnitTests
     public void DeliveryEndpointJson_EachEnumOfABodyAsAnInteger_Throws_D385()
     {
         // Act
-        var enums = ContractEnums.Of(DeliveryEndpointJson.Default);
+        var enums = ContractBodyTypes.EnumsOf(DeliveryEndpointJson.Default);
 
         // Assert
         Assert.Equal(
@@ -23,7 +23,7 @@ public sealed partial class EndpointJsonUnitTests
     public void RegistryEndpointJson_EachEnumOfABodyAsAnInteger_Throws_D385()
     {
         // Act
-        var enums = ContractEnums.Of(RegistryEndpointJson.Default);
+        var enums = ContractBodyTypes.EnumsOf(RegistryEndpointJson.Default);
 
         // Assert
         Assert.Equal(

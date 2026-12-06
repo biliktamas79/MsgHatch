@@ -29,7 +29,7 @@ public sealed partial class TemplateEndpointJsonUnitTests
     public void TemplateEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
     {
         // Act
-        var types = ContractEnums.UnknownMembersOf(TemplateEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(TemplateEndpointJson.Default);
 
         // Assert
         Assert.Equal(

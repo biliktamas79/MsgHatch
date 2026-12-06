@@ -10,7 +10,7 @@ public sealed partial class SubscriptionEndpointJsonUnitTests
     public void SubscriptionEndpointJson_EachEnumOfABodyAsAnInteger_Throws_D385()
     {
         // Act
-        var enums = ContractEnums.Of(SubscriptionEndpointJson.Default);
+        var enums = ContractBodyTypes.EnumsOf(SubscriptionEndpointJson.Default);
 
         // Assert
         Assert.Equal(

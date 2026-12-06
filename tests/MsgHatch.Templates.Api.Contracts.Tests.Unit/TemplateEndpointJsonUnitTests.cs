@@ -10,7 +10,7 @@ public sealed partial class TemplateEndpointJsonUnitTests
     public void TemplateEndpointJson_EachEnumOfABodyAsAnInteger_Throws_D385()
     {
         // Act
-        var enums = ContractEnums.Of(TemplateEndpointJson.Default);
+        var enums = ContractBodyTypes.EnumsOf(TemplateEndpointJson.Default);
 
         // Assert
         Assert.Equal(

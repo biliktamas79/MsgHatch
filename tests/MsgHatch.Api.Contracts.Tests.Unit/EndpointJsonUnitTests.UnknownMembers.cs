@@ -32,7 +32,7 @@ public sealed partial class EndpointJsonUnitTests
     public void DeliveryEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
     {
         // Act
-        var types = ContractEnums.UnknownMembersOf(DeliveryEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(DeliveryEndpointJson.Default);
 
         // Assert
         Assert.Equal(
@@ -52,7 +52,7 @@ public sealed partial class EndpointJsonUnitTests
     public void RegistryEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
     {
         // Act
-        var types = ContractEnums.UnknownMembersOf(RegistryEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(RegistryEndpointJson.Default);
 
         // Assert
         Assert.Equal(
@@ -68,7 +68,7 @@ public sealed partial class EndpointJsonUnitTests
     public void TenantEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
     {
         // Act
-        var types = ContractEnums.UnknownMembersOf(TenantEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(TenantEndpointJson.Default);
 
         // Assert
         Assert.Equal(

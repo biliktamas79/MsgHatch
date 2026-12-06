@@ -8,10 +8,10 @@ namespace MsgHatch.Tests.Shared;
 /// Finds each enum and each object type of the bodies of a JSON context. It tells if the context reads an enum from an
 /// integer (D385), and if an object type refuses an unknown member (D477).
 /// </summary>
-internal static class ContractEnums
+internal static class ContractBodyTypes
 {
     /// <summary>Gives one row for each enum, in the order of the names, for example <c>"DeliveryStatus reads an integer"</c>.</summary>
-    public static IReadOnlyList<string> Of(JsonSerializerContext context) =>
+    public static IReadOnlyList<string> EnumsOf(JsonSerializerContext context) =>
         [.. TypesOf(context).Where(static pair => pair.Value.IsEnum)
             .Select(pair => $"{pair.Key} {(ReadsAnInteger(context, pair.Value) ? "reads" : "refuses")} an integer")];
 

@@ -30,7 +30,7 @@ public sealed partial class SubscriptionEndpointJsonUnitTests
     public void SubscriptionEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
     {
         // Act
-        var types = ContractEnums.UnknownMembersOf(SubscriptionEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(SubscriptionEndpointJson.Default);
 
         // Assert
         Assert.Equal(
