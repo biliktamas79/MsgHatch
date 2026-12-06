@@ -11,6 +11,7 @@ using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using NSubstitute;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.Sqlite.Tests.Unit.DependencyInjection;
 
@@ -179,6 +180,20 @@ public sealed partial class SqliteStoreExtensionsUnitTests
 
         // Assert
         Assert.Equal(["msghatch-^acme.db", "msghatch-a%7^cb.db", "msghatch-acme.db", "msghatch.db"], _folder.FileNames);
+    }
+
+    [Theory]
+    [MemberData(nameof(DeviceNameRows.EscapedNames), MemberType = typeof(DeviceNameRows))]
+    public async Task UseSqliteTenantStores_TenantIdOfAWindowsDeviceName_GivesTheFileOfTheEscapedName_D493(string tenant, string expectedName)
+    {
+        // Arrange
+        await using var provider = BuildForEachTenant(tenant);
+
+        // Act
+        await provider.GetRequiredService<IInboxDispatchStore>().ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal((tenant, $"msghatch-{expectedName}.db,msghatch.db"), (tenant, string.Join(',', _folder.FileNames)));
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.FileSystem.Tests.Unit;
 
@@ -23,6 +24,36 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         Assert.Equal(
             """{"schemaVersion":1,"tenant":"North.com","displayName":"North shops","description":null,"revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
             await File.ReadAllTextAsync(TenantFile("^north%2Ecom.json"), Ct));
+    }
+
+    [Theory]
+    [MemberData(nameof(DeviceNameRows.EscapedNames), MemberType = typeof(DeviceNameRows))]
+    public async Task SaveTenantAsync_TenantIdOfAWindowsDeviceName_WritesTheFileOfTheEscapedName_D493(string tenant, string expectedName)
+    {
+        // Arrange
+        var entry = ATenantEntry(new TenantId(tenant));
+
+        // Act
+        await Store.SaveTenantAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal(
+            (tenant, $"{expectedName}.json"),
+            (tenant, string.Join(',', Directory.EnumerateFiles(Path.Combine(Store.RootPath, "registry", "tenants"), "*.json").Select(Path.GetFileName))));
+    }
+
+    [Fact]
+    public async Task SaveTenantAsync_TenantNul_SavesTheEntryAndReadsItAgain_D481()
+    {
+        // Arrange
+        var nul = new TenantId("nul");
+        var entry = ATenantEntry(nul, displayName: "Null device");
+
+        // Act
+        await Store.SaveTenantAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal("Null device", (await Store.GetTenantAsync(nul, Ct)).Value?.DisplayName);
     }
 
     [Fact]

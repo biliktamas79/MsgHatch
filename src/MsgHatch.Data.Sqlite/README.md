@@ -62,7 +62,7 @@ services.AddMsgHatch()
 [//]: # (options: SqliteTenantStoreOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `TenantConnectionString` | `string` | none | Required. It must contain `{tenant}`, which the stores replace with the tenant id, escaped as a file name. The folder must exist. |
+| `TenantConnectionString` | `string` | none | Required. It must contain `{tenant}`, which the stores replace with the tenant id, escaped as a file name, for example `%6^eul` for the tenant `nul` (D493). The folder must exist. |
 | `SystemConnectionString` | `string` | none | Required. The connection string of the system database. It must not contain `{tenant}`. |
 
 [//]: # (snippet: tenant-options)

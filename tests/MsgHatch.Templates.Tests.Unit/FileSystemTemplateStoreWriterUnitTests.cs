@@ -5,6 +5,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Templates;
 using MsgHatch.Templates.Tests.Unit.Contracts;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Templates.Tests.Unit;
 
@@ -25,6 +26,17 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         { "c:\\outside", "c%3^a%5^coutside" },
         { "0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9", "0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9" },
     };
+
+    [Theory]
+    [MemberData(nameof(DeviceNameRows.EscapedNames), MemberType = typeof(DeviceNameRows))]
+    public async Task SaveAsync_CompanyIdOfAWindowsDeviceName_WritesIntoTheFolderOfTheEscapedName_D493(string company, string expectedFolder)
+    {
+        // Act
+        await Store.SaveAsync(ALookup(scope: company), "Company", 0, Ct);
+
+        // Assert
+        Assert.Equal((company, true), (company, File.Exists(Path.Combine(folder.Root, expectedFolder, $"{Type.Name}.en.subject.txt"))));
+    }
 
     [Fact]
     public async Task SaveAsync_FileWithALastWriteTimeInTheFuture_GivesTheVersionOneTickAfterThatTime()

@@ -99,6 +99,8 @@
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.PostgreSql.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/DispatchSignalHost.cs" Link="Shared/DispatchSignalHost.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Data.EFCore.PostgreSql.Tests')) Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/DeviceNameRows.cs" Link="Shared/DeviceNameRows.cs"
+      Condition="'$(MSBuildProjectName)' == 'MsgHatch.Data.FileSystem.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.Sqlite.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Templates.Tests.Unit'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ContractBodyTypes.cs" Link="Shared/ContractBodyTypes.cs"
       Condition="$(MSBuildProjectName.EndsWith('.Api.Contracts.Tests.Unit'))" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/GeneratorRun.cs" Link="Shared/GeneratorRun.cs"

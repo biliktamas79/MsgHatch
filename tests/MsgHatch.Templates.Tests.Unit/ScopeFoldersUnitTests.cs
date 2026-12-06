@@ -1,4 +1,5 @@
 using MsgHatch.Templates;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Templates.Tests.Unit;
 
@@ -20,6 +21,17 @@ public sealed class ScopeFoldersUnitTests
     [InlineData("^a")]
     [InlineData("0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9")]
     public void ScopeOf_FolderOfAScope_GivesThatScope(string scope)
+    {
+        // Act
+        var result = ScopeFolders.ScopeOf(ScopeFolders.FolderOf(scope)!);
+
+        // Assert
+        Assert.Equal(scope, result);
+    }
+
+    [Theory]
+    [MemberData(nameof(DeviceNameRows.DeviceNames), MemberType = typeof(DeviceNameRows))]
+    public void ScopeOf_FolderOfAWindowsDeviceName_GivesThatScope_D493(string scope)
     {
         // Act
         var result = ScopeFolders.ScopeOf(ScopeFolders.FolderOf(scope)!);

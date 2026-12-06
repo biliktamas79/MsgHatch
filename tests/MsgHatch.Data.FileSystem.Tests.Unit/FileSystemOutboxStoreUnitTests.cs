@@ -106,6 +106,22 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_MessageOfTheChannelCon_KeepsTheMessageInTheEscapedFolder_D481()
+    {
+        // Arrange
+        var message = AMessage(T1, channel: new ChannelId("con"));
+
+        // Act
+        await AddAsync(message);
+
+        // Assert
+        var stored = await TenantStore(T1).GetAsync(message.Delivery.Id, Ct);
+        Assert.Equal(
+            ((Guid?)message.Delivery.Id, Path.Combine("outbox", "%63on", "pending")),
+            (stored.Value?.Message.Delivery.Id, StoreFolders.RelativeFolderOf(Store.RootPath, Assert.Single(StoreFolders.MessageFiles(Store.RootPath, "outbox")))));
+    }
+
+    [Fact]
     public async Task RecordTryAsync_PermanentError_MovesTheFileToTheFailedFolderOfItsChannel()
     {
         // Arrange

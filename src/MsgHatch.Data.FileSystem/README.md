@@ -2,6 +2,8 @@
 
 The JSON file stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` as JSON files in one folder: the inbox under `{RootPath}/inbox`, the outbox under `{RootPath}/outbox`, the registry settings under `{RootPath}/registry`, and the tenants under `{RootPath}/registry/tenants`. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the files are the tenant source.
 
+Each id in a file or folder name is escaped, so two ids never give one name: each capital letter becomes `^` and the small letter, each `.` becomes `%2E`, and a character that a file name cannot have becomes its percent escape. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1` (D481, D493). So a store on Windows keeps the data of such an id.
+
 The stores depend on an atomic rename of a file. On Linux and macOS, they also need hard links in the folder. Some network file systems do not guarantee them, so use a database store there.
 
 ## Install

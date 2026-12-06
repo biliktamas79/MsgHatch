@@ -108,6 +108,23 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
             (Path.GetRelativePath(Store.RootPath, Assert.Single(SubscriptionFiles())), Assert.Single(found.Value)));
     }
 
+    [Fact]
+    public async Task AddAsync_CompanyAux_StoresTheFileUnderTheEscapedNameAndFindsItAgain_D481()
+    {
+        // Arrange
+        var aux = new CompanyId("aux");
+        var subscription = Scenario.S6 with { Owner = SubscriptionOwner.ForCompany(aux) };
+        await Store.AddAsync(subscription, Ct);
+
+        // Act
+        var found = await Store.FindForDeliveryAsync(subscription.Type, [aux], [], Ct);
+
+        // Assert
+        Assert.Equal(
+            (Path.Combine("subscriptions", "no-tenant", "^b", "company", "%61ux", $"{subscription.Id:D}.json"), subscription),
+            (Path.GetRelativePath(Store.RootPath, Assert.Single(SubscriptionFiles())), Assert.Single(found.Value)));
+    }
+
     [Theory]
     [InlineData("..")]
     [InlineData(".")]
