@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using MsgHatch.Data.EFCore.Providers;
 using MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
@@ -60,6 +61,56 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
 
         // Assert
         Assert.Equal(Errors.Unavailable, error?.Type);
+    }
+
+    [Fact]
+    public async Task AddAsync_InsertThatATriggerRefusesWithAMarker_GivesTheTypeNameOfTheCaughtExceptionAndTheCodeOfTheDialect_D490()
+    {
+        // Arrange
+        var store = new EntityFrameworkInboxStore(
+            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorCode: "1205"))),
+            new MsgHatchJson(TestContentTypes.ARegistry()));
+        _database.RefuseInserts("Inbox", "marker-7f3a");
+
+        // Act
+        var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal(("DbUpdateException (1205)", true), (error?.Message, error?.Exception is DbUpdateException));
+    }
+
+    [Fact]
+    public async Task AddAsync_DialectThatGivesAnEmptyCode_GivesOnlyTheTypeNameAsTheMessage_D490()
+    {
+        // Arrange
+        var store = new EntityFrameworkInboxStore(
+            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorType: Errors.Rejected, errorCode: ""))),
+            new MsgHatchJson(TestContentTypes.ARegistry()));
+        _database.RefuseInserts("Inbox", "marker-7f3a");
+
+        // Act
+        var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Rejected, "DbUpdateException"), (error?.Type, error?.Message));
+    }
+
+    [Fact]
+    public async Task AddAsync_DialectWithNoCodeOfItsOwn_GivesTheSqlStateAsTheCode_D490()
+    {
+        // Arrange
+        var failure = new TestDbException("The row marker-7f3a is locked.", "40001");
+        var store = new EntityFrameworkInboxStore(
+            _database.ContextsOf<MsgHatchDbContext>(o => o
+                .UseEntityFrameworkStoreDialect(new DialectWithTheDefaultMembers())
+                .AddInterceptors(new FailingConnectionInterceptor(failure))),
+            new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, "TestDbException (40001)"), (error?.Type, error?.Message));
     }
 
     [Fact]

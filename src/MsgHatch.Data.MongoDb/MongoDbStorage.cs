@@ -150,10 +150,10 @@ internal sealed class MongoDbStorage
 
     private static Error? ErrorOf(Exception exception) => exception switch
     {
-        MongoException mongo => new Error(ErrorTypeOf(mongo), exception.Message, exception),
-        TimeoutException => new Error(Errors.Unavailable, exception.Message, exception),
+        MongoException mongo => new Error(ErrorTypeOf(mongo), StoreErrorTexts.Of(exception, CodeOf(mongo)), exception),
+        TimeoutException => new Error(Errors.Unavailable, StoreErrorTexts.Of(exception), exception),
         FormatException or ArgumentException or JsonException or InvalidCastException or KeyNotFoundException or BsonException =>
-            new Error(Errors.SerializationFailed, exception.Message, exception),
+            new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
         _ => null,
     };
 

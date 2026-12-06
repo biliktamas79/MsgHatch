@@ -68,4 +68,15 @@ public interface IEntityFrameworkStoreDialect
     /// <param name="exception">The database exception.</param>
     /// <returns>The error type, or null.</returns>
     ErrorType? ErrorTypeOf(DbException exception) => null;
+
+    /// <summary>
+    /// Gives the code of a database exception of the provider for the text of a store error, for example <c>1205</c> or
+    /// <c>40001</c>, or null for no code (D490). The text of the error is the name of the exception type and this code,
+    /// never the text of the exception. The stores give the dialect the <see cref="DbException"/> also when EF Core wraps
+    /// it. A null or empty code gives only the name. The default gives the <see cref="DbException.SqlState"/>, so a dialect
+    /// of a host still compiles.
+    /// </summary>
+    /// <param name="exception">The database exception.</param>
+    /// <returns>The code, or null.</returns>
+    string? ErrorCodeOf(DbException exception) => exception.SqlState;
 }

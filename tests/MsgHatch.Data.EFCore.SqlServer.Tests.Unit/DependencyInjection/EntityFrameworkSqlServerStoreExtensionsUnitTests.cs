@@ -94,4 +94,20 @@ public sealed partial class EntityFrameworkSqlServerStoreExtensionsUnitTests
             (Errors.ValidationFailed, Errors.ValidationFailed, Errors.ValidationFailed, 3),
             (inbox.Error?.Type, outbox.Error?.Type, registry.Error?.Type, missingTable.Opens));
     }
+
+    [Fact]
+    public async Task Stores_ProviderExceptionWithAMarkerInTheText_GiveTheTypeNameAndTheCodeAsTheMessage_D490()
+    {
+        // Arrange
+        var failure = TestSqlExceptions.ASqlException(208, "Invalid object name marker-7f3a.");
+        await using var provider = MigratedStores.BuildWithDoubles(_connectionString, o => o.AddInterceptors(new FailingConnectionInterceptor(failure)));
+        var contexts = provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>();
+        var json = new MsgHatchJson(TestContentTypes.ARegistry());
+
+        // Act
+        var inbox = await new EntityFrameworkInboxStore(contexts, json).ClaimDueAsync(10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        Assert.Equal(("SqlException (208)", (Exception)failure), (inbox.Error?.Message, inbox.Error?.Exception));
+    }
 }

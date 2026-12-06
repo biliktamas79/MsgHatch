@@ -76,6 +76,24 @@ public sealed class MsgHatchWorkerUnitTests : IDisposable
         Assert.Equal(["client1@acme.example | Notification A: a"], emails.Select(static email => $"{email.Field("To")} | {email.Field("Subject")}"));
     }
 
+    [Fact]
+    public async Task ProcessPendingAsync_OutboxInsertThatATriggerRefusesWithAMarker_StoresTheTypeNameAndTheCodeAsLastError_D490()
+    {
+        // Arrange
+        await using var consumer = Build(MsgHatchRoles.Consumer);
+        consumer.GetRequiredService<IStartupValidator>().Validate();
+        await consumer.SeedScenarioAsync(TenantKey.None);
+        await consumer.AcceptAsync(new EventA([1], null, "a"));
+        TestDatabases.Execute(
+            _database.ConnectionString(), "CREATE TRIGGER RefuseOutboxInserts BEFORE INSERT ON MsgHatchOutbox BEGIN SELECT RAISE(ABORT, 'marker-7f3a'); END");
+
+        // Act
+        await consumer.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        Assert.Equal([["Unavailable: SqliteException (19)"]], TestDatabases.Rows(_database.ConnectionString(), "SELECT LastError FROM MsgHatchInbox"));
+    }
+
     /// <summary>
     /// Waits until the loop of the publisher waits for its first poll, and gives the poll. Before the worker starts, the
     /// stored registry of the consumer makes its refresh timer on the same clock, so the first wait of the clock is not the poll.

@@ -174,6 +174,38 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
     }
 
     [Fact]
+    public async Task AddAsync_OpenThatFailsWithAMarkerInTheText_GivesTheTypeNameAndTheSqlStateAsTheMessage_D490()
+    {
+        // Arrange
+        var failure = new TestDbException("The row marker-7f3a is locked.", "08006");
+        var store = new EntityFrameworkInboxStore(
+            _database.ContextsOf<MsgHatchDbContext>(o => o.AddInterceptors(new FailingConnectionInterceptor(failure))),
+            new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, "TestDbException (08006)", (Exception)failure), (error?.Type, error?.Message, error?.Exception));
+    }
+
+    [Fact]
+    public async Task AddAsync_TimeoutOfTheOpenWithAMarkerInTheText_GivesOnlyTheTypeNameAsTheMessage_D490()
+    {
+        // Arrange
+        var failure = new TimeoutException("The server marker-7f3a did not answer.");
+        var store = new EntityFrameworkInboxStore(
+            _database.ContextsOf<MsgHatchDbContext>(o => o.AddInterceptors(new FailingConnectionInterceptor(failure))),
+            new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, "TimeoutException", (Exception)failure), (error?.Type, error?.Message, error?.Exception));
+    }
+
+    [Fact]
     public async Task AddAsync_InsertThatFailsWithNoStoredKey_ReturnsUnavailableAndAddsNothing()
     {
         // Arrange

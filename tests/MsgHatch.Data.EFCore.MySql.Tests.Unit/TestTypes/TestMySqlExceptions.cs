@@ -9,8 +9,8 @@ namespace MsgHatch.Data.EFCore.MySql.Tests.Unit.TestTypes;
 /// </summary>
 public static class TestMySqlExceptions
 {
-    /// <summary>A <see cref="MySqlException"/> with the error code.</summary>
-    public static MySqlException AMySqlException(MySqlErrorCode code) =>
+    /// <summary>A <see cref="MySqlException"/> with the error code and the text.</summary>
+    public static MySqlException AMySqlException(MySqlErrorCode code, string message = "The message of the server.") =>
         (MySqlException)Activator.CreateInstance(
-            typeof(MySqlException), BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [code, "The message of the server."], culture: null)!;
+            typeof(MySqlException), BindingFlags.Instance | BindingFlags.NonPublic, binder: null, [code, message], culture: null)!;
 }

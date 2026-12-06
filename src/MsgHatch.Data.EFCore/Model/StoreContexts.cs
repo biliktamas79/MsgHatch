@@ -17,7 +17,9 @@ namespace MsgHatch.Data.EFCore.Model;
 /// <see cref="InvalidOperationException"/> with no inner exception, as SqlClient gives for a timeout of its connection
 /// pool (E-5 of D385), or with a database exception inside, as the execution strategy of a provider gives for a transient
 /// failure. It gives <see cref="Errors.SerializationFailed"/> for a stored value that a person changed into an
-/// invalid value. A provider that is not relational gives <see cref="Errors.NotFound"/> (D175, D318).
+/// invalid value. A provider that is not relational gives <see cref="Errors.NotFound"/> (D175, D318). The message of each
+/// error of an exception is the name of the exception type and the code of the database exception inside it, which the
+/// dialect gives, or with no dialect its SQLSTATE (D490).
 /// </summary>
 /// <typeparam name="TContext">The context of the store.</typeparam>
 /// <param name="factory">The pooled factory of the contexts.</param>
@@ -56,8 +58,8 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
 
     private Error? ErrorOf(Exception exception, IEntityFrameworkStoreDialect? dialect) =>
         (_classifiers.Classify(exception) ?? DialectErrorTypeOf(exception, dialect)) is { } type
-            ? new Error(type, exception.Message, exception)
-            : BuiltInErrorOf(exception);
+            ? new Error(type, MessageOf(exception, dialect), exception)
+            : BuiltInErrorOf(exception, dialect);
 
     private static ErrorType? DialectErrorTypeOf(Exception exception, IEntityFrameworkStoreDialect? dialect) =>
         dialect is not null && DatabaseExceptionOf(exception) is { } databaseException ? dialect.ErrorTypeOf(databaseException) : null;
@@ -70,11 +72,18 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
     };
 
     // ponytail: an InvalidOperationException of a defect of EF Core also gives Unavailable, as the timeout of the pool does; an interceptor of the failed opens if the two must differ
-    private static Error? BuiltInErrorOf(Exception exception) => exception switch
+    private static Error? BuiltInErrorOf(Exception exception, IEntityFrameworkStoreDialect? dialect) => exception switch
     {
         DbException or DbUpdateException or RetryLimitExceededException or TimeoutException
-            or InvalidOperationException { InnerException: null or DbException or DbUpdateException } => new Error(Errors.Unavailable, exception.Message, exception),
-        FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, exception.Message, exception),
+            or InvalidOperationException { InnerException: null or DbException or DbUpdateException } =>
+            new Error(Errors.Unavailable, MessageOf(exception, dialect), exception),
+        FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, MessageOf(exception, dialect), exception),
         _ => null,
     };
+
+    private static string MessageOf(Exception exception, IEntityFrameworkStoreDialect? dialect) =>
+        StoreErrorTexts.Of(exception, DatabaseExceptionOf(exception) is { } databaseException ? CodeOf(databaseException, dialect) : null);
+
+    private static string? CodeOf(DbException exception, IEntityFrameworkStoreDialect? dialect) =>
+        dialect is null ? exception.SqlState : dialect.ErrorCodeOf(exception);
 }

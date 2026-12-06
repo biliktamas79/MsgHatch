@@ -200,6 +200,22 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
     }
 
     [Fact]
+    public async Task SaveChannelEntryAsync_FileThatAnotherWriterHolds_GivesTheFixedSentenceTheTypeNameAndTheHResultAsTheMessage_D490()
+    {
+        // Arrange
+        await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 1), Ct);
+        await using var held = new FileStream(
+            Path.Combine(Store.RootPath, "registry", "channels", "^email.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        // Act
+        var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2, displayName: "New"), Ct);
+
+        // Assert
+        Assert.IsType<IOException>(error?.Exception);
+        Assert.Matches(@"^A file operation of the file store failed\. IOException \(0x[0-9A-F]{8}\)$", error?.Message);
+    }
+
+    [Fact]
     public async Task SaveChannelEntryAsync_FileThatAnotherWriterHolds_GivesUnavailable()
     {
         // Arrange

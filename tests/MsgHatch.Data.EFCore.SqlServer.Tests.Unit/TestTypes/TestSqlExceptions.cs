@@ -12,13 +12,13 @@ public static class TestSqlExceptions
 {
     private const BindingFlags _nonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    /// <summary>A <see cref="SqlException"/> with one error of the number.</summary>
-    public static SqlException ASqlException(int number)
+    /// <summary>A <see cref="SqlException"/> with one error of the number and the text.</summary>
+    public static SqlException ASqlException(int number, string message = "The message of the server.")
     {
         var error = (SqlError)typeof(SqlError).GetConstructor(
                 _nonPublicInstance,
                 [typeof(int), typeof(byte), typeof(byte), typeof(string), typeof(string), typeof(string), typeof(int), typeof(Exception)])!
-            .Invoke([number, (byte)1, (byte)16, "server", "The message of the server.", "procedure", 1, null]);
+            .Invoke([number, (byte)1, (byte)16, "server", message, "procedure", 1, null]);
         var errors = (SqlErrorCollection)typeof(SqlErrorCollection).GetConstructor(_nonPublicInstance, Type.EmptyTypes)!.Invoke(null);
         typeof(SqlErrorCollection).GetMethod("Add", _nonPublicInstance)!.Invoke(errors, [error]);
         return (SqlException)typeof(SqlException)

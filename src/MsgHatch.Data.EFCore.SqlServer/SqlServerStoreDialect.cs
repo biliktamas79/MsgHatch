@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Globalization;
 using Microsoft.Data.SqlClient;
 using MsgHatch.Data.EFCore.Providers;
 using MsgHatch.Domain.Failures;
@@ -60,6 +61,11 @@ public sealed class SqlServerStoreDialect : IEntityFrameworkStoreDialect
         _invalidColumnName or _invalidObjectName or _valueTruncatedInColumn or _valueTruncated => Errors.ValidationFailed,
         _ => null,
     };
+
+    /// <inheritdoc />
+    /// <remarks>SqlClient gives no SQLSTATE, so the code is the error number of the server.</remarks>
+    public string? ErrorCodeOf(DbException exception) =>
+        exception is SqlException sql ? sql.Number.ToString(CultureInfo.InvariantCulture) : exception?.SqlState;
 
     private static string ChannelCondition(ClaimStatementNames names) =>
         names.Channel is null ? string.Empty : $" AND due.{names.Channel} = {names.ChannelParameter}";

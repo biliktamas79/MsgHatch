@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\NotTrimSafe.cs" Link="Shared\NotTrimSafe.cs" />
+    <Compile Include="..\Shared\StoreErrorTexts.cs" Link="Shared\StoreErrorTexts.cs" />
   </ItemGroup>
 
 </Project>

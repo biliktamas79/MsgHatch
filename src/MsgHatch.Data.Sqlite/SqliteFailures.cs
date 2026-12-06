@@ -14,7 +14,9 @@ namespace MsgHatch.Data.Sqlite;
 /// <see cref="Errors.SerializationFailed"/>. A schema version that is newer than the code gives
 /// <see cref="Errors.UnsupportedVersion"/> (D376). A cancelled token gives <see cref="Errors.OperationCancelled"/> before
 /// the operation opens a connection. Microsoft.Data.Sqlite does not stop a busy wait when the token cancels, so a call
-/// that waits for a busy database ends at the busy timeout.
+/// that waits for a busy database ends at the busy timeout. The message of each error of an exception is the name of the
+/// exception type and its <see cref="SqliteException.SqliteErrorCode"/>, never the text of the exception (D490). An
+/// <see cref="InvalidDataException"/> keeps its message, because the library throws it with its own text.
 /// </summary>
 internal static class SqliteFailures
 {
@@ -54,8 +56,8 @@ internal static class SqliteFailures
 
     private static Error? ErrorOf(Exception exception) => exception switch
     {
-        SqliteException sqlite => new Error(TypeOf(sqlite), exception.Message, exception),
-        FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, exception.Message, exception),
+        SqliteException sqlite => new Error(TypeOf(sqlite), StoreErrorTexts.Of(exception, sqlite.SqliteErrorCode), exception),
+        FormatException or ArgumentException or JsonException => new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
         InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };

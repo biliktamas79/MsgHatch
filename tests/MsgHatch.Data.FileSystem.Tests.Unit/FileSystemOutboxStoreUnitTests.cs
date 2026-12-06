@@ -287,6 +287,24 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task GetAsync_FileThatIsNotJson_NamesTheFileWithNoFolderPath_D490()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var fileName = $"20300101000000000_0000000000_{id:D}.json";
+        WriteChannelFile($"failed/{fileName}", "not json");
+
+        // Act
+        var history = await Store.For(TenantKey.None).GetAsync(id, Ct);
+
+        // Assert
+        var message = Assert.IsType<string>(history.Error?.Message);
+        Assert.Equal(
+            (true, false),
+            (message.Contains(fileName, StringComparison.Ordinal), message.Contains(Store.RootPath, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
     public async Task QueryAsync_MessageFileThatAnotherProcessHoldsWithNoSharing_SkipsItAndGivesTheOtherMessage_D385()
     {
         // Arrange

@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using MsgHatch.Data.EFCore.Providers;
@@ -65,4 +66,9 @@ public sealed class MySqlStoreDialect : IEntityFrameworkStoreDialect
         MySqlErrorCode.BadFieldError or MySqlErrorCode.NoSuchTable or MySqlErrorCode.DataTooLong => Errors.ValidationFailed,
         _ => null,
     };
+
+    /// <inheritdoc />
+    /// <remarks>The code is the number of the error code of the server, which also names the cause.</remarks>
+    public string? ErrorCodeOf(DbException exception) =>
+        exception is MySqlException mySql ? ((int)mySql.ErrorCode).ToString(CultureInfo.InvariantCulture) : exception?.SqlState;
 }

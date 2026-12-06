@@ -39,6 +39,36 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
     }
 
     [Fact]
+    public async Task SaveTenantAsync_TenantWhoseFileNameHasMoreThan255Characters_GivesTheRuleTheTypeNameAndTheHResultAsTheMessage_D496()
+    {
+        // Arrange
+        var entry = ATenantEntry(new TenantId(new string('A', 126))); // the file name has 257 characters
+
+        // Act
+        var error = await Store.SaveTenantAsync(entry, Ct);
+
+        // Assert
+        Assert.IsType<PathTooLongException>(error?.Exception);
+        Assert.Matches(
+            @"^A file or folder name of the file store must have at most 255 characters, the limit of NTFS, ext4, and APFS\. The name comes from an id, so use a shorter id \(D385\)\. PathTooLongException \(0x[0-9A-F]{8}\)$",
+            error?.Message);
+    }
+
+    [Fact]
+    public async Task GetTenantAsync_FileOfANewerSchemaVersion_KeepsTheTextOfTheInvalidDataException_D490()
+    {
+        // Arrange
+        await WriteTenantFileAsync("north.json", """{"schemaVersion":2,"tenant":"north","revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}"""); // the version 2 is newer than the code
+
+        // Act
+        var entry = await Store.GetTenantAsync(North, Ct);
+
+        // Assert
+        var exception = Assert.IsType<InvalidDataException>(entry.Error?.Exception);
+        Assert.Equal(exception.Message, entry.Error?.Message);
+    }
+
+    [Fact]
     public async Task GetTenantAsync_FileOfANewerSchemaVersion_GivesUnsupportedVersion_D376()
     {
         // Arrange

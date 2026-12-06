@@ -124,6 +124,35 @@ public sealed class SqliteInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_KeepsTheTextOfTheInvalidDataException_D490()
+    {
+        // Arrange
+        TestDatabases.Execute(Store.ConnectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema (Version) VALUES (1), (2);"); // the version 2 is newer than the code
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        var exception = Assert.IsType<InvalidDataException>(error?.Exception);
+        Assert.Equal(exception.Message, error?.Message);
+    }
+
+    [Fact]
+    public async Task AddAsync_InsertThatATriggerRefusesWithAMarker_GivesTheTypeNameAndTheErrorCodeAsTheMessage_D490()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        TestDatabases.Execute(
+            Store.ConnectionString, "CREATE TRIGGER RefuseInboxInserts BEFORE INSERT ON MsgHatchInbox BEGIN SELECT RAISE(ABORT, 'marker-7f3a'); END");
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, "SqliteException (19)", true), (error?.Type, error?.Message, error?.Exception is SqliteException));
+    }
+
+    [Fact]
     public async Task AddAsync_DatabaseInAFolderThatDoesNotExist_ReturnsUnavailable()
     {
         // Arrange

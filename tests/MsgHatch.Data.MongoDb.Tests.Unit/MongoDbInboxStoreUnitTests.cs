@@ -87,6 +87,14 @@ public sealed partial class MongoDbInboxStoreUnitTests
         { "MongoAuthenticationException", new MongoAuthenticationException(AConnection(), "The login failed."), 403 },
     };
 
+    public static TheoryData<string, Exception, string> MarkerExceptionRows => new()
+    {
+        { "a command error with a code", CommandException(11600, "The server marker-7f3a stops."), "MongoCommandException (11600)" },
+        { "a driver error with no code", new MongoException("The server marker-7f3a is not reachable."), "MongoException" },
+        { "a timeout", new TimeoutException("The server marker-7f3a did not answer."), "TimeoutException" },
+        { "a BSON error", new BsonException("The value marker-7f3a is not valid."), "BsonException" },
+    };
+
     [Theory]
     [MemberData(nameof(JsonToBsonRows))]
     public async Task AddAsync_JsonValueOfTheEvent_InsertsItsBsonValue(string row, string json, string expected)
@@ -178,6 +186,20 @@ public sealed partial class MongoDbInboxStoreUnitTests
 
         // Assert
         Assert.Equal((row, expectedCode, exception), (row, error?.Type.Code, error?.Exception));
+    }
+
+    [Theory]
+    [MemberData(nameof(MarkerExceptionRows))]
+    public async Task AddAsync_ExceptionWithAMarkerInTheText_GivesTheTypeNameAndTheCodeAsTheMessage_D490(string row, Exception exception, string expected)
+    {
+        // Arrange
+        InsertThrows(exception);
+
+        // Act
+        var error = await Store().For(_t1).AddAsync(AMessage(), Ct);
+
+        // Assert
+        Assert.Equal((row, expected, exception), (row, error?.Message, error?.Exception));
     }
 
     [Fact]
@@ -305,8 +327,8 @@ public sealed partial class MongoDbInboxStoreUnitTests
     private static ConnectionId AConnection() => new(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017)));
 
     /// <summary>The exception of a command that the server refuses with the code, as the driver gives it.</summary>
-    private static MongoCommandException CommandException(int code) =>
-        new(AConnection(), "The command failed.", new BsonDocument("insert", "MsgHatchInbox"), new BsonDocument { { "ok", 0 }, { "code", code } });
+    private static MongoCommandException CommandException(int code, string message = "The command failed.") =>
+        new(AConnection(), message, new BsonDocument("insert", "MsgHatchInbox"), new BsonDocument { { "ok", 0 }, { "code", code } });
 
     private void InsertThrows(Exception exception) =>
         _database.Collection(_inbox)

@@ -56,6 +56,35 @@ public sealed class SqlServerStoreDialectUnitTests
     }
 
     [Fact]
+    public void ErrorCodeOf_SqlException_GivesItsNumber_D490()
+    {
+        // Arrange
+        IEntityFrameworkStoreDialect dialect = SqlServerStoreDialect.Instance;
+        var exception = TestSqlExceptions.ASqlException(1205);
+
+        // Act
+        var code = dialect.ErrorCodeOf(exception);
+
+        // Assert
+        Assert.Equal("1205", code);
+    }
+
+    [Fact]
+    public void ErrorCodeOf_ExceptionOfAnotherProvider_GivesItsSqlState_D490()
+    {
+        // Arrange
+        IEntityFrameworkStoreDialect dialect = SqlServerStoreDialect.Instance;
+        var exception = Substitute.For<DbException>();
+        exception.SqlState.Returns("40001");
+
+        // Act
+        var code = dialect.ErrorCodeOf(exception);
+
+        // Assert
+        Assert.Equal("40001", code);
+    }
+
+    [Fact]
     public void Dialect_SqlServer_HasSchemasAndNoJsonTypeAndTheBinaryCollation()
     {
         // Arrange

@@ -8,7 +8,11 @@ namespace MsgHatch.Data.FileSystem;
 /// system failure gives <see cref="Errors.Unavailable"/>, and a file that a person changed into invalid JSON gives
 /// <see cref="Errors.SerializationFailed"/>. A file of a newer format version gives <see cref="Errors.UnsupportedVersion"/> (D376).
 /// A name of more than 255 characters gives <see cref="Errors.ValidationFailed"/>, because a retry cannot store it (D385).
-/// The error of a file that a store cannot read names the file, so that a person can find it (D397).
+/// The error of a file that a store cannot read names the file by its name, with no folder path, so that a person can find
+/// it (D397, D490). The message of each error of an exception holds the name of the exception type and its
+/// <see cref="Exception.HResult"/>, never the text of the exception (D490). A fixed sentence of the cause comes first for a
+/// refused access, a failed file operation, and a name that is too long (D496). An <see cref="InvalidDataException"/> keeps
+/// its message, because the library throws it with its own text.
 /// </summary>
 internal static class FileFailures
 {
@@ -64,7 +68,7 @@ internal static class FileFailures
     {
         Message = error.Exception is JsonException or ArgumentException
             ? InvalidJson(path, error.Message)
-            : $"The file store cannot read the file {path}. {error.Message}",
+            : $"The file store cannot read the file {Path.GetFileName(path)}. {error.Message}",
     };
 
     /// <summary>Runs a read of the JSON of a file, and names the file in a <see cref="JsonException"/> of the read.</summary>
@@ -83,17 +87,21 @@ internal static class FileFailures
     }
 
     private static string InvalidJson(string path, string? reason) =>
-        $"The file store cannot read the JSON of the file {path}. {reason} Correct the file, or move it out of the folder of the store.";
+        $"The file store cannot read the JSON of the file {Path.GetFileName(path)}. Correct the file, or move it out of the folder of the store. {reason}";
 
     private static Error? ErrorOf(Exception exception) => exception switch
     {
-        PathTooLongException => new Error(Errors.ValidationFailed, exception.Message, exception),
+        PathTooLongException => new Error(
+            Errors.ValidationFailed,
+            $"A file or folder name of the file store must have at most {_maxNameLength} characters, the limit of NTFS, ext4, and APFS. "
+            + $"The name comes from an id, so use a shorter id (D385). {StoreErrorTexts.WithHResult(exception)}",
+            exception),
         UnauthorizedAccessException => new Error(
             Errors.Unavailable,
-            $"The user of the process must have read and write access to the folder of the file store. {exception.Message}",
+            $"The user of the process must have read and write access to the folder of the file store. {StoreErrorTexts.WithHResult(exception)}",
             exception),
-        IOException => new Error(Errors.Unavailable, $"A file operation of the file store failed. {exception.Message}", exception),
-        JsonException => new Error(Errors.SerializationFailed, exception.Message, exception),
+        IOException => new Error(Errors.Unavailable, $"A file operation of the file store failed. {StoreErrorTexts.WithHResult(exception)}", exception),
+        JsonException => new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
         InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };

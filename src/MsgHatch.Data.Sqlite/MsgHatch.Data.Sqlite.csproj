@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\FileNames.cs" Link="Shared\FileNames.cs" />
+    <Compile Include="..\Shared\StoreErrorTexts.cs" Link="Shared\StoreErrorTexts.cs" />
   </ItemGroup>
 
   <ItemGroup>

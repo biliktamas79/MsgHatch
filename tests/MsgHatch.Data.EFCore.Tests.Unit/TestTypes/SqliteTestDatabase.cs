@@ -91,9 +91,12 @@ public sealed class SqliteTestDatabase
         return command.ExecuteNonQuery();
     }
 
-    /// <summary>Makes each insert into a table fail with a <see cref="SqliteException"/>, as a refused write gives it. The reads still work.</summary>
-    public void RefuseInserts(string table) =>
-        Execute($"CREATE TRIGGER Refuse{table}Inserts BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'refused'); END");
+    /// <summary>
+    /// Makes each insert into a table fail with a <see cref="SqliteException"/> with the text, as a refused write gives it.
+    /// The reads still work.
+    /// </summary>
+    public void RefuseInserts(string table, string text = "refused") =>
+        Execute($"CREATE TRIGGER Refuse{table}Inserts BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, '{text}'); END");
 
     private SqliteConnection Open()
     {

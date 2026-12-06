@@ -52,6 +52,20 @@ public sealed class PostgreSqlStoreDialectUnitTests
     }
 
     [Fact]
+    public void ErrorCodeOf_PostgresException_GivesItsState_D490()
+    {
+        // Arrange
+        IEntityFrameworkStoreDialect dialect = PostgreSqlStoreDialect.Instance;
+        var exception = new PostgresException("The message of the server.", "ERROR", "ERROR", "40001");
+
+        // Act
+        var code = dialect.ErrorCodeOf(exception);
+
+        // Assert
+        Assert.Equal("40001", code);
+    }
+
+    [Fact]
     public void Dialect_PostgreSql_HasSchemasAndTheJsonTypeAndTheCollationC()
     {
         // Arrange

@@ -1,6 +1,8 @@
+using System.Data.Common;
 using MsgHatch.Data.EFCore.MySql.Tests.Unit.TestTypes;
 using MsgHatch.Data.EFCore.Providers;
 using MySqlConnector;
+using NSubstitute;
 
 namespace MsgHatch.Data.EFCore.MySql.Tests.Unit;
 
@@ -23,6 +25,35 @@ public sealed class MySqlStoreDialectUnitTests
         { "data too long", MySqlErrorCode.DataTooLong, 400 },
         { "deadlock", MySqlErrorCode.LockDeadlock, null },
     };
+
+    [Fact]
+    public void ErrorCodeOf_MySqlException_GivesTheNumberOfItsErrorCode_D490()
+    {
+        // Arrange
+        IEntityFrameworkStoreDialect dialect = MySqlStoreDialect.Instance;
+        var exception = TestMySqlExceptions.AMySqlException(MySqlErrorCode.LockDeadlock);
+
+        // Act
+        var code = dialect.ErrorCodeOf(exception);
+
+        // Assert
+        Assert.Equal("1213", code);
+    }
+
+    [Fact]
+    public void ErrorCodeOf_ExceptionOfAnotherProvider_GivesItsSqlState_D490()
+    {
+        // Arrange
+        IEntityFrameworkStoreDialect dialect = MySqlStoreDialect.Instance;
+        var exception = Substitute.For<DbException>();
+        exception.SqlState.Returns("40001");
+
+        // Act
+        var code = dialect.ErrorCodeOf(exception);
+
+        // Assert
+        Assert.Equal("40001", code);
+    }
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
