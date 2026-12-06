@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Persistence;
@@ -5,9 +6,11 @@ using MsgHatch.Domain.Persistence;
 namespace MsgHatch.Api.Contracts;
 
 /// <summary>The body of <c>PUT {prefix}/{tenant}</c> (section 4.26, D394). The tenant goes into the path.</summary>
+/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
 /// <param name="Revision">The expected revision of the stored tenant, or 0 for a new tenant (D79).</param>
 /// <param name="DisplayName">The name of the tenant for a person, or null.</param>
 /// <param name="Description">The description of the tenant, or null.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TenantEntryRequest(int Revision, string? DisplayName = null, string? Description = null)
 {
     /// <summary>Gives the body of a save of a tenant (D228, D394).</summary>

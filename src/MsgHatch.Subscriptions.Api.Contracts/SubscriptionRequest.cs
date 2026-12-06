@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
@@ -9,6 +10,7 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// The body of <c>POST {prefix}</c> and <c>PUT {prefix}/{id}</c>: a subscription draft, and for the update the revision that
 /// the caller read (section 4.17). The <c>/me</c> routes ignore the owner fields, and use the signed-in user (D154).
 /// </summary>
+/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
 /// <param name="MessageType">The message type.</param>
 /// <param name="Kind">A channel subscription or an opt-out.</param>
 /// <param name="Level">The level of the owner. The routes with no <c>/me</c> need it.</param>
@@ -28,6 +30,7 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// <see cref="JsonChannelSettings"/>, and for a caller that gives none: the server then reads the settings with the newest
 /// settings type of the channel.
 /// </param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SubscriptionRequest(
     string MessageType,
     SubscriptionKind Kind,

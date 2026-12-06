@@ -5,7 +5,7 @@ using MsgHatch.Tests.Shared;
 namespace MsgHatch.Api.Contracts.Tests.Unit;
 
 /// <summary>The enums of the bodies, which the JSON reads only as their names (H-14, D385).</summary>
-public sealed class EndpointJsonUnitTests
+public sealed partial class EndpointJsonUnitTests
 {
     [Fact]
     public void DeliveryEndpointJson_EachEnumOfABodyAsAnInteger_Throws_D385()

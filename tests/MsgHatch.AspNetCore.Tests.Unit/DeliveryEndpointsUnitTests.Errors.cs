@@ -270,6 +270,21 @@ public sealed partial class DeliveryEndpointsUnitTests
     }
 
     [Fact]
+    public async Task CancelOutgoing_BodyWithAWrongMemberName_Gives400AndCancelsNothing()
+    {
+        // Arrange
+        var request = RequestOf("POST", "/delivery/outbox/cancel", """{"chanel":"Email"}"""); // chanel is a wrong name of channel
+
+        // Act
+        var response = await _host.Client.SendAsync(request, Ct);
+
+        // Assert
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0),
+            (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
+    }
+
+    [Fact]
     public async Task ContentRoute_HostWithOnlyTheOverviewGroup_Gives404()
     {
         // Arrange

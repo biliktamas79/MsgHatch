@@ -1,22 +1,39 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace MsgHatch.Tests.Shared;
 
-/// <summary>Finds each enum of the bodies of a JSON context, and tells if the context reads it from an integer (D385).</summary>
+/// <summary>
+/// Finds each enum and each object type of the bodies of a JSON context. It tells if the context reads an enum from an
+/// integer (D385), and if an object type refuses an unknown member (D477).
+/// </summary>
 internal static class ContractEnums
 {
     /// <summary>Gives one row for each enum, in the order of the names, for example <c>"DeliveryStatus reads an integer"</c>.</summary>
-    public static IReadOnlyList<string> Of(JsonSerializerContext context)
+    public static IReadOnlyList<string> Of(JsonSerializerContext context) =>
+        [.. TypesOf(context).Where(static pair => pair.Value.IsEnum)
+            .Select(pair => $"{pair.Key} {(ReadsAnInteger(context, pair.Value) ? "reads" : "refuses")} an integer")];
+
+    /// <summary>
+    /// Gives one row for each object type, in the order of the names, for example
+    /// <c>"PauseRequest refuses an unknown member"</c>. The row reads the metadata of the context, so a new body is a new row.
+    /// </summary>
+    public static IReadOnlyList<string> UnknownMembersOf(JsonSerializerContext context) =>
+        [.. TypesOf(context).Select(pair => (pair.Key, Info: context.GetTypeInfo(pair.Value)))
+            .Where(static type => type.Info?.Kind == JsonTypeInfoKind.Object && type.Info.Type != typeof(JsonElement))
+            .Select(static type => $"{type.Key} {((type.Info!.UnmappedMemberHandling ?? type.Info.Options.UnmappedMemberHandling) == JsonUnmappedMemberHandling.Disallow ? "refuses" : "reads")} an unknown member")];
+
+    private static SortedDictionary<string, Type> TypesOf(JsonSerializerContext context)
     {
-        var enums = new SortedDictionary<string, Type>(StringComparer.Ordinal);
+        var types = new SortedDictionary<string, Type>(StringComparer.Ordinal);
         var seen = new HashSet<Type>();
         foreach (var root in RootsOf(context))
         {
-            Walk(context, root, seen, enums);
+            Walk(context, root, seen, types);
         }
 
-        return [.. enums.Select(pair => $"{pair.Key} {(ReadsAnInteger(context, pair.Value) ? "reads" : "refuses")} an integer")];
+        return types;
     }
 
     private static IEnumerable<Type> RootsOf(JsonSerializerContext context) =>
@@ -24,7 +41,7 @@ internal static class ContractEnums
             .Where(static attribute => attribute.AttributeType == typeof(JsonSerializableAttribute))
             .Select(static attribute => (Type)attribute.ConstructorArguments[0].Value!);
 
-    private static void Walk(JsonSerializerContext context, Type type, HashSet<Type> seen, SortedDictionary<string, Type> enums)
+    private static void Walk(JsonSerializerContext context, Type type, HashSet<Type> seen, SortedDictionary<string, Type> types)
     {
         var plain = Nullable.GetUnderlyingType(type) ?? type;
         if (!seen.Add(plain))
@@ -34,7 +51,7 @@ internal static class ContractEnums
 
         if (plain.IsEnum)
         {
-            enums[plain.Name] = plain;
+            types[plain.Name] = plain;
             return;
         }
 
@@ -43,14 +60,19 @@ internal static class ContractEnums
             return;
         }
 
+        types[NameOf(plain)] = plain;
+
         foreach (var next in info.Properties.Select(static property => property.PropertyType).Append(info.ElementType).Append(info.KeyType))
         {
             if (next is not null)
             {
-                Walk(context, next, seen, enums);
+                Walk(context, next, seen, types);
             }
         }
     }
+
+    private static string NameOf(Type type) =>
+        type.IsGenericType ? $"{type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)]}<{string.Join(',', type.GetGenericArguments().Select(NameOf))}>" : type.Name;
 
     private static bool ReadsAnInteger(JsonSerializerContext context, Type type)
     {

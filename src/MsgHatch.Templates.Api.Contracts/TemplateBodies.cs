@@ -6,8 +6,10 @@ using MsgHatch.Templates.Management;
 namespace MsgHatch.Templates.Api.Contracts;
 
 /// <summary>The body of a save: the text, and the version that the caller read, or 0 for a new template (D223).</summary>
+/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
 /// <param name="Text">The text.</param>
 /// <param name="Version">The version that the caller read, or 0 for a new template. The JSON has it as a string, and reads a string or a number (D374).</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TemplateSaveRequest(string Text, [property: JsonNumberHandling(TemplateWireValues.VersionAsString)] long Version);
 
 /// <summary>One template with no text, with no template id, because the id of the file store is a path on the host (D224).</summary>
@@ -81,7 +83,9 @@ public sealed record TemplateResponse(
 }
 
 /// <summary>The body of a check of a draft: the text (D241).</summary>
+/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
 /// <param name="Text">The text of the draft.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TemplateCheckRequest(string Text);
 
 /// <summary>One issue of a checked text, with the line and the column of the engine, or null (D241).</summary>
@@ -139,7 +143,9 @@ public sealed partial record TemplatePartResponse(string MessageType, string Par
 }
 
 /// <summary>The body of a preview of a draft: the text (D256).</summary>
+/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
 /// <param name="Text">The text of the draft.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TemplatePreviewRequest(string Text);
 
 /// <summary>The preview of a draft for one template registration with a sample payload (D256).</summary>
