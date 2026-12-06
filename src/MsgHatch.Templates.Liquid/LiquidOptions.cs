@@ -42,6 +42,7 @@ internal static class LiquidOptions<TPayload>
                 $"Each name of the template must be a property of the payload or a variable of the template. The name {name} is unknown."))
             .WithMemberAccessStrategy(() => access)
             .WithFileProvider(LiquidPartials.Provider)
+            .WithTemplateCache(new LiquidPartialCache())
             .WithDefaultFileExtension(string.Empty)
             .Build();
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Fluid;
 using MsgHatch.Domain.Failures;
@@ -9,8 +10,9 @@ namespace MsgHatch.Templates.Liquid;
 /// The partials of one prepared template (D363, D364): the template selector of the tenant key, and the language, the
 /// template scope, and the kind of the part of the request. The options of each payload type share one file provider,
 /// which reads these from the context of the render, so <c>{% render 'layout' %}</c> in an html body reads
-/// <c>Partials.{language}.layout.html</c> with the fallback of D123. The cache key of a partial for Fluid is its
-/// <see cref="TemplateKey"/>, so Fluid parses each version one time, and two stores never share a parsed partial.
+/// <c>Partials.{language}.layout.html</c> with the fallback of D123. The cache key of a partial for Fluid is the number of
+/// the parse cache of its store and its <see cref="TemplateKey"/>, so Fluid parses each version of each store one time,
+/// and two stores never share a parsed partial (D491).
 /// </summary>
 /// <param name="selector">The template selector of the tenant key.</param>
 /// <param name="language">The language of the request.</param>
@@ -50,7 +52,7 @@ internal sealed class LiquidPartials(TemplateSelector selector, string language,
         return new TemplateSourceInfo(
             DateTimeOffset.UnixEpoch,
             _ => ValueTask.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(source.Text), writable: false)),
-            $"{source.Key.Id}|{source.Key.Version}");
+            string.Create(CultureInfo.InvariantCulture, $"{LiquidTemplateCache.NumberOf(match.Value)}|{source.Key.Id}|{source.Key.Version}"));
     }
 
     private static void KeepStoreError(Error error, TemplateContext context)

@@ -140,6 +140,48 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
     }
 
     [Fact]
+    public async Task PrepareAsync_TwoStoresWithTheSameKeyAndOtherTexts_GivesTwoTemplates()
+    {
+        // Arrange
+        var key = FixedKeyTemplateStores.ANewKey();
+        var tenantStore = FixedKeyTemplateStores.With(new() { [ALookupIn("hu", scope: null)] = new TemplateSource(key, "Tenant") });
+        var sharedStore = FixedKeyTemplateStores.With(new() { [ALookupIn("en", scope: null)] = new TemplateSource(key, "Shared") });
+        var engine = EngineWith(tenantStore, sharedStore);
+        var ofTheTenant = await OutcomeOfAsync(engine, ARequest("hu"));
+
+        // Act
+        var ofTheSharedStore = await OutcomeOfAsync(engine, ARequest("en"));
+
+        // Assert
+        Assert.Equal(("Tenant", "Shared"), (ofTheTenant, ofTheSharedStore));
+    }
+
+    [Theory]
+    [InlineData(1024, "A first")]
+    [InlineData(1025, "A second")]
+    public async Task PrepareAsync_Entry1025OfOneStore_ClearsTheCacheOfThatStoreOnly(int entries, string expectedOfA)
+    {
+        // Arrange
+        var key = FixedKeyTemplateStores.ANewKey();
+        var sourcesOfA = new Dictionary<TemplateLookup, TemplateSource> { [ALookup()] = new(key, "A first") };
+        var sourcesOfB = new Dictionary<TemplateLookup, TemplateSource> { [ALookup()] = new(key, "B first") };
+        var engineOfA = EngineWith(tenantStore: null, FixedKeyTemplateStores.With(sourcesOfA));
+        var engineOfB = EngineWith(tenantStore: null, FixedKeyTemplateStores.With(sourcesOfB));
+        await engineOfA.PrepareAsync(ARequest(), Ct);
+        await engineOfB.PrepareAsync(ARequest(), Ct);
+        sourcesOfA[ALookup()] = new(key, "A second");
+        sourcesOfB[ALookup()] = new(key, "B second");
+        await PrepareOtherPartsAsync(engineOfA, sourcesOfA, entries - 1);
+
+        // Act
+        var ofA = await OutcomeOfAsync(engineOfA, ARequest());
+        var ofB = await OutcomeOfAsync(engineOfB, ARequest());
+
+        // Assert
+        Assert.Equal((expectedOfA, "B first"), (ofA, ofB));
+    }
+
+    [Fact]
     public async Task PrepareAsync_SourceWithANewVersion_ParsesItAgain()
     {
         // Arrange
@@ -327,6 +369,16 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
     }
 
     private TemplateLookup ALookupIn(string language, string? scope) => ALookup() with { Language = language, Scope = scope };
+
+    /// <summary>Seeds a part with a key of its own for each count, and prepares each one, so each one is an entry of the cache of the store.</summary>
+    private async Task PrepareOtherPartsAsync(PlaceholderTemplateEngine<OrderEmail> engine, Dictionary<TemplateLookup, TemplateSource> sources, int count)
+    {
+        foreach (var part in Enumerable.Range(1, count).Select(static number => $"part{number}"))
+        {
+            sources[ALookup() with { Part = part }] = new(FixedKeyTemplateStores.ANewKey(), part);
+            await engine.PrepareAsync(ARequest() with { Part = part }, Ct);
+        }
+    }
 
     private static PlaceholderTemplateEngine<OrderEmail> EngineWith(ITemplateStore? tenantStore, ITemplateStore sharedStore) =>
         new(tenantStore, sharedStore, Options.Create(new MsgHatchOptions { DefaultLanguage = "en" }));

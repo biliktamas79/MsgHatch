@@ -95,4 +95,4 @@ The benchmarks of the repository give these figures for version 0.16.1. They ran
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store. A host with a real template store gets fewer operations in one second.
 
-The engine parses each template version one time, and keeps the parsed template in its cache. So only the first use of a version has the cost of a parse.
+The engine parses each template version of a template store one time, and keeps the parsed template in the cache of that store, which holds at most 1,024 parsed templates. So only the first use of a version has the cost of a parse.

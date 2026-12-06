@@ -105,7 +105,7 @@ public sealed class TemplateSelector
         }
 
         return source.Value is { } found
-            ? ErrorOr<TemplateMatch?>.ForValue(new TemplateMatch(found, lookup))
+            ? ErrorOr<TemplateMatch?>.ForValue(new TemplateMatch(found, lookup) { Store = store })
             : ErrorOr<TemplateMatch?>.ForValue(null);
     }
 

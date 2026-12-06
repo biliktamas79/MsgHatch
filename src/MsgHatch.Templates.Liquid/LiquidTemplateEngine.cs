@@ -24,7 +24,7 @@ internal sealed class LiquidTemplateEngine<TPayload>(TemplateSelector selector, 
             return source.Error;
         }
 
-        var template = LiquidTemplateCache.GetOrParse(source.Value.Source);
+        var template = LiquidTemplateCache.GetOrParse(source.Value);
         return template.IsError
             ? template.Error
             : ErrorOr<ITemplate<TPayload>>.ForValue(new LiquidTemplate<TPayload>(

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Fluid;
 using Fluid.Ast;
@@ -8,27 +9,34 @@ using MsgHatch.Templates;
 namespace MsgHatch.Templates.Liquid;
 
 /// <summary>
-/// The parsed Liquid templates (D210). Each <see cref="TemplateKey"/> is parsed one time for the life of the process.
-/// A text with a parse error is parsed again on each lookup, so that its error stays visible. A text with a
+/// The parsed Liquid templates of one template store (D210, D482, D491). Each <see cref="TemplateKey"/> is parsed one time
+/// for the life of the instance. Each store has its own instance, which lives as long as the store, so two stores with the
+/// same key and other texts give two templates. An instance holds at most 1,024 entries, and has a number from a counter
+/// of the process that starts at 1, which the cache key of a partial uses. A match with no store gets no cache and the
+/// number 0. A text with a parse error is parsed again on each lookup, so that its error stays visible. A text with a
 /// <c>{% liquid %}</c> tag (D226) or an <c>include</c> tag (D390) is a parse error.
 /// </summary>
-internal static partial class LiquidTemplateCache
+internal sealed partial class LiquidTemplateCache
 {
+    private const int _maxEntries = 1_024;
+
     private static readonly FluidParser _parser = new();
 
-    // ponytail: unbounded cache, add a size limit if a store produces many versions
-    private static readonly ConcurrentDictionary<TemplateKey, IFluidTemplate> _templates = new();
+    private static readonly ConditionalWeakTable<ITemplateStore, LiquidTemplateCache> _caches = new();
 
-    public static ErrorOr<IFluidTemplate> GetOrParse(TemplateSource source)
-    {
-        if (_templates.TryGetValue(source.Key, out var cached))
-        {
-            return ErrorOr<IFluidTemplate>.ForValue(cached);
-        }
+    private static int _lastNumber;
 
-        var parsed = Parse(source);
-        return parsed.IsError ? parsed : ErrorOr<IFluidTemplate>.ForValue(_templates.GetOrAdd(source.Key, parsed.Value));
-    }
+    private readonly ConcurrentDictionary<TemplateKey, IFluidTemplate> _templates = new();
+
+    private LiquidTemplateCache() => Number = Interlocked.Increment(ref _lastNumber);
+
+    private int Number { get; }
+
+    public static ErrorOr<IFluidTemplate> GetOrParse(TemplateMatch match) =>
+        match.Store is { } store ? Of(store).GetOrParseOfTheStore(match.Source) : Parse(match.Source);
+
+    /// <summary>The number of the instance of the store of a match, or 0 for a match with no store (D491).</summary>
+    public static int NumberOf(TemplateMatch match) => match.Store is { } store ? Of(store).Number : 0;
 
     /// <summary>Parses a text with no cache entry, for the check before a write (D219).</summary>
     public static ErrorOr<IFluidTemplate> Parse(TemplateSource source) =>
@@ -41,6 +49,30 @@ internal static partial class LiquidTemplateCache
                         Errors.TemplateInvalid,
                         $"The template {source.Key.Id} must not have an include tag, because the engine reads a partial only with render. Use a render tag in its place.")
                     : ErrorOr<IFluidTemplate>.ForValue(template);
+
+    private static LiquidTemplateCache Of(ITemplateStore store) => _caches.GetValue(store, static _ => new LiquidTemplateCache());
+
+    private ErrorOr<IFluidTemplate> GetOrParseOfTheStore(TemplateSource source)
+    {
+        if (_templates.TryGetValue(source.Key, out var cached))
+        {
+            return ErrorOr<IFluidTemplate>.ForValue(cached);
+        }
+
+        var parsed = Parse(source);
+        return parsed.IsError ? parsed : ErrorOr<IFluidTemplate>.ForValue(Add(source.Key, parsed.Value));
+    }
+
+    // ponytail: a clear at the limit, an eviction of the oldest entry if a store has more than 1,024 parsed templates in use
+    private IFluidTemplate Add(TemplateKey key, IFluidTemplate template)
+    {
+        if (_templates.Count >= _maxEntries)
+        {
+            _templates.Clear();
+        }
+
+        return _templates.GetOrAdd(key, template);
+    }
 
     // Fluid 2.41.1 parsed "a{% liquid %}b" with no error and dropped all text after the tag, also with AllowLiquidTag.
     // Fluid 3.0.1 renders "ab", and gives a parse error for a liquid tag with content. The engine refuses each liquid tag (D362).

@@ -242,6 +242,104 @@ public sealed partial class LiquidTemplateEngineUnitTests
     }
 
     [Fact]
+    public async Task PrepareAsync_TwoStoresWithTheSameKeyAndOtherTexts_GivesTwoTemplates()
+    {
+        // Arrange
+        var key = FixedKeyTemplateStores.ANewKey();
+        var tenantStore = FixedKeyTemplateStores.With(new() { [ABodyLookup("hu")] = new TemplateSource(key, "Tenant") });
+        var sharedStore = FixedKeyTemplateStores.With(new() { [ABodyLookup("en")] = new TemplateSource(key, "Shared") });
+        await using var provider = AProviderWith(sharedStore, (_, _) => tenantStore, LiquidTemplates.Engine);
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredKeyedService<ITemplateEngine<OrderEmail>>(TenantKey.For(new TenantId("t1")));
+        var ofTheTenant = await OutcomeOfAsync(engine, ARequest("hu", TemplatePartKind.Html), APayload());
+
+        // Act
+        var ofTheSharedStore = await OutcomeOfAsync(engine, ARequest("en", TemplatePartKind.Html), APayload());
+
+        // Assert
+        Assert.Equal(("Tenant", "Shared"), (ofTheTenant, ofTheSharedStore));
+    }
+
+    [Fact]
+    public async Task RenderAsync_TwoStoresWithTheSameKeyOfAPartialAndOtherTexts_RendersTwoPartials()
+    {
+        // Arrange
+        var partialKey = FixedKeyTemplateStores.ANewKey();
+        var sharedStore = FixedKeyTemplateStores.With(new()
+        {
+            [ABodyLookup("hu")] = new TemplateSource(FixedKeyTemplateStores.ANewKey(), "{% render 'frame' %}"),
+            [ABodyLookup("en")] = new TemplateSource(FixedKeyTemplateStores.ANewKey(), "{% render 'frame' %}"),
+            [APartialLookup("frame", "en")] = new TemplateSource(partialKey, "shared frame"),
+        });
+        var tenantStore = FixedKeyTemplateStores.With(new() { [APartialLookup("frame", "hu")] = new TemplateSource(partialKey, "tenant frame") });
+        await using var provider = AProviderWith(sharedStore, (_, _) => tenantStore, LiquidTemplates.Engine);
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredKeyedService<ITemplateEngine<OrderEmail>>(TenantKey.For(new TenantId("t1")));
+        var ofTheTenant = await OutcomeOfAsync(engine, ARequest("hu", TemplatePartKind.Html), APayload());
+
+        // Act
+        var ofTheSharedStore = await OutcomeOfAsync(engine, ARequest("en", TemplatePartKind.Html), APayload());
+
+        // Assert
+        Assert.Equal(("tenant frame", "shared frame"), (ofTheTenant, ofTheSharedStore));
+    }
+
+    [Theory]
+    [InlineData(1024, "A first")]
+    [InlineData(1025, "A second")]
+    public async Task PrepareAsync_Entry1025OfOneStore_ClearsTheCacheOfThatStoreOnly(int entries, string expectedOfA)
+    {
+        // Arrange
+        var key = FixedKeyTemplateStores.ANewKey();
+        var sourcesOfA = new Dictionary<TemplateLookup, TemplateSource> { [ABodyLookup("en")] = new(key, "A first") };
+        var sourcesOfB = new Dictionary<TemplateLookup, TemplateSource> { [ABodyLookup("en")] = new(key, "B first") };
+        var storeOfA = FixedKeyTemplateStores.With(sourcesOfA);
+        var storeOfB = FixedKeyTemplateStores.With(sourcesOfB);
+        var a = TenantKey.For(new TenantId("a"));
+        await using var provider = AProviderWith(FixedKeyTemplateStores.With([]), (_, key) => key == a ? storeOfA : storeOfB, LiquidTemplates.Engine);
+        await using var scope = provider.CreateAsyncScope();
+        var engineOfA = scope.ServiceProvider.GetRequiredKeyedService<ITemplateEngine<OrderEmail>>(a);
+        var engineOfB = scope.ServiceProvider.GetRequiredKeyedService<ITemplateEngine<OrderEmail>>(TenantKey.For(new TenantId("b")));
+        await engineOfA.PrepareAsync(ARequest(kind: TemplatePartKind.Html), Ct);
+        await engineOfB.PrepareAsync(ARequest(kind: TemplatePartKind.Html), Ct);
+        sourcesOfA[ABodyLookup("en")] = new(key, "A second");
+        sourcesOfB[ABodyLookup("en")] = new(key, "B second");
+        await PrepareOtherPartsAsync(engineOfA, sourcesOfA, entries - 1);
+
+        // Act
+        var ofA = await OutcomeOfAsync(engineOfA, ARequest(kind: TemplatePartKind.Html), APayload());
+        var ofB = await OutcomeOfAsync(engineOfB, ARequest(kind: TemplatePartKind.Html), APayload());
+
+        // Assert
+        Assert.Equal((expectedOfA, "B first"), (ofA, ofB));
+    }
+
+    [Theory]
+    [InlineData(1024, "first")]
+    [InlineData(1025, "second")]
+    public async Task RenderAsync_Partial1025OfTheOptions_ClearsTheCacheOfThePartials(int partials, string expectedOfTheFirstPartial)
+    {
+        // Arrange
+        string[] names = [.. Enumerable.Range(1, partials).Select(static number => $"p{number}")];
+        var firstKey = FixedKeyTemplateStores.ANewKey();
+        var sources = names[1..].ToDictionary(static name => APartialLookup(name, "en"), static _ => new TemplateSource(FixedKeyTemplateStores.ANewKey(), string.Empty));
+        sources[APartialLookup("p1", "en")] = new(firstKey, "first");
+        sources[ABodyLookup("en")] = new(FixedKeyTemplateStores.ANewKey(), string.Concat(names.Select(static name => $"{{% render '{name}' %}}")));
+        sources[ABodyLookup("en") with { Part = "check" }] = new(FixedKeyTemplateStores.ANewKey(), "{% render 'p1' %}");
+        await using var provider = AProviderWith(FixedKeyTemplateStores.With(sources), tenantStore: null, LiquidTemplates.EngineWith(typeof(OrderEmail).Assembly));
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ITemplateEngine<OrderEmail>>();
+        await OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html), APayload());
+        sources[APartialLookup("p1", "en")] = new(firstKey, "second");
+
+        // Act
+        var outcome = await OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html) with { Part = "check" }, APayload());
+
+        // Assert
+        Assert.Equal(expectedOfTheFirstPartial, outcome);
+    }
+
+    [Fact]
     public async Task RenderAsync_StoreErrorOfAPartial_GivesTheErrorOfTheStore()
     {
         // Arrange
@@ -291,6 +389,35 @@ public sealed partial class LiquidTemplateEngineUnitTests
         store.FindAsync(default, default).ReturnsForAnyArgs(call => ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(
             texts.TryGetValue(call.ArgAt<TemplateLookup>(0), out var text) ? new TemplateSource(new TemplateKey(Guid.NewGuid().ToString(), 0), text) : null)));
         return store;
+    }
+
+    private TemplateLookup ABodyLookup(string language) => new(Type, language, Scope: null, Part, TemplatePartKind.Html);
+
+    private static TemplateLookup APartialLookup(string name, string language) =>
+        new(TemplatePartials.Type, language, Scope: null, name, TemplatePartKind.Html);
+
+    private static ServiceProvider AProviderWith(
+        ITemplateStore sharedStore, Func<IServiceProvider, TenantKey, ITemplateStore>? tenantStore, ITemplateEngineFactory engine)
+    {
+        var services = TestHost.CreateServices();
+        var builder = services.AddMsgHatch(static o => o.DefaultLanguage = "en").UseTemplateStore(_ => sharedStore);
+        if (tenantStore is not null)
+        {
+            builder.UseTenantTemplateStore(tenantStore);
+        }
+
+        builder.AddTestEvent(m => m.WithPayload<OrderEmail, TestOrderLoader>(p => p.AsEmail("OrderEmail", engine)));
+        return services.Build();
+    }
+
+    /// <summary>Seeds an html part with a key of its own for each count, and prepares each one, so each one is an entry of the cache of the store.</summary>
+    private async Task PrepareOtherPartsAsync(ITemplateEngine<OrderEmail> engine, Dictionary<TemplateLookup, TemplateSource> sources, int count)
+    {
+        foreach (var part in Enumerable.Range(1, count).Select(static number => $"part{number}"))
+        {
+            sources[ABodyLookup("en") with { Part = part }] = new(FixedKeyTemplateStores.ANewKey(), part);
+            await engine.PrepareAsync(ARequest(kind: TemplatePartKind.Html) with { Part = part }, Ct);
+        }
     }
 
     private string WithPartialName(string text) => text.Replace("{P}", PartialName, StringComparison.Ordinal);
