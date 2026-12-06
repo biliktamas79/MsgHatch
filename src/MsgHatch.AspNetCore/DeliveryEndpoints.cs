@@ -15,7 +15,7 @@ namespace MsgHatch.AspNetCore;
 /// <c>.RequireAuthorization("DeliveryContent")</c>, and both policies apply. A host that wants anonymous routes calls
 /// <c>.AllowAnonymous()</c> on the returned group. The three groups have one prefix. Each group checks the content type in
 /// one filter: a <c>POST</c> or a <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c>
-/// with a body that is not JSON (D487).
+/// with a body that is not JSON (D487). A request body of each group has at most 64 KiB, and a larger body gives 413 (D478).
 /// </summary>
 public static class DeliveryEndpoints
 {
@@ -95,7 +95,7 @@ public static class DeliveryEndpoints
     {
         var options = new DeliveryEndpointOptions();
         configure?.Invoke(options);
-        return routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization()
+        return routes.MapGroup(prefix).WithMetadata(options, new BodySizeLimit(BodySizeLimit.Management)).RequireAuthorization()
             .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
     }
 }

@@ -23,7 +23,7 @@ public static class RegistryEndpoints
     /// the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned
     /// group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned
     /// group. A <c>POST</c> or a <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c>
-    /// with a body that is not JSON (D487).
+    /// with a body that is not JSON (D487). A request body has at most 64 KiB, and a larger body gives 413 (D478).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -32,7 +32,7 @@ public static class RegistryEndpoints
     {
         ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(prefix);
-        var group = routes.MapGroup(prefix).RequireAuthorization()
+        var group = routes.MapGroup(prefix).WithMetadata(new BodySizeLimit(BodySizeLimit.Management)).RequireAuthorization()
             .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
         RegistryRoutes.MapTo(group);
         return group;

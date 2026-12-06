@@ -15,6 +15,7 @@ public static class DeliveryRules
     private const int _maxLimit = 500;
     private const int _maxIds = 1000;
     private const int _maxNoteLength = 500;
+    private const int _maxPurgeCount = 10_000;
 
     /// <summary>Checks that the created times of a traffic query are not local times, and are in order.</summary>
     /// <param name="query">The query.</param>
@@ -100,15 +101,17 @@ public static class DeliveryRules
         ?? (note is { Length: > _maxNoteLength } ? Invalid($"note must have at most {_maxNoteLength} characters. It has {note.Length}.") : null);
 
     /// <summary>
-    /// Checks a purge: an action on all tenants, with a finish time that is not a local time and a maximum count of at least 1.
-    /// The delivery manager also checks that the finish time is not after the current time.
+    /// Checks a purge: an action on all tenants, with a finish time that is not a local time and a maximum count of 1 to
+    /// 10,000 (D484). A caller that wants to delete more messages repeats the purge. The delivery manager also checks that the
+    /// finish time is not after the current time.
     /// </summary>
     /// <param name="key">The tenant key of the service.</param>
     /// <param name="finishedBeforeUtc">The finish time before which the purge deletes the messages.</param>
-    /// <param name="maxCount">The maximum number of messages of each store.</param>
+    /// <param name="maxCount">The maximum number of messages of each store, 1 to 10,000.</param>
     /// <returns>Null for a valid purge, or the error of the first rule that fails.</returns>
     public static Error? CheckPurge(TenantKey key, DateTime finishedBeforeUtc, int maxCount) =>
-        CheckGlobalAction(key) ?? LocalTimeError(finishedBeforeUtc) ?? (maxCount < 1 ? Invalid($"maxCount must be 1 or more. It is {maxCount}.") : null);
+        CheckGlobalAction(key) ?? LocalTimeError(finishedBeforeUtc)
+        ?? (maxCount is < 1 or > _maxPurgeCount ? Invalid($"maxCount must be 1 to {_maxPurgeCount}. It is {maxCount}.") : null);
 
     private static Error? CheckPage(
         IReadOnlyList<Guid>? ids, DateTime? createdFromUtc, DateTime? createdToUtc, DateTime? dueBeforeUtc, int limit) =>

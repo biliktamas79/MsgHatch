@@ -133,10 +133,44 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
             (result.Value.Changed, record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("Topic")));
     }
 
+    [Fact]
+    public async Task RetryReceivedAsync_SecondPageFails_GivesTheErrorAndNotifiesTheInboxTopic()
+    {
+        // Arrange
+        await using var host = await StartWithTheDoublesAsync();
+        var next = new MessageCursor(TestHost.Start.UtcDateTime, Guid.NewGuid());
+        _doubles.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(next, AReceivedSummary()), UnavailablePage());
+        _doubles.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(1));
+
+        // Act
+        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+
+        // Assert
+        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        await _doubles.Signal.Received(1).NotifyAsync(DispatchTopic.Inbox, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RetryReceivedAsync_FirstPageFails_NotifiesNothing()
+    {
+        // Arrange
+        await using var host = await StartWithTheDoublesAsync();
+        _doubles.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(UnavailablePage());
+
+        // Act
+        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+
+        // Assert
+        Assert.Equal((Errors.Unavailable, 0), (result.Error?.Type, _doubles.Signal.ReceivedCalls().Count()));
+    }
+
     protected override ValueTask<IRegistryQueriesTestHost<IDeliveryCommands>> StartAsync(Action<IServiceCollection> addServerServices) =>
         InProcessRegistryQueriesHost.StartAsync<IDeliveryCommands>(addServerServices);
 
     private static string Code(ErrorType type) => type.Code.ToString(CultureInfo.InvariantCulture);
+
+    private static ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> UnavailablePage() =>
+        ValueTask.FromResult(ErrorOr<MessagePage<ReceivedMessageSummary>>.ForError(new Error(Errors.Unavailable)));
 
     private ValueTask<IRegistryQueriesTestHost<IDeliveryCommands>> StartWithTheDoublesAsync() =>
         StartAsync(services => _doubles.AddTo(services));

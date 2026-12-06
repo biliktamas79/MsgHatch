@@ -168,10 +168,16 @@ internal sealed class DeliveryManager(
         }
 
         var addedTries = retryOptions.Get(OptionNames.Inbox).MaxTryCount;
+        var changedAMessage = false;
         var result = await RunOnPagesAsync(
             after => inbox.QueryAsync(query with { Limit = _bulkPageLimit, After = after }, ct),
-            async page => await inbox.RetryAsync(IdsOf(page), time.GetUtcNowDateTime(), addedTries, ct));
-        if (result is { IsSuccess: true, Value.Changed: > 0 })
+            async page =>
+            {
+                var retried = await inbox.RetryAsync(IdsOf(page), time.GetUtcNowDateTime(), addedTries, ct);
+                changedAMessage |= retried is { IsSuccess: true, Value: > 0 };
+                return retried;
+            });
+        if (changedAMessage)
         {
             await NotifyAfterTheChangeAsync(nameof(RetryReceivedAsync), DispatchTopic.Inbox, ct);
         }

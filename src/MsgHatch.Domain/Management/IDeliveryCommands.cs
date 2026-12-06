@@ -34,25 +34,41 @@ public interface IDeliveryCommands
     /// <returns>Null for a success, else the error.</returns>
     ValueTask<Error?> ResumeChannelAsync(ChannelId channel, CancellationToken ct);
 
-    /// <summary>Retries the received messages of the tenant that match the query (D111). The query needs at least one filter.</summary>
+    /// <summary>
+    /// Retries the received messages of the tenant that match the query (D111). The query needs at least one filter.
+    /// The command acts on the matched messages page by page. An error of a later page keeps the changes of the pages before,
+    /// so the caller repeats the command (D484).
+    /// </summary>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
     ValueTask<ErrorOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct);
 
-    /// <summary>Cancels the received messages of the tenant that match the query (D110). The query needs at least one filter.</summary>
+    /// <summary>
+    /// Cancels the received messages of the tenant that match the query (D110). The query needs at least one filter.
+    /// The command acts on the matched messages page by page. An error of a later page keeps the changes of the pages before,
+    /// so the caller repeats the command (D484).
+    /// </summary>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
     ValueTask<ErrorOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct);
 
-    /// <summary>Retries the outgoing messages of the tenant that match the query (D111). The query needs at least one filter.</summary>
+    /// <summary>
+    /// Retries the outgoing messages of the tenant that match the query (D111). The query needs at least one filter.
+    /// The command acts on the matched messages page by page. An error of a later page keeps the changes of the pages before,
+    /// so the caller repeats the command (D484).
+    /// </summary>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
     ValueTask<ErrorOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct);
 
-    /// <summary>Cancels the outgoing messages of the tenant that match the query (D110). The query needs at least one filter.</summary>
+    /// <summary>
+    /// Cancels the outgoing messages of the tenant that match the query (D110). The query needs at least one filter.
+    /// The command acts on the matched messages page by page. An error of a later page keeps the changes of the pages before,
+    /// so the caller repeats the command (D484).
+    /// </summary>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
@@ -69,9 +85,10 @@ public interface IDeliveryCommands
     /// <summary>
     /// Deletes up to <paramref name="maxCount"/> finished messages of all tenants from the inbox, and up to
     /// <paramref name="maxCount"/> from the outbox (D128). Only the commands of <see cref="TenantKey.None"/> can purge.
+    /// <paramref name="maxCount"/> is 1 to 10,000, so a caller that wants to delete more messages repeats the purge (D484).
     /// </summary>
     /// <param name="finishedBeforeUtc">The time before which a message must finish. It is not after the current time of the server.</param>
-    /// <param name="maxCount">The maximum number of messages of each store, at least 1.</param>
+    /// <param name="maxCount">The maximum number of messages of each store, 1 to 10,000.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the deleted messages, or the error.</returns>
     ValueTask<ErrorOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);

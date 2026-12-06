@@ -22,7 +22,7 @@ public static class SubscriptionEndpoints
     /// policy on the returned group, for example with <c>.RequireAuthorization("SubscriptionAdmin")</c>, and both policies
     /// apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. A <c>POST</c> or
     /// a <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c> with a body that is not
-    /// JSON (D487).
+    /// JSON (D487). A request body has at most 256 KiB, and a larger body gives 413 (D478).
     /// <see cref="MapMsgHatchMySubscriptions"/> maps the routes of the end users as a separate group (D357).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
@@ -36,7 +36,7 @@ public static class SubscriptionEndpoints
         ArgumentNullException.ThrowIfNull(prefix);
         var options = new SubscriptionEndpointOptions();
         configure?.Invoke(options);
-        var group = routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization()
+        var group = routes.MapGroup(prefix).WithMetadata(options, new BodySizeLimit(BodySizeLimit.Subscriptions)).RequireAuthorization()
             .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
         new SubscriptionRoutes(signedInUser: null, signedInTenant: null, signedInChannels: null).MapTo(group);
         SubscriptionRoutes.MapVerificationTo(group);
@@ -54,7 +54,7 @@ public static class SubscriptionEndpoints
     /// with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply.
     /// A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. A <c>POST</c> or a
     /// <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c> with a body that is not
-    /// JSON (D487).
+    /// JSON (D487). A request body has at most 256 KiB, and a larger body gives 413 (D478).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="configure">The options, with <see cref="MySubscriptionEndpointOptions.CurrentUser"/>.</param>
@@ -83,7 +83,8 @@ public static class SubscriptionEndpoints
                 nameof(configure));
         }
 
-        var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me).RequireAuthorization()
+        var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me).WithMetadata(new BodySizeLimit(BodySizeLimit.Subscriptions))
+            .RequireAuthorization()
             .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
         HashSet<ChannelId> channels = [.. options.Channels];
         new SubscriptionRoutes(currentUser, options.CurrentTenant, channels).MapTo(group);

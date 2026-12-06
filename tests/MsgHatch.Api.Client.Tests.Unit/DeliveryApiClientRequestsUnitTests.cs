@@ -29,7 +29,8 @@ public sealed class DeliveryApiClientRequestsUnitTests
     public static TheoryData<string> RuleRows =>
     [
         "traffic created from at created to", "inbox limit 0", "outbox ids 1001", "inbox retry with no filter", "outbox cancel with no filter",
-        "pause note 501", "pause of a tenant", "resume of a tenant", "delete test data of a tenant", "purge max count 0", "purge of a tenant",
+        "pause note 501", "pause of a tenant", "resume of a tenant", "delete test data of a tenant", "purge max count 0", "purge max count 10001",
+        "purge of a tenant",
     ];
 
     public static TheoryData<string, string> NotAllowedPageRows => new()
@@ -170,6 +171,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
             "resume of a tenant" => await tenant.ResumeChannelAsync(TestChannel.Id, Ct),
             "delete test data of a tenant" => (await tenant.DeleteTestDataAsync(Ct)).Error,
             "purge max count 0" => (await commands.PurgeAsync(_time, 0, Ct)).Error,
+            "purge max count 10001" => (await commands.PurgeAsync(_time, 10_001, Ct)).Error, // D484: the limit is 10,000
             _ => (await tenant.PurgeAsync(_time, 10, Ct)).Error,
         };
 

@@ -14,7 +14,7 @@ public sealed record PauseRequest(string? Note = null);
 /// <summary>The body of <c>POST {prefix}/purge</c> (D128, D291).</summary>
 /// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
 /// <param name="FinishedBeforeUtc">The time before which a message must finish, in UTC.</param>
-/// <param name="MaxCount">The maximum number of messages of the inbox and of the outbox.</param>
+/// <param name="MaxCount">The maximum number of messages of the inbox and of the outbox, 1 to 10,000 (D484).</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PurgeRequest(DateTime FinishedBeforeUtc, int MaxCount);
 

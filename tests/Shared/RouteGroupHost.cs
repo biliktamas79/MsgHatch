@@ -13,8 +13,9 @@ namespace MsgHatch.Tests.Shared;
 /// A web application on a <see cref="TestServer"/> for the tests of a route group: the test sign-in, a default policy that
 /// refuses each signed-in caller (D474) or admits it, the services of a test, and the mapping of a test.
 /// <see cref="RowsOf"/> gives the method and a path of each route of a mapping as test rows, so a new route is a new row.
-/// <see cref="NotJsonRowsOf"/> gives the requests with no readable JSON content type of each route with a body (D487). The
-/// <c>.AspNetCore</c> unit test projects compile this file.
+/// <see cref="NotJsonRowsOf"/> gives the requests with no readable JSON content type of each route with a body (D487).
+/// <see cref="BodyOfSize"/> gives a JSON body of an exact size for the body limit of a group (D478), which only a host on
+/// Kestrel applies. The <c>.AspNetCore</c> unit test projects compile this file.
 /// </summary>
 internal sealed class RouteGroupHost : IAsyncDisposable
 {
@@ -29,10 +30,10 @@ internal sealed class RouteGroupHost : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    private RouteGroupHost(WebApplication app)
+    private RouteGroupHost(WebApplication app, HttpClient client)
     {
         _app = app;
-        Client = app.GetTestClient();
+        Client = client;
     }
 
     public HttpClient Client { get; }
@@ -41,19 +42,28 @@ internal sealed class RouteGroupHost : IAsyncDisposable
 
     /// <summary>
     /// Starts the host. The default policy refuses each signed-in caller, or with <paramref name="admitEachCaller"/> admits
-    /// each signed-in caller.
+    /// each signed-in caller. With <paramref name="onKestrel"/>, the host listens on a free port of <c>127.0.0.1</c> in place
+    /// of a <see cref="TestServer"/>, because only Kestrel applies the body limit of a route.
     /// </summary>
     public static async Task<RouteGroupHost> StartAsync(
-        Action<IEndpointRouteBuilder> map, Action<IServiceCollection>? services = null, bool admitEachCaller = false)
+        Action<IEndpointRouteBuilder> map, Action<IServiceCollection>? services = null, bool admitEachCaller = false, bool onKestrel = false)
     {
         var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.UseTestServer();
+        if (onKestrel)
+        {
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+        }
+        else
+        {
+            builder.WebHost.UseTestServer();
+        }
+
         services?.Invoke(builder.Services);
         builder.Services.AddTestSignIn(authorization: admitEachCaller ? null : TestSignIn.RefuseEachCaller);
         var app = builder.Build();
         map(app);
         await app.StartAsync(Ct);
-        return new RouteGroupHost(app);
+        return new RouteGroupHost(app, onKestrel ? new HttpClient { BaseAddress = new Uri(app.Urls.Single()) } : app.GetTestClient());
     }
 
     /// <summary>
@@ -87,10 +97,25 @@ internal sealed class RouteGroupHost : IAsyncDisposable
         return rows;
     }
 
+    /// <summary>Gives each distinct body limit of the routes that <paramref name="map"/> adds, or null for a route with no limit (D478).</summary>
+    public static IReadOnlyList<long?> BodyLimitsOf(Action<IEndpointRouteBuilder> map, Action<IServiceCollection>? services = null) =>
+        [.. EndpointsOf(map, services).Select(static route => route.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize).Distinct()];
+
     /// <summary>A request with the body <c>{}</c> as <see cref="TextBody"/>, or with <see cref="NoBody"/>.</summary>
     public static HttpRequestMessage NotJsonRequestOf(string method, string path, string body) => new(new HttpMethod(method), path)
     {
         Content = body == TextBody ? new StringContent("{}", Encoding.UTF8, TextBody) : null,
+    };
+
+    /// <summary>
+    /// A JSON request of exactly <paramref name="bytes"/> bytes: <paramref name="start"/>, spaces, and <c>}</c>. The request
+    /// has the header <c>Expect: 100-continue</c>, because with no header Kestrel on Linux closes the connection while the
+    /// client still sends, and the client gets no 413.
+    /// </summary>
+    public static HttpRequestMessage BodyOfSize(string method, string path, string start, int bytes) => new(new HttpMethod(method), path)
+    {
+        Content = new StringContent(start + new string(' ', bytes - start.Length - 1) + "}", Encoding.UTF8, "application/json"),
+        Headers = { ExpectContinue = true },
     };
 
     public async ValueTask DisposeAsync()
@@ -100,15 +125,17 @@ internal sealed class RouteGroupHost : IAsyncDisposable
         await _app.DisposeAsync();
     }
 
-    private static IEnumerable<(string Method, string Path)> RoutesOf(Action<IEndpointRouteBuilder> map, Action<IServiceCollection>? services)
+    private static IEnumerable<(string Method, string Path)> RoutesOf(Action<IEndpointRouteBuilder> map, Action<IServiceCollection>? services) =>
+        EndpointsOf(map, services).SelectMany(static route => (route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["GET"])
+            .Select(method => (method, PathOf(route.RoutePattern))));
+
+    private static List<RouteEndpoint> EndpointsOf(Action<IEndpointRouteBuilder> map, Action<IServiceCollection>? services)
     {
         var builder = WebApplication.CreateSlimBuilder();
         services?.Invoke(builder.Services);
         using var app = builder.Build();
         map(app);
-        var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(static source => source.Endpoints).OfType<RouteEndpoint>();
-        return [.. routes.SelectMany(static route => (route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["GET"])
-            .Select(method => (method, PathOf(route.RoutePattern))))];
+        return [.. ((IEndpointRouteBuilder)app).DataSources.SelectMany(static source => source.Endpoints).OfType<RouteEndpoint>()];
     }
 
     private static string PathOf(RoutePattern pattern) =>

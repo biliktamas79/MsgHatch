@@ -63,6 +63,8 @@ public sealed class DeliveryRulesUnitTests
         { "global action of a tenant", false },
         { "purge max count 0", false },
         { "purge max count 1", true },
+        { "purge max count 10000", true },
+        { "purge max count 10001", false },
         { "purge of a tenant", false },
         { "purge finished before local", false },
         { "purge finished before unspecified", true },
@@ -158,6 +160,8 @@ public sealed class DeliveryRulesUnitTests
         "global action of a tenant" => DeliveryRules.CheckGlobalAction(_t1),
         "purge max count 0" => DeliveryRules.CheckPurge(TenantKey.None, _now, 0),
         "purge max count 1" => DeliveryRules.CheckPurge(TenantKey.None, _now, 1),
+        "purge max count 10000" => DeliveryRules.CheckPurge(TenantKey.None, _now, 10_000),
+        "purge max count 10001" => DeliveryRules.CheckPurge(TenantKey.None, _now, 10_001), // D484: the limit is 10,000
         "purge of a tenant" => DeliveryRules.CheckPurge(_t1, _now, 10),
         "purge finished before local" => DeliveryRules.CheckPurge(TenantKey.None, _local, 1), // B-12: a local time
         "purge finished before unspecified" => DeliveryRules.CheckPurge(TenantKey.None, _unspecified, 1),
