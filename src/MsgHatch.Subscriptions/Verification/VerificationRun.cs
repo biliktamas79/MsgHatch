@@ -31,9 +31,17 @@ internal sealed class VerificationRun(
 
     public void StartMessageType(MessageType type) => _verifiedTypes.Add(type);
 
-    /// <summary>Adds a failed row for the error of one variation (D160, D161), and gives back only a cancellation.</summary>
+    /// <summary>
+    /// Adds a failed row for the error of one variation (D160, D161). Gives back an error of a read of the store (D495) or a
+    /// cancellation, which ends the verification.
+    /// </summary>
     public Error? Fail(Variation variation, Error error)
     {
+        if (Store.ReadError is { } storeError)
+        {
+            return storeError;
+        }
+
         if (error.Type == Errors.OperationCancelled)
         {
             return error;

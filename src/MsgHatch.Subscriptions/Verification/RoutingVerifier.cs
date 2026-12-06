@@ -84,7 +84,10 @@ internal sealed class RoutingVerifier(
             : null;
     }
 
-    /// <summary>Checks each test case, test user, and language of one message type, and gives back only a cancellation.</summary>
+    /// <summary>
+    /// Checks each test case, test user, and language of one message type, and gives back only an error of a read of the
+    /// store (D495) or a cancellation.
+    /// </summary>
     public async ValueTask<Error?> VerifyTestCasesAsync<TEvent>(
         SubscriptionMessage<TEvent> message, MessageType type, VerificationRun run, CancellationToken ct)
     {
