@@ -27,10 +27,13 @@ public sealed partial class SubscriptionEndpointsUnitTests
         host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(new Error(Errors.Find(errorCode)!, _marker)));
 
         // Act
-        var problem = await EndpointHost.ProblemWithErrorTypeOf(await host.GetAsync($"/subscriptions/{_anId}"));
+        var response = await host.GetAsync($"/subscriptions/{_anId}");
 
         // Assert
-        Assert.Equal((errorCode, _serverErrorDetail), (errorCode, problem.Detail));
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(
+            (errorCode, _serverErrorDetail, false),
+            (errorCode, (await EndpointHost.ProblemWithErrorTypeOf(response)).Detail, body.Contains(_marker, StringComparison.Ordinal)));
     }
 
     [Fact]

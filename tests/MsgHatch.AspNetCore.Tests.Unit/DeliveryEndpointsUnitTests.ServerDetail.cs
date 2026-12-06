@@ -25,10 +25,11 @@ public sealed partial class DeliveryEndpointsUnitTests
         _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Find(errorCode)!, _marker)));
 
         // Act
-        var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", "{}"), Ct));
+        var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", "{}"), Ct);
 
         // Assert
-        Assert.Equal((errorCode, _serverErrorDetail), (errorCode, problem.Detail));
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal((errorCode, _serverErrorDetail, false), (errorCode, (await ProblemOf(response)).Detail, body.Contains(_marker, StringComparison.Ordinal)));
     }
 
     [Fact]
