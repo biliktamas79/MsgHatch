@@ -56,6 +56,21 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
     }
 
     [Fact]
+    public async Task ToReport_ResponseOfAReportWithADefaultSubscriptionForAddresses_GivesTheSameRowsAndTraces_R22()
+    {
+        // Arrange
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime());
+        var registry = provider.GetRequiredService<IContentTypeRegistry>();
+        var report = await AReportAsync(provider, new MessageType("A"), Scenario.S14);
+
+        // Act
+        var roundTrip = RoutingVerificationResponse.From(report, registry).ToReport(registry).Value;
+
+        // Assert
+        Assert.Equal(Describe(report, registry), Describe(roundTrip, registry));
+    }
+
+    [Fact]
     public async Task ToReport_RegistryWithNoTraceType_GivesTheRowsWithNoTrace()
     {
         // Arrange
@@ -72,6 +87,7 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
 
     [Theory]
     [InlineData("a target with no kind", null, "1", null)]
+    [InlineData("a user target with no id", "User", "", null)]
     [InlineData("an owner id with no level", null, null, "100")]
     public void ToCheck_ValueThatIsNotValid_GivesSerializationFailed(string row, string? targetKind, string? targetId, string? companyId)
     {
@@ -91,13 +107,24 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
         [.. report.Checks.Select(check =>
             $"{check with { Trace = null }} {(check.Trace is null ? "no trace" : SettingsJson.Write(registry, check.Trace).GetRawText())}")];
 
-    private async Task<RoutingVerificationReport> AReportAsync()
+    private Task<RoutingVerificationReport> AReportAsync() => AReportAsync(scenario.Services, new MessageType("B"));
+
+    private static async Task<RoutingVerificationReport> AReportAsync(IServiceProvider services, MessageType type, params Subscription[] added)
     {
-        await using var scope = scenario.Services.CreateAsyncScope();
+        await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.SeedScenarioAsync();
+        await AddEachAsync(scope.ServiceProvider.GetRequiredService<ISubscriptionStore>(), added);
         var report = await scope.ServiceProvider.GetRequiredService<IRoutingVerifier>()
-            .VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en", "hu"], new MessageType("B")), Ct);
+            .VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en", "hu"], type), Ct);
         Assert.NotEmpty(report.Value.Checks);
         return report.Value;
+    }
+
+    private static async Task AddEachAsync(ISubscriptionStore store, Subscription[] subscriptions)
+    {
+        foreach (var subscription in subscriptions)
+        {
+            Assert.Null(await store.AddAsync(subscription, Ct));
+        }
     }
 }

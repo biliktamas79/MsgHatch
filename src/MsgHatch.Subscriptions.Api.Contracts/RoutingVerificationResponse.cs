@@ -134,9 +134,10 @@ public sealed record RoutingCheckResponse(
         (TargetKind, TargetId) switch
         {
             (null, null) => (DeliveryTarget?)null,
+            ({ } kind, null or "") when kind is DeliveryTargetKind.Tenant or DeliveryTargetKind.Addresses => new DeliveryTarget(kind, ""),
             ({ } kind, { Length: > 0 } id) when Enum.IsDefined(kind) => new DeliveryTarget(kind, id),
             _ => WireValues.Invalid(
-                $"A row must have both a known targetKind and a targetId, or neither. It has the targetKind {TargetKind?.ToString() ?? "null"} and {(string.IsNullOrEmpty(TargetId) ? "no" : "a")} targetId."),
+                $"A row must have a known targetKind and a targetId, or neither. A Tenant or Addresses target can have no targetId. It has the targetKind {TargetKind?.ToString() ?? "null"} and {(string.IsNullOrEmpty(TargetId) ? "no" : "a")} targetId."),
         };
 
     private ErrorOr<ResolutionTrace?> TraceOf(IContentTypeRegistry registry)
