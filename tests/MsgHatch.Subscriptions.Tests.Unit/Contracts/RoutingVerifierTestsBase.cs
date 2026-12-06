@@ -125,6 +125,24 @@ public abstract class RoutingVerifierTestsBase<T>
     }
 
     [Fact]
+    public async Task VerifyAsync_StoreErrorInTheRouting_GivesAFailedRowForEachVariationAndContinues_D161()
+    {
+        // Arrange
+        var store = Substitute.For<ISubscriptionStore>();
+        store.FindForDeliveryAsync(default, default!, default!, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<Subscription>>.ForError(new Error(Errors.Unavailable))));
+        await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
+            _ => store, static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
+
+        // Act
+        var report = await VerifyAsync(host, ["1"], "B");
+
+        // Assert
+        var unavailable = $"Failed {Errors.Unavailable.Code} Unavailable";
+        Assert.Equal([$"B / basic / none / none / none / en / {unavailable}", $"B / basic / none / none / none / hu / {unavailable}"], Rows(report.Value));
+    }
+
+    [Fact]
     public async Task VerifyAsync_ErrorOfTheWholePreview_GivesAFailedRowWithThatError_D161()
     {
         // Arrange
