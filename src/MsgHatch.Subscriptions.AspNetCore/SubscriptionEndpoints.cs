@@ -50,8 +50,10 @@ public static class SubscriptionEndpoints
     /// of <paramref name="routes"/> have an <see cref="ITenantSource"/>, the options must set
     /// <see cref="MySubscriptionEndpointOptions.CurrentTenant"/> (D476). The method asks
     /// <see cref="IServiceProviderIsService"/> and resolves no source, and services with no such service count as a host
-    /// with a tenant source (D494). Each route requires authorization, so the default policy of the host applies, and a host
-    /// with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply.
+    /// with a tenant source (D494). With a tenant source, each request asks <see cref="ITenantSource.ContainsAsync"/> for the
+    /// tenant of <see cref="MySubscriptionEndpointOptions.CurrentTenant"/> before a keyed resolve, so a tenant that the source
+    /// does not find gives 404 <c>NotFound</c>, and an error of the source gives that error (D502). Each route requires
+    /// authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply.
     /// A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. A <c>POST</c> or a
     /// <c>PUT</c> with no readable JSON content type gives 415, and so does a <c>DELETE</c> with a body that is not
     /// JSON (D487). A request body has at most 256 KiB, and a larger body gives 413 (D478).

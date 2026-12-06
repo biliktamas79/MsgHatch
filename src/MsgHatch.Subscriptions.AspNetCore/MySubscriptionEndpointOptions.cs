@@ -17,7 +17,10 @@ public sealed class MySubscriptionEndpointOptions
     /// has an <see cref="MsgHatch.Domain.Persistence.ITenantSource"/>, so a host with tenants never puts the users of each
     /// tenant into the store of no tenant: with no function, the map throws <see cref="ArgumentException"/> (D476, D494). A
     /// host with tenants that wants the <c>/me</c> routes with no tenant sets <c>_ =&gt; null</c> on purpose. In a host with
-    /// no tenant source, no function gives <see cref="TenantKey.None"/>.
+    /// no tenant source, no function gives <see cref="TenantKey.None"/>. With a tenant source, each <c>/me</c> request asks
+    /// <see cref="MsgHatch.Domain.Persistence.ITenantSource.ContainsAsync"/> for a tenant that is not null, before a keyed
+    /// resolve: a tenant that the source does not find gives 404 <c>NotFound</c>, and an error of the source gives that error
+    /// (D502). A null tenant asks nothing.
     /// </summary>
     public Func<ClaimsPrincipal, TenantId?>? CurrentTenant { get; set; }
 

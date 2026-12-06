@@ -167,11 +167,19 @@ internal sealed class SubscriptionRoutes(
                 : await action(new Caller(context.RequestServices, key.Value, registry, SignedInUser: null, key.Value.Tenant));
         }
 
-        return signedInUser(context.User) is { } user
-            ? await action(new Caller(
-                context.RequestServices, TenantKey.For(signedInTenant?.Invoke(context.User)), registry, user, QueryTenant: null, signedInChannels))
-            : TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden);
+        if (signedInUser(context.User) is not { } user)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        var signedInKey = await SignedInKeyAsync(context);
+        return signedInKey.IsError
+            ? Problem(signedInKey.Error)
+            : await action(new Caller(context.RequestServices, signedInKey.Value, registry, user, QueryTenant: null, signedInChannels));
     }
+
+    private async ValueTask<ErrorOr<TenantKey>> SignedInKeyAsync(HttpContext context) =>
+        signedInTenant?.Invoke(context.User) is { } tenant ? await TenantRequests.KnownKeyAsync(context, tenant) : TenantKey.None;
 
     private static Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>? CanAccessOf(HttpContext context) =>
         context.GetEndpoint()?.Metadata.GetMetadata<SubscriptionEndpointOptions>()?.CanAccess;

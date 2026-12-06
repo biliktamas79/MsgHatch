@@ -50,7 +50,12 @@ internal static class TenantRequests
         return tenant.Value is { } id ? await KnownKeyAsync(context, id) : TenantKey.None;
     }
 
-    private static async ValueTask<ErrorOr<TenantKey>> KnownKeyAsync(HttpContext context, TenantId tenant)
+    /// <summary>
+    /// Gives the key of a tenant that <see cref="ITenantSource.ContainsAsync"/> of the host finds. A host with no tenant source
+    /// gets the key with no call. An unknown tenant gives <see cref="Errors.NotFound"/>, and an error of the source gives that
+    /// error. The <c>/me</c> routes call it with the tenant of the signed-in user (D502).
+    /// </summary>
+    public static async ValueTask<ErrorOr<TenantKey>> KnownKeyAsync(HttpContext context, TenantId tenant)
     {
         if (context.RequestServices.GetService<ITenantSource>() is not { } source)
         {
