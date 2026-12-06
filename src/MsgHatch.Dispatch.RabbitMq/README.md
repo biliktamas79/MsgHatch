@@ -28,6 +28,8 @@ services.AddMsgHatch()
     .UseRabbitMqDispatchSignal(o => o.ExchangeName = "shop.dispatch");
 ```
 
+With the scheme `amqps`, the connection uses TLS. The signal accepts the server certificate only when the machine trusts its chain, and the certificate has the host name of the URI. A certificate for another name fails the connect: the dispatch loops poll, and the signal logs a Warning and connects again after 5 seconds. The package has no option that turns this check off. With the scheme `amqp`, the connection has no TLS.
+
 `DisposeAsync` of the signal starts no new connection, and publishes the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once (D467). The consumer reads its queue until then, because it shares the connection. `Dispose` stops at once.
 
 ## Options

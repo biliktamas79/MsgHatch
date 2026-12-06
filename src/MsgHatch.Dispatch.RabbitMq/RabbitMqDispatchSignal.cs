@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Security;
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
@@ -31,7 +32,13 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
 
     private readonly InProcessDispatchSignal _local = new();
     private readonly string _instance = Guid.NewGuid().ToString("N");
-    private readonly ConnectionFactory _factory = new() { Uri = options.Uri!, AutomaticRecoveryEnabled = false };
+    // RabbitMQ.Client 7: the Uri setter of an amqps URI accepts RemoteCertificateNameMismatch, so Ssl comes after it.
+    private readonly ConnectionFactory _factory = new()
+    {
+        Uri = options.Uri!,
+        AutomaticRecoveryEnabled = false,
+        Ssl = { AcceptablePolicyErrors = SslPolicyErrors.None },
+    };
     private readonly ConcurrentDictionary<DispatchTopic, bool> _unpublished = new();
 
     private readonly Channel<bool> _publishNeeded =
