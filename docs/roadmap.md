@@ -7563,27 +7563,70 @@ Tests, each one fails first:
   - In `tests/MsgHatch.Subscriptions.Data.FileSystem.Tests.Unit`: the store saves a subscription of the company `aux`, and reads it again.
 - The `ReadmeUnitTests` of each changed package check its regions and its options table.
 
-Commits, one for each concern, with its tests and its README (status: planned, version 0.25.0):
-1. "Plan phase 79 with D474 to D494 of the security findings of the library review" (`acc8cb8`), and then "State the exact names and texts of the items of phase 79"
-2. "Require authorization on each route group" (item 1)
-3. "Map the delivery routes that act on all tenants in their own group" (item 2)
-4. "Require a current tenant for the /me routes of a host with tenants" (item 3)
-5. "Check the policy of each admin page before its first read" (item 4)
-6. "Check the JSON content type in one filter of each route group" (item 5)
-7. "Refuse a request body with an unknown member" (item 6)
-8. "Limit the request body of each route group and the count of a purge" (item 7, with the notify and the docs of SM-14)
-9. "Give the fixed detail to each error with a status of 500 or more" (item 8)
-10. "Read only the subscriptions of the test scopes in a routing verification" (item 9)
-11. "Protect the administrator routes of the subscriptions in the example" (item 10)
-12. "Write the exception type and the provider code as the text of a store error" (item 11)
-13. "Give each template store its own parse cache with a size limit" (item 12)
-14. "Check the tenant of an event against the tenant source" (item 13)
-15. "Escape the Windows device names in the file names" (item 14)
-16. "Raise the version to 0.25.0" (item 16)
+Commits, one for each concern, with its tests and its README (status: done, version 0.25.0):
+1. `acc8cb8` "Plan phase 79 with D474 to D494 of the security findings of the library review", and then `a9d06a7` "State the exact names and texts of the items of phase 79"
+2. `652d90b` "Require authorization on each route group" (item 1)
+3. `f0aca95` "Map the delivery routes that act on all tenants in their own group" (item 2)
+4. `3b74b62` "Require a current tenant for the /me routes of a host with tenants" (item 3)
+5. `111d2de` "Check the policy of each admin page before its first read" (item 4)
+6. `a9ef1b0` "Check the JSON content type in one filter of each route group" (item 5)
+7. `92154da` "Refuse a request body with an unknown member" (item 6)
+8. `89c6385` "Limit the request body of each route group and the count of a purge" (item 7, with the notify and the docs of SM-14)
+9. `91a0164` "Give the fixed detail to each error with a status of 500 or more" (item 8)
+10. `a058112` "Read only the subscriptions of the test scopes in a routing verification" (item 9)
+11. `6bebde1` "Protect the administrator routes of the subscriptions in the example" (item 10)
+12. `50e4e40` "Write the exception type and the provider code as the text of a store error" (item 11)
+13. `871420e` "Give each template store its own parse cache with a size limit" (item 12)
+14. `ab76432` "Check the tenant of an event against the tenant source" (item 13)
+15. `a1a6a69` "Escape the Windows device names in the file names" (item 14)
+16. `ae6e07d` "Raise the version to 0.25.0" (item 16)
 
-Each code commit has the part of item 15 of its item. The code session records the hash of each commit here at the end of the phase.
+Each code commit has the part of item 15 of its item.
+
+Commits outside the list, in their order on `main`:
+- `6e40c7e` "Assert the message of the rule of the current tenant in its tests" and `e75c677` "Test the types that the template admin UI keeps in a trimmed host": the 2 low findings of the review of items 1 to 4.
+- `861006f` "Set the range of the maximum count of a purge on the traffic page": the input of the purge gets `max="10000"` of D484, after a note of the owner.
+- `a4499e3` "Expect the status 499 of a cancelled operation in the contracts tests", `da302ba` "Assert no message of the error in the body of a server error", `bb39c02` "Test a DELETE with no body on a server with no body detection", `632a1cb` "Test that an inbox retry with no changed message notifies nothing", and `0f8863c` "Test a store error in the routing of a verification variation": the findings of the review of items 5 to 9.
+- `7b6f6e8` "Rename ContractEnums to ContractBodyTypes" and `41055df` "Complete the rename of ContractEnums to ContractBodyTypes". Only `7b6f6e8` does not build. The owner kept both commits with no squash, so a bisect that lands on `7b6f6e8` uses `git bisect skip`.
+- `c246c3f` "End a routing verification at the first error of the store": D495, the choice of the owner, which narrows D161.
+- `280dca7` "Name D495 and the body limits in the text of phase 79": the pointer of the row D292 to D484, and the body limit of 64 KiB in sections 4.20 and 4.26.
+- `7808de8` "Name the file of a newer format with no folder path, and test the store error texts": the findings I2 and L1 of the review of item 11.
 
 Done when: the build has no errors and no warnings, the unit test project of each changed package and of the 2 examples passes, one project at a time, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.25.0, and `pwsh ./aot-check.ps1` passes with no change of its list of 34 packages. The README tests pass, because the setup snippets change. The integration projects of the changed stores and of the dispatch signals pass on the local containers, one project at a time, as the owner allowed on 2026-12-06. No session runs the SES, Resend, or SNS projects. The last session of the phase pushes `main` and adds the annotated tag `phase-79` (D485).
+
+Checked facts of the implementation (2026-12-06), on Windows 11 build 26300 with the .NET SDK 10.0.404, with no download:
+
+| Fact | Source |
+|---|---|
+| Two code sessions wrote the phase: items 1 to 10 and their review fixes from `a9d06a7`, and items 11 to 14, the version, the fix of the review of item 11, and the checks of the phase end from `41055df`. The file `artifacts/review/phase-79-notes.md`, which git ignores, keeps each probe, break run, and test count. | The notes of the sessions |
+| A route group with `RequireAuthorization()` and then `.AllowAnonymous()` serves a caller with no sign-in. A host with no authorization services serves no route with authorization metadata: the request throws `InvalidOperationException`, so a real server gives 500. | Probes on a `TestServer`, .NET 10.0.15 |
+| `IServiceProviderIsService.IsService(typeof(ITenantSource))` is true after `UseTenantSource`, `UseConfiguredTenants`, and `UseStoredTenants`, and false with no tenant setup. The check calls no factory of the source. | A probe of item 3 |
+| `Microsoft.AspNetCore.Components.Authorization` has the license MIT, and `10.*` selects 10.0.13 of the local package cache. The fake authorization service of bUnit 2.15.2 admits a policy only after `SetPolicies(name)`, also after `SetNotAuthorized()`, so a test of a refused caller calls `SetPolicies()` with no name. | Probes of item 4 |
+| The source generator of the HTTP clients writes the body `{}` with `application/json` for each `POST` with no body parameter, and no content for a `DELETE`, so no client changes for the filter of the JSON content type (D487). `TestServer` and Kestrel give the same `CanHaveBody` for a `DELETE` with no content and with the content `x`. | `HttpApiSource.cs`, and a probe of item 5 |
+| Before item 6, the source-generated contexts of the 3 contracts packages read a body with an unknown member for each of the 12 request records. With the attribute, each record gives a `JsonException`, and the routes give 400. | A probe of item 6 |
+| On Kestrel with `Expect: 100-continue`, a body of exactly the limit of a route group passes, and a body of the limit plus 1 byte gives 413 with no call of a service. | The tests of item 7 |
+| Before item 8, `Unauthenticated`, `CredentialsUnavailable`, `UnsupportedVersion`, and `Uninitialized` gave their message as the detail of a status of 500 or more, and `OperationCancelled` gave 500. | The tests of item 8 |
+| `SubscriptionRouter.ResolveAsync` reads the store with the companies and the users of the scope, so item 9 changes only the `Skipped` rows of a subscription outside the scopes: X5 loses 3 rows, and the test of D160 loses 1 row. | A probe of item 9 |
+| `SqlException` does not override `DbException.SqlState`, and gives null. `PostgresException` and `MySqlException` override it. `RAISE(ABORT, ...)` of a SQLite trigger gives a `SqliteException` with the code 19. | Probes of item 11 |
+| The SQLite and EF Core stores read the JSON with `Utf8JsonReader`, so a stored value that is not JSON gives the internal type `JsonReaderException`, and the message `JsonReaderException`. With `exception.Message`, the EF Core message held a part of the stored value. Before `7808de8`, the message of a file of a newer schema version held the full folder path. | The tests of `7808de8` and their break run of 8 lines |
+| Fluid.Core 3.0.1: `TemplateOptionsBuilder.WithTemplateCache` sets an own `ITemplateCache`, and the default cache of Fluid is not public, so the cache of the partials gets its own limit of 1,024 entries. `ConditionalWeakTable.TryGetValue` of a stored key allocates 0 bytes. | Probes of item 12 |
+| The source-generated validators of `InboxOptions` and `OutboxOptions` check the attributes and the `Validate` method of the base class `DispatchOptions`. The keys `Dispatch:Inbox` and `Dispatch:Outbox` bind each subclass. `IOptionsMonitor<TOptions>` in a generic helper needs `DynamicallyAccessedMembers(PublicParameterlessConstructor)` on `TOptions` (IL2091). | Probes of item 13 |
+| With the default `Refuse` of D480, 7 tests of `ExampleApp.Tests.Unit` failed, because their hosts send events of tenants that only the startup of the real app stores. The tests now store the tenants first, and the example app does not change. | The runs of item 13 |
+| On Windows 11 build 26300, a folder `con` and a file `nul.json` work, so the test of the tenant `nul` passed before item 14. The 24 rows of the escape tests are the proof on each system. | A run of item 14 |
+| BenchmarkDotNet with its default toolchain found 2 project files for each benchmark project, because 2 old worktrees of phases 66 and 67 were in `.claude/worktrees`. The owner had them removed on 2026-12-06. | The benchmark runs |
+| In Release, `PrepareAsync_ParsedTemplateCacheHit` takes 277.3 ns and 0 B with the placeholder engine and 269.1 ns and 136 B with the Liquid engine at `871420e`, so the targets of 0 B and 136 B hold. `ProcessAsync` with 1 route takes 1.137 µs and 688 B, and `ProcessAsync_TenantWithATenantSource` with 1 route 1.493 µs and 688 B at `ab76432`, so the target of 1,000 B holds, and the check adds no byte. After `ab76432`, `src` changes only `FileNames.cs`, `VersionedFile.cs`, and 4 READMEs, and the benchmarks use in-memory stores. | BenchmarkDotNet, and `git diff --stat ab76432..7808de8 -- src/` |
+| On `ae6e07d`, `pwsh ./coverage.ps1` passes: 54 test projects, 10106 tests passed, 2 skipped, 0 failed, and a line coverage of 96.3 %. On `7808de8`, the build of the solution has no warning and no error, the 13 unit test projects of the changed stores, of `MsgHatch.Domain`, and of `ExampleApp` pass with the 9 new tests, `pwsh ./pack.ps1` passes with 46 packages of 0.25.0, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. | The 3 scripts, with each restore from the local package cache |
+| On `7808de8`, the integration projects of the changed stores and of the dispatch signals pass on the local servers, one project at a time, with no skip: `MsgHatch.Data.EFCore` 1074, its SQL Server project 845, its PostgreSQL project 867 (with the PostgreSQL dispatch signal), its MySQL project 493, `MsgHatch.Subscriptions.Data.EFCore` 174, its SQL Server, PostgreSQL, and MySQL projects 115, 116, and 62, `SchemaMigrator` 6, `MsgHatch.Data.MongoDb` 432 (with the change stream signal), `MsgHatch.Subscriptions.Data.MongoDb` 72, and `MsgHatch.Dispatch.RabbitMq` 12. The Docker client could not reach its backend, but the ports of the 5 local servers were open, and the tests used them. | The test programs |
+
+Open points of the reviews, with no change in this phase:
+- D486: `AdminPageBase` checks the policy only at a set of the parameters. A host with a plain `RouteView` keeps a page that shows until the next set.
+- The `/me` routes do not ask the tenant source whether it knows the tenant of `CurrentTenant`.
+- No log record holds the text of the exception of a failed store call, but D490, `docs/stores.md`, and `StoreErrorTexts` say that the log has it. Option A: the failure events of the store logging wrappers write `error.Exception`. Option B: the documents say that the log has only the type and the code.
+- The message of `FileFailures.InFile` for invalid JSON, and the `LastError` of a stored message that is not JSON, still hold the text of a `JsonException`, which can hold a part of the content.
+- A file that `FileFailures.ReadJson` reads gives only the message `JsonException`, with no file name.
+- D496 has the state Recommended.
+- The limit of 1,024 entries of a parse cache is not exact with parallel calls: a probe of the review gave 1,031.
+- No test gives an engine a match with no store, because `TemplateSelector` is sealed and is the only code that makes a match. No test reads the detail of a response of a store error with a status below 500.
 
 ### Later phases
 
