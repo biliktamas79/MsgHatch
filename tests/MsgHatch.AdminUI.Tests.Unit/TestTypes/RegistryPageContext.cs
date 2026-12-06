@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -32,6 +33,9 @@ public abstract class RegistryPageContext : BunitContext
     protected RegistryPageContext()
     {
         JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js").Mode = JSRuntimeMode.Loose;
+        Caller = AddAuthorization();
+        Caller.SetAuthorized("admin");
+        Caller.SetPolicies("MsgHatchAdmin");
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok(Channels));
         Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Ok(MessageTypes));
         Queries.GetChannelHistoryAsync(default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok<IReadOnlyList<ChannelState>>([]));
@@ -61,6 +65,12 @@ public abstract class RegistryPageContext : BunitContext
         new(new MessageType("Notices"), null, null, [Email], Enabled: false, [], Revision: 1),
         new(new MessageType("Invoices"), "Invoices", null, [Email], Enabled: true, [Email], Revision: 3),
     ];
+
+    /// <summary>
+    /// The caller of the pages: signed in, and admitted by the policy of the admin pages (D486). A test of a refused caller
+    /// calls <c>Caller.SetPolicies()</c>.
+    /// </summary>
+    protected BunitAuthorizationContext Caller { get; }
 
     protected IRegistryQueries Queries { get; } = Substitute.For<IRegistryQueries>();
 

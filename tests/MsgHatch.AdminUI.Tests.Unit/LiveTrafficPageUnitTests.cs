@@ -31,6 +31,9 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
 
     public LiveTrafficPageUnitTests()
     {
+        var caller = AddAuthorization();
+        caller.SetAuthorized("admin");
+        caller.SetPolicies("MsgHatchAdmin");
         _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(Scopes(
             new TrafficScope("north", CanWatchTenant: true, ["100", "200"]), new TrafficScope("south", CanWatchTenant: true, [])));
         _queries.WatchAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())

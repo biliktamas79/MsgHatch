@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -19,6 +20,7 @@ using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Verification;
 using MsgHatch.Templates;
 using MsgHatch.Templates.Management;
+using MsgHatch.Tests.Shared;
 
 namespace AdminUiExample.Tests.Unit;
 
@@ -254,6 +256,24 @@ public sealed class AdminUiApplicationUnitTests
         Assert.NotNull(app.Services.GetRequiredService<ITrafficQueries>());
     }
 
+    [Theory]
+    [InlineData("/msghatch/channels")]
+    [InlineData("/msghatch/subscriptions")]
+    [InlineData("/msghatch/templates")]
+    public async Task Get_AdminRouteWithAPolicyThatRefusesEachCaller_Gives403AndSendsNoApiCall_D486(string path)
+    {
+        // Arrange
+        var handler = new RecordingHandler();
+        await using var app = Build(handler, services: RefuseEachCaller);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        using var response = await app.GetTestClient().GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((HttpStatusCode.Forbidden, 0), (response.StatusCode, handler.Requests.Count));
+    }
+
     [Fact]
     public async Task Start_NoApiToken_StopsTheStartWithAnOptionsError()
     {
@@ -264,7 +284,8 @@ public sealed class AdminUiApplicationUnitTests
         await Assert.ThrowsAsync<OptionsValidationException>(() => app.StartAsync(TestContext.Current.CancellationToken));
     }
 
-    private static WebApplication Build(RecordingHandler handler, string? token = _testToken, string? trafficToken = null)
+    private static WebApplication Build(
+        RecordingHandler handler, string? token = _testToken, string? trafficToken = null, Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing", ApplicationName = typeof(AdminUiApplication).Assembly.GetName().Name });
         builder.WebHost.UseTestServer();
@@ -275,7 +296,18 @@ public sealed class AdminUiApplicationUnitTests
             [$"{AdminUiExampleOptions.SectionName}:TrafficToken"] = trafficToken,
         });
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(http => http.PrimaryHandler = handler));
+        services?.Invoke(builder.Services);
         return AdminUiApplication.Build(builder);
+    }
+
+    /// <summary>
+    /// Signs in each caller, and replaces the policy of the example, which admits each caller, with a policy that refuses
+    /// each caller. The post-configuration runs after the configuration of the example.
+    /// </summary>
+    private static void RefuseEachCaller(IServiceCollection services)
+    {
+        services.AddTestSignIn();
+        services.PostConfigure<AuthorizationOptions>(static options => options.AddPolicy("MsgHatchAdmin", static policy => policy.RequireAssertion(static _ => false)));
     }
 
     private static async Task CallOneOperationOfEachClientAsync(AsyncServiceScope scope)

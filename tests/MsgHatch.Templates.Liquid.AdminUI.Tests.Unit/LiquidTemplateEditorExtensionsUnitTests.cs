@@ -25,6 +25,9 @@ public sealed class LiquidTemplateEditorExtensionsUnitTests : BunitContext
         queries.GetTemplateAsync(default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult(
             ErrorOr<TemplateSource>.ForValue(new TemplateSource(new TemplateKey("id", 3), "<p>{{ Name }}</p>"))));
         JSInterop.Mode = JSRuntimeMode.Loose;
+        var caller = AddAuthorization(); // the edit page asks the policy of the admin pages (D486)
+        caller.SetAuthorized("admin");
+        caller.SetPolicies("MsgHatchAdmin");
         Services.AddKeyedSingleton(TenantKey.None, queries);
         Services.AddKeyedSingleton(TenantKey.None, Substitute.For<ITemplateCommands>());
         Services.AddMsgHatchTemplatesAdminUI().AddLiquidTemplateEditor();

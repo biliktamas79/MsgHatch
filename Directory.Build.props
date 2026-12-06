@@ -108,7 +108,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/CallUntilTheClose.cs" Link="Shared/CallUntilTheClose.cs"
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.AdminUI.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Subscriptions.AdminUI.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Templates.AdminUI.Tests.Unit'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/TestSignIn.cs" Link="Shared/TestSignIn.cs"
-      Condition="$(MSBuildProjectName.EndsWith('.AspNetCore.Tests.Unit'))" />
+      Condition="$(MSBuildProjectName.EndsWith('.AspNetCore.Tests.Unit')) Or '$(MSBuildProjectName)' == 'AdminUiExample.Tests.Unit'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/RouteGroupHost.cs" Link="Shared/RouteGroupHost.cs"
       Condition="$(MSBuildProjectName.EndsWith('.AspNetCore.Tests.Unit'))" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

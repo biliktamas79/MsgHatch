@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -16,6 +17,9 @@ public abstract class TemplatePageContext : BunitContext
     protected TemplatePageContext()
     {
         JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js").Mode = JSRuntimeMode.Loose;
+        Caller = AddAuthorization();
+        Caller.SetAuthorized("admin");
+        Caller.SetPolicies("MsgHatchAdmin");
         Services.AddKeyedSingleton(TenantKey.None, Queries);
         Services.AddKeyedSingleton(TenantKey.None, Commands);
         Services.AddSingleton<TimeProvider>(Clock);
@@ -23,6 +27,12 @@ public abstract class TemplatePageContext : BunitContext
         Services.AddSingleton(EditorSettings);
         Queries.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(TemplateTestData.Ok<IReadOnlyList<TemplatePreview>>([]));
     }
+
+    /// <summary>
+    /// The caller of the pages: signed in, and admitted by the policy of the admin pages (D486). A test of a refused caller
+    /// calls <c>Caller.SetPolicies()</c>.
+    /// </summary>
+    protected BunitAuthorizationContext Caller { get; }
 
     protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
 

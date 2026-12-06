@@ -10,14 +10,16 @@ public static class AdminUIExtensions
     /// <summary>
     /// Adds the registry pages, the delivery pages, the live traffic page, and the tenant pages of the core admin UI. The
     /// pages use <c>IRegistryQueries</c>, <c>IRegistryCommands</c>, <c>IDeliveryQueries</c>, <c>IDeliveryCommands</c>,
-    /// <c>ITrafficQueries</c>, <c>ITenantQueries</c>, and <c>ITenantCommands</c> of <c>TenantKey.None</c> (D394), so the host selects the clients or the in-process implementations in
-    /// its setup (D235, D269, D295, D348). The host adds the
+    /// <c>ITrafficQueries</c>, <c>ITenantQueries</c>, and <c>ITenantCommands</c> of <c>TenantKey.None</c> (D394), so the
+    /// host selects the clients or the in-process implementations in its setup (D235, D269, D295, D348). The host adds the
     /// authorization, and maps the pages with the assembly of <see cref="RegistryAdminRoutes"/> as an additional assembly of
-    /// its router. The method keeps the pages in a trimmed host (D250). The channel pages read the time from
-    /// <see cref="TimeProvider"/>, so the method adds <see cref="TimeProvider.System"/> when the host has none (D279).
+    /// its router. The method keeps the pages and their base class <see cref="AdminPageBase"/> in a trimmed host (D250,
+    /// D486). The channel pages read the time from <see cref="TimeProvider"/>, so the method adds
+    /// <see cref="TimeProvider.System"/> when the host has none (D279).
     /// </summary>
     /// <param name="services">The services of the host.</param>
     /// <returns>The same services.</returns>
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AdminPageBase))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ChannelListPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ChannelViewPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ChannelEditPage))]

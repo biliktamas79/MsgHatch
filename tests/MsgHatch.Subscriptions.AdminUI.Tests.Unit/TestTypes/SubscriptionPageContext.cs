@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Identity;
@@ -18,6 +19,9 @@ public abstract class SubscriptionPageContext : BunitContext
     protected SubscriptionPageContext()
     {
         JSInterop.SetupModule("./_content/MsgHatch.AdminUI/adminDialog.js").Mode = JSRuntimeMode.Loose;
+        Caller = AddAuthorization();
+        Caller.SetAuthorized("admin");
+        Caller.SetPolicies("MsgHatchAdmin");
         Registry.Entries.Returns([FaxSettingsEntry]);
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok(Channels));
         Queries.GetMessageTypesAsync(new MessageTypeQuery(), Arg.Any<CancellationToken>())
@@ -28,6 +32,12 @@ public abstract class SubscriptionPageContext : BunitContext
         Services.AddSingleton(Registry);
         Services.AddMsgHatchSubscriptionsAdminUI();
     }
+
+    /// <summary>
+    /// The caller of the pages: signed in, and admitted by the policy of the admin pages (D486). A test of a refused caller
+    /// calls <c>Caller.SetPolicies()</c>.
+    /// </summary>
+    protected BunitAuthorizationContext Caller { get; }
 
     protected ISubscriptionQueries Queries { get; } = Substitute.For<ISubscriptionQueries>();
 

@@ -80,6 +80,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Admin UIs">
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization" Version="10.*" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.*" />
   </ItemGroup>
 

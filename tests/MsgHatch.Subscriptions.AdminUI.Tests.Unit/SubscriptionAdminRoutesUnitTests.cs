@@ -52,12 +52,13 @@ public sealed class SubscriptionAdminRoutesUnitTests
     }
 
     [Fact]
-    public void AddMsgHatchSubscriptionsAdminUI_DynamicDependencies_KeepEachPageOfTheLibrary()
+    public void AddMsgHatchSubscriptionsAdminUI_DynamicDependencies_KeepEachPageOfTheLibraryAndTheirBaseClass_D486()
     {
         // Act
         var pages = typeof(SubscriptionAdminRoutes).Assembly.GetTypes()
             .Where(static type => type.GetCustomAttributes<RouteAttribute>().Any())
-            .Select(static type => type.Name);
+            .Select(static type => type.Name)
+            .Append("AdminPageBase");
         var kept = typeof(SubscriptionsAdminUIExtensions).GetMethod(nameof(SubscriptionsAdminUIExtensions.AddMsgHatchSubscriptionsAdminUI))!
             .GetCustomAttributes<DynamicDependencyAttribute>()
             .Select(static dependency => dependency.Type!.Name);

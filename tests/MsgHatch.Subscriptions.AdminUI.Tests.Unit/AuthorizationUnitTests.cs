@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using MsgHatch.AdminUI;
 
 namespace MsgHatch.Subscriptions.AdminUI.Tests.Unit;
 
@@ -17,5 +18,16 @@ public sealed class AuthorizationUnitTests
 
         // Assert
         Assert.Equal(["MsgHatchAdmin"], policies);
+    }
+
+    [Fact]
+    public void PageTypes_OfTheLibrary_DeriveFromAdminPageBase_D486()
+    {
+        // Act
+        Type[] pages = [.. typeof(SubscriptionListPage).Assembly.GetTypes().Where(static type => type.GetCustomAttributes<RouteAttribute>().Any())];
+
+        // Assert
+        Assert.NotEmpty(pages);
+        Assert.Empty(pages.Where(static page => !page.IsSubclassOf(typeof(AdminPageBase))).Select(static page => page.Name));
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MsgHatch.AdminUI;
 
 namespace MsgHatch.Templates.AdminUI.DependencyInjection;
 
@@ -11,11 +12,13 @@ public static class TemplatesAdminUIExtensions
     /// Adds the template admin UI. The pages use <c>ITemplateQueries</c> and <c>ITemplateCommands</c> of
     /// <c>TenantKey.None</c>, so the host selects the HTTP client or the in-process implementation in its setup (D235). The
     /// host adds the authorization, and maps the pages with the assembly of <see cref="TemplateAdminRoutes"/> as an additional
-    /// assembly of its router. The method keeps the pages in a trimmed host, and registers <see cref="TimeProvider.System"/>
+    /// assembly of its router. The method keeps the pages and their base class <see cref="AdminPageBase"/> in a trimmed host
+    /// (D486), and registers <see cref="TimeProvider.System"/>
     /// for the pause of the preview when the host has no time provider (D257).
     /// </summary>
     /// <param name="services">The services of the host.</param>
     /// <returns>The same services.</returns>
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AdminPageBase))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TemplateListPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TemplateEditPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TemplateViewPage))]

@@ -43,12 +43,13 @@ public sealed class RegistryAdminRoutesUnitTests
     }
 
     [Fact]
-    public void AddMsgHatchAdminUI_DynamicDependencies_KeepEachPageOfTheLibrary()
+    public void AddMsgHatchAdminUI_DynamicDependencies_KeepEachPageOfTheLibraryAndTheirBaseClass_D486()
     {
         // Act
         var pages = typeof(RegistryAdminRoutes).Assembly.GetTypes()
             .Where(static type => type.GetCustomAttributes<RouteAttribute>().Any())
-            .Select(static type => type.Name);
+            .Select(static type => type.Name)
+            .Append("AdminPageBase");
         var kept = typeof(AdminUIExtensions).GetMethod(nameof(AdminUIExtensions.AddMsgHatchAdminUI))!
             .GetCustomAttributes<DynamicDependencyAttribute>()
             .Select(static dependency => dependency.Type!.Name);
