@@ -29,7 +29,7 @@ public static class ExampleApplication
     /// <summary>The prefix of the subscription endpoints.</summary>
     public const string SubscriptionsPrefix = "/api/subscriptions";
 
-    /// <summary>The prefix of the two route groups of the delivery endpoints (section 4.19).</summary>
+    /// <summary>The prefix of the three route groups of the delivery endpoints (section 4.19, D475).</summary>
     public const string DeliveryPrefix = "/api/delivery";
 
     /// <summary>The policy and the role of the overview and the actions of the delivery endpoints (D165).</summary>
@@ -114,6 +114,7 @@ public static class ExampleApplication
         app.MapMsgHatchMySubscriptions(MeOptions, SubscriptionsPrefix).RequireAuthorization();
         app.MapMsgHatchDelivery(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);
         app.MapMsgHatchDeliveryContent(DeliveryPrefix).RequireAuthorization(DeliveryContent);
+        app.MapMsgHatchDeliveryGlobal(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);
         app.MapMsgHatchRegistry(RegistryPrefix).RequireAuthorization(RegistryAdmin);
         app.MapMsgHatchTemplates(TemplatesPrefix).RequireAuthorization(TemplateAdmin);
         app.MapMsgHatchTenants(TenantsPrefix).RequireAuthorization(TenantRegistryAdmin);

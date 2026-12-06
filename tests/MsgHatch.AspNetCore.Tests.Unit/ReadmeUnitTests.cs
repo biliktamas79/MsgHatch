@@ -38,6 +38,8 @@ public sealed class ReadmeUnitTests
             .RequireAuthorization("DeliveryAdmin");
         app.MapMsgHatchDeliveryContent()
             .RequireAuthorization("DeliveryContent");
+        app.MapMsgHatchDeliveryGlobal()
+            .RequireAuthorization("DeliveryAdmin");
         app.MapMsgHatchRegistry()
             .RequireAuthorization("RegistryAdmin");
         app.MapMsgHatchTenants()

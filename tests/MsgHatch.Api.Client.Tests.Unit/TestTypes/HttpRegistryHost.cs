@@ -61,6 +61,7 @@ public sealed class HttpRegistryHost : IRegistryQueriesTestHost<IRegistryQueries
         server.MapMsgHatchTenants().AllowAnonymous();
         server.MapMsgHatchDelivery(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true)).AllowAnonymous();
         server.MapMsgHatchDeliveryContent(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true)).AllowAnonymous();
+        server.MapMsgHatchDeliveryGlobal().AllowAnonymous();
         await server.StartAsync(TestContext.Current.CancellationToken);
         var services = TestHost.CreateServices();
         selectClient(

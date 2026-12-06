@@ -12,7 +12,7 @@ dotnet add package MsgHatch.AspNetCore
 
 ## Setup
 
-The host registers MsgHatch with `AddMsgHatch` of `MsgHatch.Domain`, and then maps the four route groups:
+The host registers MsgHatch with `AddMsgHatch` of `MsgHatch.Domain`, and then maps the five route groups:
 
 [//]: # (snippet: setup)
 ```csharp
@@ -20,19 +20,21 @@ app.MapMsgHatchDelivery()
     .RequireAuthorization("DeliveryAdmin");
 app.MapMsgHatchDeliveryContent()
     .RequireAuthorization("DeliveryContent");
+app.MapMsgHatchDeliveryGlobal()
+    .RequireAuthorization("DeliveryAdmin");
 app.MapMsgHatchRegistry()
     .RequireAuthorization("RegistryAdmin");
 app.MapMsgHatchTenants()
     .RequireAuthorization("TenantRegistryAdmin");
 ```
 
-`MapMsgHatchDelivery` maps the overview: the traffic, the lists of the inbox and the outbox, the retry, the cancel, the purge, and the pause and the resume of a channel. `MapMsgHatchDeliveryContent` maps the content of a message. Both groups have the default prefix `/delivery`, and a host maps both with the same prefix. `MapMsgHatchRegistry` maps the channels and the message types under `/registry`. `MapMsgHatchTenants` maps the list, the read, the save, and the delete of the tenants of the tenant registry under `/tenants` (D394). Its routes act on the list of all tenants, so they take no `tenantId` and ask no `CanAccess`, and the policy of the group decides. A route reads the tenant id of the path from the raw request target, unescaped one time, so an id with `/` or `%` round-trips. The HTTP client of `MsgHatch.Api.Client` calls the same routes.
+`MapMsgHatchDelivery` maps the overview: the channels, the traffic, the lists of the inbox and the outbox, the retry, and the cancel. `MapMsgHatchDeliveryContent` maps the content of a message. `MapMsgHatchDeliveryGlobal` maps the 4 routes that act on all tenants: the pause and the resume of a channel, the purge, and the delete of the test data (D475). A host that does not call it has no such route. The three groups have the default prefix `/delivery`, and a host maps them with the same prefix. `MapMsgHatchRegistry` maps the channels and the message types under `/registry`. `MapMsgHatchTenants` maps the list, the read, the save, and the delete of the tenants of the tenant registry under `/tenants` (D394). Its routes act on the list of all tenants, so they take no `tenantId` and ask no `CanAccess`, and the policy of the group decides. A route reads the tenant id of the path from the raw request target, unescaped one time, so an id with `/` or `%` round-trips. The HTTP client of `MsgHatch.Api.Client` calls the same routes.
 
 Each group requires authorization, also when the host does not call `RequireAuthorization`, so the default policy of the host applies (D474). The policy that the host adds on the returned group also applies. A host with no authorization services serves no route of a group. A host that wants anonymous routes, for example a test host, calls `.AllowAnonymous()` on the returned group.
 
 ## Tenants
 
-A delivery route uses the data of the tenant of the query value `tenantId` only when the host allows it (D369). `MapMsgHatchDelivery` and `MapMsgHatchDeliveryContent` take options with `CanAccess`, a function of the caller, the tenant or null, and a cancellation token:
+A delivery route uses the data of the tenant of the query value `tenantId` only when the host allows it (D369). `MapMsgHatchDelivery`, `MapMsgHatchDeliveryContent`, and `MapMsgHatchDeliveryGlobal` take options with `CanAccess`, a function of the caller, the tenant or null, and a cancellation token:
 
 [//]: # (snippet: tenants)
 ```csharp
@@ -41,7 +43,7 @@ app.MapMsgHatchDelivery(configure: o => o.CanAccess = (caller, tenant, ct) =>
     .RequireAuthorization("DeliveryAdmin");
 ```
 
-With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid, or a second `tenantId`, gives 400 before the function. Each group asks only its own `CanAccess`, so the content group needs its own function. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The pause, resume, purge, and test data routes act on all tenants, so they ask nothing. The options are code only, with no configuration section:
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid, or a second `tenantId`, gives 400 before the function. Each group asks only its own `CanAccess`, so the content group needs its own function. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The pause, resume, purge, and test data routes of `MapMsgHatchDeliveryGlobal` act on all tenants, so a `tenantId` gives 400. Then each of them asks the `CanAccess` of its group with no tenant, and a refusal gives 403 `Rejected`, so a caller with access to one tenant cannot pause or purge for each tenant. With no function, they run, and the policy of the group decides (D475). The options are code only, with no configuration section:
 
 [//]: # (options: DeliveryEndpointOptions)
 | Option | Type | Default | Rule |

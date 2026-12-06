@@ -21,8 +21,8 @@ public sealed class DeliveryApiClientOptions : IValidatableObject
     public Uri? BaseAddress { get; set; }
 
     /// <summary>
-    /// The prefix of <c>MapMsgHatchDelivery</c> and <c>MapMsgHatchDeliveryContent</c> on the host, which maps both route groups with
-    /// this prefix. The default is <c>/delivery</c>, the default of both methods.
+    /// The prefix of <c>MapMsgHatchDelivery</c>, <c>MapMsgHatchDeliveryContent</c>, and <c>MapMsgHatchDeliveryGlobal</c> on the
+    /// host, which maps the three route groups with this prefix. The default is <c>/delivery</c>, the default of the three methods.
     /// </summary>
     [Required]
     public string Prefix { get; set; } = "/delivery";

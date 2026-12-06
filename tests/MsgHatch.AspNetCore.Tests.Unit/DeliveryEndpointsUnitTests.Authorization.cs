@@ -16,6 +16,8 @@ public sealed partial class DeliveryEndpointsUnitTests
 
     public static TheoryData<string, string> DeliveryContentRows => RouteGroupHost.RowsOf(static routes => routes.MapMsgHatchDeliveryContent());
 
+    public static TheoryData<string, string> DeliveryGlobalRows => RouteGroupHost.RowsOf(static routes => routes.MapMsgHatchDeliveryGlobal());
+
     [Theory]
     [MemberData(nameof(DeliveryRows))]
     public async Task MapMsgHatchDelivery_CallerThatThePolicyRefuses_GivesNoRoute(string method, string path)
@@ -50,6 +52,40 @@ public sealed partial class DeliveryEndpointsUnitTests
         Assert.Equal(
             (method, path, HttpStatusCode.Forbidden, 0),
             (method, path, response.StatusCode, queries.ReceivedCalls().Count() + commands.ReceivedCalls().Count()));
+    }
+
+    [Theory]
+    [MemberData(nameof(DeliveryGlobalRows))]
+    public async Task MapMsgHatchDeliveryGlobal_CallerThatThePolicyRefuses_GivesNoRoute(string method, string path)
+    {
+        // Arrange
+        var (queries, commands) = (Substitute.For<IDeliveryQueries>(), Substitute.For<IDeliveryCommands>());
+        await using var host = await RouteGroupHost.StartAsync(static routes => routes.MapMsgHatchDeliveryGlobal(), services => AddDelivery(services, queries, commands));
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+
+        // Act
+        using var response = await host.Client.SendAsync(request, Ct);
+
+        // Assert
+        Assert.Equal(
+            (method, path, HttpStatusCode.Forbidden, 0),
+            (method, path, response.StatusCode, queries.ReceivedCalls().Count() + commands.ReceivedCalls().Count()));
+    }
+
+    [Fact]
+    public async Task MapMsgHatchDeliveryGlobal_AllowAnonymousOnTheGroup_ServesTheRoute()
+    {
+        // Arrange
+        var (queries, commands) = (Substitute.For<IDeliveryQueries>(), Substitute.For<IDeliveryCommands>());
+        commands.DeleteTestDataAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<DeletedMessages>.ForValue(new DeletedMessages(0, 0))));
+        await using var host = await RouteGroupHost.StartAsync(
+            static routes => routes.MapMsgHatchDeliveryGlobal().AllowAnonymous(), services => AddDelivery(services, queries, commands));
+
+        // Act
+        using var response = await host.Client.DeleteAsync("/delivery/test-data", Ct);
+
+        // Assert
+        Assert.Equal((HttpStatusCode.OK, 1), (response.StatusCode, commands.ReceivedCalls().Count()));
     }
 
     [Fact]

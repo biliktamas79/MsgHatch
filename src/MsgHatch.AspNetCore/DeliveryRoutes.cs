@@ -17,11 +17,11 @@ using static MsgHatch.AspNetCore.DeliveryRequestValues;
 namespace MsgHatch.AspNetCore;
 
 /// <summary>
-/// The routes of the two route groups of the delivery management (section 4.19). Each route takes the optional query
+/// The routes of the three route groups of the delivery management (section 4.19). Each route takes the optional query
 /// parameter <c>tenantId</c> and calls <see cref="IDeliveryQueries"/> or <see cref="IDeliveryCommands"/> of that tenant key
 /// (D289), when <see cref="DeliveryEndpointOptions.CanAccess"/> of its group allows it (D369), except the pause, resume,
-/// purge, and test data routes: they act on all tenants, so a <c>tenantId</c> gives 400, and they ask no rule.
-/// Each route writes its errors as problem details with the status of <see cref="ErrorProblems"/> and the member
+/// purge, and test data routes of the third group: they act on all tenants, so a <c>tenantId</c> gives 400, and they ask
+/// the rule of their group with no tenant (D475). Each route writes its errors as problem details with the status of <see cref="ErrorProblems"/> and the member
 /// <c>errorType</c> (D233, D291).
 /// </summary>
 internal static class DeliveryRoutes
@@ -31,8 +31,6 @@ internal static class DeliveryRoutes
     public static void MapOverviewTo(RouteGroupBuilder group)
     {
         group.MapGet(DeliveryApiRoutes.Channels, (Delegate)GetChannelsAsync);
-        group.MapPost(DeliveryApiRoutes.ChannelPause, PauseAsync);
-        group.MapPost(DeliveryApiRoutes.ChannelResume, ResumeAsync);
         group.MapGet(DeliveryApiRoutes.Traffic, (Delegate)GetTrafficAsync);
         group.MapGet(DeliveryApiRoutes.Inbox, (Delegate)GetReceivedMessagesAsync);
         group.MapPost(DeliveryApiRoutes.InboxRetry, (Delegate)RetryReceivedAsync);
@@ -41,6 +39,12 @@ internal static class DeliveryRoutes
         group.MapGet(DeliveryApiRoutes.OutgoingMessage, GetOutgoingMessageAsync);
         group.MapPost(DeliveryApiRoutes.OutboxRetry, (Delegate)RetryOutgoingAsync);
         group.MapPost(DeliveryApiRoutes.OutboxCancel, (Delegate)CancelOutgoingAsync);
+    }
+
+    public static void MapGlobalTo(RouteGroupBuilder group)
+    {
+        group.MapPost(DeliveryApiRoutes.ChannelPause, PauseAsync);
+        group.MapPost(DeliveryApiRoutes.ChannelResume, ResumeAsync);
         group.MapPost(DeliveryApiRoutes.Purge, (Delegate)PurgeAsync);
         group.MapDelete(DeliveryApiRoutes.TestData, (Delegate)DeleteTestDataAsync);
     }
@@ -176,11 +180,14 @@ internal static class DeliveryRoutes
     private static Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>? CanAccessOf(HttpContext context) =>
         context.GetEndpoint()?.Metadata.GetMetadata<DeliveryEndpointOptions>()?.CanAccess;
 
-    /// <summary>Runs a route that acts on all tenants, so it uses the commands of <see cref="TenantKey.None"/>, and a <c>tenantId</c> gives 400.</summary>
+    /// <summary>
+    /// Runs a route that acts on all tenants: a <c>tenantId</c> gives 400, and then the route runs as a route with no
+    /// <c>tenantId</c>, so it asks the rule of its group with no tenant, and uses the commands of <see cref="TenantKey.None"/> (D475).
+    /// </summary>
     private static Task<IResult> RunGlobalAsync(HttpContext context, Func<IDeliveryCommands, Task<IResult>> action) =>
         context.Request.Query.ContainsKey(DeliveryApiRoutes.Query.TenantId)
             ? Task.FromResult<IResult>(Problem(new Error(Errors.ValidationFailed, "This route must have no tenantId, because it acts on all tenants. Remove the query parameter tenantId.")))
-            : action(context.RequestServices.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None));
+            : RunCommandAsync(context, action);
 
     private static MessagePageResponse<TResponse> PageOf<TSummary, TResponse>(MessagePage<TSummary> page, Func<TSummary, TResponse> response) =>
         new([.. page.Items.Select(response)], page.Next is { } next ? DeliveryApiRoutes.CursorText(next) : null);

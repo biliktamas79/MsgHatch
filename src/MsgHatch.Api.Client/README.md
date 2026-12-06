@@ -57,7 +57,7 @@ The client is a service of the host, so all its connections use one identity: th
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
-| `Prefix` | `string` | `/delivery` | Required. The prefix of `MapMsgHatchDelivery` and `MapMsgHatchDeliveryContent` on the host. |
+| `Prefix` | `string` | `/delivery` | Required. The prefix of `MapMsgHatchDelivery`, `MapMsgHatchDeliveryContent`, and `MapMsgHatchDeliveryGlobal` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
 
 [//]: # (options: TrafficApiClientOptions)

@@ -9,7 +9,7 @@ using MsgHatch.Http;
 namespace MsgHatch.Api.Client;
 
 /// <summary>
-/// The routes of the two route groups of the delivery API under one prefix (section 4.19, D291, D294). The generator writes
+/// The routes of the three route groups of the delivery API under one prefix (section 4.19, D291, D294, D475). The generator writes
 /// <c>DeliveryApi</c>, which sends each call and gives each failure as an <see cref="Error"/> (D233, D236). The name of each
 /// query value is a name of <c>DeliveryApiRoutes.Query</c>. The routes that act on all tenants take no <c>tenantId</c>.
 /// </summary>

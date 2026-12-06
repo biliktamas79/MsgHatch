@@ -201,16 +201,15 @@ public sealed partial class DeliveryEndpointsUnitTests
     }
 
     [Fact]
-    public async Task Pause_CanAccessThatRefusesEachCaller_Gives204BecauseThePauseActsOnAllTenants_D369()
+    public async Task Pause_CanAccessThatRefusesEachCaller_Gives403AndPausesNothing_D475()
     {
         // Arrange
-        await using var host = await DeliveryHost.StartAsync(configureOverview: static o => o.CanAccess = static (_, _, _) => ValueTask.FromResult(false));
+        await using var host = await DeliveryHost.StartAsync(configureGlobal: static o => o.CanAccess = static (_, _, _) => ValueTask.FromResult(false));
 
         // Act
         var response = await host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/pause", "{}"), Ct);
 
         // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        await host.Commands.Received(1).PauseChannelAsync(TestChannel.Id, null, Arg.Any<CancellationToken>());
+        Assert.Equal((HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0), (response.StatusCode, await ErrorCodeOf(response), host.Calls.Count()));
     }
 }

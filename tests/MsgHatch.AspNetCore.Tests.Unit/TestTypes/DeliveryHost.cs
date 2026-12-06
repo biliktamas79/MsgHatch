@@ -19,8 +19,8 @@ namespace MsgHatch.AspNetCore.Tests.Unit.TestTypes;
 
 /// <summary>
 /// A web application on a <see cref="TestServer"/> with the delivery endpoints, the content types of the test types,
-/// and substitutes of the queries and the commands for <see cref="TenantKey.None"/> and for the tenant <c>t2</c>. The overview group needs the
-/// role <see cref="AdminRole"/>, and the content group the role <see cref="ContentRole"/>. The header
+/// and substitutes of the queries and the commands for <see cref="TenantKey.None"/> and for the tenant <c>t2</c>. The overview group and the
+/// group of the routes that act on all tenants need the role <see cref="AdminRole"/>, and the content group the role <see cref="ContentRole"/>. The header
 /// <see cref="RolesHeader"/> gives the roles of the caller, whose name is <see cref="CallerName"/>. Each group has the
 /// options of its own function, so with no function a <c>tenantId</c> gives 403 (D369).
 /// </summary>
@@ -80,7 +80,9 @@ public sealed class DeliveryHost : IAsyncDisposable
         bool content = true,
         Action<DeliveryEndpointOptions>? configureOverview = null,
         Action<DeliveryEndpointOptions>? configureContent = null,
-        Action<IServiceCollection>? services = null)
+        Action<IServiceCollection>? services = null,
+        bool global = true,
+        Action<DeliveryEndpointOptions>? configureGlobal = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -102,7 +104,7 @@ public sealed class DeliveryHost : IAsyncDisposable
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
-        MapGroups(app, overview ? configureOverview ?? NoOptions : null, content ? configureContent ?? NoOptions : null);
+        MapGroups(app, overview ? configureOverview ?? NoOptions : null, content ? configureContent ?? NoOptions : null, global ? configureGlobal ?? NoOptions : null);
         await app.StartAsync(Ct);
         return new DeliveryHost(app, queries, commands, t2Queries, t2Commands);
     }
@@ -125,7 +127,8 @@ public sealed class DeliveryHost : IAsyncDisposable
     {
     }
 
-    private static void MapGroups(WebApplication app, Action<DeliveryEndpointOptions>? overview, Action<DeliveryEndpointOptions>? content)
+    private static void MapGroups(
+        WebApplication app, Action<DeliveryEndpointOptions>? overview, Action<DeliveryEndpointOptions>? content, Action<DeliveryEndpointOptions>? global)
     {
         if (overview is not null)
         {
@@ -135,6 +138,11 @@ public sealed class DeliveryHost : IAsyncDisposable
         if (content is not null)
         {
             app.MapMsgHatchDeliveryContent(configure: content).RequireAuthorization(ContentRole);
+        }
+
+        if (global is not null)
+        {
+            app.MapMsgHatchDeliveryGlobal(configure: global).RequireAuthorization(AdminRole);
         }
     }
 

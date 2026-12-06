@@ -2933,24 +2933,24 @@ The check that the `finishedBeforeUtc` of `PurgeAsync` is not after the time fro
 The library has no user concept for an operator. `DeliveryCommandsLoggingWrapper` logs each change at the Information level: the action, the channel, the filters of the query, the meaningless ids of the call and of its filters (D37), and the counts. `DeliveryQueriesLoggingWrapper` logs each read at the Debug level with the count and the same ids. Both wrappers keep the event ids 1800 to 1804 of the delivery manager. The host adds who did the action, for example in its HTTP log.
 
 HTTP endpoints (D54, D109). `MsgHatch.AspNetCore` maps three route groups, so that the host can give the content, and the routes that act on all tenants, a stricter authorization policy:
-- `MapMsgHatchDelivery(this IEndpointRouteBuilder routes, string prefix = "/delivery")` maps the overview and the actions.
-- `MapMsgHatchDeliveryContent(this IEndpointRouteBuilder routes, string prefix = "/delivery")` maps the content routes.
-- `MapMsgHatchDeliveryGlobal(this IEndpointRouteBuilder routes, string prefix = "/delivery")` maps the 4 routes that act on all tenants: the pause and the resume of a channel, the purge, and the delete of the test data (D475). A host that does not call it has no such route.
+- `MapMsgHatchDelivery(this IEndpointRouteBuilder routes, string prefix = "/delivery", Action<DeliveryEndpointOptions>? configure = null)` maps the overview and the actions on one tenant.
+- `MapMsgHatchDeliveryContent(this IEndpointRouteBuilder routes, string prefix = "/delivery", Action<DeliveryEndpointOptions>? configure = null)` maps the content routes.
+- `MapMsgHatchDeliveryGlobal(this IEndpointRouteBuilder routes, string prefix = "/delivery", Action<DeliveryEndpointOptions>? configure = null)` maps the 4 routes that act on all tenants: the pause and the resume of a channel, the purge, and the delete of the test data (D475). A host that does not call it has no such route.
 - Each method returns its `RouteGroupBuilder`, and calls `RequireAuthorization()` on it (D474). The host adds its policies, for example `.RequireAuthorization("DeliveryAdmin")` on the first and the third group, and `.RequireAuthorization("DeliveryContent")` on the second group. The three groups have one prefix, so the paths and the clients do not change.
 
 | Group | Method | Path | Body | Success |
 |---|---|---|---|---|
 | Overview | GET | `{prefix}/channels` | none | 200 with the channel states |
-| Overview | POST | `{prefix}/channels/{channel}/pause` | `note` | 204 |
-| Overview | POST | `{prefix}/channels/{channel}/resume` | none, with a JSON content type (D385) | 204 |
+| Global | POST | `{prefix}/channels/{channel}/pause` | `note` | 204 |
+| Global | POST | `{prefix}/channels/{channel}/resume` | none, with a JSON content type (D385) | 204 |
 | Overview | GET | `{prefix}/traffic?createdFromUtc=&createdToUtc=&status=&includeTest=` | none | 200 with the traffic report |
 | Overview | GET | `{prefix}/inbox?ids=&status=&messageType=&createdFromUtc=&createdToUtc=&dueBeforeUtc=&includeTest=&limit=&after=` | none | 200 with a page of summaries |
 | Overview | POST | `{prefix}/inbox/retry` and `{prefix}/inbox/cancel` | The filters of the query | 200 with `matched` and `changed` |
 | Overview | GET | `{prefix}/outbox?` the inbox parameters and `channel=&targetKind=&targetId=&sourceMessageId=` | none | 200 with a page of summaries |
 | Overview | GET | `{prefix}/outbox/{id}` | none | 200 with the detail: the summary, the trace, and the tries |
 | Overview | POST | `{prefix}/outbox/retry` and `{prefix}/outbox/cancel` | The filters of the query | 200 with `matched` and `changed` |
-| Overview | POST | `{prefix}/purge` | `finishedBeforeUtc` and `maxCount` | 200 with `inboxMessages` and `outboxMessages` |
-| Overview | DELETE | `{prefix}/test-data` | none | 200 with `inboxMessages` and `outboxMessages` (D291) |
+| Global | POST | `{prefix}/purge` | `finishedBeforeUtc` and `maxCount` | 200 with `inboxMessages` and `outboxMessages` |
+| Global | DELETE | `{prefix}/test-data` | none | 200 with `inboxMessages` and `outboxMessages` (D291) |
 | Content | GET | `{prefix}/inbox/{id}/content` | none | 200 with the received message and its event |
 | Content | GET | `{prefix}/outbox/{id}/content` | none | 200 with the outgoing message and its envelope |
 
