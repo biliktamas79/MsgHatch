@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.Management;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.Templates.AspNetCore.Tests.Unit.TestTypes;
@@ -14,8 +15,8 @@ namespace MsgHatch.Templates.AspNetCore.Tests.Unit.TestTypes;
 /// A web application on a <see cref="TestServer"/> with the template endpoints, and a manager substitute for
 /// <see cref="TenantKey.None"/> and for the tenant <c>t2</c>. Each substitute gives the entry of a save with the version
 /// 7, the text <c>Order of {{Name}}</c> with the version 5 for a read, two entries for a list, no error for a delete, one part
-/// with two engines, and two issues for a check. Each request has the caller <see cref="CallerName"/>, and with no
-/// options a <c>tenantId</c> gives 403 (D369). With <c>onKestrel</c>, the application listens on a free port of
+/// with two engines, and two issues for a check. Each request has the caller <see cref="CallerName"/> of the test sign-in,
+/// because the group requires authorization (D474), and with no options a <c>tenantId</c> gives 403 (D369). With <c>onKestrel</c>, the application listens on a free port of
 /// <c>127.0.0.1</c> instead, because only Kestrel applies the body size limit of a route (H-9).
 /// </summary>
 public sealed class TemplateEndpointHost : IAsyncDisposable
@@ -65,12 +66,8 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
         AddBoth(builder.Services, TenantKey.None, manager);
         AddBoth(builder.Services, TenantKey.For(T2), t2Manager);
         services?.Invoke(builder.Services);
+        builder.Services.AddTestSignIn(static _ => [new Claim(ClaimTypes.Name, CallerName)]);
         var app = builder.Build();
-        app.Use(static (context, next) =>
-        {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, CallerName)], "Test"));
-            return next(context);
-        });
         app.MapMsgHatchTemplates(configure: configure);
         await app.StartAsync(Ct);
         var client = onKestrel ? new HttpClient { BaseAddress = new Uri(app.Urls.Single()) } : app.GetTestClient();

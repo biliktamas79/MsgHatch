@@ -22,6 +22,8 @@ app.MapMsgHatchTemplates()
 
 The default prefix is `/templates`, and `MapMsgHatchTemplates("/admin/templates")` sets another one. The HTTP client of `MsgHatch.Templates.Api.Client` calls the same routes.
 
+The group requires authorization, also when the host does not call `RequireAuthorization`, so the default policy of the host applies (D474). The policy that the host adds on the returned group also applies. A host with no authorization services serves no route of the group. A host that wants anonymous routes, for example a test host, calls `.AllowAnonymous()` on the returned group.
+
 ## Tenants
 
 A route uses the template store of the tenant of the query value `tenantId` only when the host allows it (D369). `MapMsgHatchTemplates` takes options with `CanAccess`, a function of the caller, the tenant or null, and a cancellation token:

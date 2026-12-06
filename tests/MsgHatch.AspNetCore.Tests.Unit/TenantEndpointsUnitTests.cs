@@ -9,15 +9,16 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.AspNetCore.Tests.Unit;
 
 /// <summary>
 /// The routes of <c>MapMsgHatchTenants</c> (D394) with the in-memory tenant registry store, on Kestrel at a free port of the
 /// loopback address. The test server sets no raw target of a request, and Kestrel does, so the tests of an escaped tenant id
-/// need Kestrel (checked fact of phase 66).
+/// need Kestrel (checked fact of phase 66). Each request has a signed-in caller of the test sign-in (D474).
 /// </summary>
-public sealed class TenantEndpointsUnitTests : IAsyncLifetime
+public sealed partial class TenantEndpointsUnitTests : IAsyncLifetime
 {
     private WebApplication _app = null!;
     private HttpClient _client = null!;
@@ -42,6 +43,7 @@ public sealed class TenantEndpointsUnitTests : IAsyncLifetime
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         TenantTestHost.AddTenants(builder.Services);
         builder.Services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer);
+        builder.Services.AddTestSignIn();
         _app = builder.Build();
         _app.MapMsgHatchTenants();
         await _app.StartAsync(Ct);

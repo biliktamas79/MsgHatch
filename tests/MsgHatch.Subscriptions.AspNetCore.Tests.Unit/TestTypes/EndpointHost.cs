@@ -15,6 +15,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Verification;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.Subscriptions.AspNetCore.Tests.Unit.TestTypes;
@@ -23,7 +24,8 @@ namespace MsgHatch.Subscriptions.AspNetCore.Tests.Unit.TestTypes;
 /// A web application on a <see cref="TestServer"/> with the subscription endpoints, the message types A to E of the
 /// scenario, and a manager substitute and a verifier substitute for <see cref="TenantKey.None"/> and for the tenant <c>t2</c>. A request with
 /// the header <see cref="UserHeader"/> has a signed-in user with that id, and the header <see cref="TenantHeader"/> gives
-/// the tenant of that user.
+/// the tenant of that user. Each request has a signed-in caller of the test sign-in, because each group requires
+/// authorization (D474).
 /// </summary>
 public sealed class EndpointHost : IAsyncDisposable
 {
@@ -82,8 +84,8 @@ public sealed class EndpointHost : IAsyncDisposable
         builder.Services.AddKeyedSingleton(TenantKey.None, verifier);
         builder.Services.AddKeyedSingleton(TenantKey.For(T2), t2Verifier);
         services?.Invoke(builder.Services);
+        builder.Services.AddTestSignIn(ClaimsOfTheHeaders);
         var app = builder.Build();
-        app.Use(SignInFromHeaders);
         app.MapMsgHatchSubscriptions(configure: configure);
         if (configureMe is not null)
         {
@@ -168,14 +170,9 @@ public sealed class EndpointHost : IAsyncDisposable
         }
     }
 
-    private static Task SignInFromHeaders(HttpContext context, RequestDelegate next)
-    {
-        Claim[] claims =
-        [
-            .. context.Request.Headers[UserHeader].Select(static id => new Claim(UserHeader, id!)),
-            .. context.Request.Headers[TenantHeader].Select(static tenant => new Claim(TenantHeader, tenant!)),
-        ];
-        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
-        return next(context);
-    }
+    private static IEnumerable<Claim> ClaimsOfTheHeaders(HttpRequest request) =>
+    [
+        .. request.Headers[UserHeader].Select(static id => new Claim(UserHeader, id!)),
+        .. request.Headers[TenantHeader].Select(static tenant => new Claim(TenantHeader, tenant!)),
+    ];
 }

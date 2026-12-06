@@ -72,9 +72,10 @@ public static class HttpManagementHost
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
         addServerServices(builder.Services);
+        builder.Services.AddAuthorization();
         builder.Services.RemoveAll<IStartupValidator>();
         var server = builder.Build();
-        server.MapMsgHatchTemplates(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
+        server.MapMsgHatchTemplates(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true)).AllowAnonymous();
         await server.StartAsync(TestContext.Current.CancellationToken);
         var services = new ServiceCollection();
         addClientServices(services, http => http.ConfigurePrimaryHttpMessageHandler(() => server.GetTestServer().CreateHandler()));

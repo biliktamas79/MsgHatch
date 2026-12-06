@@ -62,7 +62,7 @@ public sealed class ReadmeUnitTests
 
         // Assert
         var policies = PoliciesOfTheMeAndTheOtherRoutes(app);
-        Assert.Equal(("default", "SubscriptionAdmin"), (policies[true], policies[false]));
+        Assert.Equal(("default", "SubscriptionAdmin,default"), (policies[true], policies[false]));
     }
 
     [Fact]

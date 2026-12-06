@@ -10,6 +10,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.AspNetCore.Tests.Unit;
 
@@ -31,6 +32,7 @@ public sealed class StoredTenantAccessUnitTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(_folder.Section);
         builder.Services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).AddTestChannel().UseStoredTenants().UseSqliteTenantStores();
+        builder.Services.AddTestSignIn();
         _app = builder.Build();
         _app.MapMsgHatchDelivery(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
         await _app.StartAsync(Ct);

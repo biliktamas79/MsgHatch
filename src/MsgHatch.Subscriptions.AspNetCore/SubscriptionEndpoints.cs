@@ -14,10 +14,9 @@ public static class SubscriptionEndpoints
     /// <c>POST {prefix}/verification</c> of <see cref="Verification.IRoutingVerifier"/> (D163). Each route takes the optional
     /// query parameter <c>tenantId</c>, and uses the services of <see cref="TenantKey.For"/> that tenant, or of
     /// <see cref="TenantKey.None"/>, when <see cref="SubscriptionEndpointOptions.CanAccess"/> allows it (D369). The routes
-    /// accept each company id and user id, so they are for administrators. The
-    /// library adds no authorization, so the consumer adds it on the returned group, for example with
-    /// <c>.RequireAuthorization("SubscriptionAdmin")</c>. <see cref="MapMsgHatchMySubscriptions"/> maps the routes of the
-    /// end users as a separate group (D357).
+    /// accept each company id and user id, so they are for administrators. Each route requires authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. The consumer adds its
+    /// policy, for example with <c>.RequireAuthorization("SubscriptionAdmin")</c>. <see cref="MapMsgHatchMySubscriptions"/>
+    /// maps the routes of the end users as a separate group (D357).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -30,7 +29,7 @@ public static class SubscriptionEndpoints
         ArgumentNullException.ThrowIfNull(prefix);
         var options = new SubscriptionEndpointOptions();
         configure?.Invoke(options);
-        var group = routes.MapGroup(prefix).WithMetadata(options);
+        var group = routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization();
         new SubscriptionRoutes(signedInUser: null, signedInTenant: null, signedInChannels: null).MapTo(group);
         SubscriptionRoutes.MapVerificationTo(group);
         return group;
@@ -39,8 +38,7 @@ public static class SubscriptionEndpoints
     /// <summary>
     /// Maps the same endpoints as <see cref="MapMsgHatchSubscriptions"/>, with no verification, under <c>{prefix}/me</c>,
     /// for the user-level subscriptions of the signed-in user only (D154, D357). The group is apart from the group of
-    /// <see cref="MapMsgHatchSubscriptions"/>, so an authorization of one group never reaches the other. The library adds no
-    /// authorization, so the consumer adds it on the returned group, for example with <c>.RequireAuthorization()</c>.
+    /// <see cref="MapMsgHatchSubscriptions"/>, so an authorization of one group never reaches the other. Each route requires authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="configure">The options, with <see cref="MySubscriptionEndpointOptions.CurrentUser"/>.</param>
@@ -59,7 +57,7 @@ public static class SubscriptionEndpoints
             ?? throw new ArgumentException(
                 "The options of MapMsgHatchMySubscriptions must set CurrentUser, the function that gives the signed-in user. CurrentUser is null.",
                 nameof(configure));
-        var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me);
+        var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me).RequireAuthorization();
         HashSet<ChannelId> channels = [.. options.Channels];
         new SubscriptionRoutes(currentUser, options.CurrentTenant, channels).MapTo(group);
         return group;

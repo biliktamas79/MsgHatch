@@ -8,6 +8,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.AspNetCore.Tests.Unit.TestTypes;
@@ -15,7 +16,8 @@ namespace MsgHatch.AspNetCore.Tests.Unit.TestTypes;
 /// <summary>
 /// A web application on a <see cref="TestServer"/> with the registry endpoints and the in-memory reader of the test
 /// channel, the second test channel, and the message type <c>TestEvent</c> on both channels. With a writer, the
-/// writer is a substitute that gives no entries, saves each entry with the next revision, and resets each entry.
+/// writer is a substitute that gives no entries, saves each entry with the next revision, and resets each entry. Each
+/// request has a signed-in caller of the test sign-in, because the group requires authorization (D474).
 /// </summary>
 public sealed class RegistryHost : IAsyncDisposable
 {
@@ -53,6 +55,7 @@ public sealed class RegistryHost : IAsyncDisposable
         configure?.Invoke(msgHatch);
         var writer = AWriter();
         _ = withWriter ? builder.Services.AddSingleton(writer) : builder.Services;
+        builder.Services.AddTestSignIn();
         var app = builder.Build();
         app.MapMsgHatchRegistry();
         await app.StartAsync(Ct);

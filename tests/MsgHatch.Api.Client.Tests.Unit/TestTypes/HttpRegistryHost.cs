@@ -54,12 +54,13 @@ public sealed class HttpRegistryHost : IRegistryQueriesTestHost<IRegistryQueries
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
         addServerServices(builder.Services);
+        builder.Services.AddAuthorization();
         builder.Services.RemoveAll<IStartupValidator>();
         var server = builder.Build();
-        server.MapMsgHatchRegistry();
-        server.MapMsgHatchTenants();
-        server.MapMsgHatchDelivery(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
-        server.MapMsgHatchDeliveryContent(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
+        server.MapMsgHatchRegistry().AllowAnonymous();
+        server.MapMsgHatchTenants().AllowAnonymous();
+        server.MapMsgHatchDelivery(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true)).AllowAnonymous();
+        server.MapMsgHatchDeliveryContent(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true)).AllowAnonymous();
         await server.StartAsync(TestContext.Current.CancellationToken);
         var services = TestHost.CreateServices();
         selectClient(

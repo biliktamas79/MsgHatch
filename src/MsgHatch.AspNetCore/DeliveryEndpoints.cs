@@ -8,8 +8,10 @@ namespace MsgHatch.AspNetCore;
 /// <summary>
 /// The HTTP endpoints of the delivery management API (section 4.19, D54, D109). The overview and the actions are one
 /// route group, and the content is a second route group, so that the host can give the content a stricter
-/// authorization policy. The library adds no authorization: the host adds it on each returned group, for example with
-/// <c>.RequireAuthorization("DeliveryAdmin")</c> and <c>.RequireAuthorization("DeliveryContent")</c>.
+/// authorization policy. Each group requires authorization, so the default policy of the host applies (D474). The host
+/// adds its policy on each returned group, for example with <c>.RequireAuthorization("DeliveryAdmin")</c> and
+/// <c>.RequireAuthorization("DeliveryContent")</c>, and both policies apply. A host that wants anonymous routes calls
+/// <c>.AllowAnonymous()</c> on the returned group.
 /// </summary>
 public static class DeliveryEndpoints
 {
@@ -21,6 +23,7 @@ public static class DeliveryEndpoints
     /// queries or the commands of <see cref="TenantKey.For"/> that tenant, or of <see cref="TenantKey.None"/>, when
     /// <see cref="DeliveryEndpointOptions.CanAccess"/> allows it (D369). The pause, resume, purge, and test data routes act on
     /// all tenants, so a <c>tenantId</c> gives 400. An error gives the problem details of D233, with the member <c>errorType</c>.
+    /// Each route requires authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -40,7 +43,7 @@ public static class DeliveryEndpoints
     /// Maps the content routes of <see cref="IDeliveryQueries"/>: <c>GET {prefix}/inbox/{id}/content</c> gives the
     /// received message with its event, and <c>GET {prefix}/outbox/{id}/content</c> the outgoing message with its
     /// envelope, written with <c>MsgHatchJson</c> (D109). Each route takes the optional query parameter <c>tenantId</c>, which
-    /// <see cref="DeliveryEndpointOptions.CanAccess"/> of this group must allow (D369).
+    /// <see cref="DeliveryEndpointOptions.CanAccess"/> of this group must allow (D369). Each route requires authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -60,6 +63,6 @@ public static class DeliveryEndpoints
     {
         var options = new DeliveryEndpointOptions();
         configure?.Invoke(options);
-        return routes.MapGroup(prefix).WithMetadata(options);
+        return routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization();
     }
 }
