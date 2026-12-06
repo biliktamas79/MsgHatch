@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(RegistryAdminRoutes.ChannelTemplate)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Time
 @* The view of one channel: its values, its state with its history (D279), the message types that register it, each with its state on the channel (D272), its pending messages with Pause and Resume (D297), and Edit as its main action (D287). *@
@@ -169,5 +168,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

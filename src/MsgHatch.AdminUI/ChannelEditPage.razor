@@ -2,7 +2,6 @@
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.JSInterop
 @attribute [Route(RegistryAdminRoutes.ChannelEditTemplate)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject IJSRuntime JS
 @* The edit page of the stored settings of one channel (D284, D287): the display name, the description, and the enabled flag. An empty text field saves null, which is the value of the code. Reset deletes the stored entry after a question. *@
@@ -192,5 +191,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

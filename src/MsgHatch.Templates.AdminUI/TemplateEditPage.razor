@@ -2,7 +2,6 @@
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.JSInterop
 @attribute [Route(TemplateAdminRoutes.EditTemplate)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -262,5 +261,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

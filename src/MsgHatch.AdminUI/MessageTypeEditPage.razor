@@ -2,7 +2,6 @@
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.JSInterop
 @attribute [Route(RegistryAdminRoutes.MessageTypeEditTemplate)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject IJSRuntime JS
 @* The edit page of the stored settings of one message type (D284, D287): the display name, the description, the enabled flag, and a check box "Send on {channel}" for each channel of the message type. A cleared box puts its channel into DisabledChannels. Reset deletes the stored entry after a question. *@
@@ -222,5 +221,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

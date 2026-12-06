@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(TemplateAdminRoutes.ViewTemplate)]
-@implements IDisposable
 @inject IServiceProvider Services
 @* The read-only view of one part of a template: the metadata, the stored text with the highlight of D252, and the buttons Edit and Back (D257). *@
 
@@ -105,5 +104,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

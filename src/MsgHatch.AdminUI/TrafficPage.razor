@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(DeliveryAdminRoutes.Traffic)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Clock
 @* The traffic page (D298): the counts of the inbox and of the outbox with the filters of TrafficQuery, each count with a link to its list, "Delete test data", and "Purge". *@
@@ -183,5 +182,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

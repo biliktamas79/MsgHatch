@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(RegistryAdminRoutes.MessageTypes)]
-@implements IDisposable
 @inject IServiceProvider Services
 @* The message types of the registry with their channels. Each channel links to its view page, and a disabled channel of the message type has a mark (D273). The columns of other admin UI packages follow, with their items as badges (D275). Each row ends with Edit (D287). *@
 
@@ -104,5 +103,9 @@
         _cells.TryGetValue(column, out var cells) && cells.TryGetValue(type, out var items) ? items : [];
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

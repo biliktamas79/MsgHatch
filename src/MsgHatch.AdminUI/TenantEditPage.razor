@@ -3,7 +3,6 @@
 @using Microsoft.JSInterop
 @attribute [Route(TenantAdminRoutes.NewTenant)]
 @attribute [Route(TenantAdminRoutes.TenantEditTemplate)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
@@ -193,5 +192,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

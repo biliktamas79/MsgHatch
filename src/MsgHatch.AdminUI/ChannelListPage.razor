@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(RegistryAdminRoutes.Channels)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Time
 @* The channels of the registry, with their features, their enabled flag, the number of their message types (D272), their state with its history (D279), the channel check (D283), the edit page (D287), the pending messages with Pause and Resume (D297), and the up time of 1 day, 1 week, and 30 days from the state rows. *@
@@ -165,5 +164,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

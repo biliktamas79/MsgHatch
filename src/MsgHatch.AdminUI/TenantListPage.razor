@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(TenantAdminRoutes.Tenants)]
-@implements IDisposable
 @inject IServiceProvider Services
 @* The tenants of the tenant registry (D394), in the ordinal order of the ids, with pages of the cursor of the server (D377), and a link to the edit page of each tenant and to the page of a new tenant. *@
 
@@ -78,5 +77,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

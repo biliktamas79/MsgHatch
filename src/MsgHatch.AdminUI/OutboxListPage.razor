@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(DeliveryAdminRoutes.Outbox)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject TimeProvider Clock
 @* The outbox list (D295): the filters of OutboxQuery, which go to the server and apply at each change, a text filter after a pause of 500 ms, the server pages with Newer and Older, and "Retry filtered" and "Cancel filtered". *@
@@ -162,5 +161,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(TemplateAdminRoutes.List)]
-@implements IDisposable
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
@@ -252,5 +251,9 @@
     private static string? OptionalOf(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

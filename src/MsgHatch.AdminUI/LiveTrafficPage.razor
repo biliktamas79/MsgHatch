@@ -202,6 +202,7 @@
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        Dispose();
         await _life.CancelAsync();
         if (_watch is not null)
         {

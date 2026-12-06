@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(DeliveryAdminRoutes.OutgoingMessageTemplate)]
-@implements IDisposable
 @inject IServiceProvider Services
 @* The page of one outgoing message (D296): its summary, its tries, its trace as formatted JSON, its content only on request, and Cancel and Retry on the query of its one id. *@
 
@@ -168,5 +167,9 @@
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }

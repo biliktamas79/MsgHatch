@@ -10,14 +10,22 @@ namespace MsgHatch.AdminUI;
 /// <see cref="AuthenticationStateProvider"/>, and keeps no result. Only for a caller that the policy admits does the page
 /// run its lifecycle methods. So a caller that the policy refuses gets an empty page, and the page reads no API, also in a
 /// host whose router uses a plain <c>RouteView</c>. A host with no authorization services gets an exception of the page.
+/// At each change of the authentication state, it asks the policy again with the user of the new state, and a refused caller
+/// gets a forced load of the address of the page, so the check of the new load gives the empty page (D501). A page with its
+/// own dispose overrides <see cref="Dispose(bool)"/> and calls the base method.
 /// </summary>
-public abstract class AdminPageBase : ComponentBase
+public abstract class AdminPageBase : ComponentBase, IDisposable
 {
+    private bool _listens;
+
     [Inject]
     private AuthenticationStateProvider AuthenticationState { get; set; } = default!;
 
     [Inject]
     private IAuthorizationService Authorization { get; set; } = default!;
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = default!;
 
     /// <summary>
     /// Sets the parameters, and runs the lifecycle methods of the page only when the policy
@@ -28,16 +36,57 @@ public abstract class AdminPageBase : ComponentBase
     public override async Task SetParametersAsync(ParameterView parameters)
     {
         parameters.SetParameterProperties(this);
-        if (await AdmitsCallerAsync())
+        ListenToTheChangesOfTheAuthenticationState();
+        if (await AdmitsAsync(await AuthenticationState.GetAuthenticationStateAsync()))
         {
             await base.SetParametersAsync(ParameterView.Empty);
         }
     }
 
-    private async Task<bool> AdmitsCallerAsync()
+    /// <summary>Stops the reaction to the changes of the authentication state.</summary>
+    public void Dispose()
     {
-        var state = await AuthenticationState.GetAuthenticationStateAsync();
-        var result = await Authorization.AuthorizeAsync(state.User, AdminUIPolicy.Name);
-        return result.Succeeded;
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
     }
+
+    /// <summary>Removes the handler of the changes of the authentication state. A page with its own dispose calls this method.</summary>
+    /// <param name="disposing">True for a call of <see cref="Dispose()"/>.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing && _listens)
+        {
+            AuthenticationState.AuthenticationStateChanged -= OnAuthenticationStateChanged;
+            _listens = false;
+        }
+    }
+
+    private void ListenToTheChangesOfTheAuthenticationState()
+    {
+        if (!_listens)
+        {
+            AuthenticationState.AuthenticationStateChanged += OnAuthenticationStateChanged;
+            _listens = true;
+        }
+    }
+
+    private void OnAuthenticationStateChanged(Task<AuthenticationState> newState) => _ = InvokeAsync(() => LoadAgainWhenRefusedAsync(newState));
+
+    private async Task LoadAgainWhenRefusedAsync(Task<AuthenticationState> newState)
+    {
+        try
+        {
+            if (!await AdmitsAsync(await newState))
+            {
+                Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+            }
+        }
+        catch (Exception exception)
+        {
+            await DispatchExceptionAsync(exception);
+        }
+    }
+
+    private async Task<bool> AdmitsAsync(AuthenticationState state) =>
+        (await Authorization.AuthorizeAsync(state.User, AdminUIPolicy.Name)).Succeeded;
 }

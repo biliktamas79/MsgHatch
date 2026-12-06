@@ -1,6 +1,5 @@
 @inherits AdminPageBase
 @attribute [Route(SubscriptionAdminRoutes.Verification)]
-@implements IDisposable
 @inject IServiceProvider Services
 @* The routing verification: a run with test users and languages, and its report (D163). It changes no stored subscription (D232). *@
 
@@ -122,5 +121,9 @@
     };
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
-    public void Dispose() => _life.Cancel();
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
 }
