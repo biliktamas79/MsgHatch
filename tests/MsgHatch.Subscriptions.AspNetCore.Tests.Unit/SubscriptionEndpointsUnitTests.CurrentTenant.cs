@@ -28,7 +28,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         var exception = Record.Exception(() => app.MapMsgHatchMySubscriptions(SignedInUserOne)); // no CurrentTenant
 
         // Assert
-        Assert.Equal("configure", Assert.IsType<ArgumentException>(exception).ParamName);
+        AssertTheRuleOfTheCurrentTenant(exception);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         var exception = Record.Exception(() => routes.MapMsgHatchMySubscriptions(SignedInUserOne));
 
         // Assert
-        Assert.Equal("configure", Assert.IsType<ArgumentException>(exception).ParamName);
+        AssertTheRuleOfTheCurrentTenant(exception);
     }
 
     [Fact]
@@ -99,6 +99,18 @@ public sealed partial class SubscriptionEndpointsUnitTests
         Assert.Equal(
             (HttpStatusCode.OK, $$"""{"items":[{{ExpectedJson.S6}}],"next":null}""", HttpStatusCode.OK, $$"""{"items":[{{ExpectedJson.S11}}],"next":null}"""),
             (userOfT2.StatusCode, await userOfT2.Content.ReadAsStringAsync(Ct), userOfT3.StatusCode, await userOfT3.Content.ReadAsStringAsync(Ct)));
+    }
+
+    /// <summary>
+    /// Asserts the exception of the rule of the current tenant. The rule of the current user throws the same type with the
+    /// same parameter name, so the assert also reads the start of the message, which names the setup option.
+    /// </summary>
+    private static void AssertTheRuleOfTheCurrentTenant(Exception? exception)
+    {
+        var argument = Assert.IsType<ArgumentException>(exception);
+        Assert.Equal(
+            ("configure", true),
+            (argument.ParamName, argument.Message.StartsWith("The options of MapMsgHatchMySubscriptions must set CurrentTenant", StringComparison.Ordinal)));
     }
 
     private static WebApplication AppWith(Action<MsgHatchBuilder> tenants)
