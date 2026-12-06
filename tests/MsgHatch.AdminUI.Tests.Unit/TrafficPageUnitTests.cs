@@ -230,6 +230,19 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void ClickPurge_ButtonOfTheTrafficPage_GivesTheMaximumInputTheRangeOfTheRule_D484()
+    {
+        // Arrange
+        var cut = Render<TrafficPage>();
+
+        // Act
+        cut.Find("[data-action=purge]").Click();
+
+        // Assert
+        Assert.Equal(("1", "10000"), (cut.Find("#msghatch-purge-max").GetAttribute("min"), cut.Find("#msghatch-purge-max").GetAttribute("max")));
+    }
+
+    [Fact]
     public void ConfirmPurge_TimeAndMaximum_PurgesShowsTheCountsAndReadsTheTrafficAgain()
     {
         // Arrange
@@ -284,19 +297,21 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         DeliveryCommands.ReceivedWithAnyArgs(1).PurgeAsync(default, default, Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public void ConfirmPurge_MaximumZero_ShowsValidationFailedInTheDialogAndPurgesNothing()
+    [Theory]
+    [InlineData("0")]
+    [InlineData("10001")]
+    public void ConfirmPurge_MaximumOutsideTheRange_ShowsValidationFailedInTheDialogAndPurgesNothing(string maximum)
     {
         // Arrange
         var cut = Render<TrafficPage>();
         cut.Find("[data-action=purge]").Click();
 
         // Act
-        cut.Find("#msghatch-purge-max").Change("0");
+        cut.Find("#msghatch-purge-max").Change(maximum); // D484: the range is 1 to 10,000
         cut.Find("[data-action=confirm-purge]").Click();
 
         // Assert
-        Assert.Equal("400", cut.Find("[data-dialog] .alert-danger").GetAttribute("data-error-code"));
+        Assert.Equal((maximum, "400"), (maximum, cut.Find("[data-dialog] .alert-danger").GetAttribute("data-error-code")));
         DeliveryCommands.DidNotReceiveWithAnyArgs().PurgeAsync(default, default, Arg.Any<CancellationToken>());
     }
 
