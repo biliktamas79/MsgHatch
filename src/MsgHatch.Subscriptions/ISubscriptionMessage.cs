@@ -14,7 +14,7 @@ internal interface ISubscriptionMessage
 
     bool HasScope { get; }
 
-    bool HasTestCases { get; }
+    int TestCaseCount { get; }
 
     ValueTask<Error?> VerifyAsync(RoutingVerifier verifier, VerificationRun run, MessageType type, CancellationToken ct);
 }

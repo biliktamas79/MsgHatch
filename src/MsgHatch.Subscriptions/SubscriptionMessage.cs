@@ -21,7 +21,7 @@ internal sealed class SubscriptionMessage<TEvent> : ISubscriptionMessage
 
     public bool HasScope => Scope is not null;
 
-    public bool HasTestCases => TestCases.Count > 0;
+    public int TestCaseCount => TestCases.Count;
 
     public ValueTask<Error?> VerifyAsync(RoutingVerifier verifier, VerificationRun run, MessageType type, CancellationToken ct) =>
         verifier.VerifyTestCasesAsync(this, type, run, ct);

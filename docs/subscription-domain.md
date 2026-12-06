@@ -157,7 +157,7 @@ An opt-out that applies gives an opt-out decision instead of a delivery: the tar
 | A6 Update a subscription | The same actors as A5 | Subscription id, expected revision, draft | The changed subscription, with the next revision | `ValidationFailed`, `Conflict`, `NotFound` | M16, M17 |
 | A7 Delete a subscription | The same actors as A5 | Subscription id | none | none. An unknown id succeeds. | M18 |
 | A8 Resolve the deliveries of an event | The subscription router | Message type, scope | The effective subscriptions: target, channel, settings, language, address, template scope, and resolution trace. The opt-out decisions. | none. The email composer fails a delivery with no address. | R1 to R22, P1 to P7, T1 to T9 |
-| A9 Verify the routing | A test job or an administrator | Test users, languages, optional message type | One report row for each message type, test case, test user, language, and channel | `ValidationFailed` for more than 100 test users or more than 20 languages. A failed check is a row, not an error. | X1 to X8 |
+| A9 Verify the routing | A test job or an administrator | Test users, languages, optional message type | One report row for each message type, test case, test user, language, and channel | `ValidationFailed` for more than 100 test users, more than 20 languages, or more than 1,000 variations. A failed check is a row, not an error. | X1 to X8 |
 | A10 Delete the test data | A test job | none | The numbers of deleted inbox and outbox messages | none | Design section 4.18 |
 | A11 Count subscriptions | An administrator | Optional message type, company, user, level | The number of the stored subscriptions that match all filters, for each message type and level with a subscription. The page of the query has no effect. | none | M31 |
 
@@ -369,10 +369,10 @@ Each example runs `IRoutingVerifier.VerifyAsync` on the scenario of section 4, w
 | X2 | The scenario | Type B, test user 1 | `basic / User 1 / u:1 / Email / en / Passed` two times, one for each variation. The subscription #6 has the fixed language `en`. `basic / Company Acme / c:100 / Email / hu / Passed` two times. The fixed #10 uses the default language of Acme, because a variation changes only the profile of the test user. |
 | X3 | The scenario | Type E, test user 1 | `basic / User 1 / none / none / en / Passed` and the same row for `hu`. The opt-out #7 gives no delivery, and that is the correct result. |
 | X4 | The email template of A exists only in `hu` | Type A, test user 1 | The `en` row is `Failed` with the error code 404 and the name `NotFound`. `en` is also the default language, so the fallback of the template selector finds no template (design D123). The `hu` row is `Passed`. |
-| X5 | The scenario | Type D, test user 1 only | `basic / Company Acme / u:2 / Email / hu / Passed` two times, one for each variation. The fixed #11 sends to user 2 in the UI language of user 2. Three `Skipped` rows show #8 and #9 of Globex, because no test user of Globex took part, and #12 of user 2, because user 2 is not a test user. |
+| X5 | The scenario | Type D, test user 1 only | `basic / Company Acme / u:2 / Email / hu / Passed` two times, one for each variation. The fixed #11 sends to user 2 in the UI language of user 2. No `Skipped` row: #8 and #9 of Globex and #12 of user 2 are outside the scope of the test event, so the store read of the routing does not give them (design D489). |
 | X6 | Type C has no test case | Type C, test user 1 | One `Skipped` row for C |
 | X7 | The scenario | All types, test users 1 and 3 | The outbox store gets no `AddAsync` call, and no transport gets a call. `Failed` is 0, because each template exists and Acme has an email address. |
-| X8 | The scenario | Type A, 101 test users. Then type A, test user 1, and 21 languages. | `Errors.ValidationFailed` for each request, before a read of the store. 100 test users and 20 languages are allowed (design D377). |
+| X8 | The scenario | Type A, 101 test users. Then type A, test user 1, and 21 languages. | `Errors.ValidationFailed` for each request, before a read of the store. 100 test users and 20 languages are allowed (design D377). A request with more than 1,000 variations also gives `Errors.ValidationFailed` before a read (design D489). |
 
 ### 5.9 Resolution traces
 

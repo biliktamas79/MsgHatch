@@ -9,11 +9,11 @@ namespace MsgHatch.Subscriptions.Verification;
 internal readonly record struct Variation(MessageType Type, string TestCase, string Language);
 
 /// <summary>
-/// The state of one call of <see cref="IRoutingVerifier.VerifyAsync"/>: the subscriptions of the store query, the profiles
-/// of the test users, the rows, and the subscriptions that a variation used (section 4.18).
+/// The state of one call of <see cref="IRoutingVerifier.VerifyAsync"/>: the store that keeps each subscription that a read
+/// gave, the profiles of the test users, the rows, and the subscriptions that a variation used (section 4.18, D489).
 /// </summary>
 internal sealed class VerificationRun(
-    RoutingVerificationRequest request, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<UserProfile> testProfiles)
+    RoutingVerificationRequest request, ISubscriptionStore store, IReadOnlyList<UserProfile> testProfiles)
 {
     private readonly List<RoutingCheck> _checks = [];
     private readonly HashSet<Guid> _used = [];
@@ -21,8 +21,8 @@ internal sealed class VerificationRun(
 
     public RoutingVerificationRequest Request => request;
 
-    /// <summary>The subscriptions of the store query, in place of the store call of the routing procedure.</summary>
-    public InMemorySubscriptionStore Store { get; } = new(subscriptions);
+    /// <summary>The store of the routing procedure: the store of the verifier, which keeps each subscription that a read gave.</summary>
+    public RecordingSubscriptionStore Store { get; } = new(store);
 
     public UserProfile? ProfileOf(UserId user) => testProfiles.FirstOrDefault(profile => profile.Id == user);
 
@@ -69,10 +69,13 @@ internal sealed class VerificationRun(
         }
     }
 
-    /// <summary>Gives the report, with a skipped row for each subscription of a verified message type that no variation used.</summary>
+    /// <summary>
+    /// Gives the report, with a skipped row for each kept subscription of a verified message type that no variation used. A
+    /// subscription outside the scopes of the test events has no row, because no read gave it (D489).
+    /// </summary>
     public RoutingVerificationReport Report()
     {
-        foreach (var subscription in subscriptions)
+        foreach (var subscription in Store.Kept)
         {
             if (_verifiedTypes.Contains(subscription.Type) && !_used.Contains(subscription.Id))
             {

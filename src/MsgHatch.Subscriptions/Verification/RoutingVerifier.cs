@@ -11,9 +11,10 @@ namespace MsgHatch.Subscriptions.Verification;
 
 /// <summary>
 /// The routing verifier on the subscription store and the recipient directory of its key (D85, D116, D126). For each
-/// variation, it runs the routing procedure of the subscription router with the subscriptions of one store query and a
-/// test profile, and composes the routes with <see cref="INotificationService.PreviewAsync{TEvent}"/>, so it stores
-/// nothing and sends nothing (D100, section 4.18). It runs <see cref="RoutingVerificationRules"/> first (D248).
+/// variation, it runs the routing procedure of the subscription router with a test profile, and the routing reads the store
+/// with the scope of the test event, as for a real event (D489). It composes the routes with
+/// <see cref="INotificationService.PreviewAsync{TEvent}"/>, so it stores nothing and sends nothing (D100, section 4.18). It
+/// runs <see cref="RoutingVerificationRules"/> first (D248), and then the limit of 1,000 variations (D489).
 /// </summary>
 internal sealed class RoutingVerifier(
     ISubscriptionStore store,
@@ -27,7 +28,7 @@ internal sealed class RoutingVerifier(
     IServiceProvider services)
     : IRoutingVerifier
 {
-    private const int _pageLimit = 500;
+    private const int _maxVariations = 1000;
 
     public async ValueTask<ErrorOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct)
     {
@@ -36,10 +37,10 @@ internal sealed class RoutingVerifier(
             return invalid;
         }
 
-        var subscriptions = await AllSubscriptionsAsync(new SubscriptionQuery(request.Type, Limit: _pageLimit), ct);
-        if (subscriptions.IsError)
+        List<(MessageType Type, ISubscriptionMessage Message)> scoped = [.. ScopedMessageTypes(request.Type)];
+        if (TooManyVariations(request, scoped) is { } tooMany)
         {
-            return subscriptions.Error;
+            return tooMany;
         }
 
         var profiles = await directory.GetUsersAsync(request.TestUsers, ct);
@@ -48,10 +49,10 @@ internal sealed class RoutingVerifier(
             return profiles.Error;
         }
 
-        var run = new VerificationRun(request, subscriptions.Value, profiles.Value);
-        foreach (var (type, message) in ScopedMessageTypes(request.Type))
+        var run = new VerificationRun(request, store, profiles.Value);
+        foreach (var (type, message) in scoped)
         {
-            if (!message.HasTestCases)
+            if (message.TestCaseCount == 0)
             {
                 run.SkipMessageTypeWithNoTestEvent(type);
                 continue;
@@ -68,26 +69,19 @@ internal sealed class RoutingVerifier(
         return run.Report();
     }
 
-    /// <summary>Reads each page of the query, because a verification needs each subscription of its message types (D377).</summary>
-    private async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> AllSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    /// <summary>
+    /// The sum, for each verified message type, of its test cases times the test users times the languages, above the limit
+    /// of 1,000 gives <see cref="Errors.ValidationFailed"/> before a read of the store or the directory (D489).
+    /// </summary>
+    private static Error? TooManyVariations(RoutingVerificationRequest request, List<(MessageType Type, ISubscriptionMessage Message)> scoped)
     {
-        var all = new List<Subscription>();
-        while (true)
-        {
-            var page = await store.QueryAsync(query, ct);
-            if (page.IsError)
-            {
-                return page.Error;
-            }
-
-            all.AddRange(page.Value.Items);
-            if (page.Value.Next is not { } next)
-            {
-                return all;
-            }
-
-            query = query with { After = next };
-        }
+        var count = scoped.Sum(static item => (long)item.Message.TestCaseCount) * request.TestUsers.Count * request.Languages.Count;
+        return count > _maxVariations
+            ? new Error(
+                Errors.ValidationFailed,
+                $"A verification must have at most {_maxVariations} variations of a test case, a test user, and a language. It has {count}. "
+                + "Use fewer test users or languages, or verify one message type.")
+            : null;
     }
 
     /// <summary>Checks each test case, test user, and language of one message type, and gives back only a cancellation.</summary>

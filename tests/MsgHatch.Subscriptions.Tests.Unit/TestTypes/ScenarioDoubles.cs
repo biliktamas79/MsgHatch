@@ -7,16 +7,18 @@ namespace MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 
 /// <summary>
 /// Substitutes for the subscription store and the recipient directory that answer from given data, and the calls that
-/// they received in the form <c>FindForDeliveryAsync(A; c:100; u:1,2)</c>. <c>QueryAsync</c> of the store reads only the
-/// message type filter and the page of the query.
+/// they received in the form <c>FindForDeliveryAsync(A; c:100; u:1,2)</c>. <c>FindForDeliveryAsync</c> of the store gives
+/// the default subscriptions and the subscriptions of the given companies and users, as a real store does.
+/// <c>QueryAsync</c> of the store reads only the message type filter and the page of the query.
 /// </summary>
 public static class ScenarioDoubles
 {
     public static ISubscriptionStore AStore(IReadOnlyList<Subscription> subscriptions)
     {
         var store = Substitute.For<ISubscriptionStore>();
-        store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(call =>
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<Subscription>>.ForValue(Scenario.SubscriptionsOf(call.ArgAt<MessageType>(0).Name, subscriptions))));
+        store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
+            ErrorOr<IReadOnlyList<Subscription>>.ForValue(ForDelivery(
+                subscriptions, call.ArgAt<MessageType>(0), call.ArgAt<IReadOnlyList<CompanyId>>(1), call.ArgAt<IReadOnlyList<UserId>>(2)))));
         store.QueryAsync(default!, default).ReturnsForAnyArgs(call => ValueTask.FromResult(ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(
             call.ArgAt<SubscriptionQuery>(0).Type is { } type ? Scenario.SubscriptionsOf(type.Name, subscriptions) : subscriptions,
             call.ArgAt<SubscriptionQuery>(0)))));
@@ -38,6 +40,15 @@ public static class ScenarioDoubles
     public static IRecipientDirectory AScenarioDirectory() => ADirectory(Scenario.Users, Scenario.Companies);
 
     public static ISubscriptionStore AScenarioStore() => AStore(Scenario.Subscriptions);
+
+    private static IReadOnlyList<Subscription> ForDelivery(
+        IReadOnlyList<Subscription> subscriptions, MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users) =>
+        [.. subscriptions.Where(subscription => subscription.Type == type && subscription.Owner.Level switch
+        {
+            SubscriptionLevel.Default => true,
+            SubscriptionLevel.Company => companies.Contains(subscription.Owner.Company!.Value),
+            _ => users.Contains(subscription.Owner.User!.Value),
+        })];
 
     public static string[] Calls(object substitute) =>
         [.. substitute.ReceivedCalls().Select(static call => $"{call.GetMethodInfo().Name}({string.Join("; ", Arguments(call))})")];

@@ -24,7 +24,7 @@ services.AddMsgHatch()
 
 `UseSubscriptions` selects the subscription router for each message type with no router of its own. It registers the query, command, and verifier interfaces as scoped tenant services, each with a logging wrapper. `UseInMemorySubscriptionStore` is for a host with no database: it is not durable, and each tenant key has its own instance.
 
-A message type of the subscription router gives the scope of an event with `WithScope`, for example `e => NotificationScope.ForUsers(e.CustomerIds)`, and can give test cases for the routing verifier with `WithTestEvent`.
+A message type of the subscription router gives the scope of an event with `WithScope`, for example `e => NotificationScope.ForUsers(e.CustomerIds)`, and can give test cases for the routing verifier with `WithTestEvent`. The verifier reads the store with the scope of each test event, as the routing of a real event does. A verification has at most 1,000 variations of a test case, a test user, and a language.
 
 `UseSubscriptionQueries`, `UseSubscriptionCommands`, and `UseRoutingVerifier` select another implementation of an interface, for example the HTTP client of `MsgHatch.Subscriptions.Api.Client`. A cache package turns on the subscription cache, for example `UseHybridSubscriptionCache` of `MsgHatch.Subscriptions.Caching.Hybrid`.
 

@@ -26,8 +26,6 @@ public static class RoutingVerifierTestRows
             "X5", "D",
             [
                 "D / basic / Company Acme / u:2 / Email / hu / Passed", "D / basic / Company Acme / u:2 / Email / hu / Passed",
-                "D / none / Company Globex / none / SignalR / none / Skipped", "D / none / Company Globex / none / Email / none / Skipped",
-                "D / none / User 2 / none / Email / none / Skipped",
             ]
         },
     };

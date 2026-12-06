@@ -98,10 +98,7 @@ public abstract class RoutingVerifierTestsBase<T>
 
         // Assert
         Assert.Equal(
-            [
-                "A / basic / none / none / none / en / Failed 404 NotFound", "A / basic / none / none / none / hu / Failed 404 NotFound",
-                "A / none / Default / none / Email / none / Skipped",
-            ],
+            ["A / basic / none / none / none / en / Failed 404 NotFound", "A / basic / none / none / none / hu / Failed 404 NotFound"],
             Rows(report.Value));
     }
 
@@ -197,21 +194,64 @@ public abstract class RoutingVerifierTestsBase<T>
     }
 
     [Fact]
-    public async Task VerifyAsync_DefaultSubscriptionAfterAFullPageOfTheStore_GivesTheRowsOfX1AndARowForEachOtherCompany_D377()
+    public async Task VerifyAsync_TenantWith10000OtherSubscriptions_GivesTheReportOfTheTenantWithNone()
     {
         // Arrange
-        Subscription[] subscriptions = [.. AFullPageOfOtherCompaniesForA(), .. Scenario.Subscriptions];
+        var store = ScenarioDoubles.AStore([.. OtherCompaniesForA(10_000), .. Scenario.Subscriptions]);
         await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
-            _ => ScenarioDoubles.AStore(subscriptions), static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
+            _ => store, static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
 
         // Act
         var report = await VerifyAsync(host, ["1"], "A");
 
         // Assert
-        var rows = Rows(report.Value);
         Assert.Equal(
-            ("A / basic / Default / u:1 / Email / en / Passed|A / basic / Default / u:1 / Email / hu / Passed", 502),
-            (string.Join('|', rows.Where(static row => row.Contains(" / u:1 / ", StringComparison.Ordinal))), rows.Length));
+            ("A / basic / Default / u:1 / Email / en / Passed|A / basic / Default / u:1 / Email / hu / Passed", 0, true),
+            (string.Join('|', Rows(report.Value)), CallsOf(store, nameof(ISubscriptionStore.QueryAsync)),
+                CallsOf(store, nameof(ISubscriptionStore.FindForDeliveryAsync)) <= 2)); // at most one read for each of the 2 variations
+    }
+
+    [Theory]
+    [InlineData(77, 13, true)]
+    [InlineData(50, 20, false)]
+    public async Task VerifyAsync_MoreThan1000Variations_GivesValidationFailedAndReadsNothing(int users, int languages, bool refused)
+    {
+        // Arrange
+        var (store, directory) = (ScenarioDoubles.AScenarioStore(), ScenarioDoubles.AScenarioDirectory());
+        await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
+            _ => store, _ => directory, "ABCDE", SubscriptionHost.TemplatePrefix));
+        var request = new RoutingVerificationRequest(
+            [.. Enumerable.Range(1, users).Select(static id => new UserId(id.ToString(CultureInfo.InvariantCulture)))],
+            [.. Enumerable.Range(1, languages).Select(static index => string.Create(CultureInfo.InvariantCulture, $"l{index}"))],
+            new MessageType("A")); // 1 test case times 77 users times 13 languages is 1,001 variations, and 50 times 20 is 1,000
+
+        // Act
+        var report = await host.Service(TenantKey.None).VerifyAsync(request, Ct);
+
+        // Assert
+        Assert.Equal(
+            (users, refused, refused),
+            (users, report.Error?.Type == Errors.ValidationFailed, store.ReceivedCalls().Count() + directory.ReceivedCalls().Count() == 0));
+    }
+
+    [Fact]
+    public async Task VerifyAsync_TestEventWithTheScopeOfAnotherCompany_UsesTheSubscriptionsOfThatCompany()
+    {
+        // Arrange
+        var globex = TestSubscriptions.A(
+            new Guid("00000000-0000-0000-0001-000000000001"), SubscriptionOwner.ForCompany(Scenario.Globex), channel: EmailChannel.Id,
+            settings: new EmailChannelSettings());
+        await using var host = await AHostWithOnlyAAsync(
+            static m => m
+                .WithTestEvent("globex", static _ => new EventA(Company: "200"))
+                .WithPayload<NoticeEmail, NoticeEmailLoader<EventA>>(static p => p.AsEmail("AEmail")),
+            ScenarioDoubles.AStore([.. Scenario.Subscriptions, globex]));
+
+        // Act
+        var report = await VerifyAsync(host, ["1"], "A", ["hu"]);
+
+        // Assert
+        Assert.Equal(["A / globex / Company Globex / u:3 / Email / en / Passed"], Rows(report.Value));
     }
 
     [Fact]
@@ -267,9 +307,9 @@ public abstract class RoutingVerifierTestsBase<T>
     /// <returns>The started host.</returns>
     protected abstract ValueTask<IManagementTestHost<T>> StartAsync(Action<IServiceCollection> addServices);
 
-    /// <summary>500 subscriptions of A for other companies, whose ids come before each id of the scenario, so the store gives them as one full page.</summary>
-    private static IEnumerable<Subscription> AFullPageOfOtherCompaniesForA() =>
-        Enumerable.Range(1, 500).Select(static index => TestSubscriptions.A(
+    /// <summary>Subscriptions of A for other companies, whose ids come before each id of the scenario.</summary>
+    private static IEnumerable<Subscription> OtherCompaniesForA(int count) =>
+        Enumerable.Range(1, count).Select(static index => TestSubscriptions.A(
             new Guid(string.Create(CultureInfo.InvariantCulture, $"00000000-0000-0000-0000-{index:x12}")),
             SubscriptionOwner.ForCompany(new CompanyId(string.Create(CultureInfo.InvariantCulture, $"other-{index}"))),
             channel: EmailChannel.Id, settings: new EmailChannelSettings()));
@@ -279,11 +319,15 @@ public abstract class RoutingVerifierTestsBase<T>
         StartAsync(services => services.AddTestServices().AddScenarioHost(
             static _ => ScenarioDoubles.AScenarioStore(), _ => directory ?? ScenarioDoubles.AScenarioDirectory(), testEventTypes, templatePrefix));
 
-    private ValueTask<IManagementTestHost<T>> AHostWithOnlyAAsync(Func<MessageBuilder<EventA>, MessageBuilder<EventA>> testCaseAndPayload) =>
+    private static int CallsOf(ISubscriptionStore store, string member) =>
+        store.ReceivedCalls().Count(call => call.GetMethodInfo().Name == member);
+
+    private ValueTask<IManagementTestHost<T>> AHostWithOnlyAAsync(
+        Func<MessageBuilder<EventA>, MessageBuilder<EventA>> testCaseAndPayload, ISubscriptionStore? store = null) =>
         StartAsync(services => services.AddTestServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
             .UseSubscriptions()
             .UseInMemoryStores()
-            .UseSubscriptionStore(static (_, _) => ScenarioDoubles.AScenarioStore())
+            .UseSubscriptionStore((_, _) => store ?? ScenarioDoubles.AScenarioStore())
             .UseRecipientDirectory(static (_, _) => ScenarioDoubles.AScenarioDirectory())
             .UseEmbeddedTemplates(typeof(SubscriptionHost).Assembly, SubscriptionHost.TemplatePrefix)
             .AddMessage("A", 1, SubscriptionTestJson.Default.EventA, m =>

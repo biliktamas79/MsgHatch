@@ -12,7 +12,8 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Verification;
 
 /// <summary>
 /// The standard logging wrapper tests for <see cref="IRoutingVerifier"/>, through the verifier of <c>UseSubscriptions</c>
-/// with the in-memory store and the scenario, or with a store substitute that fails.
+/// with the in-memory store and the scenario, or with a directory substitute that fails. A store error of a variation is a
+/// row of the report, so the error that the verifier returns comes from the read of the test users (D161, D489).
 /// </summary>
 public sealed class RoutingVerifierLoggingWrapperUnitTests
 {
@@ -66,10 +67,10 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     }
 
     [Fact]
-    public async Task VerifyAsync_ErrorOfTheStoreForAType_LogsTheType_D37()
+    public async Task VerifyAsync_ErrorOfTheDirectoryForAType_LogsTheType_D37()
     {
         // Arrange
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(Errors.Unavailable)));
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(new Error(Errors.Unavailable)));
         await using var scope = provider.CreateAsyncScope();
         var request = _request with { Type = new MessageType("A") };
 
@@ -82,11 +83,11 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     }
 
     [Fact]
-    public async Task VerifyAsync_ErrorOfTheStore_ReturnsItAndLogsAWarningWithItsEventId()
+    public async Task VerifyAsync_ErrorOfTheDirectory_ReturnsItAndLogsAWarningWithItsEventId()
     {
         // Arrange
         var error = new Error(Errors.Unavailable);
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(error));
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(error));
         await using var scope = provider.CreateAsyncScope();
 
         // Act
@@ -99,11 +100,11 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
 
     [Theory]
     [MemberData(nameof(LevelRows))]
-    public async Task VerifyAsync_ErrorOfTheStore_LogsTheLevelOfTheError(int errorCode, LogLevel level)
+    public async Task VerifyAsync_ErrorOfTheDirectory_LogsTheLevelOfTheError(int errorCode, LogLevel level)
     {
         // Arrange
         var errorType = new[] { Errors.Unavailable, Errors.Conflict, Errors.OperationCancelled }.Single(type => type.Code == errorCode);
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(errorType)));
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(new Error(errorType)));
         await using var scope = provider.CreateAsyncScope();
 
         // Act
@@ -161,10 +162,10 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     private static List<FakeLogRecord> VerifierRecords(IServiceProvider provider) =>
         [.. provider.LogRecords().Where(static record => record.Id.Id is 1136 or 1137)];
 
-    private static ISubscriptionStore AFailingStore(Error error)
+    private static IRecipientDirectory AFailingDirectory(Error error)
     {
-        var store = Substitute.For<ISubscriptionStore>();
-        store.QueryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<SubscriptionPage>.ForError(error)));
-        return store;
+        var directory = Substitute.For<IRecipientDirectory>();
+        directory.GetUsersAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForError(error)));
+        return directory;
     }
 }

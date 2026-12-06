@@ -70,7 +70,7 @@ public sealed class ExampleStartupUnitTests : IDisposable
     }
 
     [Fact]
-    public async Task VerifyRoutingAsync_SubscriptionExampleOnSqlite_GivesNoFailedRowAndOnlyTheSkippedSubscription12OfUser2()
+    public async Task VerifyRoutingAsync_SubscriptionExampleOnSqlite_GivesNoFailedRowAndNoSkippedRowOfASubscriptionOutsideTheScopes_D489()
     {
         // Arrange
         var services = CreateServices(_database, _time);
@@ -83,7 +83,7 @@ public sealed class ExampleStartupUnitTests : IDisposable
 
         // Assert
         var counts = Assert.Single(provider.GetFakeLogCollector().GetSnapshot(), static record => record.Id.Id == ExampleLoggerExtensions.RoutingVerifiedId);
-        Assert.Equal((0, 24, 1, "24"), (report.Failed, report.Passed, report.Skipped, counts.Field("Passed")));
+        Assert.Equal((0, 24, 0, "24"), (report.Failed, report.Passed, report.Skipped, counts.Field("Passed")));
     }
 
     [Fact]
