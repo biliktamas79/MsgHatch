@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MsgHatch.Data.EFCore.Providers;
 using MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
@@ -41,6 +42,20 @@ public sealed class EntityFrameworkRegistrySettingsStoreUnitTests : RegistrySett
 
         // Assert
         Assert.Equal((row, Errors.SerializationFailed), (row, entries.Error?.Type));
+    }
+
+    [Fact]
+    public async Task GetEntriesAsync_RowWithInvalidJson_GivesOnlyTheTypeNameAsTheMessage_D490()
+    {
+        // Arrange
+        _database.Execute("INSERT INTO MessageTypeEntry VALUES ('A', NULL, NULL, 1, '[not json', 1, '2030-01-01 00:00:00')"); // the disabled channels are no JSON
+
+        // Act
+        var entries = await Store.GetEntriesAsync(Ct);
+
+        // Assert
+        var exception = Assert.IsAssignableFrom<JsonException>(entries.Error?.Exception);
+        Assert.Equal(exception.GetType().Name, entries.Error?.Message);
     }
 
     [Fact]

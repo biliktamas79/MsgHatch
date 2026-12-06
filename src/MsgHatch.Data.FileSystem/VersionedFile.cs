@@ -33,7 +33,7 @@ internal static class VersionedFile
         return version > _currentSchemaVersion
             ? throw new InvalidDataException(string.Create(
                 CultureInfo.InvariantCulture,
-                $"The schema version of the file {path} must be at most {_currentSchemaVersion}, the version of this code. It is {version}. Update the MsgHatch packages to the version that wrote the file."))
+                $"The schema version of the file {Path.GetFileName(path)} must be at most {_currentSchemaVersion}, the version of this code. It is {version}. Update the MsgHatch packages to the version that wrote the file."))
             : file.Deserialize(json)!;
     });
 

@@ -3,6 +3,7 @@ using MsgHatch.Data.EFCore.MySql.Tests.Unit.TestTypes;
 using MsgHatch.Data.EFCore.Providers;
 using MySqlConnector;
 using NSubstitute;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.EFCore.MySql.Tests.Unit;
 
@@ -38,6 +39,21 @@ public sealed class MySqlStoreDialectUnitTests
 
         // Assert
         Assert.Equal("1213", code);
+    }
+
+    [Fact]
+    public void ErrorCodeOf_NegativeErrorCodeInACultureWithAnotherMinusSign_GivesTheInvariantNumber_D490()
+    {
+        // Arrange
+        IEntityFrameworkStoreDialect dialect = MySqlStoreDialect.Instance;
+        var exception = TestMySqlExceptions.AMySqlException(MySqlErrorCode.CommandTimeoutExpired);
+        var culture = TestCultures.WithAnotherMinusSign();
+
+        // Act
+        var code = TestCultures.WithCurrentCulture(culture, () => dialect.ErrorCodeOf(exception));
+
+        // Assert
+        Assert.Equal("-1", code);
     }
 
     [Fact]

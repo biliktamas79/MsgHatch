@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.Contracts;
@@ -81,6 +82,23 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
 
         // Assert
         Assert.Equal((row, Errors.SerializationFailed), (row, entries.Error?.Type));
+    }
+
+    [Fact]
+    public async Task GetEntriesAsync_RowWithInvalidJson_GivesOnlyTheTypeNameAsTheMessage_D490()
+    {
+        // Arrange
+        await Store.GetEntriesAsync(Ct);
+        TestDatabases.Execute(
+            Store.ConnectionString,
+            "INSERT INTO MsgHatchMessageTypeEntry VALUES ('A', NULL, NULL, 1, '[not json', 1, '2030-01-01T00:00:00.0000000Z')"); // the disabled channels are no JSON
+
+        // Act
+        var entries = await Store.GetEntriesAsync(Ct);
+
+        // Assert
+        var exception = Assert.IsAssignableFrom<JsonException>(entries.Error?.Exception);
+        Assert.Equal(exception.GetType().Name, entries.Error?.Message);
     }
 
     [Fact]

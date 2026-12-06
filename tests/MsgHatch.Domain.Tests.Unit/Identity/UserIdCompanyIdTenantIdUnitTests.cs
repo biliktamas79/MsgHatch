@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Domain.Tests.Unit.Identity;
 
@@ -95,7 +96,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
     public void From_CurrentCultureOfTheThread_GivesTheInvariantText(IdKind kind, string culture, int id, string expected)
     {
         // Act
-        var text = WithCurrentCulture(culture, () => _ops[kind].FromInt(id));
+        var text = TestCultures.WithCurrentCulture(CultureInfo.GetCultureInfo(culture), () => _ops[kind].FromInt(id));
 
         // Assert
         Assert.Equal(expected, text);
@@ -258,20 +259,6 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
             static (id, text) => TenantId.From(id) == new TenantId(text),
             static id => TenantId.From(id).Value),
     };
-
-    private static T WithCurrentCulture<T>(string culture, Func<T> action)
-    {
-        var previous = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-        try
-        {
-            return action();
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previous;
-        }
-    }
 
     private static TheoryData<IdKind, T1, T2> ForEachKind<T1, T2>(params (T1, T2)[] rows)
     {

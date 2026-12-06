@@ -203,6 +203,22 @@ public sealed partial class MongoDbInboxStoreUnitTests
     }
 
     [Fact]
+    public async Task AddAsync_CommandErrorWithANegativeCodeInACultureWithAnotherMinusSign_GivesTheInvariantNumber_D490()
+    {
+        // Arrange
+        InsertThrows(CommandException(-1, "The server stops."));
+        var culture = TestCultures.WithAnotherMinusSign();
+        var store = Store().For(_t1);
+        var message = AMessage();
+
+        // Act
+        var error = await TestCultures.WithCurrentCulture(culture, () => store.AddAsync(message, Ct));
+
+        // Assert
+        Assert.Equal("MongoCommandException (-1)", error?.Message);
+    }
+
+    [Fact]
     public async Task AddAsync_WriteErrorThatIsNoDuplicateKey_ReturnsUnavailable()
     {
         // Arrange

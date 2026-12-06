@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -97,6 +98,52 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         // Assert
         var exception = Assert.IsType<InvalidDataException>(entry.Error?.Exception);
         Assert.Equal(exception.Message, entry.Error?.Message);
+    }
+
+    [Fact]
+    public async Task GetTenantAsync_FileOfANewerSchemaVersion_NamesTheFileWithNoFolderPath_D490()
+    {
+        // Arrange
+        await WriteTenantFileAsync("north.json", """{"schemaVersion":2,"tenant":"north","revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}"""); // the version 2 is newer than the code
+
+        // Act
+        var entry = await Store.GetTenantAsync(North, Ct);
+
+        // Assert
+        var message = Assert.IsType<string>(entry.Error?.Message);
+        Assert.Equal(
+            (true, false),
+            (message.Contains("north.json", StringComparison.Ordinal), message.Contains(Store.RootPath, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public async Task GetTenantAsync_FileThatIsNotJson_GivesOnlyTheTypeNameAsTheMessage_D490()
+    {
+        // Arrange
+        await WriteTenantFileAsync("north.json", "{ not json"); // the file holds no JSON
+
+        // Act
+        var entry = await Store.GetTenantAsync(North, Ct);
+
+        // Assert
+        Assert.Equal((typeof(JsonException), "JsonException"), (entry.Error?.Exception?.GetType(), entry.Error?.Message));
+    }
+
+    [Fact]
+    public async Task DeleteTenantAsync_WriteLockPathThatIsAFolder_GivesTheFixedSentenceTheTypeNameAndTheHResultAsTheMessage_D490()
+    {
+        // Arrange
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The test needs the UnauthorizedAccessException of Windows for a lock path that is a folder.");
+        Directory.CreateDirectory(TenantFile("write.lock")); // a folder in place of the lock file refuses the access
+
+        // Act
+        var error = await Store.DeleteTenantAsync(North, Ct);
+
+        // Assert
+        Assert.IsType<UnauthorizedAccessException>(error?.Exception);
+        Assert.Matches(
+            @"^The user of the process must have read and write access to the folder of the file store\. UnauthorizedAccessException \(0x[0-9A-F]{8}\)$",
+            error?.Message);
     }
 
     [Fact]

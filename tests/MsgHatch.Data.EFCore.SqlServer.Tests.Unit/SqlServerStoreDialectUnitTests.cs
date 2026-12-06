@@ -2,6 +2,7 @@ using System.Data.Common;
 using MsgHatch.Data.EFCore.Providers;
 using MsgHatch.Data.EFCore.SqlServer.Tests.Unit.TestTypes;
 using NSubstitute;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.EFCore.SqlServer.Tests.Unit;
 
@@ -67,6 +68,21 @@ public sealed class SqlServerStoreDialectUnitTests
 
         // Assert
         Assert.Equal("1205", code);
+    }
+
+    [Fact]
+    public void ErrorCodeOf_SqlExceptionWithANegativeNumberInACultureWithAnotherMinusSign_GivesTheInvariantNumber_D490()
+    {
+        // Arrange
+        IEntityFrameworkStoreDialect dialect = SqlServerStoreDialect.Instance;
+        var exception = TestSqlExceptions.ASqlException(-2);
+        var culture = TestCultures.WithAnotherMinusSign();
+
+        // Act
+        var code = TestCultures.WithCurrentCulture(culture, () => dialect.ErrorCodeOf(exception));
+
+        // Assert
+        Assert.Equal("-2", code);
     }
 
     [Fact]
