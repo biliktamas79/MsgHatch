@@ -50,6 +50,24 @@ public sealed partial class SubscriptionEndpointsUnitTests
         Assert.Equal((499, _marker), (problem.Status, problem.Detail));
     }
 
+    [Fact]
+    public async Task GetSubscription_StoreErrorWithAnExceptionAndAStatusBelow500_GivesTheFixedDetail()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        var error = new Error(Errors.ValidationFailed, _marker, new PathTooLongException(_marker)); // a store error of status 400 with its exception
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(error));
+
+        // Act
+        var response = await host.GetAsync($"/subscriptions/{_anId}");
+
+        // Assert
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(
+            (400, _serverErrorDetail, false),
+            ((int)response.StatusCode, (await EndpointHost.ProblemWithErrorTypeOf(response)).Detail, body.Contains(_marker, StringComparison.Ordinal)));
+    }
+
     [Theory]
     [MemberData(nameof(EachErrorTypeRows))]
     public async Task GetSubscription_ErrorOfEachType_GivesTheFixedDetailOnlyForAStatusOf500OrMore_D488(int errorCode)

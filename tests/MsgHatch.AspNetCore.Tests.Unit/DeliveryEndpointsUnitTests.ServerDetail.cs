@@ -45,6 +45,21 @@ public sealed partial class DeliveryEndpointsUnitTests
         Assert.Equal((499, _marker), ((int)response.StatusCode, (await ProblemOf(response)).Detail));
     }
 
+    [Fact]
+    public async Task Resume_StoreErrorWithAnExceptionAndAStatusBelow500_GivesTheFixedDetail()
+    {
+        // Arrange
+        var error = new Error(Errors.ValidationFailed, _marker, new PathTooLongException(_marker)); // a store error of status 400 with its exception
+        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+
+        // Act
+        var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", "{}"), Ct);
+
+        // Assert
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal((400, _serverErrorDetail, false), ((int)response.StatusCode, (await ProblemOf(response)).Detail, body.Contains(_marker, StringComparison.Ordinal)));
+    }
+
     [Theory]
     [MemberData(nameof(EachErrorTypeRows))]
     public async Task Resume_ErrorOfEachType_GivesTheFixedDetailOnlyForAStatusOf500OrMore_D488(int errorCode)

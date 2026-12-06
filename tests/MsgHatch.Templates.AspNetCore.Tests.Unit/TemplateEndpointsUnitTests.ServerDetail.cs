@@ -47,6 +47,20 @@ public sealed partial class TemplateEndpointsUnitTests
         Assert.Equal((499, _marker), ((int)response.StatusCode, (await ProblemOf(response)).Detail));
     }
 
+    [Fact]
+    public async Task GetTemplate_StoreErrorWithAnExceptionAndAStatusBelow500_GivesTheFixedDetail()
+    {
+        // Arrange
+        AGetTemplateError(new Error(Errors.ValidationFailed, _marker, new PathTooLongException(_marker))); // a store error of status 400 with its exception
+
+        // Act
+        var response = await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct);
+
+        // Assert
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal((400, _serverErrorDetail, false), ((int)response.StatusCode, (await ProblemOf(response)).Detail, body.Contains(_marker, StringComparison.Ordinal)));
+    }
+
     [Theory]
     [MemberData(nameof(EachErrorTypeRows))]
     public async Task GetTemplate_ErrorOfEachType_GivesTheFixedDetailOnlyForAStatusOf500OrMore_D488(int errorCode)
