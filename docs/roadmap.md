@@ -7340,6 +7340,50 @@ Checked facts of the implementation (2026-12-05), on Windows 11 build 26300 with
 | `NotificationPipeline.NotifyAsync` keeps its own catch and the event 1010, as the plan says. | Commit 2 |
 | On `main` at `4fea157`, `pwsh ./coverage.ps1` passes: one build of the solution with no warning, 54 test projects with `--no-build`, 9637 tests passed, 2 skipped, 0 failed, and a line coverage of 96.3 %. `pwsh ./pack.ps1` passes with 46 packages of 0.24.2, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. | The scripts |
 
+### Phase 78: The blockers of the library review
+
+Goal: version 0.24.3 has no finding that blocks a publish. The RabbitMQ dispatch signal checks the name of the server certificate on `amqps` (D472). The HTTP client of the subscriptions reads a verification report that has a default subscription for addresses.
+
+Starting point: `main` at `2c6a0d9`, one commit after the tag `phase-77` (D473), at the version 0.24.2. The library review of 2026-12-06 read this commit, and found 2 blockers of a publish: SM-01 and HB-01. Before the phase, one commit removes the version histories from the READMEs (D471). Facts of the code on `2c6a0d9`:
+- `RabbitMqDispatchSignal` builds its connection factory with `new() { Uri = options.Uri!, AutomaticRecoveryEnabled = false }`. The one use of the factory is `CreateConnectionAsync` in `ServeAsync`.
+- In `RabbitMQ.Client` 7.2.2, the `Uri` setter changes `Ssl` for the scheme `amqps`. It sets `Ssl.Enabled` to true, `Ssl.ServerName` to the host of the URI, and `Ssl.AcceptablePolicyErrors` to `RemoteCertificateNameMismatch`. So the client checks the chain of the server certificate, and not its name.
+- `RabbitMqSignalOptions` has only `Uri` and `ExchangeName`, so a host cannot set the check. The login of the client is PLAIN. So a server with a trusted certificate for another name gets the user name and the password of the broker user.
+- `ServeUntilLostAsync` catches each exception of a connect. So a refused certificate is an outage: the loops poll, the signal logs the event 3200, and it connects again after 5 seconds.
+- `RoutingVerificationResponse.TargetOf` of `MsgHatch.Subscriptions.Api.Contracts` accepts a target only with a `targetId` of 1 or more characters. Each other pair gives `SerializationFailed`, and `ToReport` gives the first error for the whole report.
+- The resolution gives the target of a default subscription for addresses an empty id (D352, the example R22 of `docs/subscription-domain.md`). `RoutingCheckResponse.From` writes it as `"targetKind":"Addresses","targetId":""`. `HttpRoutingVerifier` reads each report with `ToReport`. So it gives `SerializationFailed` for each report of a tenant with such a subscription, and the in-process verifier gives the report.
+- `DeliveryRequestValues.TargetOf` of `MsgHatch.AspNetCore` and `DeliveryFilters` of `MsgHatch.AdminUI` accept a tenant target and an address target with no id (D315, D352).
+- The 7 exact dependencies of D372 are on store packages. No package has an exact dependency on `MsgHatch.Dispatch.RabbitMq` or on `MsgHatch.Subscriptions.Api.Contracts`.
+
+1. The TLS check of the RabbitMQ signal (D472, SM-01): the connection factory of `RabbitMqDispatchSignal` sets `Ssl.AcceptablePolicyErrors` to `SslPolicyErrors.None` after the `Uri`, in one object initializer. The order is necessary, because the `Uri` setter writes the value. A comment at the factory states this fact of the client. With the scheme `amqp`, TLS stays off. `RabbitMqSignalOptions` gets no new member.
+2. The target of a verification row (HB-01, D315, D352): `RoutingVerificationResponse.TargetOf` reads a `Tenant` or an `Addresses` target with no `targetId`, or with an empty one, as a target with an empty id. A `User` or a `Company` target with no `targetId` stays `SerializationFailed`. The error text states the new rule (D397).
+3. The design and the docs: section 3 keeps D472 and D473, and D305 names D472. Section 4.9 gets the TLS check in the description of the RabbitMQ signal. The README of `MsgHatch.Dispatch.RabbitMq` gets the TLS rule, and says that a certificate for another name fails the connect.
+4. `VersionPrefix` 0.24.3 (D473). No README gets an entry (D471). The text of the version in the release plan becomes 0.24.3.
+
+Not in this phase:
+- A member of `RabbitMqSignalOptions` for TLS, for example one that accepts a name mismatch, a client certificate, or a pin of the server certificate (D472).
+- The rule of `DeliveryRequestValues.TargetOf` that refuses a tenant target with an id. `RoutingVerificationResponse.TargetOf` reads a response, and the resolution builds no tenant target, so it accepts such a row as before.
+- Each other finding of the library review. Each one gets its phase after the approval of the owner.
+
+Checks before the code:
+- The facts of the code again on the commit where the phase starts.
+- A probe of `ConnectionFactory` of `RabbitMQ.Client` 7.2.2: the value of `Ssl.AcceptablePolicyErrors` after a set of `Uri`, and after each order of `Uri` and `Ssl`.
+- A probe for a permanent test of item 1. The factory is private, and the tests use no `InternalsVisibleTo`.
+
+Tests, each one failed first:
+- `RoutingVerificationContractsUnitTests` of `tests/MsgHatch.Subscriptions.Api.Contracts.Tests.Unit`:
+  - `ToReport_ResponseOfAReportWithADefaultSubscriptionForAddresses_GivesTheSameRowsAndTraces_R22`: the report of the message type `A`, with the default subscription for addresses #14, becomes a response, and `ToReport` gives the same rows and traces.
+  - `ToCheck_ValueThatIsNotValid_GivesSerializationFailed` gets the row "a user target with no id". It fails when `TargetOf` accepts an empty id for each kind.
+- Item 1 has no permanent test (checked fact). A probe shows the settings of the factory.
+- The `ReadmeUnitTests` of `MsgHatch.Dispatch.RabbitMq` check its regions and its options table.
+
+Commits, one for each concern, with its tests and its README:
+1. "Plan phase 78 with D472 and D473 of the blockers of the library review"
+2. "Check the name of the server certificate in the RabbitMQ dispatch signal" (items 1 and 3)
+3. "Read a verification row with a tenant or an address target with no id" (item 2)
+4. "Raise the version to 0.24.3" (item 4)
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.3, and `pwsh ./aot-check.ps1` passes with no change of its list.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
