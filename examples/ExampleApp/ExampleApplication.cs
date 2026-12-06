@@ -29,6 +29,12 @@ public static class ExampleApplication
     /// <summary>The prefix of the subscription endpoints.</summary>
     public const string SubscriptionsPrefix = "/api/subscriptions";
 
+    /// <summary>
+    /// The policy and the role of the administrator routes of the subscriptions, which accept each company id and user id
+    /// (HB-08). The <c>/me</c> routes need no role.
+    /// </summary>
+    public const string SubscriptionAdmin = "SubscriptionAdmin";
+
     /// <summary>The prefix of the three route groups of the delivery endpoints (section 4.19, D475).</summary>
     public const string DeliveryPrefix = "/api/delivery";
 
@@ -101,6 +107,7 @@ public static class ExampleApplication
             options.AddPolicy(RegistryAdmin, static policy => policy.RequireRole(RegistryAdmin));
             options.AddPolicy(TemplateAdmin, static policy => policy.RequireRole(TemplateAdmin));
             options.AddPolicy(TenantRegistryAdmin, static policy => policy.RequireRole(TenantRegistryAdmin));
+            options.AddPolicy(SubscriptionAdmin, static policy => policy.RequireRole(SubscriptionAdmin));
         });
 
         var app = builder.Build();
@@ -109,8 +116,7 @@ public static class ExampleApplication
         app.MapHub<NotificationHub>(HubRoute);
         app.MapMsgHatchTraffic().RequireAuthorization();
         app.MapHub<TrafficSimulatorHub>(TrafficSimulatorNames.HubRoute);
-        // ponytail: one policy for all subscription routes, add an administrator policy for the routes with no /me
-        app.MapMsgHatchSubscriptions(SubscriptionsPrefix).RequireAuthorization();
+        app.MapMsgHatchSubscriptions(SubscriptionsPrefix).RequireAuthorization(SubscriptionAdmin);
         app.MapMsgHatchMySubscriptions(MeOptions, SubscriptionsPrefix).RequireAuthorization();
         app.MapMsgHatchDelivery(DeliveryPrefix).RequireAuthorization(DeliveryAdmin);
         app.MapMsgHatchDeliveryContent(DeliveryPrefix).RequireAuthorization(DeliveryContent);

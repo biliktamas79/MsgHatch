@@ -28,7 +28,7 @@ namespace ExampleApp.Tests.Unit;
 /// startup validation, and the sign-in with a token in the form of <c>dotnet user-jwts</c> (D158).
 /// </summary>
 [Collection(SequentialTelemetry.Name)]
-public sealed class ExampleApplicationUnitTests : IDisposable
+public sealed partial class ExampleApplicationUnitTests : IDisposable
 {
     /// <summary>The event id of a claim of the outbox dispatch store: the record has the count and the down reason of the claim.</summary>
     private const int _outboxClaimId = 1304;

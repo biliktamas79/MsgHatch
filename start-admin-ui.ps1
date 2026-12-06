@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 $logs = Join-Path $repo 'artifacts/admin-ui'
 $adminUrl = 'http://localhost:5090/'
-$requiredRoles = 'TemplateAdmin', 'RegistryAdmin', 'TenantRegistryAdmin', 'DeliveryAdmin', 'DeliveryContent'
+$requiredRoles = 'TemplateAdmin', 'RegistryAdmin', 'TenantRegistryAdmin', 'DeliveryAdmin', 'DeliveryContent', 'SubscriptionAdmin'
 $tokenStep = 'Do step 1 of "Start the admin UI" in examples/ExampleApp/README.md, which stores a token with all roles.'
 $started = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
 
