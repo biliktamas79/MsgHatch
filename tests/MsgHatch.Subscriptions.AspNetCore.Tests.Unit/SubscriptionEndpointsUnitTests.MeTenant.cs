@@ -75,7 +75,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        await source.DidNotReceiveWithAnyArgs().ContainsAsync(default, default);
+        await source.DidNotReceiveWithAnyArgs().ContainsAsync(default, Ct);
     }
 
     [Fact]
