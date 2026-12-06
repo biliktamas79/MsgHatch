@@ -27,7 +27,7 @@ public sealed class ReadmeUnitTests
     [Fact]
     public void Readme_OptionsTables_NameEachOption() =>
         ReadmeCheck.AssertOptionsTables(
-            typeof(MsgHatchOptions), typeof(DispatchOptions), typeof(RetryOptions), typeof(ChannelDownOptions),
+            typeof(MsgHatchOptions), typeof(InboxOptions), typeof(RetryOptions), typeof(ChannelDownOptions),
             typeof(TestDeliveryOptions), typeof(RegistryOptions), typeof(TrafficOptions), typeof(ConfiguredTenantOptions), typeof(TenantCacheOptions),
             typeof(DispatchCheckOptions), typeof(StoreCheckOptions), typeof(BacklogCheckOptions), typeof(ChannelCheckOptions), typeof(TelemetryOptions));
 
@@ -149,7 +149,7 @@ public sealed class ReadmeUnitTests
         // Assert
         Assert.NotNull(provider.GetRequiredService<IOutboxStore>());
         Assert.Equal("hu", provider.GetRequiredService<IOptions<MsgHatchOptions>>().Value.DefaultLanguage);
-        Assert.Equal(16, provider.GetRequiredService<IOptionsMonitor<DispatchOptions>>().Get("Outbox").MaxDegreeOfParallelism);
+        Assert.Equal(16, provider.GetRequiredService<IOptionsMonitor<OutboxOptions>>().Get("Outbox").MaxDegreeOfParallelism);
         Assert.Equal(10, provider.GetRequiredService<IOptionsMonitor<RetryOptions>>().Get("Inbox").MaxTryCount);
         Assert.Equal(TimeSpan.FromMinutes(1), provider.GetRequiredService<IOptions<RegistryOptions>>().Value.RefreshInterval);
     }

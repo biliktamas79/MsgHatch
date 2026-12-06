@@ -13,6 +13,8 @@ using MsgHatch.Domain.Routing;
 using MsgHatch.Subscriptions.Management;
 using MsgHatch.Subscriptions.Resolution;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
+using MsgHatch.Domain.Management;
+using MsgHatch.Domain.Persistence;
 
 namespace ExampleApp.Tests.Unit.TestTypes;
 
@@ -27,6 +29,20 @@ public static class ExampleProcess
     {
         await using var scope = provider.CreateAsyncScope();
         await ExampleStartup.SeedAsync(DirectoryOf(scope.ServiceProvider, key), CommandsOf(scope.ServiceProvider, key), Ct);
+    }
+
+    /// <summary>
+    /// Stores the tenants in the tenant registry of the example, as the startup does for the tenants of the traffic
+    /// simulator, so the check of the tenant of an event knows them (D479).
+    /// </summary>
+    public static async Task SaveTenantsAsync(this IServiceProvider provider, params string[] tenants)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var commands = scope.ServiceProvider.GetRequiredService<ITenantCommands>();
+        foreach (var tenant in tenants)
+        {
+            Assert.Null((await commands.SaveTenantAsync(new TenantEntry(new TenantId(tenant), tenant, "A tenant of the test.", 0, default), Ct)).Error);
+        }
     }
 
     public static ExampleRecipientDirectory DirectoryOf(IServiceProvider provider, TenantKey key) =>

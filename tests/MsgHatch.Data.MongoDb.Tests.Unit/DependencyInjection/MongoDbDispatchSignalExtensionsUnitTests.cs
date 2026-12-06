@@ -56,20 +56,20 @@ public sealed class MongoDbDispatchSignalExtensionsUnitTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("Inbox")]
-    [InlineData("Outbox")]
-    public void Validate_NoPollingForOneDispatcher_ThrowsOptionsValidationExceptionForItsOptions(string dispatcher)
+    [InlineData("Inbox", typeof(InboxOptions))]
+    [InlineData("Outbox", typeof(OutboxOptions))]
+    public void Validate_NoPollingForOneDispatcher_ThrowsOptionsValidationExceptionForItsOptions(string dispatcher, Type optionsType)
     {
         // Arrange
         var host = NewHost(builder => builder.UseMongoDbDispatchSignal()
-            .Services.Configure<DispatchOptions>(dispatcher, static o => o.EnablePolling = false));
+            .Services.Configure<InboxOptions>(dispatcher, static o => o.EnablePolling = false).Configure<OutboxOptions>(dispatcher, static o => o.EnablePolling = false));
 
         // Act
         var exception = Record.Exception(host.GetRequiredService<IStartupValidator>().Validate);
 
         // Assert
         var failure = Assert.IsType<OptionsValidationException>(exception);
-        Assert.Equal((typeof(DispatchOptions), dispatcher), (failure.OptionsType, failure.OptionsName));
+        Assert.Equal((optionsType, dispatcher), (failure.OptionsType, failure.OptionsName));
         Assert.StartsWith("UseMongoDbDispatchSignal needs EnablePolling ", Assert.Single(failure.Failures), StringComparison.Ordinal);
     }
 

@@ -302,6 +302,7 @@ public sealed class ExampleSetupUnitTests : IDisposable
     private static async Task SeedUser1Async(IServiceProvider provider, TenantId tenant, string email)
     {
         var key = TenantKey.For(tenant);
+        await provider.SaveTenantsAsync(tenant.Value);
         await using var scope = provider.CreateAsyncScope();
         Assert.Null(await ExampleProcess.DirectoryOf(scope.ServiceProvider, key).SaveUserAsync(new ExampleUser(1, CompanyId: null, "en", email), Ct));
         Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, key).CreateAsync(ExampleScenario.Subscriptions[0], Ct)).IsError);

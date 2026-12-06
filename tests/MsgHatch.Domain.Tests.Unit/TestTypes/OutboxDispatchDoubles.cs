@@ -86,7 +86,7 @@ public sealed class OutboxDispatchDoubles
 
     public void ReleaseThrows(Exception exception) => _releaseResult = _ => ValueTask.FromException<ErrorOr<int>>(exception);
 
-    public ServiceProvider Build(Action<DispatchOptions>? dispatch = null, Action<MsgHatchBuilder>? more = null, params ITransport[] transports)
+    public ServiceProvider Build(Action<OutboxOptions>? dispatch = null, Action<MsgHatchBuilder>? more = null, params ITransport[] transports)
     {
         var services = TestHost.CreateServices(Time);
         var builder = services.AddMsgHatch(static o => o.EnableLogging = false)

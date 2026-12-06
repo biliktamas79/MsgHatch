@@ -100,4 +100,9 @@ internal static partial class Log
     public static partial void RouteOfAChannelFailed(
         this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, string? userId, string? companyId,
         string channel, int errorCode, string errorName, string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 1014, Level = LogLevel.Warning,
+        Message = "Message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} goes on, but the tenant source of the host has no such tenant")]
+    public static partial void UnknownTenantStored(this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags);
 }

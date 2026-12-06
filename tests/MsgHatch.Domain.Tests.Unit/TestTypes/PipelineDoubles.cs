@@ -31,6 +31,9 @@ public sealed class PipelineDoubles
 
     public List<ReceivedMessage> Accepted { get; } = [];
 
+    /// <summary>The key of each router, composer, outbox store, and inbox store that a factory made, in the order of the calls.</summary>
+    public List<TenantKey> CreatedKeys { get; } = [];
+
     public IMessageRouter<TestEvent> Router(TenantKey key) => GetOrAdd(_routers, key, NewRouter);
 
     public IEnvelopeComposer<TestEvent, TestEnvelope> Composer(TenantKey key) =>
@@ -72,12 +75,13 @@ public sealed class PipelineDoubles
 
     public static string TextOf(MessageRoute route) => route.Address ?? route.Target.Id;
 
-    private static TValue GetOrAdd<TValue>(Dictionary<TenantKey, TValue> values, TenantKey key, Func<TValue> create)
+    private TValue GetOrAdd<TValue>(Dictionary<TenantKey, TValue> values, TenantKey key, Func<TValue> create)
     {
         if (!values.TryGetValue(key, out var value))
         {
             value = create();
             values.Add(key, value);
+            CreatedKeys.Add(key);
         }
 
         return value;

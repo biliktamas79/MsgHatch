@@ -124,19 +124,17 @@ public static class ServiceCollectionExtensions
             .Validate(static options => options.Expiry is null, InboxHasNoExpiry(inboxRetrySection))
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RetryOptions>, RetryOptionsValidator>());
-        AddDispatchOptions(services, setup, OptionNames.Inbox);
-        AddDispatchOptions(services, setup, OptionNames.Outbox);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DispatchOptions>, DispatchOptionsValidator>());
+        services.AddOptions<InboxOptions>(OptionNames.Inbox).BindConfiguration(DispatchSectionOf(setup, OptionNames.Inbox)).ValidateOnStart();
+        services.AddOptions<OutboxOptions>(OptionNames.Outbox).BindConfiguration(DispatchSectionOf(setup, OptionNames.Outbox)).ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<InboxOptions>, InboxOptionsValidator>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OutboxOptions>, OutboxOptionsValidator>());
         services.AddOptions<TelemetryOptions>().BindConfiguration(setup.SectionPathOf(TelemetryOptions.SectionKey)).ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TelemetryOptions>, TelemetryOptionsValidator>());
         services.AddOptions<MsgHatchSetupCheck>().ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MsgHatchSetupCheck>, MsgHatchSetupValidator>());
     }
 
-    private static void AddDispatchOptions(IServiceCollection services, MsgHatchSetup setup, string name) =>
-        services.AddOptions<DispatchOptions>(name)
-            .BindConfiguration($"{setup.SectionPathOf(DispatchOptions.SectionKey)}:{name}")
-            .ValidateOnStart();
+    private static string DispatchSectionOf(MsgHatchSetup setup, string name) => $"{setup.SectionPathOf(DispatchOptions.SectionKey)}:{name}";
 
     private static MsgHatchSetup? ExistingSetup(IServiceCollection services) =>
         services.FirstOrDefault(static descriptor => descriptor.ServiceType == typeof(MsgHatchSetup))?.ImplementationInstance

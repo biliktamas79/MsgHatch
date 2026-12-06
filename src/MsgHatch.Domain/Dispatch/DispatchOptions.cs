@@ -4,10 +4,11 @@ using System.Diagnostics.CodeAnalysis;
 namespace MsgHatch.Domain.Dispatch;
 
 /// <summary>
-/// The settings of the dispatch loops of the inbox processor or of the outbox dispatcher (section 4.9). The name of
-/// the options is <c>Inbox</c> or <c>Outbox</c>.
+/// The settings of the dispatch loops of the inbox processor or of the outbox dispatcher (section 4.9), which
+/// <see cref="InboxOptions"/> with the name <c>Inbox</c> and <see cref="OutboxOptions"/> with the name <c>Outbox</c> have
+/// (D479, D492). Each subclass has its own source-generated validator, which also checks these rules.
 /// </summary>
-public sealed class DispatchOptions : IValidatableObject
+public abstract class DispatchOptions : IValidatableObject
 {
     /// <summary>
     /// The key of the section under the root of <c>AddMsgHatch</c> (D329). The section of a name is

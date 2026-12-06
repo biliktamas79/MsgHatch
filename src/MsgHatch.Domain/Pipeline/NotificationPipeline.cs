@@ -8,6 +8,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Telemetry;
 using MsgHatch.Domain.Time;
@@ -17,11 +18,12 @@ namespace MsgHatch.Domain.Pipeline;
 /// <summary>
 /// The steps 1 to 6 of the processing of one event (section 4.8): accept into the inbox, or route, check, compose,
 /// build the outgoing messages, and store them. Each step resolves its tenant services with the tenant key of the
-/// event (D126). After a store, it notifies the dispatch signal, and a notify error only logs a warning (D102).
+/// event (D126). After a store, it notifies the dispatch signal, and a notify error only logs a warning (D102). Before the
+/// first keyed resolve, it checks the tenant of an event against the tenant source of the host (D479, D492).
 /// </summary>
 internal sealed class NotificationPipeline(
     IServiceProvider services, IMessageRegistry registry, IOptionsMonitor<RetryOptions> retryOptions, TimeProvider time,
-    MsgHatchMetrics metrics, IDispatchSignal signal, IOptions<TelemetryOptions> telemetry)
+    MsgHatchMetrics metrics, IDispatchSignal signal, IOptions<TelemetryOptions> telemetry, IOptionsMonitor<InboxOptions> inboxOptions)
 {
     private const int _oneProcessingInMemory = 1;
 
@@ -41,6 +43,11 @@ internal sealed class NotificationPipeline(
         if (found.IsError)
         {
             return found.Error;
+        }
+
+        if (await CheckTenantAsync(found.Value.Type, context, ct) is { } unknownTenant)
+        {
+            return unknownTenant;
         }
 
         var inbox = services.GetKeyedService<IInboxStore>(TenantKeyBoxes.Of(TenantKey.For(context.Tenant)));
@@ -69,6 +76,11 @@ internal sealed class NotificationPipeline(
         if (found.IsError)
         {
             return found.Error;
+        }
+
+        if (await CheckTenantAsync(found.Value.Type, context, ct) is { } unknownTenant)
+        {
+            return unknownTenant;
         }
 
         var registration = found.Value;
@@ -256,6 +268,38 @@ internal sealed class NotificationPipeline(
         : services.GetService<MessageRegistration<TEvent>>() is { } registration
             ? registration
             : new Error(Errors.NotFound, $"The event type {typeof(TEvent).Name} is not registered. Register it with AddMessage.");
+
+    /// <summary>
+    /// Checks the tenant of an event against the tenant source of the host (D479, D492). An event with no tenant and a host
+    /// with no <see cref="ITenantSource"/> get no check, so they allocate nothing here.
+    /// </summary>
+    private ValueTask<Error?> CheckTenantAsync(MessageType type, MessageContext context, CancellationToken ct) =>
+        context.Tenant is { } tenant && services.GetService<ITenantSource>() is { } source
+            ? CheckTenantAsync(type, context, tenant, source, ct)
+            : ValueTask.FromResult<Error?>(null);
+
+    /// <summary>
+    /// Goes on only with <see cref="UnknownTenantHandling.Store"/>: an unknown tenant then logs the event 1014, and an error of
+    /// the source goes on, because the logging wrapper of the source logs it. Each other value refuses an unknown tenant with
+    /// <see cref="Errors.NotFound"/>, and ends the call at an error of the source, so the event path fails closed.
+    /// </summary>
+    private async ValueTask<Error?> CheckTenantAsync(MessageType type, MessageContext context, TenantId tenant, ITenantSource source, CancellationToken ct)
+    {
+        var known = await source.ContainsAsync(tenant, ct);
+        var stores = inboxOptions.Get(OptionNames.Inbox).UnknownTenant == UnknownTenantHandling.Store;
+        if (known.IsError || known.Value)
+        {
+            return known.IsError && !stores ? known.Error : null;
+        }
+
+        if (!stores)
+        {
+            return new Error(Errors.NotFound, $"The tenant source of the host has no tenant {tenant.Value}.");
+        }
+
+        Logger.UnknownTenantStored(context.MessageId, type.Name, tenant.Value, context.Flags);
+        return null;
+    }
 
     private async ValueTask<ErrorOr<ComposedEvent>> RouteAndComposeAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, DateTime nowUtc,

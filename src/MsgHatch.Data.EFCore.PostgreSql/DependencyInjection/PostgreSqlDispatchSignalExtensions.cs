@@ -60,8 +60,8 @@ public static class PostgreSqlDispatchSignalExtensions
                 static (_, services) => StoresAreOnPostgreSql(services),
                 "UsePostgreSqlDispatchSignal needs the EF Core stores on PostgreSQL, for example with UseEntityFrameworkPostgreSqlStores, because the signal listens on their database.")
             .ValidateOnStart();
-        RequirePolling(builder.Services, "Inbox");
-        RequirePolling(builder.Services, "Outbox");
+        RequirePolling<InboxOptions>(builder.Services, "Inbox");
+        RequirePolling<OutboxOptions>(builder.Services, "Outbox");
         return builder.UseDispatchSignal(signal, nameof(UsePostgreSqlDispatchSignal));
     }
 
@@ -87,8 +87,10 @@ public static class PostgreSqlDispatchSignalExtensions
         return context.Database.GetConnectionString()!;
     }
 
-    private static void RequirePolling(IServiceCollection services, string dispatcher) =>
-        services.AddOptions<DispatchOptions>(dispatcher)
+    private static void RequirePolling<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        IServiceCollection services, string dispatcher)
+        where TOptions : DispatchOptions =>
+        services.AddOptions<TOptions>(dispatcher)
             .Validate(
                 static options => options.EnablePolling,
                 $"UsePostgreSqlDispatchSignal needs EnablePolling true in the dispatch options {dispatcher}, because a notification while the signal does not listen reaches a loop only through its poll (D190).")

@@ -325,9 +325,9 @@ Each store and each transport returns an `Error` for a failure, and does not thr
 | `EnableLogging` | `bool` | `true` | Adds or removes all logging wrappers. |
 | `Roles` | `MsgHatchRoles` | `Consumer, Publisher` | The roles of the host. |
 
-The dispatch loops of the inbox and the outbox have the named options `Inbox` and `Outbox` in the section `Dispatch` under the root, by default `MsgHatch:Dispatch`:
+The dispatch loop of the inbox has the options `InboxOptions` with the name `Inbox`, and the dispatch loops of the outbox have the options `OutboxOptions` with the name `Outbox`, in the section `Dispatch` under the root, by default `MsgHatch:Dispatch:Inbox` and `MsgHatch:Dispatch:Outbox`. Both derive from `DispatchOptions`. `ConfigureInboxDispatch` and `ConfigureOutboxDispatch` change them in code. `OutboxOptions` has each row of this table except `UnknownTenant`:
 
-[//]: # (options: DispatchOptions)
+[//]: # (options: InboxOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `MaxDegreeOfParallelism` | `int` | `8` | 1 to 256. The send workers of each dispatch loop. |
@@ -337,6 +337,7 @@ The dispatch loops of the inbox and the outbox have the named options `Inbox` an
 | `PollInterval` | `TimeSpan` | `00:00:01` | 10 milliseconds to 10 minutes. The first poll delay after an empty claim. |
 | `MaxPollInterval` | `TimeSpan` | `00:00:30` | 10 milliseconds to 1 hour, and not less than `PollInterval`. |
 | `EnablePolling` | `bool` | `true` | Set it to false only where a signal reaches each loop, for example in one process. |
+| `UnknownTenant` | `UnknownTenantHandling` | `Refuse` | What `AcceptAsync` and `ProcessAsync` do with an event of a tenant that the `ITenantSource` of the host does not know (D479). `Refuse` gives `Errors.NotFound`, stores nothing, and resolves no keyed service of that tenant. `Store` stores the message in the store of that tenant, and logs the Warning event 1014, but it keeps the growth of the keyed services for each new tenant id. With `Refuse`, an error of the tenant source ends the call with that error. A host with no tenant source and an event with no tenant get no check. |
 
 The retries have the named options `Inbox`, a channel name, or the content type of one registration in the section `Retry` under the root, by default `MsgHatch:Retry`:
 

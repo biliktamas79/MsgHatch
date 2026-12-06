@@ -666,10 +666,10 @@ public sealed partial class MsgHatchBuilder
         Setup.StorageForEachTenantMethod = method;
         Services.AddSingleton(services => new TenantInboxDispatchStore(
             services.GetRequiredService<ITenantSource>(), key => inboxDispatch(services, key),
-            MaxPollIntervalOf(services, OptionNames.Inbox), Loggers.For<TenantInboxDispatchStore>(services)));
+            MaxPollIntervalOf<InboxOptions>(services, OptionNames.Inbox), Loggers.For<TenantInboxDispatchStore>(services)));
         Services.AddSingleton(services => new TenantOutboxDispatchStore(
             services.GetRequiredService<ITenantSource>(), key => outboxDispatch(services, key),
-            MaxPollIntervalOf(services, OptionNames.Outbox), Loggers.For<TenantOutboxDispatchStore>(services)));
+            MaxPollIntervalOf<OutboxOptions>(services, OptionNames.Outbox), Loggers.For<TenantOutboxDispatchStore>(services)));
         AddInboxStore(
             ServiceLifetime.Singleton,
             (tenantServices, key) => tenantServices.GetRequiredService<TenantInboxDispatchStore>().TellingNewMessages(inbox(tenantServices, key), key),
@@ -732,7 +732,7 @@ public sealed partial class MsgHatchBuilder
     /// </summary>
     /// <param name="configure">The change of the options.</param>
     /// <returns>This builder.</returns>
-    public MsgHatchBuilder ConfigureInboxDispatch(Action<DispatchOptions> configure)
+    public MsgHatchBuilder ConfigureInboxDispatch(Action<InboxOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         Services.Configure(OptionNames.Inbox, configure);
@@ -745,7 +745,7 @@ public sealed partial class MsgHatchBuilder
     /// </summary>
     /// <param name="configure">The change of the options.</param>
     /// <returns>This builder.</returns>
-    public MsgHatchBuilder ConfigureOutboxDispatch(Action<DispatchOptions> configure)
+    public MsgHatchBuilder ConfigureOutboxDispatch(Action<OutboxOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         Services.Configure(OptionNames.Outbox, configure);
@@ -918,6 +918,8 @@ public sealed partial class MsgHatchBuilder
         return this;
     }
 
-    private static TimeSpan MaxPollIntervalOf(IServiceProvider services, string dispatch) =>
-        services.GetRequiredService<IOptionsMonitor<DispatchOptions>>().Get(dispatch).MaxPollInterval;
+    private static TimeSpan MaxPollIntervalOf<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        IServiceProvider services, string dispatch)
+        where TOptions : DispatchOptions =>
+        services.GetRequiredService<IOptionsMonitor<TOptions>>().Get(dispatch).MaxPollInterval;
 }

@@ -106,15 +106,15 @@ public sealed class RabbitMqSignalExtensionsUnitTests
     }
 
     [Theory]
-    [InlineData("Inbox")]
-    [InlineData("Outbox")]
-    public async Task Validate_NoPollingForOneDispatcher_ThrowsOptionsValidationExceptionForItsOptions(string dispatcher)
+    [InlineData("Inbox", typeof(InboxOptions))]
+    [InlineData("Outbox", typeof(OutboxOptions))]
+    public async Task Validate_NoPollingForOneDispatcher_ThrowsOptionsValidationExceptionForItsOptions(string dispatcher, Type optionsType)
     {
         // Arrange
         var services = TestHost.CreateServices();
         services.AddMsgHatch().AddTestChannel().UseInMemoryStores().UseTransport(static _ => TestTransports.For(TestChannel.Id))
             .UseRabbitMqDispatchSignal(static o => o.Uri = new Uri("amqp://localhost"))
-            .Services.Configure<DispatchOptions>(dispatcher, static o => o.EnablePolling = false);
+            .Services.Configure<InboxOptions>(dispatcher, static o => o.EnablePolling = false).Configure<OutboxOptions>(dispatcher, static o => o.EnablePolling = false);
         await using var provider = services.Build();
 
         // Act
@@ -122,7 +122,7 @@ public sealed class RabbitMqSignalExtensionsUnitTests
 
         // Assert
         var failure = Assert.IsType<OptionsValidationException>(exception);
-        Assert.Equal((typeof(DispatchOptions), dispatcher), (failure.OptionsType, failure.OptionsName));
+        Assert.Equal((optionsType, dispatcher), (failure.OptionsType, failure.OptionsName));
         Assert.StartsWith("UseRabbitMqDispatchSignal needs EnablePolling ", Assert.Single(failure.Failures), StringComparison.Ordinal);
     }
 

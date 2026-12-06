@@ -29,8 +29,8 @@ public static class MongoDbDispatchSignalExtensions
                 static (_, services) => services.IsService(typeof(MongoDbInboxStore)),
                 "UseMongoDbDispatchSignal needs the MongoDB stores of UseMongoDbStores, because the signal watches the inserts into their collections.")
             .ValidateOnStart();
-        RequirePolling(builder.Services, "Inbox");
-        RequirePolling(builder.Services, "Outbox");
+        RequirePolling<InboxOptions>(builder.Services, "Inbox");
+        RequirePolling<OutboxOptions>(builder.Services, "Outbox");
         return builder.UseDispatchSignal(
             static services => new MongoDbDispatchSignal(
                 MongoDbStoreExtensions.DatabaseOf(services),
@@ -39,8 +39,10 @@ public static class MongoDbDispatchSignalExtensions
             nameof(UseMongoDbDispatchSignal));
     }
 
-    private static void RequirePolling(IServiceCollection services, string dispatcher) =>
-        services.AddOptions<DispatchOptions>(dispatcher)
+    private static void RequirePolling<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        IServiceCollection services, string dispatcher)
+        where TOptions : DispatchOptions =>
+        services.AddOptions<TOptions>(dispatcher)
             .Validate(
                 static options => options.EnablePolling,
                 $"UseMongoDbDispatchSignal needs EnablePolling true in the dispatch options {dispatcher}, because a change while the watch does not work reaches a loop only through its poll (D190).")

@@ -14,7 +14,7 @@ internal sealed class InboxProcessor(DispatchLoop<ReceivedMessage> loop) : IInbo
 {
     public static InboxProcessor Create(IServiceProvider services)
     {
-        var options = services.GetRequiredService<IOptionsMonitor<DispatchOptions>>().Get(OptionNames.Inbox);
+        var options = services.GetRequiredService<IOptionsMonitor<InboxOptions>>().Get(OptionNames.Inbox);
         var time = services.GetRequiredService<TimeProvider>();
         var handlers = services.GetRequiredService<MsgHatchSetup>().Messages
             .DistinctBy(static message => message.Type)

@@ -81,19 +81,19 @@ public sealed class NamedPipeSignalExtensionsUnitTests
     }
 
     [Theory]
-    [InlineData("Inbox")]
-    [InlineData("Outbox")]
-    public async Task Validate_NoPollingForOneDispatcher_ThrowsOptionsValidationExceptionForItsOptions(string dispatcher)
+    [InlineData("Inbox", typeof(InboxOptions))]
+    [InlineData("Outbox", typeof(OutboxOptions))]
+    public async Task Validate_NoPollingForOneDispatcher_ThrowsOptionsValidationExceptionForItsOptions(string dispatcher, Type optionsType)
     {
         // Arrange
-        await using var provider = Build(builder => builder.Services.Configure<DispatchOptions>(dispatcher, static o => o.EnablePolling = false));
+        await using var provider = Build(builder => builder.Services.Configure<InboxOptions>(dispatcher, static o => o.EnablePolling = false).Configure<OutboxOptions>(dispatcher, static o => o.EnablePolling = false));
 
         // Act
         var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
 
         // Assert
         var failure = Assert.IsType<OptionsValidationException>(exception);
-        Assert.Equal((typeof(DispatchOptions), dispatcher), (failure.OptionsType, failure.OptionsName));
+        Assert.Equal((optionsType, dispatcher), (failure.OptionsType, failure.OptionsName));
         Assert.StartsWith("UseNamedPipeDispatchSignal needs EnablePolling ", Assert.Single(failure.Failures), StringComparison.Ordinal);
     }
 

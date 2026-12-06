@@ -100,7 +100,7 @@ public sealed class MsgHatchWorkerUnitTests : IDisposable
     /// </summary>
     private async Task<TimeSpan> FirstPollOfTheLoopAsync()
     {
-        var poll = new DispatchOptions().PollInterval;
+        var poll = new OutboxOptions().PollInterval;
         TimeSpan wait;
         do
         {

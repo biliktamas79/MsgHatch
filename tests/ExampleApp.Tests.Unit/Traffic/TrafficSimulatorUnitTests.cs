@@ -11,6 +11,7 @@ using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
 using static ExampleApp.Tests.Unit.TestTypes.TrafficTenants;
+using ExampleApp.Tests.Unit.TestTypes;
 
 namespace ExampleApp.Tests.Unit.Traffic;
 
@@ -82,6 +83,7 @@ public sealed class TrafficSimulatorUnitTests : IDisposable
     public async Task TickAsync_OneSecondAtFiveEventsPerSecond_AcceptsFiveEvents()
     {
         // Arrange
+        await _services.SaveTenantsAsync([.. TrafficSimulatorOptions.DefaultTenants]);
         var simulator = Simulator(new TrafficSimulatorOptions { EventsPerSecond = 5 });
         await simulator.SeedTenantsAsync(TrafficSimulatorOptions.DefaultTenants, Ct);
         _time.Advance(TimeSpan.FromSeconds(1));
@@ -97,6 +99,7 @@ public sealed class TrafficSimulatorUnitTests : IDisposable
     public async Task TickAsync_HalfAnEventPerSecond_CarriesThePartOfAnEventToTheNextTick()
     {
         // Arrange
+        await _services.SaveTenantsAsync([.. TrafficSimulatorOptions.DefaultTenants]);
         var simulator = Simulator(new TrafficSimulatorOptions { EventsPerSecond = 0.5, Tenants = ["north"] });
         await simulator.SeedTenantsAsync(["north"], Ct);
         _time.Advance(TimeSpan.FromSeconds(1));
@@ -115,6 +118,7 @@ public sealed class TrafficSimulatorUnitTests : IDisposable
     public async Task TickAsync_EventsPerSecondSetAfterTheStart_AcceptsTheEventsOfTheNewRate()
     {
         // Arrange
+        await _services.SaveTenantsAsync([.. TrafficSimulatorOptions.DefaultTenants]);
         var simulator = Simulator(new TrafficSimulatorOptions { EventsPerSecond = 1, Tenants = ["north"] });
         await simulator.SeedTenantsAsync(["north"], Ct);
         simulator.EventsPerSecond = 4;
@@ -131,6 +135,7 @@ public sealed class TrafficSimulatorUnitTests : IDisposable
     public async Task TickAsync_TestShareOfAllEvents_MarksEachEventAsTest()
     {
         // Arrange
+        await _services.SaveTenantsAsync([.. TrafficSimulatorOptions.DefaultTenants]);
         var simulator = Simulator(new TrafficSimulatorOptions { EventsPerSecond = 4, Tenants = ["north"], TestShare = 100 });
         await simulator.SeedTenantsAsync(["north"], Ct);
         _time.Advance(TimeSpan.FromSeconds(1));

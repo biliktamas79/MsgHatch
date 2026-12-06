@@ -14,13 +14,13 @@ namespace MsgHatch.Domain.Dispatch;
 /// The outbox dispatcher, with one dispatch loop for each channel whose transport the host registered (D101). Each loop
 /// has its own claim loop, work queue, and workers, so a slow channel does not delay another channel.
 /// </summary>
-// ponytail: one DispatchOptions for all channel loops, add options for each channel if one process hosts channels with different needs
+// ponytail: one OutboxOptions for all channel loops, add options for each channel if one process hosts channels with different needs
 internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessage>> loops) : IOutboxDispatcher
 {
     public static OutboxDispatcher Create(IServiceProvider services)
     {
         var store = services.GetRequiredService<IOutboxDispatchStore>();
-        var options = services.GetRequiredService<IOptionsMonitor<DispatchOptions>>().Get(OptionNames.Outbox);
+        var options = services.GetRequiredService<IOptionsMonitor<OutboxOptions>>().Get(OptionNames.Outbox);
         var retryOptions = services.GetRequiredService<IOptionsMonitor<RetryOptions>>();
         var signal = services.GetRequiredService<IDispatchSignal>();
         var time = services.GetRequiredService<TimeProvider>();

@@ -169,6 +169,7 @@ public sealed class TrafficHubUnitTests : IDisposable
     private async Task<ExampleWebApp> StartAsync()
     {
         var example = ExampleWebApp.Build(_configuration);
+        await example.App.Services.SaveTenantsAsync([.. TrafficSimulatorOptions.DefaultTenants]);
         await example.App.StartAsync(Ct);
         return example;
     }

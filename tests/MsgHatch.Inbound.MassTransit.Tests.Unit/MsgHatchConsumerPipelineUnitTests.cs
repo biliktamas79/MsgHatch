@@ -1,10 +1,15 @@
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Inbox;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Inbound.MassTransit.DependencyInjection;
 using MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
+using NSubstitute;
 
 namespace MsgHatch.Inbound.MassTransit.Tests.Unit;
 
@@ -32,6 +37,27 @@ public sealed class MsgHatchConsumerPipelineUnitTests
         // Assert
         Assert.Null(exception);
         Assert.Equal([("a1", messageId), ("a2", messageId)], Outgoing(provider));
+    }
+
+    [Fact]
+    public async Task MsgHatchConsumer_EventOfATenantThatTheTenantSourceDoesNotKnow_EndsWithTheExceptionOfD420AndStoresNothing_D479()
+    {
+        // Arrange
+        var source = Substitute.For<ITenantSource>();
+        source.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
+        var services = TestHost.CreateServices();
+        services.AddOrderPipeline(MassTransitInboundMode.Process, InboundTestHost.TwoRoutes()).UseTenantSource(_ => source);
+        services.AddTestBus(static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
+        await using var provider = services.Build();
+        var consumes = await provider.StartedWithWatch();
+
+        // Act
+        await provider.Harness().Bus.Publish(new OrderPlaced { OrderId = "o-9" }, static c => c.Headers.Set("msghatch-tenant", "south"), Ct);
+        var exception = await consumes.NextEndAsync(Ct);
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Empty(provider.GetRequiredService<InMemoryOutboxStore>().GetMessages());
     }
 
     [Fact]

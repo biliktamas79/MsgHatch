@@ -182,6 +182,61 @@ public sealed class ServiceCollectionExtensionsUnitTests
         Assert.Equal(("Inbox", "Expiry"), (validation.OptionsName, failure[..failure.IndexOf(':', StringComparison.Ordinal)]));
     }
 
+    [Fact]
+    public async Task AddMsgHatch_KeysOfDispatchInboxAndOutbox_BindTheSameValuesAsBefore()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["MsgHatch:Dispatch:Inbox:MaxDegreeOfParallelism"] = "3",
+            ["MsgHatch:Dispatch:Inbox:QueueCapacity"] = "30",
+            ["MsgHatch:Dispatch:Inbox:Lease"] = "00:02:00",
+            ["MsgHatch:Dispatch:Inbox:LeaseSafetyMargin"] = "00:00:20",
+            ["MsgHatch:Dispatch:Inbox:PollInterval"] = "00:00:02",
+            ["MsgHatch:Dispatch:Inbox:MaxPollInterval"] = "00:00:40",
+            ["MsgHatch:Dispatch:Inbox:EnablePolling"] = "false",
+            ["MsgHatch:Dispatch:Inbox:UnknownTenant"] = "Store",
+            ["MsgHatch:Dispatch:Outbox:MaxDegreeOfParallelism"] = "4",
+            ["MsgHatch:Dispatch:Outbox:QueueCapacity"] = "40",
+            ["MsgHatch:Dispatch:Outbox:Lease"] = "00:03:00",
+            ["MsgHatch:Dispatch:Outbox:LeaseSafetyMargin"] = "00:00:30",
+            ["MsgHatch:Dispatch:Outbox:PollInterval"] = "00:00:03",
+            ["MsgHatch:Dispatch:Outbox:MaxPollInterval"] = "00:00:50",
+            ["MsgHatch:Dispatch:Outbox:EnablePolling"] = "false",
+        });
+        services.AddMsgHatch();
+        await using var provider = services.Build();
+
+        // Act
+        var inbox = provider.GetRequiredService<IOptionsMonitor<InboxOptions>>().Get("Inbox");
+        var outbox = provider.GetRequiredService<IOptionsMonitor<OutboxOptions>>().Get("Outbox");
+
+        // Assert
+        Assert.Equal(
+            (3, 30, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(40), false, UnknownTenantHandling.Store),
+            (inbox.MaxDegreeOfParallelism, inbox.QueueCapacity, inbox.Lease, inbox.LeaseSafetyMargin, inbox.PollInterval, inbox.MaxPollInterval,
+                inbox.EnablePolling, inbox.UnknownTenant));
+        Assert.Equal(
+            (4, 40, TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(50), false),
+            (outbox.MaxDegreeOfParallelism, outbox.QueueCapacity, outbox.Lease, outbox.LeaseSafetyMargin, outbox.PollInterval, outbox.MaxPollInterval,
+                outbox.EnablePolling));
+    }
+
+    [Fact]
+    public async Task UnknownTenant_NoValue_IsTheDefaultOfD480()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch();
+        await using var provider = services.Build();
+
+        // Act
+        var unknownTenant = provider.GetRequiredService<IOptionsMonitor<InboxOptions>>().Get("Inbox").UnknownTenant;
+
+        // Assert
+        Assert.Equal(UnknownTenantHandling.Refuse, unknownTenant);
+    }
+
     private static Dictionary<string, string?> CoreSettingsUnder(string root) => new()
     {
         [$"{root}:DefaultLanguage"] = "de",
@@ -211,14 +266,15 @@ public sealed class ServiceCollectionExtensionsUnitTests
     private static CoreValues CoreValuesOf(IServiceProvider provider)
     {
         var retry = provider.GetRequiredService<IOptionsMonitor<RetryOptions>>();
-        var dispatch = provider.GetRequiredService<IOptionsMonitor<DispatchOptions>>();
+        var inboxDispatch = provider.GetRequiredService<IOptionsMonitor<InboxOptions>>();
+        var outboxDispatch = provider.GetRequiredService<IOptionsMonitor<OutboxOptions>>();
         return new CoreValues(
             provider.GetRequiredService<IOptions<MsgHatchOptions>>().Value.DefaultLanguage,
             retry.Get("Inbox").MaxTryCount,
             retry.Get("Test:TestEnvelope").BaseDelay,
             retry.Get("Test:TestEnvelope").MaxTryCount,
-            dispatch.Get("Inbox").MaxDegreeOfParallelism,
-            dispatch.Get("Outbox").MaxDegreeOfParallelism,
+            inboxDispatch.Get("Inbox").MaxDegreeOfParallelism,
+            outboxDispatch.Get("Outbox").MaxDegreeOfParallelism,
             provider.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>().Get("Test").ErrorThreshold,
             provider.GetRequiredService<IOptionsMonitor<TestDeliveryOptions>>().Get("Test").Mode,
             provider.GetRequiredService<IOptions<RegistryOptions>>().Value.RefreshInterval,

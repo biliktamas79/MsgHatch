@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -32,8 +33,8 @@ public static class RabbitMqSignalExtensions
         }
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RabbitMqSignalOptions>, RabbitMqSignalOptionsValidator>());
-        RequirePolling(builder.Services, "Inbox");
-        RequirePolling(builder.Services, "Outbox");
+        RequirePolling<InboxOptions>(builder.Services, "Inbox");
+        RequirePolling<OutboxOptions>(builder.Services, "Outbox");
         return builder.UseDispatchSignal(
             static services => new RabbitMqDispatchSignal(
                 services.GetRequiredService<IOptions<RabbitMqSignalOptions>>().Value,
@@ -42,8 +43,10 @@ public static class RabbitMqSignalExtensions
             nameof(UseRabbitMqDispatchSignal));
     }
 
-    private static void RequirePolling(IServiceCollection services, string dispatcher) =>
-        services.AddOptions<DispatchOptions>(dispatcher)
+    private static void RequirePolling<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
+        IServiceCollection services, string dispatcher)
+        where TOptions : DispatchOptions =>
+        services.AddOptions<TOptions>(dispatcher)
             .Validate(
                 static options => options.EnablePolling,
                 $"UseRabbitMqDispatchSignal needs EnablePolling true in the dispatch options {dispatcher}, because a lost signal then waits only until the next poll (D190). It is false. Set Dispatch:{dispatcher}:EnablePolling under the root of AddMsgHatch to true.")
