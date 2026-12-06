@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
@@ -117,6 +118,23 @@ internal sealed class RouteGroupHost : IAsyncDisposable
         Content = new StringContent(start + new string(' ', bytes - start.Length - 1) + "}", Encoding.UTF8, "application/json"),
         Headers = { ExpectContinue = true },
     };
+
+    /// <summary>
+    /// Sends a request with no body on a server with no <see cref="IHttpRequestBodyDetectionFeature"/>, so the filter of a
+    /// group does not know if the request can have a body (D487). Gives the status of the response.
+    /// </summary>
+    public async Task<int> SendWithNoBodyDetectionAsync(string method, string path)
+    {
+        var context = await _app.GetTestServer().SendAsync(
+            request =>
+            {
+                request.Request.Method = method;
+                request.Request.Path = path;
+                request.Features.Set<IHttpRequestBodyDetectionFeature>(null);
+            },
+            Ct);
+        return context.Response.StatusCode;
+    }
 
     public async ValueTask DisposeAsync()
     {

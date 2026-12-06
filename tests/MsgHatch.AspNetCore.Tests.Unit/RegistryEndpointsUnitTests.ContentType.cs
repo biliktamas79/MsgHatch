@@ -78,6 +78,20 @@ public sealed partial class RegistryEndpointsUnitTests
         await commands.Received(1).ResetChannelAsync(new ChannelId("Sms"), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task ResetChannel_DeleteOnAServerWithNoBodyDetection_Gives415AndCallsNoCommand()
+    {
+        // Arrange
+        var (queries, commands) = (Substitute.For<IRegistryQueries>(), Substitute.For<IRegistryCommands>());
+        await using var host = await StartAdmittedAsync(queries, commands);
+
+        // Act
+        var status = await host.SendWithNoBodyDetectionAsync("DELETE", "/registry/channels/Sms");
+
+        // Assert
+        Assert.Equal((415, 0), (status, commands.ReceivedCalls().Count()));
+    }
+
     private static Task<RouteGroupHost> StartAdmittedAsync(IRegistryQueries queries, IRegistryCommands commands) =>
         RouteGroupHost.StartAsync(static routes => routes.MapMsgHatchRegistry(), services => AddRegistry(services, queries, commands), admitEachCaller: true);
 }
