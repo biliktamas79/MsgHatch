@@ -219,6 +219,21 @@ public abstract class DeliveryCommandsTestsBase<T>
     }
 
     [Fact]
+    public async Task RetryReceivedAsync_NoChange_NotifiesNothing()
+    {
+        // Arrange
+        await using var host = await StartHostAsync();
+        _services.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, AReceivedSummary()));
+        _services.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(0));
+
+        // Act
+        await host.Service(TenantKey.None).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+
+        // Assert
+        Assert.Empty(_services.Signal.ReceivedCalls());
+    }
+
+    [Fact]
     public async Task CancelReceivedAsync_Page_CancelsTheIdsOfThePage()
     {
         // Arrange
