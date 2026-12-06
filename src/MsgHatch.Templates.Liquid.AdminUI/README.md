@@ -2,6 +2,8 @@
 
 The Liquid template editor of the template admin pages of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The editor highlights the Liquid syntax, and shows the problems of the template check of the API host at their line and column.
 
+A Razor class library: your Blazor host renders its editor in the template pages of `MsgHatch.Templates.AdminUI`.
+
 The editor runs in the render mode of the template pages, so the host sets an interactive render mode for the whole app, as the README of `MsgHatch.Templates.AdminUI` describes (I-10).
 
 ## Install
