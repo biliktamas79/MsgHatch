@@ -7618,15 +7618,15 @@ Checked facts of the implementation (2026-12-06), on Windows 11 build 26300 with
 | On `ae6e07d`, `pwsh ./coverage.ps1` passes: 54 test projects, 10106 tests passed, 2 skipped, 0 failed, and a line coverage of 96.3 %. On `7808de8`, the build of the solution has no warning and no error, the 13 unit test projects of the changed stores, of `MsgHatch.Domain`, and of `ExampleApp` pass with the 9 new tests, `pwsh ./pack.ps1` passes with 46 packages of 0.25.0, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. | The 3 scripts, with each restore from the local package cache |
 | On `7808de8`, the integration projects of the changed stores and of the dispatch signals pass on the local servers, one project at a time, with no skip: `MsgHatch.Data.EFCore` 1074, its SQL Server project 845, its PostgreSQL project 867 (with the PostgreSQL dispatch signal), its MySQL project 493, `MsgHatch.Subscriptions.Data.EFCore` 174, its SQL Server, PostgreSQL, and MySQL projects 115, 116, and 62, `SchemaMigrator` 6, `MsgHatch.Data.MongoDb` 432 (with the change stream signal), `MsgHatch.Subscriptions.Data.MongoDb` 72, and `MsgHatch.Dispatch.RabbitMq` 12. The Docker client could not reach its backend, but the ports of the 5 local servers were open, and the tests used them. | The test programs |
 
-Open points of the reviews, with no change in this phase. The owner decided each one on 2026-12-06, and phase 79b takes them:
-- D486: `AdminPageBase` checks the policy only at a set of the parameters. A host with a plain `RouteView` keeps a page that shows until the next set.
-- The `/me` routes do not ask the tenant source whether it knows the tenant of `CurrentTenant`.
-- No log record holds the text of the exception of a failed store call, but D490, `docs/stores.md`, and `StoreErrorTexts` say that the log has it. Option A: the failure events of the store logging wrappers write `error.Exception`. Option B: the documents say that the log has only the type and the code.
-- The message of `FileFailures.InFile` for invalid JSON, and the `LastError` of a stored message that is not JSON, still hold the text of a `JsonException`, which can hold a part of the content.
-- A file that `FileFailures.ReadJson` reads gives only the message `JsonException`, with no file name.
-- D496 has the state Recommended.
-- The limit of 1,024 entries of a parse cache is not exact with parallel calls: a probe of the review gave 1,031.
-- No test gives an engine a match with no store, because `TemplateSelector` is sealed and is the only code that makes a match. No test reads the detail of a response of a store error with a status below 500.
+Open points of the reviews, with no change in this phase. The owner decided each one on 2026-12-06, and phase 79b closed them, as each point says:
+- D486: `AdminPageBase` checks the policy only at a set of the parameters. A host with a plain `RouteView` keeps a page that shows until the next set. Item 7 of phase 79b closed it (`4870164`, D501): a change of the authentication state that the policy refuses forces a load of the page.
+- The `/me` routes do not ask the tenant source whether it knows the tenant of `CurrentTenant`. Item 8 of phase 79b closed it (`2cdd179`, D502): a tenant that the source does not know gives 404.
+- No log record holds the text of the exception of a failed store call, but D490, `docs/stores.md`, and `StoreErrorTexts` say that the log has it. Option A: the failure events of the store logging wrappers write `error.Exception`. Option B: the documents say that the log has only the type and the code. Item 1 of phase 79b closed it with option A (`53715ef`, D497).
+- The message of `FileFailures.InFile` for invalid JSON, and the `LastError` of a stored message that is not JSON, still hold the text of a `JsonException`, which can hold a part of the content. Item 2 of phase 79b closed it (`814fcbb`, D498): the text is the name of the type and the position.
+- A file that `FileFailures.ReadJson` reads gives only the message `JsonException`, with no file name. Item 3 of phase 79b closed it (`29560f8`, D499, D503): the message names the path of the file inside the store.
+- D496 has the state Recommended. The owner confirmed D496 on 2026-12-06, and item 4 of phase 79b gives its sentence both fixes (`85f91f3`).
+- The limit of 1,024 entries of a parse cache is not exact with parallel calls: a probe of the review gave 1,031. Item 5 of phase 79b closed it (`61772b0`, D500, D504): the limit comes from `MsgHatch:TemplateCache:MaxEntries`, and the documents say that parallel adds can exceed it by a few entries. A lock is not in phase 79b.
+- No test gives an engine a match with no store, because `TemplateSelector` is sealed and is the only code that makes a match. No test reads the detail of a response of a store error with a status below 500. Item 6 of phase 79b closed the second gap (`bc67aed`). The first gap stays known, because no public path reaches that branch.
 
 ### Phase 79b: The open points of the reviews of phase 79
 
@@ -7734,20 +7734,46 @@ Tests, each one fails first:
   - `Me_ErrorOfTheSource_GivesThatError`.
   - `Me_HostWithNoTenantSource_AsksNothing`.
 
-Commits, one for each concern, with its tests and its README (status: planned, version 0.26.0):
-1. "Plan phase 79b with D497 to D502 of the open points of the reviews of phase 79" (this text)
-2. "Write the exception of a store error into the log" (item 1)
-3. "Write the type and the position as the text of a JSON error" (item 2)
-4. "Name a file of the file stores by its path inside the store" (item 3)
-5. "Give both fixes in the message of a name or a path that is too long" (item 4)
-6. "Read the limit of a parse cache from the configuration" (item 5)
-7. "Test the response detail of a store error with a status below 500" (item 6)
-8. "Load an admin page again when the policy refuses the new authentication state" (item 7)
-9. "Ask the tenant source for the tenant of the /me routes" (item 8)
-10. "Raise the version to 0.26.0" (item 10)
+Commits, one for each concern, with its tests and its README (status: done, version 0.26.0):
+1. `59b93d5` "Plan phase 79b with D497 to D502 of the open points of the reviews of phase 79" (this text)
+2. `53715ef` "Write the exception of a store error into the log" (item 1)
+3. `814fcbb` "Write the type and the position as the text of a JSON error" (item 2)
+4. `29560f8` "Name a file of the file stores by its path inside the store" (item 3)
+5. `85f91f3` "Give both fixes in the message of a name or a path that is too long" (item 4)
+6. `61772b0` "Read the limit of a parse cache from the configuration" (item 5)
+7. `bc67aed` "Test the response detail of a store error with a status below 500" (item 6)
+8. `4870164` "Load an admin page again when the policy refuses the new authentication state" (item 7)
+9. `2cdd179` "Ask the tenant source for the tenant of the /me routes" (item 8)
+10. `846071d` "Raise the version to 0.26.0" (item 10)
 11. The records of the phase end: the commits and the checked facts in this text, and phase 79b as done in `README.md` and `AGENTS.md` (item 9)
 
+Each code commit has the part of item 9 of its item. Item 10 also moved the versions of phases 80 to 83 in the fix plan `artifacts/review/fix-plan-2026-12-06.md`, which git ignores, to 0.27.0, 0.28.0, 0.28.1, and 0.28.2.
+
+Commits outside the list, in their order on `main`:
+- `2676132` "Give the token of the test runner to the check of a null tenant of the /me routes": the test of item 8 gave the warning xUnit1051, which only the build of the solution showed, because the test runs of the session were quiet.
+
 Done when: the build has no errors and no warnings, the unit test project of each changed package and of the 2 examples passes, one project at a time, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.26.0, and `pwsh ./aot-check.ps1` passes with no change of its list of 34 packages. The README tests pass, because the options table of `MsgHatch.Templates` changes. The integration projects of the changed stores pass on the local servers, one project at a time.
+
+Checked facts of the implementation (2026-12-06), on Windows 11 build 26300 with the .NET SDK 10.0.404, with no download:
+
+| Fact | Source |
+|---|---|
+| The code session wrote items 1 to 8 and 10 from `59b93d5`, on `main`. The file `artifacts/review/phase-79b-notes.md`, which git ignores, keeps each probe, break run, and test count. | The notes of the session |
+| On `59b93d5`, the build of the solution had no warning and no error. The checks of items 1, 2, 3, 6, and 7 found the methods, the callers, and the lines of the facts above. | The checks before the code |
+| The 9 store wrappers call 31 log methods with the message of an error: the events 1101, 1103, 1105, 1107, 1109, 1111, 1141, 1201, 1203, 1205, 1207, 1213, 1215, 1301, 1303, 1305, 1307, 1309, 1311, 1317, 1319, 1321, 2001, 2011, 2013, 2015, 2901, 2903, 2920, 2922, and 2924. No other class calls them, and no 2 wrappers share one. The other wrappers that get a store error, for example the delivery, registry, template, and tenant commands and queries, do not change (D497). | A search of item 1 |
+| With `FakeLogger`, the record of a `[LoggerMessage]` method with `Exception? exception` as its last parameter holds the same exception object, and null gives no exception. A call allocates 0 B with the level disabled, and 80 B with an enabled provider, with an exception, with null, and with no exception parameter, so the parameter adds no byte. | A probe of item 1 |
+| `Utf8JsonReader` on a value that is not JSON gives the internal type `JsonReaderException` with the line 0 and the byte 6. `JsonSerializer` with a JSON value of a wrong type gives `JsonException` with the line 0, the byte 18, and the path `$.Count`. A `JsonException` with a text of the code gives null for both. The lines and the bytes start at 0. The text of a literal that starts with `n`, `t`, or `f` quotes the rest of the value, so a stored value reached a message. | A probe of item 2 |
+| The claim of a SQLite inbox row with content that is not JSON gives `JsonException` with the line 0 and the byte 1, because `JsonSerializer` reads the content. `VersionedFile`, which uses `JsonNode.Parse`, and `MsgHatchJson` give `JsonReaderException`, and the subscription file gives `JsonException`. | The tests of `814fcbb` |
+| Of the 7 other exception types of `MsgHatchJson.IsReadOrWriteFailure`, only `InvalidDataException` holds a stored value: the name of an unknown value of `DeliveryStatus`, `MessageFlags`, or `DeliveryTargetKind`. `InvalidOperationException`, `KeyNotFoundException`, `ArgumentException`, and `FormatException` hold no stored value, and no stored JSON gave `NotSupportedException` or `InvalidCastException`. The `ArgumentException` of `FileSystemSubscriptionStore.cs:172` gives only an index or a length. | A probe of item 2 with a marker in each stored field |
+| `MsgHatch.Domain` and `MsgHatch.Subscriptions` compile `Shared/StoreErrorTexts.cs` with no conflict, because the type is internal in each assembly. The 4 methods that get a `JsonException` of a store are `SqliteFailures.ErrorOf`, `StoreContexts.BuiltInErrorOf`, `MongoDbStorage.ErrorOf`, and `FileFailures.ErrorOf`. | The build, and a search of item 2 |
+| Each caller of `InFile`, `ReadJson`, and `VersionedFile.Read` has `RootPath` of its store. On Windows, `Path.GetRelativePath` gives `outbox\email\states\0000000001.json` for a file under the root folder, `..\other\a.json` for a file outside it, and the full path for a file on another drive. A root folder with a separator at its end gives the same result. Linux had no probe: the machine has no Linux with .NET, and the local package cache has no runtime pack for `linux-x64`, which is a download. The workflow on `ubuntu-latest` runs the tests of item 3 after the push. | A probe of item 3 |
+| `ReadJson` keeps the sentence of the file in `Exception.Data` of the `JsonException`, and throws the same exception again, so `ErrorOf` gives the sentence as the message of the error (D503). No public path gives `FileOf` a path outside the root folder, so its branch for such a path has no test. | The tests of `29560f8` |
+| The options validator generator makes `TemplateCacheOptionsValidator` from the partial class with no `Validate` method of its own. `AddTemplateEngine` is the only path that registers an engine, so its first call binds the options one time (D504). | A probe and a search of item 5 |
+| `StatusCodeOf` gives 400 for `Errors.ValidationFailed`, so the 3 tests of item 6 use that type with an exception. | `Shared/ErrorProblems.cs` |
+| `BunitNavigationManager` of bUnit 2.15.2 records `NavigateTo(uri, forceLoad: true)` in `History` with `Options.ForceLoad` true. 19 pages inherit `AdminPageBase`. 18 have their own dispose: 17 with `IDisposable`, and `LiveTrafficPage` with `IAsyncDisposable`. The renderer calls only `DisposeAsync` of a page with `IAsyncDisposable`, so `LiveTrafficPage` calls `Dispose()` in its `DisposeAsync`. | A probe, a search, and a break run of item 7 |
+| Before item 8, a `/me` request of a signed-in user with a tenant that the source does not know resolved the keyed `ISubscriptionQueries` of that tenant, with each of `UseTenantSource`, `UseConfiguredTenants` with no tenant, and `UseStoredTenants` with no stored tenant. After item 8, each one gives 404, and resolves nothing. | A probe of item 8 |
+| On `2676132`, the build of the solution with no incremental build has no warning and no error. `pwsh ./coverage.ps1` passes: 54 test projects, 10279 tests passed, 2 skipped, 0 failed, and a line coverage of 96.3 %. `pwsh ./pack.ps1` passes with 46 packages of 0.26.0, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages, only the allowed warnings, and no change of its list. The build of `846071d` showed the warning xUnit1051 of the test of item 8, because the test runs of the session were quiet. | The builds and the 3 scripts, with each restore from the local package cache |
+| On `2676132`, the 10 integration projects of the changed EF Core and MongoDB stores ran no test: the container engine did not run, the usual local ports 1433, 5432, 3306, 27017, and 5672 were closed, and each assembly fixture failed at its first connect, so 0 tests passed. The session may not start a container, so these runs wait for the owner. The unit tests of the same stores pass, also the EF Core stores on SQLite. | The integration test runs |
 
 ### Later phases
 
