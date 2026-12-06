@@ -2626,6 +2626,7 @@ What a logging wrapper logs:
 - A wrapper logs only these values: the meaningless ids of the fact of the event (D37), content types, message flags, try numbers, counts, error data, elapsed times, and the levels and sources of a resolution trace. The ids are the id of the received message, the id of the outgoing message, the tenant id, the company id, the user id, the subscription id, the message type, and the channel. An event holds each id of its fact that the code has (section 4.16). The structured property `MessageFlags` lets log analytics leave test messages out.
 - The wrapper of a tenant service logs the tenant of its key.
 - A wrapper never logs a channel address, an email address, a payload value, rendered text, a template text, channel settings, a note, or a domain event (D37).
+- One exception: each log event of an error of the 9 store wrappers also has the exception of the error, `error.Exception`, as the exception of the log record (D497). The text of a provider in the exception can hold a stored value, for example the value of a duplicate key. A host that must keep such a text out of its log filters the exception of these events.
 - Each async wrapper method has `[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]`, so a call that completes asynchronously does not allocate a state machine.
 - For `RunAsync`, the dispatcher wrappers log the start and the stop of the loop at the Information level. The wrappers of the inner components log each claim and each send.
 

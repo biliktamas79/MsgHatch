@@ -174,6 +174,45 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
         Assert.Same(inner, store);
     }
 
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+        var inner = AStoreOf(expected);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IRegistrySettingsStore>();
+
+        // Act
+        await CallAsync(store, member);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, eventId, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        AssertOneInnerCallWithTheArgumentsOfCallAsync(inner, member);
+    }
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
+    {
+        // Arrange
+        var inner = AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)"));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IRegistrySettingsStore>();
+
+        // Act
+        await CallAsync(store, member);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, eventId), (record.Exception, record.Id.Id));
+        AssertOneInnerCallWithTheArgumentsOfCallAsync(inner, member);
+    }
+
     private const string _displayName = "Shop email of client1@example.com";
 
     private const string _description = "Secret description";

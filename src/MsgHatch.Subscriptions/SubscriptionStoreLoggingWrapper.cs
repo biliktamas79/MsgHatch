@@ -27,7 +27,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
             var level = ErrorLogLevels.For(result.Error);
             logger.FindForDeliveryFailed(
                 level, type.Name, companies.Count, users.Count, Tenant, elapsedMs,
-                result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -48,7 +48,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
             var level = ErrorLogLevels.For(result.Error);
             logger.QueryFailed(
                 level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -69,7 +69,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
             var level = ErrorLogLevels.For(result.Error);
             logger.CountFailed(
                 level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -90,7 +90,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
             var level = ErrorLogLevels.For(result.Error);
             logger.GetFailed(
                 level, id, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -121,7 +121,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
             logger.AddFailed(
                 level, subscription.Id, subscription.Type.Name, subscription.Channel?.Name, subscription.Owner.Level,
                 subscription.Owner.Company?.Value, subscription.Owner.User?.Value, Tenant, elapsedMs, error.Type.Code, error.Type.Name,
-                error.Message);
+                error.Message, error.Exception);
         }
 
         return error;
@@ -144,7 +144,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
             var level = ErrorLogLevels.For(error);
             logger.UpdateFailed(
                 level, subscription.Id, subscription.Type.Name, subscription.Channel?.Name, subscription.Owner.Company?.Value,
-                subscription.Owner.User?.Value, expectedRevision, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                subscription.Owner.User?.Value, expectedRevision, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
 
         return error;
@@ -164,7 +164,7 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         {
             var level = ErrorLogLevels.For(error);
             logger.DeleteFailed(
-                level, id, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                level, id, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
 
         return error;

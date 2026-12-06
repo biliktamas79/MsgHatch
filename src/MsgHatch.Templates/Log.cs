@@ -15,7 +15,7 @@ internal static partial class Log
         Message = "Template store of tenant {Tenant} failed for the {Part} template of {MessageType} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void FindFailed(
         this ILogger logger, LogLevel level, string messageType, string part, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
-        string? errorMessage);
+        string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 2010, Level = LogLevel.Information,
@@ -28,7 +28,7 @@ internal static partial class Log
         Message = "Template store of tenant {Tenant} failed to save the {Language} {Part} template of {MessageType} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void SaveFailed(
         this ILogger logger, LogLevel level, string messageType, string language, string part, string? companyId, string? tenant, double elapsedMs, int errorCode,
-        string errorName, string? errorMessage);
+        string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 2012, Level = LogLevel.Information,
@@ -40,7 +40,7 @@ internal static partial class Log
         Message = "Template store of tenant {Tenant} failed to delete the {Language} {Part} template of {MessageType} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void DeleteFailed(
         this ILogger logger, LogLevel level, string messageType, string language, string part, string? companyId, string? tenant, double elapsedMs, int errorCode,
-        string errorName, string? errorMessage);
+        string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 2014, Level = LogLevel.Debug,
@@ -51,5 +51,5 @@ internal static partial class Log
         EventId = 2015,
         Message = "Template store of tenant {Tenant} failed to list the templates of {MessageType} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void ListFailed(
-        this ILogger logger, LogLevel level, string? messageType, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string? messageType, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 }

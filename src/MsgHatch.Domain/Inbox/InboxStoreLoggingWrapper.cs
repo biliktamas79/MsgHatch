@@ -80,7 +80,7 @@ internal sealed class InboxStoreLoggingWrapper(
             var level = ErrorLogLevels.For(error);
             logger.TenantManagementFailed(
                 level, operation, key.Tenant?.Value, ids.MessageId, ids.MessageType, elapsedMs, error.Type.Code, error.Type.Name,
-                error.Message);
+                error.Message, error.Exception);
         }
     }
 
@@ -95,7 +95,7 @@ internal sealed class InboxStoreLoggingWrapper(
             var level = ErrorLogLevels.For(error);
             logger.AddFailed(
                 level, message.Delivery.Id, message.Type.Name, key.Tenant?.Value, message.Flags, elapsedMs,
-                error.Type.Code, error.Type.Name, error.Message);
+                error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 }

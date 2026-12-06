@@ -123,6 +123,39 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
         Assert.Same(inner, store);
     }
 
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+        await using var provider = BuildWith(AStoreOf(expected));
+
+        // Act
+        await CallAsync(provider.GetRequiredService<ITenantRegistryStore>(), member);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, eventId, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+    }
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
+    {
+        // Arrange
+        await using var provider = BuildWith(AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)")));
+
+        // Act
+        await CallAsync(provider.GetRequiredService<ITenantRegistryStore>(), member);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, eventId), (record.Exception, record.Id.Id));
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static TenantEntry AnEntry() => new(_north, "North shops", "Secret plan", 3, TestHost.Start.UtcDateTime);

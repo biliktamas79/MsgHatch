@@ -80,7 +80,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.ClaimFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.ClaimFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -100,7 +100,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
             var level = error.Type == Errors.Conflict ? LogLevel.Information : ErrorLogLevels.For(error);
             logger.RecordFailed(
                 level, operation, message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags,
-                elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
@@ -113,7 +113,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         else
         {
             var level = ErrorLogLevels.For(error);
-            logger.ManagementFailed(level, operation, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+            logger.ManagementFailed(level, operation, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
@@ -122,7 +122,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.DeleteTestDataFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.DeleteTestDataFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {

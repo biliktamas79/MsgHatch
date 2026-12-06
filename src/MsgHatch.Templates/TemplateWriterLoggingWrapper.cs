@@ -27,7 +27,7 @@ internal sealed class TemplateWriterLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.ListFailed(level, query.Type?.Name, query.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.ListFailed(level, query.Type?.Name, query.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -48,7 +48,7 @@ internal sealed class TemplateWriterLoggingWrapper(
             var level = ErrorLogLevels.For(result.Error);
             logger.SaveFailed(
                 level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -73,7 +73,7 @@ internal sealed class TemplateWriterLoggingWrapper(
             var level = ErrorLogLevels.For(error);
             logger.DeleteFailed(
                 level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name,
-                error.Message);
+                error.Message, error.Exception);
         }
 
         return error;

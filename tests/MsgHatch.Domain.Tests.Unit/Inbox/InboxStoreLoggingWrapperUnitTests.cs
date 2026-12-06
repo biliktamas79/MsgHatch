@@ -281,6 +281,89 @@ public sealed class InboxStoreLoggingWrapperUnitTests
         _ = inner.Received(1).GetAsync(id, Ct);
     }
 
+    [Fact]
+    public async Task AddAsync_StoreErrorWithAnException_LogsTheException()
+    {
+        // Arrange
+        var expected = AStoreErrorWithAnException();
+        var inner = AStore(expected);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
+        var message = AMessage();
+
+        // Act
+        await store.AddAsync(message, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, 1201, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        _ = inner.Received(1).AddAsync(message, Ct);
+    }
+
+    [Fact]
+    public async Task AddAsync_StoreErrorWithNoException_LogsNoException()
+    {
+        // Arrange
+        var inner = AStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
+        var message = AMessage();
+
+        // Act
+        await store.AddAsync(message, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, 1201), (record.Exception, record.Id.Id));
+        _ = inner.Received(1).AddAsync(message, Ct);
+    }
+
+    [Theory]
+    [MemberData(nameof(ManagementMembers))]
+    public async Task ManagementMember_StoreErrorWithAnException_LogsTheException(string member)
+    {
+        // Arrange
+        var expected = AStoreErrorWithAnException();
+        var inner = AManagedStore(expected);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
+        Guid[] ids = [Guid.NewGuid()];
+
+        // Act
+        await CallAsync(store, member, ids);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, 1215, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        AssertForwardedOnce(inner, member, ids);
+    }
+
+    [Theory]
+    [MemberData(nameof(ManagementMembers))]
+    public async Task ManagementMember_StoreErrorWithNoException_LogsNoException(string member)
+    {
+        // Arrange
+        var inner = AManagedStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
+        Guid[] ids = [Guid.NewGuid()];
+
+        // Act
+        await CallAsync(store, member, ids);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, 1215), (record.Exception, record.Id.Id));
+        AssertForwardedOnce(inner, member, ids);
+    }
+
+    private static Error AStoreErrorWithAnException() =>
+        new(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+
     private static async Task<Error?> CallAsync(IInboxStore store, string member, Guid[] ids) => member switch
     {
         nameof(IInboxStore.QueryAsync) => (await store.QueryAsync(new InboxQuery(), Ct)).Error,

@@ -17,7 +17,7 @@ internal static partial class Log
         Message = "Inbox AddAsync of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void AddFailed(
         this ILogger logger, LogLevel level, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags,
-        double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1202, Level = LogLevel.Debug,
@@ -28,7 +28,7 @@ internal static partial class Log
         EventId = 1203,
         Message = "Inbox ClaimDueAsync failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void ClaimFailed(
-        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1204, Level = LogLevel.Debug,
@@ -42,7 +42,7 @@ internal static partial class Log
         Message = "Inbox {Operation} of message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void RecordFailed(
         this ILogger logger, LogLevel level, string operation, Guid messageId, string messageType, string? tenant,
-        MessageFlags messageFlags, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        MessageFlags messageFlags, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1206, Level = LogLevel.Debug,
@@ -53,7 +53,7 @@ internal static partial class Log
         EventId = 1207,
         Message = "Inbox DeleteTestDataAsync failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void DeleteTestDataFailed(
-        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(EventId = 1208, Level = LogLevel.Information, Message = "Inbox processor started its loop")]
     public static partial void ProcessorStarted(this ILogger logger);
@@ -82,7 +82,7 @@ internal static partial class Log
         EventId = 1213,
         Message = "Inbox {Operation} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void ManagementFailed(
-        this ILogger logger, LogLevel level, string operation, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string operation, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1214, Level = LogLevel.Debug,
@@ -95,5 +95,5 @@ internal static partial class Log
         Message = "Inbox {Operation} of tenant {Tenant} for the message {MessageId} of {MessageType} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void TenantManagementFailed(
         this ILogger logger, LogLevel level, string operation, string? tenant, Guid? messageId, string? messageType, double elapsedMs,
-        int errorCode, string errorName, string? errorMessage);
+        int errorCode, string errorName, string? errorMessage, Exception? exception);
 }

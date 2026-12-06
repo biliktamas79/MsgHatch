@@ -204,6 +204,50 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         Assert.Same(inner, store);
     }
 
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
+    {
+        // Arrange
+        var expected = AStoreErrorWithAnException();
+        var inner = AStoreOf(expected);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IInboxDispatchStore>();
+        var message = AMessage();
+
+        // Act
+        await CallAsync(store, member, message);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, eventId, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        AssertForwardedOnce(inner, member, message);
+    }
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
+    {
+        // Arrange
+        var inner = AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)"));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IInboxDispatchStore>();
+        var message = AMessage();
+
+        // Act
+        await CallAsync(store, member, message);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, eventId), (record.Exception, record.Id.Id));
+        AssertForwardedOnce(inner, member, message);
+    }
+
+    private static Error AStoreErrorWithAnException() =>
+        new(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+
     private static ReceivedMessage<TestEvent> AMessage() => TestMessages.AReceivedMessage(new TestEvent("text"));
 
     private static async Task<Error?> CallAsync(IInboxDispatchStore store, string member, ReceivedMessage message)

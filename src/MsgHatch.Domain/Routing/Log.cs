@@ -14,7 +14,7 @@ internal static partial class Log
         EventId = 2901,
         Message = "Registry settings store GetEntriesAsync failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void StoreReadFailed(
-        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 2902, Level = LogLevel.Debug,
@@ -26,7 +26,7 @@ internal static partial class Log
         Message = "Registry settings store {Operation} of {Entry} with the revision {Revision} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void StoreChangeFailed(
         this ILogger logger, LogLevel level, string operation, string entry, int? revision, double elapsedMs, int errorCode,
-        string errorName, string? errorMessage);
+        string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 2904, Level = LogLevel.Debug,

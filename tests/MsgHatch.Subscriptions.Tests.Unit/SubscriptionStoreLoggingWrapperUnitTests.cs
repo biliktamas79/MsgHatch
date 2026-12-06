@@ -61,7 +61,18 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         }
     }
 
-    public static TheoryData<string> Operations => ["FindForDelivery", "Query", "Count", "Get", "Add", "Update", "Delete"];
+    public static TheoryData<string, int> FailedEventRows => new()
+    {
+        { "FindForDelivery", 1101 },
+        { "Query", 1103 },
+        { "Count", 1141 },
+        { "Get", 1105 },
+        { "Add", 1107 },
+        { "Update", 1109 },
+        { "Delete", 1111 },
+    };
+
+    public static TheoryData<string> Operations =>["FindForDelivery", "Query", "Count", "Get", "Add", "Update", "Delete"];
 
     [Theory]
     [MemberData(nameof(SuccessRows))]
@@ -248,6 +259,43 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
 
         // Assert
         Assert.Same(inner, store);
+    }
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Operation_StoreErrorWithAnException_LogsTheException(string operation, int eventId)
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+        var inner = AStore(expected);
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await CallAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (operation, expected.Exception, LogLevel.Warning, eventId, expected.Message),
+            (operation, record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        await ReceivedOneCallAsync(inner, operation);
+    }
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Operation_StoreErrorWithNoException_LogsNoException(string operation, int eventId)
+    {
+        // Arrange
+        var inner = AStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await CallAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((operation, (Exception?)null, eventId), (operation, record.Exception, record.Id.Id));
+        await ReceivedOneCallAsync(inner, operation);
     }
 
     private static ErrorType ErrorTypeOf(int code) =>

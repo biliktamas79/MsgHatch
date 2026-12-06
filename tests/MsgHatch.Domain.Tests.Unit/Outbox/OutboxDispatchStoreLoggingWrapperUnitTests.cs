@@ -345,9 +345,90 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         _ = inner.Received(1).SetChannelDownAsync(APause(note), Ct);
     }
 
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
+    {
+        // Arrange
+        var expected = AStoreErrorWithAnException();
+        var inner = AStoreOf(expected);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var message = TestMessages.AnOutgoingMessage();
+
+        // Act
+        await CallAsync(store, member, message);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, eventId, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        AssertForwardedOnce(inner, member, message);
+    }
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
+    {
+        // Arrange
+        var inner = AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)"));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var message = TestMessages.AnOutgoingMessage();
+
+        // Act
+        await CallAsync(store, member, message);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, eventId), (record.Exception, record.Id.Id));
+        AssertForwardedOnce(inner, member, message);
+    }
+
+    [Fact]
+    public async Task DeleteTestDataAsync_StoreErrorWithAnException_LogsTheException()
+    {
+        // Arrange
+        var expected = AStoreErrorWithAnException();
+        var inner = AStore(expected);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+
+        // Act
+        await store.DeleteTestDataAsync(Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, 1303, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        _ = inner.Received(1).DeleteTestDataAsync(Ct);
+    }
+
+    [Fact]
+    public async Task DeleteTestDataAsync_StoreErrorWithNoException_LogsNoException()
+    {
+        // Arrange
+        var inner = AStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+
+        // Act
+        await store.DeleteTestDataAsync(Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, 1303), (record.Exception, record.Id.Id));
+        _ = inner.Received(1).DeleteTestDataAsync(Ct);
+    }
+
     private const string _address = "client1@example.com";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static Error AStoreErrorWithAnException() =>
+        new(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
 
     private static ChannelDown APause(string note) =>
         new(TestChannel.Id, ChannelDownReason.Operator, TestMessages.CreatedAtUtc, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);

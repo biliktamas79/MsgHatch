@@ -56,7 +56,7 @@ internal static partial class Log
         EventId = 2920,
         Message = "Tenant registry store GetTenantsAsync failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void TenantRegistryReadFailed(
-        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 2921, Level = LogLevel.Debug,
@@ -67,7 +67,7 @@ internal static partial class Log
         EventId = 2922,
         Message = "Tenant registry store GetTenantAsync failed for the tenant {TenantId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void TenantRegistryLookupFailed(
-        this ILogger logger, LogLevel level, string tenantId, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string tenantId, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 2923, Level = LogLevel.Debug,
@@ -79,5 +79,5 @@ internal static partial class Log
         Message = "Tenant registry store {Operation} of the tenant {TenantId} with the revision {Revision} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void TenantRegistryChangeFailed(
         this ILogger logger, LogLevel level, string operation, string tenantId, int? revision, double elapsedMs, int errorCode, string errorName,
-        string? errorMessage);
+        string? errorMessage, Exception? exception);
 }

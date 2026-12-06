@@ -196,6 +196,41 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
         Assert.Equal("1234567", text);
     }
 
+    [Fact]
+    public async Task FindAsync_StoreErrorWithAnException_LogsTheException()
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable, "IOException (0x80070020)", new IOException("The text of the provider."));
+        var inner = AStore(expected);
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        await provider.GetRequiredService<ITemplateStore>().FindAsync(_lookup, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, 2001, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        await inner.Received(1).FindAsync(_lookup, Ct);
+    }
+
+    [Fact]
+    public async Task FindAsync_StoreErrorWithNoException_LogsNoException()
+    {
+        // Arrange
+        var inner = AStore(new Error(Errors.Unavailable, "IOException (0x80070020)"));
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        await provider.GetRequiredService<ITemplateStore>().FindAsync(_lookup, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, 2001), (record.Exception, record.Id.Id));
+        await inner.Received(1).FindAsync(_lookup, Ct);
+    }
+
     private static TemplateSource ASource(string subject) =>
         PlaceholderTemplateTestData.ASource(subject);
 

@@ -21,7 +21,7 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.TenantRegistryReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.TenantRegistryReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -41,7 +41,7 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.TenantRegistryLookupFailed(
-                level, tenant.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, tenant.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -80,7 +80,7 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
         {
             var level = ErrorLogLevels.For(error);
             logger.TenantRegistryChangeFailed(
-                level, operation, tenant.Value, revision, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                level, operation, tenant.Value, revision, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 }

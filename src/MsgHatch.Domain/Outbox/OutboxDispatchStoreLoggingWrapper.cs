@@ -130,7 +130,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.ClaimFailed(
-                level, channel.Name, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, channel.Name, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -155,7 +155,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
             logger.RecordTryFailed(
                 level, publishTry.TryNumber, publishTry.Outcome, message.Delivery.Id, message.SourceMessageId, message.Type.Name,
                 message.Channel.Name, message.Tenant?.Value, target.UserId, target.CompanyId,
-                message.Flags, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                message.Flags, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
@@ -166,7 +166,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
             var level = ErrorLogLevels.For(result.Error);
             logger.DeleteTestDataFailed(
                 level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -183,7 +183,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         else
         {
             var level = ErrorLogLevels.For(error);
-            logger.ManagementFailed(level, operation, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+            logger.ManagementFailed(level, operation, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
@@ -193,7 +193,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.GetDownChannelsFailed(
-                level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -207,7 +207,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         {
             var level = ErrorLogLevels.For(result.Error);
             logger.GetChannelStatesFailed(
-                level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -222,7 +222,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
             var level = ErrorLogLevels.For(result.Error);
             logger.ChannelStateChangeFailed(
                 level, operation, channel.Name, reason, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                result.Error.Message, result.Error.Exception);
         }
         else
         {

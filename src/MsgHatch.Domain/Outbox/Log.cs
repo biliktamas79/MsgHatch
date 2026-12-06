@@ -18,7 +18,7 @@ internal static partial class Log
         Message = "Outbox AddAsync of {Count} messages of the received message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void AddFailed(
         this ILogger logger, LogLevel level, int count, Guid? messageId, string? messageType, string? tenant, MessageFlags messageFlags,
-        double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1302, Level = LogLevel.Debug,
@@ -29,7 +29,7 @@ internal static partial class Log
         EventId = 1303,
         Message = "Outbox DeleteTestDataAsync failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void DeleteTestDataFailed(
-        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1304, Level = LogLevel.Debug,
@@ -41,7 +41,7 @@ internal static partial class Log
         EventId = 1305,
         Message = "Outbox ClaimDueAsync of {Channel} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void ClaimFailed(
-        this ILogger logger, LogLevel level, string channel, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string channel, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1306, Level = LogLevel.Debug,
@@ -56,7 +56,7 @@ internal static partial class Log
     public static partial void RecordTryFailed(
         this ILogger logger, LogLevel level, int tryNumber, PublishOutcome outcome, Guid outgoingMessageId, Guid messageId,
         string messageType, string channel, string? tenant, string? userId, string? companyId, MessageFlags messageFlags, double elapsedMs,
-        int errorCode, string errorName, string? errorMessage);
+        int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1308, Level = LogLevel.Debug,
@@ -67,7 +67,7 @@ internal static partial class Log
         EventId = 1309,
         Message = "Outbox GetDownChannelsAsync failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void GetDownChannelsFailed(
-        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1310, Level = LogLevel.Debug,
@@ -80,7 +80,7 @@ internal static partial class Log
         Message = "Outbox {Operation} of {Channel} with the reason {Reason} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void ChannelStateChangeFailed(
         this ILogger logger, LogLevel level, string operation, string channel, ChannelDownReason? reason, double elapsedMs,
-        int errorCode, string errorName, string? errorMessage);
+        int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1320, Level = LogLevel.Debug,
@@ -91,7 +91,7 @@ internal static partial class Log
         EventId = 1321,
         Message = "Outbox GetChannelStatesAsync failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void GetChannelStatesFailed(
-        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(EventId = 1312, Level = LogLevel.Information, Message = "Outbox dispatcher started its loops")]
     public static partial void DispatcherStarted(this ILogger logger);
@@ -120,7 +120,7 @@ internal static partial class Log
         EventId = 1317,
         Message = "Outbox {Operation} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void ManagementFailed(
-        this ILogger logger, LogLevel level, string operation, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, string operation, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1318, Level = LogLevel.Debug,
@@ -135,5 +135,5 @@ internal static partial class Log
     public static partial void TenantManagementFailed(
         this ILogger logger, LogLevel level, string operation, string? tenant, Guid? outgoingMessageId, Guid? messageId,
         string? messageType, string? channel, string? userId, string? companyId, double elapsedMs, int errorCode, string errorName,
-        string? errorMessage);
+        string? errorMessage, Exception? exception);
 }

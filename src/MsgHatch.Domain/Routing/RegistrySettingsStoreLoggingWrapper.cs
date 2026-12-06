@@ -21,7 +21,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
         if (result.IsError)
         {
             var level = ErrorLogLevels.For(result.Error);
-            logger.StoreReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            logger.StoreReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
         }
         else
         {
@@ -77,7 +77,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
         else
         {
             var level = ErrorLogLevels.For(error);
-            logger.StoreChangeFailed(level, operation, entry, revision, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+            logger.StoreChangeFailed(level, operation, entry, revision, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 }

@@ -249,6 +249,83 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         Assert.Equal((versionText, true), (text, provider.GetRequiredService<ITemplateStore>() is ITemplateWriter));
     }
 
+    public static TheoryData<string, int> FailedEventRows => new()
+    {
+        { nameof(ITemplateWriter.SaveAsync), 2011 },
+        { nameof(ITemplateWriter.DeleteAsync), 2013 },
+        { nameof(ITemplateWriter.ListAsync), 2015 },
+    };
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
+    {
+        // Arrange
+        var expected = new Error(Errors.Unavailable, "IOException (0x80070020)", new IOException("The text of the provider."));
+        var inner = AWritableStoreOf(expected);
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        await CallAsync(Writer(provider), member);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (expected.Exception, LogLevel.Warning, eventId, expected.Message),
+            (record.Exception, record.Level, record.Id.Id, record.GetStructuredStateValue("ErrorMessage")));
+        await AssertForwardedOnceAsync((ITemplateWriter)inner, member);
+    }
+
+    [Theory]
+    [MemberData(nameof(FailedEventRows))]
+    public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
+    {
+        // Arrange
+        var inner = AWritableStoreOf(new Error(Errors.Unavailable, "IOException (0x80070020)"));
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        await CallAsync(Writer(provider), member);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(((Exception?)null, eventId), (record.Exception, record.Id.Id));
+        await AssertForwardedOnceAsync((ITemplateWriter)inner, member);
+    }
+
+    private static async Task CallAsync(ITemplateWriter writer, string member) => _ = member switch
+    {
+        nameof(ITemplateWriter.SaveAsync) => (await writer.SaveAsync(_lookup, _text, 0, Ct)).Error,
+        nameof(ITemplateWriter.DeleteAsync) => await writer.DeleteAsync(_lookup, Ct),
+        _ => (await writer.ListAsync(_query, Ct)).Error,
+    };
+
+    private static async Task AssertForwardedOnceAsync(ITemplateWriter inner, string member)
+    {
+        switch (member)
+        {
+            case nameof(ITemplateWriter.SaveAsync):
+                await inner.Received(1).SaveAsync(_lookup, _text, 0, Ct);
+                break;
+            case nameof(ITemplateWriter.DeleteAsync):
+                await inner.Received(1).DeleteAsync(_lookup, Ct);
+                break;
+            default:
+                await inner.Received(1).ListAsync(_query, Ct);
+                break;
+        }
+    }
+
+    private static ITemplateStore AWritableStoreOf(Error error)
+    {
+        var store = AWritableStore();
+        var writer = (ITemplateWriter)store;
+        writer.SaveAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<TemplateEntry>>(error));
+        writer.DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        writer.ListAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<TemplateEntry>>>(error));
+        return store;
+    }
+
     private static ITemplateStore AWritableStore()
     {
         var store = Substitute.For<ITemplateStore, ITemplateWriter>();

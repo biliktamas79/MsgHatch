@@ -82,7 +82,7 @@ internal sealed class OutboxStoreLoggingWrapper(
             var level = ErrorLogLevels.For(error);
             logger.TenantManagementFailed(
                 level, operation, key.Tenant?.Value, ids.OutgoingMessageId, ids.MessageId, ids.MessageType, ids.Channel, ids.UserId,
-                ids.CompanyId, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+                ids.CompanyId, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
@@ -100,7 +100,7 @@ internal sealed class OutboxStoreLoggingWrapper(
             var level = ErrorLogLevels.For(error);
             logger.AddFailed(
                 level, messages.Count, first?.SourceMessageId, first?.Type.Name, key.Tenant?.Value, flags, elapsedMs,
-                error.Type.Code, error.Type.Name, error.Message);
+                error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 }

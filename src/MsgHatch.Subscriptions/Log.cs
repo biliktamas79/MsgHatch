@@ -22,7 +22,7 @@ internal static partial class Log
         Message = "Subscription store find of {MessageType} for {CompanyCount} companies and {UserCount} users of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void FindForDeliveryFailed(
         this ILogger logger, LogLevel level, string messageType, int companyCount, int userCount, string? tenant, double elapsedMs,
-        int errorCode, string errorName, string? errorMessage);
+        int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1102, Level = LogLevel.Debug,
@@ -35,7 +35,7 @@ internal static partial class Log
         Message = "Subscription store query of {MessageType} for the company {CompanyId} and the user {UserId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void QueryFailed(
         this ILogger logger, LogLevel level, string? messageType, string? companyId, string? userId, string? tenant, double elapsedMs,
-        int errorCode, string errorName, string? errorMessage);
+        int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1140, Level = LogLevel.Debug,
@@ -48,7 +48,7 @@ internal static partial class Log
         Message = "Subscription store count of {MessageType} for the company {CompanyId} and the user {UserId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void CountFailed(
         this ILogger logger, LogLevel level, string? messageType, string? companyId, string? userId, string? tenant, double elapsedMs,
-        int errorCode, string errorName, string? errorMessage);
+        int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1104, Level = LogLevel.Debug,
@@ -62,7 +62,7 @@ internal static partial class Log
         Message = "Subscription store read of subscription {SubscriptionId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void GetFailed(
         this ILogger logger, LogLevel level, Guid subscriptionId, string? tenant, double elapsedMs, int errorCode, string errorName,
-        string? errorMessage);
+        string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1106, Level = LogLevel.Debug,
@@ -76,7 +76,7 @@ internal static partial class Log
         Message = "Subscription store add of subscription {SubscriptionId} of {MessageType} on {Channel} at level {Level} for the company {CompanyId} and the user {UserId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void AddFailed(
         this ILogger logger, LogLevel logLevel, Guid subscriptionId, string messageType, string? channel, SubscriptionLevel level,
-        string? companyId, string? userId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        string? companyId, string? userId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1108, Level = LogLevel.Debug,
@@ -90,7 +90,7 @@ internal static partial class Log
         Message = "Subscription store update of subscription {SubscriptionId} of {MessageType} on {Channel} for the company {CompanyId} and the user {UserId} from revision {ExpectedRevision} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void UpdateFailed(
         this ILogger logger, LogLevel level, Guid subscriptionId, string messageType, string? channel, string? companyId, string? userId,
-        int expectedRevision, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        int expectedRevision, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1110, Level = LogLevel.Debug,
@@ -102,7 +102,7 @@ internal static partial class Log
         Message = "Subscription store delete of subscription {SubscriptionId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void DeleteFailed(
         this ILogger logger, LogLevel level, Guid subscriptionId, string? tenant, double elapsedMs, int errorCode, string errorName,
-        string? errorMessage);
+        string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1112, Level = LogLevel.Debug,
