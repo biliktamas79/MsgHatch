@@ -8,7 +8,7 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D470), architecture, and conventions.
+- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D471), architecture, and conventions.
 - `docs/roadmap.md` is the single source for the order of the phases, and for the items, tests, and commits of each phase.
 
 Read the current phase in the roadmap, and the design sections that it refers to, before you write code.
@@ -224,8 +224,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
   - A change of only tests, examples, docs, or READMEs raises nothing.
 - From phase 42 on, each library project has its own `README.md`. Keep it in sync with the code in the same commit as the code:
   - Change the setup, the options table, and the examples when the code changes them.
-  - Add an entry for the new version to the version history of each package that the phase changes, with its release notes. Start a breaking change with "Breaking:".
-  - A package with an exact dependency on a package that the phase changes (D372) also gets an entry, with no change of its own: "The package depends on `{package}` with the exact version {version} (D372), which {change}. Update the two packages together."
+  - A README has no version history and no release notes (D471). The roadmap records the changes of a phase. `CHANGELOG.md` at the root of the repository starts at the first published version. `docs/history-0.x.md` is the archive of the entries of the 0.x versions, and no phase changes it.
   - The README tests fail when a code block or the options table differs from the code.
 - A phase that adds a library project adds its `README.md`, its `Description`, its `PackageTags`, and its README tests.
 - From phase 47 on, each package of `Directory.Packages.props` has the version `{major}.*`, for example `10.*`, or `0.{minor}.*` for the major 0 (D317). So each restore takes the latest stable version of the major. A package keeps an exact version only with the reason in the label of its item group, for example the Roslyn packages of the source generator.

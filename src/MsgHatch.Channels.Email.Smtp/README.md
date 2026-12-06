@@ -158,13 +158,3 @@ The client returns an `Error` for each failure, and does not throw. A cancelled 
 | Each other exception | `Exception` | |
 
 A refused login, a failed token source, and a failed TLS come from the account or the configuration. Their error types are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors. The health check gives `Unauthenticated` for a refused login and `CredentialsUnavailable` for a failed token source, and `Unavailable` for each other failure. Exchange Online refuses a login with a password with the reply `550 5.7.30` when the tenant turned off Basic authentication, so the send gives `Unauthenticated` and the event 3500. A refused recipient fails the whole email with `Rejected`, and the client sends no data. The message of an error has only the status code and the error code of MailKit, for example `SMTP: 550 RecipientNotAccepted`, or the name of the exception type, because the text of a reply can contain an address. A reply of SMTP gives no wait, so `RetryAfter` is null. A classifier of the host can give `RateLimited` for the throttle reply of its provider.
-
-## Version history
-
-### 0.24.1 (2026-12-05)
-
-- The dispose of the connection pool sends QUIT to the idle connections at the same time, and waits at most 2 seconds in total (D466). Before, it sent QUIT to one connection after another, and waited up to `Timeout` for each reply. A cancelled QUIT counts as a failed QUIT, and the connection still closes.
-
-### 0.18.0 (2026-12-04)
-
-- The first version: the SMTP email client with `UseSmtp`, on MailKit 5 (D403). It has three TLS modes with no fallback to plain text (D404), a pin of the certificate of the server (D405), a login with a user name and a password or with an OAuth2 access token of `ISmtpAccessTokenSource` and `UseSmtp<TTokenSource>` (D408), a pool of the connections with `MaxConnections` and `IdleTimeout`, with one more try on a new connection when the server closed an idle connection, and QUIT at the sync and the async dispose (D406), the error mapping of D407 with the error types `Unauthenticated` and `CredentialsUnavailable` of D440 and the Critical events 3500, 3501, and 3502, the Message-ID of the outgoing message, and the reply of the server in `PublishReceipt.ProviderResponse` (D409). The package sets `IsAotCompatible` (D411).

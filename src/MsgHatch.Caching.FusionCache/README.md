@@ -47,18 +47,3 @@ The options bind from the section `TenantCache` under the root of `AddMsgHatch`,
 |---|---|---|---|
 | `Expiration` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. A change in another process with no shared cache counts after it. |
 | `KeyPrefix` | `string` | `msghatch:tenants` | Letters, digits, `:`, `_`, and `-` only. The start of the cache key. |
-
-## Version history
-
-### 0.19.0 (2026-12-04)
-
-- The package sets `IsAotCompatible` (D399). So the trim and AOT analyzers check its code in each build, and each warning is an error. A host can publish the package trimmed or with native AOT. The API does not change.
-
-### 0.17.1 (2026-12-04)
-
-- The backend implements the new member names `TryGetTenantListAsync` and `SetTenantListAsync` of `ITenantCacheBackend`.
-- The README describes the setup with Redis.
-
-### 0.17.0 (2026-12-04)
-
-- The first version: `FusionCacheTenantBackend` and `UseFusionTenantCache` (D413).

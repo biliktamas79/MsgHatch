@@ -117,9 +117,3 @@ The message types stay in their packages, with no MsgHatch type. The producers d
 ## Trimming and native AOT
 
 The package sets no `IsAotCompatible`, because MassTransit 8 serializes with reflection and makes code at run time. Each public method of its setup classes has `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`, so a host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call.
-
-## Version history
-
-### 0.21.0 (2026-12-05)
-
-- The first version: the inbound MassTransit adapter with `UseMassTransitInbound` and `MsgHatchConsumer<TEvent>` (D415 to D424).

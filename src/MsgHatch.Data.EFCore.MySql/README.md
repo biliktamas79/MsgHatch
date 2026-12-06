@@ -124,37 +124,3 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
   }
 }
 ```
-
-## Version history
-
-### 0.19.0 (2026-12-04)
-
-- `UseEntityFrameworkMySqlStores` has `RequiresUnreferencedCode` and `RequiresDynamicCode` (D400), because EF Core is not trim-safe. A host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call in its normal build, and not only IL2104 at publish. A host that does not trim gets no change, and no signature changes.
-
-### 0.17.0 (2026-12-04)
-
-- The new migration `AddTenantEntry` creates the table `MsgHatchTenantEntry` of the tenant registry (D391), and `MigrateMsgHatchAsync` applies it. With `RequireCurrentSchema`, a host fails at its start until the migration is applied.
-
-### 0.16.1 (2026-12-03)
-
-- The parameter `connectionString` of the setup methods tells that it is the connection string of the store contexts, and that it names the MySQL database of the context of the host (E-10).
-
-### 0.16.0 (2026-12-02)
-
-- The README uses the synchronous `ScriptMsgHatchMigrations` of `MsgHatch.Data.EFCore` 0.16.0 (D379).
-- `UseEntityFrameworkMySqlStores` and `UseEntityFrameworkMySqlStores<TContext>` take the optional hook `Action<MySqlDbContextOptionsBuilder>` for the MySQL options, for example a retry on a transient failure, as the SQL Server and PostgreSQL setups do (D385).
-- The new migration `QueryIndexes` adds the indexes `IX_Inbox_Purge`, `IX_Outbox_Purge`, and `IX_Outbox_Pending`, and `MigrateMsgHatchAsync` applies it (D385).
-- The new migration `FlagsAsNumber` drops the indexes `IX_Inbox_Flags` and `IX_Outbox_Flags`, changes the column `Flags` of the inbox and the outbox to `bigint`, and turns the text `Test` into 1 and each other text into 0 (D375). Its `Down` turns the numbers back into text, and creates the indexes again. `MigrateMsgHatchAsync` applies it.
-
-### 0.9.0 (2026-11-26)
-
-- `UseEntityFrameworkMySqlStores<TContext>` selects the stores with the inbox in the transaction of the context `TContext` of the host (D331, D332). The context gets the dialect of MySQL and the MsgHatch options of the store contexts.
-- `MySqlStoreDialect.CustomizeEntity` makes each text of a fixed length `varchar` on the inbox table in a context of the host (D331). The tables of `MsgHatchDbContext` do not change.
-
-### 0.7.1 (2026-11-26)
-
-- The package has the MsgHatch icon. The code and the API do not change.
-
-### 0.7.0 (2026-11-25)
-
-- The first version: `UseEntityFrameworkMySqlStores`, the dialect `MySqlStoreDialect` with the collation `utf8mb4_bin` and the tables with the prefix `MsgHatch`, and the migrations of `MsgHatchDbContext` for MySQL.
