@@ -7376,13 +7376,27 @@ Tests, each one failed first:
 - Item 1 has no permanent test (checked fact). A probe shows the settings of the factory.
 - The `ReadmeUnitTests` of `MsgHatch.Dispatch.RabbitMq` check its regions and its options table.
 
-Commits, one for each concern, with its tests and its README:
-1. "Plan phase 78 with D472 and D473 of the blockers of the library review"
-2. "Check the name of the server certificate in the RabbitMQ dispatch signal" (items 1 and 3)
-3. "Read a verification row with a tenant or an address target with no id" (item 2)
-4. "Raise the version to 0.24.3" (item 4)
+Commits, one for each concern, with its tests and its README (status: done, version 0.24.3):
+1. `56a703c` "Plan phase 78 with D472 and D473 of the blockers of the library review"
+2. `6cd7235` "Check the name of the server certificate in the RabbitMQ dispatch signal" (items 1 and 3)
+3. `06d7406` "Read a verification row with a tenant or an address target with no id" (item 2)
+4. `64bf29d` "Raise the version to 0.24.3" (item 4)
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 0.24.3, and `pwsh ./aot-check.ps1` passes with no change of its list.
+
+Checked facts of the implementation (2026-12-06), on Windows 11 build 26300 with the .NET SDK 10.0.404, with no download:
+
+| Fact | Source |
+|---|---|
+| The owner asked for the 2 fixes right after the review, so the code of items 1 and 2 came before this plan. The facts of the code in the plan are from `2c6a0d9`. | `git show 2c6a0d9` |
+| Two commits come before the commits of the phase. The commit `109ff7c` removes the version histories from the 48 package READMEs, and adds the archive `docs/history-0.x.md` (D471). The commit `2f84c94` adds the sentence of the Razor class library to the READMEs of the 4 admin UI packages. | `git log` |
+| A `ConnectionFactory` of `RabbitMQ.Client` 7.2.2 with the URI `amqps://broker.example:5671` has `Ssl.Enabled` true, `Ssl.ServerName` `broker.example`, and `Ssl.AcceptablePolicyErrors` `RemoteCertificateNameMismatch`. A set of `Ssl.AcceptablePolicyErrors` to `None` after the `Uri` gives `None`. The same set before the `Uri` gives `RemoteCertificateNameMismatch` again, so the order of the initializer is a part of the fix. With the scheme `amqp` and the same set, `Ssl.Enabled` stays false. The one login mechanism of the factory is PLAIN. | A PowerShell probe on `RabbitMQ.Client.dll` 7.2.2 of the test output |
+| A temporary unit test resolved the signal with an `amqps` URI, and read its private factory through reflection: `RemoteCertificateNameMismatch` before the fix, and `None` after it. The test is not in the repository, because the tests use only the public API. | The probe of the session that made the fix |
+| Item 1 has no permanent test. A test of the name check needs a server certificate that the machine trusts for another name. So it needs a test root in the trust store of the machine, or a broker with such a certificate. A change of the order of the initializer fails no test, so the comment at the factory is the only guard. | The probes |
+| The new test `..._R22` failed first: `ToReport` gave an error for the row with the address target. With `RoutingVerificationResponse.cs` of `2c6a0d9` and the new tests, 1 of the 73 tests failed, the test `..._R22`. A break that accepts an empty id for each kind failed the row "a user target with no id". Each restore was a copy with a new time, and equal to its backup. | The first run and the 2 break runs |
+| `TargetOf` accepts a tenant target with an id, as before the fix, and `DeliveryRequestValues.TargetOf` refuses one. `src/MsgHatch.Subscriptions` builds no tenant target, so no report has such a row. | A search of `DeliveryTargetKind.Tenant` in `src/MsgHatch.Subscriptions` |
+| Before the commits, with the same code, `MsgHatch.Dispatch.RabbitMq.Tests.Integration` passes its 12 tests on the local broker, with no skip. | The test program |
+| On `main` at `64bf29d`, `pwsh ./coverage.ps1` passes: one build of the solution with no warning and no error, 54 test projects with `--no-build`, 9639 tests passed, 2 skipped, 0 failed, and a line coverage of 96.3 %. `pwsh ./pack.ps1` passes with 46 packages of 0.24.3, and `pwsh ./aot-check.ps1` passes with the 34 AOT packages and no change of its list. | The 3 scripts, with each restore from the local package cache |
 
 ### Later phases
 
