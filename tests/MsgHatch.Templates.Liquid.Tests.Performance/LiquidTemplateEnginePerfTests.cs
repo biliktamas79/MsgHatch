@@ -19,8 +19,8 @@ namespace MsgHatch.Templates.Liquid.Tests.Performance;
 /// The Liquid engine (section 4.11), with the parts of the placeholder engine benchmark: the parsing of one part with and
 /// without a hit of the parsed template cache, the rendering of one prepared part with and without a <c>render</c> partial,
 /// and the composition of one email of 3 parts. The engine class is internal, so the setup methods build it with
-/// <c>AsEmail</c> and <c>LiquidTemplates.Engine</c>, with the logging wrappers off. The fixed invocation count bounds the
-/// number of template versions of the run with no cache hit, because the parsed template cache keeps each one.
+/// <c>AsEmail</c> and <c>LiquidTemplates.Engine</c>, with the logging wrappers off. The fixed job bounds the versions that
+/// the test store makes before the measurement, and the parsed template cache clears itself at its limit (D500).
 /// </summary>
 [MemoryDiagnoser]
 [SimpleJob(warmupCount: 5, iterationCount: 20, invocationCount: _invocationsPerIteration)]

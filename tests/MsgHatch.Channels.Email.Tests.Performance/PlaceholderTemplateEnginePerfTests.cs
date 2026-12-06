@@ -18,8 +18,8 @@ namespace MsgHatch.Channels.Email.Tests.Performance;
 
 /// <summary>
 /// The placeholder engine (section 4.11): the parsing and binding of one part with and without a hit of the parsed template
-/// cache, the rendering of one prepared part, and the composition of one email of 3 parts. The fixed invocation count bounds
-/// the number of template versions of the run with no cache hit, because the parsed template cache keeps each one.
+/// cache, the rendering of one prepared part, and the composition of one email of 3 parts. The fixed job bounds the versions
+/// that the test store makes before the measurement, and the parsed template cache clears itself at its limit (D500).
 /// </summary>
 [MemoryDiagnoser]
 [SimpleJob(warmupCount: 5, iterationCount: 20, invocationCount: _invocationsPerIteration)]
@@ -51,8 +51,9 @@ public class PlaceholderTemplateEnginePerfTests
     public void Setup()
     {
         var options = Options.Create(new MsgHatchOptions());
-        _hits = new PlaceholderTemplateEngine<PerfPayload>(tenantStore: null, PerfTemplateStore.OneVersion(), options);
-        _misses = new PlaceholderTemplateEngine<PerfPayload>(tenantStore: null, PerfTemplateStore.NewVersions(_maxInvocations), options);
+        var cacheOptions = Options.Create(new TemplateCacheOptions());
+        _hits = new PlaceholderTemplateEngine<PerfPayload>(tenantStore: null, PerfTemplateStore.OneVersion(), options, cacheOptions);
+        _misses = new PlaceholderTemplateEngine<PerfPayload>(tenantStore: null, PerfTemplateStore.NewVersions(_maxInvocations), options, cacheOptions);
         _template = _hits.PrepareAsync(_request, default).GetAwaiter().GetResult().Value;
         _composer = ComposerOfTheSetup();
     }

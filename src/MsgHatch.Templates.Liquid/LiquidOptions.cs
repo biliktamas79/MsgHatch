@@ -19,13 +19,14 @@ internal static class LiquidOptions<TPayload>
 {
     private const int _outputLimit = 1_000_000;
 
-    /// <summary>Gets the options with the member types of the assembly of the payload only.</summary>
-    public static TemplateOptions Options { get; } = Create([]);
-
-    /// <summary>Builds the options with the member types of the assembly of the payload and of the assemblies of the host.</summary>
+    /// <summary>
+    /// Builds the options with the member types of the assembly of the payload and of the assemblies of the host, and a cache
+    /// of the parsed partials with the limit of <see cref="TemplateCacheOptions.MaxEntries"/> (D500).
+    /// </summary>
     /// <param name="hostAssemblies">The assemblies that the host adds.</param>
+    /// <param name="maxEntries">The limit of the entries of the cache of the parsed partials.</param>
     /// <returns>The options.</returns>
-    public static TemplateOptions Create(IReadOnlyCollection<Assembly> hostAssemblies)
+    public static TemplateOptions Create(IReadOnlyCollection<Assembly> hostAssemblies, int maxEntries)
     {
         HashSet<Assembly> assemblies = [typeof(TPayload).Assembly, .. hostAssemblies];
         var memberTypes = new HashSet<Type>();
@@ -42,7 +43,7 @@ internal static class LiquidOptions<TPayload>
                 $"Each name of the template must be a property of the payload or a variable of the template. The name {name} is unknown."))
             .WithMemberAccessStrategy(() => access)
             .WithFileProvider(LiquidPartials.Provider)
-            .WithTemplateCache(new LiquidPartialCache())
+            .WithTemplateCache(new LiquidPartialCache(maxEntries))
             .WithDefaultFileExtension(string.Empty)
             .Build();
     }

@@ -6,13 +6,13 @@ namespace MsgHatch.Templates.Liquid;
 
 /// <summary>
 /// The parsed partials of one set of Fluid options (D482, D491). Fluid keeps each parsed partial here under the cache key
-/// of <see cref="LiquidPartials"/>, which has the number of the parse cache of the store. The cache holds at most 1,024
-/// entries.
+/// of <see cref="LiquidPartials"/>, which has the number of the parse cache of the store. The cache holds about
+/// <c>MaxEntries</c> of <see cref="TemplateCacheOptions"/> entries, and parallel adds can exceed the limit by a few entries
+/// (D500).
 /// </summary>
-internal sealed class LiquidPartialCache : ITemplateCache
+/// <param name="maxEntries">The limit of the entries.</param>
+internal sealed class LiquidPartialCache(int maxEntries) : ITemplateCache
 {
-    private const int _maxEntries = 1_024;
-
     private readonly ConcurrentDictionary<string, (DateTimeOffset LastModified, IFluidTemplate Template)> _templates = new(StringComparer.Ordinal);
 
     public bool TryGetTemplate(string path, DateTimeOffset lastModified, [MaybeNullWhen(false)] out IFluidTemplate template)
@@ -27,10 +27,10 @@ internal sealed class LiquidPartialCache : ITemplateCache
         return false;
     }
 
-    // ponytail: a clear at the limit, an eviction of the oldest entry if the hosts use more than 1,024 parsed partials
+    // ponytail: a clear at about MaxEntries with no lock, an eviction of the oldest entry if the hosts use more parsed partials
     public void SetTemplate(string path, DateTimeOffset lastModified, IFluidTemplate template)
     {
-        if (_templates.Count >= _maxEntries && !_templates.ContainsKey(path))
+        if (_templates.Count >= maxEntries && !_templates.ContainsKey(path))
         {
             _templates.Clear();
         }

@@ -15,7 +15,7 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(FileTemplateOptions));
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(FileTemplateOptions), typeof(TemplateCacheOptions));
 
     [Fact]
     public async Task UseFileTemplates_SettingsOfTheReadme_ResolvesTheTemplateStore()

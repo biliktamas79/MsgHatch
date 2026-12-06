@@ -339,6 +339,60 @@ public sealed partial class LiquidTemplateEngineUnitTests
         Assert.Equal(expectedOfTheFirstPartial, outcome);
     }
 
+    [Theory]
+    [InlineData(2, "First changed")]
+    [InlineData(3, "First")]
+    public async Task PrepareAsync_ThirdVersionOfATemplate_ClearsTheCacheAtMaxEntries_D500(int maxEntries, string expectedOfTheFirstVersion)
+    {
+        // Arrange
+        var id = Guid.NewGuid().ToString();
+        var sources = new Dictionary<TemplateLookup, TemplateSource> { [ABodyLookup("en")] = new(new(id, 1), "First") };
+        await using var provider = AProviderWith(FixedKeyTemplateStores.With(sources), tenantStore: null, LiquidTemplates.Engine, maxEntries);
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ITemplateEngine<OrderEmail>>();
+        await engine.PrepareAsync(ARequest(kind: TemplatePartKind.Html), Ct);
+        sources[ABodyLookup("en")] = new(new(id, 2), "Second");
+        await engine.PrepareAsync(ARequest(kind: TemplatePartKind.Html), Ct);
+        sources[ABodyLookup("en")] = new(new(id, 3), "Third");
+        await engine.PrepareAsync(ARequest(kind: TemplatePartKind.Html), Ct);
+        sources[ABodyLookup("en")] = new(new(id, 1), "First changed"); // a parse shows the changed text of the first version
+
+        // Act
+        var outcome = await OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html), APayload());
+
+        // Assert
+        Assert.Equal(expectedOfTheFirstVersion, outcome);
+    }
+
+    [Theory]
+    [InlineData(2, "second")]
+    [InlineData(3, "first")]
+    public async Task RenderAsync_ThirdPartialOfTheOptions_ClearsTheCacheOfThePartialsAtMaxEntries_D500(int maxEntries, string expectedOfTheFirstPartial)
+    {
+        // Arrange
+        var firstKey = FixedKeyTemplateStores.ANewKey();
+        var sources = new Dictionary<TemplateLookup, TemplateSource>
+        {
+            [APartialLookup("p1", "en")] = new(firstKey, "first"),
+            [APartialLookup("p2", "en")] = new(FixedKeyTemplateStores.ANewKey(), string.Empty),
+            [APartialLookup("p3", "en")] = new(FixedKeyTemplateStores.ANewKey(), string.Empty),
+            [ABodyLookup("en")] = new(FixedKeyTemplateStores.ANewKey(), "{% render 'p1' %}{% render 'p2' %}{% render 'p3' %}"),
+            [ABodyLookup("en") with { Part = "check" }] = new(FixedKeyTemplateStores.ANewKey(), "{% render 'p1' %}"),
+        };
+        await using var provider = AProviderWith(
+            FixedKeyTemplateStores.With(sources), tenantStore: null, LiquidTemplates.EngineWith(typeof(OrderEmail).Assembly), maxEntries);
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ITemplateEngine<OrderEmail>>();
+        await OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html), APayload());
+        sources[APartialLookup("p1", "en")] = new(firstKey, "second"); // a parse shows the changed text of the first partial
+
+        // Act
+        var outcome = await OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html) with { Part = "check" }, APayload());
+
+        // Assert
+        Assert.Equal(expectedOfTheFirstPartial, outcome);
+    }
+
     [Fact]
     public async Task RenderAsync_StoreErrorOfAPartial_GivesTheErrorOfTheStore()
     {
@@ -397,9 +451,11 @@ public sealed partial class LiquidTemplateEngineUnitTests
         new(TemplatePartials.Type, language, Scope: null, name, TemplatePartKind.Html);
 
     private static ServiceProvider AProviderWith(
-        ITemplateStore sharedStore, Func<IServiceProvider, TenantKey, ITemplateStore>? tenantStore, ITemplateEngineFactory engine)
+        ITemplateStore sharedStore, Func<IServiceProvider, TenantKey, ITemplateStore>? tenantStore, ITemplateEngineFactory engine, int? maxEntries = null)
     {
-        var services = TestHost.CreateServices();
+        var services = TestHost.CreateServices(configuration: maxEntries is { } limit
+            ? new Dictionary<string, string?> { ["MsgHatch:TemplateCache:MaxEntries"] = limit.ToString(CultureInfo.InvariantCulture) }
+            : null);
         var builder = services.AddMsgHatch(static o => o.DefaultLanguage = "en").UseTemplateStore(_ => sharedStore);
         if (tenantStore is not null)
         {

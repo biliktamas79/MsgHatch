@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Fluid;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates;
 
@@ -36,21 +37,25 @@ public static class LiquidTemplates
         return new Factory([.. memberAssemblies]);
     }
 
+    /// <summary>The factory of the engines. It builds the Fluid options one time for each payload type and each limit of the parse caches (D500).</summary>
     private sealed class Factory(Assembly[] memberAssemblies) : ITemplateEngineFactory
     {
-        private readonly ConcurrentDictionary<Type, TemplateOptions> _options = new();
+        private readonly ConcurrentDictionary<(Type Payload, int MaxEntries), TemplateOptions> _options = new();
 
         public string Name => "liquid";
 
-        public ITemplateEngine<TPayload> Create<TPayload>(IServiceProvider tenantServices, TenantKey key) =>
-            new LiquidTemplateEngine<TPayload>(
+        public ITemplateEngine<TPayload> Create<TPayload>(IServiceProvider tenantServices, TenantKey key)
+        {
+            var maxEntries = tenantServices.GetRequiredService<IOptions<TemplateCacheOptions>>().Value.MaxEntries;
+            return new LiquidTemplateEngine<TPayload>(
                 TemplateSelector.For(tenantServices, key),
                 tenantServices.GetRequiredService<TimeProvider>(),
-                OptionsOf<TPayload>());
+                OptionsOf<TPayload>(maxEntries),
+                maxEntries);
+        }
 
-        private TemplateOptions OptionsOf<TPayload>() =>
-            memberAssemblies.Length == 0
-                ? LiquidOptions<TPayload>.Options
-                : _options.GetOrAdd(typeof(TPayload), static (_, assemblies) => LiquidOptions<TPayload>.Create(assemblies), memberAssemblies);
+        private TemplateOptions OptionsOf<TPayload>(int maxEntries) =>
+            _options.GetOrAdd(
+                (typeof(TPayload), maxEntries), static (key, assemblies) => LiquidOptions<TPayload>.Create(assemblies, key.MaxEntries), memberAssemblies);
     }
 }

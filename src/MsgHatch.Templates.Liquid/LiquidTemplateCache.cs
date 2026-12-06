@@ -11,15 +11,15 @@ namespace MsgHatch.Templates.Liquid;
 /// <summary>
 /// The parsed Liquid templates of one template store (D210, D482, D491). Each <see cref="TemplateKey"/> is parsed one time
 /// for the life of the instance. Each store has its own instance, which lives as long as the store, so two stores with the
-/// same key and other texts give two templates. An instance holds at most 1,024 entries, and has a number from a counter
-/// of the process that starts at 1, which the cache key of a partial uses. A match with no store gets no cache and the
+/// same key and other texts give two templates. An instance holds about <c>MaxEntries</c> of
+/// <see cref="TemplateCacheOptions"/> entries, which the first engine that uses the store gives, and parallel adds can exceed
+/// the limit by a few entries (D500). It has a number from a counter of the process that starts at 1, which the cache key of
+/// a partial uses. A match with no store gets no cache and the
 /// number 0. A text with a parse error is parsed again on each lookup, so that its error stays visible. A text with a
 /// <c>{% liquid %}</c> tag (D226) or an <c>include</c> tag (D390) is a parse error.
 /// </summary>
 internal sealed partial class LiquidTemplateCache
 {
-    private const int _maxEntries = 1_024;
-
     private static readonly FluidParser _parser = new();
 
     private static readonly ConditionalWeakTable<ITemplateStore, LiquidTemplateCache> _caches = new();
@@ -28,15 +28,21 @@ internal sealed partial class LiquidTemplateCache
 
     private readonly ConcurrentDictionary<TemplateKey, IFluidTemplate> _templates = new();
 
-    private LiquidTemplateCache() => Number = Interlocked.Increment(ref _lastNumber);
+    private readonly int _maxEntries;
+
+    private LiquidTemplateCache(int maxEntries)
+    {
+        Number = Interlocked.Increment(ref _lastNumber);
+        _maxEntries = maxEntries;
+    }
 
     private int Number { get; }
 
-    public static ErrorOr<IFluidTemplate> GetOrParse(TemplateMatch match) =>
-        match.Store is { } store ? Of(store).GetOrParseOfTheStore(match.Source) : Parse(match.Source);
+    public static ErrorOr<IFluidTemplate> GetOrParse(TemplateMatch match, int maxEntries) =>
+        match.Store is { } store ? Of(store, maxEntries).GetOrParseOfTheStore(match.Source) : Parse(match.Source);
 
     /// <summary>The number of the instance of the store of a match, or 0 for a match with no store (D491).</summary>
-    public static int NumberOf(TemplateMatch match) => match.Store is { } store ? Of(store).Number : 0;
+    public static int NumberOf(TemplateMatch match, int maxEntries) => match.Store is { } store ? Of(store, maxEntries).Number : 0;
 
     /// <summary>Parses a text with no cache entry, for the check before a write (D219).</summary>
     public static ErrorOr<IFluidTemplate> Parse(TemplateSource source) =>
@@ -50,7 +56,11 @@ internal sealed partial class LiquidTemplateCache
                         $"The template {source.Key.Id} must not have an include tag, because the engine reads a partial only with render. Use a render tag in its place.")
                     : ErrorOr<IFluidTemplate>.ForValue(template);
 
-    private static LiquidTemplateCache Of(ITemplateStore store) => _caches.GetValue(store, static _ => new LiquidTemplateCache());
+    private static LiquidTemplateCache Of(ITemplateStore store, int maxEntries) =>
+        _caches.TryGetValue(store, out var cache) ? cache : NewOf(store, maxEntries);
+
+    private static LiquidTemplateCache NewOf(ITemplateStore store, int maxEntries) =>
+        _caches.GetValue(store, _ => new LiquidTemplateCache(maxEntries));
 
     private ErrorOr<IFluidTemplate> GetOrParseOfTheStore(TemplateSource source)
     {
@@ -63,7 +73,7 @@ internal sealed partial class LiquidTemplateCache
         return parsed.IsError ? parsed : ErrorOr<IFluidTemplate>.ForValue(Add(source.Key, parsed.Value));
     }
 
-    // ponytail: a clear at the limit, an eviction of the oldest entry if a store has more than 1,024 parsed templates in use
+    // ponytail: a clear at about MaxEntries with no lock, an eviction of the oldest entry if a store has more parsed templates in use
     private IFluidTemplate Add(TemplateKey key, IFluidTemplate template)
     {
         if (_templates.Count >= _maxEntries)

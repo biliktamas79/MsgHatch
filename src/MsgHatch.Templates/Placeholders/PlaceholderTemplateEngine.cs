@@ -18,22 +18,28 @@ public sealed class PlaceholderTemplateEngine<TPayload> : ITemplateEngine<TPaylo
     where TPayload : IPlaceholderPayload<TPayload>
 {
     private readonly TemplateSelector _selector;
+    private readonly int _maxEntries;
 
     /// <summary>Makes the engine of one tenant key.</summary>
     /// <param name="tenantStore">The template store of the tenant, or null for no tenant or no tenant template store.</param>
     /// <param name="sharedStore">The shared template store, or null when none is registered.</param>
     /// <param name="options">The options, with the default language of the fallback.</param>
-    public PlaceholderTemplateEngine(ITemplateStore? tenantStore, ITemplateStore? sharedStore, IOptions<MsgHatchOptions> options)
-        : this(new TemplateSelector(tenantStore, sharedStore, (options ?? throw new ArgumentNullException(nameof(options))).Value.DefaultLanguage))
+    /// <param name="cacheOptions">The options of the parse cache of each template store (D500).</param>
+    public PlaceholderTemplateEngine(
+        ITemplateStore? tenantStore, ITemplateStore? sharedStore, IOptions<MsgHatchOptions> options, IOptions<TemplateCacheOptions> cacheOptions)
+        : this(new TemplateSelector(tenantStore, sharedStore, (options ?? throw new ArgumentNullException(nameof(options))).Value.DefaultLanguage), cacheOptions)
     {
     }
 
     /// <summary>Makes the engine of one tenant key with a template selector.</summary>
     /// <param name="selector">The template selector of the tenant key.</param>
-    public PlaceholderTemplateEngine(TemplateSelector selector)
+    /// <param name="cacheOptions">The options of the parse cache of each template store (D500).</param>
+    public PlaceholderTemplateEngine(TemplateSelector selector, IOptions<TemplateCacheOptions> cacheOptions)
     {
         ArgumentNullException.ThrowIfNull(selector);
+        ArgumentNullException.ThrowIfNull(cacheOptions);
         _selector = selector;
+        _maxEntries = cacheOptions.Value.MaxEntries;
     }
 
     /// <inheritdoc/>
@@ -45,7 +51,7 @@ public sealed class PlaceholderTemplateEngine<TPayload> : ITemplateEngine<TPaylo
             return source.Error;
         }
 
-        var template = ParsedTemplateCache<TPayload>.GetOrParse(source.Value);
+        var template = ParsedTemplateCache<TPayload>.GetOrParse(source.Value, _maxEntries);
         return template.IsError ? template.Error : ErrorOr<ITemplate<TPayload>>.ForValue(template.Value);
     }
 

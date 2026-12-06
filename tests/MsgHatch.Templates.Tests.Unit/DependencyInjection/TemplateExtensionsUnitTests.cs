@@ -3,13 +3,15 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.DependencyInjection;
+using MsgHatch.Templates.Placeholders;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
+using NSubstitute;
 
 namespace MsgHatch.Templates.Tests.Unit.DependencyInjection;
 
 /// <summary>
-/// The options of <c>UseFileTemplates</c> under the root of the configuration sections (D328, D329), and the folder of
-/// each tenant of <c>UseTenantFileTemplates</c> (D385).
+/// The options of <c>UseFileTemplates</c> and of the parse caches under the root of the configuration sections (D328, D329,
+/// D500), and the folder of each tenant of <c>UseTenantFileTemplates</c> (D385).
 /// </summary>
 public sealed class TemplateExtensionsUnitTests(TemplateFolder folder) : IClassFixture<TemplateFolder>
 {
@@ -51,6 +53,40 @@ public sealed class TemplateExtensionsUnitTests(TemplateFolder folder) : IClassF
 
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
+    }
+
+    [Fact]
+    public async Task AddTemplateEngine_ConfigSectionPath_BindsTheCacheOptionsUnderTheRoot_D500()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["Messaging:TemplateCache:MaxEntries"] = "7",
+            ["MsgHatch:TemplateCache:MaxEntries"] = "9",
+        });
+        services.AddMsgHatch(configSectionPath: "Messaging").UseTemplateStore(_ => Substitute.For<ITemplateStore>())
+            .AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TemplateCacheOptions>>().Value;
+
+        // Assert
+        Assert.Equal(7, options.MaxEntries);
+    }
+
+    [Fact]
+    public void AddTemplateEngine_TwoRegistrations_BindsTheCacheOptionsOneTime_D500()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        var builder = services.AddMsgHatch().UseTemplateStore(_ => Substitute.For<ITemplateStore>());
+
+        // Act
+        builder.AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>).AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>, messageType: "OtherEvent");
+
+        // Assert
+        Assert.Single(services, static descriptor => descriptor.ServiceType == typeof(IConfigureOptions<TemplateCacheOptions>));
     }
 
     [Fact]

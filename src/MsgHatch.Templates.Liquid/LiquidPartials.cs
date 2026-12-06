@@ -18,7 +18,8 @@ namespace MsgHatch.Templates.Liquid;
 /// <param name="language">The language of the request.</param>
 /// <param name="scope">The template scope of the request.</param>
 /// <param name="kind">The kind of the part that renders the partials.</param>
-internal sealed class LiquidPartials(TemplateSelector selector, string language, string? scope, TemplatePartKind kind)
+/// <param name="maxEntries">The limit of the entries of the parse cache of a template store that the number makes (D500).</param>
+internal sealed class LiquidPartials(TemplateSelector selector, string language, string? scope, TemplatePartKind kind, int maxEntries)
 {
     private const string _partialsKey = "MsgHatch.Partials";
     private const string _storeErrorKey = "MsgHatch.PartialsStoreError";
@@ -52,7 +53,7 @@ internal sealed class LiquidPartials(TemplateSelector selector, string language,
         return new TemplateSourceInfo(
             DateTimeOffset.UnixEpoch,
             _ => ValueTask.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(source.Text), writable: false)),
-            string.Create(CultureInfo.InvariantCulture, $"{LiquidTemplateCache.NumberOf(match.Value)}|{source.Key.Id}|{source.Key.Version}"));
+            string.Create(CultureInfo.InvariantCulture, $"{LiquidTemplateCache.NumberOf(match.Value, maxEntries)}|{source.Key.Id}|{source.Key.Version}"));
     }
 
     private static void KeepStoreError(Error error, TemplateContext context)

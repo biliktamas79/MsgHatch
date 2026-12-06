@@ -127,6 +127,8 @@ public static class TemplateExtensions
     /// its logging wrapper (D126, D213), with the parts that the channel reads (D220). The registrations of one payload
     /// type must give the same engine factory, and with the role <see cref="MsgHatchRoles.Consumer"/> each registration
     /// needs a template store (D62). The template commands check a written text of a declared part with this engine (D219).
+    /// The first registration binds <see cref="TemplateCacheOptions"/> from the section <c>TemplateCache</c> under the root of
+    /// <c>AddMsgHatch</c>, by default <c>MsgHatch:TemplateCache</c> (D500).
     /// </summary>
     /// <typeparam name="TEvent">The type of the domain event.</typeparam>
     /// <typeparam name="TPayload">The payload type.</typeparam>
@@ -154,6 +156,7 @@ public static class TemplateExtensions
             new EngineSelection(
                 typeof(TPayload), registration, engineName, engine, payload.Type, [.. parts], CheckWithTheEngineOfTheKey<TPayload>,
                 RenderWithTheEngineOfTheKey<TPayload>));
+        BindTheCacheOptions(payload.Parent);
         AddManager(payload.Parent).AddTenantService(ServiceLifetime.Scoped, engine, TemplateLoggers.Wrap);
         return payload;
     }
@@ -243,6 +246,19 @@ public static class TemplateExtensions
         builder
             .AddDefaultTenantService<ITemplateQueries>(ServiceLifetime.Scoped, TemplateManager.For, TemplateLoggers.Wrap)
             .AddDefaultTenantService<ITemplateCommands>(ServiceLifetime.Scoped, TemplateManager.For, TemplateLoggers.Wrap);
+
+    private static void BindTheCacheOptions(MsgHatchBuilder builder)
+    {
+        var setup = TemplateSetup.Of(builder.Services);
+        if (setup.BindsTheCacheOptions)
+        {
+            return;
+        }
+
+        setup.BindsTheCacheOptions = true;
+        builder.Services.AddOptions<TemplateCacheOptions>().BindConfiguration(builder.SectionPathOf(TemplateCacheOptions.SectionKey)).ValidateOnStart();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TemplateCacheOptions>, TemplateCacheOptionsValidator>());
+    }
 
     private static MsgHatchBuilder AddSharedStore(MsgHatchBuilder builder, Func<IServiceProvider, ITemplateStore> factory, string setupMethod)
     {

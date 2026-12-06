@@ -47,6 +47,13 @@ A store of the host implements `ITemplateStore`. When it also implements `ITempl
 |---|---|---|---|
 | `RootPath` | `string` | none | Required. The folder of the template files. |
 
+The first registration of a template engine binds `TemplateCacheOptions` from the section `TemplateCache` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateCache`. A cache reads the value one time, so a change needs a restart of the host.
+
+[//]: # (options: TemplateCacheOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `MaxEntries` | `int` | `1024` | From 1 to 1,000,000. The limit of each parse cache: the parsed templates of one template store for each engine, and the parsed partials of the Liquid engine. An add at the limit clears the cache first. The limit is not exact: parallel adds can exceed it by a few entries, so a cache holds about this count. |
+
 [//]: # (snippet: options)
 ```json
 {
@@ -95,4 +102,4 @@ The benchmarks of the repository give these figures for version 0.16.1. They ran
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store. A host with a real template store gets fewer operations in one second.
 
-The engine parses each template version of a template store one time, and keeps the parsed template in the cache of that store, which holds at most 1,024 parsed templates. So only the first use of a version has the cost of a parse.
+The engine parses each template version of a template store one time, and keeps the parsed template in the cache of that store, which holds about `MaxEntries` of `TemplateCacheOptions` parsed templates, by default 1,024. So only the first use of a version has the cost of a parse.

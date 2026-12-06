@@ -17,7 +17,7 @@ namespace MsgHatch.Templates.Tests.Unit.Placeholders;
 /// </summary>
 public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestData testData)
     : TemplateEngineTestsBase<PlaceholderTemplateEngine<OrderEmail>>(
-        new PlaceholderTemplateEngine<OrderEmail>(tenantStore: null, testData.Store, Options.Create(new MsgHatchOptions())), testData),
+        new PlaceholderTemplateEngine<OrderEmail>(tenantStore: null, testData.Store, Options.Create(new MsgHatchOptions()), Options.Create(new TemplateCacheOptions())), testData),
         IClassFixture<PlaceholderTemplateTestData>
 {
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
@@ -181,6 +181,29 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
         Assert.Equal((expectedOfA, "B first"), (ofA, ofB));
     }
 
+    [Theory]
+    [InlineData(2, "First changed")]
+    [InlineData(3, "First")]
+    public async Task PrepareAsync_ThirdVersionOfATemplate_ClearsTheCacheAtMaxEntries_D500(int maxEntries, string expectedOfTheFirstVersion)
+    {
+        // Arrange
+        var id = Guid.NewGuid().ToString();
+        var sources = new Dictionary<TemplateLookup, TemplateSource> { [ALookup()] = new(new(id, 1), "First") };
+        var engine = EngineWith(tenantStore: null, FixedKeyTemplateStores.With(sources), maxEntries);
+        await engine.PrepareAsync(ARequest(), Ct);
+        sources[ALookup()] = new(new(id, 2), "Second");
+        await engine.PrepareAsync(ARequest(), Ct);
+        sources[ALookup()] = new(new(id, 3), "Third");
+        await engine.PrepareAsync(ARequest(), Ct);
+        sources[ALookup()] = new(new(id, 1), "First changed"); // a parse shows the changed text of the first version
+
+        // Act
+        var outcome = await OutcomeOfAsync(engine, ARequest());
+
+        // Assert
+        Assert.Equal(expectedOfTheFirstVersion, outcome);
+    }
+
     [Fact]
     public async Task PrepareAsync_SourceWithANewVersion_ParsesItAgain()
     {
@@ -240,7 +263,8 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
     {
         // Arrange
         var store = AStoreWith(PlaceholderTemplateTestData.ASource("[{{Name}}]"));
-        var engine = new PlaceholderTemplateEngine<MemoryWriterPayload>(tenantStore: null, store, Options.Create(new MsgHatchOptions { DefaultLanguage = "en" }));
+        var engine = new PlaceholderTemplateEngine<MemoryWriterPayload>(
+            tenantStore: null, store, Options.Create(new MsgHatchOptions { DefaultLanguage = "en" }), Options.Create(new TemplateCacheOptions()));
         var template = await engine.PrepareAsync(ARequest(), Ct);
 
         // Act
@@ -380,8 +404,8 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
         }
     }
 
-    private static PlaceholderTemplateEngine<OrderEmail> EngineWith(ITemplateStore? tenantStore, ITemplateStore sharedStore) =>
-        new(tenantStore, sharedStore, Options.Create(new MsgHatchOptions { DefaultLanguage = "en" }));
+    private static PlaceholderTemplateEngine<OrderEmail> EngineWith(ITemplateStore? tenantStore, ITemplateStore sharedStore, int maxEntries = 1_024) =>
+        new(tenantStore, sharedStore, Options.Create(new MsgHatchOptions { DefaultLanguage = "en" }), Options.Create(new TemplateCacheOptions { MaxEntries = maxEntries }));
 
     private static ITemplateStore AStoreWith(TemplateSource source)
     {
