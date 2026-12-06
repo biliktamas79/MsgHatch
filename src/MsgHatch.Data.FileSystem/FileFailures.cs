@@ -13,8 +13,10 @@ namespace MsgHatch.Data.FileSystem;
 /// (D397, D499). A path that is not under the root folder gives only the file name. A file with invalid JSON gives one form
 /// for each read: "The file store cannot read the JSON of the file {file}. Correct the file, or move it out of the folder of
 /// the store.", and then the type and the position of the JSON error (D498). The message of each error of an exception holds
-/// the name of the exception type and its <see cref="Exception.HResult"/>, never the text of the exception (D490). A fixed sentence of the cause comes first for a
-/// refused access, a failed file operation, and a name that is too long (D496). An <see cref="InvalidDataException"/> keeps
+/// the name of the exception type and its <see cref="Exception.HResult"/>, never the text of the exception (D490). A fixed
+/// sentence of the cause comes first for a refused access, a failed file operation, and a name that is too long. The sentence of
+/// a name that is too long gives both fixes, a shorter id or a shorter root folder, because the operating system also throws
+/// <see cref="PathTooLongException"/> for a whole path that is too long (D496). An <see cref="InvalidDataException"/> keeps
 /// its message, because the library throws it with its own text.
 /// </summary>
 internal static class FileFailures
@@ -115,8 +117,8 @@ internal static class FileFailures
     {
         PathTooLongException => new Error(
             Errors.ValidationFailed,
-            $"A file or folder name of the file store must have at most {_maxNameLength} characters, the limit of NTFS, ext4, and APFS. "
-            + $"The name comes from an id, so use a shorter id (D385). {StoreErrorTexts.WithHResult(exception)}",
+            $"A file or folder name of the file store must have at most {_maxNameLength} characters, the limit of NTFS, ext4, and APFS, "
+            + $"and the operating system also has a limit for the whole path. Use a shorter id or a shorter root folder (D385). {StoreErrorTexts.WithHResult(exception)}",
             exception),
         UnauthorizedAccessException => new Error(
             Errors.Unavailable,

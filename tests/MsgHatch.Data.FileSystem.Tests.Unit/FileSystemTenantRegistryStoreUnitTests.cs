@@ -75,15 +75,16 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
     public async Task SaveTenantAsync_TenantWhoseFileNameHasMoreThan255Characters_GivesTheRuleTheTypeNameAndTheHResultAsTheMessage_D496()
     {
         // Arrange
-        var entry = ATenantEntry(new TenantId(new string('A', 126))); // the file name has 257 characters
+        var entry = ATenantEntry(new TenantId(new string('A', 125) + "b")); // the file name has 256 characters
 
         // Act
         var error = await Store.SaveTenantAsync(entry, Ct);
 
         // Assert
+        Assert.Equal(Errors.ValidationFailed, error?.Type);
         Assert.IsType<PathTooLongException>(error?.Exception);
         Assert.Matches(
-            @"^A file or folder name of the file store must have at most 255 characters, the limit of NTFS, ext4, and APFS\. The name comes from an id, so use a shorter id \(D385\)\. PathTooLongException \(0x[0-9A-F]{8}\)$",
+            @"^A file or folder name of the file store must have at most 255 characters, the limit of NTFS, ext4, and APFS, and the operating system also has a limit for the whole path\. Use a shorter id or a shorter root folder \(D385\)\. PathTooLongException \(0x[0-9A-F]{8}\)$",
             error?.Message);
     }
 
