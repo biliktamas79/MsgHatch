@@ -115,6 +115,34 @@ public sealed class ExampleApplicationUnitTests : IDisposable
             (response.StatusCode, string.Join(' ', body.RootElement.GetProperty("items").EnumerateArray().Select(static s => s.GetProperty("messageType").GetString()).Order())));
     }
 
+    [Fact]
+    public async Task MeRoute_TokenWithTheClaimTenant_GivesTheSubscriptionsOfUser1OfThatTenant_D476()
+    {
+        // Arrange
+        await using var example = ExampleWebApp.Build(_configuration);
+        await ExampleStartup.RunAsync(example.App.Services, Ct);
+        var north = TenantKey.For(new TenantId("north"));
+        await example.App.Services.SeedScenarioAsync(north);
+        var optOutOfA = new SubscriptionDraft(SubscriptionOwner.ForUser(new UserId("1")), new MessageType("A"), SubscriptionKind.OptOut, Channel: null, Settings: null);
+        await using (var scope = example.App.Services.CreateAsyncScope())
+        {
+            Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, north).CreateAsync(optOutOfA, Ct)).IsError);
+        }
+
+        await example.App.StartAsync(Ct);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{ExampleApplication.SubscriptionsPrefix}/me");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TokenWithClaims("1", [], tenant: "north", company: null));
+
+        // Act
+        using var response = await example.App.GetTestClient().SendAsync(request, Ct);
+
+        // Assert
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(
+            (HttpStatusCode.OK, "A B E"),
+            (response.StatusCode, string.Join(' ', body.RootElement.GetProperty("items").EnumerateArray().Select(static s => s.GetProperty("messageType").GetString()).Order())));
+    }
+
     [Theory]
     [InlineData("/channels", ExampleApplication.DeliveryAdmin, HttpStatusCode.OK)]
     [InlineData("/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/content", ExampleApplication.DeliveryContent, HttpStatusCode.NotFound)]

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Subscriptions.Management;
 
 namespace MsgHatch.Subscriptions.AspNetCore;
@@ -14,9 +16,11 @@ public static class SubscriptionEndpoints
     /// <c>POST {prefix}/verification</c> of <see cref="Verification.IRoutingVerifier"/> (D163). Each route takes the optional
     /// query parameter <c>tenantId</c>, and uses the services of <see cref="TenantKey.For"/> that tenant, or of
     /// <see cref="TenantKey.None"/>, when <see cref="SubscriptionEndpointOptions.CanAccess"/> allows it (D369). The routes
-    /// accept each company id and user id, so they are for administrators. Each route requires authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. The consumer adds its
-    /// policy, for example with <c>.RequireAuthorization("SubscriptionAdmin")</c>. <see cref="MapMsgHatchMySubscriptions"/>
-    /// maps the routes of the end users as a separate group (D357).
+    /// accept each company id and user id, so they are for administrators. Each route requires authorization, so the
+    /// default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its
+    /// policy on the returned group, for example with <c>.RequireAuthorization("SubscriptionAdmin")</c>, and both policies
+    /// apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
+    /// <see cref="MapMsgHatchMySubscriptions"/> maps the routes of the end users as a separate group (D357).
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -38,13 +42,21 @@ public static class SubscriptionEndpoints
     /// <summary>
     /// Maps the same endpoints as <see cref="MapMsgHatchSubscriptions"/>, with no verification, under <c>{prefix}/me</c>,
     /// for the user-level subscriptions of the signed-in user only (D154, D357). The group is apart from the group of
-    /// <see cref="MapMsgHatchSubscriptions"/>, so an authorization of one group never reaches the other. Each route requires authorization, so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply. A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
+    /// <see cref="MapMsgHatchSubscriptions"/>, so an authorization of one group never reaches the other. When the services
+    /// of <paramref name="routes"/> have an <see cref="ITenantSource"/>, the options must set
+    /// <see cref="MySubscriptionEndpointOptions.CurrentTenant"/> (D476). The method asks
+    /// <see cref="IServiceProviderIsService"/> and resolves no source, and services with no such service count as a host
+    /// with a tenant source (D494). Each route requires authorization, so the default policy of the host applies, and a host
+    /// with no authorization serves no route (D474). The host adds its policy on the returned group, and both policies apply.
+    /// A host that wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group.
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="configure">The options, with <see cref="MySubscriptionEndpointOptions.CurrentUser"/>.</param>
     /// <param name="prefix">The path of the administrator routes. The group has the path <c>{prefix}/me</c>.</param>
     /// <returns>The route group of the <c>/me</c> routes.</returns>
-    /// <exception cref="ArgumentException">The options have no <c>CurrentUser</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// The options have no <c>CurrentUser</c>, or no <c>CurrentTenant</c> in a host with a tenant source.
+    /// </exception>
     public static RouteGroupBuilder MapMsgHatchMySubscriptions(
         this IEndpointRouteBuilder routes, Action<MySubscriptionEndpointOptions> configure, string prefix = "/subscriptions")
     {
@@ -57,9 +69,20 @@ public static class SubscriptionEndpoints
             ?? throw new ArgumentException(
                 "The options of MapMsgHatchMySubscriptions must set CurrentUser, the function that gives the signed-in user. CurrentUser is null.",
                 nameof(configure));
+        if (options.CurrentTenant is null && MayHaveTenantSource(routes.ServiceProvider))
+        {
+            throw new ArgumentException(
+                "The options of MapMsgHatchMySubscriptions must set CurrentTenant, because the host has a tenant source. CurrentTenant is null. "
+                + "Set a function that gives the tenant of the signed-in user, or a function that gives null for /me routes with no tenant.",
+                nameof(configure));
+        }
+
         var group = routes.MapGroup(prefix).MapGroup(SubscriptionApiRoutes.Me).RequireAuthorization();
         HashSet<ChannelId> channels = [.. options.Channels];
         new SubscriptionRoutes(currentUser, options.CurrentTenant, channels).MapTo(group);
         return group;
     }
+
+    private static bool MayHaveTenantSource(IServiceProvider services) =>
+        services.GetService<IServiceProviderIsService>()?.IsService(typeof(ITenantSource)) ?? true;
 }

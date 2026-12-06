@@ -63,6 +63,8 @@ curl -H "Authorization: Bearer $(dotnet user-jwts create --project examples/Exam
 
 `--output token` writes only the token, so the token does not show on the screen.
 
+The `/me` routes take the tenant from the claim `tenant` of the token, for example `--claim tenant=north` (D476). A token with no such claim reads the subscriptions of no tenant.
+
 A test message has the flag `Test` of its caller (D82), and stays in the inbox and the outbox until a delete. This request deletes the test messages of all tenants, and gives the two counts, for example `{"inboxMessages":2,"outboxMessages":5}` (D291). It needs the role `DeliveryAdmin`, and a `tenantId` gives 400:
 
 ```bash

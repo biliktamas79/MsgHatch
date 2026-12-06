@@ -13,8 +13,11 @@ public sealed class MySubscriptionEndpointOptions
     public Func<ClaimsPrincipal, UserId?>? CurrentUser { get; set; }
 
     /// <summary>
-    /// Gives the tenant of the signed-in user for the <c>/me</c> routes, or null for no tenant. With no function, the
-    /// <c>/me</c> routes use <see cref="TenantKey.None"/>.
+    /// Gives the tenant of the signed-in user for the <c>/me</c> routes, or null for no tenant. It is required when the host
+    /// has an <see cref="MsgHatch.Domain.Persistence.ITenantSource"/>, so a host with tenants never puts the users of each
+    /// tenant into the store of no tenant: with no function, the map throws <see cref="ArgumentException"/> (D476, D494). A
+    /// host with tenants that wants the <c>/me</c> routes with no tenant sets <c>_ =&gt; null</c> on purpose. In a host with
+    /// no tenant source, no function gives <see cref="TenantKey.None"/>.
     /// </summary>
     public Func<ClaimsPrincipal, TenantId?>? CurrentTenant { get; set; }
 

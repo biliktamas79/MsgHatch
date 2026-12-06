@@ -127,10 +127,14 @@ public static class ExampleApplication
     /// <summary>The options of a probe endpoint: only the checks with the tag of the probe.</summary>
     private static HealthCheckOptions ProbeOf(string tag) => new() { Predicate = registration => registration.Tags.Contains(tag) };
 
-    /// <summary>The <c>/me</c> routes: the user of the token, and the channels Email and SignalR, so an end user cannot name the broker (D385).</summary>
+    /// <summary>
+    /// The <c>/me</c> routes: the user and the tenant of the token, and the channels Email and SignalR, so an end user cannot
+    /// name the broker (D385). The host has a tenant source, so it must set the tenant (D476).
+    /// </summary>
     private static void MeOptions(MySubscriptionEndpointOptions options)
     {
         options.CurrentUser = CurrentUser;
+        options.CurrentTenant = CurrentTenant;
         options.Channels.Add(EmailChannel.Id);
         options.Channels.Add(SignalRChannel.Id);
     }
@@ -143,6 +147,20 @@ public static class ExampleApplication
         ArgumentNullException.ThrowIfNull(caller);
         var user = UserId.Create(caller.FindFirstValue(ClaimTypes.NameIdentifier));
         return user.IsError ? null : user.Value;
+    }
+
+    /// <summary>
+    /// Gives the tenant of a caller from the claim <see cref="TrafficAccess.TenantClaim"/>, which the traffic rules also read.
+    /// A token with no such claim, or with a tenant id that is not valid, gives null, so the <c>/me</c> routes use the data
+    /// of no tenant.
+    /// </summary>
+    /// <param name="caller">The signed-in caller.</param>
+    /// <returns>The tenant, or null.</returns>
+    public static TenantId? CurrentTenant(ClaimsPrincipal caller)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        var tenant = TenantId.Create(caller.FindFirstValue(TrafficAccess.TenantClaim));
+        return tenant.IsError ? null : tenant.Value;
     }
 
     private static void ConfigureWolverine(WolverineOptions options)
