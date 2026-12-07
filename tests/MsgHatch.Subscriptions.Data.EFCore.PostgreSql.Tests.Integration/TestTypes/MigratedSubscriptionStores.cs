@@ -35,7 +35,7 @@ public static class MigratedSubscriptionStores
 
     /// <summary>The store of a tenant key on the database.</summary>
     public static EntityFrameworkSubscriptionStore StoreOf(PostgreSqlTestDatabase database, TenantKey key, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>
-        new(ServicesOf(database, configureOptions).GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>(), key, ScenarioContentTypes.SettingsJson);
+        new(ServicesOf(database, configureOptions).GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>(), key, ScenarioContentTypes.SettingsJson, TimeProvider.System);
 
     /// <summary>The services of both PostgreSQL setup methods on the database, one instance for each database.</summary>
     public static ServiceProvider ServicesOf(PostgreSqlTestDatabase database, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>

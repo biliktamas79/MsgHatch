@@ -34,7 +34,7 @@ public static class MigratedSubscriptionStores
 
     /// <summary>The store of a tenant key on the database.</summary>
     public static EntityFrameworkSubscriptionStore StoreOf(MySqlTestDatabase database, TenantKey key) =>
-        new(ServicesOf(database).GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>(), key, ScenarioContentTypes.SettingsJson);
+        new(ServicesOf(database).GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>(), key, ScenarioContentTypes.SettingsJson, TimeProvider.System);
 
     /// <summary>The services of both MySQL setup methods on the database, one instance for each database.</summary>
     public static ServiceProvider ServicesOf(MySqlTestDatabase database, Action<EntityFrameworkStoreOptions>? configureOptions = null) =>

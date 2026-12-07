@@ -39,6 +39,7 @@ public static class EntityFrameworkSubscriptionStoreExtensions
         return builder.UseSubscriptionStore(
             static (services, key) => new EntityFrameworkSubscriptionStore(
                 services.GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>(), key, services.GetRequiredService<ChannelSettingsJson>(),
+                services.GetRequiredService<TimeProvider>(),
                 services.GetServices<IExceptionClassifier<MsgHatchSubscriptionDbContext>>()),
             nameof(UseEntityFrameworkSubscriptionStore));
     }

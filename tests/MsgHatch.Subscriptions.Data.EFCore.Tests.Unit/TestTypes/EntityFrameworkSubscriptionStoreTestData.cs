@@ -31,7 +31,7 @@ public sealed class EntityFrameworkSubscriptionStoreTestData : ISubscriptionStor
         var data = new EntityFrameworkSubscriptionStoreTestData(new SqliteTestDatabase());
         return key =>
         {
-            var store = new EntityFrameworkSubscriptionStore(data.Contexts, key, ScenarioContentTypes.SettingsJson);
+            var store = new EntityFrameworkSubscriptionStore(data.Contexts, key, ScenarioContentTypes.SettingsJson, TimeProvider.System);
             _ofStore[store] = data;
             return store;
         };

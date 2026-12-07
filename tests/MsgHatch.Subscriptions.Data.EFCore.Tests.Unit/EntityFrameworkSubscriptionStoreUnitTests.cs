@@ -1,10 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
+using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Subscriptions.Data.EFCore.DependencyInjection;
 using MsgHatch.Subscriptions.Data.EFCore.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Subscriptions.Data.EFCore.Tests.Unit;
 
@@ -112,7 +118,7 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
         var missingDatabase = new FailingConnectionInterceptor();
         var store = new EntityFrameworkSubscriptionStore(
             new SqliteTestDatabase().ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(missingDatabase)), TenantKey.None,
-            ScenarioContentTypes.SettingsJson);
+            ScenarioContentTypes.SettingsJson, TimeProvider.System);
 
         // Act
         var error = await store.AddAsync(Scenario.S6, Ct);
@@ -126,35 +132,105 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
     {
         // Arrange
         await Store.AddAsync(Scenario.S6, Ct);
+        var time = TestHost.NewFakeTime();
         var lockedUpdates = new FailingUpdateInterceptor();
         var store = new EntityFrameworkSubscriptionStore(
             Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(lockedUpdates)), TenantKey.None,
-            ScenarioContentTypes.SettingsJson);
+            ScenarioContentTypes.SettingsJson, time);
 
         // Act
-        var error = await store.UpdateAsync(Scenario.S6 with { Revision = 2 }, 1, Ct);
+        var error = await time.AdvanceUntilDoneAsync(store.UpdateAsync(Scenario.S6 with { Revision = 2 }, 1, Ct).AsTask(), Ct);
 
         // Assert
-        Assert.Equal(((int?)503, 3), (CodeOf(error), lockedUpdates.Updates));
+        Assert.Equal(((int?)503, 5), (CodeOf(error), lockedUpdates.Updates));
     }
 
     [Theory]
     [InlineData(1, null, 2)]
-    [InlineData(3, 503, 3)]
+    [InlineData(5, 503, 5)]
     public async Task AddAsync_TransientFailureThatTheExecutionStrategyWraps_WritesAgainAsForADatabaseError_D385(
         int failures, int? expectedCode, int expectedSaves)
     {
         // Arrange
+        var time = TestHost.NewFakeTime();
         var wrappedFailures = new TransientSaveFailureInterceptor(failures);
         var store = new EntityFrameworkSubscriptionStore(
             Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(wrappedFailures)), TenantKey.None,
-            ScenarioContentTypes.SettingsJson);
+            ScenarioContentTypes.SettingsJson, time);
 
         // Act
-        var error = await store.AddAsync(Scenario.S6, Ct);
+        var error = await time.AdvanceUntilDoneAsync(store.AddAsync(Scenario.S6, Ct).AsTask(), Ct);
 
         // Assert
         Assert.Equal((expectedCode, expectedSaves), (CodeOf(error), wrappedFailures.Saves));
+    }
+
+    [Fact]
+    public async Task AddAsync_DatabaseErrorInEachTry_GivesUnavailableAfter5TriesAnd4WaitsOf10To200Milliseconds()
+    {
+        // Arrange
+        var time = TestHost.NewFakeTime();
+        var failures = new TransientSaveFailureInterceptor(5, time);
+        var services = EntityFrameworkTestHost.CreateServices(time);
+        services.AddMsgHatch().AddScenarioMessages()
+            .UseEntityFrameworkSubscriptionStore(o => o.UseSqlite(Data.Database.ConnectionString).AddInterceptors(failures));
+        await using var provider = services.Build();
+        var store = provider.GetRequiredKeyedService<ISubscriptionStore>(TenantKey.None);
+
+        // Act
+        var error = await time.AdvanceUntilDoneAsync(store.AddAsync(Scenario.S6, Ct).AsTask(), Ct);
+
+        // Assert
+        var waits = failures.SaveTimes.Zip(failures.SaveTimes.Skip(1), static (before, after) => (after - before).TotalMilliseconds);
+        Assert.Equal(((int?)503, 5, 4), (CodeOf(error), failures.Saves, waits.Count(static wait => wait is >= 10 and <= 200)));
+    }
+
+    [Fact]
+    public async Task AddAsync_DatabaseErrorInTheCheckAfterAFailedTry_WritesAgainAndStoresTheRow()
+    {
+        // Arrange
+        var time = TestHost.NewFakeTime();
+        var failures = new FailingCheckAfterFailedSaveInterceptor();
+        var store = new EntityFrameworkSubscriptionStore(
+            Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(failures)), TenantKey.None,
+            ScenarioContentTypes.SettingsJson, time);
+
+        // Act
+        var error = await time.AdvanceUntilDoneAsync(store.AddAsync(Scenario.S6, Ct).AsTask(), Ct);
+
+        // Assert
+        var stored = await Store.GetAsync(Scenario.S6.Id, Ct);
+        Assert.Equal(((int?)null, 2, 1, (Guid?)Scenario.S6.Id), (CodeOf(error), failures.Saves, failures.FailedChecks, stored.Value?.Id));
+    }
+
+    [Fact]
+    public async Task AddAsync_CancelInTheWaitBeforeATry_GivesOperationCancelledAfterOneTry()
+    {
+        // Arrange
+        var failures = new TransientSaveFailureInterceptor(1);
+        var store = new EntityFrameworkSubscriptionStore(
+            Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(failures)), TenantKey.None,
+            ScenarioContentTypes.SettingsJson, TestHost.NewFakeTime());
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var call = store.AddAsync(Scenario.S6, cancel.Token).AsTask();
+
+        // Act
+        await cancel.CancelAsync();
+        var error = await call.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal((Errors.OperationCancelled, 1), (error?.Type, failures.Saves));
+    }
+
+    [Fact]
+    public void Constructor_NullTime_Throws()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(
+            () => new EntityFrameworkSubscriptionStore(Data.Contexts, TenantKey.None, ScenarioContentTypes.SettingsJson, null!)); // time that is not valid
+
+        // Assert
+        Assert.Equal("time", exception.ParamName);
     }
 
     [Fact]

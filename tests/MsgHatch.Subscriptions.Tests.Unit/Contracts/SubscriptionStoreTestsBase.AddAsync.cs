@@ -52,9 +52,11 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
     {
         // Arrange
         var optOutForAllChannels = Scenario.S7 with { Type = Scenario.S6.Type }; // rule 2.4.2 against S6, and rule 2.4.3 against it
+        using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
 
         // Act
-        var errors = await Task.WhenAll(Store.AddAsync(Scenario.S6, Ct).AsTask(), Store.AddAsync(optOutForAllChannels, Ct).AsTask());
+        var errors = await Task.WhenAll(Store.AddAsync(Scenario.S6, linked.Token).AsTask(), Store.AddAsync(optOutForAllChannels, linked.Token).AsTask());
 
         // Assert
         Assert.Equal([null, 409], errors.Select(CodeOf).Order());

@@ -35,31 +35,46 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
 
     private const string _scopeUsers = nameof(RecipientKind.ScopeUsers);
 
-    private const int _triesOfAWrite = 3;
+    private const int _triesOfAWrite = 5;
+
+    private const int _shortestWaitMilliseconds = 10;
+
+    private const int _longestWaitMilliseconds = 200;
 
     private const int _idsPerBatch = 1_000;
+
+    /// <summary>
+    /// One try of a write runs at a time in the process, for each store of each tenant and database (D539). On an empty
+    /// or small table the serializable reads of all writers lock the same range, so overlapping tries always conflict, and
+    /// a wait before a new try cannot drain many writers. The wait and the check after a failed try stay outside the gate.
+    /// </summary>
+    private static readonly SemaphoreSlim _oneTryAtATime = new(1, 1);
 
     private readonly StoreContexts<MsgHatchSubscriptionDbContext> _contexts;
     private readonly string _tenant;
     private readonly ChannelSettingsJson _settingsJson;
+    private readonly TimeProvider _time;
 
     /// <summary>Makes the store of one tenant key on the contexts of a factory.</summary>
     /// <param name="contexts">The pooled factory of the contexts.</param>
     /// <param name="key">The tenant key of the store.</param>
     /// <param name="settingsJson">The JSON of the channel settings.</param>
+    /// <param name="time">The clock of the wait before a new try of a write (D538).</param>
     /// <param name="classifiers">
     /// The exception classifiers of the host (D141, D322). The store asks them before the dialect and its built-in mapping.
     /// Null means none.
     /// </param>
     public EntityFrameworkSubscriptionStore(
-        IDbContextFactory<MsgHatchSubscriptionDbContext> contexts, TenantKey key, ChannelSettingsJson settingsJson,
+        IDbContextFactory<MsgHatchSubscriptionDbContext> contexts, TenantKey key, ChannelSettingsJson settingsJson, TimeProvider time,
         IEnumerable<IExceptionClassifier<MsgHatchSubscriptionDbContext>>? classifiers = null)
     {
         ArgumentNullException.ThrowIfNull(contexts);
         ArgumentNullException.ThrowIfNull(settingsJson);
+        ArgumentNullException.ThrowIfNull(time);
         _contexts = new StoreContexts<MsgHatchSubscriptionDbContext>(contexts, classifiers);
         _tenant = key.Tenant?.Value ?? string.Empty;
         _settingsJson = settingsJson;
+        _time = time;
     }
 
     /// <inheritdoc />
@@ -238,10 +253,11 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     /// transactions, the database can end one with a deadlock, a serialization failure, or a unique key violation, also
     /// when the execution strategy of the provider puts the error into an <see cref="InvalidOperationException"/>. The
     /// store then checks the rules again, and gives <see cref="Errors.Conflict"/> for the row of the other write, or tries
-    /// the write again, at most <see cref="_triesOfAWrite"/> times. A failure before the transaction starts, for example a
-    /// failed open, ends the write at once.
+    /// the write again, at most <see cref="_triesOfAWrite"/> times, after a random wait of 10 to 200 milliseconds before each
+    /// new try (D523). Each try runs in the gate of <see cref="_oneTryAtATime"/> (D539). A failure before the transaction
+    /// starts, for example a failed open, ends the write at once.
     /// </summary>
-    private static async ValueTask<Error?> WriteInATransactionAsync(
+    private async ValueTask<Error?> WriteInATransactionAsync(
         MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, Func<ValueTask<Error?>> write, CancellationToken ct)
     {
         for (var tryNumber = 1; ; tryNumber++)
@@ -249,23 +265,25 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
             var started = false;
             try
             {
-                return await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
-                {
-                    await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                    started = true;
-                    var error = await write();
-                    if (error is null)
+                return await RunInTheGateAsync(
+                    () => context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
                     {
-                        await transaction.CommitAsync(ct);
-                    }
+                        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                        started = true;
+                        var error = await write();
+                        if (error is null)
+                        {
+                            await transaction.CommitAsync(ct);
+                        }
 
-                    return error;
-                });
+                        return error;
+                    }),
+                    ct);
             }
             catch (Exception exception) when (started && IsADatabaseError(exception))
             {
                 context.ChangeTracker.Clear();
-                if (await BreaksARuleAsync(context, row, isNew, ct))
+                if (await BreaksARuleAfterAFailedTryAsync(context, row, isNew, ct))
                 {
                     return ConflictWithTheOwner(row);
                 }
@@ -274,15 +292,46 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                 {
                     throw;
                 }
+
+                await WaitBeforeANewTryAsync(ct);
             }
         }
     }
 
+    private static async Task<T> RunInTheGateAsync<T>(Func<Task<T>> run, CancellationToken ct)
+    {
+        await _oneTryAtATime.WaitAsync(ct);
+        try
+        {
+            return await run();
+        }
+        finally
+        {
+            _oneTryAtATime.Release();
+        }
+    }
+
+    private Task WaitBeforeANewTryAsync(CancellationToken ct) =>
+        Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(_shortestWaitMilliseconds, _longestWaitMilliseconds + 1)), _time, ct);
+
     private static bool IsADatabaseError(Exception exception) =>
         exception is DbException or DbUpdateException or InvalidOperationException { InnerException: DbException or DbUpdateException };
 
+    /// <summary>A database error of the check is a failed try too: the check then says no, and the write tries again.</summary>
+    private static async Task<bool> BreaksARuleAfterAFailedTryAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, CancellationToken ct)
+    {
+        try
+        {
+            return await BreaksARuleAsync(context, row, isNew, ct);
+        }
+        catch (Exception exception) when (IsADatabaseError(exception))
+        {
+            return false;
+        }
+    }
+
     private static async Task<bool> BreaksARuleAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, CancellationToken ct) =>
-        await IsTakenAsync(context, row, isNew, ct) || await HasAnOptOutConflictAsync(context, row, ct);
+        (isNew && await IdIsStoredAsync(context, row, ct)) || await OwnerIsTakenAsync(context, row, ct) || await HasAnOptOutConflictAsync(context, row, ct);
 
     private static IQueryable<SubscriptionRow> Filtered(IQueryable<SubscriptionRow> rows, SubscriptionQuery query)
     {
@@ -299,13 +348,16 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     private Task<bool> IsStoredAsync(MsgHatchSubscriptionDbContext context, string id, CancellationToken ct) =>
         Rows(context).AnyAsync(row => row.Id == id, ct);
 
+    /// <summary>Whether a row of any tenant has the id of a new row. One seek on the primary key.</summary>
+    private static Task<bool> IdIsStoredAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, CancellationToken ct) =>
+        context.Subscriptions.AsNoTracking().AnyAsync(stored => stored.Id == row.Id, ct);
+
     /// <summary>
-    /// Whether another row has the owner, message type, channel, and recipient kind of the row (rule 2.4.1), or, for a new
-    /// row, its id.
+    /// Whether another row has the owner, message type, channel, and recipient kind of the row (rule 2.4.1). One seek on
+    /// the unique index of the owner key.
     /// </summary>
-    private static Task<bool> IsTakenAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, CancellationToken ct) =>
-        context.Subscriptions.AsNoTracking().AnyAsync(
-            stored => (isNew && stored.Id == row.Id) || (stored.Id != row.Id && stored.OwnerKey == row.OwnerKey), ct);
+    private static Task<bool> OwnerIsTakenAsync(MsgHatchSubscriptionDbContext context, SubscriptionRow row, CancellationToken ct) =>
+        context.Subscriptions.AsNoTracking().AnyAsync(stored => stored.OwnerKey == row.OwnerKey && stored.Id != row.Id, ct);
 
     /// <summary>
     /// Whether another row of the owner and the message type breaks the rule 2.4.2 or 2.4.3 with the row: an opt-out for all

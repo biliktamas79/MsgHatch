@@ -38,7 +38,7 @@ public sealed class PostgreSqlSubscriptionStoreTestData : ISubscriptionStoreTest
         _databases.GetOrAdd(name, static (name, server) => new PostgreSqlSubscriptionStoreTestData(server.Database(name)), server);
 
     /// <summary>Gives the store of a tenant key on the database.</summary>
-    public EntityFrameworkSubscriptionStore StoreOf(TenantKey key) => new(Contexts, key, ScenarioContentTypes.SettingsJson);
+    public EntityFrameworkSubscriptionStore StoreOf(TenantKey key) => new(Contexts, key, ScenarioContentTypes.SettingsJson, TimeProvider.System);
 
     public async ValueTask ResetAsync(CancellationToken ct)
     {
