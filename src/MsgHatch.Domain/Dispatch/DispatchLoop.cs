@@ -11,7 +11,8 @@ namespace MsgHatch.Domain.Dispatch;
 /// worker gives to it, and the poll delay (D102, D103). A claim round that throws, for example a health check of a
 /// transport of the host, is logged, and the loop tries again after the poll delay (section 4.12). The loop keeps the time and
 /// the error of its last claim for the health checks (D436), in volatile fields with no allocation. At the stop, it
-/// releases each claimed message that no worker started at once, while the started messages end (D458, D464).
+/// releases each claimed message that no worker started at once, while the started messages end (D458, D464). A batch
+/// starts no position whose lease ends within <see cref="DispatchOptions.LeaseSafetyMargin"/>, and releases it (D512).
 /// </summary>
 /// <typeparam name="T">The message type.</typeparam>
 internal sealed class DispatchLoop<T>(
@@ -129,7 +130,7 @@ internal sealed class DispatchLoop<T>(
             new ParallelOptions { MaxDegreeOfParallelism = options.MaxDegreeOfParallelism, CancellationToken = ct },
             async (position, token) =>
             {
-                if (TryStart(states, position))
+                if (LeaseEndsSoon(messages[position]) is null && TryStart(states, position))
                 {
                     outcomes[position] = (await work.ProcessAsync(messages[position], record.Token, token)).Outcome;
                 }
@@ -145,6 +146,7 @@ internal sealed class DispatchLoop<T>(
             throw;
         }
 
+        await ReleaseNotStartedAsync(TakeNotStarted(messages, states), record.Token);
         ct.ThrowIfCancellationRequested();
         return new DispatchSummary(
             messages.Count, outcomes.Count(static o => o == ItemOutcome.Succeeded), outcomes.Count(static o => o == ItemOutcome.Retried),
@@ -154,14 +156,15 @@ internal sealed class DispatchLoop<T>(
     private static bool TryStart(int[] states, int position) =>
         Interlocked.CompareExchange(ref states[position], _positionStarted, _positionNotStarted) == _positionNotStarted;
 
-    private static List<T> TakeNotStarted(IReadOnlyList<T> messages, int[] states)
+    /// <summary>Takes each position that did not start, or gives null for none, so a batch whose positions all started allocates no list.</summary>
+    private static List<T>? TakeNotStarted(IReadOnlyList<T> messages, int[] states)
     {
-        List<T> notStarted = [];
+        List<T>? notStarted = null;
         for (var position = 0; position < messages.Count; position++)
         {
             if (Interlocked.CompareExchange(ref states[position], _positionReleased, _positionNotStarted) == _positionNotStarted)
             {
-                notStarted.Add(messages[position]);
+                (notStarted ??= []).Add(messages[position]);
             }
         }
 
@@ -346,15 +349,16 @@ internal sealed class DispatchLoop<T>(
     }
 
     /// <summary>
-    /// Releases the claimed messages that no worker started, after the stop (D458). The stop cancels the token of the loop,
-    /// so the release runs with the record token of D383. An error or an exception of the store gives the event 1407, and the
+    /// Releases the claimed messages that did not start: at the stop (D458), and the positions of a batch whose lease ends
+    /// within the margin (D512). The stop cancels the token of the loop, so the release runs with the record token of D383.
+    /// An error or an exception of the store gives the event 1407, and the
     /// messages wait for the end of their lease. A release of one message or more notifies the topic, so a loop of another
     /// process claims them at once. An error or an exception of the notify gives the event 1408, and does not leave
     /// <c>RunAsync</c> (D464).
     /// </summary>
-    private async ValueTask ReleaseNotStartedAsync(List<T> messages, CancellationToken recordCt)
+    private async ValueTask ReleaseNotStartedAsync(List<T>? messages, CancellationToken recordCt)
     {
-        if (messages.Count == 0)
+        if (messages is null or { Count: 0 })
         {
             return;
         }

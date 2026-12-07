@@ -43,18 +43,18 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1406, Level = LogLevel.Information,
-        Message = "The dispatch loop of {Topic} released {Released} of {Count} claimed messages that did not start, at the stop")]
+        Message = "The dispatch loop of {Topic} released {Released} of {Count} claimed messages that did not start")]
     public static partial void ClaimedMessagesReleased(this ILogger logger, string topic, int released, int count);
 
     [LoggerMessage(
         EventId = 1407, Level = LogLevel.Warning,
-        Message = "The dispatch loop of {Topic} did not release {Count} claimed messages at the stop: {ErrorCode} {ErrorName} {ErrorMessage}. They are due again when their lease ends")]
+        Message = "The dispatch loop of {Topic} did not release {Count} claimed messages that did not start: {ErrorCode} {ErrorName} {ErrorMessage}. They are due again when their lease ends")]
     public static partial void ClaimedMessagesReleaseFailed(
         this ILogger logger, string topic, int count, int errorCode, string errorName, string? errorMessage, Exception? exception);
 
     [LoggerMessage(
         EventId = 1408, Level = LogLevel.Warning,
-        Message = "The dispatch loop of {Topic} released claimed messages at the stop, but the notify of the topic failed: {ErrorCode} {ErrorName} {ErrorMessage}. The loops of other processes claim them at their next poll")]
+        Message = "The dispatch loop of {Topic} released claimed messages that did not start, but the notify of the topic failed: {ErrorCode} {ErrorName} {ErrorMessage}. The loops of other processes claim them at their next poll")]
     public static partial void ReleasedMessagesNotifyFailed(
         this ILogger logger, string topic, int errorCode, string errorName, string? errorMessage, Exception? exception);
 

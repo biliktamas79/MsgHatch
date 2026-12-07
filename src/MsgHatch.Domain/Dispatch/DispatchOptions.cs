@@ -30,8 +30,9 @@ public abstract class DispatchOptions : IValidatableObject
     public TimeSpan Lease { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// A worker skips a message whose lease ends within this time, so that no other instance sends it too. It is less
-    /// than <see cref="Lease"/>.
+    /// A worker skips a message whose lease ends within this time, so that no other instance sends it too. A batch of
+    /// <c>DispatchPendingAsync</c> or <c>ProcessPendingAsync</c> starts no such message, and releases it (D512). It is
+    /// less than <see cref="Lease"/>.
     /// </summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The source-generated validator checks this rule with its own copy of the attribute, with no reflection.")]
     [Range(typeof(TimeSpan), "00:00:00", "00:30:00", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]

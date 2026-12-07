@@ -47,6 +47,7 @@ public sealed partial class OutboxDispatcherUnitTests
         Assert.Equal(
             (LogLevel.Information, _topic.Name, "0", "2"),
             (record.Level, record.GetStructuredStateValue("Topic"), record.GetStructuredStateValue("Released"), record.GetStructuredStateValue("Count")));
+        Assert.Equal($"The dispatch loop of {_topic.Name} released 0 of 2 claimed messages that did not start", record.Message);
         _ = signal.DidNotReceiveWithAnyArgs().NotifyAsync(default, Ct);
     }
 
@@ -65,6 +66,9 @@ public sealed partial class OutboxDispatcherUnitTests
         Assert.Equal(
             ((Exception?)null, LogLevel.Warning, Errors.Unavailable.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), "2"),
             (exception, record.Level, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Count")));
+        Assert.Equal(
+            $"The dispatch loop of {_topic.Name} did not release 2 claimed messages that did not start: 503 Unavailable (null). They are due again when their lease ends",
+            record.Message);
     }
 
     [Fact]

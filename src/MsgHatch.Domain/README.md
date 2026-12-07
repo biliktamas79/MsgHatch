@@ -333,7 +333,7 @@ The dispatch loop of the inbox has the options `InboxOptions` with the name `Inb
 | `MaxDegreeOfParallelism` | `int` | `8` | 1 to 256. The send workers of each dispatch loop. |
 | `QueueCapacity` | `int` | `16` | 1 to 4096, and at least `MaxDegreeOfParallelism`. |
 | `Lease` | `TimeSpan` | `00:01:00` | 5 seconds to 1 hour. The lease of a claimed message. A stop releases each claimed message that no worker started, so that message does not wait for the end of its lease (D458). |
-| `LeaseSafetyMargin` | `TimeSpan` | `00:00:10` | 0 to 30 minutes, and less than `Lease`. A worker skips a message whose lease ends within this time. |
+| `LeaseSafetyMargin` | `TimeSpan` | `00:00:10` | 0 to 30 minutes, and less than `Lease`. A worker skips a message whose lease ends within this time. A batch of `DispatchPendingAsync` or `ProcessPendingAsync` starts no such message: it releases the message, which gets no send and no try, and counts only in `DispatchSummary.Claimed` (D512). |
 | `PollInterval` | `TimeSpan` | `00:00:01` | 10 milliseconds to 10 minutes. The first poll delay after an empty claim. |
 | `MaxPollInterval` | `TimeSpan` | `00:00:30` | 10 milliseconds to 1 hour, and not less than `PollInterval`. |
 | `EnablePolling` | `bool` | `true` | Set it to false only where a signal reaches each loop, for example in one process. |

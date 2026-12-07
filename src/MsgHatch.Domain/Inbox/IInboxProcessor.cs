@@ -18,7 +18,11 @@ public interface IInboxProcessor
     /// <exception cref="InvalidOperationException">A <c>RunAsync</c> of this processor still runs (D385).</exception>
     ValueTask RunAsync(CancellationToken ct);
 
-    /// <summary>Claims one batch of the inbox, and processes each claimed message.</summary>
+    /// <summary>
+    /// Claims one batch of the inbox, and processes each claimed message. A message whose lease ends within
+    /// <see cref="DispatchOptions.LeaseSafetyMargin"/> before its pipeline starts gets no pipeline run and no try: the
+    /// batch releases it, and it counts only in <see cref="DispatchSummary.Claimed"/> (D512).
+    /// </summary>
     /// <param name="batchSize">The maximum number of messages. A value less than 1 gives <see cref="Errors.ValidationFailed"/>.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The counts, or the error.</returns>

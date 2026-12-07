@@ -19,7 +19,8 @@ namespace MsgHatch.Domain.Dispatch;
 /// before the send, and records the try of the claimed message (section 4.13). It creates no DI scope (D130). It counts
 /// the transient errors in a row of its transport, marks the channel down for all publisher instances at the threshold,
 /// and runs the health check of a down channel (D86, D106). The work of a message with a stored trace context runs in
-/// the logger scope <c>LinkedTraceId</c> (D454).
+/// the logger scope <c>LinkedTraceId</c> (D454). A message whose lease minus the margin ended before the send gets no
+/// transport call and no try (D512).
 /// </summary>
 // ponytail: fixed check interval, a growing interval if long outages need it
 internal sealed class OutboxChannelWork(
@@ -195,8 +196,13 @@ internal sealed class OutboxChannelWork(
         OutgoingMessage message, OutgoingMessage current, int tryNumber, long sendStarted, DateTime startedAtUtc,
         CancellationToken recordCt, CancellationToken ct)
     {
-        using var span = SendSpan.Start(message, tryNumber);
         using var lease = _leaseEnds.Rent(message, ct);
+        if (lease.HasEnded)
+        {
+            return ItemResult.None;
+        }
+
+        using var span = SendSpan.Start(message, tryNumber);
         ErrorOr<PublishReceipt> sent;
         try
         {

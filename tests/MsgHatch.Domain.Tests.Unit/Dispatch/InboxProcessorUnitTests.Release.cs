@@ -235,6 +235,34 @@ public sealed partial class InboxProcessorUnitTests
         Assert.Equal(
             (LogLevel.Warning, Errors.Unavailable.Code.ToString(CultureInfo.InvariantCulture)),
             (record.Level, record.GetStructuredStateValue("ErrorCode")));
+        Assert.Equal(
+            "The dispatch loop of inbox released claimed messages that did not start, but the notify of the topic failed: 503 Unavailable (null). The loops of other processes claim them at their next poll",
+            record.Message);
+    }
+
+    [Theory]
+    [InlineData("inside the margin", 5)]
+    [InlineData("at the end of the margin", 10)]
+    public async Task ProcessPendingAsync_MessageWhoseLeaseEndsWithinTheSafetyMargin_RunsNoPipelineAndReleasesIt(string row, int leaseSeconds)
+    {
+        // Arrange
+        var message = AMessage() with { Delivery = TestMessages.ADeliveryState() with { LeaseUntilUtc = _time.UtcNow.AddSeconds(leaseSeconds) } };
+        var store = AStoreThatClaimsOnce(message);
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(1)));
+        await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
+
+        // Act
+        var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
+
+        // Assert
+        ReceivedMessage[] released = [message];
+        Assert.Equal((row, new DispatchSummary(1, 0, 0, 0)), (row, summary.Value));
+        _ = store.Received(1).ReleaseAsync(
+            Arg.Is<IReadOnlyList<ReceivedMessage>>(m => m.SequenceEqual(released)), _time.UtcNow,
+            Arg.Is<CancellationToken>(static token => !token.IsCancellationRequested));
+        _ = _router.DidNotReceiveWithAnyArgs().RouteAsync(default!, Ct);
+        _ = store.DidNotReceiveWithAnyArgs().CompleteAsync(default!, default, Ct);
+        _ = store.DidNotReceiveWithAnyArgs().FailAsync(default!, default!, default, default, Ct);
     }
 
     [Fact]

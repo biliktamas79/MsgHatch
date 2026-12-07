@@ -18,7 +18,11 @@ public interface IOutboxDispatcher
     /// <exception cref="InvalidOperationException">A <c>RunAsync</c> of this dispatcher still runs (D385).</exception>
     ValueTask RunAsync(CancellationToken ct);
 
-    /// <summary>Claims one batch for each published channel, and publishes each claimed message.</summary>
+    /// <summary>
+    /// Claims one batch for each published channel, and publishes each claimed message. A message whose lease ends within
+    /// <see cref="DispatchOptions.LeaseSafetyMargin"/> before its send starts gets no send and no try: the batch releases
+    /// it, and it counts only in <see cref="DispatchSummary.Claimed"/> (D512).
+    /// </summary>
     /// <param name="batchSize">The maximum number of messages of each channel. A value less than 1 gives <see cref="Errors.ValidationFailed"/>.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The counts of all channels, or the error.</returns>
