@@ -28,7 +28,7 @@ These are the test rules of this repository. Section 5.5 of `docs/design.md` lis
 1. Prefer a unit test. Choose the lowest level that can show the defect.
 2. Ask one question: can a basic build agent in the cloud, with no service, run this test in the validation of a pull request? If yes, it is a unit test. If no, it is an integration test.
 3. A test is an integration test when its result depends on the response and the behavior of one given service, for example a database server, a broker, a cloud service, or an API.
-4. The local file system and local networking stay in unit tests: SQLite on a file in a temporary folder (D71), a folder of the file stores, a named pipe, or a TCP listener in the test process. The test creates its temporary folder, and deletes it at its end.
+4. The local file system and local networking stay in unit tests: SQLite on a file in a temporary folder (D71), a folder of the file stores, a named pipe, or a TCP listener in the test process. The test creates its temporary folder, and deletes it also when the test fails (section 8, rules 7 and 8).
 5. A test that tries to open a connection to a service is an integration test, also when it gives a connection string that is not valid on purpose. A test of a constructor that throws is a unit test when the constructor opens no connection and makes no network call.
 6. A test that builds a client of a service is an integration test when the client starts network calls on its own. The MongoDB client starts a server monitor in its constructor, so a test that resolves a MongoDB store is an integration test.
 7. A test of an error case, an input validation, or other code that can use a doubled connection is a unit test. So is a test that reads only options, the DI registrations, the startup validation, the EF Core model, or a mapping of an exception that the test creates, because these steps open no connection.
@@ -186,6 +186,8 @@ Each test project builds its test data with factory methods with valid defaults.
 4. Each unit test makes its own instances and its own data. Two tests never share a static field, a file, or a key.
 5. xUnit runs the test classes in parallel. When a test fails only in parallel, fix the shared state, and do not turn parallel off.
 6. A class that changes process state, for example an environment variable, removes the change in `Dispose`, and its tests run in one class.
+7. A test deletes each temporary file and folder that it makes, also when the test fails. Never put the delete at the end of the test body, because a failed step skips it. Make the file or folder an `IDisposable` helper and declare it with `using var`, for example `SqliteTestDatabase` or `TenantDatabaseFolder`. A path that all tests of a class use is a field, and `Dispose` deletes it.
+8. xUnit v3 calls only `DisposeAsync` when a class has both `Dispose` and `DisposeAsync`. A contract test class uses `IAsyncLifetime`, so its `Dispose` never runs. The test data of a contract that owns a temporary file implements `IAsyncDisposable`, and the contract base disposes it in `DisposeAsync`. A reset that creates a new file leaves one file after each test.
 
 ## 9. One test set for many implementations
 

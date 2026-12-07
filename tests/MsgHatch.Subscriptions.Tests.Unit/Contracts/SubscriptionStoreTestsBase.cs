@@ -45,7 +45,7 @@ public abstract partial class SubscriptionStoreTestsBase<TStore> : IAsyncLifetim
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return TestData.ResetAsync(Ct);
+        return TestData is IAsyncDisposable ownedStorage ? ownedStorage.DisposeAsync() : TestData.ResetAsync(Ct);
     }
 
     protected TStore StoreOf(TenantKey key) => _storeOf(key);

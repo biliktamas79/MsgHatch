@@ -36,13 +36,6 @@ public static class TestDatabases
         File.Delete($"{file}-shm");
     }
 
-    /// <summary>Closes the pooled connections of one connection string, for a test that opens a database with 2 connection strings.</summary>
-    public static void ClosePool(string connectionString)
-    {
-        using var connection = new SqliteConnection(connectionString);
-        SqliteConnection.ClearPool(connection);
-    }
-
     public static SqliteConnection Open(string connectionString)
     {
         var connection = new SqliteConnection(connectionString);
@@ -131,14 +124,6 @@ public static class TestDatabases
         "Id, TenantId, Status, TryCount, MaxTryCount, CreatedAtUtc, LastTryAtUtc, NextTryAtUtc, LeaseUntilUtc, ExpiresAtUtc, LastError, "
         + "SchemaVersion, SourceMessageId, MessageType, Channel, TargetKind, TargetId, ContentType, ContentVersion, Flags, TraceParent, "
         + "TraceType, Trace, Content, Tries";
-
-    /// <summary>A new database file with the inbox and the outbox of the schema version 1, and its connection string.</summary>
-    public static string NewDatabaseOfVersion1()
-    {
-        var connectionString = NewOptions().ConnectionString;
-        Execute(connectionString, SchemaVersion1);
-        return connectionString;
-    }
 
     /// <summary>Copies the given columns of each row of a table from the database of another connection string.</summary>
     public static void CopyRows(string fromConnectionString, string toConnectionString, string table, string columns)
