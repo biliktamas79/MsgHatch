@@ -35,7 +35,7 @@ public abstract class ParallelSubscriptionWritesTestsBase<TStore> : IAsyncLifeti
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return _testData.ResetAsync(Ct);
+        return _testData is IAsyncDisposable ownedStorage ? ownedStorage.DisposeAsync() : _testData.ResetAsync(Ct);
     }
 
     [Theory]

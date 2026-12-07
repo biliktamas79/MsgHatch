@@ -47,7 +47,7 @@ public abstract partial class InboxStoreTestsBase<TStore> : IAsyncLifetime
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return TestData.ResetAsync(Ct);
+        return TestData is IAsyncDisposable ownedStorage ? ownedStorage.DisposeAsync() : TestData.ResetAsync(Ct);
     }
 
     protected IInboxStore TenantStore(TenantKey key) => _tenantStore(Store, key);

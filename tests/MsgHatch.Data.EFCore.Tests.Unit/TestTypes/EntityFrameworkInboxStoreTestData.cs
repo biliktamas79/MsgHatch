@@ -9,9 +9,9 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 
 /// <summary>
 /// The test data of the EF Core inbox store on SQLite: it reads the rows in the order of their insert as the document
-/// that <see cref="MsgHatchJson"/> reads, and a reset makes a new file with the tables.
+/// that <see cref="MsgHatchJson"/> reads, and a reset makes a new file with the tables. The disposal deletes the file.
 /// </summary>
-public sealed class EntityFrameworkInboxStoreTestData(SqliteTestDatabase database) : IInboxStoreTestData
+public sealed class EntityFrameworkInboxStoreTestData(SqliteTestDatabase database) : IInboxStoreTestData, IAsyncDisposable
 {
     private static readonly string _documents = $"""
         SELECT json_object(
@@ -28,6 +28,12 @@ public sealed class EntityFrameworkInboxStoreTestData(SqliteTestDatabase databas
     private readonly MsgHatchJson _json = new(TestContentTypes.ARegistry());
 
     public ValueTask ResetAsync(CancellationToken ct) => database.ResetAsync(database.Contexts, ct);
+
+    public ValueTask DisposeAsync()
+    {
+        database.Dispose();
+        return ValueTask.CompletedTask;
+    }
 
     public ValueTask<IReadOnlyList<ReceivedMessage>> GetStoredAsync(CancellationToken ct) =>
         ValueTask.FromResult<IReadOnlyList<ReceivedMessage>>(

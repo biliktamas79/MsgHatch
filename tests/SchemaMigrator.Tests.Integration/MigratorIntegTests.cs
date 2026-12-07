@@ -22,12 +22,15 @@ public sealed class MigratorIntegTests(SqlServerFixture server, PostgreSqlFixtur
 
     private const string _providerVariable = "SchemaMigrator__Provider";
 
+    private readonly string _script = Path.Combine(Path.GetTempPath(), $"msghatch-migrations-{Guid.NewGuid():N}.sql");
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public void Dispose()
     {
         Environment.SetEnvironmentVariable(_connectionStringVariable, null);
         Environment.SetEnvironmentVariable(_providerVariable, null);
+        File.Delete(_script);
     }
 
     [Fact]
@@ -55,15 +58,13 @@ public sealed class MigratorIntegTests(SqlServerFixture server, PostgreSqlFixtur
         var database = server.Database("script");
         await database.CreateEmptyAsync(Ct);
         Environment.SetEnvironmentVariable(_connectionStringVariable, database.ConnectionString);
-        var path = Path.Combine(Path.GetTempPath(), $"msghatch-migrations-{Guid.NewGuid():N}.sql");
         using var output = new StringWriter();
 
         // Act
-        var exitCode = await Migrator.RunAsync(["--script", path], output, Ct);
+        var exitCode = await Migrator.RunAsync(["--script", _script], output, Ct);
 
         // Assert
-        var script = await File.ReadAllTextAsync(path, Ct);
-        File.Delete(path);
+        var script = await File.ReadAllTextAsync(_script, Ct);
         Assert.Equal(
             (Migrator.Success, true, true, 0),
             (exitCode, script.Contains("[__StoreMigrations]", StringComparison.Ordinal),
@@ -98,15 +99,13 @@ public sealed class MigratorIntegTests(SqlServerFixture server, PostgreSqlFixtur
         await database.CreateEmptyAsync(Ct);
         Environment.SetEnvironmentVariable(_connectionStringVariable, database.ConnectionString);
         Environment.SetEnvironmentVariable(_providerVariable, SchemaMigratorOptions.PostgreSql);
-        var path = Path.Combine(Path.GetTempPath(), $"msghatch-migrations-{Guid.NewGuid():N}.sql");
         using var output = new StringWriter();
 
         // Act
-        var exitCode = await Migrator.RunAsync(["--script", path], output, Ct);
+        var exitCode = await Migrator.RunAsync(["--script", _script], output, Ct);
 
         // Assert
-        var script = await File.ReadAllTextAsync(path, Ct);
-        File.Delete(path);
+        var script = await File.ReadAllTextAsync(_script, Ct);
         Assert.Equal(
             (Migrator.Success, true, true, 0),
             (exitCode, script.Contains("\"__StoreMigrations\"", StringComparison.Ordinal),
@@ -141,15 +140,13 @@ public sealed class MigratorIntegTests(SqlServerFixture server, PostgreSqlFixtur
         await database.CreateEmptyAsync(Ct);
         Environment.SetEnvironmentVariable(_connectionStringVariable, database.ConnectionString);
         Environment.SetEnvironmentVariable(_providerVariable, SchemaMigratorOptions.MySql);
-        var path = Path.Combine(Path.GetTempPath(), $"msghatch-migrations-{Guid.NewGuid():N}.sql");
         using var output = new StringWriter();
 
         // Act
-        var exitCode = await Migrator.RunAsync(["--script", path], output, Ct);
+        var exitCode = await Migrator.RunAsync(["--script", _script], output, Ct);
 
         // Assert
-        var script = await File.ReadAllTextAsync(path, Ct);
-        File.Delete(path);
+        var script = await File.ReadAllTextAsync(_script, Ct);
         Assert.Equal(
             (Migrator.Success, true, true, 0),
             (exitCode, script.Contains("`__MsgHatchStoreMigrations`", StringComparison.Ordinal),

@@ -231,7 +231,7 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
         var firstStore = new EntityFrameworkSubscriptionStore(
             Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(holding)), TenantKey.None,
             ScenarioContentTypes.SettingsJson, TimeProvider.System);
-        var secondDatabase = new SqliteTestDatabase();
+        using var secondDatabase = new SqliteTestDatabase();
         var secondContexts = secondDatabase.ContextsOf<MsgHatchSubscriptionDbContext>();
         await secondDatabase.ResetAsync(secondContexts, Ct);
         var secondStore = new EntityFrameworkSubscriptionStore(secondContexts, TenantKey.None, ScenarioContentTypes.SettingsJson, TimeProvider.System);
@@ -243,7 +243,6 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
         var secondEndedWhileTheFirstHeldItsTry = second.IsCompleted;
         holding.Release();
         var errors = await Task.WhenAll(first, second).WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
-        secondDatabase.Delete();
 
         // Assert
         Assert.Equal((false, (int?)null, (int?)null), (secondEndedWhileTheFirstHeldItsTry, CodeOf(errors[0]), CodeOf(errors[1])));

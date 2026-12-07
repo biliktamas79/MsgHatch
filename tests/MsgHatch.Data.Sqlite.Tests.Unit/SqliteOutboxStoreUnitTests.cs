@@ -529,7 +529,9 @@ public sealed class SqliteOutboxStoreUnitTests()
     {
         // Arrange
         var message = await AddAsync(AMessage(T1));
-        var version1 = TestDatabases.NewDatabaseOfVersion1();
+        using var folder = new TenantDatabaseFolder();
+        var version1 = folder.ConnectionStringOf("version1.db");
+        TestDatabases.Execute(version1, TestDatabases.SchemaVersion1);
         TestDatabases.CopyRows(Store.ConnectionString, version1, "MsgHatchOutbox", TestDatabases.OutboxColumnsOfVersion1);
         var store = new SqliteOutboxStore(version1, new MsgHatchJson(TestContentTypes.ARegistry()));
 
@@ -539,7 +541,6 @@ public sealed class SqliteOutboxStoreUnitTests()
         // Assert
         var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
         var columns = (TestDatabases.ColumnCount(version1, "MsgHatchInbox", "ClaimCount"), TestDatabases.ColumnCount(version1, "MsgHatchOutbox", "ClaimCount"));
-        TestDatabases.Delete(version1);
         var delivery = Assert.Single(claimed.Value.Messages).Delivery;
         Assert.Equal([["1"], ["2"]], versions);
         Assert.Equal((("1", "1"), message.Delivery.Id, 1), (columns, delivery.Id, delivery.ClaimCount));
@@ -550,7 +551,9 @@ public sealed class SqliteOutboxStoreUnitTests()
     public async Task Open_TwoStoresOnAFileOfTheVersion1AtTheSameTime_UpgradeItOneTime(int round)
     {
         // Arrange
-        var version1 = TestDatabases.NewDatabaseOfVersion1();
+        using var folder = new TenantDatabaseFolder();
+        var version1 = folder.ConnectionStringOf("version1.db");
+        TestDatabases.Execute(version1, TestDatabases.SchemaVersion1);
         var json = new MsgHatchJson(TestContentTypes.ARegistry());
         var secondConnectionString = $"{version1};Pooling=True";
         SqliteOutboxStore[] stores = [new(version1, json), new(secondConnectionString, json)]; // 2 connection strings of one file, as 2 processes share no schema state
@@ -562,8 +565,6 @@ public sealed class SqliteOutboxStoreUnitTests()
         // Assert
         var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
         var columns = (TestDatabases.ColumnCount(version1, "MsgHatchInbox", "ClaimCount"), TestDatabases.ColumnCount(version1, "MsgHatchOutbox", "ClaimCount"));
-        TestDatabases.ClosePool(secondConnectionString);
-        TestDatabases.Delete(version1);
         Assert.Equal((round, (Error?)null, (Error?)null, ("1", "1")), (round, claims[0].Error, claims[1].Error, columns));
         Assert.Equal([["1"], ["2"]], versions);
     }

@@ -220,7 +220,9 @@ public sealed class SqliteInboxStoreUnitTests()
     {
         // Arrange
         var message = await AddAsync(AMessage(T1));
-        var version1 = TestDatabases.NewDatabaseOfVersion1();
+        using var folder = new TenantDatabaseFolder();
+        var version1 = folder.ConnectionStringOf("version1.db");
+        TestDatabases.Execute(version1, TestDatabases.SchemaVersion1);
         TestDatabases.CopyRows(Store.ConnectionString, version1, "MsgHatchInbox", TestDatabases.InboxColumnsOfVersion1);
         var store = new SqliteInboxStore(version1, new MsgHatchJson(TestContentTypes.ARegistry()));
 
@@ -229,7 +231,6 @@ public sealed class SqliteInboxStoreUnitTests()
 
         // Assert
         var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
-        TestDatabases.Delete(version1);
         var delivery = Assert.Single(claimed.Value.Messages).Delivery;
         Assert.Equal([["1"], ["2"]], versions);
         Assert.Equal((message.Delivery.Id, 1), (delivery.Id, delivery.ClaimCount));

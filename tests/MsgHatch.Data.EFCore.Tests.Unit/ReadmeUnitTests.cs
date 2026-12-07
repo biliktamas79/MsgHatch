@@ -171,7 +171,7 @@ public sealed class ReadmeUnitTests
     public async Task AcceptAsync_ExampleOfTheReadme_StoresTheOrderAndTheInboxRowInOneSave()
     {
         // Arrange
-        var database = new SqliteTestDatabase();
+        using var database = new SqliteTestDatabase();
         var services = EntityFrameworkTestHost.CreateServices();
         var connectionString = database.ConnectionString;
         #region readme:host-setup

@@ -43,7 +43,7 @@ public sealed class EntityFrameworkOutboxStoreWithADialectUnitTests : OutboxStor
     public async Task ClaimDueAsync_DialectWithNoClaimStatement_ClaimsWithLinq()
     {
         // Arrange
-        var database = new SqliteTestDatabase();
+        using var database = new SqliteTestDatabase();
         var store = new EntityFrameworkOutboxStore(
             database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(hasClaimStatement: false))),
             new MsgHatchJson(TestContentTypes.ARegistry()));
@@ -56,6 +56,5 @@ public sealed class EntityFrameworkOutboxStoreWithADialectUnitTests : OutboxStor
 
         // Assert
         Assert.Equal(message.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
-        database.Delete();
     }
 }

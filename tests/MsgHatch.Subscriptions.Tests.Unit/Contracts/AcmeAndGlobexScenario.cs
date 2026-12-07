@@ -33,6 +33,6 @@ public abstract class AcmeAndGlobexScenario<TStore>(TStore store, Func<TStore, I
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return _testData.ResetAsync(Ct);
+        return _testData is IAsyncDisposable ownedStorage ? ownedStorage.DisposeAsync() : _testData.ResetAsync(Ct);
     }
 }
