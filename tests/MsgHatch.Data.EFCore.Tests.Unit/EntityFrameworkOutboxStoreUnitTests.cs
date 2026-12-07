@@ -1,12 +1,18 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Data.EFCore.DependencyInjection;
 using MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.Contracts;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.EFCore.Tests.Unit;
 
@@ -280,5 +286,62 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         // Assert
         var delivery = Assert.Single(claimed.Value.Messages).Delivery;
         Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
+    }
+
+    [Fact]
+    public async Task PurgeAsync_1500FinishedMessagesAndTheMaxCount1200_Deletes1200In2Statements()
+    {
+        // Arrange
+        var services = EntityFrameworkTestHost.CreateServices();
+        services.AddMsgHatch().UseEntityFrameworkStores(o => o.UseSqlite(_database.ConnectionString));
+        await using var host = services.Build();
+        var store = new EntityFrameworkOutboxStore(host.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>(), new MsgHatchJson(TestContentTypes.ARegistry()));
+        OutgoingMessage<TestEnvelope>[] finished = [.. Enumerable.Range(1, 1500).Select(minutes => WithATry(DeliveryStatus.Done, Now.AddMinutes(-minutes)))];
+        await TenantStore(T1).AddAsync(finished, Ct);
+
+        // Act
+        var purged = await store.PurgeAsync(Now, maxCount: 1200, Ct);
+
+        // Assert
+        Assert.Equal(
+            (1200, "300", 2),
+            (purged.Value, _database.Rows("SELECT COUNT(*) FROM Outbox")[0][0],
+                host.LogRecords().Count(static record => record.Id.Id == RelationalEventId.CommandExecuted.Id && record.Message.Contains("DELETE FROM", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task PurgeAsync_MessagesWithATryAndWithNoTryOfThe3Statuses_DeletesEachOneBeforeTheLimit()
+    {
+        // Arrange
+        var (before, after) = (Now.AddHours(-1), Now.AddHours(1));
+        OutgoingMessage<TestEnvelope>[] finishedAfter =
+        [
+            WithATry(DeliveryStatus.Done, after), WithNoTry(DeliveryStatus.Done, after), WithATry(DeliveryStatus.Failed, after),
+            WithNoTry(DeliveryStatus.Failed, after), WithATry(DeliveryStatus.Cancelled, after), WithNoTry(DeliveryStatus.Cancelled, after),
+        ];
+        OutgoingMessage<TestEnvelope>[] finishedBefore =
+        [
+            WithATry(DeliveryStatus.Done, before), WithNoTry(DeliveryStatus.Done, before), WithATry(DeliveryStatus.Failed, before),
+            WithNoTry(DeliveryStatus.Failed, before), WithATry(DeliveryStatus.Cancelled, before), WithNoTry(DeliveryStatus.Cancelled, before),
+        ];
+        await TenantStore(T1).AddAsync([.. finishedAfter, .. finishedBefore], Ct);
+
+        // Act
+        var purged = await Store.PurgeAsync(Now, maxCount: 100, Ct);
+
+        // Assert
+        Assert.Equal(
+            (6, string.Join(',', finishedAfter.Select(static message => message.Delivery.Id.ToString("D")).Order(StringComparer.Ordinal))),
+            (purged.Value, string.Join(',', _database.Rows("SELECT Id FROM Outbox").Select(static row => row[0]).Order(StringComparer.Ordinal))));
+    }
+
+    /// <summary>A finished message with a try that finished at the time.</summary>
+    private OutgoingMessage<TestEnvelope> WithATry(DeliveryStatus status, DateTime lastTryAtUtc) => Finished(AMessage(T1), status, lastTryAtUtc);
+
+    /// <summary>A finished message with no try, created at the time, as a cancel of a pending message gives it.</summary>
+    private OutgoingMessage<TestEnvelope> WithNoTry(DeliveryStatus status, DateTime createdAtUtc)
+    {
+        var message = Finished(AMessage(T1), status, lastTryAtUtc: null);
+        return message with { Delivery = message.Delivery with { CreatedAtUtc = createdAtUtc } };
     }
 }

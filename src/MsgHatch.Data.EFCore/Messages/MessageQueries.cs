@@ -10,7 +10,7 @@ namespace MsgHatch.Data.EFCore.Messages;
 
 /// <summary>
 /// The operations that the inbox and the outbox share: the claim (D103, D144, D318), the filters and the page of a query
-/// (D112), the retry (D111), the purge (D128), and the values of a row.
+/// (D112), the retry (D111), the purge in ranges and chunks (D128, D521), and the values of a row.
 /// </summary>
 internal static class MessageQueries
 {
@@ -19,6 +19,11 @@ internal static class MessageQueries
     private const string _failed = nameof(DeliveryStatus.Failed);
 
     public const long TestBit = (long)MessageFlags.Test;
+
+    /// <summary>The most rows of one delete statement of a purge, below the lock escalation of SQL Server at about 5,000 locks (D521).</summary>
+    private const int _purgeChunkSize = 1000;
+
+    private static readonly string[] _finalStatuses = [nameof(DeliveryStatus.Done), _failed, nameof(DeliveryStatus.Cancelled)];
 
     public static string Id(Guid id) => id.ToString("D");
 
@@ -166,19 +171,60 @@ internal static class MessageQueries
             && (row.LeaseUntilUtc == null || row.LeaseUntilUtc <= nowUtc));
     }
 
-    /// <summary>Deletes up to <paramref name="maxCount"/> finished rows that finished before a time, those that finished first first (D128).</summary>
-    public static Task<int> PurgeAsync<TRow>(IQueryable<TRow> rows, DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
-        where TRow : MessageRow =>
-        rows
-            .Where(row => (row.Status == nameof(DeliveryStatus.Done) || row.Status == _failed || row.Status == nameof(DeliveryStatus.Cancelled))
-                && (row.LastTryAtUtc ?? row.CreatedAtUtc) < finishedBeforeUtc)
-            .OrderBy(static row => row.LastTryAtUtc ?? row.CreatedAtUtc)
-            .Take(maxCount)
-            .ExecuteDeleteAsync(ct);
+    /// <summary>
+    /// Deletes up to <paramref name="maxCount"/> finished rows that finished before a time (D128), one range after the other
+    /// (D521): for each final status, the rows with a try in the order of their last try, and then the rows with no try in the
+    /// order of their creation. The purge index <c>(Status, LastTryAtUtc, CreatedAtUtc)</c> gives each range in its order. The
+    /// range with no try also orders by the null <c>LastTryAtUtc</c>, because MySQL and PostgreSQL see no constant in
+    /// <c>IS NULL</c> and else sort (D532). Each statement commits alone, so an exception keeps the deletes of the statements
+    /// before.
+    /// </summary>
+    public static async Task<int> PurgeAsync<TRow>(IQueryable<TRow> rows, DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
+        where TRow : MessageRow
+    {
+        var deleted = 0;
+        foreach (var status in _finalStatuses)
+        {
+            deleted += await DeleteInChunksAsync(WithATry(rows, status, finishedBeforeUtc), maxCount - deleted, ct);
+            deleted += await DeleteInChunksAsync(WithNoTry(rows, status, finishedBeforeUtc), maxCount - deleted, ct);
+        }
+
+        return deleted;
+    }
 
     public static Task<int> DeleteTestDataAsync<TRow>(IQueryable<TRow> rows, CancellationToken ct)
         where TRow : MessageRow =>
         rows.Where(static row => (row.Flags & TestBit) != 0).ExecuteDeleteAsync(ct);
+
+    private static IQueryable<TRow> WithATry<TRow>(IQueryable<TRow> rows, string status, DateTime finishedBeforeUtc)
+        where TRow : MessageRow =>
+        rows.Where(row => row.Status == status && row.LastTryAtUtc < finishedBeforeUtc).OrderBy(static row => row.LastTryAtUtc);
+
+    private static IQueryable<TRow> WithNoTry<TRow>(IQueryable<TRow> rows, string status, DateTime finishedBeforeUtc)
+        where TRow : MessageRow =>
+        rows.Where(row => row.Status == status && row.LastTryAtUtc == null && row.CreatedAtUtc < finishedBeforeUtc)
+            .OrderBy(static row => row.LastTryAtUtc).ThenBy(static row => row.CreatedAtUtc);
+
+    /// <summary>
+    /// Deletes the rows of one range with statements of at most <see cref="_purgeChunkSize"/> rows, until a statement deletes
+    /// fewer rows than its count or the range deleted <paramref name="rest"/> rows.
+    /// </summary>
+    private static async Task<int> DeleteInChunksAsync<TRow>(IQueryable<TRow> range, int rest, CancellationToken ct)
+    {
+        var deleted = 0;
+        while (deleted < rest)
+        {
+            var count = Math.Min(_purgeChunkSize, rest - deleted);
+            var chunk = await range.Take(count).ExecuteDeleteAsync(ct);
+            deleted += chunk;
+            if (chunk < count)
+            {
+                break;
+            }
+        }
+
+        return deleted;
+    }
 
     private static async Task SetAsideAsync<TRow>(IQueryable<TRow> rows, long sequence, Error error, CancellationToken ct)
         where TRow : MessageRow
