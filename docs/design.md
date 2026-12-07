@@ -1928,7 +1928,7 @@ Contract rules of the core:
 - `IRegistryWriter` reads, saves, and resets the registry settings (D118, section 4.20). The `Revision` of a saved entry is the expected revision, and 0 means a new entry. Only an administration host needs it. A setup in code registers no writer.
 - `IRegistrySettingsStore` keeps the registry settings. `Save…EntryAsync` writes the entry only when the stored revision is `entry.Revision - 1`, and a missing entry has the revision 0. Else it gives `Errors.Conflict`. A delete of an unknown entry succeeds. `GetEntriesAsync` gives each list in the ordinal order of the names, so that each store gives the same result.
 - `ITenantSource.GetTenantsAsync` gives each tenant that has its own storage (D125). Only the dispatch composites call it, and its order is the order of their turns. `ITenantSource.ContainsAsync` tells whether the source has one tenant, and the management routes call it for each request with `tenantId` (D370). Its default reads the whole list, so a source that reads a store overrides it with a lookup of one tenant, for example a query by the key in its own database.
-- `IEnvelopeComposer.ComposeAsync` returns one inner result for each route, in the same order. An inner error fails only that message. An outer error, for example from a payload loader, fails the event, and the inbox or the broker retries it.
+- `IEnvelopeComposer.ComposeAsync` returns one inner result for each route, in the same order. An inner error fails only that message. A transient inner error also fails the event, after the store of the messages of the other routes (D505). An outer error, for example from a payload loader, fails the event, and the inbox or the broker retries it. With more than one channel, the pipeline first runs the composer of each other channel, and stores their messages (D513).
 - `IPayloadLoader.LoadAsync` returns one payload for each route, in the same order. It can return the same instance for many routes when the data does not depend on the target.
 - `INotificationService.PreviewAsync` runs steps 3 to 5 of section 4.8 as a test message, for the given routes, or for the routes of the router of the message type when `routes` is null. It stores nothing and sends nothing. It returns one `RouteResult` for each route, in the same order (D84, D100).
 - `AddAsync` of a tenant store ignores a message whose id is already stored. A partial batch is safe, because a retry writes the same ids. A message with another tenant than the key of the store gives `Errors.ValidationFailed`, and the store adds nothing of the batch.
@@ -2212,7 +2212,15 @@ Processing of one domain event:
    - `Trace` is the trace of the route (D98).
 6. **Store.** The pipeline calls `AddAsync` of the outbox tenant store of the tenant key one time for the event. Then it notifies the topic of each channel of the stored messages through the dispatch signal (section 4.9), one time for each channel, in the order of the first stored message of the channel (D280). Each outgoing message has the flags of the received message.
 
-A failure in step 3, an inner error in step 4, and a failure in step 5 fail only the affected messages. A failure in step 2 or 6, and an outer error in step 4, fail the event, and the inbox or the broker retries it.
+A failure in step 3, an inner error in step 4, and a failure in step 5 fail only the affected messages. A failure in step 2 or 6, and an outer error in step 4, fail the event, and the inbox or the broker retries it. A transient inner error of a route in step 4, for example `Errors.Unavailable` of a template store, also fails the event.
+
+The pipeline stores the routes that succeeded before it gives a transient error of a route or an outer error (D505, D513):
+- With more than one channel, an outer error of the composer of one channel does not stop the composers of the other channels. The routes of the channel with the outer error give no message, no log record of a failed route, and no metric. With one channel, an outer error ends the event with nothing stored, because no other route has a message.
+- Step 6 stores each composed message of the event. Then the pipeline gives the first of these results: the error of `AddAsync`, the outer error of a composer, the first transient error of a route, and the `NotificationResult`.
+- The inbox or the broker then gives the event again. The pipeline composes each route again, and `AddAsync` keeps each stored message, because the id of an outgoing message comes from the received message, the tenant, the target, and the channel. So only a route that failed before gives a new message.
+- On the last try of an inbox message, the event fails with no next try, and the stored messages of the other routes stay in the outbox.
+- The count of a `NotificationResult`, the counter `msghatch.messages.stored`, and the notify of the channels count each composed message of a try, also a message that the outbox kept from an earlier try, because `AddAsync` gives no count of the new messages.
+- An exception of a router or of a composer ends the event with nothing stored.
 
 `PreviewAsync` builds the `ReceivedMessage<TEvent>` in memory from the context, and adds `MessageFlags.Test` to its flags. With routes from the caller, it runs steps 3 to 5 with these routes. With null routes, it runs steps 2 to 5 with the routes of the router, and a disabled message type gives an empty list. It stores nothing, notifies no signal, and returns one `RouteResult` for each route (D84, D100).
 
@@ -3212,7 +3220,7 @@ Metrics. The internal singleton `MsgHatchMetrics` makes its `Meter` with `IMeter
 | Instrument | Type | Unit | Tags | Measurement |
 |---|---|---|---|---|
 | `msghatch.messages.received` | Counter | `{message}` | `msghatch.message_type`, `msghatch.test` | 1 for each event of `AcceptAsync` or `ProcessAsync` |
-| `msghatch.messages.stored` | Counter | `{message}` | `msghatch.message_type`, `msghatch.channel`, `msghatch.test` | 1 for each outgoing message that the pipeline stores |
+| `msghatch.messages.stored` | Counter | `{message}` | `msghatch.message_type`, `msghatch.channel`, `msghatch.test` | 1 for each composed outgoing message that the pipeline gives to the outbox with no error of the store. A later try of an event counts a message that the outbox kept from an earlier try again (D513) |
 | `msghatch.routes.failed` | Counter | `{route}` | `msghatch.message_type`, `msghatch.channel`, `error.type` | 1 for each route that the pipeline fails in steps 3 to 5 |
 | `msghatch.process.duration` | Histogram | `s` | `msghatch.message_type`, `msghatch.test`, and `error.type` for a failed event | The time of one process of an event |
 | `msghatch.publish.tries` | Counter | `{try}` | `msghatch.message_type`, `msghatch.channel`, `msghatch.outcome`, `msghatch.test` | 1 for each recorded publish try |

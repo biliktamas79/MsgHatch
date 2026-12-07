@@ -6,6 +6,7 @@ using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
+using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.DependencyInjection;
 using MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
@@ -58,6 +59,29 @@ public sealed class MsgHatchConsumerPipelineUnitTests
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
         Assert.Empty(provider.GetRequiredService<InMemoryOutboxStore>().GetMessages());
+    }
+
+    [Fact]
+    public async Task MsgHatchConsumer_EventWithATransientErrorOfOneOfTwoRoutes_StoresTheOtherRouteAndEndsWithTheExceptionOfD420_D505()
+    {
+        // Arrange
+        var composer = Substitute.For<IEnvelopeComposer<OrderPlaced, TestEnvelope>>();
+        composer.ComposeAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(
+            ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue([new TestEnvelope("a1"), new Error(Errors.Unavailable)])));
+        var services = TestHost.CreateServices();
+        services.AddOrderPipeline(MassTransitInboundMode.Process, InboundTestHost.TwoRoutes(), composer);
+        services.AddTestBus(static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
+        await using var provider = services.Build();
+        var consumes = await provider.StartedWithWatch();
+        var messageId = NewId.NextGuid();
+
+        // Act
+        await provider.Harness().Bus.Publish(new OrderPlaced { OrderId = "o-5" }, c => c.MessageId = messageId, Ct);
+        var exception = await consumes.NextEndAsync(Ct);
+
+        // Assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Equal([("a1", messageId)], Outgoing(provider));
     }
 
     [Fact]

@@ -109,9 +109,11 @@ public static class InboundTestHost
     /// Adds the real pipeline of MsgHatch on the in-memory stores, with the router for <see cref="OrderPlaced"/>, a composer
     /// on the test channel that writes the address of each route, and the adapter in the given mode.
     /// </summary>
-    public static MsgHatchBuilder AddOrderPipeline(this IServiceCollection services, MassTransitInboundMode mode, IMessageRouter<OrderPlaced> router)
+    public static MsgHatchBuilder AddOrderPipeline(
+        this IServiceCollection services, MassTransitInboundMode mode, IMessageRouter<OrderPlaced> router,
+        IEnvelopeComposer<OrderPlaced, TestEnvelope>? composer = null)
     {
-        var composer = PipelineDoubles.EchoComposer<OrderPlaced, TestEnvelope>(static route => new TestEnvelope(PipelineDoubles.TextOf(route)));
+        composer ??= PipelineDoubles.EchoComposer<OrderPlaced, TestEnvelope>(static route => new TestEnvelope(PipelineDoubles.TextOf(route)));
         return services.AddMsgHatch()
             .AddTestChannel()
             .UseInMemoryStores()

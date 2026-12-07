@@ -31,6 +31,7 @@ flowchart TD
     massTransit -->|"mode Accept"| accept
     massTransit -->|"mode Process"| process
     router --> loader --> composer --> outbox --> outboxLoop --> transports
+    outbox -->|"transient error of a route, after the store"| inboxLoop
 ```
 
 - `AcceptAsync` writes the event into the inbox, and returns. The inbox loop then runs the pipeline for each claimed event (D12).
@@ -39,6 +40,7 @@ flowchart TD
 - The inbound adapter `MsgHatch.Inbound.MassTransit` gives each event of a MassTransit bus to `ProcessAsync` or to `AcceptAsync` by its mode, with no consumer of the host for each message type (D415, D418).
 - The router gives one route for each target and channel. The router of `MsgHatch.Subscriptions` resolves the subscriptions of the default, the company, and the user level.
 - The composer of each channel builds one outgoing message for each route. The outbox stores each message. The event consumer does not send (D101).
+- A transient error of one route, or an outer error of the composer of one of two or more channels, fails the event after the pipeline stored the messages of the other routes. The inbox loop, or the broker of `ProcessAsync`, gives the event again. The outbox keeps each stored message, so only a route that failed before gives a new message (D505, D513).
 - Each channel has its own outbox loop. The loop claims the due messages, calls the transport, and records each try with its outcome. A failed try gets a retry, and an expired or suppressed message gets its outcome with no call of the transport.
 - The dispatch signal wakes the loops after each write, so a host can turn the poll off (D102).
 - The inbox and the outbox are durable. A message survives a restart, and each try stays on record until a purge.

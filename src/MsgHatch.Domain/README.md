@@ -81,7 +81,7 @@ The service has three methods:
 - `ProcessAsync` routes and composes the event at once, and stores its outgoing messages in the outbox.
 - `PreviewAsync` composes the outgoing messages as a test message, and stores and sends nothing.
 
-Each method gives an `ErrorOr` value. An event type with no registration gives `Errors.NotFound`. `MessageContext` holds the message id, the tenant, and the flags. A host with no tenants gives no tenant. `MessageFlags.Test` marks a test message. A test message goes through the same steps, and the test delivery of its channel decides what happens to it, by default `Suppress`.
+Each method gives an `ErrorOr` value. An event type with no registration gives `Errors.NotFound`. A permanent error of one route fails only that route, and the result counts it. A transient error of one route fails the event with that error, after the pipeline stored the messages of the other routes. The inbox or the broker then gives the event again, and only a route that failed before gives a new message (D505). `MessageContext` holds the message id, the tenant, and the flags. A host with no tenants gives no tenant. `MessageFlags.Test` marks a test message. A test message goes through the same steps, and the test delivery of its channel decides what happens to it, by default `Suppress`.
 
 ## Tenants
 

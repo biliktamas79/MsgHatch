@@ -158,12 +158,11 @@ internal sealed class NotificationPipeline(
         }
 
         RecordFailedRoutes(received, composed.Value.Routes, composed.Value.Outcomes);
-        if (FirstTransientError(composed.Value.Outcomes) is { } transient)
-        {
-            return transient;
-        }
-
-        return await StoreAsync(registration, received, composed.Value.Key, composed.Value.Outcomes, composed.Value.Skipped, ct);
+        var stored = await StoreAsync(registration, received, composed.Value.Key, composed.Value.Outcomes, composed.Value.Skipped, ct);
+        return stored.IsError ? stored
+            : composed.Value.OuterError is { } outerError ? outerError
+            : FirstTransientError(composed.Value.Outcomes) is { } transient ? transient
+            : stored;
     }
 
     /// <summary>Waits for the first read of the stored registry, so that its settings apply after a restart too (D168).</summary>
@@ -202,7 +201,7 @@ internal sealed class NotificationPipeline(
         for (var position = 0; position < outcomes.Length; position++)
         {
             var outcome = outcomes[position];
-            if (outcome.IsError)
+            if (outcome.IsError && !PassedTheCheck(outcome))
             {
                 var (route, error) = (routes[position], outcome.Error!);
                 var target = TargetLogIds.Of(route.Target);
@@ -216,7 +215,8 @@ internal sealed class NotificationPipeline(
 
     /// <summary>
     /// The first transient error of a route, for example <see cref="Errors.Unavailable"/> of a template store. It fails the
-    /// event before the store, so the inbox tries the whole event again (A-7).
+    /// event after the store of the routes that succeeded, so the inbox tries the event again, and the next try adds only the
+    /// routes that failed before (D505).
     /// </summary>
     private static Error? FirstTransientError(ErrorOr<OutgoingMessage>[] outcomes)
     {
@@ -252,8 +252,8 @@ internal sealed class NotificationPipeline(
         var received = found.Value.Receive(domainEvent, AsTestMessage(context), nowUtc, _oneProcessingInMemory, traceParent: null);
         var composed = await RouteAndComposeAsync(
             found.Value, received, nowUtc, routes, outgoingTraceParent: null, skipDisabledChannels: false, descriptor: null, ct);
-        return composed.IsError
-            ? composed.Error
+        return composed.IsError ? composed.Error
+            : composed.Value.OuterError is { } outerError ? outerError
             : ErrorOr<IReadOnlyList<RouteResult>>.ForValue(ToRouteResults(composed.Value.Routes, composed.Value.Outcomes));
     }
 
@@ -316,9 +316,11 @@ internal sealed class NotificationPipeline(
         }
 
         var selected = skipDisabledChannels ? EnabledRoutes(descriptor, received, routes.Value) : routes.Value;
-        var outcomes = await ComposeAsync(
+        var composed = await ComposeAsync(
             registration, received, selected, key, new OutgoingDefaults(nowUtc, outgoingTraceParent, retryOptions), ct);
-        return outcomes.IsError ? outcomes.Error : new ComposedEvent(key, selected, outcomes.Value, routes.Value.Count - selected.Count);
+        return composed.IsError
+            ? composed.Error
+            : new ComposedEvent(key, selected, composed.Value.Outcomes, routes.Value.Count - selected.Count, composed.Value.OuterError);
     }
 
     private static MessageContext AsTestMessage(MessageContext context) => context with { Flags = context.Flags | MessageFlags.Test };
@@ -340,7 +342,13 @@ internal sealed class NotificationPipeline(
             : router.RouteAsync(received, ct);
     }
 
-    private async ValueTask<ErrorOr<ErrorOr<OutgoingMessage>[]>> ComposeAsync<TEvent>(
+    /// <summary>
+    /// Composes the routes of each channel. An outer error of the composer of the only channel is the error of the call,
+    /// because no other route has a message. With more than one channel, the first outer error does not stop the composers
+    /// of the other channels: the call gives their outcomes with that error, and the routes of a channel with an outer error
+    /// keep <see cref="_waitsForItsComposer"/> (D513).
+    /// </summary>
+    private async ValueTask<ErrorOr<ComposedRoutes>> ComposeAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, IReadOnlyList<MessageRoute> routes,
         TenantKey key, OutgoingDefaults defaults, CancellationToken ct)
     {
@@ -350,30 +358,32 @@ internal sealed class NotificationPipeline(
         {
             var error = await channels[0].Channel.ComposeAsync(
                 services, key, received, routesOfTheRouter, positions: ReadOnlyMemory<int>.Empty, outcomes, defaults, ct);
-            return error is null ? outcomes : error;
+            return error is null ? new ComposedRoutes(outcomes, OuterError: null) : error;
         }
 
         if (channels.Count == 0)
         {
-            return outcomes;
+            return new ComposedRoutes(outcomes, OuterError: null);
         }
 
         var (grouped, positions) = GroupByChannel(routes, outcomes, channels);
         var start = 0;
+        Error? firstOuterError = null;
         for (var index = 0; index < channels.Count; index++)
         {
             var (channel, count) = channels[index];
             var error = await channel.ComposeAsync(
                 services, key, received, grouped.AsMemory(start, count), positions.AsMemory(start, count), outcomes, defaults, ct);
-            if (error is not null)
+            if (error is not null && channels.Count == 1)
             {
                 return error;
             }
 
+            firstOuterError ??= error;
             start += count;
         }
 
-        return outcomes;
+        return new ComposedRoutes(outcomes, firstOuterError);
     }
 
     /// <summary>
@@ -545,6 +555,9 @@ internal sealed class NotificationPipeline(
         }
     }
 
+    /// <summary>The outcomes of the routes, and the first outer error of a composer of an event with more than one channel (D513).</summary>
+    private readonly record struct ComposedRoutes(ErrorOr<OutgoingMessage>[] Outcomes, Error? OuterError);
+
     private readonly record struct ComposedEvent(
-        TenantKey Key, IReadOnlyList<MessageRoute> Routes, ErrorOr<OutgoingMessage>[] Outcomes, int Skipped);
+        TenantKey Key, IReadOnlyList<MessageRoute> Routes, ErrorOr<OutgoingMessage>[] Outcomes, int Skipped, Error? OuterError);
 }

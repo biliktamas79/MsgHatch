@@ -357,25 +357,6 @@ public sealed partial class NotificationServiceUnitTests
     }
 
     [Fact]
-    public async Task ProcessAsync_TransientInnerComposerErrorForOneRoute_FailsTheEventWithThatErrorAndStoresNothing_A7()
-    {
-        // Arrange
-        var error = new Error(Errors.Unavailable);
-        _doubles.Routes = [ARoute("u1"), ARoute("u2")];
-        _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue(
-                [new TestEnvelope("first"), error])));
-        await using var provider = _doubles.Build(_time);
-
-        // Act
-        var result = await ProcessAsync(provider, AContext());
-
-        // Assert
-        Assert.Same(error, result.Error);
-        _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
-    }
-
-    [Fact]
     public async Task ProcessAsync_InnerComposerErrorForOneRoute_LogsTheFailedRouteAtWarning_A7()
     {
         // Arrange
@@ -397,7 +378,7 @@ public sealed partial class NotificationServiceUnitTests
     }
 
     [Fact]
-    public async Task ProcessAsync_OuterComposerError_FailsTheEventAndStoresNothing()
+    public async Task ProcessAsync_OuterErrorOfTheOnlyChannel_StoresNothingAndGivesThatError()
     {
         // Arrange
         var error = new Error(Errors.Unavailable);
