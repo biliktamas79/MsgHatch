@@ -47,8 +47,17 @@ public sealed class EntityFrameworkTenantRegistryStoreUnitTests : TenantRegistry
     }
 }
 
-/// <summary>The test data of the EF Core tenant registry store on SQLite. A reset makes a new file with the tables.</summary>
-public sealed class EntityFrameworkTenantRegistryStoreTestData(SqliteTestDatabase database) : ITenantRegistryStoreTestData
+/// <summary>
+/// The test data of the EF Core tenant registry store on SQLite. A reset makes a new file with the tables. The disposal
+/// deletes the file.
+/// </summary>
+public sealed class EntityFrameworkTenantRegistryStoreTestData(SqliteTestDatabase database) : ITenantRegistryStoreTestData, IAsyncDisposable
 {
     public ValueTask ResetAsync(CancellationToken ct) => database.ResetAsync(database.Contexts, ct);
+
+    public ValueTask DisposeAsync()
+    {
+        database.Dispose();
+        return ValueTask.CompletedTask;
+    }
 }

@@ -9,9 +9,9 @@ namespace MsgHatch.Subscriptions.Data.EFCore.Tests.Unit.TestTypes;
 
 /// <summary>
 /// The test data of the EF Core subscription store on SQLite: one database file with a pooled factory of the contexts. A
-/// reset makes a new file with the tables.
+/// reset makes a new file with the tables. The disposal deletes the file.
 /// </summary>
-public sealed class EntityFrameworkSubscriptionStoreTestData : ISubscriptionStoreTestData
+public sealed class EntityFrameworkSubscriptionStoreTestData : ISubscriptionStoreTestData, IAsyncDisposable
 {
     private static readonly ConcurrentDictionary<EntityFrameworkSubscriptionStore, EntityFrameworkSubscriptionStoreTestData> _ofStore = new();
 
@@ -41,4 +41,10 @@ public sealed class EntityFrameworkSubscriptionStoreTestData : ISubscriptionStor
     public static EntityFrameworkSubscriptionStoreTestData Of(EntityFrameworkSubscriptionStore store) => _ofStore[store];
 
     public ValueTask ResetAsync(CancellationToken ct) => Database.ResetAsync(Contexts, ct);
+
+    public ValueTask DisposeAsync()
+    {
+        Database.Dispose();
+        return ValueTask.CompletedTask;
+    }
 }

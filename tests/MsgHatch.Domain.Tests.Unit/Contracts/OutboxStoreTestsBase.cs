@@ -42,7 +42,7 @@ public abstract partial class OutboxStoreTestsBase<TStore> : IAsyncLifetime
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return TestData.ResetAsync(Ct);
+        return TestData is IAsyncDisposable ownedStorage ? ownedStorage.DisposeAsync() : TestData.ResetAsync(Ct);
     }
 
     protected DateTime Now => Time.GetUtcNow().UtcDateTime;

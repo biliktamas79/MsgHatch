@@ -266,7 +266,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
     public async Task UseEntityFrameworkStoresOfTheHost_ContextOnAnotherDatabase_FailsTheStartupValidation()
     {
         // Arrange
-        var other = new SqliteTestDatabase();
+        using var other = new SqliteTestDatabase();
         await using var provider = await BuildWithHostContextAsync(
             services => services.AddDbContext<TestHostContext>(o => o.UseSqlite(other.ConnectionString)), createTables: false);
 

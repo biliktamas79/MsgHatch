@@ -40,7 +40,7 @@ public abstract partial class RegistrySettingsStoreTestsBase<TStore> : IAsyncLif
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return TestData.ResetAsync(Ct);
+        return TestData is IAsyncDisposable ownedStorage ? ownedStorage.DisposeAsync() : TestData.ResetAsync(Ct);
     }
 
     protected ChannelEntry AChannelEntry(

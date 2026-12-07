@@ -19,11 +19,13 @@ namespace MsgHatch.Subscriptions.Data.EFCore.Tests.Unit.DependencyInjection;
 /// <c>UseEntityFrameworkSubscriptionStore</c> on the EF Core SQLite provider: the store runs on each relational
 /// provider, and the startup check refuses a provider that is not relational (D182, D318).
 /// </summary>
-public sealed class EntityFrameworkSubscriptionStoreExtensionsUnitTests
+public sealed class EntityFrameworkSubscriptionStoreExtensionsUnitTests : IDisposable
 {
     private readonly SqliteTestDatabase _database = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public void Dispose() => _database.Dispose();
 
     [Fact]
     public async Task UseEntityFrameworkSubscriptionStore_ConfigSectionPath_BindsTheOptionsUnderTheRoot()

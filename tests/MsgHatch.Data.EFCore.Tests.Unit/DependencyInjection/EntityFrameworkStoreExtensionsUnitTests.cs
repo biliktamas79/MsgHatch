@@ -21,7 +21,7 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.DependencyInjection;
 /// <c>UseEntityFrameworkStores</c> on the EF Core SQLite provider: the stores run on each relational provider, and the
 /// startup check refuses a provider that is not relational (D175, D318).
 /// </summary>
-public sealed partial class EntityFrameworkStoreExtensionsUnitTests
+public sealed partial class EntityFrameworkStoreExtensionsUnitTests : IDisposable
 {
     private const string _inMemoryProvider = "Microsoft.EntityFrameworkCore.InMemory";
 
@@ -37,6 +37,8 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static DateTime Now => TestHost.Start.UtcDateTime;
+
+    public void Dispose() => _database.Dispose();
 
     [Fact]
     public async Task UseEntityFrameworkStores_ConfigSectionPath_BindsTheOptionsUnderTheRoot()

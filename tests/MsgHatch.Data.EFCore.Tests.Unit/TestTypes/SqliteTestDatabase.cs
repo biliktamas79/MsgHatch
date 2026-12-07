@@ -9,9 +9,10 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 /// A new SQLite database file of one test in the temporary folder <c>msghatch-tests</c> (D71), with a pooled factory of
 /// the contexts of the stores on the EF Core SQLite provider. A reset deletes the file, and creates the tables again with
 /// <c>EnsureCreatedAsync</c>. The raw reads and writes use their own connection. EF Core writes a time as the text
-/// <c>yyyy-MM-dd HH:mm:ss.FFFFFFF</c>.
+/// <c>yyyy-MM-dd HH:mm:ss.FFFFFFF</c>. The disposal deletes the file, so a test that holds the database with <c>using</c>
+/// leaves no file also when it fails.
 /// </summary>
-public sealed class SqliteTestDatabase
+public sealed class SqliteTestDatabase : IDisposable
 {
     public SqliteTestDatabase()
     {
@@ -66,6 +67,8 @@ public sealed class SqliteTestDatabase
 
         File.Delete(new SqliteConnectionStringBuilder(ConnectionString).DataSource);
     }
+
+    public void Dispose() => Delete();
 
     /// <summary>The values of each row of a query as text, in the order of the rows. A NULL value is null.</summary>
     public List<string?[]> Rows(string sql)

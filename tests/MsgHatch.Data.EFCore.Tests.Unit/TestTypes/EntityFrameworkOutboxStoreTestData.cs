@@ -11,9 +11,9 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 /// <summary>
 /// The test data of the EF Core outbox store on SQLite: it reads the rows in the order of their insert as the document
 /// that <see cref="MsgHatchJson"/> reads, and the column <c>Tries</c> in the format of section 4.5. A reset makes a new
-/// file with the tables.
+/// file with the tables. The disposal deletes the file.
 /// </summary>
-public sealed class EntityFrameworkOutboxStoreTestData(SqliteTestDatabase database) : IOutboxStoreTestData
+public sealed class EntityFrameworkOutboxStoreTestData(SqliteTestDatabase database) : IOutboxStoreTestData, IAsyncDisposable
 {
     private static readonly string _documents = $"""
         SELECT json_object(
@@ -32,6 +32,12 @@ public sealed class EntityFrameworkOutboxStoreTestData(SqliteTestDatabase databa
     private readonly MsgHatchJson _json = new(TestContentTypes.ARegistry());
 
     public ValueTask ResetAsync(CancellationToken ct) => database.ResetAsync(database.Contexts, ct);
+
+    public ValueTask DisposeAsync()
+    {
+        database.Dispose();
+        return ValueTask.CompletedTask;
+    }
 
     public ValueTask<IReadOnlyList<OutgoingMessage>> GetStoredAsync(CancellationToken ct) =>
         ValueTask.FromResult<IReadOnlyList<OutgoingMessage>>(

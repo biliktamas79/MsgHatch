@@ -5,7 +5,10 @@ using MsgHatch.Domain.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Domain.Tests.Unit.Contracts;
 
-/// <summary>What the tenant registry store interface cannot do: reset the storage.</summary>
+/// <summary>
+/// What the tenant registry store interface cannot do: reset the storage. Test data that owns its storage implements
+/// <see cref="IAsyncDisposable"/>, and the contract class disposes it at the end of a test in place of the last reset.
+/// </summary>
 public interface ITenantRegistryStoreTestData
 {
     ValueTask ResetAsync(CancellationToken ct);
@@ -43,7 +46,7 @@ public abstract partial class TenantRegistryStoreTestsBase<TStore> : IAsyncLifet
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
-        return TestData.ResetAsync(Ct);
+        return TestData is IAsyncDisposable ownedStorage ? ownedStorage.DisposeAsync() : TestData.ResetAsync(Ct);
     }
 
     protected TenantEntry ATenantEntry(TenantId? tenant = null, int revision = 1, string? displayName = "North shops", string? description = null) =>
