@@ -70,12 +70,13 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     LastError = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
+                    ClaimCount = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     ClaimToken = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: true, collation: TextCollation),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     SchemaVersion = table.Column<int>(type: "int", nullable: false),
                     ContentType = table.Column<string>(type: "varchar(256)", unicode: false, maxLength: 256, nullable: false, collation: TextCollation),
                     ContentVersion = table.Column<int>(type: "int", nullable: false),
-                    Flags = table.Column<string>(type: "varchar(32)", unicode: false, maxLength: 32, nullable: false, collation: TextCollation),
+                    Flags = table.Column<long>(type: "bigint", nullable: false),
                     TraceParent = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
                     Content = table.Column<string>(type: JsonColumnType, nullable: false)
                 },
@@ -128,18 +129,35 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     LastError = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
+                    ClaimCount = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     ClaimToken = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: true, collation: TextCollation),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     SchemaVersion = table.Column<int>(type: "int", nullable: false),
                     ContentType = table.Column<string>(type: "varchar(256)", unicode: false, maxLength: 256, nullable: false, collation: TextCollation),
                     ContentVersion = table.Column<int>(type: "int", nullable: false),
-                    Flags = table.Column<string>(type: "varchar(32)", unicode: false, maxLength: 32, nullable: false, collation: TextCollation),
+                    Flags = table.Column<long>(type: "bigint", nullable: false),
                     TraceParent = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
                     Content = table.Column<string>(type: JsonColumnType, nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_MsgHatchOutbox", x => x.Sequence);
+                })
+                .Annotation("MySql:CharSet", "utf8mb4");
+
+            migrationBuilder.CreateTable(
+                name: "MsgHatchTenantEntry",
+                columns: table => new
+                {
+                    Tenant = table.Column<string>(type: "varchar(256)", maxLength: 256, nullable: false, collation: TextCollation),
+                    DisplayName = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: true, collation: TextCollation),
+                    Description = table.Column<string>(type: "varchar(2000)", maxLength: 2000, nullable: true, collation: TextCollation),
+                    Revision = table.Column<int>(type: "int", nullable: false),
+                    LastModifiedAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_MsgHatchTenantEntry", x => x.Tenant);
                 })
                 .Annotation("MySql:CharSet", "utf8mb4");
 
@@ -154,9 +172,9 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                 columns: new[] { "Status", "NextTryAtUtc", "Sequence" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Inbox_Flags",
+                name: "IX_Inbox_Purge",
                 table: "MsgHatchInbox",
-                column: "Flags");
+                columns: new[] { "Status", "LastTryAtUtc", "CreatedAtUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "UX_Inbox_Key",
@@ -175,9 +193,14 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                 columns: new[] { "Channel", "Status", "NextTryAtUtc", "Sequence" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Outbox_Flags",
+                name: "IX_Outbox_Pending",
                 table: "MsgHatchOutbox",
-                column: "Flags");
+                columns: new[] { "Status", "Channel", "MessageType", "Flags", "NextTryAtUtc" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Outbox_Purge",
+                table: "MsgHatchOutbox",
+                columns: new[] { "Status", "LastTryAtUtc", "CreatedAtUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Outbox_Source",
@@ -213,6 +236,9 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
 
             migrationBuilder.DropTable(
                 name: "MsgHatchOutbox");
+
+            migrationBuilder.DropTable(
+                name: "MsgHatchTenantEntry");
         }
     }
 }

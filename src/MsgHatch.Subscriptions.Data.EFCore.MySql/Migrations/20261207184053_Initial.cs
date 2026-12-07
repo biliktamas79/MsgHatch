@@ -43,9 +43,19 @@ namespace MsgHatch.Subscriptions.Data.EFCore.MySql.Migrations
                 .Annotation("MySql:CharSet", "utf8mb4");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Subscription_Company",
+                table: "MsgHatchSubscription",
+                columns: new[] { "TenantId", "MessageType", "CompanyId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Subscription_Type",
                 table: "MsgHatchSubscription",
-                columns: new[] { "TenantId", "MessageType" });
+                columns: new[] { "TenantId", "MessageType", "Level" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Subscription_User",
+                table: "MsgHatchSubscription",
+                columns: new[] { "TenantId", "MessageType", "UserId" });
 
             migrationBuilder.CreateIndex(
                 name: "UX_Subscription_Owner",

@@ -46,10 +46,22 @@ namespace MsgHatch.Subscriptions.Data.EFCore.SqlServer.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_Subscription_Company",
+                schema: Schema,
+                table: "Subscription",
+                columns: new[] { "TenantId", "MessageType", "CompanyId" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Subscription_Type",
                 schema: Schema,
                 table: "Subscription",
-                columns: new[] { "TenantId", "MessageType" });
+                columns: new[] { "TenantId", "MessageType", "Level" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Subscription_User",
+                schema: Schema,
+                table: "Subscription",
+                columns: new[] { "TenantId", "MessageType", "UserId" });
 
             migrationBuilder.CreateIndex(
                 name: "UX_Subscription_Owner",

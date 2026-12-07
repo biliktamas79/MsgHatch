@@ -98,7 +98,7 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
     [Theory]
     [InlineData("name", "Initial")]
     [InlineData("name in lower case", "initial")]
-    [InlineData("id", "20261124171400_Initial")]
+    [InlineData("id", "20261207184055_Initial")]
     public async Task MigrateAsync_TargetMigrationOfTheHost_AppliesThatMigration(string row, string target)
     {
         // Arrange
@@ -109,7 +109,7 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
         await context.Database.MigrateAsync(target, Ct);
 
         // Assert
-        Assert.Equal((row, "20261124171400_Initial"), (row, Assert.Single(_database.Rows("SELECT MigrationId FROM __StoreMigrations"))[0]));
+        Assert.Equal((row, "20261207184055_Initial"), (row,Assert.Single(_database.Rows("SELECT MigrationId FROM __StoreMigrations"))[0]));
     }
 
     [Fact]

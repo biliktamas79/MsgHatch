@@ -2,19 +2,19 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MsgHatch.Subscriptions.Data.EFCore;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 using MsgHatch.Data.EFCore.Migrations;
 
 #nullable disable
 
-namespace MsgHatch.Subscriptions.Data.EFCore.PostgreSql.Migrations
+namespace MsgHatch.Subscriptions.Data.EFCore.MySql.Migrations
 {
     [DbContext(typeof(MsgHatchSubscriptionDbContext))]
-    [Migration("20261125202634_Initial")]
+    [Migration("20261207184053_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -22,62 +22,62 @@ namespace MsgHatch.Subscriptions.Data.EFCore.PostgreSql.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema(Schema)
                 .HasAnnotation("ProductVersion", "10.0.15")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+                .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+            MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4", DelegationModes.ApplyToTables);
+            MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
             modelBuilder.Entity("MsgHatch.Subscriptions.Data.EFCore.SubscriptionRow", b =>
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("character(36)")
-                        .IsFixedLength()
+                        .HasColumnType("varchar(36)")
+                        .IsFixedLength(false)
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Channel")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("character varying(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("CompanyId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("varchar(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("LastModifiedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Level")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("varchar(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<bool>("Mandatory")
-                        .HasColumnType("boolean");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("MessageType")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("character varying(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("NamedUsers")
@@ -86,18 +86,18 @@ namespace MsgHatch.Subscriptions.Data.EFCore.PostgreSql.Migrations
                     b.Property<byte[]>("OwnerKey")
                         .IsRequired()
                         .HasMaxLength(32)
-                        .HasColumnType("bytea")
+                        .HasColumnType("binary(32)")
                         .IsFixedLength();
 
                     b.Property<string>("Recipients")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("character varying(32)")
+                        .HasColumnType("varchar(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("Revision")
-                        .HasColumnType("integer");
+                        .HasColumnType("int");
 
                     b.Property<string>("Settings")
                         .HasColumnType(JsonColumnType);
@@ -105,22 +105,22 @@ namespace MsgHatch.Subscriptions.Data.EFCore.PostgreSql.Migrations
                     b.Property<string>("SettingsType")
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("character varying(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int?>("SettingsVersion")
-                        .HasColumnType("integer");
+                        .HasColumnType("int");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.HasKey("Id");
@@ -129,10 +129,16 @@ namespace MsgHatch.Subscriptions.Data.EFCore.PostgreSql.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Subscription_Owner");
 
-                    b.HasIndex("TenantId", "MessageType")
+                    b.HasIndex("TenantId", "MessageType", "CompanyId")
+                        .HasDatabaseName("IX_Subscription_Company");
+
+                    b.HasIndex("TenantId", "MessageType", "Level")
                         .HasDatabaseName("IX_Subscription_Type");
 
-                    b.ToTable("Subscription", Schema);
+                    b.HasIndex("TenantId", "MessageType", "UserId")
+                        .HasDatabaseName("IX_Subscription_User");
+
+                    b.ToTable("MsgHatchSubscription", (string)null);
                 });
 #pragma warning restore 612, 618
         }

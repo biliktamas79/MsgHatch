@@ -22,11 +22,28 @@ function Get-ExpectedPackageIds {
         ForEach-Object { $_.BaseName } | Sort-Object
 }
 
+function Add-CoupledBase([hashtable]$coupled, [string]$friendId, [string]$baseId, [string]$reason) {
+    $coupled[$friendId] = @($coupled[$friendId] | Where-Object { $_ }) + [pscustomobject]@{ Id = $baseId; Reason = $reason }
+}
+
+function Test-HasInitialMigration([System.IO.FileInfo]$project) {
+    $migrations = Join-Path $project.DirectoryName 'Migrations'
+    @(Get-ChildItem $migrations -Filter '*_Initial.cs' -File -ErrorAction Ignore).Count -gt 0
+}
+
+function Get-ModelPackageId([string]$providerId) {
+    $providerId -replace '\.[^.]+$', ''
+}
+
 function Get-CoupledBaseIds {
     $coupled = @{}
     foreach ($project in Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter '*.csproj' -Recurse) {
         foreach ($friend in ([xml](Get-Content $project.FullName -Raw)).SelectNodes('//InternalsVisibleTo')) {
-            $coupled[$friend.Include] = @($coupled[$friend.Include] | Where-Object { $_ }) + $project.BaseName
+            Add-CoupledBase $coupled $friend.Include $project.BaseName "$($project.BaseName) gives $($friend.Include) its internals"
+        }
+        if (Test-HasInitialMigration $project) {
+            $modelId = Get-ModelPackageId $project.BaseName
+            Add-CoupledBase $coupled $project.BaseName $modelId "$($project.BaseName) holds the migrations of the model of $modelId"
         }
     }
     $coupled
@@ -102,7 +119,8 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
     if (-not $metadata.repository -or [string]::IsNullOrWhiteSpace($metadata.repository.commit)) { "$id must have the repository commit in its metadata." }
     if (-not (Test-Path (Join-Path $output "$id.$expectedVersion.snupkg"))) { "$id must have the symbol package $id.$expectedVersion.snupkg." }
 
-    $exactIds = @($coupledBaseIds[$id] | Where-Object { $_ })
+    $exactPairs = @($coupledBaseIds[$id] | Where-Object { $_ })
+    $exactIds = @($exactPairs | ForEach-Object { $_.Id })
     $dependencies = @($nuspec.SelectNodes("//*[local-name()='dependency']"))
     foreach ($dependency in $dependencies) {
         $expectedRange = if ($exactIds -contains $dependency.id) { "[$expectedVersion]" } else { $expectedVersion }
@@ -110,7 +128,7 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
         elseif ($dependency.id -eq 'Equatable.Generator') { "$id must not depend on Equatable.Generator, because the generator works only at compile time (D388). Set PrivateAssets=`"all`" on its PackageReference." }
         elseif ($dependency.id -like 'MsgHatch.*' -and $dependency.version -ne $expectedRange) { "$id must depend on $($dependency.id) with the range $expectedRange. It has $($dependency.version)." }
     }
-    $exactIds | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_ } | ForEach-Object { "$id must depend on $_ with the range [$expectedVersion], because $_ gives $id its internals." }
+    $exactPairs | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_.Id } | ForEach-Object { "$id must depend on $($_.Id) with the range [$expectedVersion], because $($_.Reason)." }
 
     if ($id -eq 'MsgHatch.Templates') { Get-AnalyzerFailures $id $entries $generatorBytes }
     Get-StaticWebAssetFailures $id $entries
@@ -126,6 +144,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $packages = @(Get-ChildItem $output -Filter '*.nupkg')
 $expectedIds = @(Get-ExpectedPackageIds)
 $coupledBaseIds = Get-CoupledBaseIds
+$exactPairCount = @($coupledBaseIds.Values | ForEach-Object { $_ }).Count
 $actualIds = @($packages | ForEach-Object { $_.Name -replace "\.$([regex]::Escape($expectedVersion))\.nupkg$", '' } | Sort-Object)
 $failures = @(
     $expectedIds | Where-Object { $actualIds -notcontains $_ } | ForEach-Object { "$_ must have a package. The pack made no $_.$expectedVersion.nupkg." }
@@ -138,4 +157,4 @@ if ($failures.Count -gt 0) {
     Write-Error "$($failures.Count) package checks failed."
     exit 1
 }
-Write-Host "$($packages.Count) packages of version $expectedVersion pass the checks. Folder: $output"
+Write-Host "$($packages.Count) packages of version $expectedVersion pass the checks, with $exactPairCount exact pairs. Folder: $output"

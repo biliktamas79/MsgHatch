@@ -63,6 +63,20 @@ public sealed class EntityFrameworkPostgreSqlSubscriptionStoreExtensionsUnitTest
     }
 
     [Fact]
+    public async Task GetMigrations_OfThePackage_IsOnlyInitial()
+    {
+        // Arrange
+        await using var provider = MigratedSubscriptionStores.Build(_connectionString);
+        await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>().CreateDbContextAsync(Ct);
+
+        // Act
+        string[] names = [.. context.Database.GetMigrations().Select(static id => id[(id.IndexOf('_') + 1)..])];
+
+        // Assert
+        Assert.Equal(["Initial"], names);
+    }
+
+    [Fact]
     public async Task RequireCurrentSchema_SubscriptionMigrationThatIsNotApplied_FailsTheStartupWithTheContextAndTheMigration()
     {
         // Arrange

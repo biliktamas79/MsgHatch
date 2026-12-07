@@ -14,7 +14,7 @@ using MsgHatch.Data.EFCore.Migrations;
 namespace MsgHatch.Subscriptions.Data.EFCore.SqlServer.Migrations
 {
     [DbContext(typeof(MsgHatchSubscriptionDbContext))]
-    [Migration("20261125202628_Initial")]
+    [Migration("20261207184042_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -129,8 +129,14 @@ namespace MsgHatch.Subscriptions.Data.EFCore.SqlServer.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Subscription_Owner");
 
-                    b.HasIndex("TenantId", "MessageType")
+                    b.HasIndex("TenantId", "MessageType", "CompanyId")
+                        .HasDatabaseName("IX_Subscription_Company");
+
+                    b.HasIndex("TenantId", "MessageType", "Level")
                         .HasDatabaseName("IX_Subscription_Type");
+
+                    b.HasIndex("TenantId", "MessageType", "UserId")
+                        .HasDatabaseName("IX_Subscription_User");
 
                     b.ToTable("Subscription", Schema);
                 });

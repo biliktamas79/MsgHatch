@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\MsgHatch.Subscriptions.Data.EFCore\MsgHatch.Subscriptions.Data.EFCore.csproj" />
+    <ProjectReference Include="..\MsgHatch.Subscriptions.Data.EFCore\MsgHatch.Subscriptions.Data.EFCore.csproj" ExactVersion="true" />
     <ProjectReference Include="..\MsgHatch.Data.EFCore.SqlServer\MsgHatch.Data.EFCore.SqlServer.csproj" ExactVersion="true" />
   </ItemGroup>
 

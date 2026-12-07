@@ -14,7 +14,7 @@ using MsgHatch.Data.EFCore.Migrations;
 namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 {
     [DbContext(typeof(MsgHatchDbContext))]
-    [Migration("20261124174540_Initial")]
+    [Migration("20261207184039_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -94,6 +94,11 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Sequence"));
 
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
@@ -124,12 +129,8 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Flags")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
-                        .UseCollation(TextCollation);
+                    b.Property<long>("Flags")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Id")
                         .HasMaxLength(36)
@@ -179,13 +180,13 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.HasKey("Sequence");
 
-                    b.HasIndex("Flags")
-                        .HasDatabaseName("IX_Inbox_Flags");
-
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
                         .HasDatabaseName("UX_Inbox_Key")
                         .HasFilter("[Id] IS NOT NULL");
+
+                    b.HasIndex("Status", "LastTryAtUtc", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Inbox_Purge");
 
                     b.HasIndex("Status", "NextTryAtUtc", "Sequence")
                         .HasDatabaseName("IX_Inbox_Due");
@@ -210,6 +211,11 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
+
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
@@ -241,12 +247,8 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Flags")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
-                        .UseCollation(TextCollation);
+                    b.Property<long>("Flags")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Id")
                         .HasMaxLength(36)
@@ -337,9 +339,6 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.HasKey("Sequence");
 
-                    b.HasIndex("Flags")
-                        .HasDatabaseName("IX_Outbox_Flags");
-
                     b.HasIndex("Id")
                         .IsUnique()
                         .HasDatabaseName("UX_Outbox_Id")
@@ -347,6 +346,9 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.HasIndex("SourceMessageId")
                         .HasDatabaseName("IX_Outbox_Source");
+
+                    b.HasIndex("Status", "LastTryAtUtc", "CreatedAtUtc")
+                        .HasDatabaseName("IX_Outbox_Purge");
 
                     b.HasIndex("TenantId", "CreatedAtUtc", "Id")
                         .HasDatabaseName("IX_Outbox_Created");
@@ -356,6 +358,9 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.HasIndex("TenantId", "TargetKind", "TargetId", "CreatedAtUtc")
                         .HasDatabaseName("IX_Outbox_Target");
+
+                    b.HasIndex("Status", "Channel", "MessageType", "Flags", "NextTryAtUtc")
+                        .HasDatabaseName("IX_Outbox_Pending");
 
                     b.ToTable("Outbox", Schema);
                 });
@@ -426,6 +431,34 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.HasKey("Type");
 
                     b.ToTable("MessageTypeEntry", Schema);
+                });
+
+            modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.TenantEntryRow", b =>
+                {
+                    b.Property<string>("Tenant")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .UseCollation(TextCollation);
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .UseCollation(TextCollation);
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation(TextCollation);
+
+                    b.Property<DateTime>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.HasKey("Tenant");
+
+                    b.ToTable("TenantEntry", Schema);
                 });
 #pragma warning restore 612, 618
         }

@@ -57,6 +57,20 @@ public sealed partial class EntityFrameworkSqlServerStoreExtensionsUnitTests
     }
 
     [Fact]
+    public async Task GetMigrations_OfThePackage_IsOnlyInitial()
+    {
+        // Arrange
+        await using var provider = MigratedStores.Build(_connectionString);
+        await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchDbContext>>().CreateDbContextAsync(Ct);
+
+        // Act
+        string[] names = [.. context.Database.GetMigrations().Select(static id => id[(id.IndexOf('_') + 1)..])];
+
+        // Assert
+        Assert.Equal(["Initial"], names);
+    }
+
+    [Fact]
     public async Task RequireCurrentSchema_MigrationThatIsNotApplied_FailsTheStartupWithTheContextAndTheMigration()
     {
         // Arrange

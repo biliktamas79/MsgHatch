@@ -71,12 +71,13 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     LastError = table.Column<string>(type: "TEXT", nullable: true),
+                    ClaimCount = table.Column<int>(type: "INTEGER", nullable: false, defaultValue: 0),
                     ClaimToken = table.Column<string>(type: "TEXT", unicode: false, fixedLength: true, maxLength: 36, nullable: true),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     SchemaVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     ContentType = table.Column<string>(type: "TEXT", unicode: false, maxLength: 256, nullable: false),
                     ContentVersion = table.Column<int>(type: "INTEGER", nullable: false),
-                    Flags = table.Column<string>(type: "TEXT", unicode: false, maxLength: 32, nullable: false),
+                    Flags = table.Column<long>(type: "INTEGER", nullable: false),
                     TraceParent = table.Column<string>(type: "TEXT", nullable: true),
                     Content = table.Column<string>(type: "TEXT", nullable: false)
                 },
@@ -129,18 +130,35 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     LastError = table.Column<string>(type: "TEXT", nullable: true),
+                    ClaimCount = table.Column<int>(type: "INTEGER", nullable: false, defaultValue: 0),
                     ClaimToken = table.Column<string>(type: "TEXT", unicode: false, fixedLength: true, maxLength: 36, nullable: true),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     SchemaVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     ContentType = table.Column<string>(type: "TEXT", unicode: false, maxLength: 256, nullable: false),
                     ContentVersion = table.Column<int>(type: "INTEGER", nullable: false),
-                    Flags = table.Column<string>(type: "TEXT", unicode: false, maxLength: 32, nullable: false),
+                    Flags = table.Column<long>(type: "INTEGER", nullable: false),
                     TraceParent = table.Column<string>(type: "TEXT", nullable: true),
                     Content = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Outbox", x => x.Sequence);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "TenantEntry",
+                schema: "msghatch",
+                columns: table => new
+                {
+                    Tenant = table.Column<string>(type: "TEXT", maxLength: 256, nullable: false),
+                    DisplayName = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    Revision = table.Column<int>(type: "INTEGER", nullable: false),
+                    LastModifiedAtUtc = table.Column<DateTime>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TenantEntry", x => x.Tenant);
                 });
 
             migrationBuilder.CreateIndex(
@@ -156,10 +174,10 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                 columns: new[] { "Status", "NextTryAtUtc", "Sequence" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Inbox_Flags",
+                name: "IX_Inbox_Purge",
                 schema: "msghatch",
                 table: "Inbox",
-                column: "Flags");
+                columns: new[] { "Status", "LastTryAtUtc", "CreatedAtUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "UX_Inbox_Key",
@@ -181,10 +199,16 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                 columns: new[] { "Channel", "Status", "NextTryAtUtc", "Sequence" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Outbox_Flags",
+                name: "IX_Outbox_Pending",
                 schema: "msghatch",
                 table: "Outbox",
-                column: "Flags");
+                columns: new[] { "Status", "Channel", "MessageType", "Flags", "NextTryAtUtc" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Outbox_Purge",
+                schema: "msghatch",
+                table: "Outbox",
+                columns: new[] { "Status", "LastTryAtUtc", "CreatedAtUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Outbox_Source",
@@ -227,6 +251,10 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
 
             migrationBuilder.DropTable(
                 name: "Outbox",
+                schema: "msghatch");
+
+            migrationBuilder.DropTable(
+                name: "TenantEntry",
                 schema: "msghatch");
         }
     }
