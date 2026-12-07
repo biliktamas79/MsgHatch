@@ -71,4 +71,18 @@ public abstract partial class InboxStoreTestsBase<TStore>
         // Assert
         Assert.Equal((false, null), (stored.IsError, stored.Value));
     }
+
+    [Fact]
+    public async Task GetAsync_ClaimedMessage_GivesItsClaimCount()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ClaimAsync();
+
+        // Act
+        var stored = await TenantStore(T1).GetAsync(message.Delivery.Id, Ct);
+
+        // Assert
+        Assert.Equal(1, stored.Value!.Delivery.ClaimCount);
+    }
 }

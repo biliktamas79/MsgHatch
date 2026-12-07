@@ -11,6 +11,10 @@ namespace MsgHatch.Domain.Delivery;
 /// <param name="LeaseUntilUtc">The end of the lease of a claimed item, or null.</param>
 /// <param name="ExpiresAtUtc">The expiry, or null for no expiry.</param>
 /// <param name="LastError">The text of the last error, or null.</param>
+/// <param name="ClaimCount">
+/// The number of the claims of the item that no release gave back (D515). A claim adds 1, and a release of a claimed item
+/// that did not start subtracts 1. A recorded try does not change it.
+/// </param>
 public readonly record struct DeliveryState(
     Guid Id,
     DeliveryStatus Status,
@@ -21,7 +25,8 @@ public readonly record struct DeliveryState(
     DateTime NextTryAtUtc,
     DateTime? LeaseUntilUtc,
     DateTime? ExpiresAtUtc,
-    string? LastError)
+    string? LastError,
+    int ClaimCount = 0)
 {
     /// <summary>
     /// Tells whether the item finished before a time, so that a purge can delete it (D128): its status is
@@ -42,9 +47,10 @@ public readonly record struct DeliveryState(
     /// <summary>
     /// Gives the state after a retry (D111), or null when the retry rules skip the item: a failed item gets the status
     /// <see cref="DeliveryStatus.Pending"/>, the next try time <paramref name="nowUtc"/>, and <see cref="TryCount"/>
-    /// plus <paramref name="addedTries"/> as its <see cref="MaxTryCount"/>. A pending item with no active lease is due
-    /// at <paramref name="nowUtc"/>. A done or cancelled item, an item with an active lease, and an item whose expiry is
-    /// at or before <paramref name="nowUtc"/> do not change.
+    /// plus <paramref name="addedTries"/> as its <see cref="MaxTryCount"/>. Its <see cref="ClaimCount"/> becomes its
+    /// <see cref="TryCount"/>, so the item gets its claims with no recorded try again (D515). A pending item with no active
+    /// lease is due at <paramref name="nowUtc"/>, and keeps its claim count. A done or cancelled item, an item with an
+    /// active lease, and an item whose expiry is at or before <paramref name="nowUtc"/> do not change.
     /// </summary>
     /// <param name="nowUtc">The current time.</param>
     /// <param name="addedTries">The number of new tries of a failed item.</param>
@@ -56,6 +62,7 @@ public readonly record struct DeliveryState(
             DeliveryStatus.Failed => this with
             {
                 Status = DeliveryStatus.Pending, NextTryAtUtc = nowUtc, MaxTryCount = TryCount + addedTries, LeaseUntilUtc = null,
+                ClaimCount = TryCount,
             },
             DeliveryStatus.Pending => this with { NextTryAtUtc = nowUtc, LeaseUntilUtc = null },
             _ => null,
@@ -75,15 +82,16 @@ public readonly record struct DeliveryState(
     /// <summary>
     /// Gives the state after the release of a claimed item that did not start (D457), or null when the release skips the
     /// item: when <paramref name="claimedLeaseUntilUtc"/> is not null and equals <see cref="LeaseUntilUtc"/>, the check of
-    /// D373, the item is due at <paramref name="nowUtc"/> and has no lease. It keeps each other value: its tries, its last
-    /// try time, its last error, and its status.
+    /// D373, the item is due at <paramref name="nowUtc"/> and has no lease, and its <see cref="ClaimCount"/> is 1 less,
+    /// so the claim that did not start does not count (D515). It keeps each other value: its tries, its last try time, its
+    /// last error, and its status.
     /// </summary>
     /// <param name="claimedLeaseUntilUtc">The lease end of the item, as its claim gave it.</param>
     /// <param name="nowUtc">The current time.</param>
     /// <returns>The new state, or null for no change.</returns>
     public DeliveryState? ReleasedAt(DateTime? claimedLeaseUntilUtc, DateTime nowUtc) =>
         claimedLeaseUntilUtc is not null && claimedLeaseUntilUtc == LeaseUntilUtc
-            ? this with { NextTryAtUtc = nowUtc, LeaseUntilUtc = null }
+            ? this with { NextTryAtUtc = nowUtc, LeaseUntilUtc = null, ClaimCount = ClaimCount - 1 }
             : null;
 
     /// <summary>Gives the finish time of a finished item: <see cref="LastTryAtUtc"/>, or <see cref="CreatedAtUtc"/> for an item with no try.</summary>

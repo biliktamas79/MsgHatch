@@ -48,6 +48,9 @@ public static class Errors
     /// <summary>A provider or a network that is not available.</summary>
     public static readonly ErrorType Unavailable = new(503, nameof(Unavailable), true);
 
+    /// <summary>A message with more than 5 claims that ended with no recorded try and no release (D514).</summary>
+    public static readonly ErrorType TooManyClaims = new(508, nameof(TooManyClaims), false);
+
     /// <summary>Gives the kind of MsgHatch with a code, for example the code of a kind that an HTTP API sent (D238).</summary>
     /// <param name="code">The code.</param>
     /// <returns>The kind of this class with the code, or null for a code of no kind of this class.</returns>
@@ -68,6 +71,7 @@ public static class Errors
         499 => Uninitialized,
         500 => Exception,
         503 => Unavailable,
+        508 => TooManyClaims,
         _ => null,
     };
 }

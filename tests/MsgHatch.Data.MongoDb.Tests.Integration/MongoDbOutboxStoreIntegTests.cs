@@ -387,4 +387,52 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
 
     private Task ChangeAsync(OutgoingMessage message, BsonDocument update) =>
         Database.ChangeAsync(MongoDbOutboxStore.CollectionName, message.Delivery.Id, update, Ct);
+
+    [Fact]
+    public async Task ClaimDueAsync_NewStoreInstanceOnTheSameStorage_GivesTheClaimCount2()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        await ClaimAsync(); // the first instance claims, and ends with no record and no release, as a process that stops
+        Time.Advance(TimeSpan.FromSeconds(31));
+        var second = new MongoDbOutboxStore(Database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var claimed = await second.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        var delivery = Assert.Single(claimed.Value.Messages).Delivery;
+        Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ChangeAsync(message, new BsonDocument("$unset", new BsonDocument("delivery.claimCount", string.Empty)));
+        var fieldsBefore = Assert.Single(await DocumentsAsync())["delivery"].AsBsonDocument.Names.Contains("claimCount");
+
+        // Act
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Assert
+        var stored = Assert.Single(await DocumentsAsync())["delivery"]["claimCount"];
+        Assert.Equal((false, 1, (BsonValue)new BsonInt32(1)), (fieldsBefore, claimed.Delivery.ClaimCount, stored));
+    }
+
+    [Fact]
+    public async Task QueryAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount0()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ChangeAsync(message, new BsonDocument("$unset", new BsonDocument("delivery.claimCount", string.Empty)));
+
+        // Act
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
+
+        // Assert
+        var delivery = Assert.Single(page.Value.Items).Delivery;
+        Assert.Equal((message.Delivery.Id, 0), (delivery.Id, delivery.ClaimCount));
+    }
 }

@@ -91,6 +91,11 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Sequence"));
 
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
@@ -202,6 +207,11 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
+
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)

@@ -316,7 +316,13 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     private string RootOf(MessageFlags flags) => flags.HasFlag(MessageFlags.Test) ? _testRoot : _root;
 
     private static ReceivedMessage Leased(ReceivedMessage message, DateTime leaseUntilUtc) =>
-        message with { Delivery = message.Delivery with { NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc } };
+        message with
+        {
+            Delivery = message.Delivery with
+            {
+                NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc, ClaimCount = message.Delivery.ClaimCount + 1,
+            },
+        };
 
     /// <summary>
     /// Keeps a file that the code cannot read out of the claims: a newer version stays claimed, so a newer instance

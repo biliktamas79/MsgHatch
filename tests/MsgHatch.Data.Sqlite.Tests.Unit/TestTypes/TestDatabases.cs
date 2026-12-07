@@ -36,6 +36,13 @@ public static class TestDatabases
         File.Delete($"{file}-shm");
     }
 
+    /// <summary>Closes the pooled connections of one connection string, for a test that opens a database with 2 connection strings.</summary>
+    public static void ClosePool(string connectionString)
+    {
+        using var connection = new SqliteConnection(connectionString);
+        SqliteConnection.ClearPool(connection);
+    }
+
     public static SqliteConnection Open(string connectionString)
     {
         var connection = new SqliteConnection(connectionString);
@@ -87,6 +94,64 @@ public static class TestDatabases
         command.ExecuteNonQuery();
         return new HeldWrite(connection, transaction);
     }
+
+    /// <summary>
+    /// The inbox and the outbox of the schema version 1, as MsgHatch 0.26.0 created them, with the version row 1 (D515).
+    /// The tables have no column <c>ClaimCount</c>.
+    /// </summary>
+    public const string SchemaVersion1 = """
+        CREATE TABLE MsgHatchSchema (Version INTEGER);
+        INSERT INTO MsgHatchSchema (Version) VALUES (1);
+        CREATE TABLE MsgHatchInbox (
+            Sequence INTEGER PRIMARY KEY, TenantId TEXT, Id TEXT, Status TEXT, TryCount INTEGER, MaxTryCount INTEGER,
+            CreatedAtUtc TEXT, LastTryAtUtc TEXT, NextTryAtUtc TEXT, LeaseUntilUtc TEXT, ExpiresAtUtc TEXT, LastError TEXT,
+            SchemaVersion INTEGER, ContentType TEXT, ContentVersion INTEGER, Flags INTEGER, TraceParent TEXT, Content TEXT,
+            UNIQUE (TenantId, Id));
+        CREATE INDEX IX_MsgHatchInbox_Due ON MsgHatchInbox (NextTryAtUtc) WHERE Status = 'Pending';
+        CREATE INDEX IX_MsgHatchInbox_Created ON MsgHatchInbox (TenantId, CreatedAtUtc, Id);
+        CREATE TABLE MsgHatchOutbox (
+            Sequence INTEGER PRIMARY KEY, Id TEXT UNIQUE, TenantId TEXT, Status TEXT, TryCount INTEGER, MaxTryCount INTEGER,
+            CreatedAtUtc TEXT, LastTryAtUtc TEXT, NextTryAtUtc TEXT, LeaseUntilUtc TEXT, ExpiresAtUtc TEXT, LastError TEXT,
+            SchemaVersion INTEGER, SourceMessageId TEXT, MessageType TEXT, Channel TEXT, TargetKind TEXT, TargetId TEXT,
+            ContentType TEXT, ContentVersion INTEGER, Flags INTEGER, TraceParent TEXT, TraceType TEXT, Trace TEXT,
+            Content TEXT, Tries TEXT DEFAULT '[]');
+        CREATE INDEX IX_MsgHatchOutbox_Due ON MsgHatchOutbox (Channel, NextTryAtUtc) WHERE Status = 'Pending';
+        CREATE INDEX IX_MsgHatchOutbox_Created ON MsgHatchOutbox (TenantId, CreatedAtUtc, Id);
+        CREATE INDEX IX_MsgHatchOutbox_Target ON MsgHatchOutbox (TenantId, TargetKind, TargetId, CreatedAtUtc);
+        CREATE INDEX IX_MsgHatchOutbox_Source ON MsgHatchOutbox (SourceMessageId);
+        CREATE INDEX IX_MsgHatchOutbox_Purge ON MsgHatchOutbox (COALESCE(LastTryAtUtc, CreatedAtUtc))
+            WHERE Status IN ('Done', 'Failed', 'Cancelled');
+        """;
+
+    public const string InboxColumnsOfVersion1 =
+        "TenantId, Id, Status, TryCount, MaxTryCount, CreatedAtUtc, LastTryAtUtc, NextTryAtUtc, LeaseUntilUtc, ExpiresAtUtc, LastError, "
+        + "SchemaVersion, ContentType, ContentVersion, Flags, TraceParent, Content";
+
+    public const string OutboxColumnsOfVersion1 =
+        "Id, TenantId, Status, TryCount, MaxTryCount, CreatedAtUtc, LastTryAtUtc, NextTryAtUtc, LeaseUntilUtc, ExpiresAtUtc, LastError, "
+        + "SchemaVersion, SourceMessageId, MessageType, Channel, TargetKind, TargetId, ContentType, ContentVersion, Flags, TraceParent, "
+        + "TraceType, Trace, Content, Tries";
+
+    /// <summary>A new database file with the inbox and the outbox of the schema version 1, and its connection string.</summary>
+    public static string NewDatabaseOfVersion1()
+    {
+        var connectionString = NewOptions().ConnectionString;
+        Execute(connectionString, SchemaVersion1);
+        return connectionString;
+    }
+
+    /// <summary>Copies the given columns of each row of a table from the database of another connection string.</summary>
+    public static void CopyRows(string fromConnectionString, string toConnectionString, string table, string columns)
+    {
+        var source = new SqliteConnectionStringBuilder(fromConnectionString).DataSource;
+        Execute(
+            toConnectionString,
+            $"ATTACH DATABASE '{source}' AS source; INSERT INTO {table} ({columns}) SELECT {columns} FROM source.{table}; DETACH DATABASE source;");
+    }
+
+    /// <summary>The number of the columns with a name in a table, as the text 0 or 1.</summary>
+    public static string? ColumnCount(string connectionString, string table, string column) =>
+        Rows(connectionString, $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = '{column}'")[0][0];
 
     /// <summary>The documents of a query, or none when the store has not created its tables yet.</summary>
     public static IEnumerable<byte[]> Documents(string connectionString, string table, string sql) =>

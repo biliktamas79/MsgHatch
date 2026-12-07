@@ -423,8 +423,21 @@ internal sealed class DispatchLoop<T>(
         }
     }
 
-    private async ValueTask<DateTime?> ProcessOneAsync(T message, CancellationToken recordCt, CancellationToken ct) =>
-        LeaseEndsSoon(message) is { } leaseEndUtc ? leaseEndUtc : (await work.ProcessAsync(message, recordCt, ct)).GiveAtUtc;
+    /// <summary>
+    /// Processes one message of the work queue. A message whose lease ends within the margin gets no work: the worker
+    /// releases it, so its claim does not count, and still gives the lease end to the claim loop, so a failed release gets
+    /// a claim at the end of the lease (D516).
+    /// </summary>
+    private async ValueTask<DateTime?> ProcessOneAsync(T message, CancellationToken recordCt, CancellationToken ct)
+    {
+        if (LeaseEndsSoon(message) is not { } leaseEndUtc)
+        {
+            return (await work.ProcessAsync(message, recordCt, ct)).GiveAtUtc;
+        }
+
+        await ReleaseNotStartedAsync([message], recordCt);
+        return leaseEndUtc;
+    }
 
     private DateTime? LeaseEndsSoon(T message) =>
         work.LeaseUntilUtcOf(message) is { } leaseEndUtc && leaseEndUtc <= time.GetUtcNowDateTime() + options.LeaseSafetyMargin

@@ -247,4 +247,21 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         // Assert
         Assert.Equal(Errors.Unavailable, error?.Type);
     }
+
+    [Fact]
+    public async Task ClaimDueAsync_NewStoreInstanceOnTheSameStorage_GivesTheClaimCount2()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        await ClaimAsync(); // the first instance claims, and ends with no record and no release, as a process that stops
+        Time.Advance(TimeSpan.FromSeconds(31));
+        var second = new EntityFrameworkInboxStore(_database.Contexts, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var claimed = await second.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        var delivery = Assert.Single(claimed.Value.Messages).Delivery;
+        Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
+    }
 }

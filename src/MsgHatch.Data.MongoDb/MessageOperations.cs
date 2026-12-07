@@ -24,6 +24,7 @@ internal static class MessageOperations
     public const string NextTryAtUtc = "delivery.nextTryAtUtc";
     public const string LeaseUntilUtc = "delivery.leaseUntilUtc";
     public const string LastError = "delivery.lastError";
+    public const string ClaimCount = "delivery.claimCount";
     public const string Tenant = "tenant";
     public const string MessageTypeField = "type";
     public const string Flags = "flags";
@@ -87,8 +88,13 @@ internal static class MessageOperations
             BsonDocuments.TimeOf(delivery["nextTryAtUtc"]),
             BsonDocuments.NullableTimeOf(delivery["leaseUntilUtc"]),
             BsonDocuments.NullableTimeOf(delivery["expiresAtUtc"]),
-            BsonDocuments.NullableTextOf(delivery["lastError"]));
+            BsonDocuments.NullableTextOf(delivery["lastError"]),
+            ClaimCountOf(delivery));
     }
+
+    /// <summary>A document of an earlier version has no claim count, and reads as 0 (D515).</summary>
+    private static int ClaimCountOf(BsonDocument delivery) =>
+        delivery.TryGetValue("claimCount", out var claimCount) ? claimCount.ToInt32() : 0;
 
     /// <summary>
     /// Writes the times of a delivery state into the delivery document of a converted message as <c>{ d, t }</c>
@@ -117,8 +123,8 @@ internal static class MessageOperations
     /// <summary>
     /// Claims up to <paramref name="maxCount"/> due documents of a scope with one <c>findOneAndUpdate</c> for each
     /// document, in the claim order (D121, D144). Each call sets the due time and the lease end to the end of the lease
-    /// (D103). A document that the code cannot read stays out of the result: a transient error keeps it leased for a
-    /// newer instance (section 4.13), and a permanent error fails it.
+    /// (D103), and adds 1 to the claim count (D515). A document that the code cannot read stays out of the result: a
+    /// transient error keeps it leased for a newer instance (section 4.13), and a permanent error fails it.
     /// </summary>
     public static async ValueTask<ErrorOr<ClaimResult<T>>> ClaimAsync<T>(
         IMongoCollection<BsonDocument> documents, FilterDefinition<BsonDocument> scope, int maxCount, DateTime nowUtc, TimeSpan lease,
@@ -126,7 +132,7 @@ internal static class MessageOperations
     {
         var leaseEnd = BsonDocuments.Time(nowUtc + lease);
         var due = _filter.And(scope, _filter.Eq(Status, Pending), _filter.Lte(NextTryAtTicks, nowUtc.Ticks));
-        var update = Builders<BsonDocument>.Update.Set(NextTryAtUtc, leaseEnd).Set(LeaseUntilUtc, leaseEnd);
+        var update = Builders<BsonDocument>.Update.Set(NextTryAtUtc, leaseEnd).Set(LeaseUntilUtc, leaseEnd).Inc(ClaimCount, 1);
         var options = new FindOneAndUpdateOptions<BsonDocument> { Sort = ClaimOrder, ReturnDocument = ReturnDocument.After, Projection = projection };
         var messages = new List<T>(maxCount);
         var claimed = 0;
@@ -263,6 +269,14 @@ internal static class MessageOperations
             { Status, Literal(Pending) },
             { NextTryAtUtc, Literal(BsonDocuments.Time(nowUtc)) },
             { LeaseUntilUtc, BsonNull.Value },
+            {
+                ClaimCount, new BsonDocument("$cond", new BsonArray
+                {
+                    new BsonDocument("$eq", new BsonArray { "$delivery.status", _failed }),
+                    "$delivery.tryCount",
+                    new BsonDocument("$ifNull", new BsonArray { "$delivery.claimCount", 0 }),
+                })
+            },
         });
         var result = await documents.UpdateManyAsync(filter, Pipeline(retry), cancellationToken: ct);
         return (int)result.MatchedCount;
@@ -351,7 +365,8 @@ internal static class MessageOperations
         IMongoCollection<BsonDocument> documents, IEnumerable<(FilterDefinition<BsonDocument> Key, DateTime? LeaseUntilUtc)> claims,
         DateTime nowUtc, CancellationToken ct)
     {
-        var released = Builders<BsonDocument>.Update.Set(NextTryAtUtc, BsonDocuments.Time(nowUtc)).Set(LeaseUntilUtc, BsonNull.Value);
+        var released = Builders<BsonDocument>.Update
+            .Set(NextTryAtUtc, BsonDocuments.Time(nowUtc)).Set(LeaseUntilUtc, BsonNull.Value).Inc(ClaimCount, -1);
         WriteModel<BsonDocument>[] updates =
         [
             .. claims

@@ -109,8 +109,7 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
     public async Task GetEntriesAsync_DatabaseOfAnEarlierPhaseWithNoRegistryTables_CreatesTheTablesAndGivesNoEntries()
     {
         // Arrange
-        var connectionString = TestDatabases.NewOptions().ConnectionString;
-        TestDatabases.Execute(connectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema VALUES (1);");
+        var connectionString = TestDatabases.NewDatabaseOfVersion1();
         var store = new SqliteRegistrySettingsStore(connectionString);
 
         // Act

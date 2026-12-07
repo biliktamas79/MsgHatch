@@ -145,7 +145,10 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
             released += await context.Inbox
                 .Where(row => row.TenantId == tenant && row.LeaseUntilUtc == leaseUntilUtc && ids.Contains(row.Id))
                 .ExecuteUpdateAsync(
-                    set => set.SetProperty(static row => row.NextTryAtUtc, nowUtc).SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null),
+                    set => set
+                        .SetProperty(static row => row.NextTryAtUtc, nowUtc)
+                        .SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null)
+                        .SetProperty(static row => row.ClaimCount, static row => row.ClaimCount - 1),
                     ct);
         }
 
@@ -223,7 +226,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                         Sequence = row.Sequence, TenantId = row.TenantId, Id = row.Id, Status = row.Status, TryCount = row.TryCount,
                         MaxTryCount = row.MaxTryCount, CreatedAtUtc = row.CreatedAtUtc, LastTryAtUtc = row.LastTryAtUtc,
                         NextTryAtUtc = row.NextTryAtUtc, LeaseUntilUtc = row.LeaseUntilUtc, ExpiresAtUtc = row.ExpiresAtUtc,
-                        LastError = row.LastError, ContentType = row.ContentType, ContentVersion = row.ContentVersion, Flags = row.Flags,
+                        LastError = row.LastError, ClaimCount = row.ClaimCount, ContentType = row.ContentType, ContentVersion = row.ContentVersion, Flags = row.Flags,
                     }),
                     query.Limit, SummaryOf, static summary => summary.Delivery, ct);
             },

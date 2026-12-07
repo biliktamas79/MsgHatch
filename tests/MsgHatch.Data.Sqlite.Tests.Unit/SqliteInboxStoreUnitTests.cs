@@ -129,7 +129,7 @@ public sealed class SqliteInboxStoreUnitTests()
     public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_ReturnsUnsupportedVersionAndCreatesNoTable_D376()
     {
         // Arrange
-        TestDatabases.Execute(Store.ConnectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema (Version) VALUES (1), (2);"); // the version 2 is newer than the code
+        TestDatabases.Execute(Store.ConnectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema (Version) VALUES (2), (3);"); // the version 3 is newer than the code
 
         // Act
         var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
@@ -144,7 +144,7 @@ public sealed class SqliteInboxStoreUnitTests()
     public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_KeepsTheTextOfTheInvalidDataException_D490()
     {
         // Arrange
-        TestDatabases.Execute(Store.ConnectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema (Version) VALUES (1), (2);"); // the version 2 is newer than the code
+        TestDatabases.Execute(Store.ConnectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema (Version) VALUES (2), (3);"); // the version 3 is newer than the code
 
         // Act
         var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
@@ -196,5 +196,42 @@ public sealed class SqliteInboxStoreUnitTests()
         // Assert
         Assert.Equal(Errors.SerializationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_NewStoreInstanceOnTheSameStorage_GivesTheClaimCount2()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        await ClaimAsync(); // the first instance claims, and ends with no record and no release, as a process that stops
+        Time.Advance(TimeSpan.FromSeconds(31));
+        var second = new SqliteInboxStore(Store.ConnectionString, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var claimed = await second.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        var delivery = Assert.Single(claimed.Value.Messages).Delivery;
+        Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
+    }
+
+    [Fact]
+    public async Task Open_FileOfTheSchemaVersion1WithAStoredMessage_AddsTheColumnAndWritesTheVersion2()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var version1 = TestDatabases.NewDatabaseOfVersion1();
+        TestDatabases.CopyRows(Store.ConnectionString, version1, "MsgHatchInbox", TestDatabases.InboxColumnsOfVersion1);
+        var store = new SqliteInboxStore(version1, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var claimed = await store.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
+        TestDatabases.Delete(version1);
+        var delivery = Assert.Single(claimed.Value.Messages).Delivery;
+        Assert.Equal([["1"], ["2"]], versions);
+        Assert.Equal((message.Delivery.Id, 1), (delivery.Id, delivery.ClaimCount));
     }
 }

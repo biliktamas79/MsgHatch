@@ -26,7 +26,34 @@ public sealed class DeliveryStateUnitTests
         var released = state.ReleasedAt(_leaseUntilUtc, _nowUtc);
 
         // Assert
-        Assert.Equal(state with { NextTryAtUtc = _nowUtc, LeaseUntilUtc = null }, released);
+        Assert.Equal(state with { NextTryAtUtc = _nowUtc, LeaseUntilUtc = null, ClaimCount = 3 }, released);
+    }
+
+    [Fact]
+    public void RetriedAt_FailedStateWithMoreClaimsThanTries_SetsTheClaimCountToTheTryCount_D515()
+    {
+        // Arrange
+        var state = AClaimedState(leaseUntilUtc: null) with { Status = DeliveryStatus.Failed, TryCount = 2, ClaimCount = 8 };
+
+        // Act
+        var retried = state.RetriedAt(_nowUtc, addedTries: 1);
+
+        // Assert
+        Assert.Equal(
+            state with { Status = DeliveryStatus.Pending, NextTryAtUtc = _nowUtc, MaxTryCount = 3, ClaimCount = 2 }, retried);
+    }
+
+    [Fact]
+    public void RetriedAt_PendingState_KeepsItsClaimCount_D515()
+    {
+        // Arrange
+        var state = AClaimedState(leaseUntilUtc: null) with { TryCount = 2, ClaimCount = 4 };
+
+        // Act
+        var retried = state.RetriedAt(_nowUtc, addedTries: 1);
+
+        // Assert
+        Assert.Equal(state with { NextTryAtUtc = _nowUtc }, retried);
     }
 
     [Theory]
@@ -47,5 +74,5 @@ public sealed class DeliveryStateUnitTests
         new(
             Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 2, MaxTryCount: 8, TestMessages.CreatedAtUtc,
             LastTryAtUtc: TestMessages.CreatedAtUtc.AddSeconds(5), NextTryAtUtc: _leaseUntilUtc, leaseUntilUtc,
-            ExpiresAtUtc: TestMessages.CreatedAtUtc.AddDays(1), LastError: "Unavailable: text");
+            ExpiresAtUtc: TestMessages.CreatedAtUtc.AddDays(1), LastError: "Unavailable: text", ClaimCount: 4);
 }

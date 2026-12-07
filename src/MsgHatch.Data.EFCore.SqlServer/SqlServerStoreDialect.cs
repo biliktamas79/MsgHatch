@@ -45,7 +45,8 @@ public sealed class SqlServerStoreDialect : IEntityFrameworkStoreDialect
         ArgumentNullException.ThrowIfNull(names);
         return $"""
             UPDATE {names.Table} SET {names.ClaimedDueAtUtc} = {names.NextTryAtUtc}, {names.ClaimToken} = {names.ClaimTokenParameter},
-                {names.NextTryAtUtc} = {names.LeaseUntilUtcParameter}, {names.LeaseUntilUtc} = {names.LeaseUntilUtcParameter}
+                {names.NextTryAtUtc} = {names.LeaseUntilUtcParameter}, {names.LeaseUntilUtc} = {names.LeaseUntilUtcParameter},
+                {names.ClaimCount} = {names.ClaimCount} + 1
             OUTPUT inserted.*
             WHERE {names.Sequence} IN (
                 SELECT TOP ({names.MaxCountParameter}) due.{names.Sequence} FROM {names.Table} AS due WITH (ROWLOCK, READPAST, UPDLOCK)

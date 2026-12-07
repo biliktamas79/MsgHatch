@@ -25,6 +25,7 @@ public sealed class ErrorsUnitTests
             new(499, "Uninitialized", false),
             new(500, "Exception", true),
             new(503, "Unavailable", true),
+            new(508, "TooManyClaims", false),
         ];
 
         // Act
@@ -45,6 +46,7 @@ public sealed class ErrorsUnitTests
             Errors.Uninitialized,
             Errors.Exception,
             Errors.Unavailable,
+            Errors.TooManyClaims,
         ];
 
         // Assert
@@ -61,7 +63,7 @@ public sealed class ErrorsUnitTests
         ErrorType?[] found = [.. fields.Select(static type => Errors.Find(type.Code))];
 
         // Assert
-        Assert.Equal((15, true), (fields.Length, fields.Zip(found).All(static pair => ReferenceEquals(pair.First, pair.Second))));
+        Assert.Equal((16, true), (fields.Length, fields.Zip(found).All(static pair => ReferenceEquals(pair.First, pair.Second))));
     }
 
     [Theory]

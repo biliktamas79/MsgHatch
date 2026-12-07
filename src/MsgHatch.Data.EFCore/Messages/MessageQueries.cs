@@ -31,7 +31,7 @@ internal static class MessageQueries
     public static DeliveryState DeliveryOf(MessageRow row) =>
         new(
             Guid.Parse(row.Id), Enum.Parse<DeliveryStatus>(row.Status), row.TryCount, row.MaxTryCount, row.CreatedAtUtc, row.LastTryAtUtc,
-            row.NextTryAtUtc, row.LeaseUntilUtc, row.ExpiresAtUtc, row.LastError);
+            row.NextTryAtUtc, row.LeaseUntilUtc, row.ExpiresAtUtc, row.LastError, row.ClaimCount);
 
     /// <summary>
     /// Claims the due rows (D318), and returns their messages in the claim order: the due time before the lease, then
@@ -148,6 +148,7 @@ internal static class MessageQueries
             .ExecuteUpdateAsync(
                 set => set
                     .SetProperty(static row => row.MaxTryCount, row => row.Status == _failed ? row.TryCount + addedTries : row.MaxTryCount)
+                    .SetProperty(static row => row.ClaimCount, static row => row.Status == _failed ? row.TryCount : row.ClaimCount)
                     .SetProperty(static row => row.Status, Pending)
                     .SetProperty(static row => row.NextTryAtUtc, nowUtc)
                     .SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null),

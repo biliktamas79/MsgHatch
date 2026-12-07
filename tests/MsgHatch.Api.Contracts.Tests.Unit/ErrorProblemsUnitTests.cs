@@ -23,6 +23,7 @@ public sealed class ErrorProblemsUnitTests
         { nameof(Errors.Uninitialized), 500 },
         { nameof(Errors.Exception), 500 },
         { nameof(Errors.Unavailable), 503 },
+        { nameof(Errors.TooManyClaims), 500 },
     };
 
     public static TheoryData<int, string> NoErrorTypeRows => new()

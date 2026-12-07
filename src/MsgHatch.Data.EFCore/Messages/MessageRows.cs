@@ -56,6 +56,7 @@ internal static class MessageRows
         row.LeaseUntilUtc = delivery.LeaseUntilUtc;
         row.ExpiresAtUtc = delivery.ExpiresAtUtc;
         row.LastError = delivery.LastError;
+        row.ClaimCount = delivery.ClaimCount;
         return row;
     }
 }

@@ -127,7 +127,8 @@ public sealed class SqlServerStoreDialectUnitTests
         Assert.Equal(
             """
             UPDATE t SET d = n, c = @c,
-                n = @l, l = @l
+                n = @l, l = @l,
+                cc = cc + 1
             OUTPUT inserted.*
             WHERE s IN (
                 SELECT TOP (@m) due.s FROM t AS due WITH (ROWLOCK, READPAST, UPDLOCK)
@@ -151,7 +152,8 @@ public sealed class SqlServerStoreDialectUnitTests
         Assert.Equal(
             """
             UPDATE t SET d = n, c = @c,
-                n = @l, l = @l
+                n = @l, l = @l,
+                cc = cc + 1
             OUTPUT inserted.*
             WHERE s IN (
                 SELECT TOP (@m) due.s FROM t AS due WITH (ROWLOCK, READPAST, UPDLOCK)
@@ -176,7 +178,7 @@ public sealed class SqlServerStoreDialectUnitTests
 
     private static ClaimStatementNames Names() => new()
     {
-        Table = "t", Sequence = "s", Status = "st", NextTryAtUtc = "n", LeaseUntilUtc = "l", ClaimToken = "c", ClaimedDueAtUtc = "d",
+        Table = "t", Sequence = "s", Status = "st", NextTryAtUtc = "n", LeaseUntilUtc = "l", ClaimToken = "c", ClaimedDueAtUtc = "d", ClaimCount = "cc",
         MaxCountParameter = "@m", NowUtcParameter = "@now", LeaseUntilUtcParameter = "@l", ClaimTokenParameter = "@c", PendingParameter = "@p",
     };
 }

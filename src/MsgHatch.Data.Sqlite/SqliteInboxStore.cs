@@ -39,9 +39,11 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
         """;
 
     private const string _release = """
-        UPDATE MsgHatchInbox SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL
+        UPDATE MsgHatchInbox SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL, ClaimCount = ClaimCount - 1
         WHERE TenantId = @tenantId AND LeaseUntilUtc = @leaseUntilUtc AND Id IN (SELECT value FROM json_each(@ids))
         """;
+
+    private const int _firstSummaryColumn = SqliteValues.DeliveryColumnCount;
 
     private const string _isStored = "SELECT COUNT(*) FROM MsgHatchInbox WHERE TenantId = @tenantId AND Id = @id";
 
@@ -67,7 +69,7 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
             ORDER BY NextTryAtUtc, Sequence LIMIT @maxCount
             """,
         Lease: $$"""
-            UPDATE MsgHatchInbox SET NextTryAtUtc = @leaseUntilUtc, LeaseUntilUtc = @leaseUntilUtc
+            UPDATE MsgHatchInbox SET NextTryAtUtc = @leaseUntilUtc, LeaseUntilUtc = @leaseUntilUtc, ClaimCount = ClaimCount + 1
             WHERE Sequence IN (SELECT value FROM json_each(@sequences))
             RETURNING Sequence, {{_document}}
             """,
@@ -249,8 +251,9 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
 
     private static ReceivedMessageSummary SummaryOf(SqliteDataReader row) =>
         new(
-            SqliteValues.DeliveryOf(row), SqliteValues.ParseTenant(row.GetString(10)), new MessageType(row.GetString(11)),
-            row.GetInt32(12), (MessageFlags)row.GetInt64(13));
+            SqliteValues.DeliveryOf(row), SqliteValues.ParseTenant(row.GetString(_firstSummaryColumn)),
+            new MessageType(row.GetString(_firstSummaryColumn + 1)), row.GetInt32(_firstSummaryColumn + 2),
+            (MessageFlags)row.GetInt64(_firstSummaryColumn + 3));
 
     private sealed class TenantStore(SqliteInboxStore store, TenantKey key) : IInboxStore
     {

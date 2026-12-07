@@ -121,7 +121,10 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             released += await context.Outbox
                 .Where(row => row.LeaseUntilUtc == leaseUntilUtc && ids.Contains(row.Id))
                 .ExecuteUpdateAsync(
-                    set => set.SetProperty(static row => row.NextTryAtUtc, nowUtc).SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null),
+                    set => set
+                        .SetProperty(static row => row.NextTryAtUtc, nowUtc)
+                        .SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null)
+                        .SetProperty(static row => row.ClaimCount, static row => row.ClaimCount - 1),
                     ct);
         }
 
@@ -378,7 +381,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                         Sequence = row.Sequence, TenantId = row.TenantId, Id = row.Id, Status = row.Status, TryCount = row.TryCount,
                         MaxTryCount = row.MaxTryCount, CreatedAtUtc = row.CreatedAtUtc, LastTryAtUtc = row.LastTryAtUtc,
                         NextTryAtUtc = row.NextTryAtUtc, LeaseUntilUtc = row.LeaseUntilUtc, ExpiresAtUtc = row.ExpiresAtUtc,
-                        LastError = row.LastError, SourceMessageId = row.SourceMessageId, MessageType = row.MessageType, Channel = row.Channel,
+                        LastError = row.LastError, ClaimCount = row.ClaimCount, SourceMessageId = row.SourceMessageId, MessageType = row.MessageType, Channel = row.Channel,
                         TargetKind = row.TargetKind, TargetId = row.TargetId, ContentType = row.ContentType,
                         ContentVersion = row.ContentVersion, Flags = row.Flags,
                     }),

@@ -115,4 +115,45 @@ public abstract partial class InboxStoreTestsBase<TStore>
         // Assert
         Assert.Equal((0, DeliveryStatus.Failed), (changed.Value, (await StoredAsync(ofT2)).Delivery.Status));
     }
+
+    [Fact]
+    public async Task RetryAsync_FailedMessageWithMoreClaimsThanTries_SetsItsClaimCountToItsTryCount()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ClaimAsync();
+        Time.Advance(TimeSpan.FromSeconds(31));
+        await ClaimAsync();
+        Time.Advance(TimeSpan.FromSeconds(31));
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+        await Store.FailAsync(claimed, "Rejected", Now, nextTryAtUtc: null, Ct);
+        var failed = (await StoredAsync(message)).Delivery;
+
+        // Act
+        await TenantStore(T1).RetryAsync([message.Delivery.Id], Now, addedTries: 3, Ct);
+
+        // Assert
+        var retried = (await StoredAsync(message)).Delivery;
+        Assert.Equal(
+            (DeliveryStatus.Failed, 3, 1, DeliveryStatus.Pending, 1, 1),
+            (failed.Status, failed.ClaimCount, failed.TryCount, retried.Status, retried.ClaimCount, retried.TryCount));
+    }
+
+    [Fact]
+    public async Task RetryAsync_PendingMessage_KeepsItsClaimCount()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ClaimAsync();
+        Time.Advance(TimeSpan.FromSeconds(31));
+        await ClaimAsync();
+        Time.Advance(TimeSpan.FromSeconds(31));
+
+        // Act
+        var changed = await TenantStore(T1).RetryAsync([message.Delivery.Id], Now, addedTries: 3, Ct);
+
+        // Assert
+        var retried = (await StoredAsync(message)).Delivery;
+        Assert.Equal((1, DeliveryStatus.Pending, 2, 0), (changed.Value, retried.Status, retried.ClaimCount, retried.TryCount));
+    }
 }

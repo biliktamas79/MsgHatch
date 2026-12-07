@@ -386,4 +386,38 @@ public sealed class FileSystemInboxStoreUnitTests()
 
     private static int FilesUnder(string rootPath) =>
         Directory.Exists(rootPath) ? Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories).Length : 0;
+
+    [Fact]
+    public async Task ClaimDueAsync_NewStoreInstanceOnTheSameStorage_GivesTheClaimCount2()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        await ClaimAsync(); // the first instance claims, and ends with no record and no release, as a process that stops
+        Time.Advance(TimeSpan.FromSeconds(31));
+        var second = new FileSystemInboxStore(Store.RootPath, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var claimed = await second.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
+
+        // Assert
+        var delivery = Assert.Single(claimed.Value.Messages).Delivery;
+        Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_FileOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1()
+    {
+        // Arrange
+        await AddAsync(AMessage(T1));
+        var path = Assert.Single(StoreFolders.MessageFiles(Store.RootPath, "inbox"));
+        var withNoClaimCount = File.ReadAllText(path).Replace(",\"claimCount\":0", string.Empty, StringComparison.Ordinal);
+        File.WriteAllText(path, withNoClaimCount);
+
+        // Act
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Assert
+        Assert.DoesNotContain("claimCount", withNoClaimCount, StringComparison.Ordinal);
+        Assert.Equal(1, claimed.Delivery.ClaimCount);
+    }
 }

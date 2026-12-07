@@ -17,7 +17,7 @@ public sealed class SqliteInboxStoreTestData(SqliteInboxStore store) : IInboxSto
             'delivery', json_object(
                 'id', Id, 'status', Status, 'tryCount', TryCount, 'maxTryCount', MaxTryCount, 'createdAtUtc', CreatedAtUtc,
                 'lastTryAtUtc', LastTryAtUtc, 'nextTryAtUtc', NextTryAtUtc, 'leaseUntilUtc', LeaseUntilUtc,
-                'expiresAtUtc', ExpiresAtUtc, 'lastError', LastError),
+                'expiresAtUtc', ExpiresAtUtc, 'lastError', LastError, 'claimCount', ClaimCount),
             'tenant', NULLIF(TenantId, ''), 'type', ContentType, 'contentVersion', ContentVersion, 'flags', Flags,
             'traceParent', TraceParent, 'event', json(Content))
         FROM MsgHatchInbox ORDER BY Sequence

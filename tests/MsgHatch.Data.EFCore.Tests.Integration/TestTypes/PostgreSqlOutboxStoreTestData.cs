@@ -21,7 +21,7 @@ public sealed class PostgreSqlOutboxStoreTestData(PostgreSqlTestDatabase databas
             'delivery', json_build_object(
                 'id', "Id", 'status', "Status", 'tryCount', "TryCount", 'maxTryCount', "MaxTryCount", 'createdAtUtc', {IsoTime("CreatedAtUtc")},
                 'lastTryAtUtc', {IsoTime("LastTryAtUtc")}, 'nextTryAtUtc', {IsoTime("NextTryAtUtc")},
-                'leaseUntilUtc', {IsoTime("LeaseUntilUtc")}, 'expiresAtUtc', {IsoTime("ExpiresAtUtc")}, 'lastError', "LastError"),
+                'leaseUntilUtc', {IsoTime("LeaseUntilUtc")}, 'expiresAtUtc', {IsoTime("ExpiresAtUtc")}, 'lastError', "LastError", 'claimCount', "ClaimCount"),
             'sourceMessageId', "SourceMessageId", 'tenant', NULLIF("TenantId", ''), 'type', "MessageType", 'channel', "Channel",
             'target', json_build_object('kind', "TargetKind", 'id', "TargetId"), 'contentType', "ContentType",
             'contentVersion', "ContentVersion", 'flags', "Flags", 'traceParent', "TraceParent", 'trace', "Trace"::json,

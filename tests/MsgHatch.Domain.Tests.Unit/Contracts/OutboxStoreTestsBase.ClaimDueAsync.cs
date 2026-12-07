@@ -257,4 +257,50 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         Assert.Equal(ofTheChannel.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
         Assert.Equal(Now, (await StoredAsync(ofTheSecondChannel.Delivery.Id)).Delivery.NextTryAtUtc);
     }
+
+    [Fact]
+    public async Task ClaimDueAsync_DueMessage_GivesTheClaimCount1()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+
+        // Act
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Assert
+        var stored = (await StoredAsync(message.Delivery.Id)).Delivery;
+        Assert.Equal((1, 0, 1), (claimed.Delivery.ClaimCount, claimed.Delivery.TryCount, stored.ClaimCount));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_SecondClaimAfterTheLeaseWithNoRecord_GivesTheClaimCount2()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ClaimAsync();
+        Time.Advance(TimeSpan.FromSeconds(31));
+
+        // Act
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Assert
+        var stored = (await StoredAsync(message.Delivery.Id)).Delivery;
+        Assert.Equal((2, 0, 2), (claimed.Delivery.ClaimCount, claimed.Delivery.TryCount, stored.ClaimCount));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_ClaimAfterARecordedTry_GivesTheClaimCount2AndTheTryCount1()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        var first = Assert.Single((await ClaimAsync()).Value.Messages);
+        await Store.RecordTryAsync(first, ATry(first, 1, PublishOutcome.TransientError), nextTryAtUtc: Now, Ct);
+        var afterTheRecord = (await StoredAsync(message.Delivery.Id)).Delivery;
+
+        // Act
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Assert
+        Assert.Equal((1, 2, 1), (afterTheRecord.ClaimCount, claimed.Delivery.ClaimCount, claimed.Delivery.TryCount));
+    }
 }

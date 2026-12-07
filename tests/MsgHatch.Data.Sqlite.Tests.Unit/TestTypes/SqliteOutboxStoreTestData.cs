@@ -19,7 +19,7 @@ public sealed class SqliteOutboxStoreTestData(SqliteOutboxStore store) : IOutbox
             'delivery', json_object(
                 'id', Id, 'status', Status, 'tryCount', TryCount, 'maxTryCount', MaxTryCount, 'createdAtUtc', CreatedAtUtc,
                 'lastTryAtUtc', LastTryAtUtc, 'nextTryAtUtc', NextTryAtUtc, 'leaseUntilUtc', LeaseUntilUtc,
-                'expiresAtUtc', ExpiresAtUtc, 'lastError', LastError),
+                'expiresAtUtc', ExpiresAtUtc, 'lastError', LastError, 'claimCount', ClaimCount),
             'sourceMessageId', SourceMessageId, 'tenant', NULLIF(TenantId, ''), 'type', MessageType, 'channel', Channel,
             'target', json_object('kind', TargetKind, 'id', TargetId), 'contentType', ContentType,
             'contentVersion', ContentVersion, 'flags', Flags, 'traceParent', TraceParent, 'trace', json(Trace),

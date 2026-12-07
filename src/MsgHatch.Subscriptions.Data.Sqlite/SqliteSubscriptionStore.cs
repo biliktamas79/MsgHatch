@@ -87,7 +87,7 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
 
     private const string _delete = "DELETE FROM MsgHatchSubscription WHERE TenantId = @tenantId AND Id = @id";
 
-    private static readonly SqliteSchema _schema = new("MsgHatchSubscriptionSchema", """
+    private static readonly SqliteSchema _schema = new("MsgHatchSubscriptionSchema", version: 1, """
         CREATE TABLE IF NOT EXISTS MsgHatchSubscription (
             Id TEXT PRIMARY KEY, Revision INTEGER, TenantId TEXT, Level TEXT, CompanyId TEXT, UserId TEXT, MessageType TEXT,
             Kind TEXT, Channel TEXT, SettingsType TEXT, SettingsVersion INTEGER, Settings TEXT, Recipients TEXT,

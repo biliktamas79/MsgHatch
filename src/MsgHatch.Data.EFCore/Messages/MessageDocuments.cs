@@ -75,6 +75,7 @@ internal static class MessageDocuments
         TimeProperty(writer, "leaseUntilUtc", row.LeaseUntilUtc);
         TimeProperty(writer, "expiresAtUtc", row.ExpiresAtUtc);
         writer.WriteString("lastError", row.LastError);
+        writer.WriteNumber("claimCount", row.ClaimCount);
         writer.WriteEndObject();
     }
 

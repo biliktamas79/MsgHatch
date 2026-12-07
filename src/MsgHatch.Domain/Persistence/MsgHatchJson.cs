@@ -408,6 +408,7 @@ public sealed class MsgHatchJson
         WriteTime(writer, "leaseUntilUtc", delivery.LeaseUntilUtc);
         WriteTime(writer, "expiresAtUtc", delivery.ExpiresAtUtc);
         writer.WriteString("lastError", delivery.LastError);
+        writer.WriteNumber("claimCount", delivery.ClaimCount);
         writer.WriteEndObject();
     }
 
@@ -437,7 +438,12 @@ public sealed class MsgHatchJson
             delivery.GetProperty("nextTryAtUtc").GetDateTime(),
             ReadTime(delivery.GetProperty("leaseUntilUtc")),
             ReadTime(delivery.GetProperty("expiresAtUtc")),
-            delivery.GetProperty("lastError").GetString());
+            delivery.GetProperty("lastError").GetString(),
+            ClaimCountOf(delivery));
+
+    /// <summary>A document of an earlier version has no claim count, and reads as 0, so the schema version stays 1 (D515).</summary>
+    private static int ClaimCountOf(JsonElement delivery) =>
+        delivery.TryGetProperty("claimCount", out var claimCount) ? claimCount.GetInt32() : 0;
 
     private static DateTime? ReadTime(JsonElement time) =>
         time.ValueKind == JsonValueKind.Null ? null : time.GetDateTime();

@@ -309,7 +309,13 @@ public sealed class InMemoryOutboxStore : IOutboxDispatchStore
         {
             var position = _slots[item.Id].Position;
             var message = _messages[position];
-            var leased = message with { Delivery = message.Delivery with { NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc } };
+            var leased = message with
+            {
+                Delivery = message.Delivery with
+                {
+                    NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc, ClaimCount = message.Delivery.ClaimCount + 1,
+                },
+            };
             Put(position, leased);
             claimed.Add(leased);
         }

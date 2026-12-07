@@ -163,4 +163,22 @@ public abstract partial class InboxStoreTestsBase<TStore>
         // Assert
         Assert.IsType<ArgumentNullException>(exception);
     }
+
+    [Fact]
+    public async Task ReleaseAsync_ClaimedMessage_LowersItsClaimCountBy1()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ClaimAsync();
+        Time.Advance(TimeSpan.FromSeconds(31));
+        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+
+        // Act
+        await Store.ReleaseAsync([claimed], Now, Ct);
+
+        // Assert
+        var stored = (await StoredAsync(message)).Delivery;
+        var again = Assert.Single((await ClaimAsync()).Value.Messages);
+        Assert.Equal((2, 1, 2), (claimed.Delivery.ClaimCount, stored.ClaimCount, again.Delivery.ClaimCount));
+    }
 }

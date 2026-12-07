@@ -112,6 +112,9 @@ public sealed partial class OutboxDispatcherUnitTests
         Assert.DoesNotContain(spans, s => Equals(s.GetTagItem("messaging.message.id"), message.Delivery.Id.ToString()));
         await transport.DidNotReceiveWithAnyArgs().SendAsync(default!, default, Ct);
         _ = _doubles.Store.DidNotReceiveWithAnyArgs().RecordTryAsync(default!, default!, default, Ct);
+        _ = _doubles.Store.Received(1).ReleaseAsync(
+            Arg.Is<IReadOnlyList<OutgoingMessage>>(released => released.Count == 1 && ReferenceEquals(released[0], message)),
+            TestHost.Start.UtcDateTime.AddSeconds(55), Arg.Any<CancellationToken>());
     }
 
     [Fact]

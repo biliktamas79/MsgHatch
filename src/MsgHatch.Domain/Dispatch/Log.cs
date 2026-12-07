@@ -63,4 +63,24 @@ internal static partial class Log
         Message = "Channel {Channel} is up again, but the notify of its topic failed: {ErrorCode} {ErrorName} {ErrorMessage}. The loops of the other processes send its messages at their next poll")]
     public static partial void ChannelUpNotifyFailed(
         this ILogger logger, string channel, int errorCode, string errorName, string? errorMessage, Exception? exception);
+
+    [LoggerMessage(
+        EventId = 1410, Level = LogLevel.Error,
+        Message = "Outgoing message {OutgoingMessageId} of the received message {MessageId} of {MessageType} on {Channel} of tenant {Tenant} for the user {UserId} and the company {CompanyId} with flags {MessageFlags} was sent with the try {TryNumber}, but the record of the try failed 2 times: {ErrorCode} {ErrorName} {ErrorMessage}. The next claim in this process records the try with no send")]
+    public static partial void SentTryNotRecorded(
+        this ILogger logger, Guid outgoingMessageId, Guid messageId, string messageType, string channel, string? tenant, string? userId,
+        string? companyId, MessageFlags messageFlags, int tryNumber, int errorCode, string errorName, string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 1411, Level = LogLevel.Error,
+        Message = "Outgoing message {OutgoingMessageId} of the received message {MessageId} of {MessageType} on {Channel} of tenant {Tenant} for the user {UserId} and the company {CompanyId} with flags {MessageFlags} failed with no send after {ClaimCount} claims and {TryCount} recorded tries")]
+    public static partial void OutgoingMessageEndedByTheClaimLimit(
+        this ILogger logger, Guid outgoingMessageId, Guid messageId, string messageType, string channel, string? tenant, string? userId,
+        string? companyId, MessageFlags messageFlags, int claimCount, int tryCount);
+
+    [LoggerMessage(
+        EventId = 1412, Level = LogLevel.Error,
+        Message = "Received message {MessageId} of {MessageType} of tenant {Tenant} with flags {MessageFlags} failed with no pipeline run after {ClaimCount} claims and {TryCount} recorded tries")]
+    public static partial void ReceivedMessageEndedByTheClaimLimit(
+        this ILogger logger, Guid messageId, string messageType, string? tenant, MessageFlags messageFlags, int claimCount, int tryCount);
 }

@@ -233,13 +233,33 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     [Fact]
-    public async Task RunAsync_LeaseThatEndsWithinTheSafetyMargin_SendsNothingAndClaimsAgainWhenTheLeaseEnds()
+    public async Task RunAsync_LeaseThatEndsWithinTheSafetyMargin_SendsNothingAndReleasesTheMessage()
+    {
+        // Arrange
+        var message = AMessage(leaseUntilUtc: _doubles.Now.AddSeconds(5));
+        _doubles.ClaimsGive(TestChannel.Id, Claim(message));
+        var transport = TestTransports.For(TestChannel.Id);
+        await using var provider = _doubles.Build(static o => o.EnablePolling = false, transports: transport);
+
+        // Act
+        await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
+
+        // Assert
+        var release = await _doubles.NextReleaseAsync();
+        Assert.Same(message, Assert.Single(release.Messages));
+        Assert.Equal((TestHost.Start.UtcDateTime, false), (release.NowUtc, release.TokenCancelled));
+        await transport.DidNotReceiveWithAnyArgs().SendAsync(default!, default, Ct);
+        Assert.False(_doubles.HasMoreRecords);
+    }
+
+    [Fact]
+    public async Task RunAsync_FailedReleaseOfAMessageWhoseLeaseEndsWithinTheSafetyMargin_ClaimsAgainWhenTheLeaseEnds()
     {
         // Arrange
         var leaseEndUtc = _doubles.Now.AddSeconds(5);
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(leaseUntilUtc: leaseEndUtc)));
-        var transport = TestTransports.For(TestChannel.Id);
-        await using var provider = _doubles.Build(static o => o.EnablePolling = false, transports: transport);
+        _doubles.ReleaseGives(new Error(Errors.Unavailable));
+        await using var provider = _doubles.Build(static o => o.EnablePolling = false, transports: TestTransports.For(TestChannel.Id));
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         await _doubles.NextClaimAsync();
         var wait = await _doubles.Time.NextWaitAsync();
@@ -249,8 +269,7 @@ public sealed partial class OutboxDispatcherUnitTests
 
         // Assert
         Assert.Equal(leaseEndUtc, (await _doubles.NextClaimAsync()).NowUtc);
-        await transport.DidNotReceiveWithAnyArgs().SendAsync(default!, default, Ct);
-        Assert.False(_doubles.HasMoreRecords);
+        Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1407);
     }
 
     [Fact]

@@ -282,6 +282,10 @@ The host starts `RunAsync` of each dispatcher from its own `BackgroundService`. 
 
 At the stop, each loop releases at once each claimed message that no worker started, so a loop of another process can claim it (D458, D464). At the same time, the loops record the result of each finished send or pipeline. The records and the release have 5 seconds (D383). The container runtime sends `SIGKILL` when its grace period ends. After `SIGKILL`, no record, no release, and no `Dispose` runs. A claimed message then waits for the end of its lease, and a finished send with no record goes again after the lease.
 
+Each claim adds 1 to the claim count of a message, and each release subtracts 1. A message with more than 5 claims that end with no recorded try gets no more send and no more pipeline run (D514). The outbox loop records a final try with `Errors.TooManyClaims`, the inbox loop fails the message with the same error type, and the log has the Error event 1411 or 1412. So a message whose work stops the process, or whose try the store cannot record, ends after 5 such claims. A retry of the delivery management gives the message its 5 claims again.
+
+When the record of a send that succeeded fails 2 times, the outbox loop keeps the try in the memory of the process, and logs the Error event 1410 (D517). The next claim of that message in the same process records the kept try, and sends nothing. The loop of a channel keeps at most 256 tries. Another process has no kept try, and sends the message again.
+
 Give the container a grace period that is longer than the stop of the host (D463):
 
 - Make the grace period longer than `ShutdownTimeout`, plus the time of the `Dispose` calls, plus the time of a `preStop` hook of Kubernetes.
@@ -304,7 +308,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IEnvelopeComposer<TEvent, TEnvelope>` | The envelope of one channel. | `AsChannel`, which a channel package calls |
 | `ITransport` | The send of the outgoing messages of one channel. | `UseTransport` |
 | `IInboxStore`, `IOutboxStore` | The messages of one tenant: add, read, count, retry, and cancel. | `UseInboxStore`, `UseOutboxStore` |
-| `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims, the results, and the release at a stop (D457) of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
+| `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims with their claim count (D515), the results, and the release of a claimed message that did not start (D457, D516) of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
 | `ITenantRegistryStore` | The tenants of the tenant registry. | `UseTenantRegistryStore` |
 | `ITenantCacheBackend` | The cache of the stored tenants. | `UseTenantCache`, which `UseHybridTenantCache` and `UseFusionTenantCache` call |
@@ -333,7 +337,7 @@ The dispatch loop of the inbox has the options `InboxOptions` with the name `Inb
 | `MaxDegreeOfParallelism` | `int` | `8` | 1 to 256. The send workers of each dispatch loop. |
 | `QueueCapacity` | `int` | `16` | 1 to 4096, and at least `MaxDegreeOfParallelism`. |
 | `Lease` | `TimeSpan` | `00:01:00` | 5 seconds to 1 hour. The lease of a claimed message. A stop releases each claimed message that no worker started, so that message does not wait for the end of its lease (D458). |
-| `LeaseSafetyMargin` | `TimeSpan` | `00:00:10` | 0 to 30 minutes, and less than `Lease`. A worker skips a message whose lease ends within this time. A batch of `DispatchPendingAsync` or `ProcessPendingAsync` starts no such message: it releases the message, which gets no send and no try, and counts only in `DispatchSummary.Claimed` (D512). |
+| `LeaseSafetyMargin` | `TimeSpan` | `00:00:10` | 0 to 30 minutes, and less than `Lease`. A worker skips a message whose lease ends within this time, and releases it. A batch of `DispatchPendingAsync` or `ProcessPendingAsync` starts no such message: it releases the message, which gets no send and no try, and counts only in `DispatchSummary.Claimed` (D512). A released claim does not count for the claim limit (D516). |
 | `PollInterval` | `TimeSpan` | `00:00:01` | 10 milliseconds to 10 minutes. The first poll delay after an empty claim. |
 | `MaxPollInterval` | `TimeSpan` | `00:00:30` | 10 milliseconds to 1 hour, and not less than `PollInterval`. |
 | `EnablePolling` | `bool` | `true` | Set it to false only where a signal reaches each loop, for example in one process. |

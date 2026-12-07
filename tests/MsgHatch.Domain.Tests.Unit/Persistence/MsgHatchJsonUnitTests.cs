@@ -81,6 +81,69 @@ public sealed class MsgHatchJsonUnitTests
     }
 
     [Fact]
+    public void Serialize_OutgoingMessageWithAClaimCount_WritesTheCountAsTheLastPropertyOfTheDelivery_D515()
+    {
+        // Arrange
+        var message = TestMessages.AnOutgoingMessage(delivery: AFullDeliveryState());
+
+        // Act
+        var json = _json.Serialize(message).Value;
+
+        // Assert
+        using var document = JsonDocument.Parse(json);
+        var delivery = document.RootElement.GetProperty("delivery");
+        string[] expected =
+        [
+            "id", "status", "tryCount", "maxTryCount", "createdAtUtc", "lastTryAtUtc", "nextTryAtUtc", "leaseUntilUtc", "expiresAtUtc",
+            "lastError", "claimCount",
+        ];
+        Assert.Equal(expected, delivery.EnumerateObject().Select(static p => p.Name));
+        Assert.Equal(4, delivery.GetProperty("claimCount").GetInt32());
+    }
+
+    [Fact]
+    public void DeserializeOutgoing_DeliveryWithNoClaimCountOfAnEarlierVersion_ReadsTheClaimCount0_D515()
+    {
+        // Arrange
+        var message = TestMessages.AnOutgoingMessage(delivery: AFullDeliveryState());
+        var json = WithNoClaimCount(_json.Serialize(message).Value);
+
+        // Act
+        var read = _json.DeserializeOutgoing(json);
+
+        // Assert
+        Assert.Equal(message.Delivery with { ClaimCount = 0 }, read.Value.Delivery);
+    }
+
+    [Fact]
+    public void DeserializeReceived_DeliveryWithNoClaimCountOfAnEarlierVersion_ReadsTheClaimCount0_D515()
+    {
+        // Arrange
+        var message = TestMessages.AReceivedMessage(new TestEvent("x"), delivery: AFullDeliveryState());
+        var json = WithNoClaimCount(_json.Serialize(message).Value);
+
+        // Act
+        var read = _json.DeserializeReceived(json);
+
+        // Assert
+        Assert.Equal(message.Delivery with { ClaimCount = 0 }, read.Value.Delivery);
+    }
+
+    [Fact]
+    public void DeserializeReceived_SerializedMessageWithAClaimCount_ReadsTheCount_D515()
+    {
+        // Arrange
+        var message = TestMessages.AReceivedMessage(new TestEvent("x"), delivery: AFullDeliveryState());
+        var json = _json.Serialize(message).Value;
+
+        // Act
+        var read = _json.DeserializeReceived(json);
+
+        // Assert
+        Assert.Equal(message.Delivery, read.Value.Delivery);
+    }
+
+    [Fact]
     public void DeserializeReceived_SerializedMessage_GivesAnEqualMessageOfTheClosedType()
     {
         // Arrange
@@ -517,7 +580,14 @@ public sealed class MsgHatchJsonUnitTests
             Guid.NewGuid(), DeliveryStatus.Failed, TryCount: 2, MaxTryCount: 3, TestMessages.CreatedAtUtc,
             LastTryAtUtc: TestMessages.CreatedAtUtc.AddSeconds(2), NextTryAtUtc: TestMessages.CreatedAtUtc.AddSeconds(7),
             LeaseUntilUtc: TestMessages.CreatedAtUtc.AddSeconds(60), ExpiresAtUtc: TestMessages.CreatedAtUtc.AddDays(1),
-            LastError: _specialText);
+            LastError: _specialText, ClaimCount: 4);
+
+    private static byte[] WithNoClaimCount(byte[] json)
+    {
+        var root = JsonNode.Parse(json)!;
+        root["delivery"]!.AsObject().Remove("claimCount");
+        return JsonSerializer.SerializeToUtf8Bytes(root);
+    }
 
     private static OutgoingMessage<TEnvelope> AnOutgoingMessageOf<TEnvelope>(TEnvelope envelope, string contentType)
         where TEnvelope : class =>

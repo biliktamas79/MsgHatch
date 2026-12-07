@@ -47,7 +47,8 @@ public sealed class SqliteTestDialect(
         return hasClaimStatement
             ? $"""
                 UPDATE {names.Table} SET {names.ClaimedDueAtUtc} = {names.NextTryAtUtc}, {names.ClaimToken} = {names.ClaimTokenParameter},
-                    {names.NextTryAtUtc} = {names.LeaseUntilUtcParameter}, {names.LeaseUntilUtc} = {names.LeaseUntilUtcParameter}
+                    {names.NextTryAtUtc} = {names.LeaseUntilUtcParameter}, {names.LeaseUntilUtc} = {names.LeaseUntilUtcParameter},
+                    {names.ClaimCount} = {names.ClaimCount} + 1
                 WHERE {names.Sequence} IN (
                     SELECT {names.Sequence} FROM {names.Table}
                     WHERE {names.Status} = {names.PendingParameter}{(names.Channel is null ? "" : $" AND {names.Channel} = {names.ChannelParameter}")}

@@ -19,7 +19,7 @@ public sealed class PostgreSqlInboxStoreTestData(PostgreSqlTestDatabase database
             'delivery', json_build_object(
                 'id', "Id", 'status', "Status", 'tryCount', "TryCount", 'maxTryCount', "MaxTryCount", 'createdAtUtc', {IsoTime("CreatedAtUtc")},
                 'lastTryAtUtc', {IsoTime("LastTryAtUtc")}, 'nextTryAtUtc', {IsoTime("NextTryAtUtc")},
-                'leaseUntilUtc', {IsoTime("LeaseUntilUtc")}, 'expiresAtUtc', {IsoTime("ExpiresAtUtc")}, 'lastError', "LastError"),
+                'leaseUntilUtc', {IsoTime("LeaseUntilUtc")}, 'expiresAtUtc', {IsoTime("ExpiresAtUtc")}, 'lastError', "LastError", 'claimCount', "ClaimCount"),
             'tenant', NULLIF("TenantId", ''), 'type', "ContentType", 'contentVersion', "ContentVersion", 'flags', "Flags",
             'traceParent', "TraceParent", 'event', "Content"::json)::text
         FROM "msghatch"."Inbox" ORDER BY "Sequence"

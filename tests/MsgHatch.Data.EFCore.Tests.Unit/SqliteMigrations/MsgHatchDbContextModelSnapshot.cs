@@ -77,6 +77,11 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
@@ -178,6 +183,11 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .HasMaxLength(256)
                         .IsUnicode(false)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)

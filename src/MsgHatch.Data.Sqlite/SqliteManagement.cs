@@ -48,7 +48,8 @@ internal sealed class SqliteManagement(string table, string typeColumn, string c
     private readonly string _retry = $"""
         UPDATE {table} SET
             Status = 'Pending', NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL,
-            MaxTryCount = IIF(Status = 'Failed', TryCount + @addedTries, MaxTryCount)
+            MaxTryCount = IIF(Status = 'Failed', TryCount + @addedTries, MaxTryCount),
+            ClaimCount = IIF(Status = 'Failed', TryCount, ClaimCount)
         WHERE {_ofIds} AND Status IN ('Failed', 'Pending') AND {_noActiveLease}
             AND (ExpiresAtUtc IS NULL OR ExpiresAtUtc > @nowUtc)
         """;

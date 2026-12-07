@@ -198,7 +198,10 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
             var message = _messages[position];
             _messages[position] = message with
             {
-                Delivery = message.Delivery with { NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc },
+                Delivery = message.Delivery with
+                {
+                    NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc, ClaimCount = message.Delivery.ClaimCount + 1,
+                },
             };
         }
 

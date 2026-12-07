@@ -32,6 +32,9 @@ internal abstract class MessageRow
 
     public string? LastError { get; set; }
 
+    /// <summary>The number of the claims of the row that no release gave back (D515).</summary>
+    public int ClaimCount { get; set; }
+
     public string? ClaimToken { get; set; }
 
     public DateTime? ClaimedDueAtUtc { get; set; }

@@ -462,7 +462,13 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     }
 
     private static OutgoingMessage Leased(OutgoingMessage message, DateTime leaseUntilUtc) =>
-        message with { Delivery = message.Delivery with { NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc } };
+        message with
+        {
+            Delivery = message.Delivery with
+            {
+                NextTryAtUtc = leaseUntilUtc, LeaseUntilUtc = leaseUntilUtc, ClaimCount = message.Delivery.ClaimCount + 1,
+            },
+        };
 
     /// <summary>
     /// Keeps a file that the code cannot read out of the claims: a newer version stays claimed, so a newer instance

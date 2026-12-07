@@ -20,7 +20,7 @@ public sealed class EntityFrameworkOutboxStoreTestData(TestDatabase database) : 
                 SchemaVersion AS schemaVersion, Id AS [delivery.id], Status AS [delivery.status], TryCount AS [delivery.tryCount],
                 MaxTryCount AS [delivery.maxTryCount], CreatedAtUtc AS [delivery.createdAtUtc], LastTryAtUtc AS [delivery.lastTryAtUtc],
                 NextTryAtUtc AS [delivery.nextTryAtUtc], LeaseUntilUtc AS [delivery.leaseUntilUtc], ExpiresAtUtc AS [delivery.expiresAtUtc],
-                LastError AS [delivery.lastError], SourceMessageId AS sourceMessageId, NULLIF(TenantId, '') AS tenant, MessageType AS type,
+                LastError AS [delivery.lastError], ClaimCount AS [delivery.claimCount], SourceMessageId AS sourceMessageId, NULLIF(TenantId, '') AS tenant, MessageType AS type,
                 Channel AS channel, TargetKind AS [target.kind], TargetId AS [target.id], ContentType AS contentType,
                 ContentVersion AS contentVersion, Flags AS flags, TraceParent AS traceParent, JSON_QUERY(Trace) AS trace,
                 JSON_QUERY(Content) AS envelope

@@ -92,7 +92,8 @@ public sealed class PostgreSqlStoreDialectUnitTests
         Assert.Equal(
             """
             UPDATE t AS claimed SET d = due.n, c = @c,
-                n = @l, l = @l
+                n = @l, l = @l,
+                cc = claimed.cc + 1
             FROM (
                 SELECT s, n FROM t
                 WHERE st = @p AND n <= @now
@@ -119,7 +120,8 @@ public sealed class PostgreSqlStoreDialectUnitTests
         Assert.Equal(
             """
             UPDATE t AS claimed SET d = due.n, c = @c,
-                n = @l, l = @l
+                n = @l, l = @l,
+                cc = claimed.cc + 1
             FROM (
                 SELECT s, n FROM t
                 WHERE st = @p AND ch = @ch AND n <= @now
@@ -147,7 +149,7 @@ public sealed class PostgreSqlStoreDialectUnitTests
 
     private static ClaimStatementNames Names() => new()
     {
-        Table = "t", Sequence = "s", Status = "st", NextTryAtUtc = "n", LeaseUntilUtc = "l", ClaimToken = "c", ClaimedDueAtUtc = "d",
+        Table = "t", Sequence = "s", Status = "st", NextTryAtUtc = "n", LeaseUntilUtc = "l", ClaimToken = "c", ClaimedDueAtUtc = "d", ClaimCount = "cc",
         MaxCountParameter = "@m", NowUtcParameter = "@now", LeaseUntilUtcParameter = "@l", ClaimTokenParameter = "@c", PendingParameter = "@p",
     };
 }

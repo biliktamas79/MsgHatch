@@ -61,6 +61,7 @@ internal static class MessageClaims
                 set => set
                     .SetProperty(static row => row.ClaimedDueAtUtc, static row => (DateTime?)row.NextTryAtUtc)
                     .SetProperty(static row => row.ClaimToken, token)
+                    .SetProperty(static row => row.ClaimCount, static row => row.ClaimCount + 1)
                     .SetProperty(static row => row.NextTryAtUtc, leaseUntilUtc)
                     .SetProperty(static row => row.LeaseUntilUtc, (DateTime?)leaseUntilUtc),
                 ct);
@@ -111,6 +112,7 @@ internal static class MessageClaims
             LeaseUntilUtc = Column(nameof(MessageRow.LeaseUntilUtc)),
             ClaimToken = Column(nameof(MessageRow.ClaimToken)),
             ClaimedDueAtUtc = Column(nameof(MessageRow.ClaimedDueAtUtc)),
+            ClaimCount = Column(nameof(MessageRow.ClaimCount)),
             Channel = channel is null ? null : Column(nameof(OutboxRow.Channel)),
             MaxCountParameter = Parameter("maxCount", context.GetService<IRelationalTypeMappingSource>().FindMapping(typeof(int))!, claim.MaxCount),
             NowUtcParameter = Parameter("nowUtc", MappingOf(nameof(MessageRow.NextTryAtUtc)), claim.NowUtc),

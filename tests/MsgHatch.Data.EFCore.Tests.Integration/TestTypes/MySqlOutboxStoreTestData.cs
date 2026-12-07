@@ -21,7 +21,7 @@ public sealed class MySqlOutboxStoreTestData(MySqlTestDatabase database) : IOutb
             ("delivery", JsonObject(
                 ("id", JsonText("Id")), ("status", JsonText("Status")), ("tryCount", "`TryCount`"), ("maxTryCount", "`MaxTryCount`"),
                 ("createdAtUtc", IsoTime("CreatedAtUtc")), ("lastTryAtUtc", IsoTime("LastTryAtUtc")), ("nextTryAtUtc", IsoTime("NextTryAtUtc")),
-                ("leaseUntilUtc", IsoTime("LeaseUntilUtc")), ("expiresAtUtc", IsoTime("ExpiresAtUtc")), ("lastError", JsonText("LastError")))),
+                ("leaseUntilUtc", IsoTime("LeaseUntilUtc")), ("expiresAtUtc", IsoTime("ExpiresAtUtc")), ("lastError", JsonText("LastError")), ("claimCount", "`ClaimCount`"))),
             ("sourceMessageId", JsonText("SourceMessageId")), ("tenant", "JSON_QUOTE(NULLIF(`TenantId`, ''))"), ("type", JsonText("MessageType")),
             ("channel", JsonText("Channel")), ("target", JsonObject(("kind", JsonText("TargetKind")), ("id", JsonText("TargetId")))),
             ("contentType", JsonText("ContentType")), ("contentVersion", "`ContentVersion`"), ("flags", "`Flags`"),

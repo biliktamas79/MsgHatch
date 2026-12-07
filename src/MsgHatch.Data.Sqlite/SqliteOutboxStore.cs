@@ -42,8 +42,10 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
         WHERE Id = @id AND TryCount = @tryNumber - 1
         """;
 
+    private const int _firstSummaryColumn = SqliteValues.DeliveryColumnCount;
+
     private const string _release = """
-        UPDATE MsgHatchOutbox SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL
+        UPDATE MsgHatchOutbox SET NextTryAtUtc = @nowUtc, LeaseUntilUtc = NULL, ClaimCount = ClaimCount - 1
         WHERE LeaseUntilUtc = @leaseUntilUtc AND Id IN (SELECT value FROM json_each(@ids))
         """;
 
@@ -111,7 +113,7 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
             ORDER BY NextTryAtUtc, Sequence LIMIT @maxCount
             """,
         Lease: $$"""
-            UPDATE MsgHatchOutbox SET NextTryAtUtc = @leaseUntilUtc, LeaseUntilUtc = @leaseUntilUtc
+            UPDATE MsgHatchOutbox SET NextTryAtUtc = @leaseUntilUtc, LeaseUntilUtc = @leaseUntilUtc, ClaimCount = ClaimCount + 1
             WHERE Sequence IN (SELECT value FROM json_each(@sequences))
             RETURNING Sequence, {{_document}}
             """,
@@ -418,10 +420,13 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
 
     private static OutgoingMessageSummary SummaryOf(SqliteDataReader row) =>
         new(
-            SqliteValues.DeliveryOf(row), Guid.Parse(row.GetString(10)), SqliteValues.ParseTenant(row.GetString(11)),
-            new MessageType(row.GetString(12)), new ChannelId(row.GetString(13)),
-            new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(row.GetString(14)), row.GetString(15)), row.GetString(16),
-            row.GetInt32(17), (MessageFlags)row.GetInt64(18));
+            SqliteValues.DeliveryOf(row), Guid.Parse(row.GetString(_firstSummaryColumn)),
+            SqliteValues.ParseTenant(row.GetString(_firstSummaryColumn + 1)), new MessageType(row.GetString(_firstSummaryColumn + 2)),
+            new ChannelId(row.GetString(_firstSummaryColumn + 3)),
+            new DeliveryTarget(
+                Enum.Parse<DeliveryTargetKind>(row.GetString(_firstSummaryColumn + 4)), row.GetString(_firstSummaryColumn + 5)),
+            row.GetString(_firstSummaryColumn + 6), row.GetInt32(_firstSummaryColumn + 7),
+            (MessageFlags)row.GetInt64(_firstSummaryColumn + 8));
 
     private sealed class TenantStore(SqliteOutboxStore store, TenantKey key) : IOutboxStore
     {

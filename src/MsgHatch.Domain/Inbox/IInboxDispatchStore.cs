@@ -15,7 +15,9 @@ public interface IInboxDispatchStore
     /// <summary>
     /// Claims the pending messages with <c>NextTryAtUtc</c> at or before <paramref name="nowUtc"/>, of all tenants, and
     /// sets their <c>NextTryAtUtc</c> and <c>LeaseUntilUtc</c> to <paramref name="nowUtc"/> plus <paramref name="lease"/>
-    /// (D103). The claim is atomic between concurrent processors.
+    /// (D103). The claim is atomic between concurrent processors. In the same atomic operation, the claim adds 1 to the
+    /// <c>ClaimCount</c> of each message that it claims, and gives the message with the new count (D515). A store that
+    /// does not add 1 gives its messages no claim limit (D514).
     /// </summary>
     /// <param name="maxCount">The maximum number of messages. A value less than 1 gives <see cref="Errors.ValidationFailed"/>.</param>
     /// <param name="nowUtc">The current time.</param>
@@ -54,11 +56,12 @@ public interface IInboxDispatchStore
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct);
 
     /// <summary>
-    /// Releases each given message that its claim still has, at a stop of the host before a worker started it (D457): when
-    /// the stored lease end equals the lease end of the given message, the check of D373, the store sets its
-    /// <c>NextTryAtUtc</c> to <paramref name="nowUtc"/> and its <c>LeaseUntilUtc</c> to null in one atomic operation. It
-    /// adds no try, and keeps the try count, the last try time, the last error, and the status. A message with no lease end,
-    /// a message with another lease end, and a message that is not stored change nothing, and give no error.
+    /// Releases each given message that its claim still has, and whose pipeline did not start (D457, D516): when the
+    /// stored lease end equals the lease end of the given message, the check of D373, the store sets its
+    /// <c>NextTryAtUtc</c> to <paramref name="nowUtc"/> and its <c>LeaseUntilUtc</c> to null, and subtracts 1 from its
+    /// <c>ClaimCount</c> (D515), in one atomic operation. It adds no try, and keeps the try count, the last try time, the
+    /// last error, and the status. A message with no lease end, a message with another lease end, and a message that is
+    /// not stored change nothing, and give no error.
     /// </summary>
     /// <param name="messages">The messages, as the claim gave them. An empty list gives 0, and calls no storage.</param>
     /// <param name="nowUtc">The current time, the new due time of each released message.</param>

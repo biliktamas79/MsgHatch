@@ -91,6 +91,11 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Sequence"));
 
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
@@ -202,6 +207,11 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
                         .IsUnicode(false)
                         .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
+
+                    b.Property<int>("ClaimCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)

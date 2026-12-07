@@ -13,17 +13,20 @@ namespace MsgHatch.Data.Sqlite;
 internal static class SqliteValues
 {
     public const string DeliveryColumns =
-        "Id, Status, TryCount, MaxTryCount, CreatedAtUtc, LastTryAtUtc, NextTryAtUtc, LeaseUntilUtc, ExpiresAtUtc, LastError";
+        "Id, Status, TryCount, MaxTryCount, CreatedAtUtc, LastTryAtUtc, NextTryAtUtc, LeaseUntilUtc, ExpiresAtUtc, LastError, ClaimCount";
 
     public const string DeliveryParameters =
-        "@id, @status, @tryCount, @maxTryCount, @createdAtUtc, @lastTryAtUtc, @nextTryAtUtc, @leaseUntilUtc, @expiresAtUtc, @lastError";
+        "@id, @status, @tryCount, @maxTryCount, @createdAtUtc, @lastTryAtUtc, @nextTryAtUtc, @leaseUntilUtc, @expiresAtUtc, @lastError, @claimCount";
+
+    /// <summary>The number of the columns of <see cref="DeliveryColumns"/>. A reader of a row finds its own columns after them.</summary>
+    public const int DeliveryColumnCount = 11;
 
     /// <summary>The delivery state of a row as the JSON object that <c>MsgHatchJson</c> reads.</summary>
     public const string DeliveryDocument = """
         json_object(
             'id', Id, 'status', Status, 'tryCount', TryCount, 'maxTryCount', MaxTryCount, 'createdAtUtc', CreatedAtUtc,
             'lastTryAtUtc', LastTryAtUtc, 'nextTryAtUtc', NextTryAtUtc, 'leaseUntilUtc', LeaseUntilUtc,
-            'expiresAtUtc', ExpiresAtUtc, 'lastError', LastError)
+            'expiresAtUtc', ExpiresAtUtc, 'lastError', LastError, 'claimCount', ClaimCount)
         """;
 
     private const string _timeFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'";
@@ -44,7 +47,7 @@ internal static class SqliteValues
     /// <summary>The ids as a JSON array of texts, for <c>json_each</c>. An id in the format <c>D</c> has no character to escape.</summary>
     public static string Ids(IReadOnlyList<Guid> ids) => $"[{string.Join(',', ids.Select(static id => $"\"{Id(id)}\""))}]";
 
-    /// <summary>Reads the delivery state from the first ten columns, in the order of <see cref="DeliveryColumns"/>.</summary>
+    /// <summary>Reads the delivery state from the first <see cref="DeliveryColumnCount"/> columns, in the order of <see cref="DeliveryColumns"/>.</summary>
     public static DeliveryState DeliveryOf(SqliteDataReader row) =>
         new(
             Guid.Parse(row.GetString(0)),
@@ -56,7 +59,8 @@ internal static class SqliteValues
             ParseTime(row.GetString(6)),
             TimeOrNull(row, 7),
             TimeOrNull(row, 8),
-            row.IsDBNull(9) ? null : row.GetString(9));
+            row.IsDBNull(9) ? null : row.GetString(9),
+            row.GetInt32(10));
 
     private static DateTime? TimeOrNull(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : ParseTime(row.GetString(column));
 
@@ -84,5 +88,6 @@ internal static class SqliteValues
         .With("@nextTryAtUtc", Time(delivery.NextTryAtUtc))
         .With("@leaseUntilUtc", Time(delivery.LeaseUntilUtc))
         .With("@expiresAtUtc", Time(delivery.ExpiresAtUtc))
-        .With("@lastError", delivery.LastError);
+        .With("@lastError", delivery.LastError)
+        .With("@claimCount", delivery.ClaimCount);
 }

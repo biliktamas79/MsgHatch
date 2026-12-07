@@ -50,6 +50,11 @@ internal sealed class InboxWork(
         using var linkedTrace = LinkedTraceScope.Begin(logger, message.TraceParent);
         try
         {
+            if (ClaimLimit.IsReached(message.Delivery))
+            {
+                return await EndByTheClaimLimitAsync(message, recordCt);
+            }
+
             var processed = await RunPipelineAsync(message, ct);
             if (IsStoppedByTheHost(processed, ct))
             {
@@ -68,6 +73,23 @@ internal sealed class InboxWork(
             LogException(message, exception);
             return ItemResult.None;
         }
+    }
+
+    /// <summary>Fails a message at the claim limit with no pipeline run and no next try, and logs the event 1412 (D514).</summary>
+    private async ValueTask<ItemResult> EndByTheClaimLimitAsync(ReceivedMessage message, CancellationToken recordCt)
+    {
+        var text = $"{Errors.TooManyClaims.Name}: {ClaimLimit.TextOf(message.Delivery)}";
+        var failed = await store.FailAsync(message, text, time.GetUtcNowDateTime(), nextTryAtUtc: null, recordCt);
+        LogWhenTheLeaseIsLost(message, failed);
+        if (failed is not null)
+        {
+            return ItemResult.None;
+        }
+
+        logger.ReceivedMessageEndedByTheClaimLimit(
+            message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags, message.Delivery.ClaimCount,
+            message.Delivery.TryCount);
+        return new ItemResult(ItemOutcome.Failed, GiveAtUtc: null);
     }
 
     private void LogWhenThrown(ReceivedMessage message, Error? error)

@@ -42,6 +42,8 @@ flowchart TD
 - The composer of each channel builds one outgoing message for each route. The outbox stores each message. The event consumer does not send (D101).
 - A transient error of one route, or an outer error of the composer of one of two or more channels, fails the event after the pipeline stored the messages of the other routes. The inbox loop, or the broker of `ProcessAsync`, gives the event again. The outbox keeps each stored message, so only a route that failed before gives a new message (D505, D513).
 - Each channel has its own outbox loop. The loop claims the due messages, calls the transport, and records each try with its outcome. A failed try gets a retry, and an expired or suppressed message gets its outcome with no call of the transport.
+- Each claim adds 1 to the claim count of a message, and a release of a claimed message that did not start subtracts 1. A message with more than 5 claims with no recorded try gets no send and no pipeline run: the outbox loop records a final try with `TooManyClaims`, and the inbox loop fails the message (D514). So a message that stops the process, or that cannot record its try, ends after 5 such claims.
+- When the record of a send that succeeded fails 2 times, the outbox loop keeps the try in the memory of the process. The next claim of that message in the same process records the kept try, and calls no transport (D517).
 - The dispatch signal wakes the loops after each write, so a host can turn the poll off (D102).
 - The inbox and the outbox are durable. A message survives a restart, and each try stays on record until a purge.
 

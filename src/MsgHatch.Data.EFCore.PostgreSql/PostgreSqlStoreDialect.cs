@@ -40,7 +40,8 @@ public sealed class PostgreSqlStoreDialect : IEntityFrameworkStoreDialect
         ArgumentNullException.ThrowIfNull(names);
         return $"""
             UPDATE {names.Table} AS claimed SET {names.ClaimedDueAtUtc} = due.{names.NextTryAtUtc}, {names.ClaimToken} = {names.ClaimTokenParameter},
-                {names.NextTryAtUtc} = {names.LeaseUntilUtcParameter}, {names.LeaseUntilUtc} = {names.LeaseUntilUtcParameter}
+                {names.NextTryAtUtc} = {names.LeaseUntilUtcParameter}, {names.LeaseUntilUtc} = {names.LeaseUntilUtcParameter},
+                {names.ClaimCount} = claimed.{names.ClaimCount} + 1
             FROM (
                 SELECT {names.Sequence}, {names.NextTryAtUtc} FROM {names.Table}
                 WHERE {names.Status} = {names.PendingParameter}{ChannelCondition(names)} AND {names.NextTryAtUtc} <= {names.NowUtcParameter}

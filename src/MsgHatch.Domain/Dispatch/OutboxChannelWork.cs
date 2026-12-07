@@ -29,7 +29,12 @@ internal sealed class OutboxChannelWork(
     MsgHatchMetrics metrics, ILogger logger, ProviderAnswer answer)
     : IDispatchWork<OutgoingMessage>
 {
+    private const int _maxKeptTries = 256;
+
     private readonly LeaseEnds _leaseEnds = new(options, time);
+    private readonly Lock _keptTriesLock = new();
+    private readonly Dictionary<Guid, PublishTry> _keptTries = [];
+    private int _keptTryCount;
     private volatile ChannelDown? _down;
     private volatile bool _lastClaimWasDown;
     private int _errorsInARow;
@@ -91,7 +96,7 @@ internal sealed class OutboxChannelWork(
         using var linkedTrace = LinkedTraceScope.Begin(logger, message.TraceParent);
         try
         {
-            return _down is null ? await PublishAsync(message, recordCt, ct) : ItemResult.None;
+            return _down is null ? await PublishAsync(message, recordCt, ct) : await ReleaseNotStartedAsync(message, recordCt);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -102,6 +107,18 @@ internal sealed class OutboxChannelWork(
             LogException(message, exception);
             return ItemResult.None;
         }
+    }
+
+    /// <summary>
+    /// Releases one claimed message that the work does not start: a message of a down channel, and a message whose lease
+    /// minus the margin ended before its send. So its claim does not count for the claim limit (D516). The result of the
+    /// store does not matter, and no topic gets a notify: a failed release leaves the message to the end of its lease.
+    /// </summary>
+    private async ValueTask<ItemResult> ReleaseNotStartedAsync(OutgoingMessage message, CancellationToken recordCt)
+    {
+        // The record token, not ct, on purpose (D383): the stop of the host must not cancel the release.
+        await store.ReleaseAsync([message], time.GetUtcNowDateTime(), recordCt);
+        return ItemResult.None;
     }
 
     private void LogException(OutgoingMessage message, Exception exception)
@@ -153,6 +170,23 @@ internal sealed class OutboxChannelWork(
     private async ValueTask<ItemResult> PublishAsync(OutgoingMessage message, CancellationToken recordCt, CancellationToken ct)
     {
         var tryNumber = message.Delivery.TryCount + 1;
+        var hasKeptTries = Volatile.Read(ref _keptTryCount) != 0;
+        if (ClaimLimit.IsReached(message.Delivery))
+        {
+            return await EndByTheClaimLimitAsync(message, tryNumber, hasKeptTries, recordCt);
+        }
+
+        if (hasKeptTries && TakeKeptTry(message.Delivery.Id, tryNumber) is { } keptTry)
+        {
+            var recorded = await RecordAsync(message, keptTry, nextTryAtUtc: null, recordCt);
+            if (recorded.Outcome != ItemOutcome.None)
+            {
+                ForgetKeptTry(message.Delivery.Id);
+            }
+
+            return recorded;
+        }
+
         var sendStarted = time.GetTimestamp();
         var startedAtUtc = time.GetUtcNowDateTime();
         if (TryWithNoSend(message, tryNumber, startedAtUtc) is { } noSend)
@@ -179,6 +213,90 @@ internal sealed class OutboxChannelWork(
         return await SendAsync(message, current.Value, tryNumber, sendStarted, startedAtUtc, recordCt, ct);
     }
 
+    /// <summary>
+    /// Records a final try with <see cref="Errors.TooManyClaims"/> and no send for a message at the claim limit (D514).
+    /// After the record, it logs the event 1411, and forgets a kept try of the message. When the record fails 2 times, the
+    /// message stays pending, and the next claim records again.
+    /// </summary>
+    private async ValueTask<ItemResult> EndByTheClaimLimitAsync(
+        OutgoingMessage message, int tryNumber, bool hasKeptTries, CancellationToken recordCt)
+    {
+        var atUtc = time.GetUtcNowDateTime();
+        var ended = new PublishTry(
+            message.Delivery.Id, tryNumber, atUtc, atUtc, PublishOutcome.PermanentError, ProviderMessageId: null,
+            Errors.TooManyClaims.Code, Errors.TooManyClaims.Name, ClaimLimit.TextOf(message.Delivery));
+        var result = await RecordAsync(message, ended, nextTryAtUtc: null, recordCt);
+        if (result.Outcome != ItemOutcome.Failed)
+        {
+            return result;
+        }
+
+        var target = TargetLogIds.Of(message.Target);
+        logger.OutgoingMessageEndedByTheClaimLimit(
+            message.Delivery.Id, message.SourceMessageId, message.Type.Name, message.Channel.Name, message.Tenant?.Value, target.UserId,
+            target.CompanyId, message.Flags, message.Delivery.ClaimCount, message.Delivery.TryCount);
+        if (hasKeptTries)
+        {
+            ForgetKeptTry(message.Delivery.Id);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Gives the kept try of a message when its number is the next try number of the message, so the work records it with
+    /// no send. A kept try with another number goes away, because another process recorded a try of the message (D517).
+    /// </summary>
+    private PublishTry? TakeKeptTry(Guid id, int tryNumber)
+    {
+        lock (_keptTriesLock)
+        {
+            if (!_keptTries.TryGetValue(id, out var kept))
+            {
+                return null;
+            }
+
+            if (kept.TryNumber == tryNumber)
+            {
+                return kept;
+            }
+
+            _keptTries.Remove(id);
+            Volatile.Write(ref _keptTryCount, _keptTries.Count);
+            return null;
+        }
+    }
+
+    private void ForgetKeptTry(Guid id)
+    {
+        lock (_keptTriesLock)
+        {
+            _keptTries.Remove(id);
+            Volatile.Write(ref _keptTryCount, _keptTries.Count);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the try of a send that succeeded and that the store did not record, and logs the event 1410, also when the
+    /// set is full. A full set keeps no new try, so that message is sent again at its next claim (D517).
+    /// </summary>
+    private void KeepSentTry(OutgoingMessage message, PublishTry sent, Error recordError)
+    {
+        lock (_keptTriesLock)
+        {
+            if (_keptTries.Count < _maxKeptTries || _keptTries.ContainsKey(sent.OutgoingMessageId))
+            {
+                _keptTries[sent.OutgoingMessageId] = sent;
+                Volatile.Write(ref _keptTryCount, _keptTries.Count);
+            }
+        }
+
+        var target = TargetLogIds.Of(message.Target);
+        logger.SentTryNotRecorded(
+            message.Delivery.Id, message.SourceMessageId, message.Type.Name, message.Channel.Name, message.Tenant?.Value, target.UserId,
+            target.CompanyId, message.Flags, sent.TryNumber, recordError.Type.Code, recordError.Type.Name, recordError.Message);
+    }
+
     private PublishTry? TryWithNoSend(OutgoingMessage message, int tryNumber, DateTime startedAtUtc) =>
         message.Delivery.ExpiresAtUtc <= startedAtUtc ? NoSendTry(message, tryNumber, startedAtUtc, PublishOutcome.Expired, Errors.Expired)
         : IsTest(message) && testDelivery.Mode == TestDeliveryMode.Suppress
@@ -199,7 +317,7 @@ internal sealed class OutboxChannelWork(
         using var lease = _leaseEnds.Rent(message, ct);
         if (lease.HasEnded)
         {
-            return ItemResult.None;
+            return await ReleaseNotStartedAsync(message, recordCt);
         }
 
         using var span = SendSpan.Start(message, tryNumber);
@@ -303,6 +421,11 @@ internal sealed class OutboxChannelWork(
         var repeated = error is null ? null : await store.RecordTryAsync(message, publishTry, nextTryAtUtc, recordCt);
         if (error is not null && repeated is not null)
         {
+            if (publishTry.Outcome == PublishOutcome.Succeeded)
+            {
+                KeepSentTry(message, publishTry, repeated);
+            }
+
             return ItemResult.None;
         }
 

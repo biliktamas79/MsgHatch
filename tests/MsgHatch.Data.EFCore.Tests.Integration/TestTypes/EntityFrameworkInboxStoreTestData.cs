@@ -18,7 +18,7 @@ public sealed class EntityFrameworkInboxStoreTestData(TestDatabase database) : I
                 SchemaVersion AS schemaVersion, Id AS [delivery.id], Status AS [delivery.status], TryCount AS [delivery.tryCount],
                 MaxTryCount AS [delivery.maxTryCount], CreatedAtUtc AS [delivery.createdAtUtc], LastTryAtUtc AS [delivery.lastTryAtUtc],
                 NextTryAtUtc AS [delivery.nextTryAtUtc], LeaseUntilUtc AS [delivery.leaseUntilUtc], ExpiresAtUtc AS [delivery.expiresAtUtc],
-                LastError AS [delivery.lastError], NULLIF(TenantId, '') AS tenant, ContentType AS type, ContentVersion AS contentVersion,
+                LastError AS [delivery.lastError], ClaimCount AS [delivery.claimCount], NULLIF(TenantId, '') AS tenant, ContentType AS type, ContentVersion AS contentVersion,
                 Flags AS flags, TraceParent AS traceParent, JSON_QUERY(Content) AS event
             FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER)
         FROM [msghatch].[Inbox] ORDER BY Sequence

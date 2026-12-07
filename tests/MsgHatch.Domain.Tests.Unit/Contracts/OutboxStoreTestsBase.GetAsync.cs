@@ -46,4 +46,18 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         // Assert
         Assert.Equal((false, null), (history.IsError, history.Value));
     }
+
+    [Fact]
+    public async Task GetAsync_ClaimedMessage_GivesItsClaimCount()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await ClaimAsync();
+
+        // Act
+        var history = await TenantStore(T1).GetAsync(message.Delivery.Id, Ct);
+
+        // Assert
+        Assert.Equal(1, history.Value!.Message.Delivery.ClaimCount);
+    }
 }

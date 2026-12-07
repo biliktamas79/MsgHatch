@@ -134,7 +134,7 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
 
         // Assert
         Assert.Equal(
-            ((Error?)null, "1", "1", Scenario.S6),
+            ((Error?)null, "2", "1", Scenario.S6),
             (error,
                 Assert.Single(Assert.Single(TestDatabases.Rows(Store.ConnectionString, "SELECT Version FROM MsgHatchSchema"))),
                 Assert.Single(Assert.Single(TestDatabases.Rows(Store.ConnectionString, "SELECT Version FROM MsgHatchSubscriptionSchema"))),

@@ -1,6 +1,6 @@
 # MsgHatch.Data.Sqlite
 
-The SQLite stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` in one SQLite database file, or in one file for each tenant. The stores create their tables at the first use of a connection string.
+The SQLite stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` in one SQLite database file, or in one file for each tenant. The stores create their tables at the first use of a connection string. At that time, a database file of the schema version 1 gets the column `ClaimCount` in both message tables, and the schema version 2, in one transaction (D515).
 
 SQLite allows one writer at a time, so the claims and the try records of all dispatchers wait for each other. The stores suit one machine and a moderate volume. The database file must be on a local disk.
 
