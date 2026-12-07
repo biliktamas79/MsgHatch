@@ -24,7 +24,7 @@ public sealed class MongoDbDispatchSignalUnitTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task DisposeAsync_WhileItWatches_ClosesTheChangeStreamBeforeItReturns_F13()
+    public async Task DisposeAsync_WhileItWatches_ClosesTheChangeStream_F13()
     {
         // Arrange
         var changes = AWatchThatWaits();
@@ -36,7 +36,8 @@ public sealed class MongoDbDispatchSignalUnitTests
         await host.DisposeAsync();
 
         // Assert
-        Assert.True(changes.Closed);
+        await changes.Closed.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct); // the signal closes the cursor in the background, and does not wait for it (D467)
+        Assert.True(changes.Closed.IsCompletedSuccessfully);
     }
 
     [Fact]
@@ -88,11 +89,11 @@ public sealed class MongoDbDispatchSignalUnitTests
         private static readonly TimeSpan _timeToEnd = TimeSpan.FromMilliseconds(100);
 
         private readonly TaskCompletionSource _waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private volatile bool _closed;
+        private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task Waiting => _waiting.Task;
 
-        public bool Closed => _closed;
+        public Task Closed => _closed.Task;
 
         public IEnumerable<BsonDocument> Current => [];
 
@@ -109,6 +110,6 @@ public sealed class MongoDbDispatchSignalUnitTests
             return false;
         }
 
-        public void Dispose() => _closed = true;
+        public void Dispose() => _closed.TrySetResult();
     }
 }
