@@ -7946,12 +7946,20 @@ Not in this phase:
 
 Rules for each session of this phase, from the answers 38 to 40, 42, 45, 46, and 52 of section 11 of the fix plan:
 - The owner does not approve this text before the code. This text is the contract of the code sessions, and the owner reads it later.
-- The sessions write on `main`, one after the other: the first session writes items 1 to 3, the second session writes items 4 to 11, and the last session reviews the diff of item 5, writes items 12 and 14, and does the checks of the phase end.
-- For a question that this text does not answer, a session takes the recommended or the clean option. It records the choice in the design as a decision with the state `Recommended`, from D528, changes the range of `AGENTS.md`, and reports the choice.
+- The sessions write on `main`, one after the other. The first session wrote items 1 to 3 on Fable. On 2026-12-07, the owner changed the split of the other items, because the owner wants to use less of the usage limit of Fable:
+  - Each session has 1 to 3 items, in the order of the commit list. It uses the cheapest model that can do its items.
+  - Item 4: Sonnet or Opus.
+  - Item 5: Opus. A session on Fable reviews its diff.
+  - Items 6 to 12: Opus.
+  - Item 14, and the records and the checks of the phase end: Sonnet.
+  - A session can give the run of its test projects to a subagent or a session on Sonnet. That run writes the output of each project to a file. The session reads the counts and the exit code in that file before a commit.
+  - Fable is only for 3 cases. The first case is the review of the diff of item 5. The second case is a build or a test that stays red after 2 fix tries: the work then moves to a session on Fable. The third case is a review of the phase after its end, when the owner asks for one.
+  - The split is the judgment of the first session. No measurement supports it.
+- For a question that this text does not answer, a session takes the recommended or the clean option. It records the choice in the design as a decision with the state `Recommended`, from D531, changes the range of `AGENTS.md`, and reports the choice. The first session used D528 to D530, with the state `Confirmed`.
 - A review session fixes what it finds, with a test that fails first.
 - A session stops only for one of 4 cases: a download that the owner did not allow, a destructive step, a step that needs an account or a secret, or a build or a test that stays red after 2 fix tries and one move of the work to another session.
 - This phase has one download: the image `mariadb:12.3` of item 11. Each restore uses the local package cache. The EF Core tools are on the machine.
-- No session pushes, and no session adds a tag. The session that started the sessions checks the phase end, pushes `main`, and adds the annotated tag `phase-80`. No session pushes a tag `v*`.
+- No session pushes, and no session adds a tag. One exception: on 2026-12-07, the owner told the first session to push `main` after items 1 to 3, with no tag. So the remote has each commit to `2db336f`. The session that started the sessions checks the phase end, pushes `main`, and adds the annotated tag `phase-80`. No session pushes a tag `v*`.
 - The sessions run the store integration projects on the local servers, one project at a time, and also the RabbitMQ and SMTP integration projects whose local server is set. A session starts, stops, and removes no local server. When a local server does not answer, the session runs the other projects, and reports each project that did not run. No session runs the SES, Resend, or SNS integration projects in this phase.
 - A session runs one test project at a time, and reads the counts and the exit code before a commit.
 
@@ -8059,7 +8067,7 @@ Tests, each one fails first:
   - `pwsh ./pack.ps1` fails for a provider package with no exact range on the package of its model. The break run removes the metadata of one reference.
 - The `ReadmeUnitTests` of each changed package check its regions and its options table.
 
-Commits, one for each concern, with its tests and its README (status: not started, version 0.27.0):
+Commits, one for each concern, with its tests and its README (status: commits 1 to 4 are done, as `f19a7ea`, `4ccd644`, `6589f05`, and `fc5737f`, and the other commits are not started, version 0.27.0):
 1. "Plan phase 80 with D505 to D527 of the delivery guarantee and the stored formats" (this text)
 2. "Give no send to a claim whose lease ended" (item 1)
 3. "Store the routes that succeeded before a transient error fails the event" (item 2)
