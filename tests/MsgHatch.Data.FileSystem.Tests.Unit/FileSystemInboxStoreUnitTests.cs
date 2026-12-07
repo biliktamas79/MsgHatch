@@ -417,7 +417,7 @@ public sealed class FileSystemInboxStoreUnitTests()
     {
         // Arrange
         var message = AMessage(T1);
-        StoppedAdds.WriteMarker(MarkerOf(message), StoppedAdds.GoneAdd); // the files of the marker are gone, so each of the 3 starts must take the marker over
+        StoppedAdds.WriteMarker(MarkerOf(message), StoppedAdds.GoneAdd); // the files of the marker are gone, so each start of the add must take the marker over
         using var held = StoppedAdds.HoldTheTakeOverLock(MarkerOf(message)); // another caller holds the lock of the take-overs
 
         // Act
