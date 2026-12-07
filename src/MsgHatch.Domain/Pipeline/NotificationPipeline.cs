@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -458,12 +459,41 @@ internal sealed class NotificationPipeline(
                 $"The settings of a route on the channel {route.Channel.Name} must be of the type {descriptor.SettingsType.Name}. They are {route.Settings?.GetType().Name ?? "null"}.");
         }
 
+        if (CheckTarget(route.Target, route.Channel) is { } targetError)
+        {
+            return targetError;
+        }
+
         return targetsOnChannels is null || targetsOnChannels.Add((route.Target, route.Channel))
             ? ErrorOr<IChannelRegistration<TEvent>>.ForValue(channel)
             : new Error(
                 Errors.Conflict,
                 $"A target must have at most one route on each channel. The router gave a second route for a target of the kind {route.Target.Kind} on the channel {route.Channel.Name}.");
     }
+
+    private static Error? CheckTarget(DeliveryTarget target, ChannelId channel) => target.Kind switch
+    {
+        DeliveryTargetKind.User or DeliveryTargetKind.Company => target.Id switch
+        {
+            null => NullTargetId(target.Kind, channel),
+            "" => EmptyTargetId(target.Kind, channel),
+            _ => null,
+        },
+        DeliveryTargetKind.Tenant or DeliveryTargetKind.Addresses => target.Id is null ? NullTargetId(target.Kind, channel) : null,
+        _ => UnknownTargetKind(target.Kind, channel),
+    };
+
+    private static Error UnknownTargetKind(DeliveryTargetKind kind, ChannelId channel) => new(
+        Errors.ValidationFailed,
+        $"The kind of a route target must be User, Company, Tenant, or Addresses. The router gave the value {((int)kind).ToString(CultureInfo.InvariantCulture)} on the channel {channel.Name}.");
+
+    private static Error NullTargetId(DeliveryTargetKind kind, ChannelId channel) => new(
+        Errors.ValidationFailed,
+        $"The id of a route target must not be null. The router gave a target of the kind {kind} with a null id on the channel {channel.Name}.");
+
+    private static Error EmptyTargetId(DeliveryTargetKind kind, ChannelId channel) => new(
+        Errors.ValidationFailed,
+        $"The id of a route target of the kind {kind} must not be empty. The router gave an empty id on the channel {channel.Name}.");
 
     private async ValueTask<ErrorOr<NotificationResult>> StoreAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage received, TenantKey key, ErrorOr<OutgoingMessage>[] outcomes, int skipped,

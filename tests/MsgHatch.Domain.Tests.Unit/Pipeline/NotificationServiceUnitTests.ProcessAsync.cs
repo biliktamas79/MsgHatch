@@ -178,6 +178,61 @@ public sealed partial class NotificationServiceUnitTests
         _ = _doubles.Store(TenantKey.None).Received(1).AddAsync(OutgoingMessagesTo("u1", "u2"), Ct);
     }
 
+    public static TheoryData<string> InvalidTargetRows => new()
+    {
+        "DefaultTarget",
+        "EmptyUserId",
+        "EmptyCompanyId",
+        "KindWithTheValue99",
+    };
+
+    private static Dictionary<string, MessageRoute> RoutesWithAnInvalidTarget => new()
+    {
+        ["DefaultTarget"] = ARoute("u9") with { Target = default },
+        ["EmptyUserId"] = ARoute("u9") with { Target = new DeliveryTarget(DeliveryTargetKind.User, "") },
+        ["EmptyCompanyId"] = ARoute("u9") with { Target = new DeliveryTarget(DeliveryTargetKind.Company, "") },
+        ["KindWithTheValue99"] = ARoute("u9") with { Target = new DeliveryTarget((DeliveryTargetKind)99, "u9") },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidTargetRows))]
+    public async Task ProcessAsync_OneRouteWithANullTargetIdAmongThreeRoutes_StoresTheOtherTwoAndFailsThatRouteWithValidationFailed(string invalidTarget)
+    {
+        // Arrange
+        _doubles.Routes = [ARoute("u1"), RoutesWithAnInvalidTarget[invalidTarget], ARoute("u2")];
+        var context = AContext();
+        await using var provider = _doubles.Build(_time);
+
+        // Act
+        var result = await ProcessAsync(provider, context);
+
+        // Assert
+        Assert.Equal((2, 1), (result.Value.Stored, result.Value.Failed));
+        Assert.Equal([Errors.ValidationFailed.Code], result.Value.Errors.Select(static e => e.Type.Code));
+        Assert.Equal(["u1", "u2"], _doubles.Stored.Select(static m => m.Target.Id));
+        _ = _doubles.Composer(TenantKey.None).Received(1).ComposeAsync(ReceivedMessageOf(context), RoutesTo("u1", "u2"), Ct);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_TenantTargetAndAddressTargetWithAnEmptyId_StoresBoth()
+    {
+        // Arrange
+        _doubles.Routes =
+        [
+            ARoute("u1") with { Target = new DeliveryTarget(DeliveryTargetKind.Tenant, "") },
+            ARoute("u1") with { Target = new DeliveryTarget(DeliveryTargetKind.Addresses, "") },
+        ];
+        var context = AContext();
+        await using var provider = _doubles.Build(_time);
+
+        // Act
+        var result = await ProcessAsync(provider, context);
+
+        // Assert
+        Assert.Equal((2, 0), (result.Value.Stored, result.Value.Failed));
+        Assert.Equal([DeliveryTargetKind.Tenant, DeliveryTargetKind.Addresses], _doubles.Stored.Select(static m => m.Target.Kind));
+    }
+
     [Fact]
     public async Task ProcessAsync_EmptyRouteList_StoresNothing()
     {

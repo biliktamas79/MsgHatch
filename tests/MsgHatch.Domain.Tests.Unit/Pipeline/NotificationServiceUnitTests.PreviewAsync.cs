@@ -110,6 +110,24 @@ public sealed partial class NotificationServiceUnitTests
     }
 
     [Fact]
+    public async Task PreviewAsync_RouteWithANullTargetId_GivesTheErrorInItsRouteResult()
+    {
+        // Arrange
+        MessageRoute[] routes = [ARoute("u1"), ARoute("u2") with { Target = default }, ARoute("u3")]; // the second target has a null id
+        var context = AContext();
+        await using var provider = _doubles.Build(_time);
+
+        // Act
+        var results = await PreviewAsync(provider, context, routes);
+
+        // Assert
+        Assert.Equal(
+            [(true, (int?)null), (false, Errors.ValidationFailed.Code), (true, (int?)null)],
+            results.Value.Select(static r => (r.Message is not null, r.Error?.Type.Code)));
+        _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
+    }
+
+    [Fact]
     public async Task PreviewAsync_NullRoutes_CallsTheRouterOneTimeAndReturnsItsRoutes()
     {
         // Arrange

@@ -24,6 +24,8 @@ public static class DeterministicId
     /// <param name="target">The delivery target of the route.</param>
     /// <param name="channel">The channel of the route.</param>
     /// <returns>The id.</returns>
+    /// <exception cref="ArgumentNullException">The id of <paramref name="target"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The kind of <paramref name="target"/> is not one of the 4 values of <see cref="DeliveryTargetKind"/>.</exception>
     public static Guid Create(Guid messageId, TenantId? tenant, DeliveryTarget target, ChannelId channel)
     {
         var length = HashInputLength(tenant, target, channel);
@@ -71,9 +73,11 @@ public static class DeterministicId
     private static byte KindByteOf(DeliveryTargetKind kind) => kind switch
     {
         DeliveryTargetKind.User => (byte)'u',
+        DeliveryTargetKind.Company => (byte)'c',
         DeliveryTargetKind.Tenant => (byte)'a',
         DeliveryTargetKind.Addresses => (byte)'l',
-        _ => (byte)'c',
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(kind), kind, "DeterministicId has an id byte only for the kinds User, Company, Tenant, and Addresses. Add the new kind to KindByteOf."),
     };
 
     [SuppressMessage("Security", "CA5350", Justification = "RFC 9562 defines UUID version 5 on SHA-1. The hash is an id, not a security check.")]

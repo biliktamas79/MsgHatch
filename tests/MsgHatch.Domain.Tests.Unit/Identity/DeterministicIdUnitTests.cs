@@ -106,6 +106,45 @@ public sealed class DeterministicIdUnitTests
         Assert.NotEqual(user, company);
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(99)]
+    [InlineData(-1)]
+    public void Create_KindOutsideTheEnum_ThrowsArgumentOutOfRangeException(int kind)
+    {
+        // Arrange
+        var target = new DeliveryTarget((DeliveryTargetKind)kind, "1"); // the kind is not one of the 4 values
+
+        // Act
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => DeterministicId.Create(_messageId, null, target, _email));
+
+        // Assert
+        Assert.Equal("kind", exception.ParamName);
+    }
+
+    [Fact]
+    public void Create_NullTargetId_ThrowsArgumentNullException()
+    {
+        // Arrange
+        var target = default(DeliveryTarget); // the id is null
+
+        // Act and assert
+        Assert.Throws<ArgumentNullException>(() => DeterministicId.Create(_messageId, null, target, _email));
+    }
+
+    [Fact]
+    public void Create_FourKindsWithTheSameIdText_GiveFourDifferentValues()
+    {
+        // Arrange
+        DeliveryTargetKind[] kinds = [DeliveryTargetKind.User, DeliveryTargetKind.Company, DeliveryTargetKind.Tenant, DeliveryTargetKind.Addresses];
+
+        // Act
+        Guid[] ids = [.. kinds.Select(kind => DeterministicId.Create(_messageId, new TenantId("t1"), new DeliveryTarget(kind, "1"), _email))];
+
+        // Assert
+        Assert.Equal(4, ids.Distinct().Count());
+    }
+
     [Fact]
     public void Create_TenantTargetAndOtherKindsWithTheSameId_GiveDifferentValues()
     {
