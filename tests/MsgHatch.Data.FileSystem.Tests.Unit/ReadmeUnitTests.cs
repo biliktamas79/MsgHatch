@@ -1,16 +1,27 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Data.FileSystem.DependencyInjection;
+using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Outbox;
+using MsgHatch.Domain.Persistence;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
+using NSubstitute;
 
 namespace MsgHatch.Data.FileSystem.Tests.Unit;
 
 /// <summary>The examples of the README of the package run as tests, and the README check compares them (D311).</summary>
-public sealed class ReadmeUnitTests
+public sealed class ReadmeUnitTests : IDisposable
 {
+    private readonly string _rootPath = StoreFolders.New();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public void Dispose() => StoreFolders.Delete(_rootPath);
+
     [Fact]
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
@@ -50,5 +61,35 @@ public sealed class ReadmeUnitTests
 
         // Assert
         Assert.Equal("data/msghatch", provider.GetRequiredService<IOptions<FileStoreOptions>>().Value.RootPath);
+    }
+
+    /// <summary>The crash rule of the README: the next add of the same id finishes the add that a stop of the process cut (D519).</summary>
+    [Fact]
+    public async Task UseFileStores_AddAgainAfterAStopBetweenTheIdMarkerAndTheRename_StoresTheMessage_D519()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch()
+            .AddTestChannel()
+            .UseFileStores(_rootPath)
+            .AddMessage("TestEvent", 2, TestJsonContext.Default.TestEvent, static m => m
+                .WithRouter(static (_, _) => Substitute.For<IMessageRouter<TestEvent>>())
+                .AsChannel<TestEnvelope, TestEnvelopeComposer>(TestChannel.Id, "TestEnvelope", 1, TestJsonContext.Default.TestEnvelope));
+        await using var provider = services.Build();
+        var outbox = provider.GetRequiredService<IOutboxStore>();
+        var message = TestMessages.AnOutgoingMessage(channel: TestChannel.Id);
+        await outbox.AddAsync([message], Ct);
+        StoppedAdds.StopBeforeTheRename(
+            Path.Combine(_rootPath, "outbox", "^test"),
+            Path.Combine(_rootPath, "outbox", "ids", "no-tenant", message.Delivery.Id.ToString("D")),
+            Assert.Single(StoreFolders.MessageFiles(_rootPath, "outbox"))); // the process stopped between the id marker and the rename
+
+        // Act
+        var error = await outbox.AddAsync([message], Ct);
+
+        // Assert
+        var claimed = await provider.GetRequiredService<IOutboxDispatchStore>()
+            .ClaimDueAsync(TestChannel.Id, 10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(30), Ct);
+        Assert.Equal(((ErrorType?)null, message.Delivery.Id), (error?.Type, Assert.Single(claimed.Value.Messages).Delivery.Id));
     }
 }

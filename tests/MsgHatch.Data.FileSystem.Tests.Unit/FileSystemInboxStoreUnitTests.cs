@@ -4,6 +4,7 @@ using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Tests.Unit.Contracts;
@@ -29,6 +30,16 @@ public sealed class FileSystemInboxStoreUnitTests()
         { "185 small letters", new string('a', 185) },
         { "92 capital letters and a small letter", new string('A', 92) + "a" },
     };
+
+    /// <summary>A path of a marker that leaves the folder <c>inbox</c>. The test replaces <c>{root}</c> with the root folder.</summary>
+    public static TheoryData<string, string> MarkerPathOutsideTheFolderRows => new()
+    {
+        { "a path with ..", "../outside/stopped" },
+        { "a path with .. after a folder", "pending/../../outside/stopped" },
+        { "a rooted path", "{root}/outside/stopped" },
+    };
+
+    public static TheoryData<int> FiftyRounds => [.. Enumerable.Range(1, 50)];
 
     [Theory]
     [MemberData(nameof(TenantOfAFileNameOf255CharactersRows))]
@@ -280,6 +291,130 @@ public sealed class FileSystemInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_MarkerOfAnUnfinishedAddWithItsTemporaryFile_StoresTheMessage()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        StoppedAdds.StopBeforeTheRename(InboxFolder, MarkerOf(message), MessageFileOf(message)); // a stop between the marker and the rename
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(message, Ct);
+
+        // Assert
+        Assert.Equal(
+            ((ErrorType?)null, $"{message.Delivery.Id}", 0L, 0),
+            (error?.Type, await StoredIdsAsync(), MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.tmp")));
+    }
+
+    [Fact]
+    public async Task AddAsync_MarkerOfAnUnfinishedAddWithNoTemporaryFileAndNoMessageFile_StoresTheNewMessage()
+    {
+        // Arrange
+        var message = AMessage(T1);
+        StoppedAdds.WriteMarker(MarkerOf(message), StoppedAdds.GoneAdd); // the temporary file and the message file of the marker are gone
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(message, Ct);
+
+        // Assert
+        Assert.Equal(
+            ((ErrorType?)null, $"{message.Delivery.Id}", 0L, 0),
+            (error?.Type, await StoredIdsAsync(), MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.stale")));
+    }
+
+    [Fact]
+    public async Task AddAsync_MarkerOfAnUnfinishedAddWhoseMessageFileExists_KeepsTheStoredMessageAndEmptiesTheMarker()
+    {
+        // Arrange
+        var stored = await AddAsync(AMessage(T1));
+        StoppedAdds.StopAfterTheRename(InboxFolder, MarkerOf(stored), MessageFileOf(stored)); // a stop between the rename and the empty marker
+        var again = AMessage(T1, id: stored.Delivery.Id, nextTryAtUtc: Now.AddHours(1));
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(again, Ct);
+
+        // Assert
+        var kept = Assert.Single(await TestData.GetStoredAsync(Ct));
+        Assert.Equal(((ErrorType?)null, stored.Delivery.NextTryAtUtc, 0L), (error?.Type, kept.Delivery.NextTryAtUtc, MarkerLengthOf(stored)));
+    }
+
+    [Fact]
+    public async Task AddAsync_NewMessage_LeavesAnEmptyMarkerAndNoTemporaryFile()
+    {
+        // Arrange
+        var message = AMessage(T1);
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(message, Ct);
+
+        // Assert
+        Assert.Equal(((ErrorType?)null, 0L, 0), (error?.Type, MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.tmp")));
+    }
+
+    [Fact]
+    public async Task AddAsync_EmptyMarkerOfAnEarlierVersion_IgnoresTheMessage()
+    {
+        // Arrange
+        var message = AMessage(T1);
+        StoppedAdds.WriteMarker(MarkerOf(message), string.Empty); // the marker of a stored message of an earlier version
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(message, Ct);
+
+        // Assert
+        Assert.Equal(
+            ((ErrorType?)null, string.Empty, 0L, 0),
+            (error?.Type, await StoredIdsAsync(), MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.tmp")));
+    }
+
+    [Theory]
+    [MemberData(nameof(MarkerPathOutsideTheFolderRows))]
+    public async Task AddAsync_MarkerWithAPathOutsideTheFolder_MovesNoFileOutsideTheFolder(string row, string path)
+    {
+        // Arrange
+        var message = AMessage(T1);
+        var stopped = StoppedAdds.StopAnAddAt(InboxFolder, MarkerOf(message), path.Replace("{root}", Store.RootPath, StringComparison.Ordinal));
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(message, Ct);
+
+        // Assert
+        Assert.Equal(
+            (row, (ErrorType?)null, true, false, $"{message.Delivery.Id}"),
+            (row, error?.Type, File.Exists(stopped.Temporary), File.Exists(stopped.Message), await StoredIdsAsync()));
+    }
+
+    [Theory]
+    [MemberData(nameof(FiftyRounds))]
+    public async Task AddAsync_OneIdFrom8CallersOfTwoStoreInstancesOnOneFolder_StoresOneFile(int round)
+    {
+        // Arrange
+        var message = AMessage(T1);
+        IInboxStore[] stores = [TenantStore(T1), new FileSystemInboxStore(Store.RootPath, new MsgHatchJson(TestContentTypes.ARegistry())).For(T1)];
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<Error?>[] adds =
+        [
+            .. Enumerable.Range(0, 8).Select(caller => Task.Run(
+                async () =>
+                {
+                    await start.Task;
+                    return await stores[caller % 2].AddAsync(message, Ct);
+                },
+                Ct)),
+        ];
+
+        // Act
+        start.SetResult();
+        var errors = await Task.WhenAll(adds);
+
+        // Assert
+        Assert.Equal(
+            (round, 0, $"{message.Delivery.Id}", 0L, 0),
+            (round, errors.Count(static error => error is not null), await StoredIdsAsync(), MarkerLengthOf(message),
+                FilesUnder(Store.RootPath, "*.tmp") + FilesUnder(Store.RootPath, "*.stale")));
+    }
+
+    [Fact]
     public async Task ClaimDueAsync_FileNameWithNoValidTimePrefix_SkipsThatFileAndClaimsTheOtherMessage()
     {
         // Arrange
@@ -384,8 +519,20 @@ public sealed class FileSystemInboxStoreUnitTests()
         Encoding.UTF8.GetString(new MsgHatchJson(TestContentTypes.ARegistry()).Serialize(message).Value)
             .Replace("\"contentVersion\":2", "\"contentVersion\":3", StringComparison.Ordinal);
 
-    private static int FilesUnder(string rootPath) =>
-        Directory.Exists(rootPath) ? Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories).Length : 0;
+    private static int FilesUnder(string rootPath, string pattern = "*") =>
+        Directory.Exists(rootPath) ? Directory.GetFiles(rootPath, pattern, SearchOption.AllDirectories).Length : 0;
+
+    private string InboxFolder => Path.Combine(Store.RootPath, "inbox");
+
+    private string MarkerOf(ReceivedMessage message) => Path.Combine(InboxFolder, "ids", "tenants", "t1", message.Delivery.Id.ToString("D"));
+
+    private long MarkerLengthOf(ReceivedMessage message) => new FileInfo(MarkerOf(message)).Length;
+
+    private string MessageFileOf(ReceivedMessage message) =>
+        StoreFolders.MessageFiles(Store.RootPath, "inbox").Single(path => path.Contains(message.Delivery.Id.ToString("D"), StringComparison.Ordinal));
+
+    private async Task<string> StoredIdsAsync() =>
+        string.Join(',', (await TestData.GetStoredAsync(Ct)).Select(static message => message.Delivery.Id));
 
     [Fact]
     public async Task ClaimDueAsync_NewStoreInstanceOnTheSameStorage_GivesTheClaimCount2()

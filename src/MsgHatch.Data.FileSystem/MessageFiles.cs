@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -19,6 +20,9 @@ internal sealed class MessageFiles
     private const string _timeFormat = "yyyyMMddHHmmssfff";
     private const string _jsonPattern = "*.json";
 
+    /// <summary>The starts of one add: the first, and at most 2 more after a take-over of a marker (D519).</summary>
+    private const int _addStarts = 3;
+
     /// <summary>The length of <c>{dueAtUtc:yyyyMMddHHmmssfff}_{sequence:D10}_</c>, the part of a file name before its key.</summary>
     private const int _keyStart = 29;
     private static readonly string[] _dueFolders = [_pending, _claimed];
@@ -28,39 +32,137 @@ internal sealed class MessageFiles
     private int _sequence;
 
     /// <summary>
-    /// Adds a message file to the folder of its status, for a new message <c>pending</c>, when its key has no marker
-    /// yet. The file goes to a temporary file first. Then the marker is created with <see cref="FileMode.CreateNew"/>,
-    /// and a rename gives the file its name. A rename that fails deletes the marker again, so the next add can store
-    /// the message.
+    /// Adds a message file to the folder of its status, for a new message <c>pending</c>, when its key has no marker yet
+    /// (D519). The file goes to a temporary file first. Then <see cref="TryCreate"/> creates the marker with 2 lines: the path
+    /// of the temporary file and the path of the message file, relative to <paramref name="folder"/>. A rename gives the file
+    /// its name, and the marker gets the length 0, the mark of a stored key. A rename that finds no temporary file means that
+    /// another caller finished the add. Each other failure of the rename deletes the marker again, so the next add can store
+    /// the message. An add that finds a marker with content finishes that add, or takes the marker over and starts again.
     /// </summary>
     /// <returns>False when the key is already stored.</returns>
-    // ponytail: a crash between the marker and the rename loses the message, use a database store when a crash must not lose one
+    /// <exception cref="IOException">Each of the 3 starts of the add found an id marker that it could not finish.</exception>
     public bool Add(string marker, string folder, DeliveryState delivery, string key, byte[] content)
     {
-        var path = Path.Combine(folder, StatusFolderOf(delivery.Status), NewName(delivery.NextTryAtUtc, key));
+        var status = StatusFolderOf(delivery.Status);
         FileFailures.ThrowIfANameIsTooLong(marker);
-        var temporary = WriteTemporary(path, content);
-        if (!TryCreateMarker(marker))
+        for (var start = 1; start <= _addStarts; start++)
         {
+            var path = Path.Combine(folder, status, NewName(delivery.NextTryAtUtc, key));
+            var temporary = WriteTemporary(path, content);
+            if (TryCreate(marker, UnfinishedAdd.LinesOf(folder, temporary, path)))
+            {
+                if (MoveOrForget(temporary, path, marker))
+                {
+                    EmptyMarker(marker);
+                }
+
+                return true;
+            }
+
             File.Delete(temporary);
-            return false;
+            if (TryFinishTheAddOf(marker, folder, key))
+            {
+                return false;
+            }
         }
 
-        MoveOrForget(temporary, path, marker);
-        return true;
+        throw new IOException(
+            $"The file store cannot take over the id marker of an unfinished add after {_addStarts} tries. Add the message again.");
     }
 
-    private static void MoveOrForget(string temporary, string path, string marker)
+    /// <summary>Renames the temporary file of an add. Each failure other than a missing temporary file deletes the marker and the temporary file.</summary>
+    /// <returns>False when the temporary file is gone, because another caller finished the add.</returns>
+    private static bool MoveOrForget(string temporary, string path, string marker)
     {
         try
         {
-            File.Move(temporary, path);
+            return TryMoveFrom(temporary, path);
         }
         catch
         {
             File.Delete(marker);
             File.Delete(temporary);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Reads the marker that another add created. An empty marker is a stored key, as each marker of an earlier version. A
+    /// marker with content is an add that did not end, so this add finishes it: it finds the message file, or renames the
+    /// temporary file of the marker to the message file of the marker. With neither file, it takes the marker over (D519).
+    /// </summary>
+    /// <returns>True when the key is stored, or false when the add must start again.</returns>
+    private static bool TryFinishTheAddOf(string marker, string folder, string key)
+    {
+        var text = TextOfMarker(marker);
+        if (text is null)
+        {
+            return false;
+        }
+
+        if (text.Length == 0)
+        {
+            return true;
+        }
+
+        var add = UnfinishedAdd.Of(folder, text);
+        if (IsFinished(add, folder, key) || (add is { } paths && (TryMoveFrom(paths.Temporary, paths.Message) || IsFinished(add, folder, key))))
+        {
+            EmptyMarker(marker);
+            return true;
+        }
+
+        TakeOver(marker);
+        return false;
+    }
+
+    private static bool IsFinished(UnfinishedAdd? add, string folder, string key) =>
+        (add is { } paths && File.Exists(paths.Message)) || Find(folder, key) is not null;
+
+    // ponytail: a take-over trusts one Find, which can miss a file that another process renames at that time, a lock file for each id if two processes add and claim one id at the same time
+    private static void TakeOver(string marker)
+    {
+        var stale = $"{marker}.{Guid.NewGuid():N}.stale";
+        if (TryMoveFrom(marker, stale))
+        {
+            File.Delete(stale);
+        }
+    }
+
+    /// <summary>The text of a marker, or null when it does not exist. The open lets a truncate and a rename of the marker run at the same time.</summary>
+    private static string? TextOfMarker(string marker)
+    {
+        try
+        {
+            using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Sets the length of a marker to 0, the mark of a stored key, while a reader or a take-over can hold the marker open.</summary>
+    private static void EmptyMarker(string marker) =>
+        new FileStream(marker, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete).Dispose();
+
+    /// <summary>
+    /// Renames a file with no overwrite. On Windows, a rename goes through a handle of the source, so two callers can both
+    /// rename one source (checked fact, D531).
+    /// </summary>
+    /// <returns>False when the source does not exist, because another caller renamed it.</returns>
+    private static bool TryMoveFrom(string source, string target)
+    {
+        try
+        {
+            File.Move(source, target, overwrite: false);
+            return true;
+        }
+        catch (IOException) when (!File.Exists(source))
+        {
+            return false;
         }
     }
 
@@ -311,20 +413,6 @@ internal sealed class MessageFiles
         }
     }
 
-    private static bool TryCreateMarker(string path)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        try
-        {
-            new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None).Dispose();
-            return true;
-        }
-        catch (IOException) when (File.Exists(path))
-        {
-            return false;
-        }
-    }
-
     private static string WriteTemporary(string path, byte[] content)
     {
         var temporary = Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}.tmp");
@@ -371,4 +459,35 @@ internal sealed class MessageFiles
         (ticks + TimeSpan.TicksPerMillisecond - 1) / TimeSpan.TicksPerMillisecond * TimeSpan.TicksPerMillisecond;
 
     private readonly record struct DueFile(string Folder, string Path, DateTime DueAtUtc);
+
+    /// <summary>The full paths of the temporary file and the message file of an add that did not end, from its marker (D519).</summary>
+    private sealed record UnfinishedAdd(string Temporary, string Message)
+    {
+        /// <summary>The content of a new marker: 2 lines with <c>\n</c> after each, relative to the folder, with <c>/</c> between the parts.</summary>
+        public static byte[] LinesOf(string folder, string temporary, string message) =>
+            Encoding.UTF8.GetBytes($"{RelativeOf(folder, temporary)}\n{RelativeOf(folder, message)}\n");
+
+        /// <summary>The paths of a marker, or null when its text is not 2 paths inside the folder. So no path of a marker leaves the folder.</summary>
+        public static UnfinishedAdd? Of(string folder, string text) =>
+            text.Split('\n') is [var temporary, var message, ""]
+            && PathInside(folder, temporary) is { } temporaryPath
+            && PathInside(folder, message) is { } messagePath
+                ? new UnfinishedAdd(temporaryPath, messagePath)
+                : null;
+
+        private static string RelativeOf(string folder, string path) =>
+            Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/');
+
+        private static string? PathInside(string folder, string relative)
+        {
+            if (relative.Contains('\0', StringComparison.Ordinal) || Path.IsPathRooted(relative))
+            {
+                return null;
+            }
+
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+            var path = Path.GetFullPath(Path.Combine(root, relative));
+            return path.Length > root.Length && path.StartsWith(root, StringComparison.Ordinal) ? path : null;
+        }
+    }
 }

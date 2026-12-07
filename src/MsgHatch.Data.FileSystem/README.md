@@ -49,3 +49,7 @@ services.AddMsgHatch()
 ## Health check
 
 The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It checks that the root folder exists, and that the process can create, read, and delete a probe file with the extension `.probe` in the folder of the store. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch.Domain` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+
+## A stop of the process
+
+An add writes the message to a temporary file, and creates the id marker of the message with 2 lines: the path of the temporary file and the path of the message file. Then it renames the temporary file to the message file, and empties the marker (D519). A stop of the process between the id marker and the rename leaves a marker with the paths of the add. The next add of the same id finishes that add: it renames the temporary file of the marker, or it adds the message again when the temporary file is gone. The sender of an event and the inbox add again after such a stop, so the store needs no scan at its start. A claim, a query, and a count read no file `*.tmp` or `*.stale` that a stop leaves.
