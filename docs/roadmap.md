@@ -7941,7 +7941,7 @@ Not in this phase:
 - A step that gives `delivery.finishedAtUtc` to a finished document of an earlier version (D520).
 - One order of the EF Core purge across the 3 statuses, and a purge index for the SQLite inbox (D521).
 - A drop of the read of `IsTakenAsync`, where the unique indexes refuse the row (D523).
-- A dialect change for MariaDB (D525).
+- A dialect change for MariaDB (D525). It is an item of the section "Later phases", after the release 1.0.0 (D542).
 - The give-back of a failed claim in a store other than MongoDB. A claim of another store that the server applied and that gave no answer keeps its count (D524).
 - Each finding of phases 81 to 83 of the fix plan, and each other later finding of the review.
 
@@ -8116,3 +8116,9 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The OTel .NET SDK keeps at most 2,000 tag combinations for each metric by default, and merges the rest into one overflow series with no error. The README of the option names this limit, and gives the number of tenants that it allows for the instruments of the host.
   - The tenant id then goes to the metrics backend of the host. The README tells this before the host turns the option on.
   - The metrics get no company tag and no user tag. The company is not on the messages, so a tag needs a lookup in the recipient directory for each try. A user id or a company id makes the number of series grow with no limit, and sends customer ids to the backend. A view of one company uses the traffic wrappers of phase 58 and the access rules of the host.
+- MariaDB support of the 2 MySQL packages, after the release 1.0.0 (D542). The probe of phase 80 failed (D541). On MariaDB 12.3.4 with the option value `12.3.0-mariadb`, the subscription project passed 65 of 65 tests, and the core project failed 2 of 516:
+  - In `ClaimDueAsync_TwoParallelClaims_GetDifferentMessages` of the outbox, one of 2 parallel claims got the deadlock 1213 of the server, which the store gives as `Errors.Unavailable`. The phase finds the cause with the locks and the plans of the claim on MariaDB, and changes the claim of the MySQL dialect for MariaDB. The claim on MySQL does not change.
+  - In `MigrateMsgHatchAsync_JsonColumnTypeOfTheOption_IsTheTypeOfEachJsonColumnWithNoPendingModelChange`, `information_schema` gives `longtext` for each column of the type `json`. The phase checks what MariaDB stores for the type `json`, and what the test asserts on MariaDB.
+  - The tests run on the MariaDB version with long-term support at the start of the phase. The probe of phase 80 used `mariadb:12.3`, and D541 describes its test code: `MariaDbFixture` on the generic `ContainerBuilder` of `Testcontainers`, the settings key `MariaDbIntegration:ConnectionString`, and one subclass with the suffix `OnMariaDbIntegTests` for each test class that uses the server. A copy of that code is in the notes of phase 80, outside the repository. A new image and the package `Testcontainers.MariaDb` are downloads that need the owner's yes.
+  - It is a feature of a 1.x version: it raises the minor, and changes no public API, no configuration key, and no stored data (D335). A host selects MariaDB with the option `ServerVersion` of D509, so the setup methods get no parameter.
+  - Done when each test of the 2 MySQL integration projects passes on MySQL 8.4 and on MariaDB, the 2 project files get the tag `mariadb` again, the tag tests of D541 change, both READMEs name the tested MariaDB version, and `AGENTS.md` gets the MariaDB run with the image and the settings key.
