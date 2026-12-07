@@ -394,6 +394,36 @@ public sealed partial class LiquidTemplateEngineUnitTests
     }
 
     [Fact]
+    public async Task RenderAsync_SecondHostWithALowerLimitOnTheSameFactory_UsesAPartialCacheOfItsOwnLimit_D504()
+    {
+        // Arrange
+        var factory = LiquidTemplates.EngineWith(typeof(OrderEmail).Assembly);
+        await using var firstHost = AProviderWith(FixedKeyTemplateStores.With([]), tenantStore: null, factory, maxEntries: 3);
+        await using var firstScope = firstHost.CreateAsyncScope();
+        firstScope.ServiceProvider.GetRequiredService<ITemplateEngine<OrderEmail>>(); // the factory makes the Fluid options of the limit 3 first
+        var firstKey = FixedKeyTemplateStores.ANewKey();
+        var sources = new Dictionary<TemplateLookup, TemplateSource>
+        {
+            [APartialLookup("p1", "en")] = new(firstKey, "first"),
+            [APartialLookup("p2", "en")] = new(FixedKeyTemplateStores.ANewKey(), string.Empty),
+            [APartialLookup("p3", "en")] = new(FixedKeyTemplateStores.ANewKey(), string.Empty),
+            [ABodyLookup("en")] = new(FixedKeyTemplateStores.ANewKey(), "{% render 'p1' %}{% render 'p2' %}{% render 'p3' %}"),
+            [ABodyLookup("en") with { Part = "check" }] = new(FixedKeyTemplateStores.ANewKey(), "{% render 'p1' %}"),
+        };
+        await using var provider = AProviderWith(FixedKeyTemplateStores.With(sources), tenantStore: null, factory, maxEntries: 2);
+        await using var scope = provider.CreateAsyncScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ITemplateEngine<OrderEmail>>();
+        await OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html), APayload());
+        sources[APartialLookup("p1", "en")] = new(firstKey, "second"); // a parse shows the changed text of the first partial
+
+        // Act
+        var outcome = await OutcomeOfAsync(engine, ARequest(kind: TemplatePartKind.Html) with { Part = "check" }, APayload());
+
+        // Assert
+        Assert.Equal("second", outcome); // the cache of the limit 2 cleared itself at the third partial, and the cache of the limit 3 of the first host does not
+    }
+
+    [Fact]
     public async Task RenderAsync_StoreErrorOfAPartial_GivesTheErrorOfTheStore()
     {
         // Arrange

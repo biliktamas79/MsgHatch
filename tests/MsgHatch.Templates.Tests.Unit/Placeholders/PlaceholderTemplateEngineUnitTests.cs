@@ -205,6 +205,28 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
     }
 
     [Fact]
+    public async Task Engine_HostWithTheCacheLimit2_GivesThatLimitToThePlaceholderEngine_D504()
+    {
+        // Arrange
+        var id = Guid.NewGuid().ToString();
+        var sources = new Dictionary<TemplateLookup, TemplateSource> { [ALookup()] = new(new(id, 1), "First") };
+        await using var host = new EngineHost(tenantStore: null, FixedKeyTemplateStores.With(sources), maxEntries: 2);
+        var engine = host.Engine(TenantKey.None);
+        await engine.PrepareAsync(ARequest(), Ct);
+        sources[ALookup()] = new(new(id, 2), "Second");
+        await engine.PrepareAsync(ARequest(), Ct);
+        sources[ALookup()] = new(new(id, 3), "Third");
+        await engine.PrepareAsync(ARequest(), Ct);
+        sources[ALookup()] = new(new(id, 1), "First changed"); // a parse shows the changed text of the first version
+
+        // Act
+        var outcome = await OutcomeOfAsync(engine, ARequest());
+
+        // Assert
+        Assert.Equal("First changed", outcome); // the engine of PlaceholderTemplates.Engine cleared its cache at the limit 2 of the host
+    }
+
+    [Fact]
     public async Task PrepareAsync_SourceWithANewVersion_ParsesItAgain()
     {
         // Arrange

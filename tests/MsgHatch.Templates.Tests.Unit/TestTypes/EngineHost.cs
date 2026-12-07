@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
@@ -16,9 +17,11 @@ public sealed class EngineHost : IAsyncDisposable
     private readonly ServiceProvider _provider;
     private readonly AsyncServiceScope _scope;
 
-    public EngineHost(ITemplateStore? tenantStore, ITemplateStore sharedStore)
+    public EngineHost(ITemplateStore? tenantStore, ITemplateStore sharedStore, int? maxEntries = null)
     {
-        var services = TestHost.CreateServices();
+        var services = TestHost.CreateServices(configuration: maxEntries is { } limit
+            ? new Dictionary<string, string?> { ["MsgHatch:TemplateCache:MaxEntries"] = limit.ToString(CultureInfo.InvariantCulture) }
+            : null);
         var builder = services.AddMsgHatch(static o => o.DefaultLanguage = "en").UseTemplateStore(_ => sharedStore);
         if (tenantStore is not null)
         {

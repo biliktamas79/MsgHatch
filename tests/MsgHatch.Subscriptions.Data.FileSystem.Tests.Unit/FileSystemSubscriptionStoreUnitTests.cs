@@ -173,6 +173,22 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         Assert.Matches(SentenceOf($"subscriptions/no-tenant/^b/user/1/{Scenario.S6.Id:D}.json", "JsonException"), read.Error?.Message);
     }
 
+    [Fact]
+    public async Task AddAsync_FileOfTheOwnerThatIsNotJson_GivesTheSentenceWithThePathInsideTheStoreAndThePosition_D499()
+    {
+        // Arrange
+        await Store.AddAsync(Scenario.S6, Ct);
+        File.WriteAllText(Assert.Single(SubscriptionFiles()), "nmarker-7f3a"); // the file of the owner holds no JSON literal
+        var secondOfTheOwner = Scenario.S6 with { Id = Guid.NewGuid() };
+
+        // Act
+        var error = await Store.AddAsync(secondOfTheOwner, Ct);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Matches(SentenceOf($"subscriptions/no-tenant/^b/user/1/{Scenario.S6.Id:D}.json", "JsonException"), error?.Message);
+    }
+
     /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>
     private static string SentenceOf(string file, string exceptionType) =>
         $@"^The file store cannot read the JSON of the file {Regex.Escape(file)}\. Correct the file, or move it out of the folder of the store\. {exceptionType} \(line 0, byte \d+\)$";
