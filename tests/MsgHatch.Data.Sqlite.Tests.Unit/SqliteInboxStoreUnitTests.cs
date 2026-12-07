@@ -109,7 +109,7 @@ public sealed class SqliteInboxStoreUnitTests()
     }
 
     [Fact]
-    public async Task ClaimDueAsync_RowWithAnEventThatIsNotJsonWithAMarker_StoresTheTypeAndThePositionAsLastError_D498()
+    public async Task ClaimDueAsync_RowWithAnEventThatIsNotJsonWithAMarker_StoresOnlyTheTypeAsLastError_D529()
     {
         // Arrange
         var unreadable = await AddAsync(AMessage(T1));
@@ -122,7 +122,7 @@ public sealed class SqliteInboxStoreUnitTests()
         // Assert
         var lastError = Assert.Single(Assert.Single(TestDatabases.Rows(
             Store.ConnectionString, $"SELECT LastError FROM MsgHatchInbox WHERE Id = '{unreadable.Delivery.Id:D}'")));
-        Assert.Matches(@"^SerializationFailed: JsonException \(line 0, byte \d+\)$", lastError);
+        Assert.Equal("SerializationFailed: JsonException", lastError); // the store puts the content into its document as a JSON string, so the error has no position in the stored value
     }
 
     [Fact]

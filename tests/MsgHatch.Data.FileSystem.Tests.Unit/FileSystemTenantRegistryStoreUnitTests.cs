@@ -132,6 +132,22 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
     }
 
     [Fact]
+    public async Task GetTenantAsync_FileWithAValueOfAWrongJsonType_GivesTheSentenceWithOnlyTheTypeName_D529()
+    {
+        // Arrange
+        await WriteTenantFileAsync(
+            "north.json",
+            """{"schemaVersion":1,"tenant":"north","revision":"marker-7f3a","lastModifiedAtUtc":"2030-01-01T00:00:00Z"}"""); // the revision is a text, so the read of the parsed object fails at a position in that object
+
+        // Act
+        var entry = await Store.GetTenantAsync(North, Ct);
+
+        // Assert
+        Assert.Equal(Errors.SerializationFailed, entry.Error?.Type);
+        Assert.Matches(@"^The file store cannot read the JSON of the file registry/tenants/north\.json\. .*\. JsonException$", entry.Error?.Message);
+    }
+
+    [Fact]
     public async Task DeleteTenantAsync_WriteLockPathThatIsAFolder_GivesTheFixedSentenceTheTypeNameAndTheHResultAsTheMessage_D490()
     {
         // Arrange

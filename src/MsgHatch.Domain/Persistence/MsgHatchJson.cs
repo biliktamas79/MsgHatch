@@ -243,7 +243,7 @@ public sealed class MsgHatchJson
             return entry.Error;
         }
 
-        return element.Deserialize(entry.Value.ContentJsonTypeInfo) is RouteTrace trace
+        return ReadParsedPart(element, entry.Value) is RouteTrace trace
             ? trace
             : UnknownTraceDiscriminator(discriminator);
     }
@@ -473,15 +473,33 @@ public sealed class MsgHatchJson
             : throw new InvalidDataException($"{typeof(T).Name} has no value {name} in this code. Read the message with a host with newer code.");
 
     private static object ReadContent(JsonElement content, ContentTypeEntry entry) =>
-        content.Deserialize(entry.ContentJsonTypeInfo) ?? throw new JsonException($"The content of {entry.Discriminator} must not be JSON null.");
+        ReadParsedPart(content, entry) ?? throw new JsonException($"The content of {entry.Discriminator} must not be JSON null.");
+
+    /// <summary>
+    /// Reads a part of the document that the parse of the stored bytes gave: the event, the envelope, or the route trace. The
+    /// position of a JSON error of this read counts from the start of the part, so the error gives only the type name (D529).
+    /// </summary>
+    private static object? ReadParsedPart(JsonElement part, ContentTypeEntry entry)
+    {
+        try
+        {
+            return part.Deserialize(entry.ContentJsonTypeInfo);
+        }
+        catch (JsonException exception)
+        {
+            StoreErrorTexts.MarkAsOfAParsedPart(exception);
+            throw;
+        }
+    }
 
     private static bool IsReadOrWriteFailure(Exception exception) =>
         exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException
             or ArgumentException or NotSupportedException or InvalidCastException or InvalidDataException;
 
     /// <summary>
-    /// The error of a failed read or write. A <see cref="JsonException"/> gives the name and the position, and no text of the
-    /// stored value (D498). Each other type keeps its message.
+    /// The error of a failed read or write. A <see cref="JsonException"/> gives the name, and no text of the stored value
+    /// (D498). It also gives the position for an error of the parse of the stored bytes, and not for an error of the read of
+    /// a parsed part (D529). Each other type keeps its message.
     /// </summary>
     private static Error SerializationFailed(Exception exception) =>
         new(

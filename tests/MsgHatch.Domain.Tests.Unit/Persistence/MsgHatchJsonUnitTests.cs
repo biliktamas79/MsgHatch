@@ -464,6 +464,34 @@ public sealed class MsgHatchJsonUnitTests
     }
 
     [Fact]
+    public void DeserializeReceived_EventOfAWrongJsonType_GivesOnlyTheTypeNameAsTheMessage_D529()
+    {
+        // Arrange
+        var stored = _json.Serialize(TestMessages.AReceivedMessage(new TestEvent("x"))).Value;
+        var json = WithValue(stored, "event", "marker-7f3a"); // the event is a JSON string, so the read of this parsed part fails at a position in the part
+
+        // Act
+        var read = _json.DeserializeReceived(json);
+
+        // Assert
+        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message));
+    }
+
+    [Fact]
+    public void DeserializeOutgoing_TraceMemberOfAWrongJsonType_GivesOnlyTheTypeNameAsTheMessage_D529()
+    {
+        // Arrange
+        var stored = _json.Serialize(TestMessages.AnOutgoingMessage(trace: new TestTrace("TestRouter"))).Value;
+        var json = WithValue(stored, "trace.reason", 5); // the reason is a number, so the read of the parsed trace fails at a position in the trace
+
+        // Act
+        var read = _json.DeserializeOutgoing(json);
+
+        // Assert
+        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message));
+    }
+
+    [Fact]
     public void Serialize_UnregisteredTraceType_ReturnsSerializationFailed()
     {
         // Arrange

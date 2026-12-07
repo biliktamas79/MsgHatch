@@ -57,6 +57,8 @@ public sealed class ChannelSettingsJson
     /// <returns>
     /// The settings. A version that is newer than the code gives <see cref="Errors.UnsupportedVersion"/>. An unknown
     /// content type, a content type that is not a settings type, or invalid JSON gives <see cref="Errors.SerializationFailed"/>.
+    /// The message of a JSON error is only the name of the exception type, with no position: the text of the settings can be
+    /// a part of a stored file, so a position in it is not a position in the stored value (D529).
     /// </returns>
     public ErrorOr<ChannelSettings> Deserialize(string contentType, int version, string json)
     {
@@ -77,7 +79,7 @@ public sealed class ChannelSettingsJson
         }
         catch (JsonException exception)
         {
-            return new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(exception), exception);
+            return new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception);
         }
     }
 

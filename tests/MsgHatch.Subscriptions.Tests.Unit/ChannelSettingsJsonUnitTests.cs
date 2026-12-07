@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using MsgHatch.Channels.Broker;
 using MsgHatch.Channels.Email;
 using MsgHatch.Channels.SignalR;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
@@ -90,7 +91,7 @@ public sealed class ChannelSettingsJsonUnitTests
     }
 
     [Fact]
-    public void Deserialize_SettingsThatAreNotJsonWithAMarker_GivesTheTypeAndThePositionAndNoMarker_D498()
+    public void Deserialize_SettingsThatAreNotJsonWithAMarker_GivesOnlyTheTypeName_D529()
     {
         // Arrange
         const string marker = "marker-7f3a";
@@ -100,8 +101,7 @@ public sealed class ChannelSettingsJsonUnitTests
         var read = _json.Deserialize("Settings:Email", 1, json);
 
         // Assert
-        var message = Assert.IsType<string>(read.Error?.Message);
-        Assert.Equal((true, false), (Regex.IsMatch(message, @"^JsonException \(line 0, byte \d+\)$"), message.Contains(marker, StringComparison.Ordinal)));
+        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message)); // the text can be a part of a stored file, so the error has no position
     }
 
     private static ChannelSettings SettingsOf(string channel) => channel switch

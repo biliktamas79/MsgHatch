@@ -34,8 +34,25 @@ internal static class VersionedFile
             ? throw new InvalidDataException(string.Create(
                 CultureInfo.InvariantCulture,
                 $"The schema version of the file {FileFailures.FileOf(root, path)} must be at most {_currentSchemaVersion}, the version of this code. It is {version}. Update the MsgHatch packages to the version that wrote the file."))
-            : file.Deserialize(json)!;
+            : ReadParsedObject(file, json);
     });
+
+    /// <summary>
+    /// Reads the object that the parse of the file gave. The position of a JSON error of this read counts in the parsed object,
+    /// not in the file, so the message of the file gets only the type name (D529).
+    /// </summary>
+    private static T ReadParsedObject<T>(JsonObject file, JsonTypeInfo<T> json)
+    {
+        try
+        {
+            return file.Deserialize(json)!;
+        }
+        catch (JsonException exception)
+        {
+            StoreErrorTexts.MarkAsOfAParsedPart(exception);
+            throw;
+        }
+    }
 
     private static int VersionOf(JsonObject file) => file[_schemaVersion] switch
     {
