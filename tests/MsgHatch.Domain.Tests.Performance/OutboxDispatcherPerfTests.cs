@@ -24,6 +24,8 @@ public class OutboxDispatcherPerfTests : IDisposable
     private const int _batchSize = 100;
     private const string _traceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
 
+    private static readonly TimeSpan _leaseThatOutlastsTheRun = TimeSpan.FromHours(1);
+
     private readonly PerfTransport _transport = new();
     private readonly PerfOutboxStore _eachClaim = PerfOutboxStore.EachClaim(_batchSize);
     private readonly PerfOutboxStore _afterArm = PerfOutboxStore.AfterArm(_batchSize);
@@ -110,6 +112,7 @@ public class OutboxDispatcherPerfTests : IDisposable
             {
                 o.EnablePolling = false;
                 o.QueueCapacity = 128;
+                o.Lease = _leaseThatOutlastsTheRun;
             })
             .AddPerfMessage();
         return services.BuildServiceProvider();
