@@ -7,6 +7,8 @@ The MySQL package of the EF Core subscription store of [MsgHatch.Subscriptions](
 - The schema migrations of `MsgHatchSubscriptionDbContext` for MySQL, with the unique index of the hash `OwnerKey`. MySQL refuses an index key of more than 3,072 bytes, and the 7 values of the key of a subscription have more.
 - A setup with one call.
 
+The package needs MySQL 8.4 or later. The packages have no test on MariaDB, and do not support it.
+
 The package uses the provider `Microting.EntityFrameworkCore.MySql` through `MsgHatch.Data.EFCore.MySql`, for these reasons:
 
 - It has the MIT license.
@@ -32,7 +34,7 @@ services.AddMsgHatch()
     .UseEntityFrameworkMySqlSubscriptionStore(connectionString);
 ```
 
-`UseEntityFrameworkMySqlSubscriptionStore` calls `UseEntityFrameworkSubscriptionStore` of `MsgHatch.Subscriptions.Data.EFCore` with `UseMySql`, the dialect of `MsgHatch.Data.EFCore.MySql`, and the migrations of this package. The store shares `EntityFrameworkStoreOptions` with the EF Core stores, from the section `EntityFramework` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFramework`. The option `Schema` has no effect on MySQL, so the startup validation fails when it is not the default `msghatch`.
+`UseEntityFrameworkMySqlSubscriptionStore` calls `UseEntityFrameworkSubscriptionStore` of `MsgHatch.Subscriptions.Data.EFCore` with `UseMySql`, the dialect of `MsgHatch.Data.EFCore.MySql`, and the migrations of this package. The store shares `EntityFrameworkStoreOptions` with the EF Core stores, from the section `EntityFramework` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFramework`. The option `Schema` has no effect on MySQL, so the startup validation fails when it is not the default `msghatch`. The server version of the provider comes from the option `ServerVersion` of `EntityFrameworkMySqlStoreOptions` of `MsgHatch.Data.EFCore.MySql`, from the section `EntityFrameworkMySql`, by default `MsgHatch:EntityFrameworkMySql:ServerVersion` with the value `8.4.0-mysql`. The setup of the stores and the setup of the subscription store use the same value.
 
 ## Schema migrations
 

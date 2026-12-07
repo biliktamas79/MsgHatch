@@ -28,6 +28,16 @@ public sealed class ReadmeUnitTests
     public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables();
 
     [Fact]
+    public void PackageTags_ProjectFile_HaveNoTagMariaDbWithNoTestOnMariaDb_D525()
+    {
+        // Act
+        var tags = ReadmeCheck.PackageTags();
+
+        // Assert
+        Assert.Equal(["messaging", "subscriptions", "efcore", "mysql", "migrations"], tags);
+    }
+
+    [Fact]
     public async Task UseEntityFrameworkMySqlSubscriptionStore_SetupOfTheReadme_GivesTheContextTheProviderAndTheTableWithThePrefix()
     {
         // Arrange

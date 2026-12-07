@@ -14,7 +14,9 @@ public static class EntityFrameworkMySqlSubscriptionStoreExtensions
     /// <c>UseMySql</c>, the dialect of <c>MsgHatch.Data.EFCore.MySql</c>, and the migrations of
     /// <see cref="MsgHatchSubscriptionDbContext"/> in this package. <c>MigrateMsgHatchAsync</c> applies them, with the
     /// history table <c>__MsgHatchSubscriptionMigrations</c>. The table is <c>MsgHatchSubscription</c> in the database of the
-    /// connection (D326). The store shares <c>EntityFrameworkStoreOptions</c> with the EF Core stores (D59).
+    /// connection (D326). The store shares <c>EntityFrameworkStoreOptions</c> with the EF Core stores (D59), and
+    /// <c>EntityFrameworkMySqlStoreOptions</c> with the MySQL package of the EF Core stores, which gives the server version
+    /// of the provider (D509).
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
     /// <param name="connectionString">The connection string of the MySQL database.</param>
@@ -27,7 +29,7 @@ public static class EntityFrameworkMySqlSubscriptionStoreExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        return builder.UseEntityFrameworkSubscriptionStore(o => EntityFrameworkMySqlStoreExtensions.UseMySql(
-            o, connectionString, typeof(EntityFrameworkMySqlSubscriptionStoreExtensions).Assembly, configureMySql));
+        return builder.UseEntityFrameworkSubscriptionStore(EntityFrameworkMySqlStoreExtensions.UseMySql(
+            builder, connectionString, typeof(EntityFrameworkMySqlSubscriptionStoreExtensions).Assembly, configureMySql));
     }
 }

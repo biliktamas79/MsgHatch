@@ -2,7 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microting.EntityFrameworkCore.MySql.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MsgHatch.Data.EFCore.DependencyInjection;
 using MsgHatch.Data.EFCore.Providers;
 using MsgHatch.Domain.DependencyInjection;
@@ -13,20 +15,16 @@ namespace MsgHatch.Data.EFCore.MySql.DependencyInjection;
 public static class EntityFrameworkMySqlStoreExtensions
 {
     /// <summary>
-    /// The server version of the provider, MySQL 8.4. The setup sets it, because the detection of the provider opens a
-    /// connection, and the setup and the startup validation open none.
-    /// </summary>
-    private static readonly ServerVersion _serverVersion = ServerVersion.Create(8, 4, 0, ServerType.MySql);
-
-    /// <summary>
     /// Selects the EF Core stores on MySQL in one call: <c>UseEntityFrameworkStores</c> with <c>UseMySql</c> of
     /// <c>Microting.EntityFrameworkCore.MySql</c>, the dialect <see cref="MySqlStoreDialect"/>, and the migrations of
     /// <see cref="MsgHatchDbContext"/> in this package. <c>MigrateMsgHatchAsync</c> applies them. The tables have the prefix
     /// <c>MsgHatch</c> in the database of the connection, and the option <c>Schema</c> keeps its default (D326). Each time is
     /// a <c>datetime(6)</c>, which keeps microseconds (D319). The options bind from the section
     /// <c>EntityFramework</c> under the root of <c>AddMsgHatch</c>, by default <c>MsgHatch:EntityFramework</c>, and a
-    /// value from code wins. The hook <paramref name="configureMySql"/> has the type <c>MySqlDbContextOptionsBuilder</c> of
-    /// the provider, the one type of the provider in the public API (E-12 of D385, D325).
+    /// value from code wins. The server version of the provider comes from <see cref="EntityFrameworkMySqlStoreOptions"/>,
+    /// from the section <c>EntityFrameworkMySql</c>, by default <c>MsgHatch:EntityFrameworkMySql</c> (D509). The hook
+    /// <paramref name="configureMySql"/> has the type <c>MySqlDbContextOptionsBuilder</c> of the provider, the one type of
+    /// the provider in the public API (E-12 of D385, D325).
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
     /// <param name="connectionString">The connection string of the MySQL database.</param>
@@ -41,7 +39,7 @@ public static class EntityFrameworkMySqlStoreExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        return builder.UseEntityFrameworkStores(o => UseMySql(o, connectionString, typeof(MySqlStoreDialect).Assembly, configureMySql), configureOptions);
+        return builder.UseEntityFrameworkStores(UseMySql(builder, connectionString, typeof(MySqlStoreDialect).Assembly, configureMySql), configureOptions);
     }
 
     /// <summary>
@@ -68,29 +66,49 @@ public static class EntityFrameworkMySqlStoreExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         return builder.UseEntityFrameworkStores<TContext>(
-            o => UseMySql(o, connectionString, typeof(MySqlStoreDialect).Assembly, configureMySql), configureOptions);
+            UseMySql(builder, connectionString, typeof(MySqlStoreDialect).Assembly, configureMySql), configureOptions);
     }
 
     /// <summary>
-    /// The MySQL options of a MsgHatch context of a MySQL package: the connection, the server version, the migrations in the
-    /// assembly of the package, the dialect, and the character set of <see cref="MySqlStoreModelCustomizer"/>.
+    /// Binds <see cref="EntityFrameworkMySqlStoreOptions"/> from the section <c>EntityFrameworkMySql</c> under the root of
+    /// <c>AddMsgHatch</c> with its startup validation (D329), and gives the MySQL options of a MsgHatch context of a MySQL
+    /// package: the connection, the server version of the options, the migrations in the assembly of the package, the
+    /// dialect, and the character set of <see cref="MySqlStoreModelCustomizer"/>. The setup sets the server version,
+    /// because the detection of the provider opens a connection, and the setup and the startup validation open none.
     /// </summary>
-    /// <param name="options">The options of a context.</param>
+    /// <param name="builder">The builder of the setup.</param>
     /// <param name="connectionString">The connection string.</param>
     /// <param name="migrationsAssembly">The assembly of the migrations of the context.</param>
     /// <param name="configureMySql">An optional change of the MySQL options.</param>
-    internal static void UseMySql(
-        DbContextOptionsBuilder options, string connectionString, Assembly migrationsAssembly,
+    /// <returns>The provider setup of the contexts.</returns>
+    internal static Action<DbContextOptionsBuilder> UseMySql(
+        MsgHatchBuilder builder, string connectionString, Assembly migrationsAssembly,
         Action<MySqlDbContextOptionsBuilder>? configureMySql = null)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
-        options.UseMySql(connectionString, _serverVersion, mysql =>
+        builder.Services.AddOptions<EntityFrameworkMySqlStoreOptions>()
+            .BindConfiguration(builder.SectionPathOf(EntityFrameworkMySqlStoreOptions.SectionKey)).ValidateOnStart();
+        builder.Services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<EntityFrameworkMySqlStoreOptions>, EntityFrameworkMySqlStoreOptionsValidator>());
+        return options => options.UseMySql(connectionString, ServerVersionOf(options), mysql =>
             {
                 mysql.MigrationsAssembly(migrationsAssembly);
                 configureMySql?.Invoke(mysql);
             })
             .UseEntityFrameworkStoreDialect(MySqlStoreDialect.Instance)
             .ReplaceService<IModelCustomizer, MySqlStoreModelCustomizer>();
+    }
+
+    /// <summary>
+    /// The server version of <see cref="EntityFrameworkMySqlStoreOptions"/> in the services of the host, which the options
+    /// of each MsgHatch context carry as their application service provider.
+    /// </summary>
+    private static ServerVersion ServerVersionOf(DbContextOptionsBuilder options)
+    {
+        var services = options.Options.FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider
+            ?? throw new InvalidOperationException(
+                "The MySQL setup reads EntityFrameworkMySqlStoreOptions from the application service provider of the context options, and these options have none.");
+        return ServerVersion.Parse(services.GetRequiredService<IOptions<EntityFrameworkMySqlStoreOptions>>().Value.ServerVersion);
     }
 }

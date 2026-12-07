@@ -31,7 +31,17 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables();
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(EntityFrameworkMySqlStoreOptions));
+
+    [Fact]
+    public void PackageTags_ProjectFile_HaveNoTagMariaDbWithNoTestOnMariaDb_D525()
+    {
+        // Act
+        var tags = ReadmeCheck.PackageTags();
+
+        // Assert
+        Assert.Equal(["messaging", "outbox", "inbox", "efcore", "mysql", "migrations"], tags);
+    }
 
     [Fact]
     public async Task AddExceptionClassifier_ClassifierOfTheReadme_IsRegisteredForTheStores()

@@ -2,12 +2,14 @@
 
 The MySQL package of the EF Core stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). It adds to `MsgHatch.Data.EFCore`:
 
-- The collation `utf8mb4_bin` of the ids and the names, so an id is case-sensitive and sorts in binary order. MariaDB also has this collation.
+- The collation `utf8mb4_bin` of the ids and the names, so an id is case-sensitive and sorts in binary order.
 - The tables with the prefix `MsgHatch` in the database of the connection, because a schema of MySQL is a database: `MsgHatchInbox`, `MsgHatchOutbox`, `MsgHatchChannelState`, `MsgHatchChannelEntry`, and `MsgHatchMessageTypeEntry`, with the history table `__MsgHatchStoreMigrations`.
 - The schema migrations of `MsgHatchDbContext` for MySQL.
 - A setup with one call.
 
-MySQL has no `UPDATE ... RETURNING`, so the claim of the base package runs: a LINQ read of the due candidates and one `ExecuteUpdate` with a claim token. Each time is a `datetime(6)`, which keeps microseconds. A time comes back cut down to the microsecond. The tests of the package run on MySQL 8.4.
+MySQL has no `UPDATE ... RETURNING`, so the claim of the base package runs: a LINQ read of the due candidates and one `ExecuteUpdate` with a claim token. Each time is a `datetime(6)`, which keeps microseconds. A time comes back cut down to the microsecond.
+
+The package needs MySQL 8.4 or later, and its tests run on MySQL 8.4. The packages have no test on MariaDB, and do not support it.
 
 ## Provider
 
@@ -18,7 +20,7 @@ The package uses `Microting.EntityFrameworkCore.MySql`, a fork of Pomelo on `MyS
 - The Oracle provider `MySql.EntityFrameworkCore` has the license `GPL-2.0-only WITH Universal-FOSS-exception-1.0`, which limits a closed-source host that ships its binaries. It also supports MySQL only.
 - `Pomelo.EntityFrameworkCore.MySql` has no build for EF Core 10.
 
-The public API of the package has one type of the provider: `MySqlDbContextOptionsBuilder` of the optional hook of the setup methods. A later move to another provider can change this type, so it can break a host that uses the hook. The setup sets the server version MySQL 8.4, because the detection of the version opens a connection, and the setup and the startup validation open none.
+The public API of the package has one type of the provider: `MySqlDbContextOptionsBuilder` of the optional hook of the setup methods. A later move to another provider can change this type, so it can break a host that uses the hook. The setup gives the provider the server version of the option `ServerVersion`, by default MySQL 8.4, because the detection of the version opens a connection, and the setup and the startup validation open none.
 
 ## Install
 
@@ -44,6 +46,15 @@ services.AddMsgHatch()
         o => o.JsonColumnType = "json",
         mysql => mysql.EnableRetryOnFailure());
 ```
+
+## Options
+
+The options of the server version are `EntityFrameworkMySqlStoreOptions`, from the section `EntityFrameworkMySql` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFrameworkMySql`. The setup of `MsgHatch.Subscriptions.Data.EFCore.MySql` uses the same options. A host sets the value in its configuration, or in code with `services.Configure<EntityFrameworkMySqlStoreOptions>(...)`. The startup validation fails for a value that the provider cannot read.
+
+[//]: # (options: EntityFrameworkMySqlStoreOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `ServerVersion` | `string` | `8.4.0-mysql` | Required. A version and a server type that the provider reads, for example `8.4.0-mysql` or `9.1.0-mysql`. |
 
 ## Inbox in the transaction of the host
 

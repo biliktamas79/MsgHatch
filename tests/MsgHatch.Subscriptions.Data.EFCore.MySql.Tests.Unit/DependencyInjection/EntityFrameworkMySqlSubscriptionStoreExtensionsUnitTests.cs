@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MsgHatch.Data.EFCore.MySql;
 using MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
@@ -21,6 +23,8 @@ public sealed class EntityFrameworkMySqlSubscriptionStoreExtensionsUnitTests
     private const string _connectionString = "Server=127.0.0.1;Port=1;Database=setup";
 
     private const string _requireCurrentSchemaKey = "MsgHatch:EntityFramework:RequireCurrentSchema";
+
+    private const string _serverVersionKey = "MsgHatch:EntityFrameworkMySql:ServerVersion";
 
     public static TheoryData<string?, string?> ModelRows => new()
     {
@@ -64,6 +68,46 @@ public sealed class EntityFrameworkMySqlSubscriptionStoreExtensionsUnitTests
 
         // Assert
         Assert.True(retries);
+    }
+
+    [Fact]
+    public async Task UseEntityFrameworkMySqlSubscriptionStore_AloneWithTheServerVersionOfTheConfiguration_IsTheServerVersionOfTheContexts_D509()
+    {
+        // Arrange
+        var services = EntityFrameworkTestHost.CreateServices(configuration: new Dictionary<string, string?> { [_serverVersionKey] = "12.3.0-mariadb" });
+        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
+            .UseInMemoryStores()
+            .UseEntityFrameworkMySqlSubscriptionStore(_connectionString);
+        await using var provider = services.Build();
+        await using var context = await provider.GetRequiredService<IDbContextFactory<MsgHatchSubscriptionDbContext>>().CreateDbContextAsync(Ct);
+
+        // Act
+        var serverVersion = MySqlLogFragment.ServerVersionOf(context.GetService<IDbContextOptions>());
+
+        // Assert
+        Assert.Equal("12.3.0-mariadb", serverVersion);
+    }
+
+    [Fact]
+    public async Task UseEntityFrameworkMySqlSubscriptionStore_AloneWithAServerVersionThatTheProviderCannotRead_FailsTheStartupValidation_D525()
+    {
+        // Arrange
+        var services = EntityFrameworkTestHost.CreateServices(configuration: new Dictionary<string, string?>(EntityFrameworkTestHost.NoSchemaCheck)
+        {
+            [_serverVersionKey] = "abc", // not a version
+        });
+        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer)
+            .UseInMemoryStores()
+            .UseEntityFrameworkMySqlSubscriptionStore(_connectionString);
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(() => provider.GetRequiredService<IStartupValidator>().Validate());
+
+        // Assert
+        var failure = Assert.IsType<OptionsValidationException>(exception);
+        Assert.Equal(typeof(EntityFrameworkMySqlStoreOptions), failure.OptionsType);
+        Assert.StartsWith("ServerVersion: ServerVersion must be a version and a server type", Assert.Single(failure.Failures), StringComparison.Ordinal);
     }
 
     [Theory]

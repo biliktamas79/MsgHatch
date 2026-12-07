@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace MsgHatch.Tests.Shared;
 
@@ -33,6 +34,14 @@ internal static partial class ReadmeCheck
     /// <summary>Asserts that the README has one options table for each given type, and each table names each option.</summary>
     public static void AssertOptionsTables(params Type[] optionsTypes) =>
         Assert.Empty(FindOptionsFailures(File.ReadAllText(ReadmePath(TestProjectDirectory())), optionsTypes));
+
+    /// <summary>The tags of the package, from the element <c>PackageTags</c> of its project file, in their order.</summary>
+    public static string[] PackageTags()
+    {
+        var project = Path.TrimEndingDirectorySeparator(TestProjectDirectory());
+        var package = TestLevelSuffixRegex().Replace(Path.GetFileName(project), string.Empty);
+        return XDocument.Load(Path.Combine(project, "..", "..", "src", package, package + ".csproj")).Descendants("PackageTags").Single().Value.Split(';');
+    }
 
     /// <summary>The text of the file <c>Readme/name.extension</c> of a test project of the package.</summary>
     public static string ReadSnippetFile(string fileName) =>

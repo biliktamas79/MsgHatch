@@ -29,7 +29,7 @@ internal sealed class StoreContextMigrator<TContext>(
 
     private TContext Create(Action<DbContextOptionsBuilder>? configure)
     {
-        var builder = new DbContextOptionsBuilder<TContext>();
+        var builder = new DbContextOptionsBuilder<TContext>().UseApplicationServiceProvider(services);
         setup.Configure(builder, options.Value, configure);
         return ActivatorUtilities.CreateInstance<TContext>(services, builder.Options);
     }
