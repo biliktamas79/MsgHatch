@@ -224,6 +224,32 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
     }
 
     [Fact]
+    public async Task AddAsync_WhileAWriteOfAnotherStoreOfTheProcessHoldsItsTry_StartsOnlyAfterThatTry_D539()
+    {
+        // Arrange
+        var holding = new HoldingSaveInterceptor();
+        var firstStore = new EntityFrameworkSubscriptionStore(
+            Data.Database.ContextsOf<MsgHatchSubscriptionDbContext>(o => o.AddInterceptors(holding)), TenantKey.None,
+            ScenarioContentTypes.SettingsJson, TimeProvider.System);
+        var secondDatabase = new SqliteTestDatabase();
+        var secondContexts = secondDatabase.ContextsOf<MsgHatchSubscriptionDbContext>();
+        await secondDatabase.ResetAsync(secondContexts, Ct);
+        var secondStore = new EntityFrameworkSubscriptionStore(secondContexts, TenantKey.None, ScenarioContentTypes.SettingsJson, TimeProvider.System);
+        var first = firstStore.AddAsync(Scenario.S6, Ct).AsTask();
+        await holding.Held.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        var second = secondStore.AddAsync(Scenario.S6, Ct).AsTask();
+        var secondEndedWhileTheFirstHeldItsTry = second.IsCompleted;
+        holding.Release();
+        var errors = await Task.WhenAll(first, second).WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        secondDatabase.Delete();
+
+        // Assert
+        Assert.Equal((false, (int?)null, (int?)null), (secondEndedWhileTheFirstHeldItsTry, CodeOf(errors[0]), CodeOf(errors[1])));
+    }
+
+    [Fact]
     public void Constructor_NullTime_Throws()
     {
         // Act
