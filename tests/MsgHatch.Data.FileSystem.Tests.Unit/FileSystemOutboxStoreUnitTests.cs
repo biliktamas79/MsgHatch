@@ -233,22 +233,27 @@ public sealed class FileSystemOutboxStoreUnitTests()
     {
         // Arrange
         var message = AMessage(T1);
-        IOutboxStore[] stores = [TenantStore(T1), new FileSystemOutboxStore(Store.RootPath, new MsgHatchJson(TestContentTypes.ARegistry())).For(T1)];
-        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<Error?>[] adds =
-        [
-            .. Enumerable.Range(0, 8).Select(caller => Task.Run(
-                async () =>
-                {
-                    await start.Task;
-                    return await stores[caller % 2].AddAsync([message], Ct);
-                },
-                Ct)),
-        ];
 
         // Act
-        start.SetResult();
-        var errors = await Task.WhenAll(adds);
+        var errors = await AddFrom8CallersOfTwoStoreInstancesAsync(message);
+
+        // Assert
+        Assert.Equal(
+            (round, 0, $"{message.Delivery.Id}", 0L, 0),
+            (round, errors.Count(static error => error is not null), await StoredIdsAsync(), MarkerLengthOf(message),
+                FilesUnder(Store.RootPath, "*.tmp") + FilesUnder(Store.RootPath, "*.stale")));
+    }
+
+    [Theory]
+    [MemberData(nameof(FiftyRounds))]
+    public async Task AddAsync_MarkerOfAnUnfinishedAddWithNoFileFrom8CallersOfTwoStoreInstances_StoresOneFile(int round)
+    {
+        // Arrange
+        var message = AMessage(T1);
+        StoppedAdds.WriteMarker(MarkerOf(message), StoppedAdds.GoneAdd); // the files of the marker are gone, so each caller takes the marker over
+
+        // Act
+        var errors = await AddFrom8CallersOfTwoStoreInstancesAsync(message);
 
         // Assert
         Assert.Equal(
@@ -687,6 +692,24 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
     private string MarkerOf(OutgoingMessage message) =>
         Path.Combine(Store.RootPath, "outbox", "ids", "tenants", "t1", message.Delivery.Id.ToString("D"));
+
+    private async Task<Error?[]> AddFrom8CallersOfTwoStoreInstancesAsync(OutgoingMessage message)
+    {
+        IOutboxStore[] stores = [TenantStore(T1), new FileSystemOutboxStore(Store.RootPath, new MsgHatchJson(TestContentTypes.ARegistry())).For(T1)];
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<Error?>[] adds =
+        [
+            .. Enumerable.Range(0, 8).Select(caller => Task.Run(
+                async () =>
+                {
+                    await start.Task;
+                    return await stores[caller % 2].AddAsync([message], Ct);
+                },
+                Ct)),
+        ];
+        start.SetResult();
+        return await Task.WhenAll(adds);
+    }
 
     private long MarkerLengthOf(OutgoingMessage message) => new FileInfo(MarkerOf(message)).Length;
 

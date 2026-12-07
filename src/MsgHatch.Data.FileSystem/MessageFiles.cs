@@ -23,6 +23,15 @@ internal sealed class MessageFiles
     /// <summary>The starts of one add: the first, and at most 2 more after a take-over of a marker (D519).</summary>
     private const int _addStarts = 3;
 
+    /// <summary>The lock file of the take-overs in the marker folder of a tenant (D535). A marker name is a GUID, with no dot.</summary>
+    private const string _takeOverLockName = "takeover.lock";
+
+    /// <summary>
+    /// The <see cref="Exception.HResult"/> of the Windows error <c>ERROR_ALREADY_EXISTS</c> (183), which a move with no
+    /// overwrite to an existing file gives. A later check of the file can miss it, because a take-over can remove it (D535).
+    /// </summary>
+    private const int _alreadyExists = unchecked((int)0x800700B7);
+
     /// <summary>The length of <c>{dueAtUtc:yyyyMMddHHmmssfff}_{sequence:D10}_</c>, the part of a file name before its key.</summary>
     private const int _keyStart = 29;
     private static readonly string[] _dueFolders = [_pending, _claimed];
@@ -112,7 +121,7 @@ internal sealed class MessageFiles
             return true;
         }
 
-        TakeOver(marker);
+        TakeOver(marker, text);
         return false;
     }
 
@@ -120,8 +129,18 @@ internal sealed class MessageFiles
         (add is { } paths && File.Exists(paths.Message)) || Find(folder, key) is not null;
 
     // ponytail: a take-over trusts one Find, which can miss a file that another process renames at that time, a lock file for each id if two processes add and claim one id at the same time
-    private static void TakeOver(string marker)
+    /// <summary>
+    /// Removes the marker of an add that cannot finish, but only while it holds the take-over lock of the marker folder, and
+    /// only when the marker still has the text that the caller read (D535). A busy lock or a changed marker starts the add again.
+    /// </summary>
+    private static void TakeOver(string marker, string text)
     {
+        using var takeOverLock = TryLock(Path.Combine(Path.GetDirectoryName(marker)!, _takeOverLockName));
+        if (takeOverLock is null || TextOfMarker(marker) != text)
+        {
+            return;
+        }
+
         var stale = $"{marker}.{Guid.NewGuid():N}.stale";
         if (TryMoveFrom(marker, stale))
         {
@@ -407,7 +426,7 @@ internal sealed class MessageFiles
             File.Move(temporary, path, overwrite: false);
             return true;
         }
-        catch (IOException) when (File.Exists(path))
+        catch (IOException exception) when (exception.HResult == _alreadyExists)
         {
             return false;
         }
