@@ -7,7 +7,7 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration;
 
 public sealed class MongoDbRegistrySettingsStoreIntegTests(MongoDbFixture server)
     : RegistrySettingsStoreTestsBase<MongoDbRegistrySettingsStore>(
-        new MongoDbRegistrySettingsStore(server.Database("registry").Database),
+        new MongoDbRegistrySettingsStore(server.Database("registry").Database, TestDatabase.WriteTimeout),
         _ => new MongoDbRegistrySettingsStoreTestData(server.Database("registry")))
 {
     private const string _messageTypes = MongoDbRegistrySettingsStore.MessageTypeEntryCollectionName;
@@ -80,7 +80,7 @@ public sealed class MongoDbRegistrySettingsStoreIntegTests(MongoDbFixture server
     public async Task SaveChannelEntryAsync_ServerThatCannotBeReached_GivesUnavailable()
     {
         // Arrange
-        var store = new MongoDbRegistrySettingsStore(UnreachableServer.Database);
+        var store = new MongoDbRegistrySettingsStore(UnreachableServer.Database, TestDatabase.WriteTimeout);
 
         // Act
         var error = await store.SaveChannelEntryAsync(AChannelEntry(), Ct);

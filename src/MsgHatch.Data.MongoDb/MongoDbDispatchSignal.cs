@@ -67,16 +67,17 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
 
     /// <summary>Makes the signal on the database of the MongoDB stores.</summary>
     /// <param name="database">The database of the stores.</param>
+    /// <param name="writeTimeout">The time that the server waits for the majority to confirm a write, from 1 second to 10 minutes.</param>
     /// <param name="time">The clock of the pause before the signal opens a watch again, and of the time of a notification.</param>
     /// <param name="logger">The logger of a watch that does not work.</param>
-    public MongoDbDispatchSignal(IMongoDatabase database, TimeProvider time, ILogger<MongoDbDispatchSignal> logger)
+    public MongoDbDispatchSignal(IMongoDatabase database, TimeSpan writeTimeout, TimeProvider time, ILogger<MongoDbDispatchSignal> logger)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         (_database, _time, _logger) = (database, time, logger);
         _insertsOfOthers = InsertsOfMessagesAndOfOtherSignals(_id);
-        _signals = new MongoDbStorage(database, SignalCollectionName, [_expiry]);
+        _signals = new MongoDbStorage(database, writeTimeout, SignalCollectionName, [_expiry]);
         _inserting = InsertTheTopicsUntilDisposedAsync();
     }
 

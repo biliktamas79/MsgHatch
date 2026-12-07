@@ -15,7 +15,7 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration;
 
 public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
     : InboxStoreTestsBase<MongoDbInboxStore>(
-        new MongoDbInboxStore(server.Database("inbox").Database, new MsgHatchJson(TestContentTypes.ARegistry())),
+        new MongoDbInboxStore(server.Database("inbox").Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())),
         static (store, key) => store.For(key),
         _ => new MongoDbInboxStoreTestData(server.Database("inbox")))
 {
@@ -28,7 +28,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var settings = MongoClientSettings.FromConnectionString(server.ConnectionString);
         settings.WriteConcern = WriteConcern.Unacknowledged; // the client of the host gets no counts of a write
         using var client = new MongoClient(settings);
-        var store = new MongoDbInboxStore(client.GetDatabase(Database.Database.DatabaseNamespace.DatabaseName), new MsgHatchJson(TestContentTypes.ARegistry()));
+        var store = new MongoDbInboxStore(client.GetDatabase(Database.Database.DatabaseNamespace.DatabaseName), TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
         await AddAsync(AMessage(T1));
         var claimed = Assert.Single((await store.ClaimDueAsync(10, Now, TimeSpan.FromMinutes(1), Ct)).Value.Messages);
 
@@ -48,7 +48,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
             MongoDbInboxStore.CollectionName,
             new CreateCollectionOptions<BsonDocument> { Validator = BsonDocument.Parse("{ $jsonSchema: { required: ['neverWritten'] } }") },
             Ct);
-        var store = new MongoDbInboxStore(database, new MsgHatchJson(TestContentTypes.ARegistry()));
+        var store = new MongoDbInboxStore(database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
@@ -159,7 +159,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
     public async Task AddAsync_ServerThatCannotBeReached_ReturnsUnavailable()
     {
         // Arrange
-        var store = new MongoDbInboxStore(UnreachableServer.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+        var store = new MongoDbInboxStore(UnreachableServer.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
@@ -269,7 +269,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
     }
 
     private MongoDbInboxStore NumbersStore() =>
-        new(Database.Database, new MsgHatchJson(TestContentTypes.ARegistryOf(TestContentTypes.TestEventV2, NumbersContentTypes.NumbersEventV1)));
+        new(Database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistryOf(TestContentTypes.TestEventV2, NumbersContentTypes.NumbersEventV1)));
 
     private ReceivedMessage<NumbersEvent> ANumbersMessage(NumbersEvent numbers) =>
         TestMessages.AReceivedMessage(numbers, T1.Tenant, contentVersion: 1, delivery: TestMessages.ADeliveryState() with { CreatedAtUtc = Now })
@@ -310,7 +310,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         await AddAsync(AMessage(T1));
         await ClaimAsync(); // the first instance claims, and ends with no record and no release, as a process that stops
         Time.Advance(TimeSpan.FromSeconds(31));
-        var second = new MongoDbInboxStore(Database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+        var second = new MongoDbInboxStore(Database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
         var claimed = await second.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
@@ -357,7 +357,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         // Arrange
         using var plan = new PurgePlan(server.ConnectionString, Database.Database.DatabaseNamespace.DatabaseName);
         await AddFinishedMessagesAsync(1000);
-        await new MongoDbInboxStore(plan.Database, new MsgHatchJson(TestContentTypes.ARegistry())).PurgeAsync(Now.AddMinutes(-500), maxCount: 100, Ct);
+        await new MongoDbInboxStore(plan.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())).PurgeAsync(Now.AddMinutes(-500), maxCount: 100, Ct);
 
         // Act
         var stages = await plan.StagesOfTheFindAsync(Ct);

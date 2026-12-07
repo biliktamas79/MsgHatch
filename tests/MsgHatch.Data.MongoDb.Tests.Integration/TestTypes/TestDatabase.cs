@@ -17,6 +17,9 @@ public sealed class TestDatabase(IMongoDatabase database)
         MongoDbTenantRegistryStore.TenantEntryCollectionName,
     ];
 
+    /// <summary>The time limit of a write that the stores of the integration tests get.</summary>
+    public static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(10);
+
     public IMongoDatabase Database { get; } = database;
 
     public async ValueTask ResetAsync(CancellationToken ct)

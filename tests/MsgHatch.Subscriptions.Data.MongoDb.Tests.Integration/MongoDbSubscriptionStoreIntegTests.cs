@@ -124,7 +124,7 @@ public sealed class MongoDbSubscriptionStoreIntegTests(MongoDbFixture server, Mo
     public async Task AddAsync_ServerThatCannotBeReached_GivesUnavailable()
     {
         // Arrange
-        var store = new MongoDbSubscriptionStore(UnreachableServer.Database, TenantKey.None, ScenarioContentTypes.SettingsJson);
+        var store = new MongoDbSubscriptionStore(UnreachableServer.Database, TestDatabase.WriteTimeout, TenantKey.None, ScenarioContentTypes.SettingsJson);
 
         // Act
         var error = await store.AddAsync(Scenario.S6, Ct);

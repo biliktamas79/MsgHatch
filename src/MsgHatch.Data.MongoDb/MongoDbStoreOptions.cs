@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MsgHatch.Data.MongoDb;
 
@@ -29,4 +30,13 @@ public sealed class MongoDbStoreOptions
     [RegularExpression("^[A-Za-z0-9_-]+$")]
     [MaxLength(63)]
     public string DatabaseName { get; set; } = DefaultDatabaseName;
+
+    /// <summary>
+    /// The time that the server waits for the majority of the replica set to confirm a write (<c>wtimeout</c>), from 1
+    /// second to 10 minutes. A write that the majority does not confirm in this time gives <c>Errors.Unavailable</c>, and a
+    /// claim gives its documents back (D536, D537).
+    /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The source-generated validator checks this rule with its own copy of the attribute, with no reflection.")]
+    [Range(typeof(TimeSpan), "00:00:01", "00:10:00", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    public TimeSpan WriteTimeout { get; set; } = TimeSpan.FromSeconds(10);
 }

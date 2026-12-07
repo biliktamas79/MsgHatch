@@ -22,6 +22,9 @@ internal sealed class MongoDbStorage
     private const int _authenticationFailed = 18;
     private const int _documentValidationFailure = 121;
 
+    private static readonly TimeSpan _shortestWriteTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _longestWriteTimeout = TimeSpan.FromMinutes(10);
+
     private static readonly ConcurrentDictionary<string, Task> _indexedCollections = new(StringComparer.Ordinal);
 
     private readonly IReadOnlyList<CreateIndexModel<BsonDocument>> _indexes;
@@ -29,13 +32,16 @@ internal sealed class MongoDbStorage
 
     /// <summary>Makes the boundary of one collection.</summary>
     /// <param name="database">The database.</param>
+    /// <param name="writeTimeout">The time that the server waits for the majority to confirm a write, from 1 second to 10 minutes.</param>
     /// <param name="collection">The name of the collection.</param>
     /// <param name="indexes">The indexes of the collection.</param>
-    public MongoDbStorage(IMongoDatabase database, string collection, IReadOnlyList<CreateIndexModel<BsonDocument>> indexes)
+    /// <exception cref="ArgumentOutOfRangeException">The write timeout is outside its range.</exception>
+    public MongoDbStorage(IMongoDatabase database, TimeSpan writeTimeout, string collection, IReadOnlyList<CreateIndexModel<BsonDocument>> indexes)
     {
         ArgumentNullException.ThrowIfNull(database);
+        RequireAWriteTimeoutInTheRange(writeTimeout);
         Database = database;
-        Documents = CollectionOf(database, collection);
+        Documents = CollectionOf(database, writeTimeout, collection);
         _indexes = indexes;
         _indexKey = $"{string.Join(',', database.Client.Settings.Servers)}/{database.DatabaseNamespace.DatabaseName}.{collection}";
     }
@@ -45,12 +51,17 @@ internal sealed class MongoDbStorage
     public IMongoCollection<BsonDocument> Documents { get; }
 
     /// <summary>
-    /// A collection of the stores with the read preference <c>Primary</c> and the write concern <c>WMajority</c>, whatever
-    /// the client of the host sets (F-1 of D385). So a claim reads the state of the last write, and a write gives its
-    /// counts: a write with no acknowledgement gives none, and a read of a secondary can be behind.
+    /// A collection of the stores with the read preference <c>Primary</c> and the write concern <c>WMajority</c> with the
+    /// write timeout, whatever the client of the host sets (F-1 of D385, D536). So a claim reads the state of the last
+    /// write, and a write gives its counts: a write with no acknowledgement gives none, and a read of a secondary can be
+    /// behind. A write that the majority does not confirm in the write timeout gives a write concern error, and not a wait
+    /// with no end.
     /// </summary>
-    public static IMongoCollection<BsonDocument> CollectionOf(IMongoDatabase database, string name) =>
-        database.GetCollection<BsonDocument>(name, new MongoCollectionSettings { ReadPreference = ReadPreference.Primary, WriteConcern = WriteConcern.WMajority });
+    public static IMongoCollection<BsonDocument> CollectionOf(IMongoDatabase database, TimeSpan writeTimeout, string name) =>
+        database.GetCollection<BsonDocument>(name, new MongoCollectionSettings { ReadPreference = ReadPreference.Primary, WriteConcern = WriteConcernOf(writeTimeout) });
+
+    /// <summary>The write concern <c>WMajority</c> with the write timeout, also for the transaction of a store (D536).</summary>
+    public static WriteConcern WriteConcernOf(TimeSpan writeTimeout) => WriteConcern.WMajority.With(wTimeout: writeTimeout);
 
     public async ValueTask<ErrorOr<T>> RunAsync<T>(Func<ValueTask<ErrorOr<T>>> operation, CancellationToken ct)
     {
@@ -168,11 +179,32 @@ internal sealed class MongoDbStorage
             _ => Errors.Unavailable,
         };
 
+    /// <summary>
+    /// The code of an error. A write concern error has its code in <c>writeConcernError</c>: the reply of a command has no
+    /// code of its own, and a write exception has no write error then (D536).
+    /// </summary>
     private static int? CodeOf(MongoException exception) => exception switch
     {
+        MongoWriteConcernException concern => CodeOfTheWriteConcernErrorIn(concern.Result),
         MongoCommandException command => command.Code,
-        MongoWriteException write => write.WriteError?.Code,
+        MongoWriteException write => write.WriteError?.Code ?? write.WriteConcernError?.Code,
         MongoBulkWriteException { WriteErrors: [var first, ..] } => first.Code,
+        MongoBulkWriteException bulk => bulk.WriteConcernError?.Code,
         _ => null,
     };
+
+    private static int? CodeOfTheWriteConcernErrorIn(BsonDocument? reply) =>
+        reply is not null && reply.TryGetValue("writeConcernError", out var error) && error is BsonDocument { } document
+            && document.TryGetValue("code", out var code) && code.IsNumeric
+            ? code.ToInt32()
+            : null;
+
+    private static void RequireAWriteTimeoutInTheRange(TimeSpan writeTimeout)
+    {
+        if (writeTimeout < _shortestWriteTimeout || writeTimeout > _longestWriteTimeout)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(writeTimeout), writeTimeout, $"writeTimeout must be from {_shortestWriteTimeout:c} to {_longestWriteTimeout:c}. It is {writeTimeout:c}.");
+        }
+    }
 }

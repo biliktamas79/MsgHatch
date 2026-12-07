@@ -34,6 +34,7 @@ public static class MongoDbDispatchSignalExtensions
         return builder.UseDispatchSignal(
             static services => new MongoDbDispatchSignal(
                 MongoDbStoreExtensions.DatabaseOf(services),
+                MongoDbStoreExtensions.WriteTimeoutOf(services),
                 services.GetRequiredService<TimeProvider>(),
                 services.GetService<ILogger<MongoDbDispatchSignal>>() ?? NullLogger<MongoDbDispatchSignal>.Instance),
             nameof(UseMongoDbDispatchSignal));

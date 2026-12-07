@@ -14,7 +14,7 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration;
 
 public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     : OutboxStoreTestsBase<MongoDbOutboxStore>(
-        new MongoDbOutboxStore(server.Database("outbox").Database, new MsgHatchJson(TestContentTypes.ARegistry())),
+        new MongoDbOutboxStore(server.Database("outbox").Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())),
         static (store, key) => store.For(key),
         _ => new MongoDbOutboxStoreTestData(server.Database("outbox")))
 {
@@ -149,7 +149,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         // Arrange
         await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, null, null, null, "first"), Ct);
         await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
-        var second = new MongoDbOutboxStore(Database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+        var second = new MongoDbOutboxStore(Database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
         var added = await second.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, null, null, null, "second"), Ct);
@@ -165,7 +165,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     {
         // Arrange
         var message = await AddAsync(AMessage(T1));
-        var second = new MongoDbOutboxStore(Database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+        var second = new MongoDbOutboxStore(Database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
         var result = await second.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
@@ -312,7 +312,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     public async Task ClaimDueAsync_ServerThatCannotBeReached_ReturnsUnavailable()
     {
         // Arrange
-        var store = new MongoDbOutboxStore(UnreachableServer.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+        var store = new MongoDbOutboxStore(UnreachableServer.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
         var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
@@ -396,7 +396,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         await AddAsync(AMessage(T1));
         await ClaimAsync(); // the first instance claims, and ends with no record and no release, as a process that stops
         Time.Advance(TimeSpan.FromSeconds(31));
-        var second = new MongoDbOutboxStore(Database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+        var second = new MongoDbOutboxStore(Database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
         var claimed = await second.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
@@ -443,7 +443,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         // Arrange
         using var plan = new PurgePlan(server.ConnectionString, Database.Database.DatabaseNamespace.DatabaseName);
         await TenantStore(T1).AddAsync(FinishedMessages(1000), Ct);
-        await new MongoDbOutboxStore(plan.Database, new MsgHatchJson(TestContentTypes.ARegistry())).PurgeAsync(Now.AddMinutes(-500), maxCount: 100, Ct);
+        await new MongoDbOutboxStore(plan.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())).PurgeAsync(Now.AddMinutes(-500), maxCount: 100, Ct);
 
         // Act
         var stages = await plan.StagesOfTheFindAsync(Ct);

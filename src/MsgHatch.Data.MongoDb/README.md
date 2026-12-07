@@ -31,6 +31,7 @@ services.AddMsgHatch()
 |---|---|---|---|
 | `ConnectionString` | `string` | none | Required when the host registers no `IMongoClient`. The connection string of the MongoDB server. |
 | `DatabaseName` | `string` | `msghatch` | Required. Only ASCII letters, digits, `_`, and `-`, and at most 63 characters. |
+| `WriteTimeout` | `TimeSpan` | `00:00:10` | From `00:00:01` to `00:10:00`. The time that the server waits for the majority to confirm a write. |
 
 [//]: # (snippet: options)
 ```json
@@ -46,7 +47,7 @@ services.AddMsgHatch()
 
 ## Server
 
-The stores need MongoDB 5.0 or later. Each collection reads the primary and writes with the write concern `majority`, whatever the client of the host sets. A refused permission or login gives `Errors.Rejected`, and a document that the validator of a collection refuses gives `Errors.ValidationFailed`. The dispatcher does not try these errors again. Each other server failure gives `Errors.Unavailable`.
+The stores need MongoDB 5.0 or later. Each collection reads the primary and writes with the write concern `majority` and the `WriteTimeout`, whatever the client of the host sets. A write that the majority does not confirm in the `WriteTimeout` gives `Errors.Unavailable`. The server can keep such a write. A claim that ends with an error other than a cancel gives its messages back, so they are due again at once. A refused permission or login gives `Errors.Rejected`, and a document that the validator of a collection refuses gives `Errors.ValidationFailed`. The dispatcher does not try these errors again. Each other server failure gives `Errors.Unavailable`.
 
 A store creates the indexes of its collection before its first operation, one time for each database in the process. A collection that a person drops while the host runs comes back with no index but `_id_`. It gets its indexes again at the next start of the host.
 

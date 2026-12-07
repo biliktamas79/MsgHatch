@@ -1,8 +1,12 @@
 using System.Collections.Concurrent;
+using System.Net;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver;
+using MongoDB.Driver.Core.Clusters;
+using MongoDB.Driver.Core.Connections;
+using MongoDB.Driver.Core.Servers;
 using NSubstitute;
 
 namespace MsgHatch.Tests.Shared;
@@ -16,6 +20,26 @@ namespace MsgHatch.Tests.Shared;
 internal sealed class DoubledDatabase
 {
     private static readonly RenderArgs<BsonDocument> _renderArgs = new(BsonDocumentSerializer.Instance, BsonSerializer.SerializerRegistry);
+
+    /// <summary>The time limit of a write that the stores of the unit tests get. It is not the default of the options.</summary>
+    public static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(7);
+
+    /// <summary>The write concern that each collection of a store gets: the majority, with <see cref="WriteTimeout"/>.</summary>
+    public static readonly WriteConcern MajorityWithTheWriteTimeout = WriteConcern.WMajority.With(wTimeout: WriteTimeout);
+
+    /// <summary>
+    /// The write timeouts of the options and of the constructors: the name of the row, the value, and whether the range of 1
+    /// second to 10 minutes refuses it. Zero is refused, because the server reads a <c>wtimeout</c> of 0 as no limit.
+    /// </summary>
+    public static TheoryData<string, TimeSpan, bool> WriteTimeoutRangeRows => new()
+    {
+        { "zero", TimeSpan.Zero, true },
+        { "a negative value", TimeSpan.FromSeconds(-1), true },
+        { "999 milliseconds", TimeSpan.FromMilliseconds(999), true },
+        { "10 minutes plus 1 millisecond", TimeSpan.FromMinutes(10) + TimeSpan.FromMilliseconds(1), true },
+        { "1 second", TimeSpan.FromSeconds(1), false },
+        { "10 minutes", TimeSpan.FromMinutes(10), false },
+    };
 
     private readonly ConcurrentDictionary<string, IMongoCollection<BsonDocument>> _collections = new(StringComparer.Ordinal);
 
@@ -70,6 +94,20 @@ internal sealed class DoubledDatabase
     public IReadOnlyList<IReadOnlyList<BsonDocument>> AggregationsOf(string collection) =>
         [.. CallsOf(collection, nameof(IMongoCollection<>.AggregateAsync)).Select(static arguments =>
             (IReadOnlyList<BsonDocument>)[.. ((PipelineDefinition<BsonDocument, BsonDocument>)arguments[0]!).Render(_renderArgs).Documents])];
+
+    /// <summary>
+    /// The exception that the driver gives for a command that the server applied, but that the majority did not confirm in
+    /// the write timeout: the reply has the code in <c>writeConcernError</c>, and no code of its own.
+    /// </summary>
+    public static MongoWriteConcernException WriteConcernException(int code = 64) =>
+        new(
+            new ConnectionId(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017))),
+            "The majority did not confirm the write.",
+            new WriteConcernResult(new BsonDocument
+            {
+                { "ok", 1 },
+                { "writeConcernError", new BsonDocument { { "code", code }, { "codeName", "WriteConcernTimeout" }, { "errmsg", "waiting for replication timed out" } } },
+            }));
 
     public static BsonDocument Rendered(FilterDefinition<BsonDocument> filter) => filter.Render(_renderArgs);
 

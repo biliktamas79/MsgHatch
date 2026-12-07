@@ -85,11 +85,13 @@ public sealed partial class MongoDbInboxStoreUnitTests
         { "MongoCommandException with the code DocumentValidationFailure", CommandException(121), 400 },
         { "MongoCommandException with the code InterruptedAtShutdown", CommandException(11600), 503 },
         { "MongoAuthenticationException", new MongoAuthenticationException(AConnection(), "The login failed."), 403 },
+        { "MongoWriteConcernException", DoubledDatabase.WriteConcernException(), 503 },
     };
 
     public static TheoryData<string, Exception, string> MarkerExceptionRows => new()
     {
         { "a command error with a code", CommandException(11600, "The server marker-7f3a stops."), "MongoCommandException (11600)" },
+        { "a write concern error with a code", DoubledDatabase.WriteConcernException(64), "MongoWriteConcernException (64)" },
         { "a driver error with no code", new MongoException("The server marker-7f3a is not reachable."), "MongoException" },
         { "a timeout", new TimeoutException("The server marker-7f3a did not answer."), "TimeoutException" },
         { "a BSON error", new BsonException("The value marker-7f3a is not valid."), "BsonException" },
@@ -237,6 +239,32 @@ public sealed partial class MongoDbInboxStoreUnitTests
     }
 
     [Fact]
+    public async Task CompleteAsync_WriteConcernErrorOfTheUpdate_GivesUnavailableWithTheCodeOfTheError_D536()
+    {
+        // Arrange
+        _database.Collection(_inbox)
+            .UpdateOneAsync(Arg.Any<FilterDefinition<BsonDocument>>(), Arg.Any<UpdateDefinition<BsonDocument>>(), Arg.Any<UpdateOptions>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<UpdateResult>(DoubledDatabase.WriteConcernException(64)));
+
+        // Act
+        var error = await Store().CompleteAsync(AMessage(), TestMessages.CreatedAtUtc, Ct);
+
+        // Assert
+        Assert.Equal(((ErrorType?)Errors.Unavailable, "MongoWriteConcernException (64)"), (error?.Type, error?.Message));
+    }
+
+    [Theory]
+    [MemberData(nameof(DoubledDatabase.WriteTimeoutRangeRows), MemberType = typeof(DoubledDatabase))]
+    public void Constructor_WriteTimeout_IsRefusedOutsideTheRangeOf1SecondTo10Minutes_D536(string row, TimeSpan writeTimeout, bool isRefused)
+    {
+        // Act
+        var exception = Record.Exception(() => new MongoDbInboxStore(_database.Database, writeTimeout, new MsgHatchJson(TestContentTypes.ARegistry())));
+
+        // Assert
+        Assert.Equal((row, isRefused), (row, exception is ArgumentOutOfRangeException { ParamName: "writeTimeout" }));
+    }
+
+    [Fact]
     public async Task AddAsync_WriteErrorThatIsNoDuplicateKey_ReturnsUnavailable()
     {
         // Arrange
@@ -336,10 +364,10 @@ public sealed partial class MongoDbInboxStoreUnitTests
         Assert.Equal((false, 2), (result.IsError, IndexCreations().Count));
     }
 
-    private MongoDbInboxStore Store() => new(_database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+    private MongoDbInboxStore Store() => new(_database.Database, DoubledDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
     private MongoDbInboxStore NumbersStore() =>
-        new(_database.Database, new MsgHatchJson(TestContentTypes.ARegistryOf(TestContentTypes.TestEventV2, NumbersContentTypes.NumbersEventV1)));
+        new(_database.Database, DoubledDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistryOf(TestContentTypes.TestEventV2, NumbersContentTypes.NumbersEventV1)));
 
     private static ReceivedMessage<TestEvent> AMessage() => TestMessages.AReceivedMessage(new TestEvent("text"), _t1.Tenant);
 

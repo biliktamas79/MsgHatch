@@ -54,12 +54,14 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
 
     /// <summary>Makes the store on a database.</summary>
     /// <param name="database">The database of the stores.</param>
+    /// <param name="writeTimeout">The time that the server waits for the majority to confirm a write, from 1 second to 10 minutes.</param>
     /// <param name="json">The serializer of the messages.</param>
-    public MongoDbOutboxStore(IMongoDatabase database, MsgHatchJson json)
+    public MongoDbOutboxStore(IMongoDatabase database, TimeSpan writeTimeout, MsgHatchJson json)
     {
         ArgumentNullException.ThrowIfNull(json);
         _storage = new MongoDbStorage(
             database,
+            writeTimeout,
             CollectionName,
             [
                 Index("UX_MsgHatchOutbox_Id", new BsonDocument(MessageId, 1), unique: true),
@@ -70,7 +72,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 FinishIndex("IX_MsgHatchOutbox_Finished"),
             ]);
         _states = new MongoDbStorage(
-            database, ChannelStateCollectionName,
+            database, writeTimeout, ChannelStateCollectionName,
             [Index("UX_MsgHatchChannelState_Version", new BsonDocument { { _channel, 1 }, { _version, 1 } }, unique: true)]);
         _json = json;
     }

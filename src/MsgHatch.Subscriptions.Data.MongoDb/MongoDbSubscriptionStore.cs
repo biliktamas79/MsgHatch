@@ -55,19 +55,22 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
 
     private readonly MongoDbStorage _storage;
     private readonly IMongoCollection<BsonDocument> _guards;
+    private readonly TransactionOptions _transactionOptions;
     private readonly BsonValue _tenantId;
     private readonly ChannelSettingsJson _settingsJson;
     private volatile bool _isTransactionServer;
 
     /// <summary>Makes the store of one tenant key on a database.</summary>
     /// <param name="database">The database of the stores.</param>
+    /// <param name="writeTimeout">The time that the server waits for the majority to confirm a write, from 1 second to 10 minutes.</param>
     /// <param name="key">The tenant key of the store.</param>
     /// <param name="settingsJson">The JSON of the channel settings.</param>
-    public MongoDbSubscriptionStore(IMongoDatabase database, TenantKey key, ChannelSettingsJson settingsJson)
+    public MongoDbSubscriptionStore(IMongoDatabase database, TimeSpan writeTimeout, TenantKey key, ChannelSettingsJson settingsJson)
     {
         ArgumentNullException.ThrowIfNull(settingsJson);
         _storage = new MongoDbStorage(
             database,
+            writeTimeout,
             CollectionName,
             [
                 new CreateIndexModel<BsonDocument>(
@@ -77,7 +80,8 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                     },
                     new CreateIndexOptions { Name = "UX_MsgHatchSubscription_Owner", Unique = true }),
             ]);
-        _guards = MongoDbStorage.CollectionOf(database, GuardCollectionName);
+        _guards = MongoDbStorage.CollectionOf(database, writeTimeout, GuardCollectionName);
+        _transactionOptions = new TransactionOptions(writeConcern: MongoDbStorage.WriteConcernOf(writeTimeout));
         _tenantId = BsonDocuments.Text(key.Tenant?.Value);
         _settingsJson = settingsJson;
     }
@@ -215,6 +219,9 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     /// counts the write in the guard document of the tenant, the message type, and the owner. So of two parallel writes of
     /// one owner and message type, MongoDB ends one with a write conflict, and the driver runs it again, where it reads the
     /// other write. The unique index checks the rule 2.4.1. A write that gives an error ends its transaction with no change.
+    /// A write in a transaction ignores the write concern of its collection, so the transaction gets the majority with the
+    /// write timeout in its own options (D536). The driver tries a commit with an unknown result again for up to 120 seconds,
+    /// and each try waits at most the write timeout.
     /// </summary>
     private async ValueTask<Error?> WriteInATransactionAsync(
         BsonDocument document, Func<IClientSessionHandle, CancellationToken, Task<Error?>> write, CancellationToken ct)
@@ -238,7 +245,8 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
 
                 return error;
             },
-            cancellationToken: ct);
+            _transactionOptions,
+            ct);
     }
 
     /// <summary>

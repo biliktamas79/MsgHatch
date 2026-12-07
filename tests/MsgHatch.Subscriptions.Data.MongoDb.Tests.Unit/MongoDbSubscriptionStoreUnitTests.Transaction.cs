@@ -93,6 +93,37 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
         });
     }
 
+    [Fact]
+    public async Task AddAsync_ReplicaSet_RunsTheTransactionWithTheMajorityAndTheWriteTimeout_D536()
+    {
+        // Arrange
+        var session = ServerReplies(_replicaSet);
+
+        // Act
+        await Store().AddAsync(Scenario.S6, Ct);
+
+        // Assert
+        Assert.Equal(DoubledDatabase.MajorityWithTheWriteTimeout, TransactionOptionsOf(session).WriteConcern);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ReplicaSet_RunsTheTransactionWithTheMajorityAndTheWriteTimeout_D536()
+    {
+        // Arrange
+        var session = ServerReplies(_replicaSet);
+
+        // Act
+        await Store().UpdateAsync(Scenario.S6, expectedRevision: 1, Ct);
+
+        // Assert
+        Assert.Equal(DoubledDatabase.MajorityWithTheWriteTimeout, TransactionOptionsOf(session).WriteConcern);
+    }
+
+    /// <summary>The options that the one transaction of the session got.</summary>
+    private static TransactionOptions TransactionOptionsOf(IClientSessionHandle session) =>
+        Assert.IsType<TransactionOptions>(
+            Assert.Single(session.ReceivedCalls(), static call => call.GetMethodInfo().Name == nameof(IClientSessionHandle.WithTransactionAsync)).GetArguments()[1]);
+
     /// <summary>Makes <c>hello</c> give the reply, and the session run the callback of its transaction with itself.</summary>
     private IClientSessionHandle ServerReplies(string hello)
     {

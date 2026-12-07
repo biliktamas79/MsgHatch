@@ -31,10 +31,11 @@ public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
 
     /// <summary>Makes the store on a database.</summary>
     /// <param name="database">The database of the stores.</param>
-    public MongoDbRegistrySettingsStore(IMongoDatabase database)
+    /// <param name="writeTimeout">The time that the server waits for the majority to confirm a write, from 1 second to 10 minutes.</param>
+    public MongoDbRegistrySettingsStore(IMongoDatabase database, TimeSpan writeTimeout)
     {
-        _channels = new MongoDbStorage(database, ChannelEntryCollectionName, indexes: []);
-        _messageTypes = MongoDbStorage.CollectionOf(database, MessageTypeEntryCollectionName);
+        _channels = new MongoDbStorage(database, writeTimeout, ChannelEntryCollectionName, indexes: []);
+        _messageTypes = MongoDbStorage.CollectionOf(database, writeTimeout, MessageTypeEntryCollectionName);
     }
 
     /// <inheritdoc />

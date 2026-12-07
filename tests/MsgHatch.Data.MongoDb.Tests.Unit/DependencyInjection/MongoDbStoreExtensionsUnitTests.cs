@@ -4,6 +4,7 @@ using MongoDB.Driver;
 using MsgHatch.Data.MongoDb.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
 using NSubstitute;
 
 namespace MsgHatch.Data.MongoDb.Tests.Unit.DependencyInjection;
@@ -65,6 +66,53 @@ public sealed class MongoDbStoreExtensionsUnitTests
 
         // Assert
         Assert.Equal((databaseName, _connectionString), (options.DatabaseName, options.ConnectionString));
+    }
+
+    [Fact]
+    public async Task UseMongoDbStores_WriteTimeoutInTheSection_ReachesTheOptions_D536()
+    {
+        // Arrange
+        var configuration = Section(databaseName: "msghatch");
+        configuration["MsgHatch:MongoDb:WriteTimeout"] = "00:00:07";
+        var services = TestHost.CreateServices(configuration: configuration);
+        services.AddMsgHatch().UseMongoDbStores();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<MongoDbStoreOptions>>().Value;
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(7), options.WriteTimeout);
+    }
+
+    [Fact]
+    public async Task UseMongoDbStores_WriteTimeoutOfTheOptions_ReachesTheCollectionsOfEachStore_D536()
+    {
+        // Arrange
+        var database = new DoubledDatabase();
+        var client = database.Database.Client;
+        client.GetDatabase(Arg.Any<string>(), Arg.Any<MongoDatabaseSettings?>()).Returns(database.Database);
+        var services = TestHost.CreateServices(configuration: Section(databaseName: "msghatch"));
+        services.AddSingleton(client);
+        services.AddMsgHatch().UseMongoDbStores(static o => o.WriteTimeout = DoubledDatabase.WriteTimeout);
+        await using var provider = services.Build();
+
+        // Act
+        _ = (provider.GetRequiredService<MongoDbInboxStore>(), provider.GetRequiredService<MongoDbOutboxStore>(),
+            provider.GetRequiredService<MongoDbRegistrySettingsStore>(), provider.GetRequiredService<MongoDbTenantRegistryStore>());
+
+        // Assert
+        var expected = DoubledDatabase.MajorityWithTheWriteTimeout;
+        Assert.Equal(
+            [
+                (MongoDbInboxStore.CollectionName, ReadPreference.Primary, expected),
+                (MongoDbOutboxStore.CollectionName, ReadPreference.Primary, expected),
+                (MongoDbOutboxStore.ChannelStateCollectionName, ReadPreference.Primary, expected),
+                (MongoDbRegistrySettingsStore.ChannelEntryCollectionName, ReadPreference.Primary, expected),
+                (MongoDbRegistrySettingsStore.MessageTypeEntryCollectionName, ReadPreference.Primary, expected),
+                (MongoDbTenantRegistryStore.TenantEntryCollectionName, ReadPreference.Primary, expected),
+            ],
+            database.CollectionsGot());
     }
 
     [Fact]

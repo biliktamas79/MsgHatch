@@ -1,6 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using NSubstitute;
@@ -15,6 +16,11 @@ namespace MsgHatch.Data.MongoDb.Tests.Unit;
 public sealed partial class MongoDbInboxStoreUnitTests
 {
     private static readonly TimeSpan _lease = TimeSpan.FromMinutes(1);
+
+    /// <summary>The update of the release: due at the time of the claim, no lease, and the count of the claim taken back.</summary>
+    private static readonly string _giveBackUpdate = BsonDocument.Parse(
+        "{ $set: { 'delivery.nextTryAtUtc': { d: ISODate('2030-01-01T00:00:00Z'), t: NumberLong('640290528000000000') }, 'delivery.leaseUntilUtc': null }, "
+        + "$inc: { 'delivery.claimCount': -1 } }").ToJson();
 
     [Fact]
     public async Task ClaimDueAsync_DocumentWithAnEventThatIsNoObject_FailsTheDocumentAndClaimsTheNextOne()
@@ -90,6 +96,129 @@ public sealed partial class MongoDbInboxStoreUnitTests
 
         // Assert
         Assert.Equal((0, (DateTime?)null), (result.Value.Messages.Count, result.Value.NextDueAtUtc));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_WriteConcernErrorOfTheClaim_ReleasesTheDocumentsOfTheClaimAndGivesUnavailable_D537()
+    {
+        // Arrange
+        var store = Store();
+        ClaimGivesThenThrows(DoubledDatabase.WriteConcernException(), await StoredDocumentAsync(store));
+
+        // Act
+        var result = await store.ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, Ct);
+
+        // Assert
+        var release = Assert.Single(_database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)));
+        Assert.Equal(
+            ((ErrorType?)Errors.Unavailable, GiveBackFilter(kept: []), _giveBackUpdate),
+            (result.Error?.Type, DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)release[0]!).ToJson(), DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)release[1]!).ToJson()));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_ErrorOfTheNextDueRead_ReleasesTheDocumentsOfTheClaim_D537()
+    {
+        // Arrange
+        var store = Store();
+        ClaimGives(await StoredDocumentAsync(store));
+        _database.Collection(_inbox)
+            .FindAsync(Arg.Any<FilterDefinition<BsonDocument>>(), Arg.Any<FindOptions<BsonDocument, BsonDocument>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<IAsyncCursor<BsonDocument>>(new MongoException("The server is not reachable.")));
+
+        // Act
+        var result = await store.ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, Ct);
+
+        // Assert
+        Assert.Equal(((ErrorType?)Errors.Unavailable, 1), (result.Error?.Type, _database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)).Count));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_WriteConcernErrorAfterADocumentOfANewerVersion_KeepsThatDocumentOutOfTheRelease_D537()
+    {
+        // Arrange
+        var store = Store();
+        var newer = await StoredDocumentAsync(store);
+        newer["contentVersion"] = 3; // newer than the registered version 2
+        ClaimGivesThenThrows(DoubledDatabase.WriteConcernException(), newer);
+
+        // Act
+        await store.ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, Ct);
+
+        // Assert
+        var release = Assert.Single(_database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)));
+        Assert.Equal(GiveBackFilter(kept: [newer["_id"]]), DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)release[0]!).ToJson());
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_WriteConcernErrorOfTheClaimAndOfTheRelease_GivesTheFirstError_D537()
+    {
+        // Arrange
+        var store = Store();
+        var first = DoubledDatabase.WriteConcernException(64);
+        ClaimGivesThenThrows(first, await StoredDocumentAsync(store));
+        _database.Collection(_inbox)
+            .UpdateManyAsync(Arg.Any<FilterDefinition<BsonDocument>>(), Arg.Any<UpdateDefinition<BsonDocument>>(), Arg.Any<UpdateOptions>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<UpdateResult>(DoubledDatabase.WriteConcernException(100)));
+
+        // Act
+        var result = await store.ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, Ct);
+
+        // Assert
+        Assert.Same(first, result.Error?.Exception);
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_CancelDuringTheClaim_ReleasesNothingAndGivesOperationCancelled_D537()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancel.CancelAsync();
+        ClaimGivesThenThrows(new OperationCanceledException(cancel.Token));
+
+        // Act
+        var result = await Store().ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, cancel.Token);
+
+        // Assert
+        Assert.Equal(((ErrorType?)Errors.OperationCancelled, 0), (result.Error?.Type, _database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)).Count));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_ClaimThatEndsWithNoError_ReleasesNothing_D537()
+    {
+        // Arrange
+        var store = Store();
+        ClaimGives(await StoredDocumentAsync(store));
+
+        // Act
+        await store.ClaimDueAsync(maxCount: 1, TestMessages.CreatedAtUtc, _lease, Ct);
+
+        // Assert
+        Assert.Empty(_database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)));
+    }
+
+    /// <summary>
+    /// The filter of the release of a claim at <see cref="TestMessages.CreatedAtUtc"/> with <see cref="_lease"/>: the pending
+    /// documents whose due time and lease end are the lease end of the claim, but the kept documents. The lease end is
+    /// 2030-01-01T00:01:00Z.
+    /// </summary>
+    private static string GiveBackFilter(BsonValue[] kept) =>
+        new BsonDocument
+        {
+            { "delivery.status", "Pending" },
+            { "delivery.nextTryAtUtc.t", 640290528600000000L },
+            { "delivery.leaseUntilUtc.t", 640290528600000000L },
+            { "_id", new BsonDocument("$nin", new BsonArray(kept)) },
+        }.ToJson();
+
+    /// <summary>Makes the claims of the store give the documents one by one, and then throw the exception.</summary>
+    private void ClaimGivesThenThrows(Exception exception, params BsonDocument[] documents)
+    {
+        Task<BsonDocument>[] answers = [.. documents.Select(static document => Task.FromResult(document)), Task.FromException<BsonDocument>(exception)];
+        _database.Collection(_inbox)
+            .FindOneAndUpdateAsync(
+                Arg.Any<FilterDefinition<BsonDocument>>(), Arg.Any<UpdateDefinition<BsonDocument>>(),
+                Arg.Any<FindOneAndUpdateOptions<BsonDocument, BsonDocument>>(), Arg.Any<CancellationToken>())
+            .Returns(answers[0], answers[1..]);
     }
 
     /// <summary>Adds a message through the store, and gives its inserted document.</summary>

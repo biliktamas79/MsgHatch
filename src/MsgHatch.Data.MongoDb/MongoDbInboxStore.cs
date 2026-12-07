@@ -31,12 +31,14 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
 
     /// <summary>Makes the store on a database.</summary>
     /// <param name="database">The database of the stores.</param>
+    /// <param name="writeTimeout">The time that the server waits for the majority to confirm a write, from 1 second to 10 minutes.</param>
     /// <param name="json">The serializer of the messages.</param>
-    public MongoDbInboxStore(IMongoDatabase database, MsgHatchJson json)
+    public MongoDbInboxStore(IMongoDatabase database, TimeSpan writeTimeout, MsgHatchJson json)
     {
         ArgumentNullException.ThrowIfNull(json);
         _storage = new MongoDbStorage(
             database,
+            writeTimeout,
             CollectionName,
             [
                 Index("UX_MsgHatchInbox_Key", new BsonDocument { { Tenant, 1 }, { MessageId, 1 } }, unique: true),

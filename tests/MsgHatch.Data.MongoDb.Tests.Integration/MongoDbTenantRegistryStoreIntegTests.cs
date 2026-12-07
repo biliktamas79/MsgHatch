@@ -8,7 +8,7 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration;
 
 public sealed class MongoDbTenantRegistryStoreIntegTests(MongoDbFixture server)
     : TenantRegistryStoreTestsBase<MongoDbTenantRegistryStore>(
-        new MongoDbTenantRegistryStore(server.Database("tenants").Database),
+        new MongoDbTenantRegistryStore(server.Database("tenants").Database, TestDatabase.WriteTimeout),
         _ => new MongoDbTenantRegistryStoreTestData(server.Database("tenants")))
 {
     private const string _tenants = MongoDbTenantRegistryStore.TenantEntryCollectionName;

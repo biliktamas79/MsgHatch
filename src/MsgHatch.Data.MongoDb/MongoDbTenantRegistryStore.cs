@@ -26,8 +26,9 @@ public sealed class MongoDbTenantRegistryStore : ITenantRegistryStore
 
     /// <summary>Makes the store on a database.</summary>
     /// <param name="database">The database of the stores.</param>
-    public MongoDbTenantRegistryStore(IMongoDatabase database) =>
-        _tenants = new MongoDbStorage(database, TenantEntryCollectionName, indexes: []);
+    /// <param name="writeTimeout">The time that the server waits for the majority to confirm a write, from 1 second to 10 minutes.</param>
+    public MongoDbTenantRegistryStore(IMongoDatabase database, TimeSpan writeTimeout) =>
+        _tenants = new MongoDbStorage(database, writeTimeout, TenantEntryCollectionName, indexes: []);
 
     /// <inheritdoc />
     public ValueTask<ErrorOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>

@@ -147,7 +147,8 @@ internal static class MessageOperations
     /// Claims up to <paramref name="maxCount"/> due documents of a scope with one <c>findOneAndUpdate</c> for each
     /// document, in the claim order (D121, D144). Each call sets the due time and the lease end to the end of the lease
     /// (D103), and adds 1 to the claim count (D515). A document that the code cannot read stays out of the result: a
-    /// transient error keeps it leased for a newer instance (section 4.13), and a permanent error fails it.
+    /// transient error keeps it leased for a newer instance (section 4.13), and a permanent error fails it. A claim that
+    /// ends with an exception other than a cancel gives its documents back (D537).
     /// </summary>
     public static async ValueTask<ErrorOr<ClaimResult<T>>> ClaimAsync<T>(
         IMongoCollection<BsonDocument> documents, FilterDefinition<BsonDocument> scope, int maxCount, DateTime nowUtc, TimeSpan lease,
@@ -158,22 +159,64 @@ internal static class MessageOperations
         var update = Builders<BsonDocument>.Update.Set(NextTryAtUtc, leaseEnd).Set(LeaseUntilUtc, leaseEnd).Inc(ClaimCount, 1);
         var options = new FindOneAndUpdateOptions<BsonDocument> { Sort = ClaimOrder, ReturnDocument = ReturnDocument.After, Projection = projection };
         var messages = new List<T>(maxCount);
+        List<BsonValue> keptForANewerInstance = [];
         var claimed = 0;
-        while (claimed < maxCount && await documents.FindOneAndUpdateAsync(due, update, options, ct) is { } document)
+        try
         {
-            claimed++;
-            var message = MongoDbStorage.Read(() => read(document));
-            if (message.IsError)
+            while (claimed < maxCount && await documents.FindOneAndUpdateAsync(due, update, options, ct) is { } document)
             {
-                await SetAsideAsync(documents, document[Id], message.Error!, ct);
-                continue;
+                claimed++;
+                var message = MongoDbStorage.Read(() => read(document));
+                if (message.IsError)
+                {
+                    await SetAsideAsync(documents, document[Id], message.Error!, ct);
+                    if (message.Error!.Type.IsTransient)
+                    {
+                        keptForANewerInstance.Add(document[Id]);
+                    }
+
+                    continue;
+                }
+
+                messages.Add(message.Value);
             }
 
-            messages.Add(message.Value);
+            var nextDueAtUtc = claimed < maxCount ? await NextDueAsync(documents, scope, ct) : nowUtc;
+            return new ClaimResult<T>(messages, nextDueAtUtc);
         }
+        catch (Exception exception) when (!IsTheCancelOf(exception, ct))
+        {
+            await GiveBackTheClaimAsync(documents, scope, nowUtc, lease, keptForANewerInstance, ct);
+            throw;
+        }
+    }
 
-        var nextDueAtUtc = claimed < maxCount ? await NextDueAsync(documents, scope, ct) : nowUtc;
-        return new ClaimResult<T>(messages, nextDueAtUtc);
+    private static bool IsTheCancelOf(Exception exception, CancellationToken ct) => exception is OperationCanceledException && ct.IsCancellationRequested;
+
+    /// <summary>
+    /// Gives back the pending documents that a claim leased with its lease end, but the documents that it kept for a newer
+    /// instance: each is due at the time of the claim again, has no lease, and loses the count that the claim added (D537).
+    /// The filter on the due time lets the due index seek, because the claim sets the due time and the lease end to one
+    /// value. The update ignores each exception, because the caller gives the first exception of the claim, and in the fault
+    /// of a replica set with no majority the update gets the same write concern error.
+    /// </summary>
+    private static async Task GiveBackTheClaimAsync(
+        IMongoCollection<BsonDocument> documents, FilterDefinition<BsonDocument> scope, DateTime nowUtc, TimeSpan lease,
+        IReadOnlyList<BsonValue> keptForANewerInstance, CancellationToken ct)
+    {
+        var leaseEndsAtUtc = nowUtc + lease;
+        var claimed = _filter.And(
+            scope, _filter.Eq(Status, Pending), _filter.Eq(NextTryAtTicks, leaseEndsAtUtc.Ticks), LeaseEndsAt(leaseEndsAtUtc),
+            _filter.Nin(Id, keptForANewerInstance));
+        var released = Builders<BsonDocument>.Update.Set(NextTryAtUtc, BsonDocuments.Time(nowUtc)).Set(LeaseUntilUtc, BsonNull.Value).Inc(ClaimCount, -1);
+        try
+        {
+            await documents.UpdateManyAsync(claimed, released, cancellationToken: ct);
+        }
+        catch (Exception)
+        {
+            return;
+        }
     }
 
     /// <summary>The earliest due time of the pending documents of a scope, which includes the lease ends, or null.</summary>

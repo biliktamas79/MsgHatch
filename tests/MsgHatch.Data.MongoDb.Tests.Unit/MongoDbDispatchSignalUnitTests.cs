@@ -56,6 +56,21 @@ public sealed class MongoDbDispatchSignalUnitTests
         Assert.Equal(Errors.Unavailable, (await wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct))?.Type);
     }
 
+    [Fact]
+    public async Task UseMongoDbDispatchSignal_WriteTimeoutOfTheOptions_ReachesTheCollectionOfTheSignal_D536()
+    {
+        // Arrange
+        await using var host = HostOn(_database);
+
+        // Act
+        _ = host.GetRequiredService<IDispatchSignal>();
+
+        // Assert
+        Assert.Equal(
+            [("msghatch_signals", ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout)],
+            _database.CollectionsGot());
+    }
+
     private ChangeStreamThatWaits AWatchThatWaits()
     {
         var changes = new ChangeStreamThatWaits();
@@ -72,7 +87,8 @@ public sealed class MongoDbDispatchSignalUnitTests
         var services = TestHost.CreateServices(TestHost.NewFakeTime());
         services.AddSingleton(client);
         services.AddMsgHatch()
-            .UseMongoDbStores(options => (options.ConnectionString, options.DatabaseName) = ("mongodb://127.0.0.1:27017", database.Database.DatabaseNamespace.DatabaseName))
+            .UseMongoDbStores(options => (options.ConnectionString, options.DatabaseName, options.WriteTimeout) =
+                ("mongodb://127.0.0.1:27017", database.Database.DatabaseNamespace.DatabaseName, DoubledDatabase.WriteTimeout))
             .UseMongoDbDispatchSignal();
         return services.Build();
     }

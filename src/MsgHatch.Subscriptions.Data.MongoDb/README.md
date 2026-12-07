@@ -24,6 +24,8 @@ services.AddMsgHatch()
 
 The store needs a replica set or a sharded cluster, for example a replica set with one member. A create or an update of a subscription checks the rules 2.4.2 and 2.4.3 of the subscription domain in a transaction, and MongoDB has transactions only there. The transaction first counts the write in a guard document of the collection `MsgHatchSubscriptionGuard`, one document for each tenant, message type, and owner, so of two parallel writes of one owner, one runs again and sees the other. On a standalone server, a create or an update gives `Errors.Unavailable`, and its message says that the server must be a replica set. The reads and the delete work on each server.
 
+The transaction commits with the write concern `majority` and the `WriteTimeout` of `MongoDbStoreOptions`, because a write in a transaction ignores the write concern of its collection. The driver tries a commit with an unknown result again for up to 120 seconds, and each try waits at most the `WriteTimeout`. So a create or an update can take up to 120 seconds when the majority is not available. The token of the call ends it sooner.
+
 ## Options
 
 The options are `MongoDbStoreOptions` of `MsgHatch.Data.MongoDb`:

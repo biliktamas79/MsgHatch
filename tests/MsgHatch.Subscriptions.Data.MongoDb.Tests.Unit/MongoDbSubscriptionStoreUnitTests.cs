@@ -181,18 +181,32 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
     }
 
     [Fact]
-    public void Constructor_EachCollection_ReadsThePrimaryAndWritesWithTheMajority_F1()
+    public void Constructor_EachCollection_ReadsThePrimaryAndWritesWithTheMajorityAndTheWriteTimeout_F1()
     {
         // Act
         _ = Store();
 
         // Assert
         Assert.Equal(
-            [(_subscriptions, ReadPreference.Primary, WriteConcern.WMajority), ("MsgHatchSubscriptionGuard", ReadPreference.Primary, WriteConcern.WMajority)],
+            [
+                (_subscriptions, ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout),
+                ("MsgHatchSubscriptionGuard", ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout),
+            ],
             _database.CollectionsGot());
     }
 
-    private MongoDbSubscriptionStore Store() => new(_database.Database, TenantKey.None, ScenarioContentTypes.SettingsJson);
+    [Theory]
+    [MemberData(nameof(DoubledDatabase.WriteTimeoutRangeRows), MemberType = typeof(DoubledDatabase))]
+    public void Constructor_WriteTimeout_IsRefusedOutsideTheRangeOf1SecondTo10Minutes_D536(string row, TimeSpan writeTimeout, bool isRefused)
+    {
+        // Act
+        var exception = Record.Exception(() => new MongoDbSubscriptionStore(_database.Database, writeTimeout, TenantKey.None, ScenarioContentTypes.SettingsJson));
+
+        // Assert
+        Assert.Equal((row, isRefused), (row, exception is ArgumentOutOfRangeException { ParamName: "writeTimeout" }));
+    }
+
+    private MongoDbSubscriptionStore Store() => new(_database.Database, DoubledDatabase.WriteTimeout, TenantKey.None, ScenarioContentTypes.SettingsJson);
 
     private static BsonDocument AStoredSubscription(
         string level = "Default", string? company = null, string? user = null, string recipients = "ScopeUsers", string namedUsers = "null") =>

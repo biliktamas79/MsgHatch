@@ -24,7 +24,7 @@ public sealed class MongoDbSubscriptionStoreTestData(TestDatabase database) : IS
     public static MongoDbSubscriptionStoreTestData Of(MongoDbFixture server, string name) => new(server.Database(name));
 
     /// <summary>Gives the store of a tenant key on the database.</summary>
-    public MongoDbSubscriptionStore StoreOf(TenantKey key) => new(Database.Database, key, ScenarioContentTypes.SettingsJson);
+    public MongoDbSubscriptionStore StoreOf(TenantKey key) => new(Database.Database, TestDatabase.WriteTimeout, key, ScenarioContentTypes.SettingsJson);
 
     public async ValueTask ResetAsync(CancellationToken ct) => await Documents.DeleteManyAsync(FilterDefinition<BsonDocument>.Empty, ct);
 }

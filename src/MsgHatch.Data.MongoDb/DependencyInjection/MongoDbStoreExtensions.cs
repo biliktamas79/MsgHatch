@@ -32,10 +32,12 @@ public static class MongoDbStoreExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         AddOptionsAndClient(builder, nameof(UseMongoDbStores), configure);
-        builder.Services.TryAddSingleton(static services => new MongoDbInboxStore(DatabaseOf(services), services.GetRequiredService<MsgHatchJson>()));
-        builder.Services.TryAddSingleton(static services => new MongoDbOutboxStore(DatabaseOf(services), services.GetRequiredService<MsgHatchJson>()));
-        builder.Services.TryAddSingleton(static services => new MongoDbRegistrySettingsStore(DatabaseOf(services)));
-        builder.Services.TryAddSingleton(static services => new MongoDbTenantRegistryStore(DatabaseOf(services)));
+        builder.Services.TryAddSingleton(
+            static services => new MongoDbInboxStore(DatabaseOf(services), WriteTimeoutOf(services), services.GetRequiredService<MsgHatchJson>()));
+        builder.Services.TryAddSingleton(
+            static services => new MongoDbOutboxStore(DatabaseOf(services), WriteTimeoutOf(services), services.GetRequiredService<MsgHatchJson>()));
+        builder.Services.TryAddSingleton(static services => new MongoDbRegistrySettingsStore(DatabaseOf(services), WriteTimeoutOf(services)));
+        builder.Services.TryAddSingleton(static services => new MongoDbTenantRegistryStore(DatabaseOf(services), WriteTimeoutOf(services)));
         return builder
             .UseRegistrySettingsStore(static services => services.GetRequiredService<MongoDbRegistrySettingsStore>(), nameof(UseMongoDbStores))
             .UseTenantRegistryStore(static services => services.GetRequiredService<MongoDbTenantRegistryStore>(), nameof(UseMongoDbStores))
@@ -69,4 +71,8 @@ public static class MongoDbStoreExtensions
     /// <summary>The database of the stores, from the shared client and options.</summary>
     internal static IMongoDatabase DatabaseOf(IServiceProvider services) =>
         services.GetRequiredService<IMongoClient>().GetDatabase(services.GetRequiredService<IOptions<MongoDbStoreOptions>>().Value.DatabaseName);
+
+    /// <summary>The time limit of a write of the stores, from the shared options.</summary>
+    internal static TimeSpan WriteTimeoutOf(IServiceProvider services) =>
+        services.GetRequiredService<IOptions<MongoDbStoreOptions>>().Value.WriteTimeout;
 }

@@ -9,12 +9,23 @@ public sealed class MongoDbTenantRegistryStoreUnitTests
     private readonly DoubledDatabase _database = new();
 
     [Fact]
-    public void Constructor_Collection_ReadsThePrimaryAndWritesWithTheMajority_F1()
+    public void Constructor_Collection_ReadsThePrimaryAndWritesWithTheMajorityAndTheWriteTimeout_F1()
     {
         // Act
-        _ = new MongoDbTenantRegistryStore(_database.Database);
+        _ = new MongoDbTenantRegistryStore(_database.Database, DoubledDatabase.WriteTimeout);
 
         // Assert
-        Assert.Equal([("MsgHatchTenantEntry", ReadPreference.Primary, WriteConcern.WMajority)], _database.CollectionsGot());
+        Assert.Equal([("MsgHatchTenantEntry", ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout)], _database.CollectionsGot());
+    }
+
+    [Theory]
+    [MemberData(nameof(DoubledDatabase.WriteTimeoutRangeRows), MemberType = typeof(DoubledDatabase))]
+    public void Constructor_WriteTimeout_IsRefusedOutsideTheRangeOf1SecondTo10Minutes_D536(string row, TimeSpan writeTimeout, bool isRefused)
+    {
+        // Act
+        var exception = Record.Exception(() => new MongoDbTenantRegistryStore(_database.Database, writeTimeout));
+
+        // Assert
+        Assert.Equal((row, isRefused), (row, exception is ArgumentOutOfRangeException { ParamName: "writeTimeout" }));
     }
 }

@@ -1,10 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MongoDB.Driver;
 using MsgHatch.Data.MongoDb;
 using MsgHatch.Data.MongoDb.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Subscriptions.Data.MongoDb.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Shared;
+using NSubstitute;
 
 namespace MsgHatch.Subscriptions.Data.MongoDb.Tests.Unit.DependencyInjection;
 
@@ -50,6 +53,30 @@ public sealed class MongoDbSubscriptionStoreExtensionsUnitTests
         // Assert
         var failure = Assert.Single(Assert.IsType<OptionsValidationException>(exception).Failures);
         Assert.StartsWith("UseMongoDbStores and UseMongoDbSubscriptionStore give ", failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UseMongoDbSubscriptionStore_WriteTimeoutOfTheOptions_ReachesTheCollectionsOfTheStore_D536()
+    {
+        // Arrange
+        var database = new DoubledDatabase();
+        var client = database.Database.Client;
+        client.GetDatabase(Arg.Any<string>(), Arg.Any<MongoDatabaseSettings?>()).Returns(database.Database);
+        var services = TestHost.CreateServices(configuration: Section());
+        services.AddSingleton(client);
+        services.AddMsgHatch().AddScenarioMessages().UseMongoDbSubscriptionStore(static o => o.WriteTimeout = DoubledDatabase.WriteTimeout);
+        await using var provider = services.Build();
+
+        // Act
+        _ = provider.GetRequiredService<ISubscriptionStore>();
+
+        // Assert
+        Assert.Equal(
+            [
+                (MongoDbSubscriptionStore.CollectionName, ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout),
+                (MongoDbSubscriptionStore.GuardCollectionName, ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout),
+            ],
+            database.CollectionsGot());
     }
 
     private static Dictionary<string, string?> Section() =>

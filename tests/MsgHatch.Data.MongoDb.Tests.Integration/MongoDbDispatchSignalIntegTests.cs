@@ -62,7 +62,7 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
     {
         // Arrange
         await OpenTheWatchAsync();
-        var store = new MongoDbInboxStore(_database.Database, new MsgHatchJson(TestContentTypes.ARegistry())).For(TenantKey.None);
+        var store = new MongoDbInboxStore(_database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())).For(TenantKey.None);
         var wait = Signal.WaitAsync(DispatchTopic.Inbox, Ct);
 
         // Act
@@ -77,7 +77,7 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
     {
         // Arrange
         await OpenTheWatchAsync();
-        var store = new MongoDbOutboxStore(_database.Database, new MsgHatchJson(TestContentTypes.ARegistry())).For(TenantKey.None);
+        var store = new MongoDbOutboxStore(_database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())).For(TenantKey.None);
         var wait = Signal.WaitAsync(_topic, Ct);
         var otherChannel = Signal.WaitAsync(DispatchTopic.ForChannel(TestChannel.SecondId), Ct).AsTask();
         var inbox = Signal.WaitAsync(DispatchTopic.Inbox, Ct).AsTask();

@@ -28,7 +28,10 @@ public static class MongoDbSubscriptionStoreExtensions
         MongoDbStoreExtensions.AddOptionsAndClient(builder, nameof(UseMongoDbSubscriptionStore), configure);
         return builder.UseSubscriptionStore(
             static (services, key) => new MongoDbSubscriptionStore(
-                MongoDbStoreExtensions.DatabaseOf(services), key, services.GetRequiredService<ChannelSettingsJson>()),
+                MongoDbStoreExtensions.DatabaseOf(services),
+                MongoDbStoreExtensions.WriteTimeoutOf(services),
+                key,
+                services.GetRequiredService<ChannelSettingsJson>()),
             nameof(UseMongoDbSubscriptionStore));
     }
 }

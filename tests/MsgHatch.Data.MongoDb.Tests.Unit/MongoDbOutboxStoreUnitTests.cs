@@ -242,15 +242,72 @@ public sealed class MongoDbOutboxStoreUnitTests
     }
 
     [Fact]
-    public void Constructor_EachCollection_ReadsThePrimaryAndWritesWithTheMajority_F1()
+    public void Constructor_EachCollection_ReadsThePrimaryAndWritesWithTheMajorityAndTheWriteTimeout_F1()
     {
         // Act
         _ = Store();
 
         // Assert
         Assert.Equal(
-            [(_outbox, ReadPreference.Primary, WriteConcern.WMajority), (_states, ReadPreference.Primary, WriteConcern.WMajority)],
+            [
+                (_outbox, ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout),
+                (_states, ReadPreference.Primary, DoubledDatabase.MajorityWithTheWriteTimeout),
+            ],
             _database.CollectionsGot());
+    }
+
+    [Theory]
+    [MemberData(nameof(DoubledDatabase.WriteTimeoutRangeRows), MemberType = typeof(DoubledDatabase))]
+    public void Constructor_WriteTimeout_IsRefusedOutsideTheRangeOf1SecondTo10Minutes_D536(string row, TimeSpan writeTimeout, bool isRefused)
+    {
+        // Act
+        var exception = Record.Exception(() => new MongoDbOutboxStore(_database.Database, writeTimeout, new MsgHatchJson(TestContentTypes.ARegistry())));
+
+        // Assert
+        Assert.Equal((row, isRefused), (row, exception is ArgumentOutOfRangeException { ParamName: "writeTimeout" }));
+    }
+
+    [Fact]
+    public async Task RecordTryAsync_WriteConcernErrorOfTheUpdate_GivesUnavailableWithTheCodeOfTheError_D536()
+    {
+        // Arrange
+        var message = TestMessages.AnOutgoingMessage(tenant: _t1.Tenant);
+        var publishTry = new PublishTry(message.Delivery.Id, 1, _from, _finishedAtUtc, PublishOutcome.Succeeded, ProviderMessageId: null, ErrorCode: null, ErrorName: null, ErrorMessage: null);
+        _database.Collection(_outbox)
+            .UpdateOneAsync(Arg.Any<FilterDefinition<BsonDocument>>(), Arg.Any<UpdateDefinition<BsonDocument>>(), Arg.Any<UpdateOptions>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<UpdateResult>(DoubledDatabase.WriteConcernException(64)));
+
+        // Act
+        var error = await Store().RecordTryAsync(message, publishTry, nextTryAtUtc: null, Ct);
+
+        // Assert
+        Assert.Equal(((ErrorType?)Errors.Unavailable, "MongoWriteConcernException (64)"), (error?.Type, error?.Message));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_WriteConcernErrorOfTheClaim_ReleasesTheDocumentsOfTheChannelAndGivesUnavailable_D537()
+    {
+        // Arrange
+        _database.Collection(_outbox)
+            .FindOneAndUpdateAsync(
+                Arg.Any<FilterDefinition<BsonDocument>>(), Arg.Any<UpdateDefinition<BsonDocument>>(),
+                Arg.Any<FindOneAndUpdateOptions<BsonDocument, BsonDocument>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<BsonDocument>(DoubledDatabase.WriteConcernException()));
+        var expectedFilter = BsonDocument.Parse(
+            "{ channel: 'Email', 'delivery.status': 'Pending', 'delivery.nextTryAtUtc.t': NumberLong('640290528600000000'), "
+            + "'delivery.leaseUntilUtc.t': NumberLong('640290528600000000'), _id: { $nin: [] } }");
+        var expectedUpdate = BsonDocument.Parse(
+            "{ $set: { 'delivery.nextTryAtUtc': { d: ISODate('2030-01-01T00:00:00Z'), t: NumberLong('640290528000000000') }, 'delivery.leaseUntilUtc': null }, "
+            + "$inc: { 'delivery.claimCount': -1 } }");
+
+        // Act
+        var result = await Store().ClaimDueAsync(_email, maxCount: 2, _from, TimeSpan.FromMinutes(1), Ct);
+
+        // Assert
+        var release = Assert.Single(_database.CallsOf(_outbox, nameof(IMongoCollection<>.UpdateManyAsync)));
+        Assert.Equal(
+            ((ErrorType?)Errors.Unavailable, expectedFilter.ToJson(), expectedUpdate.ToJson()),
+            (result.Error?.Type, DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)release[0]!).ToJson(), DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)release[1]!).ToJson()));
     }
 
     [Fact]
@@ -277,7 +334,7 @@ public sealed class MongoDbOutboxStoreUnitTests
             IndexesCreated().Select(static index => index.Options.Name));
     }
 
-    private MongoDbOutboxStore Store() => new(_database.Database, new MsgHatchJson(TestContentTypes.ARegistry()));
+    private MongoDbOutboxStore Store() => new(_database.Database, DoubledDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
     private IEnumerable<CreateIndexModel<BsonDocument>> IndexesCreated() =>
         _database.Collection(_outbox).Indexes.ReceivedCalls()
