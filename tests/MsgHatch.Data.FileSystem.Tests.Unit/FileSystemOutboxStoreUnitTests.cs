@@ -43,6 +43,16 @@ public sealed class FileSystemOutboxStoreUnitTests()
         { "a rooted path", "{root}/outside/stopped" },
     };
 
+    /// <summary>The text of a marker that is not 2 paths inside the folder of the add. The paths name the files of <c>StoppedAdds.StopAnAddAt</c>.</summary>
+    public static TheoryData<string, string> MarkerTextThatIsNotTwoPathsRows => new()
+    {
+        { "no line break after the message path", "pending/stopped.tmp\npending/stopped.json" },
+        { "a third line", "pending/stopped.tmp\npending/stopped.json\npending/other.json\n" },
+        { "one line", "pending/stopped.tmp\n" },
+        { "a NUL character in the temporary path", "pending/stopped\0.tmp\npending/stopped.json\n" },
+        { "a NUL character in the message path", "pending/stopped.tmp\npending/stopped\0.json\n" },
+    };
+
     public static TheoryData<int> FiftyRounds => [.. Enumerable.Range(1, 50)];
 
     [Theory]
@@ -225,6 +235,59 @@ public sealed class FileSystemOutboxStoreUnitTests()
         Assert.Equal(
             (row, (ErrorType?)null, true, false, $"{message.Delivery.Id}"),
             (row, error?.Type, File.Exists(stopped.Temporary), File.Exists(stopped.Message), await StoredIdsAsync()));
+    }
+
+    [Theory]
+    [MemberData(nameof(MarkerTextThatIsNotTwoPathsRows))]
+    public async Task AddAsync_MarkerWhoseTextIsNotTwoPathsInsideTheFolder_TakesTheMarkerOverAndKeepsTheFilesOfItsText(string row, string text)
+    {
+        // Arrange
+        var message = AMessage(T1);
+        var stopped = StoppedAdds.StopAnAddAt(ChannelFolder, MarkerOf(message), "pending/stopped");
+        StoppedAdds.WriteMarker(MarkerOf(message), text); // the text names no 2 paths inside the folder, so the add must not finish the files of its text
+
+        // Act
+        var error = await TenantStore(T1).AddAsync([message], Ct);
+
+        // Assert
+        Assert.Equal(
+            (row, (ErrorType?)null, true, false, $"{message.Delivery.Id}"),
+            (row, error?.Type, File.Exists(stopped.Temporary), File.Exists(stopped.Message), await StoredIdsAsync()));
+    }
+
+    [Fact]
+    public async Task AddAsync_MarkerOfAnUnfinishedAddWithNoFileAndAHeldTakeOverLock_GivesUnavailableAndKeepsTheMarker_D535()
+    {
+        // Arrange
+        var message = AMessage(T1);
+        StoppedAdds.WriteMarker(MarkerOf(message), StoppedAdds.GoneAdd); // the files of the marker are gone, so each of the 3 starts must take the marker over
+        using var held = StoppedAdds.HoldTheTakeOverLock(MarkerOf(message)); // another caller holds the lock of the take-overs
+
+        // Act
+        var error = await TenantStore(T1).AddAsync([message], Ct);
+
+        // Assert
+        Assert.Equal(
+            ((ErrorType?)Errors.Unavailable, string.Empty, StoppedAdds.GoneAdd, 0),
+            (error?.Type, await StoredIdsAsync(), File.ReadAllText(MarkerOf(message)), FilesUnder(Store.RootPath, "*.tmp")));
+    }
+
+    [Theory]
+    [MemberData(nameof(FiftyRounds))]
+    public async Task AddAsync_MarkerOfAnUnfinishedAddWithItsTemporaryFileFrom8CallersOfTwoStoreInstances_StoresOneFile(int round)
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        StoppedAdds.StopBeforeTheRename(ChannelFolder, MarkerOf(message), MessageFileOf(message)); // a stop between the marker and the rename, so each caller finishes the add
+
+        // Act
+        var errors = await AddFrom8CallersOfTwoStoreInstancesAsync(message);
+
+        // Assert
+        Assert.Equal(
+            (round, 0, $"{message.Delivery.Id}", 0L, 0),
+            (round, errors.Count(static error => error is not null), await StoredIdsAsync(), MarkerLengthOf(message),
+                FilesUnder(Store.RootPath, "*.tmp") + FilesUnder(Store.RootPath, "*.stale")));
     }
 
     [Theory]

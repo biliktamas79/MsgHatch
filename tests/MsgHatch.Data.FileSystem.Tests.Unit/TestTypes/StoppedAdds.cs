@@ -39,6 +39,13 @@ public static class StoppedAdds
         return stopped;
     }
 
+    /// <summary>
+    /// Holds the lock file of the take-overs in the folder of a marker, as another caller that takes a marker over (D535). The
+    /// stream is the lock, so its dispose releases it.
+    /// </summary>
+    public static FileStream HoldTheTakeOverLock(string marker) =>
+        new(Path.Combine(Path.GetDirectoryName(marker)!, "takeover.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
     public static void WriteMarker(string marker, string lines)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
