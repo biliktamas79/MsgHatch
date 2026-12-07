@@ -55,11 +55,17 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         WHERE TenantId = @tenantId AND Id = @id AND Revision = @expectedRevision AND {_noOptOutConflict}
         """;
 
+    /// <summary>
+    /// The lookup of a delivery with one <c>SELECT</c> for each level, so the unique index of the owner seeks each branch: SQLite
+    /// plans each operand of an <c>OR</c> alone, with no tenant and no message type. A row of the user level stores an empty
+    /// company, so the user branch seeks each user id (D522, D534).
+    /// </summary>
     private const string _findForDelivery = $"""
-        {_select} AND MessageType = @messageType AND (
-            Level = 'Default'
-            OR (Level = 'Company' AND CompanyId IN (SELECT value FROM json_each(@companies)))
-            OR (Level = 'User' AND UserId IN (SELECT value FROM json_each(@users))))
+        {_select} AND MessageType = @messageType AND Level = 'Default'
+        UNION ALL
+        {_select} AND MessageType = @messageType AND Level = 'Company' AND CompanyId IN (SELECT value FROM json_each(@companies))
+        UNION ALL
+        {_select} AND MessageType = @messageType AND Level = 'User' AND CompanyId = '' AND UserId IN (SELECT value FROM json_each(@users))
         """;
 
     private const string _filters = """

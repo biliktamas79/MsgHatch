@@ -183,4 +183,30 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
         // Assert
         Assert.Equal(503, CodeOf(error));
     }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_UserBranchOfTheStatement_SearchesTheOwnerIndexForEachUserId()
+    {
+        // Arrange
+        const string planOfTheLookup = """
+            EXPLAIN QUERY PLAN
+            SELECT Id FROM MsgHatchSubscription WHERE TenantId = 't1' AND MessageType = 'OrderShipped' AND Level = 'Default'
+            UNION ALL
+            SELECT Id FROM MsgHatchSubscription WHERE TenantId = 't1' AND MessageType = 'OrderShipped' AND Level = 'Company' AND CompanyId IN (SELECT value FROM json_each('["c1"]'))
+            UNION ALL
+            SELECT Id FROM MsgHatchSubscription WHERE TenantId = 't1' AND MessageType = 'OrderShipped' AND Level = 'User' AND CompanyId = '' AND UserId IN (SELECT value FROM json_each('["u1","u2"]'))
+            """;
+        await Store.AddAsync(Scenario.S1, Ct);
+
+        // Act
+        string[] plan = [.. TestDatabases.Rows(Store.ConnectionString, planOfTheLookup).Select(static row => row[3]!)];
+
+        // Assert
+        Assert.Equal(
+            (true, false),
+            (plan.Contains(
+                    "SEARCH MsgHatchSubscription USING INDEX UX_MsgHatchSubscription_Owner (TenantId=? AND MessageType=? AND Level=? AND CompanyId=? AND UserId=?)",
+                    StringComparer.Ordinal),
+                plan.Any(static detail => detail.StartsWith("SCAN MsgHatchSubscription", StringComparison.Ordinal))));
+    }
 }
