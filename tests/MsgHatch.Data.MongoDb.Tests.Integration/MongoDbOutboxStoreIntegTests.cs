@@ -351,15 +351,16 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     }
 
     [Fact]
-    public async Task ClaimDueAsync_FirstClaim_CreatesThePurgeIndexOfTheStatusAndTheLastTry_D385()
+    public async Task ClaimDueAsync_FirstClaim_CreatesTheFinishIndexOfTheStatusTheFinishTimeAndTheId_D520()
     {
         // Act
         await ClaimAsync();
 
         // Assert
         var indexes = await (await Database.Collection(MongoDbOutboxStore.CollectionName).Indexes.ListAsync(Ct)).ToListAsync(Ct);
-        var purge = Assert.Single(indexes, static index => index["name"] == "IX_MsgHatchOutbox_Purge");
-        Assert.Equal(new BsonDocument { { "delivery.status", 1 }, { "delivery.lastTryAtUtc.t", 1 } }, purge["key"].AsBsonDocument);
+        var finished = Assert.Single(indexes, static index => index["name"] == "IX_MsgHatchOutbox_Finished");
+        Assert.Equal(
+            new BsonDocument { { "delivery.status", 1 }, { "delivery.finishedAtUtc.t", 1 }, { "_id", 1 } }, finished["key"].AsBsonDocument);
     }
 
     private static BsonDocument TimeOf(DateTime time) => new() { { "d", new BsonDateTime(time) }, { "t", time.Ticks } };
@@ -434,5 +435,30 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;
         Assert.Equal((message.Delivery.Id, 0), (delivery.Id, delivery.ClaimCount));
+    }
+
+    [Fact]
+    public async Task PurgeAsync_1000FinishedDocuments_ReadsThroughTheIndexOfTheFinishTime()
+    {
+        // Arrange
+        using var plan = new PurgePlan(server.ConnectionString, Database.Database.DatabaseNamespace.DatabaseName);
+        await TenantStore(T1).AddAsync(FinishedMessages(1000), Ct);
+        await new MongoDbOutboxStore(plan.Database, new MsgHatchJson(TestContentTypes.ARegistry())).PurgeAsync(Now.AddMinutes(-500), maxCount: 100, Ct);
+
+        // Act
+        var stages = await plan.StagesOfTheFindAsync(Ct);
+
+        // Assert
+        Assert.Equal(
+            (false, false, "IX_MsgHatchOutbox_Finished"),
+            (stages.Any(static stage => stage.Stage == "COLLSCAN"), stages.Any(static stage => stage.Stage == "SORT"),
+                string.Join(',', stages.Where(static stage => stage.Stage == "IXSCAN").Select(static stage => stage.IndexName).Distinct())));
+    }
+
+    /// <summary>Finished messages of the 3 final statuses, one each minute before now.</summary>
+    private OutgoingMessage<TestEnvelope>[] FinishedMessages(int count)
+    {
+        DeliveryStatus[] statuses = [DeliveryStatus.Done, DeliveryStatus.Failed, DeliveryStatus.Cancelled];
+        return [.. Enumerable.Range(1, count).Select(minutes => Finished(AMessage(T1), statuses[minutes % 3], Now.AddMinutes(-minutes)))];
     }
 }

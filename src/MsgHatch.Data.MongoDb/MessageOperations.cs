@@ -11,8 +11,8 @@ namespace MsgHatch.Data.MongoDb;
 /// <summary>
 /// The operations that the inbox and the outbox share on their message documents: the field names of the document of
 /// <c>MsgHatchJson</c>, the claim (D103, D121, D144, D187), the filters and the page of a query (D112), the retry
-/// (D111), the purge (D128), and the delivery state of a document. Each filter and sort on a time uses its ticks
-/// <c>t</c> (D185).
+/// (D111), the purge through the stored finish time (D128, D507, D520), and the delivery state of a document. Each filter
+/// and sort on a time uses its ticks <c>t</c> (D185).
 /// </summary>
 internal static class MessageOperations
 {
@@ -25,6 +25,7 @@ internal static class MessageOperations
     public const string LeaseUntilUtc = "delivery.leaseUntilUtc";
     public const string LastError = "delivery.lastError";
     public const string ClaimCount = "delivery.claimCount";
+    public const string FinishedAtUtc = "delivery.finishedAtUtc";
     public const string Tenant = "tenant";
     public const string MessageTypeField = "type";
     public const string Flags = "flags";
@@ -37,6 +38,9 @@ internal static class MessageOperations
     private const string _failed = nameof(DeliveryStatus.Failed);
     private const string _leaseUntilTicks = "delivery.leaseUntilUtc.t";
     private const string _expiresAtTicks = "delivery.expiresAtUtc.t";
+    private const string _finishedAtTicks = "delivery.finishedAtUtc.t";
+
+    private static readonly string[] _finalStatuses = [nameof(DeliveryStatus.Done), _failed, nameof(DeliveryStatus.Cancelled)];
 
     private static readonly FilterDefinitionBuilder<BsonDocument> _filter = Builders<BsonDocument>.Filter;
 
@@ -59,6 +63,24 @@ internal static class MessageOperations
 
     public static CreateIndexModel<BsonDocument> Index(string name, BsonDocument keys, bool unique = false) =>
         new(keys, new CreateIndexOptions { Name = name, Unique = unique });
+
+    /// <summary>
+    /// The purge index of a collection on the status, the finish time, and <c>_id</c>, which gives the finished documents of
+    /// each final status in the order of the purge with no sort stage (D520).
+    /// </summary>
+    public static CreateIndexModel<BsonDocument> FinishIndex(string name) =>
+        Index(name, new BsonDocument { { Status, 1 }, { _finishedAtTicks, 1 }, { Id, 1 } });
+
+    /// <summary>The finish time that a write of a status gives a document: its time for a final status, and null for the status Pending (D520).</summary>
+    public static BsonValue FinishTimeOf(DeliveryStatus status, DateTime timeUtc) =>
+        status == DeliveryStatus.Pending ? BsonNull.Value : BsonDocuments.Time(timeUtc);
+
+    /// <summary>
+    /// The finish time of a pipeline update that sets a final status with no try: the last try time, or else the creation
+    /// time, as <see cref="DeliveryState.FinishedAtUtc"/> gives it (D520).
+    /// </summary>
+    public static readonly BsonDocument LastTryOrCreationTime =
+        new("$ifNull", new BsonArray { "$delivery.lastTryAtUtc", "$delivery.createdAtUtc" });
 
     public static string IdText(Guid id) => id.ToString("D");
 
@@ -115,6 +137,7 @@ internal static class MessageOperations
         delivery["nextTryAtUtc"] = BsonDocuments.Time(state.NextTryAtUtc);
         delivery["leaseUntilUtc"] = BsonDocuments.Time(state.LeaseUntilUtc);
         delivery["expiresAtUtc"] = BsonDocuments.Time(state.ExpiresAtUtc);
+        delivery["finishedAtUtc"] = FinishTimeOf(state.Status, state.FinishedAtUtc());
         var seconds = (int)((state.CreatedAtUtc.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerSecond);
         document.InsertAt(0, new BsonElement(Id, ObjectId.GenerateNewId(seconds)));
         return document;
@@ -269,6 +292,7 @@ internal static class MessageOperations
             { Status, Literal(Pending) },
             { NextTryAtUtc, Literal(BsonDocuments.Time(nowUtc)) },
             { LeaseUntilUtc, BsonNull.Value },
+            { FinishedAtUtc, BsonNull.Value },
             {
                 ClaimCount, new BsonDocument("$cond", new BsonArray
                 {
@@ -282,16 +306,17 @@ internal static class MessageOperations
         return (int)result.MatchedCount;
     }
 
-    /// <summary>Deletes up to <paramref name="maxCount"/> finished documents that finished before a time, those that finished first first (D128).</summary>
+    /// <summary>
+    /// Deletes up to <paramref name="maxCount"/> finished documents that finished before a time, those that finished first
+    /// first (D128). One find reads their ids through the purge index (D520), and a document of an earlier version with no
+    /// finish time stays.
+    /// </summary>
     public static async Task<int> PurgeAsync(IMongoCollection<BsonDocument> documents, DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
-        var finished = _filter.In(Status, [nameof(DeliveryStatus.Done), _failed, nameof(DeliveryStatus.Cancelled)]);
-        var finishedAt = new BsonDocument("$ifNull", new BsonArray { "$delivery.lastTryAtUtc.t", "$delivery.createdAtUtc.t" });
-        var oldest = await documents.Aggregate()
-            .Match(finished)
-            .Project(new BsonDocument("finishedAt", finishedAt))
-            .Match(Builders<BsonDocument>.Filter.Lt("finishedAt", finishedBeforeUtc.Ticks))
-            .Sort(Builders<BsonDocument>.Sort.Ascending("finishedAt").Ascending(Id))
+        var finished = _filter.In(Status, _finalStatuses);
+        var oldest = await documents.Find(_filter.And(finished, _filter.Lt(_finishedAtTicks, finishedBeforeUtc.Ticks)))
+            .Sort(Builders<BsonDocument>.Sort.Ascending(_finishedAtTicks).Ascending(Id))
+            .Project(Builders<BsonDocument>.Projection.Include(Id))
             .Limit(maxCount)
             .ToListAsync(ct);
         if (oldest.Count == 0)
@@ -395,12 +420,13 @@ internal static class MessageOperations
             return;
         }
 
-        await documents.UpdateOneAsync(
-            _filter.Eq(Id, id),
-            Builders<BsonDocument>.Update
-                .Set(Status, _failed)
-                .Set(LeaseUntilUtc, BsonNull.Value)
-                .Set(LastError, $"{error.Type.Name}: {error.Message}"),
-            cancellationToken: ct);
+        var setAside = new BsonDocument("$set", new BsonDocument
+        {
+            { Status, Literal(_failed) },
+            { LeaseUntilUtc, BsonNull.Value },
+            { LastError, Literal($"{error.Type.Name}: {error.Message}") },
+            { FinishedAtUtc, LastTryOrCreationTime },
+        });
+        await documents.UpdateOneAsync(_filter.Eq(Id, id), Pipeline(setAside), cancellationToken: ct);
     }
 }

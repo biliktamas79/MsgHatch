@@ -79,6 +79,10 @@ internal sealed class DoubledDatabase
 
     public static BsonDocument Rendered(UpdateDefinition<BsonDocument> update) => update.Render(_renderArgs).AsBsonDocument;
 
+    /// <summary>The fields of the one <c>$set</c> stage of a pipeline update.</summary>
+    public static BsonDocument SetStageOf(UpdateDefinition<BsonDocument> pipeline) =>
+        Assert.Single(pipeline.Render(_renderArgs).AsBsonArray).AsBsonDocument["$set"].AsBsonDocument;
+
     /// <summary>A cursor of one batch.</summary>
     private sealed class DocumentCursor(IEnumerable<BsonDocument> documents) : IAsyncCursor<BsonDocument>
     {

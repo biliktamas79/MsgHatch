@@ -67,7 +67,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 Index("IX_MsgHatchOutbox_Created", new BsonDocument { { Tenant, 1 }, { CreatedAtTicks, 1 }, { MessageId, 1 } }),
                 Index("IX_MsgHatchOutbox_Target", new BsonDocument { { Tenant, 1 }, { "target.kind", 1 }, { "target.id", 1 }, { CreatedAtTicks, 1 } }),
                 Index("IX_MsgHatchOutbox_Source", new BsonDocument("sourceMessageId", 1)),
-                Index("IX_MsgHatchOutbox_Purge", new BsonDocument { { Status, 1 }, { $"{LastTryAtUtc}.t", 1 } }),
+                FinishIndex("IX_MsgHatchOutbox_Finished"),
             ]);
         _states = new MongoDbStorage(
             database, ChannelStateCollectionName,
@@ -105,7 +105,8 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             .Set(TryCount, publishTry.TryNumber)
             .Set(LastTryAtUtc, BsonDocuments.Time(publishTry.FinishedAtUtc))
             .Set(LeaseUntilUtc, BsonNull.Value)
-            .Set(LastError, BsonDocuments.Text(publishTry.ErrorText()));
+            .Set(LastError, BsonDocuments.Text(publishTry.ErrorText()))
+            .Set(FinishedAtUtc, FinishTimeOf(status, publishTry.FinishedAtUtc));
         if (status == DeliveryStatus.Pending && nextTryAtUtc is { } next)
         {
             update = update.Set(NextTryAtUtc, BsonDocuments.Time(next));
@@ -413,6 +414,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             { LeaseUntilUtc, BsonNull.Value },
             { TryCount, nextTryNumber },
             { LastTryAtUtc, Literal(BsonDocuments.Time(nowUtc)) },
+            { FinishedAtUtc, Literal(BsonDocuments.Time(nowUtc)) },
             { _tries, new BsonDocument("$concatArrays", new BsonArray { "$tries", new BsonArray { cancelledTry } }) },
         });
         return _storage.RunAsync<int>(

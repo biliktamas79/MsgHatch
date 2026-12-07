@@ -32,8 +32,9 @@ public sealed partial class MongoDbInboxStoreUnitTests
         Assert.Equal([readable["delivery"]["id"].AsString], result.Value.Messages.Select(static message => message.Delivery.Id.ToString("D")));
         var update = Assert.Single(_database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateOneAsync)));
         Assert.Equal(
-            (new BsonDocument("_id", unreadable["_id"]).ToJson(), "Failed"),
-            (DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)update[0]!).ToJson(), DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)update[1]!)["$set"]["delivery.status"].AsString));
+            (new BsonDocument("_id", unreadable["_id"]).ToJson(), new BsonDocument("$literal", "Failed").ToJson()),
+            (DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)update[0]!).ToJson(),
+                DoubledDatabase.SetStageOf((UpdateDefinition<BsonDocument>)update[1]!)["delivery.status"].ToJson()));
     }
 
     [Fact]

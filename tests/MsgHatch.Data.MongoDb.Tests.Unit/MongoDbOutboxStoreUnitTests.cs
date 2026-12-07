@@ -41,6 +41,11 @@ public sealed class MongoDbOutboxStoreUnitTests
 
     private static readonly DateTime _to = new(2030, 1, 2, 0, 0, 0, DateTimeKind.Utc);
 
+    private static readonly DateTime _finishedAtUtc = new(2030, 1, 1, 0, 0, 5, DateTimeKind.Utc);
+
+    private static readonly BsonDocument _finishedAtDocument =
+        BsonDocument.Parse("{ d: ISODate('2030-01-01T00:00:05Z'), t: NumberLong('640290528050000000') }");
+
     private readonly DoubledDatabase _database = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -57,6 +62,14 @@ public sealed class MongoDbOutboxStoreUnitTests
             "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, sourceMessageId: '11111111-1111-1111-1111-111111111111' }"
         },
         { "a message type", new OutboxQuery(Type: new MessageType("TestEvent")), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, type: 'TestEvent' }" },
+    };
+
+    public static TheoryData<string, PublishOutcome, DateTime?, string, BsonValue> RecordedFinishTimeRows => new()
+    {
+        { "success", PublishOutcome.Succeeded, null, "Done", _finishedAtDocument },
+        { "transient error with a next try", PublishOutcome.TransientError, new DateTime(2030, 1, 1, 0, 1, 0, DateTimeKind.Utc), "Pending", BsonNull.Value },
+        { "transient error with no next try", PublishOutcome.TransientError, null, "Failed", _finishedAtDocument },
+        { "permanent error", PublishOutcome.PermanentError, null, "Failed", _finishedAtDocument },
     };
 
     [Theory]
@@ -186,16 +199,46 @@ public sealed class MongoDbOutboxStoreUnitTests
     }
 
     [Fact]
-    public async Task QueryAsync_FirstCall_CreatesThePurgeIndexOfTheStatusAndTheLastTry_D385()
+    public async Task QueryAsync_FirstCall_CreatesTheFinishIndexOfTheStatusTheFinishTimeAndTheId_D520()
     {
         // Act
         await Store().For(_t1).QueryAsync(new OutboxQuery(), Ct);
 
         // Assert
-        var purge = Assert.Single(IndexesCreated(), static index => index.Options.Name == "IX_MsgHatchOutbox_Purge");
+        var finished = Assert.Single(IndexesCreated(), static index => index.Options.Name == "IX_MsgHatchOutbox_Finished");
         Assert.Equal(
-            new BsonDocument { { "delivery.status", 1 }, { "delivery.lastTryAtUtc.t", 1 } },
-            ((BsonDocumentIndexKeysDefinition<BsonDocument>)purge.Keys).Document);
+            new BsonDocument { { "delivery.status", 1 }, { "delivery.finishedAtUtc.t", 1 }, { "_id", 1 } },
+            ((BsonDocumentIndexKeysDefinition<BsonDocument>)finished.Keys).Document);
+    }
+
+    [Theory]
+    [MemberData(nameof(RecordedFinishTimeRows))]
+    public async Task RecordTryAsync_TryOfTheRow_WritesTheFinishTimeOfTheStatusAfterTheTry_D520(
+        string row, PublishOutcome outcome, DateTime? nextTryAtUtc, string status, BsonValue expected)
+    {
+        // Arrange
+        var message = TestMessages.AnOutgoingMessage(tenant: _t1.Tenant);
+        var publishTry = new PublishTry(message.Delivery.Id, 1, _from, _finishedAtUtc, outcome, ProviderMessageId: null, ErrorCode: null, ErrorName: null, ErrorMessage: null);
+
+        // Act
+        await Store().RecordTryAsync(message, publishTry, nextTryAtUtc, Ct);
+
+        // Assert
+        var set = DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)Assert.Single(_database.CallsOf(_outbox, nameof(IMongoCollection<>.UpdateOneAsync)))[1]!)["$set"];
+        Assert.Equal((row, status, expected), (row, set["delivery.status"].AsString, set["delivery.finishedAtUtc"]));
+    }
+
+    [Fact]
+    public async Task CancelAsync_PendingMessage_WritesTheTimeOfTheCancelAsTheFinishTime_D520()
+    {
+        // Act
+        await Store().For(_t1).CancelAsync([Guid.NewGuid()], _finishedAtUtc, Ct);
+
+        // Assert
+        var update = Assert.Single(_database.CallsOf(_outbox, nameof(IMongoCollection<>.UpdateManyAsync)));
+        Assert.Equal(
+            new BsonDocument("$literal", _finishedAtDocument),
+            DoubledDatabase.SetStageOf((UpdateDefinition<BsonDocument>)update[1]!)["delivery.finishedAtUtc"]);
     }
 
     [Fact]
@@ -230,7 +273,7 @@ public sealed class MongoDbOutboxStoreUnitTests
         // Assert
         Assert.Equal(
             ["UX_MsgHatchOutbox_Id", "IX_MsgHatchOutbox_Due", "IX_MsgHatchOutbox_Created", "IX_MsgHatchOutbox_Target", "IX_MsgHatchOutbox_Source",
-                "IX_MsgHatchOutbox_Purge"],
+                "IX_MsgHatchOutbox_Finished"],
             IndexesCreated().Select(static index => index.Options.Name));
     }
 

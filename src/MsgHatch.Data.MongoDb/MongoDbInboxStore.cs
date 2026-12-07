@@ -42,6 +42,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
                 Index("UX_MsgHatchInbox_Key", new BsonDocument { { Tenant, 1 }, { MessageId, 1 } }, unique: true),
                 DueIndex("IX_MsgHatchInbox_Due"),
                 Index("IX_MsgHatchInbox_Created", new BsonDocument { { Tenant, 1 }, { CreatedAtTicks, 1 }, { MessageId, 1 } }),
+                FinishIndex("IX_MsgHatchInbox_Finished"),
             ]);
         _json = json;
     }
@@ -74,7 +75,8 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
                 .Set(Status, nameof(DeliveryStatus.Done))
                 .Inc(TryCount, 1)
                 .Set(LastTryAtUtc, BsonDocuments.Time(triedAtUtc))
-                .Set(LeaseUntilUtc, BsonNull.Value),
+                .Set(LeaseUntilUtc, BsonNull.Value)
+                .Set(FinishedAtUtc, BsonDocuments.Time(triedAtUtc)),
             ct);
     }
 
@@ -83,12 +85,14 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
+        var status = nextTryAtUtc is null ? DeliveryStatus.Failed : DeliveryStatus.Pending;
         var update = Builders<BsonDocument>.Update
-            .Set(Status, (nextTryAtUtc is null ? DeliveryStatus.Failed : DeliveryStatus.Pending).ToString())
+            .Set(Status, status.ToString())
             .Inc(TryCount, 1)
             .Set(LastTryAtUtc, BsonDocuments.Time(triedAtUtc))
             .Set(LeaseUntilUtc, BsonNull.Value)
-            .Set(LastError, error);
+            .Set(LastError, error)
+            .Set(FinishedAtUtc, FinishTimeOf(status, triedAtUtc));
         return UpdateAsync(message, nextTryAtUtc is { } next ? update.Set(NextTryAtUtc, BsonDocuments.Time(next)) : update, ct);
     }
 
@@ -207,13 +211,23 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
             ct);
     }
 
-    private ValueTask<ErrorOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-        _storage.RunAsync<int>(
+    /// <summary>
+    /// Cancels the pending documents of the ids with no active lease. A cancelled received message gets no try, so one pipeline
+    /// update gives each document its last try time, or else its creation time, as the finish time (D520).
+    /// </summary>
+    private ValueTask<ErrorOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+    {
+        var cancel = new BsonDocument("$set", new BsonDocument
+        {
+            { Status, Literal(nameof(DeliveryStatus.Cancelled)) },
+            { LeaseUntilUtc, BsonNull.Value },
+            { FinishedAtUtc, LastTryOrCreationTime },
+        });
+        return _storage.RunAsync<int>(
             async () => (int)(await _storage.Documents.UpdateManyAsync(
-                _filter.And(OfIds(key, ids), _filter.Eq(Status, Pending), NoActiveLease(nowUtc)),
-                Builders<BsonDocument>.Update.Set(Status, nameof(DeliveryStatus.Cancelled)).Set(LeaseUntilUtc, BsonNull.Value),
-                cancellationToken: ct)).MatchedCount,
+                _filter.And(OfIds(key, ids), _filter.Eq(Status, Pending), NoActiveLease(nowUtc)), Pipeline(cancel), cancellationToken: ct)).MatchedCount,
             ct);
+    }
 
     private static ReceivedMessageSummary SummaryOf(BsonDocument document) =>
         new(DeliveryOf(document), TenantOf(document[Tenant]), new MessageType(document[MessageTypeField].AsString), document["contentVersion"].AsInt32,

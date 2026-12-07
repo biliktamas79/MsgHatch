@@ -350,4 +350,61 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var delivery = Assert.Single(page.Value.Items).Delivery;
         Assert.Equal((message.Delivery.Id, 0), (delivery.Id, delivery.ClaimCount));
     }
+
+    [Fact]
+    public async Task PurgeAsync_1000FinishedDocuments_ReadsThroughTheIndexOfTheFinishTime()
+    {
+        // Arrange
+        using var plan = new PurgePlan(server.ConnectionString, Database.Database.DatabaseNamespace.DatabaseName);
+        await AddFinishedMessagesAsync(1000);
+        await new MongoDbInboxStore(plan.Database, new MsgHatchJson(TestContentTypes.ARegistry())).PurgeAsync(Now.AddMinutes(-500), maxCount: 100, Ct);
+
+        // Act
+        var stages = await plan.StagesOfTheFindAsync(Ct);
+
+        // Assert
+        Assert.Equal(
+            (false, false, "IX_MsgHatchInbox_Finished"),
+            (stages.Any(static stage => stage.Stage == "COLLSCAN"), stages.Any(static stage => stage.Stage == "SORT"),
+                string.Join(',', stages.Where(static stage => stage.Stage == "IXSCAN").Select(static stage => stage.IndexName).Distinct())));
+    }
+
+    [Fact]
+    public async Task PurgeAsync_CancelledInboxMessageWithNoTry_UsesItsCreationTime()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        Time.Advance(TimeSpan.FromDays(1));
+        await TenantStore(T1).CancelAsync([message.Delivery.Id], Now, Ct);
+
+        // Act
+        var purged = await Store.PurgeAsync(message.Delivery.CreatedAtUtc.AddSeconds(1), maxCount: 10, Ct);
+
+        // Assert
+        Assert.Equal((1, 0), (purged.Value, (await TestData.GetStoredAsync(Ct)).Count));
+    }
+
+    [Fact]
+    public async Task PurgeAsync_MessageThatARetryMadePendingAgain_IsNotDeleted()
+    {
+        // Arrange
+        var message = await AddAsync(Finished(AMessage(T1), DeliveryStatus.Failed, Now.AddDays(-1)));
+        await TenantStore(T1).RetryAsync([message.Delivery.Id], Now, addedTries: 1, Ct);
+
+        // Act
+        var purged = await Store.PurgeAsync(Now.AddDays(1), maxCount: 10, Ct);
+
+        // Assert
+        Assert.Equal((0, DeliveryStatus.Pending), (purged.Value, (await StoredAsync(message)).Delivery.Status));
+    }
+
+    /// <summary>Adds finished messages of the 3 final statuses, one each minute before now.</summary>
+    private async Task AddFinishedMessagesAsync(int count)
+    {
+        DeliveryStatus[] statuses = [DeliveryStatus.Done, DeliveryStatus.Failed, DeliveryStatus.Cancelled];
+        foreach (var minutes in Enumerable.Range(1, count))
+        {
+            await AddAsync(Finished(AMessage(T1), statuses[minutes % 3], Now.AddMinutes(-minutes)));
+        }
+    }
 }

@@ -707,8 +707,8 @@ An app with its own `DbContext` adds an event to the inbox in the transaction of
 
 | Collection | Documents | Indexes |
 |---|---|---|
-| `MsgHatchInbox` | One document for each received message | `UX_MsgHatchInbox_Key`, unique on `(tenant, delivery.id)`. `IX_MsgHatchInbox_Due` on `(delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"` (D104). `IX_MsgHatchInbox_Created` on `(tenant, delivery.createdAtUtc.t, delivery.id)`. |
-| `MsgHatchOutbox` | One document for each outgoing message | `UX_MsgHatchOutbox_Id`, unique on `delivery.id`. `IX_MsgHatchOutbox_Due` on `(channel, delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"`. `IX_MsgHatchOutbox_Created`, `IX_MsgHatchOutbox_Target` on `(tenant, target.kind, target.id, delivery.createdAtUtc.t)`, and `IX_MsgHatchOutbox_Source` on `sourceMessageId`. From phase 64, `IX_MsgHatchOutbox_Purge` on `(delivery.status, delivery.lastTryAtUtc.t)` serves the purge (D385). |
+| `MsgHatchInbox` | One document for each received message | `UX_MsgHatchInbox_Key`, unique on `(tenant, delivery.id)`. `IX_MsgHatchInbox_Due` on `(delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"` (D104). `IX_MsgHatchInbox_Created` on `(tenant, delivery.createdAtUtc.t, delivery.id)`. `IX_MsgHatchInbox_Finished` on `(delivery.status, delivery.finishedAtUtc.t, _id)` serves the purge (D520). |
+| `MsgHatchOutbox` | One document for each outgoing message | `UX_MsgHatchOutbox_Id`, unique on `delivery.id`. `IX_MsgHatchOutbox_Due` on `(channel, delivery.nextTryAtUtc.t, _id)` with the filter `delivery.status: "Pending"`. `IX_MsgHatchOutbox_Created`, `IX_MsgHatchOutbox_Target` on `(tenant, target.kind, target.id, delivery.createdAtUtc.t)`, and `IX_MsgHatchOutbox_Source` on `sourceMessageId`. `IX_MsgHatchOutbox_Finished` on `(delivery.status, delivery.finishedAtUtc.t, _id)` serves the purge (D520). |
 | `MsgHatchChannelState` | One document for each state row, with the ObjectId of `SinceUtc` as `_id`, and `channel`, `version`, `kind`, `sinceUtc`, `previousKind`, `previousDurationMs` (a 64-bit integer), `reason`, `nextCheckAtUtc`, `errorCode`, `errorName`, and `note` (D277) | `UX_MsgHatchChannelState_Version`, unique on `(channel, version)` |
 | `MsgHatchChannelEntry`, `MsgHatchMessageTypeEntry` | One document for each registry entry, with the name as `_id` (section 4.20 of the design) | Only `_id` |
 | `MsgHatchTenantEntry` | One document for each tenant of the tenant registry, with the tenant id as `_id` (section 1.12) | Only `_id` |
@@ -718,6 +718,7 @@ An app with its own `DbContext` adds an event to the inbox in the transaction of
 - A collection that a person drops while the process runs comes back at the next write with only the index `_id_`. It gets its indexes again at the next start of the process (F-9 of D385). MongoDB 8.3.7 gives no error, also no `NamespaceNotFound`, for a find, an update, a delete, an aggregation, a count, or an insert on a dropped collection, so the store cannot see the drop (checked fact of phase 65).
 - Each collection reads the primary and writes with the write concern `majority`, whatever the client of the host sets (F-1 of D385). So a claim reads the state of the last write, and an update gives its counts. With the write concern `w: 0`, the driver 3.14.1 throws `NotSupportedException` at a read of `MatchedCount` or `DeletedCount` (checked fact of phase 65).
 - The claim index has `_id` as its last key. On MongoDB 8.3.7, a claim with the index on `(channel, delivery.nextTryAtUtc.t)` only has a `SORT` stage that reads each due document, and with `_id` as the last key, the plan stops after the `LIMIT` with no sort (checked fact of phase 19).
+- The purge index has `_id` as its last key too. On MongoDB 8.3.7 with 1,000 finished documents, the find of the purge has the stages `LIMIT`, `PROJECTION_DEFAULT`, and `SORT_MERGE` of 3 `IXSCAN` stages of the purge index, one for each final status, with no `FETCH`, no `SORT`, and no `COLLSCAN`. With the index on `(delivery.status, delivery.finishedAtUtc.t)` only, the plan has a `SORT` stage after a `FETCH` (checked fact of phase 80). Up to phase 79b, the outbox had the index `IX_MsgHatchOutbox_Purge` on `(delivery.status, delivery.lastTryAtUtc.t)`, which only the purge used. The code does not create it now, and a database of an earlier version keeps it until a person drops it. The new indexes have new names, so the two key lists never have one name (D520).
 - No collection keeps a schema version of the store. Each message document has `schemaVersion` and `contentVersion`, and each index has a name, so a later version can change an index by its name.
 
 ### 5.2 Message format
@@ -742,7 +743,7 @@ An outgoing message with one failed try, in the shell syntax of MongoDB:
     lastTryAtUtc: { d: ISODate("2026-10-31T08:00:01Z"), t: NumberLong("639290304010000000") },
     nextTryAtUtc: { d: ISODate("2026-10-31T08:00:06Z"), t: NumberLong("639290304060000000") },
     leaseUntilUtc: null, expiresAtUtc: null, lastError: "RateLimited: Maximum sending rate exceeded.",
-    claimCount: 1
+    claimCount: 1, finishedAtUtc: null
   },
   sourceMessageId: "0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9", tenant: null, type: "OrderShipped", channel: "Email",
   target: { kind: "User", id: "1" }, contentType: "Email:OrderShippedEmail", contentVersion: 1, flags: NumberLong("0"),
@@ -763,6 +764,8 @@ An outgoing message with one failed try, in the shell syntax of MongoDB:
 
 `delivery.claimCount` is a 32-bit integer (D515). An add writes the count of the message, 0 for a new message. A document of an earlier version has no such field, and reads as the count 0.
 
+`delivery.finishedAtUtc` is the finish time of a document with a final status, as `{ d, t }`: `lastTryAtUtc`, or `createdAtUtc` for a message with no try, as `DeliveryState.FinishedAtUtc()` gives it. It is null for a pending document (D507, D520). It is a field of the store only: `MsgHatchJson` does not write it, and a read of a message ignores it. Each write of a status writes it: an add from the state of the message, a recorded try, a complete, a fail, a cancel, the set-aside of a claim, and a retry.
+
 To read a message, the store converts the BSON document back into the JSON document of `MsgHatchJson`, with no `_id` and no `tries`. A sub-document with only `d` as a date and `t` as a 64-bit integer becomes the ISO 8601 text of `t`. JSON has no BSON date, so a sub-document from JSON never has this shape. A value of a BSON type that JSON does not have, for example an ObjectId that a person wrote into an event, gives `Errors.SerializationFailed` for that document only.
 
 ### 5.3 Publish tries
@@ -776,7 +779,9 @@ db.MsgHatchOutbox.updateOne(
 ```
 
 - No matched document means that the try is already recorded, or that the message is not stored. Only then a count reads whether the id is stored, and an id that is not stored gives `Errors.NotFound`.
-- The cancel of outgoing messages is one `updateMany` with an aggregation pipeline. `$concatArrays` appends the cancelled try with the try number `{ $add: ["$delivery.tryCount", 1] }`, so each document gets its next try number in the same update. Each value of the try is in `$literal`, so a text that starts with `$` stays a text.
+- The `$set` of a recorded try also writes `delivery.finishedAtUtc`: the finish time of the try for a final status, and null for the status `Pending` (D520). `CompleteAsync` and `FailAsync` of the inbox do the same with the time of the try.
+- The cancel of outgoing messages is one `updateMany` with an aggregation pipeline. `$concatArrays` appends the cancelled try with the try number `{ $add: ["$delivery.tryCount", 1] }`, so each document gets its next try number in the same update. Each value of the try is in `$literal`, so a text that starts with `$` stays a text. The time of the cancel is `lastTryAtUtc` and `finishedAtUtc`.
+- The cancel of received messages records no try. It is one `updateMany` with an aggregation pipeline that writes `{ $ifNull: ["$delivery.lastTryAtUtc", "$delivery.createdAtUtc"] }` into `delivery.finishedAtUtc` (D520).
 
 ### 5.4 Claim pattern
 
@@ -792,12 +797,12 @@ db.MsgHatchOutbox.findOneAndUpdate(
 1. The outbox claim first reads the latest state document of its channel. With a down document, it claims nothing, and returns its down state as `ClaimResult.Down` (D106).
 2. Each call takes the due message with the earliest due time, and of these the one with the lowest `_id` (D144, D187). It sets the due time and the lease end to the end of the lease (D103), and adds 1 to `delivery.claimCount` (D515). `$inc` makes the field with the value 1 in a document of an earlier version, and `returnDocument: "after"` gives the document with the new count. Each call is atomic, so two parallel claims get different messages. The outbox claim reads no `tries`, because the claim does not use the history of the tries (F-11 of D385).
 3. A stop between two calls leaves only the messages that the store already claimed leased, so no message waits for more than one lease.
-4. A claimed document that the code cannot read stays out of the result. A transient error, for example a newer version, keeps it leased for a newer instance. A permanent error sets the status `Failed`, ends the lease, and writes `{ErrorName}: {message}` into `lastError`.
+4. A claimed document that the code cannot read stays out of the result. A transient error, for example a newer version, keeps it leased for a newer instance. A permanent error sets the status `Failed`, ends the lease, and writes `{ErrorName}: {message}` into `lastError`, with one pipeline update that gives `delivery.finishedAtUtc` the value `$ifNull` of `lastTryAtUtc` and `createdAtUtc` (D520).
 5. When the claim takes fewer than `maxCount` documents, a query reads the earliest due time of the pending documents as `NextDueAtUtc`. Else `NextDueAtUtc` is now.
 
 A release (D457) is one unordered `bulkWrite` with one `updateOne` for each message with a lease end. Its filter has the key of the message and the lease end, as the filter of `CompleteAsync`. Its update also has `$inc: { "delivery.claimCount": -1 }` (D515). The count is the number of the changed documents.
 
-The retry of the delivery management is one `updateMany` with an aggregation pipeline. It sets `delivery.claimCount` to `$delivery.tryCount` for a failed document, and keeps the count of a pending document, with `$ifNull` for a document that has no such field (D515).
+The retry of the delivery management is one `updateMany` with an aggregation pipeline. It sets `delivery.claimCount` to `$delivery.tryCount` for a failed document, and keeps the count of a pending document, with `$ifNull` for a document that has no such field (D515). It sets `delivery.finishedAtUtc` to null (D520).
 
 A state row is one `insertOne`, and a duplicate key of the unique index means that another caller added the version first. So no change needs a transaction, also on a server with no replica set (D277). `TryStartChannelCheckAsync` is one `updateOne` of the latest version with the condition `nextCheckAtUtc.t <= now`. The collection `MsgHatchChannelDown` of an earlier phase stays unused.
 
@@ -807,7 +812,7 @@ A state row is one `insertOne`, and a duplicate key of the unique index means th
 - The tenant is the field `tenant`, with null for no tenant. A unique index treats null as one value, so the store needs no empty text for no tenant.
 - `AddAsync` is one unordered `insertMany` with no transaction, which skips each document whose key is stored (D186). So a second add of a key changes nothing, also from a parallel caller, and the stores work on a server with no replica set. A server failure can store a part of a batch. The next add of the same messages adds the rest.
 - A query is one `find` with the filters, the sort `delivery.createdAtUtc.t` descending and `delivery.id` descending (D112), and a projection with no content. A limit below 1 gives `Errors.ValidationFailed`, because MongoDB reads each document for the limit 0 (D385). A retry is one `updateMany` with a pipeline that gives a failed message new tries with `$cond` (D111).
-- A purge reads the finished documents in the order of their finish time, `$ifNull` of `lastTryAtUtc.t` and `createdAtUtc.t`, up to `maxCount`, and deletes these documents with a filter that they are still finished (D128). A count is one aggregation with `$group` by the message type, the channel, the status, and the test flag, and `$min` of the due time of the pending documents (D164).
+- A purge reads the ids of up to `maxCount` finished documents with one `find` through the purge index: the 3 final statuses, `delivery.finishedAtUtc.t` below the ticks of the limit, the sort `delivery.finishedAtUtc.t` and then `_id`, and the projection `_id`. Then it deletes the documents of these ids that are still finished (D128, D520). A finished document of an earlier version has no `delivery.finishedAtUtc`, so the purge does not delete it. No package of an earlier version is published, so the stores have no step that writes the field into such a document. A count is one aggregation with `$group` by the message type, the channel, the status, and the test flag, and `$min` of the due time of the pending documents (D164).
 
 ### 5.6 Subscription store
 
