@@ -10,13 +10,18 @@ namespace MsgHatch.AdminUI;
 /// <see cref="AuthenticationStateProvider"/>, and keeps no result. Only for a caller that the policy admits does the page
 /// run its lifecycle methods. So a caller that the policy refuses gets an empty page, and the page reads no API, also in a
 /// host whose router uses a plain <c>RouteView</c>. A host with no authorization services gets an exception of the page.
-/// At each change of the authentication state, it asks the policy again with the user of the new state, and a refused caller
-/// gets a forced load of the address of the page, so the check of the new load gives the empty page (D501). A page with its
-/// own dispose overrides <see cref="Dispose(bool)"/> and calls the base method.
+/// At each change of the authentication state, it asks the policy again with the user of the new state. A caller that the
+/// policy refuses gets a forced load of the address of the page, so the check of the new load gives the empty page (D501).
+/// The page keeps the result of its last check only for this decision: it forces a load only when its last check admitted
+/// the caller, so a page that is already empty for a refused caller gets no more load. After its dispose, the page does
+/// nothing for a change, also for a state that was pending at the dispose (D528). A page with its own dispose overrides
+/// <see cref="Dispose(bool)"/> and calls the base method.
 /// </summary>
 public abstract class AdminPageBase : ComponentBase, IDisposable
 {
     private bool _listens;
+    private bool _disposed;
+    private bool _lastCheckAdmitted;
 
     [Inject]
     private AuthenticationStateProvider AuthenticationState { get; set; } = default!;
@@ -54,7 +59,13 @@ public abstract class AdminPageBase : ComponentBase, IDisposable
     /// <param name="disposing">True for a call of <see cref="Dispose()"/>.</param>
     protected virtual void Dispose(bool disposing)
     {
-        if (disposing && _listens)
+        if (!disposing)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_listens)
         {
             AuthenticationState.AuthenticationStateChanged -= OnAuthenticationStateChanged;
             _listens = false;
@@ -76,7 +87,14 @@ public abstract class AdminPageBase : ComponentBase, IDisposable
     {
         try
         {
-            if (!await AdmitsAsync(await newState))
+            var state = await newState;
+            if (_disposed)
+            {
+                return;
+            }
+
+            var showedThePage = _lastCheckAdmitted;
+            if (!await AdmitsAsync(state) && showedThePage && !_disposed)
             {
                 Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
             }
@@ -88,5 +106,5 @@ public abstract class AdminPageBase : ComponentBase, IDisposable
     }
 
     private async Task<bool> AdmitsAsync(AuthenticationState state) =>
-        (await Authorization.AuthorizeAsync(state.User, AdminUIPolicy.Name)).Succeeded;
+        _lastCheckAdmitted = (await Authorization.AuthorizeAsync(state.User, AdminUIPolicy.Name)).Succeeded;
 }

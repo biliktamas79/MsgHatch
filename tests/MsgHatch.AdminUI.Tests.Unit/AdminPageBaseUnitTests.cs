@@ -134,6 +134,65 @@ public sealed class AdminPageBaseUnitTests : RegistryPageContext
         Assert.Empty(navigation.History);
     }
 
+    [Fact]
+    public void AuthenticationStateChanged_RefusedCallerOfAPageThatIsEmptyForARefusedCaller_ForcesNoLoad_D528()
+    {
+        // Arrange
+        var authorization = APolicyThatAdmits();
+        Refuses(authorization); // the first check refuses the caller, so the page is empty
+        var cut = Render<ChannelListPage>();
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+
+        // Act
+        Caller.SetAuthorized("other user");
+
+        // Assert
+        cut.WaitForAssertion(() => authorization.Received(1).AuthorizeAsync(
+            Arg.Is<ClaimsPrincipal>(static user => user.Identity!.Name == "other user"), Arg.Any<object?>(), AdminUIPolicy.Name));
+        Assert.Empty(navigation.History);
+    }
+
+    [Fact]
+    public void AuthenticationStateChanged_SecondRefusedChange_ForcesNoSecondLoad_D528()
+    {
+        // Arrange
+        var authorization = APolicyThatAdmits();
+        var cut = Render<ChannelListPage>();
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        Refuses(authorization);
+        Caller.SetAuthorized("refused user");
+        cut.WaitForAssertion(() => Assert.Single(navigation.History));
+
+        // Act
+        Caller.SetAuthorized("other refused user");
+
+        // Assert
+        cut.WaitForAssertion(() => authorization.Received(1).AuthorizeAsync(
+            Arg.Is<ClaimsPrincipal>(static user => user.Identity!.Name == "other refused user"), Arg.Any<object?>(), AdminUIPolicy.Name));
+        Assert.Single(navigation.History);
+    }
+
+    [Fact]
+    public async Task AuthenticationStateChanged_StateThatEndsAfterTheDispose_AsksNoPolicyAndForcesNoLoad_D528()
+    {
+        // Arrange
+        var authorization = APolicyThatAdmits();
+        Render<ChannelListPage>();
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        Caller.SetAuthorizing(); // the handler of the page waits for the new state
+        await DisposeComponentsAsync();
+        authorization.ClearReceivedCalls();
+        Refuses(authorization);
+
+        // Act
+        Caller.SetAuthorized("refused user");
+        await Renderer.Dispatcher.InvokeAsync(static () => { }); // the handler continues on the dispatcher, so this call ends after it
+
+        // Assert
+        await authorization.DidNotReceiveWithAnyArgs().AuthorizeAsync(default!, default, default(string)!);
+        Assert.Empty(navigation.History);
+    }
+
     [Theory]
     [MemberData(nameof(PageRows))]
     public async Task Dispose_AfterTheDispose_AChangeAsksNoPolicy(Type page)
