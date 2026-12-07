@@ -213,6 +213,7 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
             ScenarioContentTypes.SettingsJson, TestHost.NewFakeTime());
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var call = store.AddAsync(Scenario.S6, cancel.Token).AsTask();
+        await failures.FirstSave.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
         // Act
         await cancel.CancelAsync();

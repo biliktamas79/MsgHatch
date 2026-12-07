@@ -15,16 +15,23 @@ internal sealed class TransientSaveFailureInterceptor(int failures, TimeProvider
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly List<DateTimeOffset> _saveTimes = [];
+    private readonly TaskCompletionSource _firstSave = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public int Saves => _saveTimes.Count;
 
     /// <summary>The time of the clock at each save, in the order of the saves.</summary>
     public IReadOnlyList<DateTimeOffset> SaveTimes => _saveTimes;
 
+    /// <summary>
+    /// Completes at the first save, so a test knows that the write passed the gate of one try at a time of the store (D539).
+    /// </summary>
+    public Task FirstSave => _firstSave.Task;
+
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         _saveTimes.Add(_time.GetUtcNow());
+        _firstSave.TrySetResult();
         return _saveTimes.Count <= failures
             ? throw new InvalidOperationException(
                 "An exception has been raised that is likely due to a transient failure.", new DbUpdateException("could not serialize access"))
