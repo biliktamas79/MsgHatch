@@ -109,7 +109,7 @@ public sealed class EntityFrameworkMigrationExtensionsUnitTests : IDisposable
         await context.Database.MigrateAsync(target, Ct);
 
         // Assert
-        Assert.Equal((row, "20261207184055_Initial"), (row,Assert.Single(_database.Rows("SELECT MigrationId FROM __StoreMigrations"))[0]));
+        Assert.Equal((row, "20261207184055_Initial"), (row, Assert.Single(_database.Rows("SELECT MigrationId FROM __StoreMigrations"))[0]));
     }
 
     [Fact]
