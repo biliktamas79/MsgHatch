@@ -838,19 +838,26 @@ public sealed partial class MsgHatchBuilder
         Setup.CachesTenants ? new TenantRegistryStoreCachingWrapper(store, services.GetRequiredService<TenantCache>()) : store;
 
     /// <summary>
-    /// Registers the options, the default backend in this process, and the cache of the tenant cache (D412). A backend of
+    /// Registers the options, the default backend in this process, and the cache of the tenant cache (D412), at the first
+    /// call only. A value in code applies at each call with <c>PostConfigure</c>, so it wins over the configuration in each
+    /// order of the calls (D558). A backend of
     /// <see cref="UseTenantCache(Func{IServiceProvider, ITenantCacheBackend}, Action{TenantCacheOptions}?, string?)"/> wins in
     /// each order of the calls.
     /// </summary>
     private void AddTenantCache(Action<TenantCacheOptions>? configure)
     {
-        var options = Services.AddOptions<TenantCacheOptions>().BindConfiguration(SectionPathOf(TenantCacheOptions.SectionKey));
         if (configure is not null)
         {
-            options.Configure(configure);
+            Services.PostConfigure(configure);
         }
 
-        options.ValidateOnStart();
+        if (Setup.TenantCacheAdded)
+        {
+            return;
+        }
+
+        Setup.TenantCacheAdded = true;
+        Services.AddOptions<TenantCacheOptions>().BindConfiguration(SectionPathOf(TenantCacheOptions.SectionKey)).ValidateOnStart();
         Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TenantCacheOptions>, TenantCacheOptionsValidator>());
         Services.TryAddSingleton<ITenantCacheBackend>(static services => new InMemoryTenantCacheBackend(services.GetRequiredService<TimeProvider>()));
         Services.TryAddSingleton(static services => new TenantCache(

@@ -46,6 +46,9 @@ internal sealed class MsgHatchSetup(string configSectionPath)
                 || (selection.Service == typeof(ITenantSource) && selection.SetupMethod == nameof(MsgHatchBuilder.UseStoredTenants)))
             .Select(static selection => selection.SetupMethod);
 
+    /// <summary>True after the first call that registered the options and the services of the tenant cache (D558).</summary>
+    public bool TenantCacheAdded { get; set; }
+
     public bool CachesTenants => TenantCacheMethods.Any();
 
     public void Select(Type service, string setupMethod) => Selections.Add(new ImplementationSelection(service, setupMethod));

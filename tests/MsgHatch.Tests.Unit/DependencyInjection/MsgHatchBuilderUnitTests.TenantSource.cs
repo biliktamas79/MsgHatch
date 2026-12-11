@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MsgHatch.Domain.Caching;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -262,4 +263,44 @@ public sealed partial class MsgHatchBuilderUnitTests
         Assert.IsType<FixedTenantSource>(source);
         Assert.Equal([_t1.Tenant!.Value], tenants.Value);
     }
+
+    [Fact]
+    public async Task UseTenantCacheThenUseStoredTenants_ValueInCodeAndInTheConfiguration_TheValueInCodeWins()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: TenantCacheConfiguration());
+        services.AddMsgHatch().UseInMemoryStores()
+            .UseTenantCache(static _ => Substitute.For<ITenantCacheBackend>(), static o => o.Expiration = TimeSpan.FromSeconds(10))
+            .UseStoredTenants();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TenantCacheOptions>>().Value;
+
+        // Assert
+        Assert.Equal((TimeSpan.FromSeconds(10), "configured:tenants"), (options.Expiration, options.KeyPrefix));
+    }
+
+    [Fact]
+    public async Task UseStoredTenantsThenUseTenantCache_ValueInCodeAndInTheConfiguration_TheValueInCodeWins()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: TenantCacheConfiguration());
+        services.AddMsgHatch().UseInMemoryStores()
+            .UseStoredTenants()
+            .UseTenantCache(static _ => Substitute.For<ITenantCacheBackend>(), static o => o.Expiration = TimeSpan.FromSeconds(10));
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TenantCacheOptions>>().Value;
+
+        // Assert
+        Assert.Equal((TimeSpan.FromSeconds(10), "configured:tenants"), (options.Expiration, options.KeyPrefix));
+    }
+
+    private static Dictionary<string, string?> TenantCacheConfiguration() => new()
+    {
+        ["MsgHatch:TenantCache:Expiration"] = "00:00:05",
+        ["MsgHatch:TenantCache:KeyPrefix"] = "configured:tenants",
+    };
 }
