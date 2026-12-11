@@ -1,0 +1,7 @@
+#nullable enable
+MsgHatch.Channels.Broker.Wolverine.DependencyInjection.WolverineBrokerExtensions
+MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient
+MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient.PublishAsync(MsgHatch.Channels.Broker.BrokerPublish publish, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient.WolverineBrokerClient(System.Func<Wolverine.IMessageBus!>! bus, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient!>!>? classifiers = null) -> void
+static MsgHatch.Channels.Broker.Wolverine.DependencyInjection.WolverineBrokerExtensions.UseWolverineBroker(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

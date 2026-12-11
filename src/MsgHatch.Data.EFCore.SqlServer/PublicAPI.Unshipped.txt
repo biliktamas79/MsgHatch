@@ -1,0 +1,11 @@
+#nullable enable
+MsgHatch.Data.EFCore.SqlServer.DependencyInjection.EntityFrameworkSqlServerStoreExtensions
+MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect
+MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect.ClaimStatement(MsgHatch.Data.EFCore.Providers.ClaimStatementNames! names) -> string?
+MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect.ErrorCodeOf(System.Data.Common.DbException! exception) -> string?
+MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect.ErrorTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.ErrorType?
+MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect.ProviderName.get -> string!
+MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect.TextCollation.get -> string?
+static MsgHatch.Data.EFCore.SqlServer.DependencyInjection.EntityFrameworkSqlServerStoreExtensions.UseEntityFrameworkSqlServerStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null, System.Action<Microsoft.EntityFrameworkCore.Infrastructure.SqlServerDbContextOptionsBuilder!>? configureSqlServer = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.SqlServer.DependencyInjection.EntityFrameworkSqlServerStoreExtensions.UseEntityFrameworkSqlServerStores<TContext>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null, System.Action<Microsoft.EntityFrameworkCore.Infrastructure.SqlServerDbContextOptionsBuilder!>? configureSqlServer = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect.Instance.get -> MsgHatch.Data.EFCore.SqlServer.SqlServerStoreDialect!

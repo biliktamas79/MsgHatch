@@ -1,0 +1,18 @@
+#nullable enable
+const MsgHatch.Templates.Api.Client.TemplateApiClientOptions.SectionKey = "TemplateApiClient" -> string!
+MsgHatch.Templates.Api.Client.DependencyInjection.TemplateApiClientExtensions
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.BaseAddress.get -> System.Uri?
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.BaseAddress.set -> void
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.Prefix.get -> string!
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.Prefix.set -> void
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.TemplateApiClientOptions() -> void
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.Timeout.set -> void
+MsgHatch.Templates.Api.Client.TemplateApiClientOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+static MsgHatch.Templates.Api.Client.DependencyInjection.TemplateApiClientExtensions.UseTemplateApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Templates.Api.Client.TemplateApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Templates.Api.Client.DependencyInjection.TemplateApiClientExtensions.UseTemplateApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Templates.Api.Client.DependencyInjection.TemplateApiClientExtensions.UseTemplateCommandsApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Templates.Api.Client.TemplateApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Templates.Api.Client.DependencyInjection.TemplateApiClientExtensions.UseTemplateCommandsApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Templates.Api.Client.DependencyInjection.TemplateApiClientExtensions.UseTemplateQueriesApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Templates.Api.Client.TemplateApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Templates.Api.Client.DependencyInjection.TemplateApiClientExtensions.UseTemplateQueriesApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

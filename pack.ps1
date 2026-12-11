@@ -2,7 +2,7 @@
 # Packs each packable project in Release into artifacts/packages, and checks each package.
 # Fails when a package has a wrong version, wrong metadata or copyright, or no icon, when a package is missing,
 # when a package has no project under src/, when a dependency on a MsgHatch package has a wrong range,
-# or when a package depends on a generator of compile time only.
+# when a package project has no valid PublicAPI file, or when a package depends on a generator of compile time only.
 param([string]$VersionSuffix = '')
 
 $ErrorActionPreference = 'Stop'
@@ -20,6 +20,18 @@ function Get-ExpectedPackageIds {
     Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter '*.csproj' -Recurse |
         Where-Object { (Get-Content $_.FullName -Raw) -notmatch '<IsPackable>false</IsPackable>' } |
         ForEach-Object { $_.BaseName } | Sort-Object
+}
+
+function Get-PublicApiFileFailures {
+    $projects = Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter '*.csproj' -Recurse |
+        Where-Object { (Get-Content $_.FullName -Raw) -notmatch '<IsPackable>false</IsPackable>' }
+    foreach ($project in $projects) {
+        foreach ($name in 'PublicAPI.Shipped.txt', 'PublicAPI.Unshipped.txt') {
+            $file = Join-Path $project.DirectoryName $name
+            if (-not (Test-Path $file)) { "$($project.BaseName) must have the file $name. Add it to its project folder (D544)." }
+            elseif ((Get-Content $file -TotalCount 1) -cne '#nullable enable') { "$($project.BaseName) must have the first line #nullable enable in $name (D544)." }
+        }
+    }
 }
 
 function Add-CoupledBase([hashtable]$coupled, [string]$friendId, [string]$baseId, [string]$reason) {
@@ -137,6 +149,12 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
 
 $versionPrefix = Get-VersionPrefix
 $expectedVersion = if ($VersionSuffix) { "$versionPrefix-$VersionSuffix" } else { $versionPrefix }
+$publicApiFailures = @(Get-PublicApiFileFailures)
+if ($publicApiFailures.Count -gt 0) {
+    $publicApiFailures | ForEach-Object { Write-Host "FAIL: $_" }
+    Write-Error "$($publicApiFailures.Count) public API file checks failed."
+    exit 1
+}
 $packArguments = @('pack', (Join-Path $PSScriptRoot 'MsgHatch.slnx'), '-c', 'Release', '-o', $output)
 if ($VersionSuffix) { $packArguments += @('--version-suffix', $VersionSuffix) }
 dotnet @packArguments

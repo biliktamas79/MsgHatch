@@ -1,0 +1,3 @@
+#nullable enable
+MsgHatch.Subscriptions.Data.EFCore.SqlServer.DependencyInjection.EntityFrameworkSqlServerSubscriptionStoreExtensions
+static MsgHatch.Subscriptions.Data.EFCore.SqlServer.DependencyInjection.EntityFrameworkSqlServerSubscriptionStoreExtensions.UseEntityFrameworkSqlServerSubscriptionStore(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<Microsoft.EntityFrameworkCore.Infrastructure.SqlServerDbContextOptionsBuilder!>? configureSqlServer = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

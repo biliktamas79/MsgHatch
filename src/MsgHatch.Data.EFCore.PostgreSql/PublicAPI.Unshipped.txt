@@ -1,0 +1,14 @@
+#nullable enable
+MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.EntityFrameworkPostgreSqlStoreExtensions
+MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.PostgreSqlDispatchSignalExtensions
+MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect
+MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.ClaimStatement(MsgHatch.Data.EFCore.Providers.ClaimStatementNames! names) -> string?
+MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.ErrorTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.ErrorType?
+MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.JsonColumnType.get -> string?
+MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.ProviderName.get -> string!
+MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.TextCollation.get -> string?
+static MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.EntityFrameworkPostgreSqlStoreExtensions.UseEntityFrameworkPostgreSqlStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null, System.Action<Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder!>? configureNpgsql = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.EntityFrameworkPostgreSqlStoreExtensions.UseEntityFrameworkPostgreSqlStores<TContext>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null, System.Action<Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder!>? configureNpgsql = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.PostgreSqlDispatchSignalExtensions.UsePostgreSqlDispatchSignal(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.PostgreSqlDispatchSignalExtensions.UsePostgreSqlDispatchSignal(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, Npgsql.NpgsqlDataSource! dataSource) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.Instance.get -> MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect!

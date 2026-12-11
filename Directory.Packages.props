@@ -156,6 +156,7 @@
 
   <ItemGroup Label="Analyzers">
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.*" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.*" />
   </ItemGroup>
 
   <ItemGroup Label="The source projects on net10.0: a source generator of compile time only, with no dependency of a package (D388)">

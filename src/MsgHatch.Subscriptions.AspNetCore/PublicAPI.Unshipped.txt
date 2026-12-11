@@ -1,0 +1,15 @@
+#nullable enable
+MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions
+MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions.Channels.get -> System.Collections.Generic.ISet<MsgHatch.Domain.Identity.ChannelId>!
+MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions.CurrentTenant.get -> System.Func<System.Security.Claims.ClaimsPrincipal!, MsgHatch.Domain.Identity.TenantId?>?
+MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions.CurrentTenant.set -> void
+MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions.CurrentUser.get -> System.Func<System.Security.Claims.ClaimsPrincipal!, MsgHatch.Domain.Identity.UserId?>?
+MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions.CurrentUser.set -> void
+MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions.MySubscriptionEndpointOptions() -> void
+MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpointOptions
+MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpointOptions.CanAccess.get -> System.Func<System.Security.Claims.ClaimsPrincipal!, MsgHatch.Domain.Identity.TenantId?, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>?
+MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpointOptions.CanAccess.set -> void
+MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpointOptions.SubscriptionEndpointOptions() -> void
+MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpoints
+static MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpoints.MapMsgHatchMySubscriptions(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, System.Action<MsgHatch.Subscriptions.AspNetCore.MySubscriptionEndpointOptions!>! configure, string! prefix = "/subscriptions") -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpoints.MapMsgHatchSubscriptions(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! prefix = "/subscriptions", System.Action<MsgHatch.Subscriptions.AspNetCore.SubscriptionEndpointOptions!>? configure = null) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!

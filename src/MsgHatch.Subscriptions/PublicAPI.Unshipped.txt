@@ -1,0 +1,489 @@
+#nullable enable
+const MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.SectionKey = "SubscriptionCache" -> string!
+MsgHatch.Subscriptions.Caching.ISubscriptionCache
+MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAllAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAsync(MsgHatch.Subscriptions.SubscriptionOwner owner, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.RemoveByTagAsync(string! tag, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.SetAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! subscriptions, System.Collections.Generic.IReadOnlyList<string!>! tags, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.TryGetAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>?>>
+MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions
+MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.Expiration.get -> System.TimeSpan
+MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.Expiration.set -> void
+MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.KeyPrefix.get -> string!
+MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.KeyPrefix.set -> void
+MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.SubscriptionCacheOptions() -> void
+MsgHatch.Subscriptions.ChannelSettingsJson
+MsgHatch.Subscriptions.ChannelSettingsJson.ChannelSettingsJson(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> void
+MsgHatch.Subscriptions.ChannelSettingsJson.Deserialize(string! contentType, int version, string! json) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.ChannelSettings!>
+MsgHatch.Subscriptions.ChannelSettingsJson.Serialize(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Routing.ChannelSettings! settings) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SerializedSettings!>
+MsgHatch.Subscriptions.CompanyProfile
+MsgHatch.Subscriptions.CompanyProfile.<Clone>$() -> MsgHatch.Subscriptions.CompanyProfile!
+MsgHatch.Subscriptions.CompanyProfile.Addresses.get -> System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>!
+MsgHatch.Subscriptions.CompanyProfile.Addresses.init -> void
+MsgHatch.Subscriptions.CompanyProfile.CompanyProfile(MsgHatch.Domain.Identity.CompanyId Id, string? DefaultLanguage, System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
+MsgHatch.Subscriptions.CompanyProfile.Deconstruct(out MsgHatch.Domain.Identity.CompanyId Id, out string? DefaultLanguage, out System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
+MsgHatch.Subscriptions.CompanyProfile.DefaultLanguage.get -> string?
+MsgHatch.Subscriptions.CompanyProfile.DefaultLanguage.init -> void
+MsgHatch.Subscriptions.CompanyProfile.Equals(MsgHatch.Subscriptions.CompanyProfile? other) -> bool
+MsgHatch.Subscriptions.CompanyProfile.Id.get -> MsgHatch.Domain.Identity.CompanyId
+MsgHatch.Subscriptions.CompanyProfile.Id.init -> void
+MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions
+MsgHatch.Subscriptions.InMemorySubscriptionStore
+MsgHatch.Subscriptions.InMemorySubscriptionStore.AddAsync(MsgHatch.Subscriptions.Subscription! subscription, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.CountAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.FindForDeliveryAsync(MsgHatch.Domain.Identity.MessageType type, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.CompanyId>! companies, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription?>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.InMemorySubscriptionStore() -> void
+MsgHatch.Subscriptions.InMemorySubscriptionStore.QueryAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionPage!>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.UpdateAsync(MsgHatch.Subscriptions.Subscription! subscription, int expectedRevision, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.IRecipientDirectory
+MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.CompanyProfile?>>
+MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyUsersAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
+MsgHatch.Subscriptions.IRecipientDirectory.GetUsersAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
+MsgHatch.Subscriptions.ISubscriptionStore
+MsgHatch.Subscriptions.ISubscriptionStore.AddAsync(MsgHatch.Subscriptions.Subscription! subscription, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.ISubscriptionStore.CountAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
+MsgHatch.Subscriptions.ISubscriptionStore.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.ISubscriptionStore.FindForDeliveryAsync(MsgHatch.Domain.Identity.MessageType type, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.CompanyId>! companies, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!>>
+MsgHatch.Subscriptions.ISubscriptionStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription?>>
+MsgHatch.Subscriptions.ISubscriptionStore.QueryAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionPage!>>
+MsgHatch.Subscriptions.ISubscriptionStore.UpdateAsync(MsgHatch.Subscriptions.Subscription! subscription, int expectedRevision, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Management.ISubscriptionCommands
+MsgHatch.Subscriptions.Management.ISubscriptionCommands.CreateAsync(MsgHatch.Subscriptions.SubscriptionDraft! draft, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription!>>
+MsgHatch.Subscriptions.Management.ISubscriptionCommands.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Management.ISubscriptionCommands.UpdateAsync(System.Guid id, int expectedRevision, MsgHatch.Subscriptions.SubscriptionDraft! draft, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.CountSubscriptionsAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelDescriptor!>!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetMessageTypesAsync(MsgHatch.Subscriptions.Management.MessageTypeQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Management.MessageTypeState!>!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetSubscriptionAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetSubscriptionsAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionPage!>>
+MsgHatch.Subscriptions.Management.MessageTypeQuery
+MsgHatch.Subscriptions.Management.MessageTypeQuery.<Clone>$() -> MsgHatch.Subscriptions.Management.MessageTypeQuery!
+MsgHatch.Subscriptions.Management.MessageTypeQuery.Company.get -> MsgHatch.Domain.Identity.CompanyId?
+MsgHatch.Subscriptions.Management.MessageTypeQuery.Company.init -> void
+MsgHatch.Subscriptions.Management.MessageTypeQuery.Deconstruct(out MsgHatch.Domain.Identity.MessageType? Type, out MsgHatch.Domain.Identity.CompanyId? Company, out MsgHatch.Domain.Identity.UserId? User) -> void
+MsgHatch.Subscriptions.Management.MessageTypeQuery.Equals(MsgHatch.Subscriptions.Management.MessageTypeQuery? other) -> bool
+MsgHatch.Subscriptions.Management.MessageTypeQuery.MessageTypeQuery(MsgHatch.Domain.Identity.MessageType? Type = null, MsgHatch.Domain.Identity.CompanyId? Company = null, MsgHatch.Domain.Identity.UserId? User = null) -> void
+MsgHatch.Subscriptions.Management.MessageTypeQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
+MsgHatch.Subscriptions.Management.MessageTypeQuery.Type.init -> void
+MsgHatch.Subscriptions.Management.MessageTypeQuery.User.get -> MsgHatch.Domain.Identity.UserId?
+MsgHatch.Subscriptions.Management.MessageTypeQuery.User.init -> void
+MsgHatch.Subscriptions.Management.MessageTypeState
+MsgHatch.Subscriptions.Management.MessageTypeState.<Clone>$() -> MsgHatch.Subscriptions.Management.MessageTypeState!
+MsgHatch.Subscriptions.Management.MessageTypeState.AppliedSubscriptions.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!
+MsgHatch.Subscriptions.Management.MessageTypeState.AppliedSubscriptions.init -> void
+MsgHatch.Subscriptions.Management.MessageTypeState.Channels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>!
+MsgHatch.Subscriptions.Management.MessageTypeState.Channels.init -> void
+MsgHatch.Subscriptions.Management.MessageTypeState.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! AppliedSubscriptions) -> void
+MsgHatch.Subscriptions.Management.MessageTypeState.Equals(MsgHatch.Subscriptions.Management.MessageTypeState? other) -> bool
+MsgHatch.Subscriptions.Management.MessageTypeState.MessageTypeState(MsgHatch.Domain.Identity.MessageType Type, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! AppliedSubscriptions) -> void
+MsgHatch.Subscriptions.Management.MessageTypeState.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Subscriptions.Management.MessageTypeState.Type.init -> void
+MsgHatch.Subscriptions.Management.SubscriptionDraftRules
+MsgHatch.Subscriptions.Management.SubscriptionQueryRules
+MsgHatch.Subscriptions.NotificationScope
+MsgHatch.Subscriptions.NotificationScope.Company.get -> MsgHatch.Domain.Identity.CompanyId?
+MsgHatch.Subscriptions.NotificationScope.NotificationScope() -> void
+MsgHatch.Subscriptions.NotificationScope.Users.get -> System.ReadOnlyMemory<MsgHatch.Domain.Identity.UserId>
+MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.RecipientKind.Addresses = 3 -> MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.RecipientKind.Company = 1 -> MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.RecipientKind.NamedUsers = 2 -> MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.RecipientKind.ScopeUsers = 0 -> MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.Resolution.AddressSource
+MsgHatch.Subscriptions.Resolution.AddressSource.ChannelSettings = 3 -> MsgHatch.Subscriptions.Resolution.AddressSource
+MsgHatch.Subscriptions.Resolution.AddressSource.CompanyProfile = 2 -> MsgHatch.Subscriptions.Resolution.AddressSource
+MsgHatch.Subscriptions.Resolution.AddressSource.None = 0 -> MsgHatch.Subscriptions.Resolution.AddressSource
+MsgHatch.Subscriptions.Resolution.AddressSource.UserProfile = 1 -> MsgHatch.Subscriptions.Resolution.AddressSource
+MsgHatch.Subscriptions.Resolution.LanguageSource
+MsgHatch.Subscriptions.Resolution.LanguageSource.ChannelSettings = 0 -> MsgHatch.Subscriptions.Resolution.LanguageSource
+MsgHatch.Subscriptions.Resolution.LanguageSource.CompanyDefaultLanguage = 2 -> MsgHatch.Subscriptions.Resolution.LanguageSource
+MsgHatch.Subscriptions.Resolution.LanguageSource.LibraryDefault = 3 -> MsgHatch.Subscriptions.Resolution.LanguageSource
+MsgHatch.Subscriptions.Resolution.LanguageSource.UserUiLanguage = 1 -> MsgHatch.Subscriptions.Resolution.LanguageSource
+MsgHatch.Subscriptions.Resolution.OptOutDecision
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Channel.init -> void
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Deconstruct(out MsgHatch.Domain.Routing.DeliveryTarget Target, out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Subscriptions.Resolution.SubscriptionSource OptOut, out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.SkippedSubscription>! Skipped) -> void
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Equals(MsgHatch.Subscriptions.Resolution.OptOutDecision other) -> bool
+MsgHatch.Subscriptions.Resolution.OptOutDecision.OptOut.get -> MsgHatch.Subscriptions.Resolution.SubscriptionSource
+MsgHatch.Subscriptions.Resolution.OptOutDecision.OptOut.init -> void
+MsgHatch.Subscriptions.Resolution.OptOutDecision.OptOutDecision() -> void
+MsgHatch.Subscriptions.Resolution.OptOutDecision.OptOutDecision(MsgHatch.Domain.Routing.DeliveryTarget Target, MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Subscriptions.Resolution.SubscriptionSource OptOut, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.SkippedSubscription>! Skipped) -> void
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Skipped.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.SkippedSubscription>!
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Skipped.init -> void
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget
+MsgHatch.Subscriptions.Resolution.OptOutDecision.Target.init -> void
+MsgHatch.Subscriptions.Resolution.ResolutionTrace
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Address.get -> MsgHatch.Subscriptions.Resolution.AddressSource
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Address.init -> void
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Applied.get -> MsgHatch.Subscriptions.Resolution.SubscriptionSource
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Applied.init -> void
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Deconstruct(out MsgHatch.Subscriptions.Resolution.SubscriptionSource Applied, out MsgHatch.Subscriptions.Resolution.TargetSource Target, out MsgHatch.Subscriptions.Resolution.LanguageSource Language, out MsgHatch.Subscriptions.Resolution.AddressSource Address, out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.SkippedSubscription>! Skipped) -> void
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Equals(MsgHatch.Subscriptions.Resolution.ResolutionTrace? other) -> bool
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Language.get -> MsgHatch.Subscriptions.Resolution.LanguageSource
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Language.init -> void
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.ResolutionTrace(MsgHatch.Subscriptions.Resolution.SubscriptionSource Applied, MsgHatch.Subscriptions.Resolution.TargetSource Target, MsgHatch.Subscriptions.Resolution.LanguageSource Language, MsgHatch.Subscriptions.Resolution.AddressSource Address, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.SkippedSubscription>! Skipped) -> void
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Skipped.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.SkippedSubscription>!
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Skipped.init -> void
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Target.get -> MsgHatch.Subscriptions.Resolution.TargetSource
+MsgHatch.Subscriptions.Resolution.ResolutionTrace.Target.init -> void
+MsgHatch.Subscriptions.Resolution.SkippedSubscription
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.Deconstruct(out MsgHatch.Subscriptions.Resolution.SubscriptionSource Subscription, out MsgHatch.Subscriptions.Resolution.SkipReason Reason) -> void
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.Equals(MsgHatch.Subscriptions.Resolution.SkippedSubscription other) -> bool
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.Reason.get -> MsgHatch.Subscriptions.Resolution.SkipReason
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.Reason.init -> void
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.SkippedSubscription() -> void
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.SkippedSubscription(MsgHatch.Subscriptions.Resolution.SubscriptionSource Subscription, MsgHatch.Subscriptions.Resolution.SkipReason Reason) -> void
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.Subscription.get -> MsgHatch.Subscriptions.Resolution.SubscriptionSource
+MsgHatch.Subscriptions.Resolution.SkippedSubscription.Subscription.init -> void
+MsgHatch.Subscriptions.Resolution.SkipReason
+MsgHatch.Subscriptions.Resolution.SkipReason.Locked = 1 -> MsgHatch.Subscriptions.Resolution.SkipReason
+MsgHatch.Subscriptions.Resolution.SkipReason.Merged = 2 -> MsgHatch.Subscriptions.Resolution.SkipReason
+MsgHatch.Subscriptions.Resolution.SkipReason.Overridden = 0 -> MsgHatch.Subscriptions.Resolution.SkipReason
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.<Clone>$() -> MsgHatch.Subscriptions.Resolution.SubscriptionResolution!
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageRoute>! Deliveries, out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.OptOutDecision>! OptOuts) -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.Deliveries.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageRoute>!
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.Deliveries.init -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.Equals(MsgHatch.Subscriptions.Resolution.SubscriptionResolution? other) -> bool
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.OptOuts.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.OptOutDecision>!
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.OptOuts.init -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionResolution.SubscriptionResolution(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageRoute>! Deliveries, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Resolution.OptOutDecision>! OptOuts) -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionResolver
+MsgHatch.Subscriptions.Resolution.SubscriptionSource
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Deconstruct(out System.Guid Id, out MsgHatch.Subscriptions.SubscriptionOwner Owner, out MsgHatch.Subscriptions.RecipientKind Recipients, out bool Mandatory) -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Equals(MsgHatch.Subscriptions.Resolution.SubscriptionSource other) -> bool
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Id.get -> System.Guid
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Id.init -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Mandatory.get -> bool
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Mandatory.init -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Owner.get -> MsgHatch.Subscriptions.SubscriptionOwner
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Owner.init -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Recipients.get -> MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.Recipients.init -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.SubscriptionSource() -> void
+MsgHatch.Subscriptions.Resolution.SubscriptionSource.SubscriptionSource(System.Guid Id, MsgHatch.Subscriptions.SubscriptionOwner Owner, MsgHatch.Subscriptions.RecipientKind Recipients, bool Mandatory) -> void
+MsgHatch.Subscriptions.Resolution.TargetSource
+MsgHatch.Subscriptions.Resolution.TargetSource.Addresses = 4 -> MsgHatch.Subscriptions.Resolution.TargetSource
+MsgHatch.Subscriptions.Resolution.TargetSource.Company = 2 -> MsgHatch.Subscriptions.Resolution.TargetSource
+MsgHatch.Subscriptions.Resolution.TargetSource.CompanyGroup = 1 -> MsgHatch.Subscriptions.Resolution.TargetSource
+MsgHatch.Subscriptions.Resolution.TargetSource.NamedUser = 3 -> MsgHatch.Subscriptions.Resolution.TargetSource
+MsgHatch.Subscriptions.Resolution.TargetSource.ScopeUser = 0 -> MsgHatch.Subscriptions.Resolution.TargetSource
+MsgHatch.Subscriptions.SerializedSettings
+MsgHatch.Subscriptions.SerializedSettings.<Clone>$() -> MsgHatch.Subscriptions.SerializedSettings!
+MsgHatch.Subscriptions.SerializedSettings.ContentType.get -> string!
+MsgHatch.Subscriptions.SerializedSettings.ContentType.init -> void
+MsgHatch.Subscriptions.SerializedSettings.Deconstruct(out string! ContentType, out int Version, out string! Json) -> void
+MsgHatch.Subscriptions.SerializedSettings.Equals(MsgHatch.Subscriptions.SerializedSettings? other) -> bool
+MsgHatch.Subscriptions.SerializedSettings.Json.get -> string!
+MsgHatch.Subscriptions.SerializedSettings.Json.init -> void
+MsgHatch.Subscriptions.SerializedSettings.SerializedSettings(string! ContentType, int Version, string! Json) -> void
+MsgHatch.Subscriptions.SerializedSettings.Version.get -> int
+MsgHatch.Subscriptions.SerializedSettings.Version.init -> void
+MsgHatch.Subscriptions.Subscription
+MsgHatch.Subscriptions.Subscription.<Clone>$() -> MsgHatch.Subscriptions.Subscription!
+MsgHatch.Subscriptions.Subscription.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
+MsgHatch.Subscriptions.Subscription.Channel.init -> void
+MsgHatch.Subscriptions.Subscription.CreatedAtUtc.get -> System.DateTime
+MsgHatch.Subscriptions.Subscription.CreatedAtUtc.init -> void
+MsgHatch.Subscriptions.Subscription.Deconstruct(out System.Guid Id, out int Revision, out MsgHatch.Subscriptions.SubscriptionOwner Owner, out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Subscriptions.SubscriptionKind Kind, out MsgHatch.Domain.Identity.ChannelId? Channel, out MsgHatch.Domain.Routing.ChannelSettings? Settings, out MsgHatch.Subscriptions.SubscriptionRecipients! Recipients, out bool Mandatory, out System.DateTime CreatedAtUtc, out System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Subscriptions.Subscription.Equals(MsgHatch.Subscriptions.Subscription? other) -> bool
+MsgHatch.Subscriptions.Subscription.Id.get -> System.Guid
+MsgHatch.Subscriptions.Subscription.Id.init -> void
+MsgHatch.Subscriptions.Subscription.IsFixed.get -> bool
+MsgHatch.Subscriptions.Subscription.Kind.get -> MsgHatch.Subscriptions.SubscriptionKind
+MsgHatch.Subscriptions.Subscription.Kind.init -> void
+MsgHatch.Subscriptions.Subscription.LastModifiedAtUtc.get -> System.DateTime
+MsgHatch.Subscriptions.Subscription.LastModifiedAtUtc.init -> void
+MsgHatch.Subscriptions.Subscription.Mandatory.get -> bool
+MsgHatch.Subscriptions.Subscription.Mandatory.init -> void
+MsgHatch.Subscriptions.Subscription.Owner.get -> MsgHatch.Subscriptions.SubscriptionOwner
+MsgHatch.Subscriptions.Subscription.Owner.init -> void
+MsgHatch.Subscriptions.Subscription.Recipients.get -> MsgHatch.Subscriptions.SubscriptionRecipients!
+MsgHatch.Subscriptions.Subscription.Recipients.init -> void
+MsgHatch.Subscriptions.Subscription.Revision.get -> int
+MsgHatch.Subscriptions.Subscription.Revision.init -> void
+MsgHatch.Subscriptions.Subscription.Settings.get -> MsgHatch.Domain.Routing.ChannelSettings?
+MsgHatch.Subscriptions.Subscription.Settings.init -> void
+MsgHatch.Subscriptions.Subscription.Subscription(System.Guid Id, int Revision, MsgHatch.Subscriptions.SubscriptionOwner Owner, MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Subscriptions.SubscriptionKind Kind, MsgHatch.Domain.Identity.ChannelId? Channel, MsgHatch.Domain.Routing.ChannelSettings? Settings, MsgHatch.Subscriptions.SubscriptionRecipients! Recipients, bool Mandatory, System.DateTime CreatedAtUtc, System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Subscriptions.Subscription.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Subscriptions.Subscription.Type.init -> void
+MsgHatch.Subscriptions.SubscriptionCount
+MsgHatch.Subscriptions.SubscriptionCount.<Clone>$() -> MsgHatch.Subscriptions.SubscriptionCount!
+MsgHatch.Subscriptions.SubscriptionCount.Count.get -> int
+MsgHatch.Subscriptions.SubscriptionCount.Count.init -> void
+MsgHatch.Subscriptions.SubscriptionCount.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Subscriptions.SubscriptionLevel Level, out int Count) -> void
+MsgHatch.Subscriptions.SubscriptionCount.Equals(MsgHatch.Subscriptions.SubscriptionCount? other) -> bool
+MsgHatch.Subscriptions.SubscriptionCount.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.SubscriptionCount.Level.init -> void
+MsgHatch.Subscriptions.SubscriptionCount.SubscriptionCount(MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Subscriptions.SubscriptionLevel Level, int Count) -> void
+MsgHatch.Subscriptions.SubscriptionCount.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Subscriptions.SubscriptionCount.Type.init -> void
+MsgHatch.Subscriptions.SubscriptionDraft
+MsgHatch.Subscriptions.SubscriptionDraft.<Clone>$() -> MsgHatch.Subscriptions.SubscriptionDraft!
+MsgHatch.Subscriptions.SubscriptionDraft.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
+MsgHatch.Subscriptions.SubscriptionDraft.Channel.init -> void
+MsgHatch.Subscriptions.SubscriptionDraft.Deconstruct(out MsgHatch.Subscriptions.SubscriptionOwner Owner, out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Subscriptions.SubscriptionKind Kind, out MsgHatch.Domain.Identity.ChannelId? Channel, out MsgHatch.Domain.Routing.ChannelSettings? Settings, out MsgHatch.Subscriptions.SubscriptionRecipients? Recipients, out bool Mandatory) -> void
+MsgHatch.Subscriptions.SubscriptionDraft.Equals(MsgHatch.Subscriptions.SubscriptionDraft? other) -> bool
+MsgHatch.Subscriptions.SubscriptionDraft.Kind.get -> MsgHatch.Subscriptions.SubscriptionKind
+MsgHatch.Subscriptions.SubscriptionDraft.Kind.init -> void
+MsgHatch.Subscriptions.SubscriptionDraft.Mandatory.get -> bool
+MsgHatch.Subscriptions.SubscriptionDraft.Mandatory.init -> void
+MsgHatch.Subscriptions.SubscriptionDraft.Owner.get -> MsgHatch.Subscriptions.SubscriptionOwner
+MsgHatch.Subscriptions.SubscriptionDraft.Owner.init -> void
+MsgHatch.Subscriptions.SubscriptionDraft.Recipients.get -> MsgHatch.Subscriptions.SubscriptionRecipients?
+MsgHatch.Subscriptions.SubscriptionDraft.Recipients.init -> void
+MsgHatch.Subscriptions.SubscriptionDraft.Settings.get -> MsgHatch.Domain.Routing.ChannelSettings?
+MsgHatch.Subscriptions.SubscriptionDraft.Settings.init -> void
+MsgHatch.Subscriptions.SubscriptionDraft.SubscriptionDraft(MsgHatch.Subscriptions.SubscriptionOwner Owner, MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Subscriptions.SubscriptionKind Kind, MsgHatch.Domain.Identity.ChannelId? Channel, MsgHatch.Domain.Routing.ChannelSettings? Settings, MsgHatch.Subscriptions.SubscriptionRecipients? Recipients = null, bool Mandatory = false) -> void
+MsgHatch.Subscriptions.SubscriptionDraft.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Subscriptions.SubscriptionDraft.Type.init -> void
+MsgHatch.Subscriptions.SubscriptionKind
+MsgHatch.Subscriptions.SubscriptionKind.Channel = 0 -> MsgHatch.Subscriptions.SubscriptionKind
+MsgHatch.Subscriptions.SubscriptionKind.OptOut = 1 -> MsgHatch.Subscriptions.SubscriptionKind
+MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.SubscriptionLevel.Company = 1 -> MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.SubscriptionLevel.Default = 0 -> MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.SubscriptionLevel.User = 2 -> MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.SubscriptionOwner
+MsgHatch.Subscriptions.SubscriptionOwner.Company.get -> MsgHatch.Domain.Identity.CompanyId?
+MsgHatch.Subscriptions.SubscriptionOwner.Equals(MsgHatch.Subscriptions.SubscriptionOwner other) -> bool
+MsgHatch.Subscriptions.SubscriptionOwner.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.SubscriptionOwner.SubscriptionOwner() -> void
+MsgHatch.Subscriptions.SubscriptionOwner.User.get -> MsgHatch.Domain.Identity.UserId?
+MsgHatch.Subscriptions.SubscriptionPage
+MsgHatch.Subscriptions.SubscriptionPage.<Clone>$() -> MsgHatch.Subscriptions.SubscriptionPage!
+MsgHatch.Subscriptions.SubscriptionPage.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! Items, out System.Guid? Next) -> void
+MsgHatch.Subscriptions.SubscriptionPage.Equals(MsgHatch.Subscriptions.SubscriptionPage? other) -> bool
+MsgHatch.Subscriptions.SubscriptionPage.Items.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!
+MsgHatch.Subscriptions.SubscriptionPage.Items.init -> void
+MsgHatch.Subscriptions.SubscriptionPage.Next.get -> System.Guid?
+MsgHatch.Subscriptions.SubscriptionPage.Next.init -> void
+MsgHatch.Subscriptions.SubscriptionPage.SubscriptionPage(System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! Items, System.Guid? Next) -> void
+MsgHatch.Subscriptions.SubscriptionQuery
+MsgHatch.Subscriptions.SubscriptionQuery.<Clone>$() -> MsgHatch.Subscriptions.SubscriptionQuery!
+MsgHatch.Subscriptions.SubscriptionQuery.After.get -> System.Guid?
+MsgHatch.Subscriptions.SubscriptionQuery.After.init -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Company.get -> MsgHatch.Domain.Identity.CompanyId?
+MsgHatch.Subscriptions.SubscriptionQuery.Company.init -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Deconstruct(out MsgHatch.Domain.Identity.MessageType? Type, out MsgHatch.Domain.Identity.CompanyId? Company, out MsgHatch.Domain.Identity.UserId? User, out MsgHatch.Subscriptions.SubscriptionLevel? Level, out int Limit, out System.Guid? After) -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Equals(MsgHatch.Subscriptions.SubscriptionQuery? other) -> bool
+MsgHatch.Subscriptions.SubscriptionQuery.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel?
+MsgHatch.Subscriptions.SubscriptionQuery.Level.init -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Limit.get -> int
+MsgHatch.Subscriptions.SubscriptionQuery.Limit.init -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Matches(MsgHatch.Subscriptions.Subscription! subscription) -> bool
+MsgHatch.Subscriptions.SubscriptionQuery.SubscriptionQuery(MsgHatch.Domain.Identity.MessageType? Type = null, MsgHatch.Domain.Identity.CompanyId? Company = null, MsgHatch.Domain.Identity.UserId? User = null, MsgHatch.Subscriptions.SubscriptionLevel? Level = null, int Limit = 100, System.Guid? After = null) -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
+MsgHatch.Subscriptions.SubscriptionQuery.Type.init -> void
+MsgHatch.Subscriptions.SubscriptionQuery.User.get -> MsgHatch.Domain.Identity.UserId?
+MsgHatch.Subscriptions.SubscriptionQuery.User.init -> void
+MsgHatch.Subscriptions.SubscriptionRecipients
+MsgHatch.Subscriptions.SubscriptionRecipients.<Clone>$() -> MsgHatch.Subscriptions.SubscriptionRecipients!
+MsgHatch.Subscriptions.SubscriptionRecipients.Deconstruct(out MsgHatch.Subscriptions.RecipientKind Kind, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! Users) -> void
+MsgHatch.Subscriptions.SubscriptionRecipients.Equals(MsgHatch.Subscriptions.SubscriptionRecipients? other) -> bool
+MsgHatch.Subscriptions.SubscriptionRecipients.Kind.get -> MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.SubscriptionRecipients.Kind.init -> void
+MsgHatch.Subscriptions.SubscriptionRecipients.SubscriptionRecipients(MsgHatch.Subscriptions.RecipientKind Kind, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! Users) -> void
+MsgHatch.Subscriptions.SubscriptionRecipients.Users.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>!
+MsgHatch.Subscriptions.SubscriptionRecipients.Users.init -> void
+MsgHatch.Subscriptions.UserProfile
+MsgHatch.Subscriptions.UserProfile.<Clone>$() -> MsgHatch.Subscriptions.UserProfile!
+MsgHatch.Subscriptions.UserProfile.Addresses.get -> System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>!
+MsgHatch.Subscriptions.UserProfile.Addresses.init -> void
+MsgHatch.Subscriptions.UserProfile.Company.get -> MsgHatch.Domain.Identity.CompanyId?
+MsgHatch.Subscriptions.UserProfile.Company.init -> void
+MsgHatch.Subscriptions.UserProfile.Deconstruct(out MsgHatch.Domain.Identity.UserId Id, out MsgHatch.Domain.Identity.CompanyId? Company, out string? UiLanguage, out System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
+MsgHatch.Subscriptions.UserProfile.Equals(MsgHatch.Subscriptions.UserProfile? other) -> bool
+MsgHatch.Subscriptions.UserProfile.Id.get -> MsgHatch.Domain.Identity.UserId
+MsgHatch.Subscriptions.UserProfile.Id.init -> void
+MsgHatch.Subscriptions.UserProfile.UiLanguage.get -> string?
+MsgHatch.Subscriptions.UserProfile.UiLanguage.init -> void
+MsgHatch.Subscriptions.UserProfile.UserProfile(MsgHatch.Domain.Identity.UserId Id, MsgHatch.Domain.Identity.CompanyId? Company, string? UiLanguage, System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
+MsgHatch.Subscriptions.Verification.IRoutingVerifier
+MsgHatch.Subscriptions.Verification.IRoutingVerifier.VerifyAsync(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Verification.RoutingVerificationReport!>>
+MsgHatch.Subscriptions.Verification.RoutingCheck
+MsgHatch.Subscriptions.Verification.RoutingCheck.<Clone>$() -> MsgHatch.Subscriptions.Verification.RoutingCheck!
+MsgHatch.Subscriptions.Verification.RoutingCheck.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
+MsgHatch.Subscriptions.Verification.RoutingCheck.Channel.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out string? TestCase, out MsgHatch.Subscriptions.SubscriptionOwner? Owner, out MsgHatch.Domain.Routing.DeliveryTarget? Target, out MsgHatch.Domain.Identity.ChannelId? Channel, out string? Language, out MsgHatch.Subscriptions.Verification.RoutingCheckOutcome Outcome, out int? ErrorCode, out string? ErrorName, out MsgHatch.Subscriptions.Resolution.ResolutionTrace? Trace) -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Equals(MsgHatch.Subscriptions.Verification.RoutingCheck? other) -> bool
+MsgHatch.Subscriptions.Verification.RoutingCheck.ErrorCode.get -> int?
+MsgHatch.Subscriptions.Verification.RoutingCheck.ErrorCode.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.ErrorName.get -> string?
+MsgHatch.Subscriptions.Verification.RoutingCheck.ErrorName.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Language.get -> string?
+MsgHatch.Subscriptions.Verification.RoutingCheck.Language.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Outcome.get -> MsgHatch.Subscriptions.Verification.RoutingCheckOutcome
+MsgHatch.Subscriptions.Verification.RoutingCheck.Outcome.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Owner.get -> MsgHatch.Subscriptions.SubscriptionOwner?
+MsgHatch.Subscriptions.Verification.RoutingCheck.Owner.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.RoutingCheck(MsgHatch.Domain.Identity.MessageType Type, string? TestCase, MsgHatch.Subscriptions.SubscriptionOwner? Owner, MsgHatch.Domain.Routing.DeliveryTarget? Target, MsgHatch.Domain.Identity.ChannelId? Channel, string? Language, MsgHatch.Subscriptions.Verification.RoutingCheckOutcome Outcome, int? ErrorCode, string? ErrorName, MsgHatch.Subscriptions.Resolution.ResolutionTrace? Trace) -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget?
+MsgHatch.Subscriptions.Verification.RoutingCheck.Target.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.TestCase.get -> string?
+MsgHatch.Subscriptions.Verification.RoutingCheck.TestCase.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Trace.get -> MsgHatch.Subscriptions.Resolution.ResolutionTrace?
+MsgHatch.Subscriptions.Verification.RoutingCheck.Trace.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheck.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Subscriptions.Verification.RoutingCheck.Type.init -> void
+MsgHatch.Subscriptions.Verification.RoutingCheckOutcome
+MsgHatch.Subscriptions.Verification.RoutingCheckOutcome.Failed = 1 -> MsgHatch.Subscriptions.Verification.RoutingCheckOutcome
+MsgHatch.Subscriptions.Verification.RoutingCheckOutcome.Passed = 0 -> MsgHatch.Subscriptions.Verification.RoutingCheckOutcome
+MsgHatch.Subscriptions.Verification.RoutingCheckOutcome.Skipped = 2 -> MsgHatch.Subscriptions.Verification.RoutingCheckOutcome
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.<Clone>$() -> MsgHatch.Subscriptions.Verification.RoutingVerificationReport!
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Checks.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Verification.RoutingCheck!>!
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Checks.init -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Verification.RoutingCheck!>! Checks) -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Equals(MsgHatch.Subscriptions.Verification.RoutingVerificationReport? other) -> bool
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Failed.get -> int
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Passed.get -> int
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.RoutingVerificationReport(System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Verification.RoutingCheck!>! Checks) -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Skipped.get -> int
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.<Clone>$() -> MsgHatch.Subscriptions.Verification.RoutingVerificationRequest!
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! TestUsers, out System.Collections.Generic.IReadOnlyList<string!>! Languages, out MsgHatch.Domain.Identity.MessageType? Type) -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Equals(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? other) -> bool
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Languages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Languages.init -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.RoutingVerificationRequest(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! TestUsers, System.Collections.Generic.IReadOnlyList<string!>! Languages, MsgHatch.Domain.Identity.MessageType? Type = null) -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.TestUsers.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>!
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.TestUsers.init -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Type.get -> MsgHatch.Domain.Identity.MessageType?
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Type.init -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationRules
+override MsgHatch.Subscriptions.CompanyProfile.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.CompanyProfile.GetHashCode() -> int
+override MsgHatch.Subscriptions.CompanyProfile.ToString() -> string!
+override MsgHatch.Subscriptions.Management.MessageTypeQuery.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Management.MessageTypeQuery.GetHashCode() -> int
+override MsgHatch.Subscriptions.Management.MessageTypeQuery.ToString() -> string!
+override MsgHatch.Subscriptions.Management.MessageTypeState.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Management.MessageTypeState.GetHashCode() -> int
+override MsgHatch.Subscriptions.Management.MessageTypeState.ToString() -> string!
+override MsgHatch.Subscriptions.Resolution.OptOutDecision.GetHashCode() -> int
+override MsgHatch.Subscriptions.Resolution.ResolutionTrace.<Clone>$() -> MsgHatch.Subscriptions.Resolution.ResolutionTrace!
+override MsgHatch.Subscriptions.Resolution.ResolutionTrace.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Resolution.ResolutionTrace.GetHashCode() -> int
+override MsgHatch.Subscriptions.Resolution.ResolutionTrace.ToString() -> string!
+override MsgHatch.Subscriptions.Resolution.SkippedSubscription.GetHashCode() -> int
+override MsgHatch.Subscriptions.Resolution.SubscriptionResolution.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Resolution.SubscriptionResolution.GetHashCode() -> int
+override MsgHatch.Subscriptions.Resolution.SubscriptionResolution.ToString() -> string!
+override MsgHatch.Subscriptions.Resolution.SubscriptionSource.GetHashCode() -> int
+override MsgHatch.Subscriptions.SerializedSettings.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.SerializedSettings.GetHashCode() -> int
+override MsgHatch.Subscriptions.SerializedSettings.ToString() -> string!
+override MsgHatch.Subscriptions.Subscription.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Subscription.GetHashCode() -> int
+override MsgHatch.Subscriptions.Subscription.ToString() -> string!
+override MsgHatch.Subscriptions.SubscriptionCount.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.SubscriptionCount.GetHashCode() -> int
+override MsgHatch.Subscriptions.SubscriptionCount.ToString() -> string!
+override MsgHatch.Subscriptions.SubscriptionDraft.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.SubscriptionDraft.GetHashCode() -> int
+override MsgHatch.Subscriptions.SubscriptionDraft.ToString() -> string!
+override MsgHatch.Subscriptions.SubscriptionOwner.GetHashCode() -> int
+override MsgHatch.Subscriptions.SubscriptionPage.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.SubscriptionPage.GetHashCode() -> int
+override MsgHatch.Subscriptions.SubscriptionPage.ToString() -> string!
+override MsgHatch.Subscriptions.SubscriptionQuery.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.SubscriptionQuery.GetHashCode() -> int
+override MsgHatch.Subscriptions.SubscriptionQuery.ToString() -> string!
+override MsgHatch.Subscriptions.SubscriptionRecipients.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.SubscriptionRecipients.GetHashCode() -> int
+override MsgHatch.Subscriptions.SubscriptionRecipients.ToString() -> string!
+override MsgHatch.Subscriptions.UserProfile.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.UserProfile.GetHashCode() -> int
+override MsgHatch.Subscriptions.UserProfile.ToString() -> string!
+override MsgHatch.Subscriptions.Verification.RoutingCheck.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Verification.RoutingCheck.GetHashCode() -> int
+override MsgHatch.Subscriptions.Verification.RoutingCheck.ToString() -> string!
+override MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Verification.RoutingVerificationReport.GetHashCode() -> int
+override MsgHatch.Subscriptions.Verification.RoutingVerificationReport.ToString() -> string!
+override MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.GetHashCode() -> int
+override MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.ToString() -> string!
+override sealed MsgHatch.Subscriptions.Resolution.ResolutionTrace.Equals(MsgHatch.Domain.Routing.RouteTrace? other) -> bool
+static MsgHatch.Subscriptions.CompanyProfile.operator !=(MsgHatch.Subscriptions.CompanyProfile? left, MsgHatch.Subscriptions.CompanyProfile? right) -> bool
+static MsgHatch.Subscriptions.CompanyProfile.operator ==(MsgHatch.Subscriptions.CompanyProfile? left, MsgHatch.Subscriptions.CompanyProfile? right) -> bool
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseInMemorySubscriptionStore(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseRecipientDirectory(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Subscriptions.IRecipientDirectory!>! factory) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseRecipientDirectory<TDirectory>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseRoutingVerifier(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Subscriptions.Verification.IRoutingVerifier!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseSubscriptionCache(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend!>! factory, System.Action<MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions!>? configure = null, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseSubscriptionCache<TBackend>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseSubscriptionCommands(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Subscriptions.Management.ISubscriptionCommands!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseSubscriptionQueries(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Subscriptions.Management.ISubscriptionQueries!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseSubscriptions(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseSubscriptionStore(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Subscriptions.ISubscriptionStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.UseSubscriptionStore<TStore>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.WithScope<TEvent>(this MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>! message, System.Func<TEvent, MsgHatch.Subscriptions.NotificationScope>! scope) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+static MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions.WithTestEvent<TEvent>(this MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>! message, string! testCase, System.Func<MsgHatch.Domain.Identity.UserId, TEvent>! create) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+static MsgHatch.Subscriptions.Management.MessageTypeQuery.operator !=(MsgHatch.Subscriptions.Management.MessageTypeQuery? left, MsgHatch.Subscriptions.Management.MessageTypeQuery? right) -> bool
+static MsgHatch.Subscriptions.Management.MessageTypeQuery.operator ==(MsgHatch.Subscriptions.Management.MessageTypeQuery? left, MsgHatch.Subscriptions.Management.MessageTypeQuery? right) -> bool
+static MsgHatch.Subscriptions.Management.MessageTypeState.operator !=(MsgHatch.Subscriptions.Management.MessageTypeState? left, MsgHatch.Subscriptions.Management.MessageTypeState? right) -> bool
+static MsgHatch.Subscriptions.Management.MessageTypeState.operator ==(MsgHatch.Subscriptions.Management.MessageTypeState? left, MsgHatch.Subscriptions.Management.MessageTypeState? right) -> bool
+static MsgHatch.Subscriptions.Management.SubscriptionDraftRules.Check(MsgHatch.Subscriptions.SubscriptionDraft! draft) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Subscriptions.Management.SubscriptionQueryRules.Check(MsgHatch.Subscriptions.SubscriptionQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Subscriptions.NotificationScope.ForCompany(MsgHatch.Domain.Identity.CompanyId company) -> MsgHatch.Subscriptions.NotificationScope
+static MsgHatch.Subscriptions.NotificationScope.ForUsers(System.Collections.Generic.IReadOnlyList<string!>! users) -> MsgHatch.Subscriptions.NotificationScope
+static MsgHatch.Subscriptions.NotificationScope.ForUsers(System.ReadOnlyMemory<MsgHatch.Domain.Identity.UserId> users) -> MsgHatch.Subscriptions.NotificationScope
+static MsgHatch.Subscriptions.Resolution.OptOutDecision.operator !=(MsgHatch.Subscriptions.Resolution.OptOutDecision left, MsgHatch.Subscriptions.Resolution.OptOutDecision right) -> bool
+static MsgHatch.Subscriptions.Resolution.OptOutDecision.operator ==(MsgHatch.Subscriptions.Resolution.OptOutDecision left, MsgHatch.Subscriptions.Resolution.OptOutDecision right) -> bool
+static MsgHatch.Subscriptions.Resolution.ResolutionTrace.operator !=(MsgHatch.Subscriptions.Resolution.ResolutionTrace? left, MsgHatch.Subscriptions.Resolution.ResolutionTrace? right) -> bool
+static MsgHatch.Subscriptions.Resolution.ResolutionTrace.operator ==(MsgHatch.Subscriptions.Resolution.ResolutionTrace? left, MsgHatch.Subscriptions.Resolution.ResolutionTrace? right) -> bool
+static MsgHatch.Subscriptions.Resolution.SkippedSubscription.operator !=(MsgHatch.Subscriptions.Resolution.SkippedSubscription left, MsgHatch.Subscriptions.Resolution.SkippedSubscription right) -> bool
+static MsgHatch.Subscriptions.Resolution.SkippedSubscription.operator ==(MsgHatch.Subscriptions.Resolution.SkippedSubscription left, MsgHatch.Subscriptions.Resolution.SkippedSubscription right) -> bool
+static MsgHatch.Subscriptions.Resolution.SubscriptionResolution.operator !=(MsgHatch.Subscriptions.Resolution.SubscriptionResolution? left, MsgHatch.Subscriptions.Resolution.SubscriptionResolution? right) -> bool
+static MsgHatch.Subscriptions.Resolution.SubscriptionResolution.operator ==(MsgHatch.Subscriptions.Resolution.SubscriptionResolution? left, MsgHatch.Subscriptions.Resolution.SubscriptionResolution? right) -> bool
+static MsgHatch.Subscriptions.Resolution.SubscriptionResolver.Resolve(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelDescriptor!>! channels, MsgHatch.Subscriptions.NotificationScope scope, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! subscriptions, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>! users, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.CompanyProfile!>! companies, string! defaultLanguage) -> MsgHatch.Subscriptions.Resolution.SubscriptionResolution!
+static MsgHatch.Subscriptions.Resolution.SubscriptionSource.operator !=(MsgHatch.Subscriptions.Resolution.SubscriptionSource left, MsgHatch.Subscriptions.Resolution.SubscriptionSource right) -> bool
+static MsgHatch.Subscriptions.Resolution.SubscriptionSource.operator ==(MsgHatch.Subscriptions.Resolution.SubscriptionSource left, MsgHatch.Subscriptions.Resolution.SubscriptionSource right) -> bool
+static MsgHatch.Subscriptions.SerializedSettings.operator !=(MsgHatch.Subscriptions.SerializedSettings? left, MsgHatch.Subscriptions.SerializedSettings? right) -> bool
+static MsgHatch.Subscriptions.SerializedSettings.operator ==(MsgHatch.Subscriptions.SerializedSettings? left, MsgHatch.Subscriptions.SerializedSettings? right) -> bool
+static MsgHatch.Subscriptions.Subscription.operator !=(MsgHatch.Subscriptions.Subscription? left, MsgHatch.Subscriptions.Subscription? right) -> bool
+static MsgHatch.Subscriptions.Subscription.operator ==(MsgHatch.Subscriptions.Subscription? left, MsgHatch.Subscriptions.Subscription? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionCount.Of(System.Collections.Generic.IEnumerable<MsgHatch.Subscriptions.Subscription!>! subscriptions) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!
+static MsgHatch.Subscriptions.SubscriptionCount.operator !=(MsgHatch.Subscriptions.SubscriptionCount? left, MsgHatch.Subscriptions.SubscriptionCount? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionCount.operator ==(MsgHatch.Subscriptions.SubscriptionCount? left, MsgHatch.Subscriptions.SubscriptionCount? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionDraft.operator !=(MsgHatch.Subscriptions.SubscriptionDraft? left, MsgHatch.Subscriptions.SubscriptionDraft? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionDraft.operator ==(MsgHatch.Subscriptions.SubscriptionDraft? left, MsgHatch.Subscriptions.SubscriptionDraft? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionOwner.Default.get -> MsgHatch.Subscriptions.SubscriptionOwner
+static MsgHatch.Subscriptions.SubscriptionOwner.ForCompany(MsgHatch.Domain.Identity.CompanyId company) -> MsgHatch.Subscriptions.SubscriptionOwner
+static MsgHatch.Subscriptions.SubscriptionOwner.ForUser(MsgHatch.Domain.Identity.UserId user) -> MsgHatch.Subscriptions.SubscriptionOwner
+static MsgHatch.Subscriptions.SubscriptionOwner.operator !=(MsgHatch.Subscriptions.SubscriptionOwner left, MsgHatch.Subscriptions.SubscriptionOwner right) -> bool
+static MsgHatch.Subscriptions.SubscriptionOwner.operator ==(MsgHatch.Subscriptions.SubscriptionOwner left, MsgHatch.Subscriptions.SubscriptionOwner right) -> bool
+static MsgHatch.Subscriptions.SubscriptionPage.Of(System.Collections.Generic.IEnumerable<MsgHatch.Subscriptions.Subscription!>! subscriptions, MsgHatch.Subscriptions.SubscriptionQuery! query) -> MsgHatch.Subscriptions.SubscriptionPage!
+static MsgHatch.Subscriptions.SubscriptionPage.operator !=(MsgHatch.Subscriptions.SubscriptionPage? left, MsgHatch.Subscriptions.SubscriptionPage? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionPage.operator ==(MsgHatch.Subscriptions.SubscriptionPage? left, MsgHatch.Subscriptions.SubscriptionPage? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionQuery.operator !=(MsgHatch.Subscriptions.SubscriptionQuery? left, MsgHatch.Subscriptions.SubscriptionQuery? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionQuery.operator ==(MsgHatch.Subscriptions.SubscriptionQuery? left, MsgHatch.Subscriptions.SubscriptionQuery? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionRecipients.Addresses.get -> MsgHatch.Subscriptions.SubscriptionRecipients!
+static MsgHatch.Subscriptions.SubscriptionRecipients.Company.get -> MsgHatch.Subscriptions.SubscriptionRecipients!
+static MsgHatch.Subscriptions.SubscriptionRecipients.ForUsers(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users) -> MsgHatch.Subscriptions.SubscriptionRecipients!
+static MsgHatch.Subscriptions.SubscriptionRecipients.operator !=(MsgHatch.Subscriptions.SubscriptionRecipients? left, MsgHatch.Subscriptions.SubscriptionRecipients? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionRecipients.operator ==(MsgHatch.Subscriptions.SubscriptionRecipients? left, MsgHatch.Subscriptions.SubscriptionRecipients? right) -> bool
+static MsgHatch.Subscriptions.SubscriptionRecipients.ScopeUsers.get -> MsgHatch.Subscriptions.SubscriptionRecipients!
+static MsgHatch.Subscriptions.UserProfile.operator !=(MsgHatch.Subscriptions.UserProfile? left, MsgHatch.Subscriptions.UserProfile? right) -> bool
+static MsgHatch.Subscriptions.UserProfile.operator ==(MsgHatch.Subscriptions.UserProfile? left, MsgHatch.Subscriptions.UserProfile? right) -> bool
+static MsgHatch.Subscriptions.Verification.RoutingCheck.operator !=(MsgHatch.Subscriptions.Verification.RoutingCheck? left, MsgHatch.Subscriptions.Verification.RoutingCheck? right) -> bool
+static MsgHatch.Subscriptions.Verification.RoutingCheck.operator ==(MsgHatch.Subscriptions.Verification.RoutingCheck? left, MsgHatch.Subscriptions.Verification.RoutingCheck? right) -> bool
+static MsgHatch.Subscriptions.Verification.RoutingVerificationReport.operator !=(MsgHatch.Subscriptions.Verification.RoutingVerificationReport? left, MsgHatch.Subscriptions.Verification.RoutingVerificationReport? right) -> bool
+static MsgHatch.Subscriptions.Verification.RoutingVerificationReport.operator ==(MsgHatch.Subscriptions.Verification.RoutingVerificationReport? left, MsgHatch.Subscriptions.Verification.RoutingVerificationReport? right) -> bool
+static MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.operator !=(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? left, MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? right) -> bool
+static MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.operator ==(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? left, MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? right) -> bool
+static MsgHatch.Subscriptions.Verification.RoutingVerificationRules.Check(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request) -> MsgHatch.Domain.Failures.Error?
+~override MsgHatch.Subscriptions.Resolution.OptOutDecision.Equals(object obj) -> bool
+~override MsgHatch.Subscriptions.Resolution.OptOutDecision.ToString() -> string
+~override MsgHatch.Subscriptions.Resolution.SkippedSubscription.Equals(object obj) -> bool
+~override MsgHatch.Subscriptions.Resolution.SkippedSubscription.ToString() -> string
+~override MsgHatch.Subscriptions.Resolution.SubscriptionSource.Equals(object obj) -> bool
+~override MsgHatch.Subscriptions.Resolution.SubscriptionSource.ToString() -> string
+~override MsgHatch.Subscriptions.SubscriptionOwner.Equals(object obj) -> bool
+~override MsgHatch.Subscriptions.SubscriptionOwner.ToString() -> string

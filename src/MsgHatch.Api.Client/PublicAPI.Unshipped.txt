@@ -1,0 +1,53 @@
+#nullable enable
+const MsgHatch.Api.Client.DeliveryApiClientOptions.SectionKey = "DeliveryApiClient" -> string!
+const MsgHatch.Api.Client.RegistryApiClientOptions.SectionKey = "RegistryApiClient" -> string!
+const MsgHatch.Api.Client.TenantApiClientOptions.SectionKey = "TenantApiClient" -> string!
+const MsgHatch.Api.Client.TrafficApiClientOptions.SectionKey = "TrafficApiClient" -> string!
+MsgHatch.Api.Client.DeliveryApiClientOptions
+MsgHatch.Api.Client.DeliveryApiClientOptions.BaseAddress.get -> System.Uri?
+MsgHatch.Api.Client.DeliveryApiClientOptions.BaseAddress.set -> void
+MsgHatch.Api.Client.DeliveryApiClientOptions.DeliveryApiClientOptions() -> void
+MsgHatch.Api.Client.DeliveryApiClientOptions.Prefix.get -> string!
+MsgHatch.Api.Client.DeliveryApiClientOptions.Prefix.set -> void
+MsgHatch.Api.Client.DeliveryApiClientOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Api.Client.DeliveryApiClientOptions.Timeout.set -> void
+MsgHatch.Api.Client.DeliveryApiClientOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Api.Client.DependencyInjection.DeliveryApiClientExtensions
+MsgHatch.Api.Client.DependencyInjection.RegistryApiClientExtensions
+MsgHatch.Api.Client.DependencyInjection.TenantApiClientExtensions
+MsgHatch.Api.Client.DependencyInjection.TrafficApiClientExtensions
+MsgHatch.Api.Client.RegistryApiClientOptions
+MsgHatch.Api.Client.RegistryApiClientOptions.BaseAddress.get -> System.Uri?
+MsgHatch.Api.Client.RegistryApiClientOptions.BaseAddress.set -> void
+MsgHatch.Api.Client.RegistryApiClientOptions.Prefix.get -> string!
+MsgHatch.Api.Client.RegistryApiClientOptions.Prefix.set -> void
+MsgHatch.Api.Client.RegistryApiClientOptions.RegistryApiClientOptions() -> void
+MsgHatch.Api.Client.RegistryApiClientOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Api.Client.RegistryApiClientOptions.Timeout.set -> void
+MsgHatch.Api.Client.RegistryApiClientOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Api.Client.TenantApiClientOptions
+MsgHatch.Api.Client.TenantApiClientOptions.BaseAddress.get -> System.Uri?
+MsgHatch.Api.Client.TenantApiClientOptions.BaseAddress.set -> void
+MsgHatch.Api.Client.TenantApiClientOptions.Prefix.get -> string!
+MsgHatch.Api.Client.TenantApiClientOptions.Prefix.set -> void
+MsgHatch.Api.Client.TenantApiClientOptions.TenantApiClientOptions() -> void
+MsgHatch.Api.Client.TenantApiClientOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Api.Client.TenantApiClientOptions.Timeout.set -> void
+MsgHatch.Api.Client.TenantApiClientOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Api.Client.TrafficApiClientOptions
+MsgHatch.Api.Client.TrafficApiClientOptions.AccessTokenProvider.get -> System.Func<System.Threading.Tasks.Task<string?>!>?
+MsgHatch.Api.Client.TrafficApiClientOptions.AccessTokenProvider.set -> void
+MsgHatch.Api.Client.TrafficApiClientOptions.BaseAddress.get -> System.Uri?
+MsgHatch.Api.Client.TrafficApiClientOptions.BaseAddress.set -> void
+MsgHatch.Api.Client.TrafficApiClientOptions.HubPath.get -> string!
+MsgHatch.Api.Client.TrafficApiClientOptions.HubPath.set -> void
+MsgHatch.Api.Client.TrafficApiClientOptions.TrafficApiClientOptions() -> void
+MsgHatch.Api.Client.TrafficApiClientOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+static MsgHatch.Api.Client.DependencyInjection.DeliveryApiClientExtensions.UseDeliveryApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Api.Client.DeliveryApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Api.Client.DependencyInjection.DeliveryApiClientExtensions.UseDeliveryApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Api.Client.DependencyInjection.RegistryApiClientExtensions.UseRegistryApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Api.Client.RegistryApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Api.Client.DependencyInjection.RegistryApiClientExtensions.UseRegistryApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Api.Client.DependencyInjection.TenantApiClientExtensions.UseTenantApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Api.Client.TenantApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Api.Client.DependencyInjection.TenantApiClientExtensions.UseTenantApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Api.Client.DependencyInjection.TrafficApiClientExtensions.UseTrafficApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Api.Client.TrafficApiClientOptions!>? configure = null, System.Action<Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions!>? configureConnection = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Api.Client.DependencyInjection.TrafficApiClientExtensions.UseTrafficApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Func<System.Threading.Tasks.Task<string?>!>? accessTokenProvider = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

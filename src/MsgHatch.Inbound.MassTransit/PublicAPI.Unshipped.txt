@@ -1,0 +1,13 @@
+#nullable enable
+const MsgHatch.Inbound.MassTransit.MassTransitInboundOptions.SectionKey = "MassTransitInbound" -> string!
+MsgHatch.Inbound.MassTransit.DependencyInjection.MassTransitInboundExtensions
+MsgHatch.Inbound.MassTransit.MassTransitInboundMode
+MsgHatch.Inbound.MassTransit.MassTransitInboundMode.Accept = 1 -> MsgHatch.Inbound.MassTransit.MassTransitInboundMode
+MsgHatch.Inbound.MassTransit.MassTransitInboundMode.Process = 0 -> MsgHatch.Inbound.MassTransit.MassTransitInboundMode
+MsgHatch.Inbound.MassTransit.MassTransitInboundOptions
+MsgHatch.Inbound.MassTransit.MassTransitInboundOptions.MassTransitInboundOptions() -> void
+MsgHatch.Inbound.MassTransit.MassTransitInboundOptions.Mode.get -> MsgHatch.Inbound.MassTransit.MassTransitInboundMode
+MsgHatch.Inbound.MassTransit.MassTransitInboundOptions.Mode.set -> void
+static MsgHatch.Inbound.MassTransit.DependencyInjection.MassTransitInboundExtensions.MsgHatchConsumer<TEvent>(this MassTransit.IReceiveEndpointConfigurator! endpoint, MassTransit.IRegistrationContext! context) -> void
+static MsgHatch.Inbound.MassTransit.DependencyInjection.MassTransitInboundExtensions.UseMassTransitInbound(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Inbound.MassTransit.MassTransitInboundOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Inbound.MassTransit.DependencyInjection.MassTransitInboundExtensions.WithMassTransitTenant<TEvent>(this MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent!>! message, System.Func<TEvent!, MsgHatch.Domain.Identity.TenantId?>! tenant) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent!>!

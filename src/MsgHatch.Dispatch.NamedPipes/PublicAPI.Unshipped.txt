@@ -1,0 +1,8 @@
+#nullable enable
+const MsgHatch.Dispatch.NamedPipes.NamedPipeSignalOptions.SectionKey = "NamedPipeSignal" -> string!
+MsgHatch.Dispatch.NamedPipes.DependencyInjection.NamedPipeSignalExtensions
+MsgHatch.Dispatch.NamedPipes.NamedPipeSignalOptions
+MsgHatch.Dispatch.NamedPipes.NamedPipeSignalOptions.NamedPipeSignalOptions() -> void
+MsgHatch.Dispatch.NamedPipes.NamedPipeSignalOptions.PipeNamePrefix.get -> string!
+MsgHatch.Dispatch.NamedPipes.NamedPipeSignalOptions.PipeNamePrefix.set -> void
+static MsgHatch.Dispatch.NamedPipes.DependencyInjection.NamedPipeSignalExtensions.UseNamedPipeDispatchSignal(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Dispatch.NamedPipes.NamedPipeSignalOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

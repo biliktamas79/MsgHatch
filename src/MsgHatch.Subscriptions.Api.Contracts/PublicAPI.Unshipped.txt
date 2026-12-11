@@ -1,0 +1,294 @@
+#nullable enable
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.ChannelResponse!
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.ChannelResponse(string! Id, string! Name, MsgHatch.Domain.Routing.ChannelFeatures Features, string? Description, bool Enabled) -> void
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Deconstruct(out string! Id, out string! Name, out MsgHatch.Domain.Routing.ChannelFeatures Features, out string? Description, out bool Enabled) -> void
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Description.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Description.init -> void
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Enabled.get -> bool
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Enabled.init -> void
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Equals(MsgHatch.Subscriptions.Api.Contracts.ChannelResponse? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Features.get -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Features.init -> void
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Id.get -> string!
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Id.init -> void
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Name.get -> string!
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Name.init -> void
+MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.ToChannelDescriptor(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.ChannelDescriptor!>
+MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings
+MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.Deconstruct(out System.Text.Json.JsonElement Json) -> void
+MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.Equals(MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.Json.get -> System.Text.Json.JsonElement
+MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.Json.init -> void
+MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.JsonChannelSettings(System.Text.Json.JsonElement Json) -> void
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse!
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.AppliedSubscriptions.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!>!
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.AppliedSubscriptions.init -> void
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.Channels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.Channels.init -> void
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.Deconstruct(out string! MessageType, out System.Collections.Generic.IReadOnlyList<string!>! Channels, out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!>! AppliedSubscriptions) -> void
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.Equals(MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.MessageType.get -> string!
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.MessageType.init -> void
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.MessageTypeResponse(string! MessageType, System.Collections.Generic.IReadOnlyList<string!>! Channels, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!>! AppliedSubscriptions) -> void
+MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.ToMessageTypeState(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Management.MessageTypeState!>
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse!
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Channel.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Channel.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.CompanyId.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.CompanyId.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Deconstruct(out string! MessageType, out string? TestCase, out MsgHatch.Subscriptions.SubscriptionLevel? Level, out string? CompanyId, out string? UserId, out MsgHatch.Domain.Routing.DeliveryTargetKind? TargetKind, out string? TargetId, out string? Channel, out string? Language, out MsgHatch.Subscriptions.Verification.RoutingCheckOutcome Outcome, out int? ErrorCode, out string? ErrorName, out System.Text.Json.JsonElement? Trace) -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Equals(MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.ErrorCode.get -> int?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.ErrorCode.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.ErrorName.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.ErrorName.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Language.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Language.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Level.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.MessageType.get -> string!
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.MessageType.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Outcome.get -> MsgHatch.Subscriptions.Verification.RoutingCheckOutcome
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Outcome.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.RoutingCheckResponse(string! MessageType, string? TestCase, MsgHatch.Subscriptions.SubscriptionLevel? Level, string? CompanyId, string? UserId, MsgHatch.Domain.Routing.DeliveryTargetKind? TargetKind, string? TargetId, string? Channel, string? Language, MsgHatch.Subscriptions.Verification.RoutingCheckOutcome Outcome, int? ErrorCode, string? ErrorName, System.Text.Json.JsonElement? Trace) -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.TargetId.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.TargetId.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.TargetKind.get -> MsgHatch.Domain.Routing.DeliveryTargetKind?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.TargetKind.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.TestCase.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.TestCase.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.ToCheck(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Verification.RoutingCheck!>
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Trace.get -> System.Text.Json.JsonElement?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Trace.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.UserId.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.UserId.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody!
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! TestUsers, out System.Collections.Generic.IReadOnlyList<string!>! Languages, out string? MessageType) -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.Equals(MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.Languages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.Languages.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.MessageType.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.MessageType.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.RoutingVerificationBody(System.Collections.Generic.IReadOnlyList<string!>! TestUsers, System.Collections.Generic.IReadOnlyList<string!>! Languages, string? MessageType = null) -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.TestUsers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.TestUsers.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.ToRequest() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Verification.RoutingVerificationRequest!>
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse!
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Checks.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse!>!
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Checks.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse!>! Checks, out int Passed, out int Failed, out int Skipped) -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Equals(MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Failed.get -> int
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Failed.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Passed.get -> int
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Passed.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.RoutingVerificationResponse(System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse!>! Checks, int Passed, int Failed, int Skipped) -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Skipped.get -> int
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Skipped.init -> void
+MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.ToReport(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Verification.RoutingVerificationReport!>
+MsgHatch.Subscriptions.Api.Contracts.SettingsJson
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.Count.get -> int
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.Count.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.Deconstruct(out string! MessageType, out MsgHatch.Subscriptions.SubscriptionLevel Level, out int Count) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.Equals(MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.Level.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.MessageType.get -> string!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.MessageType.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.SubscriptionCountResponse(string! MessageType, MsgHatch.Subscriptions.SubscriptionLevel Level, int Count) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.ToCount() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionCount!>
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionEndpointJson() -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionEndpointJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!>! Items, out System.Guid? Next) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.Equals(MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.Items.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!>!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.Items.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.Next.get -> System.Guid?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.Next.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.SubscriptionPageResponse(System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!>! Items, System.Guid? Next) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.ToPage(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionPage!>
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.Deconstruct(out MsgHatch.Subscriptions.RecipientKind Kind, out System.Collections.Generic.IReadOnlyList<string!>? Users) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.Equals(MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.Kind.get -> MsgHatch.Subscriptions.RecipientKind
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.Kind.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.SubscriptionRecipientsBody(MsgHatch.Subscriptions.RecipientKind Kind, System.Collections.Generic.IReadOnlyList<string!>? Users = null) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.ToRecipients() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionRecipients!>
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.Users.get -> System.Collections.Generic.IReadOnlyList<string!>?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.Users.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Channel.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Channel.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.CompanyId.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.CompanyId.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Deconstruct(out string! MessageType, out MsgHatch.Subscriptions.SubscriptionKind Kind, out MsgHatch.Subscriptions.SubscriptionLevel? Level, out string? CompanyId, out string? UserId, out string? Channel, out System.Text.Json.JsonElement? Settings, out MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody? Recipients, out bool Mandatory, out int? Revision, out string? SettingsType) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Equals(MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Kind.get -> MsgHatch.Subscriptions.SubscriptionKind
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Kind.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Level.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Mandatory.get -> bool
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Mandatory.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.MessageType.get -> string!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.MessageType.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Recipients.get -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Recipients.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Revision.get -> int?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Revision.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Settings.get -> System.Text.Json.JsonElement?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Settings.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.SettingsType.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.SettingsType.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.SubscriptionRequest(string! MessageType, MsgHatch.Subscriptions.SubscriptionKind Kind, MsgHatch.Subscriptions.SubscriptionLevel? Level = null, string? CompanyId = null, string? UserId = null, string? Channel = null, System.Text.Json.JsonElement? Settings = null, MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody? Recipients = null, bool Mandatory = false, int? Revision = null, string? SettingsType = null) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.ToDraft(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionDraft!>
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.UserId.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.UserId.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Channel.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Channel.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.CompanyId.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.CompanyId.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.CreatedAtUtc.get -> System.DateTime
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.CreatedAtUtc.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Deconstruct(out System.Guid Id, out int Revision, out MsgHatch.Subscriptions.SubscriptionLevel Level, out string? CompanyId, out string? UserId, out string! MessageType, out MsgHatch.Subscriptions.SubscriptionKind Kind, out string? Channel, out System.Text.Json.JsonElement? Settings, out MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody! Recipients, out bool Mandatory, out System.DateTime CreatedAtUtc, out System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Equals(MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse? other) -> bool
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Id.get -> System.Guid
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Id.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Kind.get -> MsgHatch.Subscriptions.SubscriptionKind
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Kind.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.LastModifiedAtUtc.get -> System.DateTime
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.LastModifiedAtUtc.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Level.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Mandatory.get -> bool
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Mandatory.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.MessageType.get -> string!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.MessageType.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Recipients.get -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody!
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Recipients.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Revision.get -> int
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Revision.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Settings.get -> System.Text.Json.JsonElement?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Settings.init -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.SubscriptionResponse(System.Guid Id, int Revision, MsgHatch.Subscriptions.SubscriptionLevel Level, string? CompanyId, string? UserId, string! MessageType, MsgHatch.Subscriptions.SubscriptionKind Kind, string? Channel, System.Text.Json.JsonElement? Settings, MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody! Recipients, bool Mandatory, System.DateTime CreatedAtUtc, System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.ToSubscription(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription!>
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.UserId.get -> string?
+MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.UserId.init -> void
+override MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.<Clone>$() -> MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings!
+override MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.ToString() -> string!
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.GetHashCode() -> int
+override MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.ToString() -> string!
+override sealed MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.Equals(MsgHatch.Domain.Routing.ChannelSettings? other) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.From(MsgHatch.Domain.Routing.ChannelDescriptor! channel) -> MsgHatch.Subscriptions.Api.Contracts.ChannelResponse!
+static MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.operator !=(MsgHatch.Subscriptions.Api.Contracts.ChannelResponse? left, MsgHatch.Subscriptions.Api.Contracts.ChannelResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.ChannelResponse.operator ==(MsgHatch.Subscriptions.Api.Contracts.ChannelResponse? left, MsgHatch.Subscriptions.Api.Contracts.ChannelResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.operator !=(MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings? left, MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings.operator ==(MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings? left, MsgHatch.Subscriptions.Api.Contracts.JsonChannelSettings? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.From(MsgHatch.Subscriptions.Management.MessageTypeState! state, MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse!
+static MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.operator !=(MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse? left, MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse.operator ==(MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse? left, MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.From(MsgHatch.Subscriptions.Verification.RoutingCheck! check, MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse!
+static MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.operator !=(MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse? left, MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse.operator ==(MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse? left, MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.From(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request) -> MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody!
+static MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.operator !=(MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody? left, MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody.operator ==(MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody? left, MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.From(MsgHatch.Subscriptions.Verification.RoutingVerificationReport! report, MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse!
+static MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.operator !=(MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse? left, MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse.operator ==(MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse? left, MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SettingsJson.Read(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry, MsgHatch.Domain.Identity.ChannelId channel, System.Text.Json.JsonElement json) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.ChannelSettings!>
+static MsgHatch.Subscriptions.Api.Contracts.SettingsJson.Read(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry, string! settingsType, System.Text.Json.JsonElement json) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.ChannelSettings!>
+static MsgHatch.Subscriptions.Api.Contracts.SettingsJson.Write(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry, object! value) -> System.Text.Json.JsonElement
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.From(MsgHatch.Subscriptions.SubscriptionCount! count) -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse!
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.operator !=(MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse.operator ==(MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.Default.get -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson!
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.From(MsgHatch.Subscriptions.SubscriptionPage! page, MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse!
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.operator !=(MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse.operator ==(MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.From(MsgHatch.Subscriptions.SubscriptionRecipients! recipients) -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody!
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.operator !=(MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody.operator ==(MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.From(MsgHatch.Subscriptions.SubscriptionDraft! draft, MsgHatch.Domain.Persistence.IContentTypeRegistry! registry, int? revision = null) -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest!
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.operator !=(MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest.operator ==(MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.From(MsgHatch.Subscriptions.Subscription! subscription, MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse!
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.operator !=(MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse? right) -> bool
+static MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse.operator ==(MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse? left, MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse? right) -> bool
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.ChannelFeatures.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.ChannelFeatures>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.ChannelResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.ChannelResponse>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.DeliveryTargetKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTargetKind>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.Guid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Guid>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.IReadOnlyListChannelResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.ChannelResponse>>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.IReadOnlyListMessageTypeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse>>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.IReadOnlyListRoutingCheckResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse>>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.IReadOnlyListSubscriptionCountResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse>>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.IReadOnlyListSubscriptionResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse>>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.JsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.MessageTypeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.MessageTypeResponse>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.NullableDeliveryTargetKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTargetKind?>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.NullableGuid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Guid?>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.NullableInt32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int?>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.NullableJsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement?>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.NullableSubscriptionLevel.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.SubscriptionLevel?>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.RecipientKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.RecipientKind>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.RoutingCheckOutcome.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Verification.RoutingCheckOutcome>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.RoutingCheckResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.RoutingCheckResponse>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.RoutingVerificationBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationBody>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.RoutingVerificationResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.RoutingVerificationResponse>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionCountResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.SubscriptionCountResponse>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.SubscriptionKind>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionLevel.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.SubscriptionLevel>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionPageResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.SubscriptionPageResponse>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionRecipientsBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.SubscriptionRecipientsBody>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.SubscriptionRequest>
+~MsgHatch.Subscriptions.Api.Contracts.SubscriptionEndpointJson.SubscriptionResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Subscriptions.Api.Contracts.SubscriptionResponse>

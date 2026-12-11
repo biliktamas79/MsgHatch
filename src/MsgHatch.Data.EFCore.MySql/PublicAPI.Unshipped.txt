@@ -1,0 +1,19 @@
+#nullable enable
+const MsgHatch.Data.EFCore.MySql.EntityFrameworkMySqlStoreOptions.SectionKey = "EntityFrameworkMySql" -> string!
+MsgHatch.Data.EFCore.MySql.DependencyInjection.EntityFrameworkMySqlStoreExtensions
+MsgHatch.Data.EFCore.MySql.EntityFrameworkMySqlStoreOptions
+MsgHatch.Data.EFCore.MySql.EntityFrameworkMySqlStoreOptions.EntityFrameworkMySqlStoreOptions() -> void
+MsgHatch.Data.EFCore.MySql.EntityFrameworkMySqlStoreOptions.ServerVersion.get -> string!
+MsgHatch.Data.EFCore.MySql.EntityFrameworkMySqlStoreOptions.ServerVersion.set -> void
+MsgHatch.Data.EFCore.MySql.EntityFrameworkMySqlStoreOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ClaimStatement(MsgHatch.Data.EFCore.Providers.ClaimStatementNames! names) -> string?
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.CustomizeEntity(Microsoft.EntityFrameworkCore.Metadata.IMutableEntityType! entity) -> void
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ErrorCodeOf(System.Data.Common.DbException! exception) -> string?
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ErrorTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.ErrorType?
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.HasSchemas.get -> bool
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ProviderName.get -> string!
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.TextCollation.get -> string?
+static MsgHatch.Data.EFCore.MySql.DependencyInjection.EntityFrameworkMySqlStoreExtensions.UseEntityFrameworkMySqlStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null, System.Action<Microsoft.EntityFrameworkCore.Infrastructure.MySqlDbContextOptionsBuilder!>? configureMySql = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.MySql.DependencyInjection.EntityFrameworkMySqlStoreExtensions.UseEntityFrameworkMySqlStores<TContext>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null, System.Action<Microsoft.EntityFrameworkCore.Infrastructure.MySqlDbContextOptionsBuilder!>? configureMySql = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.Instance.get -> MsgHatch.Data.EFCore.MySql.MySqlStoreDialect!

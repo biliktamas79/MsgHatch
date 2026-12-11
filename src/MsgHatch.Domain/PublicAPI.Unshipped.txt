@@ -1,0 +1,1685 @@
+#nullable enable
+abstract MsgHatch.Domain.Delivery.OutgoingMessage.<Clone>$() -> MsgHatch.Domain.Delivery.OutgoingMessage!
+abstract MsgHatch.Domain.Delivery.OutgoingMessage.Content.get -> object!
+abstract MsgHatch.Domain.Delivery.ReceivedMessage.<Clone>$() -> MsgHatch.Domain.Delivery.ReceivedMessage!
+abstract MsgHatch.Domain.Routing.ChannelDescriptor.<Clone>$() -> MsgHatch.Domain.Routing.ChannelDescriptor!
+abstract MsgHatch.Domain.Routing.ChannelDescriptor.SettingsType.get -> System.Type!
+abstract MsgHatch.Domain.Routing.ChannelSettings.<Clone>$() -> MsgHatch.Domain.Routing.ChannelSettings!
+abstract MsgHatch.Domain.Routing.RouteTrace.<Clone>$() -> MsgHatch.Domain.Routing.RouteTrace!
+const MsgHatch.Domain.Caching.TenantCacheOptions.SectionKey = "TenantCache" -> string!
+const MsgHatch.Domain.Delivery.RetryOptions.SectionKey = "Retry" -> string!
+const MsgHatch.Domain.Delivery.TestDeliveryOptions.SectionKey = "TestDelivery" -> string!
+const MsgHatch.Domain.DependencyInjection.MsgHatchOptions.DefaultSectionKey = "MsgHatch" -> string!
+const MsgHatch.Domain.Dispatch.ChannelDownOptions.SectionKey = "ChannelDown" -> string!
+const MsgHatch.Domain.Dispatch.ChannelState.ChangeTries = 3 -> int
+const MsgHatch.Domain.Dispatch.DispatchOptions.SectionKey = "Dispatch" -> string!
+const MsgHatch.Domain.Health.BacklogCheckOptions.SectionKey = "BacklogCheck" -> string!
+const MsgHatch.Domain.Health.ChannelCheckOptions.SectionKey = "ChannelCheck" -> string!
+const MsgHatch.Domain.Health.DispatchCheckOptions.SectionKey = "DispatchCheck" -> string!
+const MsgHatch.Domain.Health.StoreCheckOptions.SectionKey = "StoreCheck" -> string!
+const MsgHatch.Domain.Persistence.ConfiguredTenantOptions.SectionKey = "Tenants" -> string!
+const MsgHatch.Domain.Routing.RegistryOptions.SectionKey = "Registry" -> string!
+const MsgHatch.Domain.Telemetry.MsgHatchTelemetry.MeterName = "MsgHatch" -> string!
+const MsgHatch.Domain.Telemetry.MsgHatchTelemetry.SourceName = "MsgHatch" -> string!
+const MsgHatch.Domain.Telemetry.TelemetryOptions.SectionKey = "Telemetry" -> string!
+const MsgHatch.Domain.Traffic.TrafficOptions.SectionKey = "Traffic" -> string!
+MsgHatch.Domain.Caching.ITenantCache
+MsgHatch.Domain.Caching.ITenantCache.InvalidateAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Caching.ITenantCache.InvalidateAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Caching.ITenantCacheBackend
+MsgHatch.Domain.Caching.ITenantCacheBackend.RemoveAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Caching.ITenantCacheBackend.SetTenantListAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! tenants, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Caching.ITenantCacheBackend.TryGetTenantListAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>?>>
+MsgHatch.Domain.Caching.TenantCacheOptions
+MsgHatch.Domain.Caching.TenantCacheOptions.Expiration.get -> System.TimeSpan
+MsgHatch.Domain.Caching.TenantCacheOptions.Expiration.set -> void
+MsgHatch.Domain.Caching.TenantCacheOptions.KeyPrefix.get -> string!
+MsgHatch.Domain.Caching.TenantCacheOptions.KeyPrefix.set -> void
+MsgHatch.Domain.Caching.TenantCacheOptions.TenantCacheOptions() -> void
+MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Domain.Delivery.DeliveryState.CancelledAt(System.DateTime nowUtc) -> MsgHatch.Domain.Delivery.DeliveryState?
+MsgHatch.Domain.Delivery.DeliveryState.ClaimCount.get -> int
+MsgHatch.Domain.Delivery.DeliveryState.ClaimCount.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.CreatedAtUtc.get -> System.DateTime
+MsgHatch.Domain.Delivery.DeliveryState.CreatedAtUtc.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.Deconstruct(out System.Guid Id, out MsgHatch.Domain.Delivery.DeliveryStatus Status, out int TryCount, out int MaxTryCount, out System.DateTime CreatedAtUtc, out System.DateTime? LastTryAtUtc, out System.DateTime NextTryAtUtc, out System.DateTime? LeaseUntilUtc, out System.DateTime? ExpiresAtUtc, out string? LastError, out int ClaimCount) -> void
+MsgHatch.Domain.Delivery.DeliveryState.DeliveryState() -> void
+MsgHatch.Domain.Delivery.DeliveryState.DeliveryState(System.Guid Id, MsgHatch.Domain.Delivery.DeliveryStatus Status, int TryCount, int MaxTryCount, System.DateTime CreatedAtUtc, System.DateTime? LastTryAtUtc, System.DateTime NextTryAtUtc, System.DateTime? LeaseUntilUtc, System.DateTime? ExpiresAtUtc, string? LastError, int ClaimCount = 0) -> void
+MsgHatch.Domain.Delivery.DeliveryState.Equals(MsgHatch.Domain.Delivery.DeliveryState other) -> bool
+MsgHatch.Domain.Delivery.DeliveryState.ExpiresAtUtc.get -> System.DateTime?
+MsgHatch.Domain.Delivery.DeliveryState.ExpiresAtUtc.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.FinishedAtUtc() -> System.DateTime
+MsgHatch.Domain.Delivery.DeliveryState.FinishedBefore(System.DateTime timeUtc) -> bool
+MsgHatch.Domain.Delivery.DeliveryState.HasActiveLease(System.DateTime nowUtc) -> bool
+MsgHatch.Domain.Delivery.DeliveryState.Id.get -> System.Guid
+MsgHatch.Domain.Delivery.DeliveryState.Id.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.LastError.get -> string?
+MsgHatch.Domain.Delivery.DeliveryState.LastError.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.LastTryAtUtc.get -> System.DateTime?
+MsgHatch.Domain.Delivery.DeliveryState.LastTryAtUtc.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.LeaseUntilUtc.get -> System.DateTime?
+MsgHatch.Domain.Delivery.DeliveryState.LeaseUntilUtc.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.MaxTryCount.get -> int
+MsgHatch.Domain.Delivery.DeliveryState.MaxTryCount.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.NextTryAtUtc.get -> System.DateTime
+MsgHatch.Domain.Delivery.DeliveryState.NextTryAtUtc.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.ReleasedAt(System.DateTime? claimedLeaseUntilUtc, System.DateTime nowUtc) -> MsgHatch.Domain.Delivery.DeliveryState?
+MsgHatch.Domain.Delivery.DeliveryState.RetriedAt(System.DateTime nowUtc, int addedTries) -> MsgHatch.Domain.Delivery.DeliveryState?
+MsgHatch.Domain.Delivery.DeliveryState.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Delivery.DeliveryState.Status.init -> void
+MsgHatch.Domain.Delivery.DeliveryState.TryCount.get -> int
+MsgHatch.Domain.Delivery.DeliveryState.TryCount.init -> void
+MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Delivery.DeliveryStatus.Cancelled = 3 -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Delivery.DeliveryStatus.Done = 1 -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Delivery.DeliveryStatus.Failed = 2 -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Delivery.DeliveryStatus.Pending = 0 -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Delivery.ITransport
+MsgHatch.Domain.Delivery.ITransport.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Delivery.ITransport.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Delivery.ITransport.SendAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, string? redirectTo, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Domain.Delivery.MessageContext
+MsgHatch.Domain.Delivery.MessageContext.Deconstruct(out System.Guid MessageId, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
+MsgHatch.Domain.Delivery.MessageContext.Equals(MsgHatch.Domain.Delivery.MessageContext other) -> bool
+MsgHatch.Domain.Delivery.MessageContext.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Delivery.MessageContext.Flags.init -> void
+MsgHatch.Domain.Delivery.MessageContext.MessageContext() -> void
+MsgHatch.Domain.Delivery.MessageContext.MessageContext(System.Guid MessageId, MsgHatch.Domain.Identity.TenantId? Tenant = null, MsgHatch.Domain.Delivery.MessageFlags Flags = MsgHatch.Domain.Delivery.MessageFlags.None) -> void
+MsgHatch.Domain.Delivery.MessageContext.MessageId.get -> System.Guid
+MsgHatch.Domain.Delivery.MessageContext.MessageId.init -> void
+MsgHatch.Domain.Delivery.MessageContext.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Delivery.MessageContext.Tenant.init -> void
+MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Delivery.MessageFlags.None = 0 -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Delivery.MessageFlags.Test = 1 -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Delivery.OutgoingMessage
+MsgHatch.Domain.Delivery.OutgoingMessage.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Delivery.OutgoingMessage.Channel.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.ContentType.get -> string!
+MsgHatch.Domain.Delivery.OutgoingMessage.ContentType.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.ContentVersion.get -> int
+MsgHatch.Domain.Delivery.OutgoingMessage.ContentVersion.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.Deconstruct(out int SchemaVersion, out MsgHatch.Domain.Delivery.DeliveryState Delivery, out System.Guid SourceMessageId, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Domain.Routing.DeliveryTarget Target, out string! ContentType, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags, out string? TraceParent, out MsgHatch.Domain.Routing.RouteTrace? Trace) -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Domain.Delivery.OutgoingMessage.Delivery.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Delivery.OutgoingMessage.Flags.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.OutgoingMessage(int SchemaVersion, MsgHatch.Domain.Delivery.DeliveryState Delivery, System.Guid SourceMessageId, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Domain.Routing.DeliveryTarget Target, string! ContentType, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags, string? TraceParent, MsgHatch.Domain.Routing.RouteTrace? Trace) -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.OutgoingMessage(MsgHatch.Domain.Delivery.OutgoingMessage! original) -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.SchemaVersion.get -> int
+MsgHatch.Domain.Delivery.OutgoingMessage.SchemaVersion.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.SourceMessageId.get -> System.Guid
+MsgHatch.Domain.Delivery.OutgoingMessage.SourceMessageId.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget
+MsgHatch.Domain.Delivery.OutgoingMessage.Target.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Delivery.OutgoingMessage.Tenant.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.Trace.get -> MsgHatch.Domain.Routing.RouteTrace?
+MsgHatch.Domain.Delivery.OutgoingMessage.Trace.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.TraceParent.get -> string?
+MsgHatch.Domain.Delivery.OutgoingMessage.TraceParent.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Delivery.OutgoingMessage.Type.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>
+MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Deconstruct(out int SchemaVersion, out MsgHatch.Domain.Delivery.DeliveryState Delivery, out System.Guid SourceMessageId, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Domain.Routing.DeliveryTarget Target, out string! ContentType, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags, out string? TraceParent, out MsgHatch.Domain.Routing.RouteTrace? Trace, out TEnvelope! Envelope) -> void
+MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Envelope.get -> TEnvelope!
+MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Envelope.init -> void
+MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.OutgoingMessage(int SchemaVersion, MsgHatch.Domain.Delivery.DeliveryState Delivery, System.Guid SourceMessageId, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Domain.Routing.DeliveryTarget Target, string! ContentType, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags, string? TraceParent, MsgHatch.Domain.Routing.RouteTrace? Trace, TEnvelope! Envelope) -> void
+MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishOutcome.Cancelled = 5 -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishOutcome.Expired = 3 -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishOutcome.PermanentError = 2 -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishOutcome.Succeeded = 0 -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishOutcome.Suppressed = 4 -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishOutcome.TransientError = 1 -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishReceipt
+MsgHatch.Domain.Delivery.PublishReceipt.Deconstruct(out string? ProviderMessageId) -> void
+MsgHatch.Domain.Delivery.PublishReceipt.Equals(MsgHatch.Domain.Delivery.PublishReceipt other) -> bool
+MsgHatch.Domain.Delivery.PublishReceipt.ProviderMessageId.get -> string?
+MsgHatch.Domain.Delivery.PublishReceipt.ProviderMessageId.init -> void
+MsgHatch.Domain.Delivery.PublishReceipt.ProviderResponse.get -> string?
+MsgHatch.Domain.Delivery.PublishReceipt.ProviderResponse.init -> void
+MsgHatch.Domain.Delivery.PublishReceipt.PublishReceipt() -> void
+MsgHatch.Domain.Delivery.PublishReceipt.PublishReceipt(string? ProviderMessageId) -> void
+MsgHatch.Domain.Delivery.PublishTry
+MsgHatch.Domain.Delivery.PublishTry.<Clone>$() -> MsgHatch.Domain.Delivery.PublishTry!
+MsgHatch.Domain.Delivery.PublishTry.Deconstruct(out System.Guid OutgoingMessageId, out int TryNumber, out System.DateTime StartedAtUtc, out System.DateTime FinishedAtUtc, out MsgHatch.Domain.Delivery.PublishOutcome Outcome, out string? ProviderMessageId, out int? ErrorCode, out string? ErrorName, out string? ErrorMessage) -> void
+MsgHatch.Domain.Delivery.PublishTry.Equals(MsgHatch.Domain.Delivery.PublishTry? other) -> bool
+MsgHatch.Domain.Delivery.PublishTry.ErrorCode.get -> int?
+MsgHatch.Domain.Delivery.PublishTry.ErrorCode.init -> void
+MsgHatch.Domain.Delivery.PublishTry.ErrorMessage.get -> string?
+MsgHatch.Domain.Delivery.PublishTry.ErrorMessage.init -> void
+MsgHatch.Domain.Delivery.PublishTry.ErrorName.get -> string?
+MsgHatch.Domain.Delivery.PublishTry.ErrorName.init -> void
+MsgHatch.Domain.Delivery.PublishTry.ErrorText() -> string?
+MsgHatch.Domain.Delivery.PublishTry.FinishedAtUtc.get -> System.DateTime
+MsgHatch.Domain.Delivery.PublishTry.FinishedAtUtc.init -> void
+MsgHatch.Domain.Delivery.PublishTry.Outcome.get -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Delivery.PublishTry.Outcome.init -> void
+MsgHatch.Domain.Delivery.PublishTry.OutgoingMessageId.get -> System.Guid
+MsgHatch.Domain.Delivery.PublishTry.OutgoingMessageId.init -> void
+MsgHatch.Domain.Delivery.PublishTry.ProviderMessageId.get -> string?
+MsgHatch.Domain.Delivery.PublishTry.ProviderMessageId.init -> void
+MsgHatch.Domain.Delivery.PublishTry.ProviderResponse.get -> string?
+MsgHatch.Domain.Delivery.PublishTry.ProviderResponse.init -> void
+MsgHatch.Domain.Delivery.PublishTry.PublishTry(System.Guid OutgoingMessageId, int TryNumber, System.DateTime StartedAtUtc, System.DateTime FinishedAtUtc, MsgHatch.Domain.Delivery.PublishOutcome Outcome, string? ProviderMessageId, int? ErrorCode, string? ErrorName, string? ErrorMessage) -> void
+MsgHatch.Domain.Delivery.PublishTry.StartedAtUtc.get -> System.DateTime
+MsgHatch.Domain.Delivery.PublishTry.StartedAtUtc.init -> void
+MsgHatch.Domain.Delivery.PublishTry.StatusAfter(System.DateTime? nextTryAtUtc) -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Delivery.PublishTry.TryNumber.get -> int
+MsgHatch.Domain.Delivery.PublishTry.TryNumber.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage
+MsgHatch.Domain.Delivery.ReceivedMessage.ContentVersion.get -> int
+MsgHatch.Domain.Delivery.ReceivedMessage.ContentVersion.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.Deconstruct(out int SchemaVersion, out MsgHatch.Domain.Delivery.DeliveryState Delivery, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags, out string? TraceParent) -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Domain.Delivery.ReceivedMessage.Delivery.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Delivery.ReceivedMessage.Flags.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.ReceivedMessage(int SchemaVersion, MsgHatch.Domain.Delivery.DeliveryState Delivery, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags, string? TraceParent) -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.ReceivedMessage(MsgHatch.Domain.Delivery.ReceivedMessage! original) -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.SchemaVersion.get -> int
+MsgHatch.Domain.Delivery.ReceivedMessage.SchemaVersion.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Delivery.ReceivedMessage.Tenant.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.TraceParent.get -> string?
+MsgHatch.Domain.Delivery.ReceivedMessage.TraceParent.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Delivery.ReceivedMessage.Type.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>
+MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.Deconstruct(out int SchemaVersion, out MsgHatch.Domain.Delivery.DeliveryState Delivery, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags, out string? TraceParent, out TEvent Event) -> void
+MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.Equals(MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>? other) -> bool
+MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.Event.get -> TEvent
+MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.Event.init -> void
+MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.ReceivedMessage(int SchemaVersion, MsgHatch.Domain.Delivery.DeliveryState Delivery, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags, string? TraceParent, TEvent Event) -> void
+MsgHatch.Domain.Delivery.RetryOptions
+MsgHatch.Domain.Delivery.RetryOptions.BaseDelay.get -> System.TimeSpan
+MsgHatch.Domain.Delivery.RetryOptions.BaseDelay.set -> void
+MsgHatch.Domain.Delivery.RetryOptions.Expiry.get -> System.TimeSpan?
+MsgHatch.Domain.Delivery.RetryOptions.Expiry.set -> void
+MsgHatch.Domain.Delivery.RetryOptions.MaxDelay.get -> System.TimeSpan
+MsgHatch.Domain.Delivery.RetryOptions.MaxDelay.set -> void
+MsgHatch.Domain.Delivery.RetryOptions.MaxTryCount.get -> int
+MsgHatch.Domain.Delivery.RetryOptions.MaxTryCount.set -> void
+MsgHatch.Domain.Delivery.RetryOptions.RetryOptions() -> void
+MsgHatch.Domain.Delivery.RetryOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.Delivery.TestDeliveryMode
+MsgHatch.Domain.Delivery.TestDeliveryMode.Deliver = 1 -> MsgHatch.Domain.Delivery.TestDeliveryMode
+MsgHatch.Domain.Delivery.TestDeliveryMode.Redirect = 2 -> MsgHatch.Domain.Delivery.TestDeliveryMode
+MsgHatch.Domain.Delivery.TestDeliveryMode.Suppress = 0 -> MsgHatch.Domain.Delivery.TestDeliveryMode
+MsgHatch.Domain.Delivery.TestDeliveryOptions
+MsgHatch.Domain.Delivery.TestDeliveryOptions.Mode.get -> MsgHatch.Domain.Delivery.TestDeliveryMode
+MsgHatch.Domain.Delivery.TestDeliveryOptions.Mode.set -> void
+MsgHatch.Domain.Delivery.TestDeliveryOptions.RedirectTo.get -> string?
+MsgHatch.Domain.Delivery.TestDeliveryOptions.RedirectTo.set -> void
+MsgHatch.Domain.Delivery.TestDeliveryOptions.TestDeliveryOptions() -> void
+MsgHatch.Domain.Delivery.TestDeliveryOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope>
+MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope>.WithRetry(System.Action<MsgHatch.Domain.Delivery.RetryOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope!>!
+MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope>.WithUpgrade<TOldEnvelope>(int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TOldEnvelope!>! json, System.Func<TOldEnvelope!, TEnvelope!>! upgrade) -> MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope!>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.AsChannel<TEnvelope, TComposer>(MsgHatch.Domain.Identity.ChannelId channel, string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TEnvelope!>! json, System.Action<MsgHatch.Domain.Delivery.RetryOptions!>? retry = null, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope!>!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.AsChannel<TEnvelope>(MsgHatch.Domain.Identity.ChannelId channel, string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TEnvelope!>! json, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Pipeline.IEnvelopeComposer<TEvent, TEnvelope!>!>! composer, System.Action<MsgHatch.Domain.Delivery.RetryOptions!>? retry = null, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope!>!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.UsePayloadLoader<TPayload, TLoader>() -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.UsePayloadLoader<TPayload>(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Pipeline.IPayloadLoader<TEvent, TPayload>!>! factory) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithEventPayload(System.Action<MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TEvent>!>! channels) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithPayload<TPayload, TLoader>(System.Action<MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!>! channels) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithPayload<TPayload>(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Pipeline.IPayloadLoader<TEvent, TPayload>!>! loader, System.Action<MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!>! channels) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithRouter(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Routing.IMessageRouter<TEvent>!>! factory) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithRouter<TRouter>() -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithUpgrade<TOld>(int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TOld>! json, System.Func<TOld, TEvent>! upgrade) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddChannelType<TSettings>(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings!>! descriptor, int settingsVersion, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TSettings!>! settingsJson, MsgHatch.Domain.Routing.IChannelSettingsValidator! validator) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddDefaultTenantService<TService>(Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!>! factory, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!, TService!>? wrapWithLogging = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddExceptionClassifier<TClient, TClassifier>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddMessage<TEvent>(string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TEvent>! json, System.Action<MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddTenantService<TService>(Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!>! factory, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!, TService!>? wrapWithLogging = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddTraceType<TTrace>(string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TTrace!>! json) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigSectionPath.get -> string!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureChannelDown(MsgHatch.Domain.Identity.ChannelId channel, System.Action<MsgHatch.Domain.Dispatch.ChannelDownOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureInboxDispatch(System.Action<MsgHatch.Domain.Dispatch.InboxOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureOutboxDispatch(System.Action<MsgHatch.Domain.Dispatch.OutboxOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureSharedOptions<TOptions>(string! setupMethod, System.Action<TOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureTelemetry(System.Action<MsgHatch.Domain.Telemetry.TelemetryOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureTestDelivery(MsgHatch.Domain.Identity.ChannelId channel, System.Action<MsgHatch.Domain.Delivery.TestDeliveryOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.SectionPathOf(string! sectionKey) -> string!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseConfiguredTenants() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseDeliveryCommands(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.IDeliveryCommands!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseDeliveryQueries(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.IDeliveryQueries!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseDispatchSignal(System.Func<System.IServiceProvider!, MsgHatch.Domain.Dispatch.IDispatchSignal!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseDispatchSignal<TSignal>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxDispatchStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Inbox.IInboxDispatchStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxDispatchStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxStore!>! factory, string? setupMethod = null, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Singleton) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInMemoryStores() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseOutboxDispatchStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Outbox.IOutboxDispatchStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseOutboxDispatchStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseOutboxStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Outbox.IOutboxStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseOutboxStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseRegistryCommands(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.IRegistryCommands!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseRegistryQueries(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.IRegistryQueries!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseRegistrySettingsStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Routing.IRegistrySettingsStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseRegistrySettingsStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseRouter(MsgHatch.Domain.Routing.IOpenRouterFactory! factory) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseStorageForEachTenant(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxStore!>! inbox, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxDispatchStore!>! inboxDispatch, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Outbox.IOutboxStore!>! outbox, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Outbox.IOutboxDispatchStore!>! outboxDispatch, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseStorageForEachTenant(System.Func<System.IServiceProvider!, MsgHatch.Domain.Persistence.ITenantSource!>! tenantSource, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxStore!>! inbox, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxDispatchStore!>! inboxDispatch, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Outbox.IOutboxStore!>! outbox, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Outbox.IOutboxDispatchStore!>! outboxDispatch, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseStorageForEachTenant<TTenantSource>(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxStore!>! inbox, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxDispatchStore!>! inboxDispatch, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Outbox.IOutboxStore!>! outbox, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Outbox.IOutboxDispatchStore!>! outboxDispatch, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseStoredRegistry() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseStoredTenants() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantCache(System.Func<System.IServiceProvider!, MsgHatch.Domain.Caching.ITenantCacheBackend!>! factory, System.Action<MsgHatch.Domain.Caching.TenantCacheOptions!>? configure = null, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantCache<TBackend>(System.Action<MsgHatch.Domain.Caching.TenantCacheOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantCommands(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.ITenantCommands!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantQueries(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.ITenantQueries!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantRegistryStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Persistence.ITenantRegistryStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantRegistryStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantService<TService>(Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!>! factory, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!, TService!>? wrapWithLogging, string! setupMethod) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantSource(System.Func<System.IServiceProvider!, MsgHatch.Domain.Persistence.ITenantSource!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTenantSource<TTenantSource>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTrafficMonitoring() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTrafficQueries(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Traffic.ITrafficQueries!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTransport(System.Func<System.IServiceProvider!, MsgHatch.Domain.Delivery.ITransport!>! factory) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseTransport<TTransport>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.WithChannelHealthCheck(MsgHatch.Domain.Identity.ChannelId channel, System.Action<MsgHatch.Domain.Health.ChannelCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.WithDispatchHealthCheck(System.Action<MsgHatch.Domain.Health.DispatchCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.WithInboxStoreHealthCheck(System.Action<MsgHatch.Domain.Health.StoreCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.WithOutboxBacklogHealthCheck(System.Action<MsgHatch.Domain.Health.BacklogCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.WithOutboxStoreHealthCheck(System.Action<MsgHatch.Domain.Health.StoreCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.DefaultLanguage.get -> string!
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.DefaultLanguage.set -> void
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.EnableLogging.get -> bool
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.EnableLogging.set -> void
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.MsgHatchOptions() -> void
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.Roles.get -> MsgHatch.Domain.DependencyInjection.MsgHatchRoles
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.Roles.set -> void
+MsgHatch.Domain.DependencyInjection.MsgHatchOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.DependencyInjection.MsgHatchRoles
+MsgHatch.Domain.DependencyInjection.MsgHatchRoles.Consumer = 1 -> MsgHatch.Domain.DependencyInjection.MsgHatchRoles
+MsgHatch.Domain.DependencyInjection.MsgHatchRoles.None = 0 -> MsgHatch.Domain.DependencyInjection.MsgHatchRoles
+MsgHatch.Domain.DependencyInjection.MsgHatchRoles.Publisher = 2 -> MsgHatch.Domain.DependencyInjection.MsgHatchRoles
+MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>
+MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>.AsChannel<TEnvelope, TComposer>(MsgHatch.Domain.Identity.ChannelId channel, string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TEnvelope!>! json, System.Action<MsgHatch.Domain.Delivery.RetryOptions!>? retry = null, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope!>!>? configure = null) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!
+MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>.AsChannel<TEnvelope>(MsgHatch.Domain.Identity.ChannelId channel, string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TEnvelope!>! json, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Pipeline.IEnvelopeComposer<TEvent, TEnvelope!>!>! composer, System.Action<MsgHatch.Domain.Delivery.RetryOptions!>? retry = null, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<TEnvelope!>!>? configure = null) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!
+MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>.Parent.get -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.DependencyInjection.ServiceCollectionExtensions
+MsgHatch.Domain.Dispatch.ChannelDown
+MsgHatch.Domain.Dispatch.ChannelDown.<Clone>$() -> MsgHatch.Domain.Dispatch.ChannelDown!
+MsgHatch.Domain.Dispatch.ChannelDown.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Dispatch.ChannelDown.Channel.init -> void
+MsgHatch.Domain.Dispatch.ChannelDown.ChannelDown(MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Domain.Dispatch.ChannelDownReason Reason, System.DateTime SinceUtc, System.DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note) -> void
+MsgHatch.Domain.Dispatch.ChannelDown.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Domain.Dispatch.ChannelDownReason Reason, out System.DateTime SinceUtc, out System.DateTime? NextCheckAtUtc, out int? ErrorCode, out string? ErrorName, out string? Note) -> void
+MsgHatch.Domain.Dispatch.ChannelDown.Equals(MsgHatch.Domain.Dispatch.ChannelDown? other) -> bool
+MsgHatch.Domain.Dispatch.ChannelDown.ErrorCode.get -> int?
+MsgHatch.Domain.Dispatch.ChannelDown.ErrorCode.init -> void
+MsgHatch.Domain.Dispatch.ChannelDown.ErrorName.get -> string?
+MsgHatch.Domain.Dispatch.ChannelDown.ErrorName.init -> void
+MsgHatch.Domain.Dispatch.ChannelDown.NextCheckAtUtc.get -> System.DateTime?
+MsgHatch.Domain.Dispatch.ChannelDown.NextCheckAtUtc.init -> void
+MsgHatch.Domain.Dispatch.ChannelDown.Note.get -> string?
+MsgHatch.Domain.Dispatch.ChannelDown.Note.init -> void
+MsgHatch.Domain.Dispatch.ChannelDown.Reason.get -> MsgHatch.Domain.Dispatch.ChannelDownReason
+MsgHatch.Domain.Dispatch.ChannelDown.Reason.init -> void
+MsgHatch.Domain.Dispatch.ChannelDown.SinceUtc.get -> System.DateTime
+MsgHatch.Domain.Dispatch.ChannelDown.SinceUtc.init -> void
+MsgHatch.Domain.Dispatch.ChannelDownOptions
+MsgHatch.Domain.Dispatch.ChannelDownOptions.ChannelDownOptions() -> void
+MsgHatch.Domain.Dispatch.ChannelDownOptions.CheckInterval.get -> System.TimeSpan
+MsgHatch.Domain.Dispatch.ChannelDownOptions.CheckInterval.set -> void
+MsgHatch.Domain.Dispatch.ChannelDownOptions.ErrorThreshold.get -> int
+MsgHatch.Domain.Dispatch.ChannelDownOptions.ErrorThreshold.set -> void
+MsgHatch.Domain.Dispatch.ChannelDownReason
+MsgHatch.Domain.Dispatch.ChannelDownReason.Errors = 0 -> MsgHatch.Domain.Dispatch.ChannelDownReason
+MsgHatch.Domain.Dispatch.ChannelDownReason.Operator = 1 -> MsgHatch.Domain.Dispatch.ChannelDownReason
+MsgHatch.Domain.Dispatch.ChannelState
+MsgHatch.Domain.Dispatch.ChannelState.<Clone>$() -> MsgHatch.Domain.Dispatch.ChannelState!
+MsgHatch.Domain.Dispatch.ChannelState.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Dispatch.ChannelState.Channel.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.ChannelState(MsgHatch.Domain.Identity.ChannelId Channel, int Version, MsgHatch.Domain.Dispatch.ChannelStateKind Kind, System.DateTime SinceUtc, MsgHatch.Domain.Dispatch.ChannelStateKind? PreviousKind, System.TimeSpan? PreviousDuration, MsgHatch.Domain.Dispatch.ChannelDownReason? Reason, System.DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note) -> void
+MsgHatch.Domain.Dispatch.ChannelState.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Channel, out int Version, out MsgHatch.Domain.Dispatch.ChannelStateKind Kind, out System.DateTime SinceUtc, out MsgHatch.Domain.Dispatch.ChannelStateKind? PreviousKind, out System.TimeSpan? PreviousDuration, out MsgHatch.Domain.Dispatch.ChannelDownReason? Reason, out System.DateTime? NextCheckAtUtc, out int? ErrorCode, out string? ErrorName, out string? Note) -> void
+MsgHatch.Domain.Dispatch.ChannelState.Equals(MsgHatch.Domain.Dispatch.ChannelState? other) -> bool
+MsgHatch.Domain.Dispatch.ChannelState.ErrorCode.get -> int?
+MsgHatch.Domain.Dispatch.ChannelState.ErrorCode.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.ErrorName.get -> string?
+MsgHatch.Domain.Dispatch.ChannelState.ErrorName.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.Kind.get -> MsgHatch.Domain.Dispatch.ChannelStateKind
+MsgHatch.Domain.Dispatch.ChannelState.Kind.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.NextCheckAtUtc.get -> System.DateTime?
+MsgHatch.Domain.Dispatch.ChannelState.NextCheckAtUtc.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.Note.get -> string?
+MsgHatch.Domain.Dispatch.ChannelState.Note.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.PreviousDuration.get -> System.TimeSpan?
+MsgHatch.Domain.Dispatch.ChannelState.PreviousDuration.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.PreviousKind.get -> MsgHatch.Domain.Dispatch.ChannelStateKind?
+MsgHatch.Domain.Dispatch.ChannelState.PreviousKind.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.Reason.get -> MsgHatch.Domain.Dispatch.ChannelDownReason?
+MsgHatch.Domain.Dispatch.ChannelState.Reason.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.SinceUtc.get -> System.DateTime
+MsgHatch.Domain.Dispatch.ChannelState.SinceUtc.init -> void
+MsgHatch.Domain.Dispatch.ChannelState.ToDown() -> MsgHatch.Domain.Dispatch.ChannelDown?
+MsgHatch.Domain.Dispatch.ChannelState.Version.get -> int
+MsgHatch.Domain.Dispatch.ChannelState.Version.init -> void
+MsgHatch.Domain.Dispatch.ChannelStateKind
+MsgHatch.Domain.Dispatch.ChannelStateKind.Down = 1 -> MsgHatch.Domain.Dispatch.ChannelStateKind
+MsgHatch.Domain.Dispatch.ChannelStateKind.Up = 0 -> MsgHatch.Domain.Dispatch.ChannelStateKind
+MsgHatch.Domain.Dispatch.ClaimResult<T>
+MsgHatch.Domain.Dispatch.ClaimResult<T>.<Clone>$() -> MsgHatch.Domain.Dispatch.ClaimResult<T>!
+MsgHatch.Domain.Dispatch.ClaimResult<T>.ClaimResult(System.Collections.Generic.IReadOnlyList<T>! Messages, System.DateTime? NextDueAtUtc, MsgHatch.Domain.Dispatch.ChannelDown? Down = null) -> void
+MsgHatch.Domain.Dispatch.ClaimResult<T>.Deconstruct(out System.Collections.Generic.IReadOnlyList<T>! Messages, out System.DateTime? NextDueAtUtc, out MsgHatch.Domain.Dispatch.ChannelDown? Down) -> void
+MsgHatch.Domain.Dispatch.ClaimResult<T>.Down.get -> MsgHatch.Domain.Dispatch.ChannelDown?
+MsgHatch.Domain.Dispatch.ClaimResult<T>.Down.init -> void
+MsgHatch.Domain.Dispatch.ClaimResult<T>.Equals(MsgHatch.Domain.Dispatch.ClaimResult<T>? other) -> bool
+MsgHatch.Domain.Dispatch.ClaimResult<T>.Messages.get -> System.Collections.Generic.IReadOnlyList<T>!
+MsgHatch.Domain.Dispatch.ClaimResult<T>.Messages.init -> void
+MsgHatch.Domain.Dispatch.ClaimResult<T>.NextDueAtUtc.get -> System.DateTime?
+MsgHatch.Domain.Dispatch.ClaimResult<T>.NextDueAtUtc.init -> void
+MsgHatch.Domain.Dispatch.DispatchOptions
+MsgHatch.Domain.Dispatch.DispatchOptions.DispatchOptions() -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.EnablePolling.get -> bool
+MsgHatch.Domain.Dispatch.DispatchOptions.EnablePolling.set -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.Lease.get -> System.TimeSpan
+MsgHatch.Domain.Dispatch.DispatchOptions.Lease.set -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.LeaseSafetyMargin.get -> System.TimeSpan
+MsgHatch.Domain.Dispatch.DispatchOptions.LeaseSafetyMargin.set -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.MaxDegreeOfParallelism.get -> int
+MsgHatch.Domain.Dispatch.DispatchOptions.MaxDegreeOfParallelism.set -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.MaxPollInterval.get -> System.TimeSpan
+MsgHatch.Domain.Dispatch.DispatchOptions.MaxPollInterval.set -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.PollInterval.get -> System.TimeSpan
+MsgHatch.Domain.Dispatch.DispatchOptions.PollInterval.set -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.QueueCapacity.get -> int
+MsgHatch.Domain.Dispatch.DispatchOptions.QueueCapacity.set -> void
+MsgHatch.Domain.Dispatch.DispatchOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.Dispatch.DispatchSummary
+MsgHatch.Domain.Dispatch.DispatchSummary.Claimed.get -> int
+MsgHatch.Domain.Dispatch.DispatchSummary.Claimed.init -> void
+MsgHatch.Domain.Dispatch.DispatchSummary.Deconstruct(out int Claimed, out int Succeeded, out int Retried, out int Failed) -> void
+MsgHatch.Domain.Dispatch.DispatchSummary.DispatchSummary() -> void
+MsgHatch.Domain.Dispatch.DispatchSummary.DispatchSummary(int Claimed, int Succeeded, int Retried, int Failed) -> void
+MsgHatch.Domain.Dispatch.DispatchSummary.Equals(MsgHatch.Domain.Dispatch.DispatchSummary other) -> bool
+MsgHatch.Domain.Dispatch.DispatchSummary.Failed.get -> int
+MsgHatch.Domain.Dispatch.DispatchSummary.Failed.init -> void
+MsgHatch.Domain.Dispatch.DispatchSummary.Retried.get -> int
+MsgHatch.Domain.Dispatch.DispatchSummary.Retried.init -> void
+MsgHatch.Domain.Dispatch.DispatchSummary.Succeeded.get -> int
+MsgHatch.Domain.Dispatch.DispatchSummary.Succeeded.init -> void
+MsgHatch.Domain.Dispatch.DispatchTopic
+MsgHatch.Domain.Dispatch.DispatchTopic.Deconstruct(out string! Name) -> void
+MsgHatch.Domain.Dispatch.DispatchTopic.DispatchTopic() -> void
+MsgHatch.Domain.Dispatch.DispatchTopic.DispatchTopic(string! Name) -> void
+MsgHatch.Domain.Dispatch.DispatchTopic.Equals(MsgHatch.Domain.Dispatch.DispatchTopic other) -> bool
+MsgHatch.Domain.Dispatch.DispatchTopic.Name.get -> string!
+MsgHatch.Domain.Dispatch.DispatchTopic.Name.init -> void
+MsgHatch.Domain.Dispatch.IDispatchSignal
+MsgHatch.Domain.Dispatch.IDispatchSignal.NotifyAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Dispatch.IDispatchSignal.WaitAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Dispatch.InboxOptions
+MsgHatch.Domain.Dispatch.InboxOptions.InboxOptions() -> void
+MsgHatch.Domain.Dispatch.InboxOptions.UnknownTenant.get -> MsgHatch.Domain.Dispatch.UnknownTenantHandling
+MsgHatch.Domain.Dispatch.InboxOptions.UnknownTenant.set -> void
+MsgHatch.Domain.Dispatch.InProcessDispatchSignal
+MsgHatch.Domain.Dispatch.InProcessDispatchSignal.InProcessDispatchSignal() -> void
+MsgHatch.Domain.Dispatch.InProcessDispatchSignal.NotifyAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Dispatch.InProcessDispatchSignal.WaitAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Dispatch.OutboxOptions
+MsgHatch.Domain.Dispatch.OutboxOptions.OutboxOptions() -> void
+MsgHatch.Domain.Dispatch.UnknownTenantHandling
+MsgHatch.Domain.Dispatch.UnknownTenantHandling.Refuse = 0 -> MsgHatch.Domain.Dispatch.UnknownTenantHandling
+MsgHatch.Domain.Dispatch.UnknownTenantHandling.Store = 1 -> MsgHatch.Domain.Dispatch.UnknownTenantHandling
+MsgHatch.Domain.Failures.Error
+MsgHatch.Domain.Failures.Error.<Clone>$() -> MsgHatch.Domain.Failures.Error!
+MsgHatch.Domain.Failures.Error.Deconstruct(out MsgHatch.Domain.Failures.ErrorType! Type, out string? Message, out System.Exception? Exception) -> void
+MsgHatch.Domain.Failures.Error.Equals(MsgHatch.Domain.Failures.Error? other) -> bool
+MsgHatch.Domain.Failures.Error.Error(MsgHatch.Domain.Failures.ErrorType! Type, string? Message = null, System.Exception? Exception = null) -> void
+MsgHatch.Domain.Failures.Error.Exception.get -> System.Exception?
+MsgHatch.Domain.Failures.Error.Exception.init -> void
+MsgHatch.Domain.Failures.Error.Message.get -> string?
+MsgHatch.Domain.Failures.Error.Message.init -> void
+MsgHatch.Domain.Failures.Error.RetryAfter.get -> System.TimeSpan?
+MsgHatch.Domain.Failures.Error.RetryAfter.init -> void
+MsgHatch.Domain.Failures.Error.Type.get -> MsgHatch.Domain.Failures.ErrorType!
+MsgHatch.Domain.Failures.Error.Type.init -> void
+MsgHatch.Domain.Failures.ErrorLogLevels
+MsgHatch.Domain.Failures.ErrorOr<T>
+MsgHatch.Domain.Failures.ErrorOr<T>.Error.get -> MsgHatch.Domain.Failures.Error?
+MsgHatch.Domain.Failures.ErrorOr<T>.ErrorOr() -> void
+MsgHatch.Domain.Failures.ErrorOr<T>.IsError.get -> bool
+MsgHatch.Domain.Failures.ErrorOr<T>.IsSuccess.get -> bool
+MsgHatch.Domain.Failures.ErrorOr<T>.ThenIfSuccess<T2>(System.Func<T, MsgHatch.Domain.Failures.ErrorOr<T2>>! onSuccess) -> MsgHatch.Domain.Failures.ErrorOr<T2>
+MsgHatch.Domain.Failures.ErrorOr<T>.Value.get -> T
+MsgHatch.Domain.Failures.Errors
+MsgHatch.Domain.Failures.ErrorType
+MsgHatch.Domain.Failures.ErrorType.<Clone>$() -> MsgHatch.Domain.Failures.ErrorType!
+MsgHatch.Domain.Failures.ErrorType.Code.get -> int
+MsgHatch.Domain.Failures.ErrorType.Code.init -> void
+MsgHatch.Domain.Failures.ErrorType.Deconstruct(out int Code, out string! Name, out bool IsTransient) -> void
+MsgHatch.Domain.Failures.ErrorType.Equals(MsgHatch.Domain.Failures.ErrorType? other) -> bool
+MsgHatch.Domain.Failures.ErrorType.ErrorType(int Code, string! Name, bool IsTransient) -> void
+MsgHatch.Domain.Failures.ErrorType.IsTransient.get -> bool
+MsgHatch.Domain.Failures.ErrorType.IsTransient.init -> void
+MsgHatch.Domain.Failures.ErrorType.Name.get -> string!
+MsgHatch.Domain.Failures.ErrorType.Name.init -> void
+MsgHatch.Domain.Failures.ExceptionClassifiers
+MsgHatch.Domain.Failures.IExceptionClassifier<TClient>
+MsgHatch.Domain.Failures.IExceptionClassifier<TClient>.Classify(System.Exception! exception) -> MsgHatch.Domain.Failures.ErrorType?
+MsgHatch.Domain.Health.BacklogCheckOptions
+MsgHatch.Domain.Health.BacklogCheckOptions.BacklogCheckOptions() -> void
+MsgHatch.Domain.Health.BacklogCheckOptions.CacheDuration.get -> System.TimeSpan
+MsgHatch.Domain.Health.BacklogCheckOptions.CacheDuration.set -> void
+MsgHatch.Domain.Health.BacklogCheckOptions.Name.get -> string!
+MsgHatch.Domain.Health.BacklogCheckOptions.Name.set -> void
+MsgHatch.Domain.Health.BacklogCheckOptions.StuckAfter.get -> System.TimeSpan
+MsgHatch.Domain.Health.BacklogCheckOptions.StuckAfter.set -> void
+MsgHatch.Domain.Health.BacklogCheckOptions.Tags.get -> System.Collections.Generic.IList<string!>!
+MsgHatch.Domain.Health.BacklogCheckOptions.Timeout.get -> System.TimeSpan?
+MsgHatch.Domain.Health.BacklogCheckOptions.Timeout.set -> void
+MsgHatch.Domain.Health.BacklogCheckOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.Health.ChannelCheckOptions
+MsgHatch.Domain.Health.ChannelCheckOptions.CacheDuration.get -> System.TimeSpan
+MsgHatch.Domain.Health.ChannelCheckOptions.CacheDuration.set -> void
+MsgHatch.Domain.Health.ChannelCheckOptions.ChannelCheckOptions() -> void
+MsgHatch.Domain.Health.ChannelCheckOptions.DownStatus.get -> Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus
+MsgHatch.Domain.Health.ChannelCheckOptions.DownStatus.set -> void
+MsgHatch.Domain.Health.ChannelCheckOptions.Name.get -> string!
+MsgHatch.Domain.Health.ChannelCheckOptions.Name.set -> void
+MsgHatch.Domain.Health.ChannelCheckOptions.ProviderCheckAfter.get -> System.TimeSpan?
+MsgHatch.Domain.Health.ChannelCheckOptions.ProviderCheckAfter.set -> void
+MsgHatch.Domain.Health.ChannelCheckOptions.Tags.get -> System.Collections.Generic.IList<string!>!
+MsgHatch.Domain.Health.ChannelCheckOptions.Timeout.get -> System.TimeSpan?
+MsgHatch.Domain.Health.ChannelCheckOptions.Timeout.set -> void
+MsgHatch.Domain.Health.ChannelCheckOptions.TrafficWindow.get -> System.TimeSpan
+MsgHatch.Domain.Health.ChannelCheckOptions.TrafficWindow.set -> void
+MsgHatch.Domain.Health.ChannelCheckOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.Health.DispatchCheckOptions
+MsgHatch.Domain.Health.DispatchCheckOptions.DispatchCheckOptions() -> void
+MsgHatch.Domain.Health.DispatchCheckOptions.FailureStatus.get -> Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus
+MsgHatch.Domain.Health.DispatchCheckOptions.FailureStatus.set -> void
+MsgHatch.Domain.Health.DispatchCheckOptions.Name.get -> string!
+MsgHatch.Domain.Health.DispatchCheckOptions.Name.set -> void
+MsgHatch.Domain.Health.DispatchCheckOptions.Tags.get -> System.Collections.Generic.IList<string!>!
+MsgHatch.Domain.Health.DispatchCheckOptions.Timeout.get -> System.TimeSpan?
+MsgHatch.Domain.Health.DispatchCheckOptions.Timeout.set -> void
+MsgHatch.Domain.Health.DispatchCheckOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.Health.StoreCheckOptions
+MsgHatch.Domain.Health.StoreCheckOptions.CacheDuration.get -> System.TimeSpan
+MsgHatch.Domain.Health.StoreCheckOptions.CacheDuration.set -> void
+MsgHatch.Domain.Health.StoreCheckOptions.FailureStatus.get -> Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus
+MsgHatch.Domain.Health.StoreCheckOptions.FailureStatus.set -> void
+MsgHatch.Domain.Health.StoreCheckOptions.Name.get -> string!
+MsgHatch.Domain.Health.StoreCheckOptions.Name.set -> void
+MsgHatch.Domain.Health.StoreCheckOptions.StoreCheckOptions() -> void
+MsgHatch.Domain.Health.StoreCheckOptions.Tags.get -> System.Collections.Generic.IList<string!>!
+MsgHatch.Domain.Health.StoreCheckOptions.Timeout.get -> System.TimeSpan?
+MsgHatch.Domain.Health.StoreCheckOptions.Timeout.set -> void
+MsgHatch.Domain.Health.StoreCheckOptions.TrafficWindow.get -> System.TimeSpan
+MsgHatch.Domain.Health.StoreCheckOptions.TrafficWindow.set -> void
+MsgHatch.Domain.Health.StoreCheckOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Identity.ChannelId.ChannelId() -> void
+MsgHatch.Domain.Identity.ChannelId.ChannelId(string! Name) -> void
+MsgHatch.Domain.Identity.ChannelId.Deconstruct(out string! Name) -> void
+MsgHatch.Domain.Identity.ChannelId.Equals(MsgHatch.Domain.Identity.ChannelId other) -> bool
+MsgHatch.Domain.Identity.ChannelId.Name.get -> string!
+MsgHatch.Domain.Identity.CompanyId
+MsgHatch.Domain.Identity.CompanyId.CompanyId() -> void
+MsgHatch.Domain.Identity.CompanyId.CompanyId(string! value) -> void
+MsgHatch.Domain.Identity.CompanyId.Equals(MsgHatch.Domain.Identity.CompanyId other) -> bool
+MsgHatch.Domain.Identity.CompanyId.TryAs<T>(out T id) -> bool
+MsgHatch.Domain.Identity.CompanyId.Value.get -> string!
+MsgHatch.Domain.Identity.DeterministicId
+MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Identity.MessageType.Deconstruct(out string! Name) -> void
+MsgHatch.Domain.Identity.MessageType.Equals(MsgHatch.Domain.Identity.MessageType other) -> bool
+MsgHatch.Domain.Identity.MessageType.MessageType() -> void
+MsgHatch.Domain.Identity.MessageType.MessageType(string! Name) -> void
+MsgHatch.Domain.Identity.MessageType.Name.get -> string!
+MsgHatch.Domain.Identity.TenantId
+MsgHatch.Domain.Identity.TenantId.Equals(MsgHatch.Domain.Identity.TenantId other) -> bool
+MsgHatch.Domain.Identity.TenantId.TenantId() -> void
+MsgHatch.Domain.Identity.TenantId.TenantId(string! value) -> void
+MsgHatch.Domain.Identity.TenantId.TryAs<T>(out T id) -> bool
+MsgHatch.Domain.Identity.TenantId.Value.get -> string!
+MsgHatch.Domain.Identity.TenantKey
+MsgHatch.Domain.Identity.TenantKey.Equals(MsgHatch.Domain.Identity.TenantKey other) -> bool
+MsgHatch.Domain.Identity.TenantKey.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Identity.TenantKey.TenantKey() -> void
+MsgHatch.Domain.Identity.UserId
+MsgHatch.Domain.Identity.UserId.Equals(MsgHatch.Domain.Identity.UserId other) -> bool
+MsgHatch.Domain.Identity.UserId.TryAs<T>(out T id) -> bool
+MsgHatch.Domain.Identity.UserId.UserId() -> void
+MsgHatch.Domain.Identity.UserId.UserId(string! value) -> void
+MsgHatch.Domain.Identity.UserId.Value.get -> string!
+MsgHatch.Domain.Inbox.IInboxDispatchStore
+MsgHatch.Domain.Inbox.IInboxDispatchStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Inbox.IInboxDispatchStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>
+MsgHatch.Domain.Inbox.IInboxDispatchStore.CompleteAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.DateTime triedAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Inbox.IInboxDispatchStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Inbox.IInboxDispatchStore.FailAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, string! error, System.DateTime triedAtUtc, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Inbox.IInboxDispatchStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Inbox.IInboxDispatchStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Inbox.IInboxProcessor
+MsgHatch.Domain.Inbox.IInboxProcessor.ProcessPendingAsync(int batchSize, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.DispatchSummary>>
+MsgHatch.Domain.Inbox.IInboxProcessor.RunAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask
+MsgHatch.Domain.Inbox.IInboxStore
+MsgHatch.Domain.Inbox.IInboxStore.AddAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Inbox.IInboxStore.CancelAsync(System.Collections.Generic.IReadOnlyList<System.Guid>! ids, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Inbox.IInboxStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Domain.Inbox.IInboxStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.ReceivedMessage?>>
+MsgHatch.Domain.Inbox.IInboxStore.QueryAsync(MsgHatch.Domain.Management.InboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.MessagePage<MsgHatch.Domain.Management.ReceivedMessageSummary!>!>>
+MsgHatch.Domain.Inbox.IInboxStore.RetryAsync(System.Collections.Generic.IReadOnlyList<System.Guid>! ids, System.DateTime nowUtc, int addedTries, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Inbox.InMemoryInboxStore
+MsgHatch.Domain.Inbox.InMemoryInboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Inbox.InMemoryInboxStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>
+MsgHatch.Domain.Inbox.InMemoryInboxStore.CompleteAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.DateTime triedAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Inbox.InMemoryInboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Inbox.InMemoryInboxStore.FailAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, string! error, System.DateTime triedAtUtc, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Inbox.InMemoryInboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Inbox.IInboxStore!
+MsgHatch.Domain.Inbox.InMemoryInboxStore.GetMessages() -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>!
+MsgHatch.Domain.Inbox.InMemoryInboxStore.InMemoryInboxStore() -> void
+MsgHatch.Domain.Inbox.InMemoryInboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Inbox.InMemoryInboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Management.ChannelCheck
+MsgHatch.Domain.Management.ChannelCheck.<Clone>$() -> MsgHatch.Domain.Management.ChannelCheck!
+MsgHatch.Domain.Management.ChannelCheck.Changed.get -> bool
+MsgHatch.Domain.Management.ChannelCheck.Changed.init -> void
+MsgHatch.Domain.Management.ChannelCheck.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Management.ChannelCheck.Channel.init -> void
+MsgHatch.Domain.Management.ChannelCheck.ChannelCheck(MsgHatch.Domain.Identity.ChannelId Channel, int? ErrorCode, string? ErrorName, bool Changed) -> void
+MsgHatch.Domain.Management.ChannelCheck.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Channel, out int? ErrorCode, out string? ErrorName, out bool Changed) -> void
+MsgHatch.Domain.Management.ChannelCheck.Equals(MsgHatch.Domain.Management.ChannelCheck? other) -> bool
+MsgHatch.Domain.Management.ChannelCheck.ErrorCode.get -> int?
+MsgHatch.Domain.Management.ChannelCheck.ErrorCode.init -> void
+MsgHatch.Domain.Management.ChannelCheck.ErrorName.get -> string?
+MsgHatch.Domain.Management.ChannelCheck.ErrorName.init -> void
+MsgHatch.Domain.Management.ChannelCheck.Healthy.get -> bool
+MsgHatch.Domain.Management.ChannelStatus
+MsgHatch.Domain.Management.ChannelStatus.<Clone>$() -> MsgHatch.Domain.Management.ChannelStatus!
+MsgHatch.Domain.Management.ChannelStatus.ChannelStatus(MsgHatch.Domain.Routing.ChannelDescriptor! Descriptor, MsgHatch.Domain.Dispatch.ChannelDown? Down, int Pending, int PendingTest, System.DateTime? OldestDueAtUtc) -> void
+MsgHatch.Domain.Management.ChannelStatus.Deconstruct(out MsgHatch.Domain.Routing.ChannelDescriptor! Descriptor, out MsgHatch.Domain.Dispatch.ChannelDown? Down, out int Pending, out int PendingTest, out System.DateTime? OldestDueAtUtc) -> void
+MsgHatch.Domain.Management.ChannelStatus.Descriptor.get -> MsgHatch.Domain.Routing.ChannelDescriptor!
+MsgHatch.Domain.Management.ChannelStatus.Descriptor.init -> void
+MsgHatch.Domain.Management.ChannelStatus.Down.get -> MsgHatch.Domain.Dispatch.ChannelDown?
+MsgHatch.Domain.Management.ChannelStatus.Down.init -> void
+MsgHatch.Domain.Management.ChannelStatus.Equals(MsgHatch.Domain.Management.ChannelStatus? other) -> bool
+MsgHatch.Domain.Management.ChannelStatus.OldestDueAtUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.ChannelStatus.OldestDueAtUtc.init -> void
+MsgHatch.Domain.Management.ChannelStatus.Pending.get -> int
+MsgHatch.Domain.Management.ChannelStatus.Pending.init -> void
+MsgHatch.Domain.Management.ChannelStatus.PendingTest.get -> int
+MsgHatch.Domain.Management.ChannelStatus.PendingTest.init -> void
+MsgHatch.Domain.Management.DeletedMessages
+MsgHatch.Domain.Management.DeletedMessages.Deconstruct(out int InboxMessages, out int OutboxMessages) -> void
+MsgHatch.Domain.Management.DeletedMessages.DeletedMessages() -> void
+MsgHatch.Domain.Management.DeletedMessages.DeletedMessages(int InboxMessages, int OutboxMessages) -> void
+MsgHatch.Domain.Management.DeletedMessages.Equals(MsgHatch.Domain.Management.DeletedMessages other) -> bool
+MsgHatch.Domain.Management.DeletedMessages.InboxMessages.get -> int
+MsgHatch.Domain.Management.DeletedMessages.InboxMessages.init -> void
+MsgHatch.Domain.Management.DeletedMessages.OutboxMessages.get -> int
+MsgHatch.Domain.Management.DeletedMessages.OutboxMessages.init -> void
+MsgHatch.Domain.Management.DeliveryActionResult
+MsgHatch.Domain.Management.DeliveryActionResult.Changed.get -> int
+MsgHatch.Domain.Management.DeliveryActionResult.Changed.init -> void
+MsgHatch.Domain.Management.DeliveryActionResult.Deconstruct(out int Matched, out int Changed) -> void
+MsgHatch.Domain.Management.DeliveryActionResult.DeliveryActionResult() -> void
+MsgHatch.Domain.Management.DeliveryActionResult.DeliveryActionResult(int Matched, int Changed) -> void
+MsgHatch.Domain.Management.DeliveryActionResult.Equals(MsgHatch.Domain.Management.DeliveryActionResult other) -> bool
+MsgHatch.Domain.Management.DeliveryActionResult.Matched.get -> int
+MsgHatch.Domain.Management.DeliveryActionResult.Matched.init -> void
+MsgHatch.Domain.Management.DeliveryRules
+MsgHatch.Domain.Management.IDeliveryCommands
+MsgHatch.Domain.Management.IDeliveryCommands.CancelOutgoingAsync(MsgHatch.Domain.Management.OutboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>>
+MsgHatch.Domain.Management.IDeliveryCommands.CancelReceivedAsync(MsgHatch.Domain.Management.InboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>>
+MsgHatch.Domain.Management.IDeliveryCommands.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeletedMessages>>
+MsgHatch.Domain.Management.IDeliveryCommands.PauseChannelAsync(MsgHatch.Domain.Identity.ChannelId channel, string? note, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Management.IDeliveryCommands.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeletedMessages>>
+MsgHatch.Domain.Management.IDeliveryCommands.ResumeChannelAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Management.IDeliveryCommands.RetryOutgoingAsync(MsgHatch.Domain.Management.OutboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>>
+MsgHatch.Domain.Management.IDeliveryCommands.RetryReceivedAsync(MsgHatch.Domain.Management.InboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>>
+MsgHatch.Domain.Management.IDeliveryQueries
+MsgHatch.Domain.Management.IDeliveryQueries.GetChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.ChannelStatus!>!>>
+MsgHatch.Domain.Management.IDeliveryQueries.GetOutgoingContentAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.MessageContent!>>
+MsgHatch.Domain.Management.IDeliveryQueries.GetOutgoingMessageAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.OutgoingMessageDetail!>>
+MsgHatch.Domain.Management.IDeliveryQueries.GetOutgoingMessagesAsync(MsgHatch.Domain.Management.OutboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.MessagePage<MsgHatch.Domain.Management.OutgoingMessageSummary!>!>>
+MsgHatch.Domain.Management.IDeliveryQueries.GetReceivedContentAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.MessageContent!>>
+MsgHatch.Domain.Management.IDeliveryQueries.GetReceivedMessagesAsync(MsgHatch.Domain.Management.InboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.MessagePage<MsgHatch.Domain.Management.ReceivedMessageSummary!>!>>
+MsgHatch.Domain.Management.IDeliveryQueries.GetTrafficAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.TrafficReport!>>
+MsgHatch.Domain.Management.InboxQuery
+MsgHatch.Domain.Management.InboxQuery.<Clone>$() -> MsgHatch.Domain.Management.InboxQuery!
+MsgHatch.Domain.Management.InboxQuery.After.get -> MsgHatch.Domain.Management.MessageCursor?
+MsgHatch.Domain.Management.InboxQuery.After.init -> void
+MsgHatch.Domain.Management.InboxQuery.CreatedFromUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.InboxQuery.CreatedFromUtc.init -> void
+MsgHatch.Domain.Management.InboxQuery.CreatedToUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.InboxQuery.CreatedToUtc.init -> void
+MsgHatch.Domain.Management.InboxQuery.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Guid>? Ids, out MsgHatch.Domain.Delivery.DeliveryStatus? Status, out MsgHatch.Domain.Identity.MessageType? Type, out System.DateTime? CreatedFromUtc, out System.DateTime? CreatedToUtc, out System.DateTime? DueBeforeUtc, out bool IncludeTest, out int Limit, out MsgHatch.Domain.Management.MessageCursor? After) -> void
+MsgHatch.Domain.Management.InboxQuery.DueBeforeUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.InboxQuery.DueBeforeUtc.init -> void
+MsgHatch.Domain.Management.InboxQuery.Equals(MsgHatch.Domain.Management.InboxQuery? other) -> bool
+MsgHatch.Domain.Management.InboxQuery.Ids.get -> System.Collections.Generic.IReadOnlyList<System.Guid>?
+MsgHatch.Domain.Management.InboxQuery.Ids.init -> void
+MsgHatch.Domain.Management.InboxQuery.InboxQuery(System.Collections.Generic.IReadOnlyList<System.Guid>? Ids = null, MsgHatch.Domain.Delivery.DeliveryStatus? Status = null, MsgHatch.Domain.Identity.MessageType? Type = null, System.DateTime? CreatedFromUtc = null, System.DateTime? CreatedToUtc = null, System.DateTime? DueBeforeUtc = null, bool IncludeTest = false, int Limit = 50, MsgHatch.Domain.Management.MessageCursor? After = null) -> void
+MsgHatch.Domain.Management.InboxQuery.IncludeTest.get -> bool
+MsgHatch.Domain.Management.InboxQuery.IncludeTest.init -> void
+MsgHatch.Domain.Management.InboxQuery.Limit.get -> int
+MsgHatch.Domain.Management.InboxQuery.Limit.init -> void
+MsgHatch.Domain.Management.InboxQuery.Matches(MsgHatch.Domain.Delivery.ReceivedMessage! message) -> bool
+MsgHatch.Domain.Management.InboxQuery.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus?
+MsgHatch.Domain.Management.InboxQuery.Status.init -> void
+MsgHatch.Domain.Management.InboxQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
+MsgHatch.Domain.Management.InboxQuery.Type.init -> void
+MsgHatch.Domain.Management.IRegistryCommands
+MsgHatch.Domain.Management.IRegistryCommands.CheckChannelAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.ChannelCheck!>>
+MsgHatch.Domain.Management.IRegistryCommands.ResetChannelAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Management.IRegistryCommands.ResetMessageTypeAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Management.IRegistryCommands.SaveChannelAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.ChannelEntry!>>
+MsgHatch.Domain.Management.IRegistryCommands.SaveMessageTypeAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.MessageTypeEntry!>>
+MsgHatch.Domain.Management.IRegistryQueries
+MsgHatch.Domain.Management.IRegistryQueries.GetChannelHistoryAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Domain.Management.IRegistryQueries.GetChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.RegistryChannel!>!>>
+MsgHatch.Domain.Management.IRegistryQueries.GetMessageTypesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.RegistryMessageType!>!>>
+MsgHatch.Domain.Management.ITenantCommands
+MsgHatch.Domain.Management.ITenantCommands.DeleteTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Management.ITenantCommands.SaveTenantAsync(MsgHatch.Domain.Persistence.TenantEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry!>>
+MsgHatch.Domain.Management.ITenantQueries
+MsgHatch.Domain.Management.ITenantQueries.GetTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry!>>
+MsgHatch.Domain.Management.ITenantQueries.GetTenantsAsync(MsgHatch.Domain.Management.TenantQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.TenantPage!>>
+MsgHatch.Domain.Management.MessageContent
+MsgHatch.Domain.Management.MessageContent.<Clone>$() -> MsgHatch.Domain.Management.MessageContent!
+MsgHatch.Domain.Management.MessageContent.Deconstruct(out System.Guid Id, out string! Json) -> void
+MsgHatch.Domain.Management.MessageContent.Equals(MsgHatch.Domain.Management.MessageContent? other) -> bool
+MsgHatch.Domain.Management.MessageContent.Id.get -> System.Guid
+MsgHatch.Domain.Management.MessageContent.Id.init -> void
+MsgHatch.Domain.Management.MessageContent.Json.get -> string!
+MsgHatch.Domain.Management.MessageContent.Json.init -> void
+MsgHatch.Domain.Management.MessageContent.MessageContent(System.Guid Id, string! Json) -> void
+MsgHatch.Domain.Management.MessageCount
+MsgHatch.Domain.Management.MessageCount.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
+MsgHatch.Domain.Management.MessageCount.Channel.init -> void
+MsgHatch.Domain.Management.MessageCount.Count.get -> int
+MsgHatch.Domain.Management.MessageCount.Count.init -> void
+MsgHatch.Domain.Management.MessageCount.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Domain.Identity.ChannelId? Channel, out MsgHatch.Domain.Delivery.DeliveryStatus Status, out bool Test, out int Count, out System.DateTime? OldestDueAtUtc) -> void
+MsgHatch.Domain.Management.MessageCount.Equals(MsgHatch.Domain.Management.MessageCount other) -> bool
+MsgHatch.Domain.Management.MessageCount.MessageCount() -> void
+MsgHatch.Domain.Management.MessageCount.MessageCount(MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Domain.Identity.ChannelId? Channel, MsgHatch.Domain.Delivery.DeliveryStatus Status, bool Test, int Count, System.DateTime? OldestDueAtUtc) -> void
+MsgHatch.Domain.Management.MessageCount.OldestDueAtUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.MessageCount.OldestDueAtUtc.init -> void
+MsgHatch.Domain.Management.MessageCount.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Domain.Management.MessageCount.Status.init -> void
+MsgHatch.Domain.Management.MessageCount.Test.get -> bool
+MsgHatch.Domain.Management.MessageCount.Test.init -> void
+MsgHatch.Domain.Management.MessageCount.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Management.MessageCount.Type.init -> void
+MsgHatch.Domain.Management.MessageCursor
+MsgHatch.Domain.Management.MessageCursor.CreatedAtUtc.get -> System.DateTime
+MsgHatch.Domain.Management.MessageCursor.CreatedAtUtc.init -> void
+MsgHatch.Domain.Management.MessageCursor.Deconstruct(out System.DateTime CreatedAtUtc, out System.Guid Id) -> void
+MsgHatch.Domain.Management.MessageCursor.Equals(MsgHatch.Domain.Management.MessageCursor other) -> bool
+MsgHatch.Domain.Management.MessageCursor.Id.get -> System.Guid
+MsgHatch.Domain.Management.MessageCursor.Id.init -> void
+MsgHatch.Domain.Management.MessageCursor.MessageCursor() -> void
+MsgHatch.Domain.Management.MessageCursor.MessageCursor(System.DateTime CreatedAtUtc, System.Guid Id) -> void
+MsgHatch.Domain.Management.MessageCursor.Precedes(MsgHatch.Domain.Delivery.DeliveryState delivery) -> bool
+MsgHatch.Domain.Management.MessagePage
+MsgHatch.Domain.Management.MessagePage<T>
+MsgHatch.Domain.Management.MessagePage<T>.<Clone>$() -> MsgHatch.Domain.Management.MessagePage<T>!
+MsgHatch.Domain.Management.MessagePage<T>.Deconstruct(out System.Collections.Generic.IReadOnlyList<T>! Items, out MsgHatch.Domain.Management.MessageCursor? Next) -> void
+MsgHatch.Domain.Management.MessagePage<T>.Equals(MsgHatch.Domain.Management.MessagePage<T>? other) -> bool
+MsgHatch.Domain.Management.MessagePage<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
+MsgHatch.Domain.Management.MessagePage<T>.Items.init -> void
+MsgHatch.Domain.Management.MessagePage<T>.MessagePage(System.Collections.Generic.IReadOnlyList<T>! Items, MsgHatch.Domain.Management.MessageCursor? Next) -> void
+MsgHatch.Domain.Management.MessagePage<T>.Next.get -> MsgHatch.Domain.Management.MessageCursor?
+MsgHatch.Domain.Management.MessagePage<T>.Next.init -> void
+MsgHatch.Domain.Management.OutboxQuery
+MsgHatch.Domain.Management.OutboxQuery.<Clone>$() -> MsgHatch.Domain.Management.OutboxQuery!
+MsgHatch.Domain.Management.OutboxQuery.After.get -> MsgHatch.Domain.Management.MessageCursor?
+MsgHatch.Domain.Management.OutboxQuery.After.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
+MsgHatch.Domain.Management.OutboxQuery.Channel.init -> void
+MsgHatch.Domain.Management.OutboxQuery.CreatedFromUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.OutboxQuery.CreatedFromUtc.init -> void
+MsgHatch.Domain.Management.OutboxQuery.CreatedToUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.OutboxQuery.CreatedToUtc.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Guid>? Ids, out MsgHatch.Domain.Delivery.DeliveryStatus? Status, out MsgHatch.Domain.Identity.MessageType? Type, out MsgHatch.Domain.Identity.ChannelId? Channel, out MsgHatch.Domain.Routing.DeliveryTarget? Target, out System.Guid? SourceMessageId, out System.DateTime? CreatedFromUtc, out System.DateTime? CreatedToUtc, out System.DateTime? DueBeforeUtc, out bool IncludeTest, out int Limit, out MsgHatch.Domain.Management.MessageCursor? After) -> void
+MsgHatch.Domain.Management.OutboxQuery.DueBeforeUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.OutboxQuery.DueBeforeUtc.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Equals(MsgHatch.Domain.Management.OutboxQuery? other) -> bool
+MsgHatch.Domain.Management.OutboxQuery.Ids.get -> System.Collections.Generic.IReadOnlyList<System.Guid>?
+MsgHatch.Domain.Management.OutboxQuery.Ids.init -> void
+MsgHatch.Domain.Management.OutboxQuery.IncludeTest.get -> bool
+MsgHatch.Domain.Management.OutboxQuery.IncludeTest.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Limit.get -> int
+MsgHatch.Domain.Management.OutboxQuery.Limit.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Matches(MsgHatch.Domain.Delivery.OutgoingMessage! message) -> bool
+MsgHatch.Domain.Management.OutboxQuery.OutboxQuery(System.Collections.Generic.IReadOnlyList<System.Guid>? Ids = null, MsgHatch.Domain.Delivery.DeliveryStatus? Status = null, MsgHatch.Domain.Identity.MessageType? Type = null, MsgHatch.Domain.Identity.ChannelId? Channel = null, MsgHatch.Domain.Routing.DeliveryTarget? Target = null, System.Guid? SourceMessageId = null, System.DateTime? CreatedFromUtc = null, System.DateTime? CreatedToUtc = null, System.DateTime? DueBeforeUtc = null, bool IncludeTest = false, int Limit = 50, MsgHatch.Domain.Management.MessageCursor? After = null) -> void
+MsgHatch.Domain.Management.OutboxQuery.SourceMessageId.get -> System.Guid?
+MsgHatch.Domain.Management.OutboxQuery.SourceMessageId.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus?
+MsgHatch.Domain.Management.OutboxQuery.Status.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget?
+MsgHatch.Domain.Management.OutboxQuery.Target.init -> void
+MsgHatch.Domain.Management.OutboxQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
+MsgHatch.Domain.Management.OutboxQuery.Type.init -> void
+MsgHatch.Domain.Management.OutgoingMessageDetail
+MsgHatch.Domain.Management.OutgoingMessageDetail.<Clone>$() -> MsgHatch.Domain.Management.OutgoingMessageDetail!
+MsgHatch.Domain.Management.OutgoingMessageDetail.Deconstruct(out MsgHatch.Domain.Management.OutgoingMessageSummary! Summary, out string? Trace, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>! Tries) -> void
+MsgHatch.Domain.Management.OutgoingMessageDetail.Equals(MsgHatch.Domain.Management.OutgoingMessageDetail? other) -> bool
+MsgHatch.Domain.Management.OutgoingMessageDetail.OutgoingMessageDetail(MsgHatch.Domain.Management.OutgoingMessageSummary! Summary, string? Trace, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>! Tries) -> void
+MsgHatch.Domain.Management.OutgoingMessageDetail.Summary.get -> MsgHatch.Domain.Management.OutgoingMessageSummary!
+MsgHatch.Domain.Management.OutgoingMessageDetail.Summary.init -> void
+MsgHatch.Domain.Management.OutgoingMessageDetail.Trace.get -> string?
+MsgHatch.Domain.Management.OutgoingMessageDetail.Trace.init -> void
+MsgHatch.Domain.Management.OutgoingMessageDetail.Tries.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>!
+MsgHatch.Domain.Management.OutgoingMessageDetail.Tries.init -> void
+MsgHatch.Domain.Management.OutgoingMessageHistory
+MsgHatch.Domain.Management.OutgoingMessageHistory.<Clone>$() -> MsgHatch.Domain.Management.OutgoingMessageHistory!
+MsgHatch.Domain.Management.OutgoingMessageHistory.Deconstruct(out MsgHatch.Domain.Delivery.OutgoingMessage! Message, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>! Tries) -> void
+MsgHatch.Domain.Management.OutgoingMessageHistory.Equals(MsgHatch.Domain.Management.OutgoingMessageHistory? other) -> bool
+MsgHatch.Domain.Management.OutgoingMessageHistory.Message.get -> MsgHatch.Domain.Delivery.OutgoingMessage!
+MsgHatch.Domain.Management.OutgoingMessageHistory.Message.init -> void
+MsgHatch.Domain.Management.OutgoingMessageHistory.OutgoingMessageHistory(MsgHatch.Domain.Delivery.OutgoingMessage! Message, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>! Tries) -> void
+MsgHatch.Domain.Management.OutgoingMessageHistory.Tries.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>!
+MsgHatch.Domain.Management.OutgoingMessageHistory.Tries.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary
+MsgHatch.Domain.Management.OutgoingMessageSummary.<Clone>$() -> MsgHatch.Domain.Management.OutgoingMessageSummary!
+MsgHatch.Domain.Management.OutgoingMessageSummary.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Management.OutgoingMessageSummary.Channel.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.ContentType.get -> string!
+MsgHatch.Domain.Management.OutgoingMessageSummary.ContentType.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.ContentVersion.get -> int
+MsgHatch.Domain.Management.OutgoingMessageSummary.ContentVersion.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.Deconstruct(out MsgHatch.Domain.Delivery.DeliveryState Delivery, out System.Guid SourceMessageId, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Domain.Routing.DeliveryTarget Target, out string! ContentType, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Domain.Management.OutgoingMessageSummary.Delivery.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.Equals(MsgHatch.Domain.Management.OutgoingMessageSummary? other) -> bool
+MsgHatch.Domain.Management.OutgoingMessageSummary.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Management.OutgoingMessageSummary.Flags.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.OutgoingMessageSummary(MsgHatch.Domain.Delivery.DeliveryState Delivery, System.Guid SourceMessageId, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Domain.Routing.DeliveryTarget Target, string! ContentType, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.SourceMessageId.get -> System.Guid
+MsgHatch.Domain.Management.OutgoingMessageSummary.SourceMessageId.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget
+MsgHatch.Domain.Management.OutgoingMessageSummary.Target.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Management.OutgoingMessageSummary.Tenant.init -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Management.OutgoingMessageSummary.Type.init -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary
+MsgHatch.Domain.Management.ReceivedMessageSummary.<Clone>$() -> MsgHatch.Domain.Management.ReceivedMessageSummary!
+MsgHatch.Domain.Management.ReceivedMessageSummary.ContentVersion.get -> int
+MsgHatch.Domain.Management.ReceivedMessageSummary.ContentVersion.init -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary.Deconstruct(out MsgHatch.Domain.Delivery.DeliveryState Delivery, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Domain.Management.ReceivedMessageSummary.Delivery.init -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary.Equals(MsgHatch.Domain.Management.ReceivedMessageSummary? other) -> bool
+MsgHatch.Domain.Management.ReceivedMessageSummary.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.Domain.Management.ReceivedMessageSummary.Flags.init -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary.ReceivedMessageSummary(MsgHatch.Domain.Delivery.DeliveryState Delivery, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Management.ReceivedMessageSummary.Tenant.init -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Management.ReceivedMessageSummary.Type.init -> void
+MsgHatch.Domain.Management.RegistryChannel
+MsgHatch.Domain.Management.RegistryChannel.<Clone>$() -> MsgHatch.Domain.Management.RegistryChannel!
+MsgHatch.Domain.Management.RegistryChannel.Current.get -> MsgHatch.Domain.Dispatch.ChannelState?
+MsgHatch.Domain.Management.RegistryChannel.Current.init -> void
+MsgHatch.Domain.Management.RegistryChannel.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Id, out string! Name, out string? Description, out MsgHatch.Domain.Routing.ChannelFeatures Features, out bool Enabled, out int Revision, out MsgHatch.Domain.Dispatch.ChannelState? Current, out MsgHatch.Domain.Routing.ChannelEntry? Entry) -> void
+MsgHatch.Domain.Management.RegistryChannel.Description.get -> string?
+MsgHatch.Domain.Management.RegistryChannel.Description.init -> void
+MsgHatch.Domain.Management.RegistryChannel.Enabled.get -> bool
+MsgHatch.Domain.Management.RegistryChannel.Enabled.init -> void
+MsgHatch.Domain.Management.RegistryChannel.Entry.get -> MsgHatch.Domain.Routing.ChannelEntry?
+MsgHatch.Domain.Management.RegistryChannel.Entry.init -> void
+MsgHatch.Domain.Management.RegistryChannel.Equals(MsgHatch.Domain.Management.RegistryChannel? other) -> bool
+MsgHatch.Domain.Management.RegistryChannel.Features.get -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Management.RegistryChannel.Features.init -> void
+MsgHatch.Domain.Management.RegistryChannel.Id.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Management.RegistryChannel.Id.init -> void
+MsgHatch.Domain.Management.RegistryChannel.Name.get -> string!
+MsgHatch.Domain.Management.RegistryChannel.Name.init -> void
+MsgHatch.Domain.Management.RegistryChannel.RegistryChannel(MsgHatch.Domain.Identity.ChannelId Id, string! Name, string? Description, MsgHatch.Domain.Routing.ChannelFeatures Features, bool Enabled, int Revision, MsgHatch.Domain.Dispatch.ChannelState? Current = null, MsgHatch.Domain.Routing.ChannelEntry? Entry = null) -> void
+MsgHatch.Domain.Management.RegistryChannel.Revision.get -> int
+MsgHatch.Domain.Management.RegistryChannel.Revision.init -> void
+MsgHatch.Domain.Management.RegistryMessageType
+MsgHatch.Domain.Management.RegistryMessageType.<Clone>$() -> MsgHatch.Domain.Management.RegistryMessageType!
+MsgHatch.Domain.Management.RegistryMessageType.Channels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>!
+MsgHatch.Domain.Management.RegistryMessageType.Channels.init -> void
+MsgHatch.Domain.Management.RegistryMessageType.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out string? DisplayName, out string? Description, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, out bool Enabled, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! DisabledChannels, out int Revision, out MsgHatch.Domain.Routing.MessageTypeEntry? Entry) -> void
+MsgHatch.Domain.Management.RegistryMessageType.Description.get -> string?
+MsgHatch.Domain.Management.RegistryMessageType.Description.init -> void
+MsgHatch.Domain.Management.RegistryMessageType.DisabledChannels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>!
+MsgHatch.Domain.Management.RegistryMessageType.DisabledChannels.init -> void
+MsgHatch.Domain.Management.RegistryMessageType.DisplayName.get -> string?
+MsgHatch.Domain.Management.RegistryMessageType.DisplayName.init -> void
+MsgHatch.Domain.Management.RegistryMessageType.Enabled.get -> bool
+MsgHatch.Domain.Management.RegistryMessageType.Enabled.init -> void
+MsgHatch.Domain.Management.RegistryMessageType.Entry.get -> MsgHatch.Domain.Routing.MessageTypeEntry?
+MsgHatch.Domain.Management.RegistryMessageType.Entry.init -> void
+MsgHatch.Domain.Management.RegistryMessageType.Equals(MsgHatch.Domain.Management.RegistryMessageType? other) -> bool
+MsgHatch.Domain.Management.RegistryMessageType.RegistryMessageType(MsgHatch.Domain.Identity.MessageType Type, string? DisplayName, string? Description, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, bool Enabled, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! DisabledChannels, int Revision, MsgHatch.Domain.Routing.MessageTypeEntry? Entry = null) -> void
+MsgHatch.Domain.Management.RegistryMessageType.Revision.get -> int
+MsgHatch.Domain.Management.RegistryMessageType.Revision.init -> void
+MsgHatch.Domain.Management.RegistryMessageType.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Management.RegistryMessageType.Type.init -> void
+MsgHatch.Domain.Management.TenantPage
+MsgHatch.Domain.Management.TenantPage.<Clone>$() -> MsgHatch.Domain.Management.TenantPage!
+MsgHatch.Domain.Management.TenantPage.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! Items, out MsgHatch.Domain.Identity.TenantId? Next) -> void
+MsgHatch.Domain.Management.TenantPage.Equals(MsgHatch.Domain.Management.TenantPage? other) -> bool
+MsgHatch.Domain.Management.TenantPage.Items.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!
+MsgHatch.Domain.Management.TenantPage.Items.init -> void
+MsgHatch.Domain.Management.TenantPage.Next.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Management.TenantPage.Next.init -> void
+MsgHatch.Domain.Management.TenantPage.TenantPage(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! Items, MsgHatch.Domain.Identity.TenantId? Next) -> void
+MsgHatch.Domain.Management.TenantQuery
+MsgHatch.Domain.Management.TenantQuery.<Clone>$() -> MsgHatch.Domain.Management.TenantQuery!
+MsgHatch.Domain.Management.TenantQuery.After.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Management.TenantQuery.After.init -> void
+MsgHatch.Domain.Management.TenantQuery.Deconstruct(out int Limit, out MsgHatch.Domain.Identity.TenantId? After) -> void
+MsgHatch.Domain.Management.TenantQuery.Equals(MsgHatch.Domain.Management.TenantQuery? other) -> bool
+MsgHatch.Domain.Management.TenantQuery.Limit.get -> int
+MsgHatch.Domain.Management.TenantQuery.Limit.init -> void
+MsgHatch.Domain.Management.TenantQuery.TenantQuery(int Limit = 100, MsgHatch.Domain.Identity.TenantId? After = null) -> void
+MsgHatch.Domain.Management.TrafficQuery
+MsgHatch.Domain.Management.TrafficQuery.<Clone>$() -> MsgHatch.Domain.Management.TrafficQuery!
+MsgHatch.Domain.Management.TrafficQuery.CreatedFromUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.TrafficQuery.CreatedFromUtc.init -> void
+MsgHatch.Domain.Management.TrafficQuery.CreatedToUtc.get -> System.DateTime?
+MsgHatch.Domain.Management.TrafficQuery.CreatedToUtc.init -> void
+MsgHatch.Domain.Management.TrafficQuery.Deconstruct(out System.DateTime? CreatedFromUtc, out System.DateTime? CreatedToUtc, out MsgHatch.Domain.Delivery.DeliveryStatus? Status, out bool IncludeTest) -> void
+MsgHatch.Domain.Management.TrafficQuery.Equals(MsgHatch.Domain.Management.TrafficQuery? other) -> bool
+MsgHatch.Domain.Management.TrafficQuery.IncludeTest.get -> bool
+MsgHatch.Domain.Management.TrafficQuery.IncludeTest.init -> void
+MsgHatch.Domain.Management.TrafficQuery.Matches(MsgHatch.Domain.Delivery.DeliveryState delivery, MsgHatch.Domain.Delivery.MessageFlags flags) -> bool
+MsgHatch.Domain.Management.TrafficQuery.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus?
+MsgHatch.Domain.Management.TrafficQuery.Status.init -> void
+MsgHatch.Domain.Management.TrafficQuery.TrafficQuery(System.DateTime? CreatedFromUtc = null, System.DateTime? CreatedToUtc = null, MsgHatch.Domain.Delivery.DeliveryStatus? Status = null, bool IncludeTest = false) -> void
+MsgHatch.Domain.Management.TrafficReport
+MsgHatch.Domain.Management.TrafficReport.<Clone>$() -> MsgHatch.Domain.Management.TrafficReport!
+MsgHatch.Domain.Management.TrafficReport.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>! Inbox, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>! Outbox) -> void
+MsgHatch.Domain.Management.TrafficReport.Equals(MsgHatch.Domain.Management.TrafficReport? other) -> bool
+MsgHatch.Domain.Management.TrafficReport.Inbox.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!
+MsgHatch.Domain.Management.TrafficReport.Inbox.init -> void
+MsgHatch.Domain.Management.TrafficReport.Outbox.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!
+MsgHatch.Domain.Management.TrafficReport.Outbox.init -> void
+MsgHatch.Domain.Management.TrafficReport.TrafficReport(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>! Inbox, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>! Outbox) -> void
+MsgHatch.Domain.Outbox.InMemoryOutboxStore
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.ClaimDueAsync(MsgHatch.Domain.Identity.ChannelId channel, int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.OutgoingMessage!>!>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Outbox.IOutboxStore!
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.GetMessages() -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>!
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.GetTries(System.Guid outgoingMessageId) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>!
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.InMemoryOutboxStore() -> void
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.RecordTryAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, MsgHatch.Domain.Delivery.PublishTry! publishTry, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Domain.Outbox.InMemoryOutboxStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Domain.Outbox.IOutboxDispatcher
+MsgHatch.Domain.Outbox.IOutboxDispatcher.DispatchPendingAsync(int batchSize, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.DispatchSummary>>
+MsgHatch.Domain.Outbox.IOutboxDispatcher.RunAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask
+MsgHatch.Domain.Outbox.IOutboxDispatchStore
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.ClaimDueAsync(MsgHatch.Domain.Identity.ChannelId channel, int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.OutgoingMessage!>!>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.RecordTryAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, MsgHatch.Domain.Delivery.PublishTry! publishTry, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Domain.Outbox.IOutboxDispatchStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Domain.Outbox.IOutboxStore
+MsgHatch.Domain.Outbox.IOutboxStore.AddAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Outbox.IOutboxStore.CancelAsync(System.Collections.Generic.IReadOnlyList<System.Guid>! ids, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Outbox.IOutboxStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Domain.Outbox.IOutboxStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.OutgoingMessageHistory?>>
+MsgHatch.Domain.Outbox.IOutboxStore.QueryAsync(MsgHatch.Domain.Management.OutboxQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.MessagePage<MsgHatch.Domain.Management.OutgoingMessageSummary!>!>>
+MsgHatch.Domain.Outbox.IOutboxStore.RetryAsync(System.Collections.Generic.IReadOnlyList<System.Guid>! ids, System.DateTime nowUtc, int addedTries, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Domain.Persistence.ConfiguredTenantOptions
+MsgHatch.Domain.Persistence.ConfiguredTenantOptions.ConfiguredTenantOptions() -> void
+MsgHatch.Domain.Persistence.ConfiguredTenantOptions.Ids.get -> System.Collections.Generic.IList<string!>!
+MsgHatch.Domain.Persistence.ConfiguredTenantOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Domain.Persistence.ContentTypeEntry
+MsgHatch.Domain.Persistence.ContentTypeEntry.<Clone>$() -> MsgHatch.Domain.Persistence.ContentTypeEntry!
+MsgHatch.Domain.Persistence.ContentTypeEntry.ClrType.get -> System.Type!
+MsgHatch.Domain.Persistence.ContentTypeEntry.ClrType.init -> void
+MsgHatch.Domain.Persistence.ContentTypeEntry.ContentJsonTypeInfo.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo!
+MsgHatch.Domain.Persistence.ContentTypeEntry.ContentJsonTypeInfo.init -> void
+MsgHatch.Domain.Persistence.ContentTypeEntry.ContentType.get -> string!
+MsgHatch.Domain.Persistence.ContentTypeEntry.ContentType.init -> void
+MsgHatch.Domain.Persistence.ContentTypeEntry.ContentTypeEntry(string! ContentType, int Version, string! Discriminator, System.Type! ClrType, System.Text.Json.Serialization.Metadata.JsonTypeInfo! ContentJsonTypeInfo) -> void
+MsgHatch.Domain.Persistence.ContentTypeEntry.Deconstruct(out string! ContentType, out int Version, out string! Discriminator, out System.Type! ClrType, out System.Text.Json.Serialization.Metadata.JsonTypeInfo! ContentJsonTypeInfo) -> void
+MsgHatch.Domain.Persistence.ContentTypeEntry.Discriminator.get -> string!
+MsgHatch.Domain.Persistence.ContentTypeEntry.Discriminator.init -> void
+MsgHatch.Domain.Persistence.ContentTypeEntry.Equals(MsgHatch.Domain.Persistence.ContentTypeEntry? other) -> bool
+MsgHatch.Domain.Persistence.ContentTypeEntry.Version.get -> int
+MsgHatch.Domain.Persistence.ContentTypeEntry.Version.init -> void
+MsgHatch.Domain.Persistence.IContentTypeRegistry
+MsgHatch.Domain.Persistence.IContentTypeRegistry.Entries.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.ContentTypeEntry!>!
+MsgHatch.Domain.Persistence.IContentTypeRegistry.TryFind(string! contentType, int version, out MsgHatch.Domain.Persistence.ContentTypeEntry! entry) -> bool
+MsgHatch.Domain.Persistence.InMemoryTenantRegistryStore
+MsgHatch.Domain.Persistence.InMemoryTenantRegistryStore.DeleteTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Persistence.InMemoryTenantRegistryStore.GetTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry?>>
+MsgHatch.Domain.Persistence.InMemoryTenantRegistryStore.GetTenantsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!>>
+MsgHatch.Domain.Persistence.InMemoryTenantRegistryStore.InMemoryTenantRegistryStore() -> void
+MsgHatch.Domain.Persistence.InMemoryTenantRegistryStore.SaveTenantAsync(MsgHatch.Domain.Persistence.TenantEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Persistence.ITenantRegistryStore
+MsgHatch.Domain.Persistence.ITenantRegistryStore.DeleteTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Persistence.ITenantRegistryStore.GetTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry?>>
+MsgHatch.Domain.Persistence.ITenantRegistryStore.GetTenantsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!>>
+MsgHatch.Domain.Persistence.ITenantRegistryStore.SaveTenantAsync(MsgHatch.Domain.Persistence.TenantEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Persistence.ITenantSource
+MsgHatch.Domain.Persistence.ITenantSource.ContainsAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Domain.Persistence.ITenantSource.GetTenantsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.TenantId>!>>
+MsgHatch.Domain.Persistence.MsgHatchJson
+MsgHatch.Domain.Persistence.MsgHatchJson.DeserializeOutgoing(System.ReadOnlySpan<byte> utf8Json) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.OutgoingMessage!>
+MsgHatch.Domain.Persistence.MsgHatchJson.DeserializeReceived(System.ReadOnlySpan<byte> utf8Json) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.ReceivedMessage!>
+MsgHatch.Domain.Persistence.MsgHatchJson.MsgHatchJson(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> void
+MsgHatch.Domain.Persistence.MsgHatchJson.Serialize(MsgHatch.Domain.Delivery.OutgoingMessage! message) -> MsgHatch.Domain.Failures.ErrorOr<byte[]!>
+MsgHatch.Domain.Persistence.MsgHatchJson.Serialize(MsgHatch.Domain.Delivery.ReceivedMessage! message) -> MsgHatch.Domain.Failures.ErrorOr<byte[]!>
+MsgHatch.Domain.Persistence.TenantEntry
+MsgHatch.Domain.Persistence.TenantEntry.<Clone>$() -> MsgHatch.Domain.Persistence.TenantEntry!
+MsgHatch.Domain.Persistence.TenantEntry.Deconstruct(out MsgHatch.Domain.Identity.TenantId Tenant, out string? DisplayName, out string? Description, out int Revision, out System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Domain.Persistence.TenantEntry.Description.get -> string?
+MsgHatch.Domain.Persistence.TenantEntry.Description.init -> void
+MsgHatch.Domain.Persistence.TenantEntry.DisplayName.get -> string?
+MsgHatch.Domain.Persistence.TenantEntry.DisplayName.init -> void
+MsgHatch.Domain.Persistence.TenantEntry.Equals(MsgHatch.Domain.Persistence.TenantEntry? other) -> bool
+MsgHatch.Domain.Persistence.TenantEntry.LastModifiedAtUtc.get -> System.DateTime
+MsgHatch.Domain.Persistence.TenantEntry.LastModifiedAtUtc.init -> void
+MsgHatch.Domain.Persistence.TenantEntry.Revision.get -> int
+MsgHatch.Domain.Persistence.TenantEntry.Revision.init -> void
+MsgHatch.Domain.Persistence.TenantEntry.Tenant.get -> MsgHatch.Domain.Identity.TenantId
+MsgHatch.Domain.Persistence.TenantEntry.Tenant.init -> void
+MsgHatch.Domain.Persistence.TenantEntry.TenantEntry(MsgHatch.Domain.Identity.TenantId Tenant, string? DisplayName, string? Description, int Revision, System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Domain.Persistence.TenantEntryRules
+MsgHatch.Domain.Pipeline.IEnvelopeComposer<TEvent, TEnvelope>
+MsgHatch.Domain.Pipeline.IEnvelopeComposer<TEvent, TEnvelope>.ComposeAsync(MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>! message, System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute> routes, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Failures.ErrorOr<TEnvelope>>!>>
+MsgHatch.Domain.Pipeline.INotificationService
+MsgHatch.Domain.Pipeline.INotificationService.AcceptAsync<TEvent>(TEvent domainEvent, MsgHatch.Domain.Delivery.MessageContext context, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Guid>>
+MsgHatch.Domain.Pipeline.INotificationService.PreviewAsync<TEvent>(TEvent domainEvent, MsgHatch.Domain.Delivery.MessageContext context, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageRoute>? routes, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Pipeline.RouteResult>!>>
+MsgHatch.Domain.Pipeline.INotificationService.ProcessAsync<TEvent>(TEvent domainEvent, MsgHatch.Domain.Delivery.MessageContext context, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Pipeline.NotificationResult!>>
+MsgHatch.Domain.Pipeline.IPayloadLoader<TEvent, TPayload>
+MsgHatch.Domain.Pipeline.IPayloadLoader<TEvent, TPayload>.LoadAsync(MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>! message, System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute> routes, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<TPayload>!>>
+MsgHatch.Domain.Pipeline.NotificationResult
+MsgHatch.Domain.Pipeline.NotificationResult.<Clone>$() -> MsgHatch.Domain.Pipeline.NotificationResult!
+MsgHatch.Domain.Pipeline.NotificationResult.Deconstruct(out int Stored, out int Failed, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Failures.Error!>! Errors, out int Skipped) -> void
+MsgHatch.Domain.Pipeline.NotificationResult.Equals(MsgHatch.Domain.Pipeline.NotificationResult? other) -> bool
+MsgHatch.Domain.Pipeline.NotificationResult.Errors.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Failures.Error!>!
+MsgHatch.Domain.Pipeline.NotificationResult.Errors.init -> void
+MsgHatch.Domain.Pipeline.NotificationResult.Failed.get -> int
+MsgHatch.Domain.Pipeline.NotificationResult.Failed.init -> void
+MsgHatch.Domain.Pipeline.NotificationResult.NotificationResult(int Stored, int Failed, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Failures.Error!>! Errors, int Skipped = 0) -> void
+MsgHatch.Domain.Pipeline.NotificationResult.Skipped.get -> int
+MsgHatch.Domain.Pipeline.NotificationResult.Skipped.init -> void
+MsgHatch.Domain.Pipeline.NotificationResult.Stored.get -> int
+MsgHatch.Domain.Pipeline.NotificationResult.Stored.init -> void
+MsgHatch.Domain.Pipeline.RouteResult
+MsgHatch.Domain.Pipeline.RouteResult.Deconstruct(out MsgHatch.Domain.Routing.MessageRoute Route, out MsgHatch.Domain.Delivery.OutgoingMessage? Message, out MsgHatch.Domain.Failures.Error? Error) -> void
+MsgHatch.Domain.Pipeline.RouteResult.Equals(MsgHatch.Domain.Pipeline.RouteResult other) -> bool
+MsgHatch.Domain.Pipeline.RouteResult.Error.get -> MsgHatch.Domain.Failures.Error?
+MsgHatch.Domain.Pipeline.RouteResult.Error.init -> void
+MsgHatch.Domain.Pipeline.RouteResult.Message.get -> MsgHatch.Domain.Delivery.OutgoingMessage?
+MsgHatch.Domain.Pipeline.RouteResult.Message.init -> void
+MsgHatch.Domain.Pipeline.RouteResult.Route.get -> MsgHatch.Domain.Routing.MessageRoute
+MsgHatch.Domain.Pipeline.RouteResult.Route.init -> void
+MsgHatch.Domain.Pipeline.RouteResult.RouteResult() -> void
+MsgHatch.Domain.Pipeline.RouteResult.RouteResult(MsgHatch.Domain.Routing.MessageRoute Route, MsgHatch.Domain.Delivery.OutgoingMessage? Message, MsgHatch.Domain.Failures.Error? Error) -> void
+MsgHatch.Domain.Routing.ChannelDescriptor
+MsgHatch.Domain.Routing.ChannelDescriptor.ChannelDescriptor(MsgHatch.Domain.Identity.ChannelId Id, string! Name, MsgHatch.Domain.Routing.ChannelFeatures Features, string? Description = null, bool Enabled = true) -> void
+MsgHatch.Domain.Routing.ChannelDescriptor.ChannelDescriptor(MsgHatch.Domain.Routing.ChannelDescriptor! original) -> void
+MsgHatch.Domain.Routing.ChannelDescriptor.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Id, out string! Name, out MsgHatch.Domain.Routing.ChannelFeatures Features, out string? Description, out bool Enabled) -> void
+MsgHatch.Domain.Routing.ChannelDescriptor.Description.get -> string?
+MsgHatch.Domain.Routing.ChannelDescriptor.Description.init -> void
+MsgHatch.Domain.Routing.ChannelDescriptor.Enabled.get -> bool
+MsgHatch.Domain.Routing.ChannelDescriptor.Enabled.init -> void
+MsgHatch.Domain.Routing.ChannelDescriptor.Features.get -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Routing.ChannelDescriptor.Features.init -> void
+MsgHatch.Domain.Routing.ChannelDescriptor.Id.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Routing.ChannelDescriptor.Id.init -> void
+MsgHatch.Domain.Routing.ChannelDescriptor.Name.get -> string!
+MsgHatch.Domain.Routing.ChannelDescriptor.Name.init -> void
+MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>
+MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.ChannelDescriptor(MsgHatch.Domain.Identity.ChannelId Id, string! Name, MsgHatch.Domain.Routing.ChannelFeatures Features, string? Description = null, bool Enabled = true) -> void
+MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Id, out string! Name, out MsgHatch.Domain.Routing.ChannelFeatures Features, out string? Description, out bool Enabled) -> void
+MsgHatch.Domain.Routing.ChannelEntry
+MsgHatch.Domain.Routing.ChannelEntry.<Clone>$() -> MsgHatch.Domain.Routing.ChannelEntry!
+MsgHatch.Domain.Routing.ChannelEntry.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Routing.ChannelEntry.Channel.init -> void
+MsgHatch.Domain.Routing.ChannelEntry.ChannelEntry(MsgHatch.Domain.Identity.ChannelId Channel, string? DisplayName, string? Description, bool Enabled, int Revision, System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Domain.Routing.ChannelEntry.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Channel, out string? DisplayName, out string? Description, out bool Enabled, out int Revision, out System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Domain.Routing.ChannelEntry.Description.get -> string?
+MsgHatch.Domain.Routing.ChannelEntry.Description.init -> void
+MsgHatch.Domain.Routing.ChannelEntry.DisplayName.get -> string?
+MsgHatch.Domain.Routing.ChannelEntry.DisplayName.init -> void
+MsgHatch.Domain.Routing.ChannelEntry.Enabled.get -> bool
+MsgHatch.Domain.Routing.ChannelEntry.Enabled.init -> void
+MsgHatch.Domain.Routing.ChannelEntry.Equals(MsgHatch.Domain.Routing.ChannelEntry? other) -> bool
+MsgHatch.Domain.Routing.ChannelEntry.LastModifiedAtUtc.get -> System.DateTime
+MsgHatch.Domain.Routing.ChannelEntry.LastModifiedAtUtc.init -> void
+MsgHatch.Domain.Routing.ChannelEntry.Revision.get -> int
+MsgHatch.Domain.Routing.ChannelEntry.Revision.init -> void
+MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Routing.ChannelFeatures.GroupDelivery = 8 -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Routing.ChannelFeatures.Languages = 1 -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Routing.ChannelFeatures.None = 0 -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Routing.ChannelFeatures.RawData = 4 -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Routing.ChannelFeatures.RichText = 2 -> MsgHatch.Domain.Routing.ChannelFeatures
+MsgHatch.Domain.Routing.ChannelSettings
+MsgHatch.Domain.Routing.ChannelSettings.ChannelSettings() -> void
+MsgHatch.Domain.Routing.ChannelSettings.ChannelSettings(MsgHatch.Domain.Routing.ChannelSettings! original) -> void
+MsgHatch.Domain.Routing.DeliveryTarget
+MsgHatch.Domain.Routing.DeliveryTarget.Deconstruct(out MsgHatch.Domain.Routing.DeliveryTargetKind Kind, out string! Id) -> void
+MsgHatch.Domain.Routing.DeliveryTarget.DeliveryTarget() -> void
+MsgHatch.Domain.Routing.DeliveryTarget.DeliveryTarget(MsgHatch.Domain.Routing.DeliveryTargetKind Kind, string! Id) -> void
+MsgHatch.Domain.Routing.DeliveryTarget.Equals(MsgHatch.Domain.Routing.DeliveryTarget other) -> bool
+MsgHatch.Domain.Routing.DeliveryTarget.Id.get -> string!
+MsgHatch.Domain.Routing.DeliveryTarget.Id.init -> void
+MsgHatch.Domain.Routing.DeliveryTarget.Kind.get -> MsgHatch.Domain.Routing.DeliveryTargetKind
+MsgHatch.Domain.Routing.DeliveryTarget.Kind.init -> void
+MsgHatch.Domain.Routing.DeliveryTargetKind
+MsgHatch.Domain.Routing.DeliveryTargetKind.Addresses = 3 -> MsgHatch.Domain.Routing.DeliveryTargetKind
+MsgHatch.Domain.Routing.DeliveryTargetKind.Company = 1 -> MsgHatch.Domain.Routing.DeliveryTargetKind
+MsgHatch.Domain.Routing.DeliveryTargetKind.Tenant = 2 -> MsgHatch.Domain.Routing.DeliveryTargetKind
+MsgHatch.Domain.Routing.DeliveryTargetKind.User = 0 -> MsgHatch.Domain.Routing.DeliveryTargetKind
+MsgHatch.Domain.Routing.IAddressListSettings
+MsgHatch.Domain.Routing.IAddressListSettings.Bcc.get -> System.Collections.Generic.IReadOnlyList<string!>?
+MsgHatch.Domain.Routing.IAddressListSettings.Cc.get -> System.Collections.Generic.IReadOnlyList<string!>?
+MsgHatch.Domain.Routing.IAddressListSettings.To.get -> System.Collections.Generic.IReadOnlyList<string!>?
+MsgHatch.Domain.Routing.IChannelSettingsValidator
+MsgHatch.Domain.Routing.IChannelSettingsValidator.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Routing.IChannelSettingsValidator.Validate(MsgHatch.Domain.Routing.ChannelSettings! settings, MsgHatch.Domain.Routing.ChannelFeatures features) -> MsgHatch.Domain.Failures.Error?
+MsgHatch.Domain.Routing.ILanguageSettings
+MsgHatch.Domain.Routing.ILanguageSettings.Language.get -> string?
+MsgHatch.Domain.Routing.IMessageRegistry
+MsgHatch.Domain.Routing.IMessageRegistry.Channels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelDescriptor!>!
+MsgHatch.Domain.Routing.IMessageRegistry.FindChannel(MsgHatch.Domain.Identity.ChannelId channel) -> MsgHatch.Domain.Routing.ChannelDescriptor?
+MsgHatch.Domain.Routing.IMessageRegistry.FindMessageType(MsgHatch.Domain.Identity.MessageType type) -> MsgHatch.Domain.Routing.MessageTypeDescriptor?
+MsgHatch.Domain.Routing.IMessageRegistry.MessageTypes.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageTypeDescriptor!>!
+MsgHatch.Domain.Routing.IMessageRouter<TEvent>
+MsgHatch.Domain.Routing.IMessageRouter<TEvent>.RouteAsync(MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageRoute>!>>
+MsgHatch.Domain.Routing.InMemoryRegistrySettingsStore
+MsgHatch.Domain.Routing.InMemoryRegistrySettingsStore.DeleteChannelEntryAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.InMemoryRegistrySettingsStore.DeleteMessageTypeEntryAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.InMemoryRegistrySettingsStore.GetEntriesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.RegistryEntries!>>
+MsgHatch.Domain.Routing.InMemoryRegistrySettingsStore.InMemoryRegistrySettingsStore() -> void
+MsgHatch.Domain.Routing.InMemoryRegistrySettingsStore.SaveChannelEntryAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.InMemoryRegistrySettingsStore.SaveMessageTypeEntryAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.IOpenRouterFactory
+MsgHatch.Domain.Routing.IOpenRouterFactory.Create<TEvent>(System.IServiceProvider! tenantServices, MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Routing.IMessageRouter<TEvent>!
+MsgHatch.Domain.Routing.IRegistrySettingsStore
+MsgHatch.Domain.Routing.IRegistrySettingsStore.DeleteChannelEntryAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.IRegistrySettingsStore.DeleteMessageTypeEntryAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.IRegistrySettingsStore.GetEntriesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.RegistryEntries!>>
+MsgHatch.Domain.Routing.IRegistrySettingsStore.SaveChannelEntryAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.IRegistrySettingsStore.SaveMessageTypeEntryAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.IRegistryWriter
+MsgHatch.Domain.Routing.IRegistryWriter.GetEntriesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.RegistryEntries!>>
+MsgHatch.Domain.Routing.IRegistryWriter.ResetChannelAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.IRegistryWriter.ResetMessageTypeAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Domain.Routing.IRegistryWriter.SaveChannelAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.ChannelEntry!>>
+MsgHatch.Domain.Routing.IRegistryWriter.SaveMessageTypeAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.MessageTypeEntry!>>
+MsgHatch.Domain.Routing.MessageRoute
+MsgHatch.Domain.Routing.MessageRoute.Address.get -> string?
+MsgHatch.Domain.Routing.MessageRoute.Address.init -> void
+MsgHatch.Domain.Routing.MessageRoute.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Domain.Routing.MessageRoute.Channel.init -> void
+MsgHatch.Domain.Routing.MessageRoute.Deconstruct(out MsgHatch.Domain.Routing.DeliveryTarget Target, out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Domain.Routing.ChannelSettings! Settings, out string! Language, out string? Address, out string? TemplateScope, out MsgHatch.Domain.Routing.RouteTrace? Trace) -> void
+MsgHatch.Domain.Routing.MessageRoute.Equals(MsgHatch.Domain.Routing.MessageRoute other) -> bool
+MsgHatch.Domain.Routing.MessageRoute.Language.get -> string!
+MsgHatch.Domain.Routing.MessageRoute.Language.init -> void
+MsgHatch.Domain.Routing.MessageRoute.MessageRoute() -> void
+MsgHatch.Domain.Routing.MessageRoute.MessageRoute(MsgHatch.Domain.Routing.DeliveryTarget Target, MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Domain.Routing.ChannelSettings! Settings, string! Language, string? Address, string? TemplateScope, MsgHatch.Domain.Routing.RouteTrace? Trace) -> void
+MsgHatch.Domain.Routing.MessageRoute.Settings.get -> MsgHatch.Domain.Routing.ChannelSettings!
+MsgHatch.Domain.Routing.MessageRoute.Settings.init -> void
+MsgHatch.Domain.Routing.MessageRoute.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget
+MsgHatch.Domain.Routing.MessageRoute.Target.init -> void
+MsgHatch.Domain.Routing.MessageRoute.TemplateScope.get -> string?
+MsgHatch.Domain.Routing.MessageRoute.TemplateScope.init -> void
+MsgHatch.Domain.Routing.MessageRoute.Trace.get -> MsgHatch.Domain.Routing.RouteTrace?
+MsgHatch.Domain.Routing.MessageRoute.Trace.init -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor
+MsgHatch.Domain.Routing.MessageTypeDescriptor.<Clone>$() -> MsgHatch.Domain.Routing.MessageTypeDescriptor!
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Channels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>!
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Channels.init -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out System.Type! EventType, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, out string? DisplayName, out string? Description, out bool Enabled, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>? DisabledChannels) -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Description.get -> string?
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Description.init -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.DisabledChannels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>?
+MsgHatch.Domain.Routing.MessageTypeDescriptor.DisabledChannels.init -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.DisplayName.get -> string?
+MsgHatch.Domain.Routing.MessageTypeDescriptor.DisplayName.init -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Enabled.get -> bool
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Enabled.init -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Equals(MsgHatch.Domain.Routing.MessageTypeDescriptor? other) -> bool
+MsgHatch.Domain.Routing.MessageTypeDescriptor.EventType.get -> System.Type!
+MsgHatch.Domain.Routing.MessageTypeDescriptor.EventType.init -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.MessageTypeDescriptor(MsgHatch.Domain.Identity.MessageType Type, System.Type! EventType, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, string? DisplayName = null, string? Description = null, bool Enabled = true, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>? DisabledChannels = null) -> void
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Routing.MessageTypeDescriptor.Type.init -> void
+MsgHatch.Domain.Routing.MessageTypeEntry
+MsgHatch.Domain.Routing.MessageTypeEntry.<Clone>$() -> MsgHatch.Domain.Routing.MessageTypeEntry!
+MsgHatch.Domain.Routing.MessageTypeEntry.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out string? DisplayName, out string? Description, out bool Enabled, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! DisabledChannels, out int Revision, out System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.Description.get -> string?
+MsgHatch.Domain.Routing.MessageTypeEntry.Description.init -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.DisabledChannels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>!
+MsgHatch.Domain.Routing.MessageTypeEntry.DisabledChannels.init -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.DisplayName.get -> string?
+MsgHatch.Domain.Routing.MessageTypeEntry.DisplayName.init -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.Enabled.get -> bool
+MsgHatch.Domain.Routing.MessageTypeEntry.Enabled.init -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.Equals(MsgHatch.Domain.Routing.MessageTypeEntry? other) -> bool
+MsgHatch.Domain.Routing.MessageTypeEntry.LastModifiedAtUtc.get -> System.DateTime
+MsgHatch.Domain.Routing.MessageTypeEntry.LastModifiedAtUtc.init -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.MessageTypeEntry(MsgHatch.Domain.Identity.MessageType Type, string? DisplayName, string? Description, bool Enabled, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! DisabledChannels, int Revision, System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.Revision.get -> int
+MsgHatch.Domain.Routing.MessageTypeEntry.Revision.init -> void
+MsgHatch.Domain.Routing.MessageTypeEntry.Type.get -> MsgHatch.Domain.Identity.MessageType
+MsgHatch.Domain.Routing.MessageTypeEntry.Type.init -> void
+MsgHatch.Domain.Routing.RegistryEntries
+MsgHatch.Domain.Routing.RegistryEntries.<Clone>$() -> MsgHatch.Domain.Routing.RegistryEntries!
+MsgHatch.Domain.Routing.RegistryEntries.Channels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelEntry!>!
+MsgHatch.Domain.Routing.RegistryEntries.Channels.init -> void
+MsgHatch.Domain.Routing.RegistryEntries.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelEntry!>! Channels, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageTypeEntry!>! MessageTypes) -> void
+MsgHatch.Domain.Routing.RegistryEntries.Equals(MsgHatch.Domain.Routing.RegistryEntries? other) -> bool
+MsgHatch.Domain.Routing.RegistryEntries.MessageTypes.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageTypeEntry!>!
+MsgHatch.Domain.Routing.RegistryEntries.MessageTypes.init -> void
+MsgHatch.Domain.Routing.RegistryEntries.RegistryEntries(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelEntry!>! Channels, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.MessageTypeEntry!>! MessageTypes) -> void
+MsgHatch.Domain.Routing.RegistryEntryRules
+MsgHatch.Domain.Routing.RegistryOptions
+MsgHatch.Domain.Routing.RegistryOptions.RefreshInterval.get -> System.TimeSpan
+MsgHatch.Domain.Routing.RegistryOptions.RefreshInterval.set -> void
+MsgHatch.Domain.Routing.RegistryOptions.RegistryOptions() -> void
+MsgHatch.Domain.Routing.RouteGroup<TKey>
+MsgHatch.Domain.Routing.RouteGroup<TKey>.<Clone>$() -> MsgHatch.Domain.Routing.RouteGroup<TKey>!
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Deconstruct(out TKey Key, out System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute> Routes, out System.ReadOnlyMemory<int> Positions) -> void
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Equals(MsgHatch.Domain.Routing.RouteGroup<TKey>? other) -> bool
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Key.get -> TKey
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Key.init -> void
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Positions.get -> System.ReadOnlyMemory<int>
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Positions.init -> void
+MsgHatch.Domain.Routing.RouteGroup<TKey>.RouteGroup(TKey Key, System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute> Routes, System.ReadOnlyMemory<int> Positions) -> void
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Routes.get -> System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute>
+MsgHatch.Domain.Routing.RouteGroup<TKey>.Routes.init -> void
+MsgHatch.Domain.Routing.RouteGrouping
+MsgHatch.Domain.Routing.RouteTrace
+MsgHatch.Domain.Routing.RouteTrace.RouteTrace() -> void
+MsgHatch.Domain.Routing.RouteTrace.RouteTrace(MsgHatch.Domain.Routing.RouteTrace! original) -> void
+MsgHatch.Domain.Telemetry.InboxTraceMode
+MsgHatch.Domain.Telemetry.InboxTraceMode.Link = 0 -> MsgHatch.Domain.Telemetry.InboxTraceMode
+MsgHatch.Domain.Telemetry.InboxTraceMode.Parent = 1 -> MsgHatch.Domain.Telemetry.InboxTraceMode
+MsgHatch.Domain.Telemetry.MsgHatchTelemetry
+MsgHatch.Domain.Telemetry.TelemetryOptions
+MsgHatch.Domain.Telemetry.TelemetryOptions.InboxTrace.get -> MsgHatch.Domain.Telemetry.InboxTraceMode
+MsgHatch.Domain.Telemetry.TelemetryOptions.InboxTrace.set -> void
+MsgHatch.Domain.Telemetry.TelemetryOptions.TelemetryOptions() -> void
+MsgHatch.Domain.Traffic.ITrafficMonitor
+MsgHatch.Domain.Traffic.ITrafficMonitor.RunAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask
+MsgHatch.Domain.Traffic.ITrafficQueries
+MsgHatch.Domain.Traffic.ITrafficQueries.GetScopesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.TrafficScope!>!>>
+MsgHatch.Domain.Traffic.ITrafficQueries.WatchAsync(string? tenant, string? company, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Traffic.TrafficSecond!>>!
+MsgHatch.Domain.Traffic.ITrafficScopeResolver
+MsgHatch.Domain.Traffic.ITrafficScopeResolver.CompanyOfAsync(MsgHatch.Domain.Identity.TenantKey tenant, MsgHatch.Domain.Routing.DeliveryTarget target, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<string?>
+MsgHatch.Domain.Traffic.OutgoingTraffic
+MsgHatch.Domain.Traffic.OutgoingTraffic.<Clone>$() -> MsgHatch.Domain.Traffic.OutgoingTraffic!
+MsgHatch.Domain.Traffic.OutgoingTraffic.Channel.get -> string!
+MsgHatch.Domain.Traffic.OutgoingTraffic.Channel.init -> void
+MsgHatch.Domain.Traffic.OutgoingTraffic.Deconstruct(out string! MessageType, out string! Channel, out MsgHatch.Domain.Delivery.PublishOutcome Outcome, out bool Test, out long Tries) -> void
+MsgHatch.Domain.Traffic.OutgoingTraffic.Equals(MsgHatch.Domain.Traffic.OutgoingTraffic? other) -> bool
+MsgHatch.Domain.Traffic.OutgoingTraffic.MessageType.get -> string!
+MsgHatch.Domain.Traffic.OutgoingTraffic.MessageType.init -> void
+MsgHatch.Domain.Traffic.OutgoingTraffic.Outcome.get -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Domain.Traffic.OutgoingTraffic.Outcome.init -> void
+MsgHatch.Domain.Traffic.OutgoingTraffic.OutgoingTraffic(string! MessageType, string! Channel, MsgHatch.Domain.Delivery.PublishOutcome Outcome, bool Test, long Tries) -> void
+MsgHatch.Domain.Traffic.OutgoingTraffic.Test.get -> bool
+MsgHatch.Domain.Traffic.OutgoingTraffic.Test.init -> void
+MsgHatch.Domain.Traffic.OutgoingTraffic.Tries.get -> long
+MsgHatch.Domain.Traffic.OutgoingTraffic.Tries.init -> void
+MsgHatch.Domain.Traffic.ReceivedTraffic
+MsgHatch.Domain.Traffic.ReceivedTraffic.<Clone>$() -> MsgHatch.Domain.Traffic.ReceivedTraffic!
+MsgHatch.Domain.Traffic.ReceivedTraffic.Deconstruct(out string! MessageType, out bool Test, out long Processed, out long FailedTries) -> void
+MsgHatch.Domain.Traffic.ReceivedTraffic.Equals(MsgHatch.Domain.Traffic.ReceivedTraffic? other) -> bool
+MsgHatch.Domain.Traffic.ReceivedTraffic.FailedTries.get -> long
+MsgHatch.Domain.Traffic.ReceivedTraffic.FailedTries.init -> void
+MsgHatch.Domain.Traffic.ReceivedTraffic.MessageType.get -> string!
+MsgHatch.Domain.Traffic.ReceivedTraffic.MessageType.init -> void
+MsgHatch.Domain.Traffic.ReceivedTraffic.Processed.get -> long
+MsgHatch.Domain.Traffic.ReceivedTraffic.Processed.init -> void
+MsgHatch.Domain.Traffic.ReceivedTraffic.ReceivedTraffic(string! MessageType, bool Test, long Processed, long FailedTries) -> void
+MsgHatch.Domain.Traffic.ReceivedTraffic.Test.get -> bool
+MsgHatch.Domain.Traffic.ReceivedTraffic.Test.init -> void
+MsgHatch.Domain.Traffic.TrafficOptions
+MsgHatch.Domain.Traffic.TrafficOptions.HistorySeconds.get -> int
+MsgHatch.Domain.Traffic.TrafficOptions.HistorySeconds.set -> void
+MsgHatch.Domain.Traffic.TrafficOptions.TrafficOptions() -> void
+MsgHatch.Domain.Traffic.TrafficRules
+MsgHatch.Domain.Traffic.TrafficScope
+MsgHatch.Domain.Traffic.TrafficScope.<Clone>$() -> MsgHatch.Domain.Traffic.TrafficScope!
+MsgHatch.Domain.Traffic.TrafficScope.CanWatchTenant.get -> bool
+MsgHatch.Domain.Traffic.TrafficScope.CanWatchTenant.init -> void
+MsgHatch.Domain.Traffic.TrafficScope.Companies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Domain.Traffic.TrafficScope.Companies.init -> void
+MsgHatch.Domain.Traffic.TrafficScope.Deconstruct(out string? Tenant, out bool CanWatchTenant, out System.Collections.Generic.IReadOnlyList<string!>! Companies) -> void
+MsgHatch.Domain.Traffic.TrafficScope.Equals(MsgHatch.Domain.Traffic.TrafficScope? other) -> bool
+MsgHatch.Domain.Traffic.TrafficScope.Tenant.get -> string?
+MsgHatch.Domain.Traffic.TrafficScope.Tenant.init -> void
+MsgHatch.Domain.Traffic.TrafficScope.TrafficScope(string? Tenant, bool CanWatchTenant, System.Collections.Generic.IReadOnlyList<string!>! Companies) -> void
+MsgHatch.Domain.Traffic.TrafficSecond
+MsgHatch.Domain.Traffic.TrafficSecond.<Clone>$() -> MsgHatch.Domain.Traffic.TrafficSecond!
+MsgHatch.Domain.Traffic.TrafficSecond.Company.get -> string?
+MsgHatch.Domain.Traffic.TrafficSecond.Company.init -> void
+MsgHatch.Domain.Traffic.TrafficSecond.Deconstruct(out string? Tenant, out string? Company, out System.DateTime SecondUtc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.ReceivedTraffic!>! Received, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.OutgoingTraffic!>! Outgoing) -> void
+MsgHatch.Domain.Traffic.TrafficSecond.Equals(MsgHatch.Domain.Traffic.TrafficSecond? other) -> bool
+MsgHatch.Domain.Traffic.TrafficSecond.Outgoing.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.OutgoingTraffic!>!
+MsgHatch.Domain.Traffic.TrafficSecond.Outgoing.init -> void
+MsgHatch.Domain.Traffic.TrafficSecond.Received.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.ReceivedTraffic!>!
+MsgHatch.Domain.Traffic.TrafficSecond.Received.init -> void
+MsgHatch.Domain.Traffic.TrafficSecond.SecondUtc.get -> System.DateTime
+MsgHatch.Domain.Traffic.TrafficSecond.SecondUtc.init -> void
+MsgHatch.Domain.Traffic.TrafficSecond.Tenant.get -> string?
+MsgHatch.Domain.Traffic.TrafficSecond.Tenant.init -> void
+MsgHatch.Domain.Traffic.TrafficSecond.TrafficSecond(string? Tenant, string? Company, System.DateTime SecondUtc, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.ReceivedTraffic!>! Received, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.OutgoingTraffic!>! Outgoing) -> void
+override MsgHatch.Domain.Delivery.DeliveryState.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.MessageContext.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.OutgoingMessage.Equals(object? obj) -> bool
+override MsgHatch.Domain.Delivery.OutgoingMessage.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.OutgoingMessage.ToString() -> string!
+override MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Content.get -> object!
+override MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Equals(object? obj) -> bool
+override MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.ToString() -> string!
+override MsgHatch.Domain.Delivery.PublishReceipt.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.PublishTry.Equals(object? obj) -> bool
+override MsgHatch.Domain.Delivery.PublishTry.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.PublishTry.ToString() -> string!
+override MsgHatch.Domain.Delivery.ReceivedMessage.Equals(object? obj) -> bool
+override MsgHatch.Domain.Delivery.ReceivedMessage.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.ReceivedMessage.ToString() -> string!
+override MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.<Clone>$() -> MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>!
+override MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.Equals(object? obj) -> bool
+override MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.GetHashCode() -> int
+override MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.ToString() -> string!
+override MsgHatch.Domain.Dispatch.ChannelDown.Equals(object? obj) -> bool
+override MsgHatch.Domain.Dispatch.ChannelDown.GetHashCode() -> int
+override MsgHatch.Domain.Dispatch.ChannelDown.ToString() -> string!
+override MsgHatch.Domain.Dispatch.ChannelState.Equals(object? obj) -> bool
+override MsgHatch.Domain.Dispatch.ChannelState.GetHashCode() -> int
+override MsgHatch.Domain.Dispatch.ChannelState.ToString() -> string!
+override MsgHatch.Domain.Dispatch.ClaimResult<T>.Equals(object? obj) -> bool
+override MsgHatch.Domain.Dispatch.ClaimResult<T>.GetHashCode() -> int
+override MsgHatch.Domain.Dispatch.ClaimResult<T>.ToString() -> string!
+override MsgHatch.Domain.Dispatch.DispatchSummary.GetHashCode() -> int
+override MsgHatch.Domain.Dispatch.DispatchTopic.GetHashCode() -> int
+override MsgHatch.Domain.Failures.Error.Equals(object? obj) -> bool
+override MsgHatch.Domain.Failures.Error.GetHashCode() -> int
+override MsgHatch.Domain.Failures.Error.ToString() -> string!
+override MsgHatch.Domain.Failures.ErrorType.Equals(object? obj) -> bool
+override MsgHatch.Domain.Failures.ErrorType.GetHashCode() -> int
+override MsgHatch.Domain.Failures.ErrorType.ToString() -> string!
+override MsgHatch.Domain.Identity.ChannelId.GetHashCode() -> int
+override MsgHatch.Domain.Identity.CompanyId.GetHashCode() -> int
+override MsgHatch.Domain.Identity.MessageType.GetHashCode() -> int
+override MsgHatch.Domain.Identity.TenantId.GetHashCode() -> int
+override MsgHatch.Domain.Identity.TenantKey.GetHashCode() -> int
+override MsgHatch.Domain.Identity.UserId.GetHashCode() -> int
+override MsgHatch.Domain.Management.ChannelCheck.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.ChannelCheck.GetHashCode() -> int
+override MsgHatch.Domain.Management.ChannelCheck.ToString() -> string!
+override MsgHatch.Domain.Management.ChannelStatus.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.ChannelStatus.GetHashCode() -> int
+override MsgHatch.Domain.Management.ChannelStatus.ToString() -> string!
+override MsgHatch.Domain.Management.DeletedMessages.GetHashCode() -> int
+override MsgHatch.Domain.Management.DeliveryActionResult.GetHashCode() -> int
+override MsgHatch.Domain.Management.InboxQuery.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.InboxQuery.GetHashCode() -> int
+override MsgHatch.Domain.Management.InboxQuery.ToString() -> string!
+override MsgHatch.Domain.Management.MessageContent.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.MessageContent.GetHashCode() -> int
+override MsgHatch.Domain.Management.MessageContent.ToString() -> string!
+override MsgHatch.Domain.Management.MessageCount.GetHashCode() -> int
+override MsgHatch.Domain.Management.MessageCursor.GetHashCode() -> int
+override MsgHatch.Domain.Management.MessagePage<T>.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.MessagePage<T>.GetHashCode() -> int
+override MsgHatch.Domain.Management.MessagePage<T>.ToString() -> string!
+override MsgHatch.Domain.Management.OutboxQuery.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.OutboxQuery.GetHashCode() -> int
+override MsgHatch.Domain.Management.OutboxQuery.ToString() -> string!
+override MsgHatch.Domain.Management.OutgoingMessageDetail.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.OutgoingMessageDetail.GetHashCode() -> int
+override MsgHatch.Domain.Management.OutgoingMessageDetail.ToString() -> string!
+override MsgHatch.Domain.Management.OutgoingMessageHistory.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.OutgoingMessageHistory.GetHashCode() -> int
+override MsgHatch.Domain.Management.OutgoingMessageHistory.ToString() -> string!
+override MsgHatch.Domain.Management.OutgoingMessageSummary.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.OutgoingMessageSummary.GetHashCode() -> int
+override MsgHatch.Domain.Management.OutgoingMessageSummary.ToString() -> string!
+override MsgHatch.Domain.Management.ReceivedMessageSummary.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.ReceivedMessageSummary.GetHashCode() -> int
+override MsgHatch.Domain.Management.ReceivedMessageSummary.ToString() -> string!
+override MsgHatch.Domain.Management.RegistryChannel.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.RegistryChannel.GetHashCode() -> int
+override MsgHatch.Domain.Management.RegistryChannel.ToString() -> string!
+override MsgHatch.Domain.Management.RegistryMessageType.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.RegistryMessageType.GetHashCode() -> int
+override MsgHatch.Domain.Management.RegistryMessageType.ToString() -> string!
+override MsgHatch.Domain.Management.TenantPage.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.TenantPage.GetHashCode() -> int
+override MsgHatch.Domain.Management.TenantPage.ToString() -> string!
+override MsgHatch.Domain.Management.TenantQuery.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.TenantQuery.GetHashCode() -> int
+override MsgHatch.Domain.Management.TenantQuery.ToString() -> string!
+override MsgHatch.Domain.Management.TrafficQuery.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.TrafficQuery.GetHashCode() -> int
+override MsgHatch.Domain.Management.TrafficQuery.ToString() -> string!
+override MsgHatch.Domain.Management.TrafficReport.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.TrafficReport.GetHashCode() -> int
+override MsgHatch.Domain.Management.TrafficReport.ToString() -> string!
+override MsgHatch.Domain.Persistence.ContentTypeEntry.Equals(object? obj) -> bool
+override MsgHatch.Domain.Persistence.ContentTypeEntry.GetHashCode() -> int
+override MsgHatch.Domain.Persistence.ContentTypeEntry.ToString() -> string!
+override MsgHatch.Domain.Persistence.TenantEntry.Equals(object? obj) -> bool
+override MsgHatch.Domain.Persistence.TenantEntry.GetHashCode() -> int
+override MsgHatch.Domain.Persistence.TenantEntry.ToString() -> string!
+override MsgHatch.Domain.Pipeline.NotificationResult.Equals(object? obj) -> bool
+override MsgHatch.Domain.Pipeline.NotificationResult.GetHashCode() -> int
+override MsgHatch.Domain.Pipeline.NotificationResult.ToString() -> string!
+override MsgHatch.Domain.Pipeline.RouteResult.GetHashCode() -> int
+override MsgHatch.Domain.Routing.ChannelDescriptor.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.ChannelDescriptor.GetHashCode() -> int
+override MsgHatch.Domain.Routing.ChannelDescriptor.ToString() -> string!
+override MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.GetHashCode() -> int
+override MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.SettingsType.get -> System.Type!
+override MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.ToString() -> string!
+override MsgHatch.Domain.Routing.ChannelEntry.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.ChannelEntry.GetHashCode() -> int
+override MsgHatch.Domain.Routing.ChannelEntry.ToString() -> string!
+override MsgHatch.Domain.Routing.ChannelSettings.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.ChannelSettings.GetHashCode() -> int
+override MsgHatch.Domain.Routing.ChannelSettings.ToString() -> string!
+override MsgHatch.Domain.Routing.DeliveryTarget.GetHashCode() -> int
+override MsgHatch.Domain.Routing.MessageRoute.GetHashCode() -> int
+override MsgHatch.Domain.Routing.MessageTypeDescriptor.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.MessageTypeDescriptor.GetHashCode() -> int
+override MsgHatch.Domain.Routing.MessageTypeDescriptor.ToString() -> string!
+override MsgHatch.Domain.Routing.MessageTypeEntry.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.MessageTypeEntry.GetHashCode() -> int
+override MsgHatch.Domain.Routing.MessageTypeEntry.ToString() -> string!
+override MsgHatch.Domain.Routing.RegistryEntries.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.RegistryEntries.GetHashCode() -> int
+override MsgHatch.Domain.Routing.RegistryEntries.ToString() -> string!
+override MsgHatch.Domain.Routing.RouteGroup<TKey>.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.RouteGroup<TKey>.GetHashCode() -> int
+override MsgHatch.Domain.Routing.RouteGroup<TKey>.ToString() -> string!
+override MsgHatch.Domain.Routing.RouteTrace.Equals(object? obj) -> bool
+override MsgHatch.Domain.Routing.RouteTrace.GetHashCode() -> int
+override MsgHatch.Domain.Routing.RouteTrace.ToString() -> string!
+override MsgHatch.Domain.Traffic.OutgoingTraffic.Equals(object? obj) -> bool
+override MsgHatch.Domain.Traffic.OutgoingTraffic.GetHashCode() -> int
+override MsgHatch.Domain.Traffic.OutgoingTraffic.ToString() -> string!
+override MsgHatch.Domain.Traffic.ReceivedTraffic.Equals(object? obj) -> bool
+override MsgHatch.Domain.Traffic.ReceivedTraffic.GetHashCode() -> int
+override MsgHatch.Domain.Traffic.ReceivedTraffic.ToString() -> string!
+override MsgHatch.Domain.Traffic.TrafficScope.Equals(object? obj) -> bool
+override MsgHatch.Domain.Traffic.TrafficScope.GetHashCode() -> int
+override MsgHatch.Domain.Traffic.TrafficScope.ToString() -> string!
+override MsgHatch.Domain.Traffic.TrafficSecond.Equals(object? obj) -> bool
+override MsgHatch.Domain.Traffic.TrafficSecond.GetHashCode() -> int
+override MsgHatch.Domain.Traffic.TrafficSecond.ToString() -> string!
+override sealed MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Equals(MsgHatch.Domain.Delivery.OutgoingMessage? other) -> bool
+override sealed MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.Equals(MsgHatch.Domain.Delivery.ReceivedMessage? other) -> bool
+override sealed MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.Equals(MsgHatch.Domain.Routing.ChannelDescriptor? other) -> bool
+static MsgHatch.Domain.Delivery.DeliveryState.operator !=(MsgHatch.Domain.Delivery.DeliveryState left, MsgHatch.Domain.Delivery.DeliveryState right) -> bool
+static MsgHatch.Domain.Delivery.DeliveryState.operator ==(MsgHatch.Domain.Delivery.DeliveryState left, MsgHatch.Domain.Delivery.DeliveryState right) -> bool
+static MsgHatch.Domain.Delivery.MessageContext.operator !=(MsgHatch.Domain.Delivery.MessageContext left, MsgHatch.Domain.Delivery.MessageContext right) -> bool
+static MsgHatch.Domain.Delivery.MessageContext.operator ==(MsgHatch.Domain.Delivery.MessageContext left, MsgHatch.Domain.Delivery.MessageContext right) -> bool
+static MsgHatch.Domain.Delivery.OutgoingMessage.operator !=(MsgHatch.Domain.Delivery.OutgoingMessage? left, MsgHatch.Domain.Delivery.OutgoingMessage? right) -> bool
+static MsgHatch.Domain.Delivery.OutgoingMessage.operator ==(MsgHatch.Domain.Delivery.OutgoingMessage? left, MsgHatch.Domain.Delivery.OutgoingMessage? right) -> bool
+static MsgHatch.Domain.Delivery.PublishReceipt.operator !=(MsgHatch.Domain.Delivery.PublishReceipt left, MsgHatch.Domain.Delivery.PublishReceipt right) -> bool
+static MsgHatch.Domain.Delivery.PublishReceipt.operator ==(MsgHatch.Domain.Delivery.PublishReceipt left, MsgHatch.Domain.Delivery.PublishReceipt right) -> bool
+static MsgHatch.Domain.Delivery.PublishTry.Cancel(System.Guid outgoingMessageId, int tryNumber, System.DateTime nowUtc) -> MsgHatch.Domain.Delivery.PublishTry!
+static MsgHatch.Domain.Delivery.PublishTry.operator !=(MsgHatch.Domain.Delivery.PublishTry? left, MsgHatch.Domain.Delivery.PublishTry? right) -> bool
+static MsgHatch.Domain.Delivery.PublishTry.operator ==(MsgHatch.Domain.Delivery.PublishTry? left, MsgHatch.Domain.Delivery.PublishTry? right) -> bool
+static MsgHatch.Domain.Delivery.ReceivedMessage.operator !=(MsgHatch.Domain.Delivery.ReceivedMessage? left, MsgHatch.Domain.Delivery.ReceivedMessage? right) -> bool
+static MsgHatch.Domain.Delivery.ReceivedMessage.operator ==(MsgHatch.Domain.Delivery.ReceivedMessage? left, MsgHatch.Domain.Delivery.ReceivedMessage? right) -> bool
+static MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.operator !=(MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>? left, MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>? right) -> bool
+static MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.operator ==(MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>? left, MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>? right) -> bool
+static MsgHatch.Domain.DependencyInjection.ServiceCollectionExtensions.AddMsgHatch(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<MsgHatch.Domain.DependencyInjection.MsgHatchOptions!>? configure = null, string? configSectionPath = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Domain.Dispatch.ChannelDown.operator !=(MsgHatch.Domain.Dispatch.ChannelDown? left, MsgHatch.Domain.Dispatch.ChannelDown? right) -> bool
+static MsgHatch.Domain.Dispatch.ChannelDown.operator ==(MsgHatch.Domain.Dispatch.ChannelDown? left, MsgHatch.Domain.Dispatch.ChannelDown? right) -> bool
+static MsgHatch.Domain.Dispatch.ChannelState.AfterDown(MsgHatch.Domain.Dispatch.ChannelState? latest, MsgHatch.Domain.Dispatch.ChannelDown! down) -> MsgHatch.Domain.Dispatch.ChannelState?
+static MsgHatch.Domain.Dispatch.ChannelState.AfterUp(MsgHatch.Domain.Dispatch.ChannelState? latest, MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc) -> MsgHatch.Domain.Dispatch.ChannelState?
+static MsgHatch.Domain.Dispatch.ChannelState.Change(System.Func<MsgHatch.Domain.Dispatch.ChannelState?>! readLatest, System.Func<MsgHatch.Domain.Dispatch.ChannelState?, MsgHatch.Domain.Dispatch.ChannelState?>! next, System.Func<MsgHatch.Domain.Dispatch.ChannelState!, bool>! tryInsert) -> MsgHatch.Domain.Failures.ErrorOr<bool>
+static MsgHatch.Domain.Dispatch.ChannelState.ChangeAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<MsgHatch.Domain.Dispatch.ChannelState?>>! readLatest, System.Func<MsgHatch.Domain.Dispatch.ChannelState?, MsgHatch.Domain.Dispatch.ChannelState?>! next, System.Func<MsgHatch.Domain.Dispatch.ChannelState!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! tryInsert, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+static MsgHatch.Domain.Dispatch.ChannelState.NewestFirst(System.Collections.Generic.IEnumerable<MsgHatch.Domain.Dispatch.ChannelState!>! rows, System.DateTime fromUtc) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!
+static MsgHatch.Domain.Dispatch.ChannelState.operator !=(MsgHatch.Domain.Dispatch.ChannelState? left, MsgHatch.Domain.Dispatch.ChannelState? right) -> bool
+static MsgHatch.Domain.Dispatch.ChannelState.operator ==(MsgHatch.Domain.Dispatch.ChannelState? left, MsgHatch.Domain.Dispatch.ChannelState? right) -> bool
+static MsgHatch.Domain.Dispatch.ClaimResult<T>.operator !=(MsgHatch.Domain.Dispatch.ClaimResult<T>? left, MsgHatch.Domain.Dispatch.ClaimResult<T>? right) -> bool
+static MsgHatch.Domain.Dispatch.ClaimResult<T>.operator ==(MsgHatch.Domain.Dispatch.ClaimResult<T>? left, MsgHatch.Domain.Dispatch.ClaimResult<T>? right) -> bool
+static MsgHatch.Domain.Dispatch.DispatchSummary.operator !=(MsgHatch.Domain.Dispatch.DispatchSummary left, MsgHatch.Domain.Dispatch.DispatchSummary right) -> bool
+static MsgHatch.Domain.Dispatch.DispatchSummary.operator ==(MsgHatch.Domain.Dispatch.DispatchSummary left, MsgHatch.Domain.Dispatch.DispatchSummary right) -> bool
+static MsgHatch.Domain.Dispatch.DispatchTopic.ForChannel(MsgHatch.Domain.Identity.ChannelId channel) -> MsgHatch.Domain.Dispatch.DispatchTopic
+static MsgHatch.Domain.Dispatch.DispatchTopic.Inbox.get -> MsgHatch.Domain.Dispatch.DispatchTopic
+static MsgHatch.Domain.Dispatch.DispatchTopic.operator !=(MsgHatch.Domain.Dispatch.DispatchTopic left, MsgHatch.Domain.Dispatch.DispatchTopic right) -> bool
+static MsgHatch.Domain.Dispatch.DispatchTopic.operator ==(MsgHatch.Domain.Dispatch.DispatchTopic left, MsgHatch.Domain.Dispatch.DispatchTopic right) -> bool
+static MsgHatch.Domain.Failures.Error.operator !=(MsgHatch.Domain.Failures.Error? left, MsgHatch.Domain.Failures.Error? right) -> bool
+static MsgHatch.Domain.Failures.Error.operator ==(MsgHatch.Domain.Failures.Error? left, MsgHatch.Domain.Failures.Error? right) -> bool
+static MsgHatch.Domain.Failures.ErrorLogLevels.For(MsgHatch.Domain.Failures.Error! error) -> Microsoft.Extensions.Logging.LogLevel
+static MsgHatch.Domain.Failures.ErrorOr<T>.ForError(MsgHatch.Domain.Failures.Error! error) -> MsgHatch.Domain.Failures.ErrorOr<T>
+static MsgHatch.Domain.Failures.ErrorOr<T>.ForValue(T value) -> MsgHatch.Domain.Failures.ErrorOr<T>
+static MsgHatch.Domain.Failures.ErrorOr<T>.implicit operator MsgHatch.Domain.Failures.ErrorOr<T>(MsgHatch.Domain.Failures.Error! error) -> MsgHatch.Domain.Failures.ErrorOr<T>
+static MsgHatch.Domain.Failures.ErrorOr<T>.implicit operator MsgHatch.Domain.Failures.ErrorOr<T>(T value) -> MsgHatch.Domain.Failures.ErrorOr<T>
+static MsgHatch.Domain.Failures.Errors.Find(int code) -> MsgHatch.Domain.Failures.ErrorType?
+static MsgHatch.Domain.Failures.ErrorType.operator !=(MsgHatch.Domain.Failures.ErrorType? left, MsgHatch.Domain.Failures.ErrorType? right) -> bool
+static MsgHatch.Domain.Failures.ErrorType.operator ==(MsgHatch.Domain.Failures.ErrorType? left, MsgHatch.Domain.Failures.ErrorType? right) -> bool
+static MsgHatch.Domain.Failures.ExceptionClassifiers.Classify<TClient>(this System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<TClient>!>! classifiers, System.Exception! exception) -> MsgHatch.Domain.Failures.ErrorType?
+static MsgHatch.Domain.Identity.ChannelId.Create(string? name) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Identity.ChannelId>
+static MsgHatch.Domain.Identity.ChannelId.operator !=(MsgHatch.Domain.Identity.ChannelId left, MsgHatch.Domain.Identity.ChannelId right) -> bool
+static MsgHatch.Domain.Identity.ChannelId.operator ==(MsgHatch.Domain.Identity.ChannelId left, MsgHatch.Domain.Identity.ChannelId right) -> bool
+static MsgHatch.Domain.Identity.CompanyId.Create(string? value) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Identity.CompanyId>
+static MsgHatch.Domain.Identity.CompanyId.From<T>(T id) -> MsgHatch.Domain.Identity.CompanyId
+static MsgHatch.Domain.Identity.CompanyId.operator !=(MsgHatch.Domain.Identity.CompanyId left, MsgHatch.Domain.Identity.CompanyId right) -> bool
+static MsgHatch.Domain.Identity.CompanyId.operator ==(MsgHatch.Domain.Identity.CompanyId left, MsgHatch.Domain.Identity.CompanyId right) -> bool
+static MsgHatch.Domain.Identity.DeterministicId.Create(System.Guid messageId, MsgHatch.Domain.Identity.TenantId? tenant, MsgHatch.Domain.Routing.DeliveryTarget target, MsgHatch.Domain.Identity.ChannelId channel) -> System.Guid
+static MsgHatch.Domain.Identity.MessageType.Create(string? name) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Identity.MessageType>
+static MsgHatch.Domain.Identity.MessageType.operator !=(MsgHatch.Domain.Identity.MessageType left, MsgHatch.Domain.Identity.MessageType right) -> bool
+static MsgHatch.Domain.Identity.MessageType.operator ==(MsgHatch.Domain.Identity.MessageType left, MsgHatch.Domain.Identity.MessageType right) -> bool
+static MsgHatch.Domain.Identity.TenantId.Create(string? value) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Identity.TenantId>
+static MsgHatch.Domain.Identity.TenantId.From<T>(T id) -> MsgHatch.Domain.Identity.TenantId
+static MsgHatch.Domain.Identity.TenantId.operator !=(MsgHatch.Domain.Identity.TenantId left, MsgHatch.Domain.Identity.TenantId right) -> bool
+static MsgHatch.Domain.Identity.TenantId.operator ==(MsgHatch.Domain.Identity.TenantId left, MsgHatch.Domain.Identity.TenantId right) -> bool
+static MsgHatch.Domain.Identity.TenantKey.For(MsgHatch.Domain.Identity.TenantId? tenant) -> MsgHatch.Domain.Identity.TenantKey
+static MsgHatch.Domain.Identity.TenantKey.None.get -> MsgHatch.Domain.Identity.TenantKey
+static MsgHatch.Domain.Identity.TenantKey.operator !=(MsgHatch.Domain.Identity.TenantKey left, MsgHatch.Domain.Identity.TenantKey right) -> bool
+static MsgHatch.Domain.Identity.TenantKey.operator ==(MsgHatch.Domain.Identity.TenantKey left, MsgHatch.Domain.Identity.TenantKey right) -> bool
+static MsgHatch.Domain.Identity.UserId.Create(string? value) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Identity.UserId>
+static MsgHatch.Domain.Identity.UserId.From<T>(T id) -> MsgHatch.Domain.Identity.UserId
+static MsgHatch.Domain.Identity.UserId.operator !=(MsgHatch.Domain.Identity.UserId left, MsgHatch.Domain.Identity.UserId right) -> bool
+static MsgHatch.Domain.Identity.UserId.operator ==(MsgHatch.Domain.Identity.UserId left, MsgHatch.Domain.Identity.UserId right) -> bool
+static MsgHatch.Domain.Management.ChannelCheck.operator !=(MsgHatch.Domain.Management.ChannelCheck? left, MsgHatch.Domain.Management.ChannelCheck? right) -> bool
+static MsgHatch.Domain.Management.ChannelCheck.operator ==(MsgHatch.Domain.Management.ChannelCheck? left, MsgHatch.Domain.Management.ChannelCheck? right) -> bool
+static MsgHatch.Domain.Management.ChannelStatus.operator !=(MsgHatch.Domain.Management.ChannelStatus? left, MsgHatch.Domain.Management.ChannelStatus? right) -> bool
+static MsgHatch.Domain.Management.ChannelStatus.operator ==(MsgHatch.Domain.Management.ChannelStatus? left, MsgHatch.Domain.Management.ChannelStatus? right) -> bool
+static MsgHatch.Domain.Management.DeletedMessages.operator !=(MsgHatch.Domain.Management.DeletedMessages left, MsgHatch.Domain.Management.DeletedMessages right) -> bool
+static MsgHatch.Domain.Management.DeletedMessages.operator ==(MsgHatch.Domain.Management.DeletedMessages left, MsgHatch.Domain.Management.DeletedMessages right) -> bool
+static MsgHatch.Domain.Management.DeliveryActionResult.operator !=(MsgHatch.Domain.Management.DeliveryActionResult left, MsgHatch.Domain.Management.DeliveryActionResult right) -> bool
+static MsgHatch.Domain.Management.DeliveryActionResult.operator ==(MsgHatch.Domain.Management.DeliveryActionResult left, MsgHatch.Domain.Management.DeliveryActionResult right) -> bool
+static MsgHatch.Domain.Management.DeliveryRules.Check(MsgHatch.Domain.Management.InboxQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.DeliveryRules.Check(MsgHatch.Domain.Management.OutboxQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.DeliveryRules.Check(MsgHatch.Domain.Management.TrafficQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.DeliveryRules.CheckBulkAction(MsgHatch.Domain.Management.InboxQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.DeliveryRules.CheckBulkAction(MsgHatch.Domain.Management.OutboxQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.DeliveryRules.CheckGlobalAction(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.DeliveryRules.CheckPause(MsgHatch.Domain.Identity.TenantKey key, string? note) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.DeliveryRules.CheckPurge(MsgHatch.Domain.Identity.TenantKey key, System.DateTime finishedBeforeUtc, int maxCount) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Management.InboxQuery.operator !=(MsgHatch.Domain.Management.InboxQuery? left, MsgHatch.Domain.Management.InboxQuery? right) -> bool
+static MsgHatch.Domain.Management.InboxQuery.operator ==(MsgHatch.Domain.Management.InboxQuery? left, MsgHatch.Domain.Management.InboxQuery? right) -> bool
+static MsgHatch.Domain.Management.MessageContent.operator !=(MsgHatch.Domain.Management.MessageContent? left, MsgHatch.Domain.Management.MessageContent? right) -> bool
+static MsgHatch.Domain.Management.MessageContent.operator ==(MsgHatch.Domain.Management.MessageContent? left, MsgHatch.Domain.Management.MessageContent? right) -> bool
+static MsgHatch.Domain.Management.MessageCount.Of(System.Collections.Generic.IEnumerable<(MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Domain.Identity.ChannelId? Channel, MsgHatch.Domain.Delivery.DeliveryState Delivery, MsgHatch.Domain.Delivery.MessageFlags Flags)>! messages) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!
+static MsgHatch.Domain.Management.MessageCount.operator !=(MsgHatch.Domain.Management.MessageCount left, MsgHatch.Domain.Management.MessageCount right) -> bool
+static MsgHatch.Domain.Management.MessageCount.operator ==(MsgHatch.Domain.Management.MessageCount left, MsgHatch.Domain.Management.MessageCount right) -> bool
+static MsgHatch.Domain.Management.MessageCursor.Of(MsgHatch.Domain.Delivery.DeliveryState delivery) -> MsgHatch.Domain.Management.MessageCursor
+static MsgHatch.Domain.Management.MessageCursor.operator !=(MsgHatch.Domain.Management.MessageCursor left, MsgHatch.Domain.Management.MessageCursor right) -> bool
+static MsgHatch.Domain.Management.MessageCursor.operator ==(MsgHatch.Domain.Management.MessageCursor left, MsgHatch.Domain.Management.MessageCursor right) -> bool
+static MsgHatch.Domain.Management.MessagePage.Of<TMessage, T>(System.Collections.Generic.IEnumerable<TMessage>! messages, System.Func<TMessage, MsgHatch.Domain.Delivery.DeliveryState>! delivery, System.Func<TMessage, T>! summary, MsgHatch.Domain.Management.MessageCursor? after, int limit) -> MsgHatch.Domain.Management.MessagePage<T>!
+static MsgHatch.Domain.Management.MessagePage<T>.operator !=(MsgHatch.Domain.Management.MessagePage<T>? left, MsgHatch.Domain.Management.MessagePage<T>? right) -> bool
+static MsgHatch.Domain.Management.MessagePage<T>.operator ==(MsgHatch.Domain.Management.MessagePage<T>? left, MsgHatch.Domain.Management.MessagePage<T>? right) -> bool
+static MsgHatch.Domain.Management.OutboxQuery.operator !=(MsgHatch.Domain.Management.OutboxQuery? left, MsgHatch.Domain.Management.OutboxQuery? right) -> bool
+static MsgHatch.Domain.Management.OutboxQuery.operator ==(MsgHatch.Domain.Management.OutboxQuery? left, MsgHatch.Domain.Management.OutboxQuery? right) -> bool
+static MsgHatch.Domain.Management.OutgoingMessageDetail.operator !=(MsgHatch.Domain.Management.OutgoingMessageDetail? left, MsgHatch.Domain.Management.OutgoingMessageDetail? right) -> bool
+static MsgHatch.Domain.Management.OutgoingMessageDetail.operator ==(MsgHatch.Domain.Management.OutgoingMessageDetail? left, MsgHatch.Domain.Management.OutgoingMessageDetail? right) -> bool
+static MsgHatch.Domain.Management.OutgoingMessageHistory.operator !=(MsgHatch.Domain.Management.OutgoingMessageHistory? left, MsgHatch.Domain.Management.OutgoingMessageHistory? right) -> bool
+static MsgHatch.Domain.Management.OutgoingMessageHistory.operator ==(MsgHatch.Domain.Management.OutgoingMessageHistory? left, MsgHatch.Domain.Management.OutgoingMessageHistory? right) -> bool
+static MsgHatch.Domain.Management.OutgoingMessageSummary.Of(MsgHatch.Domain.Delivery.OutgoingMessage! message) -> MsgHatch.Domain.Management.OutgoingMessageSummary!
+static MsgHatch.Domain.Management.OutgoingMessageSummary.operator !=(MsgHatch.Domain.Management.OutgoingMessageSummary? left, MsgHatch.Domain.Management.OutgoingMessageSummary? right) -> bool
+static MsgHatch.Domain.Management.OutgoingMessageSummary.operator ==(MsgHatch.Domain.Management.OutgoingMessageSummary? left, MsgHatch.Domain.Management.OutgoingMessageSummary? right) -> bool
+static MsgHatch.Domain.Management.ReceivedMessageSummary.Of(MsgHatch.Domain.Delivery.ReceivedMessage! message) -> MsgHatch.Domain.Management.ReceivedMessageSummary!
+static MsgHatch.Domain.Management.ReceivedMessageSummary.operator !=(MsgHatch.Domain.Management.ReceivedMessageSummary? left, MsgHatch.Domain.Management.ReceivedMessageSummary? right) -> bool
+static MsgHatch.Domain.Management.ReceivedMessageSummary.operator ==(MsgHatch.Domain.Management.ReceivedMessageSummary? left, MsgHatch.Domain.Management.ReceivedMessageSummary? right) -> bool
+static MsgHatch.Domain.Management.RegistryChannel.operator !=(MsgHatch.Domain.Management.RegistryChannel? left, MsgHatch.Domain.Management.RegistryChannel? right) -> bool
+static MsgHatch.Domain.Management.RegistryChannel.operator ==(MsgHatch.Domain.Management.RegistryChannel? left, MsgHatch.Domain.Management.RegistryChannel? right) -> bool
+static MsgHatch.Domain.Management.RegistryMessageType.operator !=(MsgHatch.Domain.Management.RegistryMessageType? left, MsgHatch.Domain.Management.RegistryMessageType? right) -> bool
+static MsgHatch.Domain.Management.RegistryMessageType.operator ==(MsgHatch.Domain.Management.RegistryMessageType? left, MsgHatch.Domain.Management.RegistryMessageType? right) -> bool
+static MsgHatch.Domain.Management.TenantPage.Of(System.Collections.Generic.IEnumerable<MsgHatch.Domain.Persistence.TenantEntry!>! tenants, MsgHatch.Domain.Management.TenantQuery! query) -> MsgHatch.Domain.Management.TenantPage!
+static MsgHatch.Domain.Management.TenantPage.operator !=(MsgHatch.Domain.Management.TenantPage? left, MsgHatch.Domain.Management.TenantPage? right) -> bool
+static MsgHatch.Domain.Management.TenantPage.operator ==(MsgHatch.Domain.Management.TenantPage? left, MsgHatch.Domain.Management.TenantPage? right) -> bool
+static MsgHatch.Domain.Management.TenantQuery.operator !=(MsgHatch.Domain.Management.TenantQuery? left, MsgHatch.Domain.Management.TenantQuery? right) -> bool
+static MsgHatch.Domain.Management.TenantQuery.operator ==(MsgHatch.Domain.Management.TenantQuery? left, MsgHatch.Domain.Management.TenantQuery? right) -> bool
+static MsgHatch.Domain.Management.TrafficQuery.operator !=(MsgHatch.Domain.Management.TrafficQuery? left, MsgHatch.Domain.Management.TrafficQuery? right) -> bool
+static MsgHatch.Domain.Management.TrafficQuery.operator ==(MsgHatch.Domain.Management.TrafficQuery? left, MsgHatch.Domain.Management.TrafficQuery? right) -> bool
+static MsgHatch.Domain.Management.TrafficReport.operator !=(MsgHatch.Domain.Management.TrafficReport? left, MsgHatch.Domain.Management.TrafficReport? right) -> bool
+static MsgHatch.Domain.Management.TrafficReport.operator ==(MsgHatch.Domain.Management.TrafficReport? left, MsgHatch.Domain.Management.TrafficReport? right) -> bool
+static MsgHatch.Domain.Persistence.ContentTypeEntry.ForOutgoingMessage<TEnvelope>(string! contentType, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TEnvelope!>! json) -> MsgHatch.Domain.Persistence.ContentTypeEntry!
+static MsgHatch.Domain.Persistence.ContentTypeEntry.ForReceivedMessage<TEvent>(string! contentType, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TEvent>! json) -> MsgHatch.Domain.Persistence.ContentTypeEntry!
+static MsgHatch.Domain.Persistence.ContentTypeEntry.operator !=(MsgHatch.Domain.Persistence.ContentTypeEntry? left, MsgHatch.Domain.Persistence.ContentTypeEntry? right) -> bool
+static MsgHatch.Domain.Persistence.ContentTypeEntry.operator ==(MsgHatch.Domain.Persistence.ContentTypeEntry? left, MsgHatch.Domain.Persistence.ContentTypeEntry? right) -> bool
+static MsgHatch.Domain.Persistence.MsgHatchJson.DeserializeTries(System.Guid outgoingMessageId, System.ReadOnlySpan<byte> utf8Json) -> MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>!>
+static MsgHatch.Domain.Persistence.TenantEntry.operator !=(MsgHatch.Domain.Persistence.TenantEntry? left, MsgHatch.Domain.Persistence.TenantEntry? right) -> bool
+static MsgHatch.Domain.Persistence.TenantEntry.operator ==(MsgHatch.Domain.Persistence.TenantEntry? left, MsgHatch.Domain.Persistence.TenantEntry? right) -> bool
+static MsgHatch.Domain.Persistence.TenantEntryRules.Check(MsgHatch.Domain.Identity.TenantId tenant) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Persistence.TenantEntryRules.Check(MsgHatch.Domain.Management.TenantQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Persistence.TenantEntryRules.Check(MsgHatch.Domain.Persistence.TenantEntry! entry) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Persistence.TenantEntryRules.CheckChange(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Pipeline.NotificationResult.operator !=(MsgHatch.Domain.Pipeline.NotificationResult? left, MsgHatch.Domain.Pipeline.NotificationResult? right) -> bool
+static MsgHatch.Domain.Pipeline.NotificationResult.operator ==(MsgHatch.Domain.Pipeline.NotificationResult? left, MsgHatch.Domain.Pipeline.NotificationResult? right) -> bool
+static MsgHatch.Domain.Pipeline.RouteResult.operator !=(MsgHatch.Domain.Pipeline.RouteResult left, MsgHatch.Domain.Pipeline.RouteResult right) -> bool
+static MsgHatch.Domain.Pipeline.RouteResult.operator ==(MsgHatch.Domain.Pipeline.RouteResult left, MsgHatch.Domain.Pipeline.RouteResult right) -> bool
+static MsgHatch.Domain.Routing.ChannelDescriptor.operator !=(MsgHatch.Domain.Routing.ChannelDescriptor? left, MsgHatch.Domain.Routing.ChannelDescriptor? right) -> bool
+static MsgHatch.Domain.Routing.ChannelDescriptor.operator ==(MsgHatch.Domain.Routing.ChannelDescriptor? left, MsgHatch.Domain.Routing.ChannelDescriptor? right) -> bool
+static MsgHatch.Domain.Routing.ChannelEntry.operator !=(MsgHatch.Domain.Routing.ChannelEntry? left, MsgHatch.Domain.Routing.ChannelEntry? right) -> bool
+static MsgHatch.Domain.Routing.ChannelEntry.operator ==(MsgHatch.Domain.Routing.ChannelEntry? left, MsgHatch.Domain.Routing.ChannelEntry? right) -> bool
+static MsgHatch.Domain.Routing.ChannelSettings.operator !=(MsgHatch.Domain.Routing.ChannelSettings? left, MsgHatch.Domain.Routing.ChannelSettings? right) -> bool
+static MsgHatch.Domain.Routing.ChannelSettings.operator ==(MsgHatch.Domain.Routing.ChannelSettings? left, MsgHatch.Domain.Routing.ChannelSettings? right) -> bool
+static MsgHatch.Domain.Routing.DeliveryTarget.operator !=(MsgHatch.Domain.Routing.DeliveryTarget left, MsgHatch.Domain.Routing.DeliveryTarget right) -> bool
+static MsgHatch.Domain.Routing.DeliveryTarget.operator ==(MsgHatch.Domain.Routing.DeliveryTarget left, MsgHatch.Domain.Routing.DeliveryTarget right) -> bool
+static MsgHatch.Domain.Routing.MessageRoute.operator !=(MsgHatch.Domain.Routing.MessageRoute left, MsgHatch.Domain.Routing.MessageRoute right) -> bool
+static MsgHatch.Domain.Routing.MessageRoute.operator ==(MsgHatch.Domain.Routing.MessageRoute left, MsgHatch.Domain.Routing.MessageRoute right) -> bool
+static MsgHatch.Domain.Routing.MessageTypeDescriptor.operator !=(MsgHatch.Domain.Routing.MessageTypeDescriptor? left, MsgHatch.Domain.Routing.MessageTypeDescriptor? right) -> bool
+static MsgHatch.Domain.Routing.MessageTypeDescriptor.operator ==(MsgHatch.Domain.Routing.MessageTypeDescriptor? left, MsgHatch.Domain.Routing.MessageTypeDescriptor? right) -> bool
+static MsgHatch.Domain.Routing.MessageTypeEntry.operator !=(MsgHatch.Domain.Routing.MessageTypeEntry? left, MsgHatch.Domain.Routing.MessageTypeEntry? right) -> bool
+static MsgHatch.Domain.Routing.MessageTypeEntry.operator ==(MsgHatch.Domain.Routing.MessageTypeEntry? left, MsgHatch.Domain.Routing.MessageTypeEntry? right) -> bool
+static MsgHatch.Domain.Routing.RegistryEntries.operator !=(MsgHatch.Domain.Routing.RegistryEntries? left, MsgHatch.Domain.Routing.RegistryEntries? right) -> bool
+static MsgHatch.Domain.Routing.RegistryEntries.operator ==(MsgHatch.Domain.Routing.RegistryEntries? left, MsgHatch.Domain.Routing.RegistryEntries? right) -> bool
+static MsgHatch.Domain.Routing.RegistryEntryRules.Check(MsgHatch.Domain.Routing.ChannelEntry! entry) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Routing.RegistryEntryRules.Check(MsgHatch.Domain.Routing.MessageTypeEntry! entry) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Routing.RouteGroup<TKey>.operator !=(MsgHatch.Domain.Routing.RouteGroup<TKey>? left, MsgHatch.Domain.Routing.RouteGroup<TKey>? right) -> bool
+static MsgHatch.Domain.Routing.RouteGroup<TKey>.operator ==(MsgHatch.Domain.Routing.RouteGroup<TKey>? left, MsgHatch.Domain.Routing.RouteGroup<TKey>? right) -> bool
+static MsgHatch.Domain.Routing.RouteGrouping.ByChannel(System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute> routes) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.RouteGroup<MsgHatch.Domain.Identity.ChannelId>!>!
+static MsgHatch.Domain.Routing.RouteGrouping.ByLanguageAndScope(System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute> routes) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.RouteGroup<(string! Language, string? TemplateScope)>!>!
+static MsgHatch.Domain.Routing.RouteTrace.operator !=(MsgHatch.Domain.Routing.RouteTrace? left, MsgHatch.Domain.Routing.RouteTrace? right) -> bool
+static MsgHatch.Domain.Routing.RouteTrace.operator ==(MsgHatch.Domain.Routing.RouteTrace? left, MsgHatch.Domain.Routing.RouteTrace? right) -> bool
+static MsgHatch.Domain.Traffic.OutgoingTraffic.operator !=(MsgHatch.Domain.Traffic.OutgoingTraffic? left, MsgHatch.Domain.Traffic.OutgoingTraffic? right) -> bool
+static MsgHatch.Domain.Traffic.OutgoingTraffic.operator ==(MsgHatch.Domain.Traffic.OutgoingTraffic? left, MsgHatch.Domain.Traffic.OutgoingTraffic? right) -> bool
+static MsgHatch.Domain.Traffic.ReceivedTraffic.operator !=(MsgHatch.Domain.Traffic.ReceivedTraffic? left, MsgHatch.Domain.Traffic.ReceivedTraffic? right) -> bool
+static MsgHatch.Domain.Traffic.ReceivedTraffic.operator ==(MsgHatch.Domain.Traffic.ReceivedTraffic? left, MsgHatch.Domain.Traffic.ReceivedTraffic? right) -> bool
+static MsgHatch.Domain.Traffic.TrafficRules.CheckScope(string? tenant, string? company) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Domain.Traffic.TrafficScope.operator !=(MsgHatch.Domain.Traffic.TrafficScope? left, MsgHatch.Domain.Traffic.TrafficScope? right) -> bool
+static MsgHatch.Domain.Traffic.TrafficScope.operator ==(MsgHatch.Domain.Traffic.TrafficScope? left, MsgHatch.Domain.Traffic.TrafficScope? right) -> bool
+static MsgHatch.Domain.Traffic.TrafficSecond.operator !=(MsgHatch.Domain.Traffic.TrafficSecond? left, MsgHatch.Domain.Traffic.TrafficSecond? right) -> bool
+static MsgHatch.Domain.Traffic.TrafficSecond.operator ==(MsgHatch.Domain.Traffic.TrafficSecond? left, MsgHatch.Domain.Traffic.TrafficSecond? right) -> bool
+static readonly MsgHatch.Domain.Dispatch.ChannelState.HistoryWindow -> System.TimeSpan
+static readonly MsgHatch.Domain.Failures.Errors.Conflict -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.CredentialsUnavailable -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.Exception -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.Expired -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.NotFound -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.OperationCancelled -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.RateLimited -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.Rejected -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.SerializationFailed -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.TemplateInvalid -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.TooManyClaims -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.Unauthenticated -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.Unavailable -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.Uninitialized -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.UnsupportedVersion -> MsgHatch.Domain.Failures.ErrorType!
+static readonly MsgHatch.Domain.Failures.Errors.ValidationFailed -> MsgHatch.Domain.Failures.ErrorType!
+virtual MsgHatch.Domain.Delivery.OutgoingMessage.EqualityContract.get -> System.Type!
+virtual MsgHatch.Domain.Delivery.OutgoingMessage.Equals(MsgHatch.Domain.Delivery.OutgoingMessage? other) -> bool
+virtual MsgHatch.Domain.Delivery.OutgoingMessage.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual MsgHatch.Domain.Delivery.ReceivedMessage.EqualityContract.get -> System.Type!
+virtual MsgHatch.Domain.Delivery.ReceivedMessage.Equals(MsgHatch.Domain.Delivery.ReceivedMessage? other) -> bool
+virtual MsgHatch.Domain.Delivery.ReceivedMessage.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual MsgHatch.Domain.Routing.ChannelDescriptor.EqualityContract.get -> System.Type!
+virtual MsgHatch.Domain.Routing.ChannelDescriptor.Equals(MsgHatch.Domain.Routing.ChannelDescriptor? other) -> bool
+virtual MsgHatch.Domain.Routing.ChannelDescriptor.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual MsgHatch.Domain.Routing.ChannelSettings.EqualityContract.get -> System.Type!
+virtual MsgHatch.Domain.Routing.ChannelSettings.Equals(MsgHatch.Domain.Routing.ChannelSettings? other) -> bool
+virtual MsgHatch.Domain.Routing.ChannelSettings.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual MsgHatch.Domain.Routing.RouteTrace.EqualityContract.get -> System.Type!
+virtual MsgHatch.Domain.Routing.RouteTrace.Equals(MsgHatch.Domain.Routing.RouteTrace? other) -> bool
+virtual MsgHatch.Domain.Routing.RouteTrace.PrintMembers(System.Text.StringBuilder! builder) -> bool
+~MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Equals(MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? other) -> bool
+~MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.Equals(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? other) -> bool
+~override MsgHatch.Domain.Delivery.DeliveryState.Equals(object obj) -> bool
+~override MsgHatch.Domain.Delivery.DeliveryState.ToString() -> string
+~override MsgHatch.Domain.Delivery.MessageContext.Equals(object obj) -> bool
+~override MsgHatch.Domain.Delivery.MessageContext.ToString() -> string
+~override MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.<Clone>$() -> MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>!
+~override MsgHatch.Domain.Delivery.PublishReceipt.Equals(object obj) -> bool
+~override MsgHatch.Domain.Delivery.PublishReceipt.ToString() -> string
+~override MsgHatch.Domain.Dispatch.DispatchSummary.Equals(object obj) -> bool
+~override MsgHatch.Domain.Dispatch.DispatchSummary.ToString() -> string
+~override MsgHatch.Domain.Dispatch.DispatchTopic.Equals(object obj) -> bool
+~override MsgHatch.Domain.Dispatch.DispatchTopic.ToString() -> string
+~override MsgHatch.Domain.Identity.ChannelId.Equals(object obj) -> bool
+~override MsgHatch.Domain.Identity.ChannelId.ToString() -> string
+~override MsgHatch.Domain.Identity.CompanyId.Equals(object obj) -> bool
+~override MsgHatch.Domain.Identity.CompanyId.ToString() -> string
+~override MsgHatch.Domain.Identity.MessageType.Equals(object obj) -> bool
+~override MsgHatch.Domain.Identity.MessageType.ToString() -> string
+~override MsgHatch.Domain.Identity.TenantId.Equals(object obj) -> bool
+~override MsgHatch.Domain.Identity.TenantId.ToString() -> string
+~override MsgHatch.Domain.Identity.TenantKey.Equals(object obj) -> bool
+~override MsgHatch.Domain.Identity.TenantKey.ToString() -> string
+~override MsgHatch.Domain.Identity.UserId.Equals(object obj) -> bool
+~override MsgHatch.Domain.Identity.UserId.ToString() -> string
+~override MsgHatch.Domain.Management.DeletedMessages.Equals(object obj) -> bool
+~override MsgHatch.Domain.Management.DeletedMessages.ToString() -> string
+~override MsgHatch.Domain.Management.DeliveryActionResult.Equals(object obj) -> bool
+~override MsgHatch.Domain.Management.DeliveryActionResult.ToString() -> string
+~override MsgHatch.Domain.Management.MessageCount.Equals(object obj) -> bool
+~override MsgHatch.Domain.Management.MessageCount.ToString() -> string
+~override MsgHatch.Domain.Management.MessageCursor.Equals(object obj) -> bool
+~override MsgHatch.Domain.Management.MessageCursor.ToString() -> string
+~override MsgHatch.Domain.Pipeline.RouteResult.Equals(object obj) -> bool
+~override MsgHatch.Domain.Pipeline.RouteResult.ToString() -> string
+~override MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.<Clone>$() -> MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>!
+~override MsgHatch.Domain.Routing.DeliveryTarget.Equals(object obj) -> bool
+~override MsgHatch.Domain.Routing.DeliveryTarget.ToString() -> string
+~override MsgHatch.Domain.Routing.MessageRoute.Equals(object obj) -> bool
+~override MsgHatch.Domain.Routing.MessageRoute.ToString() -> string
+~static MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.operator !=(MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? left, MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? right) -> bool
+~static MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.operator ==(MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? left, MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? right) -> bool
+~static MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.operator !=(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? left, MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? right) -> bool
+~static MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.operator ==(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? left, MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? right) -> bool

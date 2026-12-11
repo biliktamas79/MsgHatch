@@ -1,0 +1,4 @@
+#nullable enable
+MsgHatch.Templates.Liquid.LiquidTemplates
+static MsgHatch.Templates.Liquid.LiquidTemplates.Engine.get -> MsgHatch.Templates.ITemplateEngineFactory!
+static MsgHatch.Templates.Liquid.LiquidTemplates.EngineWith(params System.Reflection.Assembly![]! memberAssemblies) -> MsgHatch.Templates.ITemplateEngineFactory!

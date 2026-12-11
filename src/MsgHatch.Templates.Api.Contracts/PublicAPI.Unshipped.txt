@@ -1,0 +1,174 @@
+#nullable enable
+MsgHatch.Templates.Api.Contracts.TemplateCheckRequest
+MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplateCheckRequest!
+MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.Deconstruct(out string! Text) -> void
+MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.Equals(MsgHatch.Templates.Api.Contracts.TemplateCheckRequest? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.TemplateCheckRequest(string! Text) -> void
+MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.Text.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.Text.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateEndpointJson
+MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplateEndpointJson() -> void
+MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplateEndpointJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplateEntryResponse!
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.CompanyId.get -> string?
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.CompanyId.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Deconstruct(out string! MessageType, out string! Language, out string? CompanyId, out string! Part, out MsgHatch.Templates.TemplatePartKind Kind, out long Version, out string? VersionText) -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Equals(MsgHatch.Templates.Api.Contracts.TemplateEntryResponse? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Kind.get -> MsgHatch.Templates.TemplatePartKind
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Kind.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Language.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Language.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.MessageType.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.MessageType.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Part.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Part.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.TemplateEntryResponse(string! MessageType, string! Language, string? CompanyId, string! Part, MsgHatch.Templates.TemplatePartKind Kind, long Version, string? VersionText = null) -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.ToEntry() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateEntry!>
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Version.get -> long
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Version.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.VersionText.get -> string?
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.VersionText.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplateIssueResponse!
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Column.get -> int?
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Column.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Deconstruct(out string! Message, out int? Line, out int? Column) -> void
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Equals(MsgHatch.Templates.Api.Contracts.TemplateIssueResponse? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Line.get -> int?
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Line.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Message.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Message.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.TemplateIssueResponse(string! Message, int? Line, int? Column) -> void
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.ToIssue() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateIssue!>
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplatePartResponse!
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Deconstruct(out string! MessageType, out string! Part, out MsgHatch.Templates.TemplatePartKind Kind, out System.Collections.Generic.IReadOnlyList<string!>! Engines, out bool HasSample) -> void
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Engines.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Engines.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Equals(MsgHatch.Templates.Api.Contracts.TemplatePartResponse? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.HasSample.get -> bool
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.HasSample.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Kind.get -> MsgHatch.Templates.TemplatePartKind
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Kind.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.MessageType.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.MessageType.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Part.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Part.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.TemplatePartResponse(string! MessageType, string! Part, MsgHatch.Templates.TemplatePartKind Kind, System.Collections.Generic.IReadOnlyList<string!>! Engines, bool HasSample) -> void
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.ToPartInfo() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.Management.TemplatePartInfo!>
+MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest
+MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest!
+MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.Deconstruct(out string! Text) -> void
+MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.Equals(MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.TemplatePreviewRequest(string! Text) -> void
+MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.Text.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.Text.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse!
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Deconstruct(out string! Registration, out string! Text) -> void
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Equals(MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Registration.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Registration.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.TemplatePreviewResponse(string! Registration, string! Text) -> void
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Text.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Text.init -> void
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.ToPreview() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.Management.TemplatePreview!>
+MsgHatch.Templates.Api.Contracts.TemplateResponse
+MsgHatch.Templates.Api.Contracts.TemplateResponse.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplateResponse!
+MsgHatch.Templates.Api.Contracts.TemplateResponse.CompanyId.get -> string?
+MsgHatch.Templates.Api.Contracts.TemplateResponse.CompanyId.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Deconstruct(out string! MessageType, out string! Language, out string? CompanyId, out string! Part, out MsgHatch.Templates.TemplatePartKind Kind, out long Version, out string! Text, out string? VersionText) -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Equals(MsgHatch.Templates.Api.Contracts.TemplateResponse? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Kind.get -> MsgHatch.Templates.TemplatePartKind
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Kind.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Language.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Language.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.MessageType.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateResponse.MessageType.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Part.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Part.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.TemplateResponse(string! MessageType, string! Language, string? CompanyId, string! Part, MsgHatch.Templates.TemplatePartKind Kind, long Version, string! Text, string? VersionText = null) -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Text.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Text.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.ToLookup() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateLookup>
+MsgHatch.Templates.Api.Contracts.TemplateResponse.ToSource() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateSource!>
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Version.get -> long
+MsgHatch.Templates.Api.Contracts.TemplateResponse.Version.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateResponse.VersionText.get -> string?
+MsgHatch.Templates.Api.Contracts.TemplateResponse.VersionText.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplateSaveRequest!
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.Deconstruct(out string! Text, out long Version) -> void
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.Equals(MsgHatch.Templates.Api.Contracts.TemplateSaveRequest? other) -> bool
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.TemplateSaveRequest(string! Text, long Version) -> void
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.Text.get -> string!
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.Text.init -> void
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.Version.get -> long
+MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.Version.init -> void
+override MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.ToString() -> string!
+override MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.ToString() -> string!
+override MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.ToString() -> string!
+override MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplatePartResponse.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplatePartResponse.ToString() -> string!
+override MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.ToString() -> string!
+override MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.ToString() -> string!
+override MsgHatch.Templates.Api.Contracts.TemplateResponse.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplateResponse.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplateResponse.ToString() -> string!
+override MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.Equals(object? obj) -> bool
+override MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.GetHashCode() -> int
+override MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.ToString() -> string!
+static MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.operator !=(MsgHatch.Templates.Api.Contracts.TemplateCheckRequest? left, MsgHatch.Templates.Api.Contracts.TemplateCheckRequest? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateCheckRequest.operator ==(MsgHatch.Templates.Api.Contracts.TemplateCheckRequest? left, MsgHatch.Templates.Api.Contracts.TemplateCheckRequest? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.Default.get -> MsgHatch.Templates.Api.Contracts.TemplateEndpointJson!
+static MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.From(MsgHatch.Templates.TemplateEntry! entry) -> MsgHatch.Templates.Api.Contracts.TemplateEntryResponse!
+static MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.operator !=(MsgHatch.Templates.Api.Contracts.TemplateEntryResponse? left, MsgHatch.Templates.Api.Contracts.TemplateEntryResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.operator ==(MsgHatch.Templates.Api.Contracts.TemplateEntryResponse? left, MsgHatch.Templates.Api.Contracts.TemplateEntryResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.From(MsgHatch.Templates.TemplateIssue! issue) -> MsgHatch.Templates.Api.Contracts.TemplateIssueResponse!
+static MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.operator !=(MsgHatch.Templates.Api.Contracts.TemplateIssueResponse? left, MsgHatch.Templates.Api.Contracts.TemplateIssueResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.operator ==(MsgHatch.Templates.Api.Contracts.TemplateIssueResponse? left, MsgHatch.Templates.Api.Contracts.TemplateIssueResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplatePartResponse.From(MsgHatch.Templates.Management.TemplatePartInfo! info) -> MsgHatch.Templates.Api.Contracts.TemplatePartResponse!
+static MsgHatch.Templates.Api.Contracts.TemplatePartResponse.operator !=(MsgHatch.Templates.Api.Contracts.TemplatePartResponse? left, MsgHatch.Templates.Api.Contracts.TemplatePartResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplatePartResponse.operator ==(MsgHatch.Templates.Api.Contracts.TemplatePartResponse? left, MsgHatch.Templates.Api.Contracts.TemplatePartResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.operator !=(MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest? left, MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.operator ==(MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest? left, MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.From(MsgHatch.Templates.Management.TemplatePreview! preview) -> MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse!
+static MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.operator !=(MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse? left, MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.operator ==(MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse? left, MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateResponse.From(MsgHatch.Templates.TemplateLookup lookup, MsgHatch.Templates.TemplateSource! source) -> MsgHatch.Templates.Api.Contracts.TemplateResponse!
+static MsgHatch.Templates.Api.Contracts.TemplateResponse.operator !=(MsgHatch.Templates.Api.Contracts.TemplateResponse? left, MsgHatch.Templates.Api.Contracts.TemplateResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateResponse.operator ==(MsgHatch.Templates.Api.Contracts.TemplateResponse? left, MsgHatch.Templates.Api.Contracts.TemplateResponse? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.operator !=(MsgHatch.Templates.Api.Contracts.TemplateSaveRequest? left, MsgHatch.Templates.Api.Contracts.TemplateSaveRequest? right) -> bool
+static MsgHatch.Templates.Api.Contracts.TemplateSaveRequest.operator ==(MsgHatch.Templates.Api.Contracts.TemplateSaveRequest? left, MsgHatch.Templates.Api.Contracts.TemplateSaveRequest? right) -> bool
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.Int64.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<long>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.IReadOnlyListTemplateEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Api.Contracts.TemplateEntryResponse>>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.IReadOnlyListTemplateIssueResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Api.Contracts.TemplateIssueResponse>>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.IReadOnlyListTemplatePartResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Api.Contracts.TemplatePartResponse>>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.IReadOnlyListTemplatePreviewResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse>>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.NullableInt32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int?>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplateCheckRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplateCheckRequest>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplateEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplateEntryResponse>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplateIssueResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplateIssueResponse>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplatePartKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.TemplatePartKind>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplatePartResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplatePartResponse>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplatePreviewRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplatePreviewResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplateResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplateResponse>
+~MsgHatch.Templates.Api.Contracts.TemplateEndpointJson.TemplateSaveRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Templates.Api.Contracts.TemplateSaveRequest>

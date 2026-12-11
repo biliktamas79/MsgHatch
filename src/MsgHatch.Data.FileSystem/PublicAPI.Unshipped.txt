@@ -1,0 +1,51 @@
+#nullable enable
+const MsgHatch.Data.FileSystem.FileStoreOptions.SectionKey = "FileStores" -> string!
+MsgHatch.Data.FileSystem.DependencyInjection.FileStoreExtensions
+MsgHatch.Data.FileSystem.FileStoreOptions
+MsgHatch.Data.FileSystem.FileStoreOptions.FileStoreOptions() -> void
+MsgHatch.Data.FileSystem.FileStoreOptions.RootPath.get -> string!
+MsgHatch.Data.FileSystem.FileStoreOptions.RootPath.set -> void
+MsgHatch.Data.FileSystem.FileSystemInboxStore
+MsgHatch.Data.FileSystem.FileSystemInboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemInboxStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>
+MsgHatch.Data.FileSystem.FileSystemInboxStore.CompleteAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.DateTime triedAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemInboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.FileSystem.FileSystemInboxStore.FailAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, string! error, System.DateTime triedAtUtc, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemInboxStore.FileSystemInboxStore(string! rootPath, MsgHatch.Domain.Persistence.MsgHatchJson! json) -> void
+MsgHatch.Data.FileSystem.FileSystemInboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Inbox.IInboxStore!
+MsgHatch.Data.FileSystem.FileSystemInboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.FileSystem.FileSystemInboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.FileSystem.FileSystemInboxStore.RootPath.get -> string!
+MsgHatch.Data.FileSystem.FileSystemOutboxStore
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.ClaimDueAsync(MsgHatch.Domain.Identity.ChannelId channel, int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.OutgoingMessage!>!>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.FileSystemOutboxStore(string! rootPath, MsgHatch.Domain.Persistence.MsgHatchJson! json) -> void
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Outbox.IOutboxStore!
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.RecordTryAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, MsgHatch.Domain.Delivery.PublishTry! publishTry, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.RootPath.get -> string!
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.FileSystem.FileSystemOutboxStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore.DeleteChannelEntryAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore.DeleteMessageTypeEntryAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore.FileSystemRegistrySettingsStore(string! rootPath) -> void
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore.GetEntriesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.RegistryEntries!>>
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore.RootPath.get -> string!
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore.SaveChannelEntryAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemRegistrySettingsStore.SaveMessageTypeEntryAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemTenantRegistryStore
+MsgHatch.Data.FileSystem.FileSystemTenantRegistryStore.DeleteTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.FileSystem.FileSystemTenantRegistryStore.FileSystemTenantRegistryStore(string! rootPath) -> void
+MsgHatch.Data.FileSystem.FileSystemTenantRegistryStore.GetTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry?>>
+MsgHatch.Data.FileSystem.FileSystemTenantRegistryStore.GetTenantsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!>>
+MsgHatch.Data.FileSystem.FileSystemTenantRegistryStore.RootPath.get -> string!
+MsgHatch.Data.FileSystem.FileSystemTenantRegistryStore.SaveTenantAsync(MsgHatch.Domain.Persistence.TenantEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+static MsgHatch.Data.FileSystem.DependencyInjection.FileStoreExtensions.UseFileStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! rootPath) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.FileSystem.DependencyInjection.FileStoreExtensions.UseFileStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Data.FileSystem.FileStoreOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

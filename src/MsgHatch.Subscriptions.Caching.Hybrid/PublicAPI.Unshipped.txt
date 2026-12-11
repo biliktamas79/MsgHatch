@@ -1,0 +1,20 @@
+#nullable enable
+MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection.HybridSubscriptionCacheExtensions
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionBackend
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionBackend.HybridCacheSubscriptionBackend(Microsoft.Extensions.Caching.Hybrid.HybridCache! cache) -> void
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionBackend.RemoveByTagAsync(string! tag, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionBackend.SetAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! subscriptions, System.Collections.Generic.IReadOnlyList<string!>! tags, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionBackend.TryGetAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>?>>
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.<Clone>$() -> MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry!
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! Subscriptions) -> void
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.Equals(MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry? other) -> bool
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.HybridCacheSubscriptionEntry(System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! Subscriptions) -> void
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.Subscriptions.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!
+MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.Subscriptions.init -> void
+override MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.Equals(object? obj) -> bool
+override MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.GetHashCode() -> int
+override MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.ToString() -> string!
+static MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection.HybridSubscriptionCacheExtensions.UseHybridSubscriptionCache(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions!>? configure = null, System.Action<Microsoft.Extensions.Caching.Hybrid.HybridCacheOptions!>? configureHybridCache = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.operator !=(MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry? left, MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry? right) -> bool
+static MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry.operator ==(MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry? left, MsgHatch.Subscriptions.Caching.Hybrid.HybridCacheSubscriptionEntry? right) -> bool

@@ -1,0 +1,62 @@
+#nullable enable
+const MsgHatch.Data.Sqlite.SqliteStoreOptions.SectionKey = "Sqlite" -> string!
+const MsgHatch.Data.Sqlite.SqliteTenantStoreOptions.SectionKey = "SqliteTenants" -> string!
+MsgHatch.Data.Sqlite.DependencyInjection.SqliteStoreExtensions
+MsgHatch.Data.Sqlite.SqliteInboxStore
+MsgHatch.Data.Sqlite.SqliteInboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteInboxStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>
+MsgHatch.Data.Sqlite.SqliteInboxStore.CompleteAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.DateTime triedAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteInboxStore.ConnectionString.get -> string!
+MsgHatch.Data.Sqlite.SqliteInboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.Sqlite.SqliteInboxStore.FailAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, string! error, System.DateTime triedAtUtc, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteInboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Inbox.IInboxStore!
+MsgHatch.Data.Sqlite.SqliteInboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.Sqlite.SqliteInboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.Sqlite.SqliteInboxStore.SqliteInboxStore(string! connectionString, MsgHatch.Domain.Persistence.MsgHatchJson! json) -> void
+MsgHatch.Data.Sqlite.SqliteOutboxStore
+MsgHatch.Data.Sqlite.SqliteOutboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.ClaimDueAsync(MsgHatch.Domain.Identity.ChannelId channel, int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.OutgoingMessage!>!>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.ConnectionString.get -> string!
+MsgHatch.Data.Sqlite.SqliteOutboxStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Outbox.IOutboxStore!
+MsgHatch.Data.Sqlite.SqliteOutboxStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.RecordTryAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, MsgHatch.Domain.Delivery.PublishTry! publishTry, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.Sqlite.SqliteOutboxStore.SqliteOutboxStore(string! connectionString, MsgHatch.Domain.Persistence.MsgHatchJson! json) -> void
+MsgHatch.Data.Sqlite.SqliteOutboxStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore.ConnectionString.get -> string!
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore.DeleteChannelEntryAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore.DeleteMessageTypeEntryAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore.GetEntriesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.RegistryEntries!>>
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore.SaveChannelEntryAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore.SaveMessageTypeEntryAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteRegistrySettingsStore.SqliteRegistrySettingsStore(string! connectionString) -> void
+MsgHatch.Data.Sqlite.SqliteStoreOptions
+MsgHatch.Data.Sqlite.SqliteStoreOptions.ConnectionString.get -> string!
+MsgHatch.Data.Sqlite.SqliteStoreOptions.ConnectionString.set -> void
+MsgHatch.Data.Sqlite.SqliteStoreOptions.SqliteStoreOptions() -> void
+MsgHatch.Data.Sqlite.SqliteStoreOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Data.Sqlite.SqliteTenantRegistryStore
+MsgHatch.Data.Sqlite.SqliteTenantRegistryStore.ConnectionString.get -> string!
+MsgHatch.Data.Sqlite.SqliteTenantRegistryStore.DeleteTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteTenantRegistryStore.GetTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry?>>
+MsgHatch.Data.Sqlite.SqliteTenantRegistryStore.GetTenantsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!>>
+MsgHatch.Data.Sqlite.SqliteTenantRegistryStore.SaveTenantAsync(MsgHatch.Domain.Persistence.TenantEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.Sqlite.SqliteTenantRegistryStore.SqliteTenantRegistryStore(string! connectionString) -> void
+MsgHatch.Data.Sqlite.SqliteTenantStoreOptions
+MsgHatch.Data.Sqlite.SqliteTenantStoreOptions.SqliteTenantStoreOptions() -> void
+MsgHatch.Data.Sqlite.SqliteTenantStoreOptions.SystemConnectionString.get -> string!
+MsgHatch.Data.Sqlite.SqliteTenantStoreOptions.SystemConnectionString.set -> void
+MsgHatch.Data.Sqlite.SqliteTenantStoreOptions.TenantConnectionString.get -> string!
+MsgHatch.Data.Sqlite.SqliteTenantStoreOptions.TenantConnectionString.set -> void
+MsgHatch.Data.Sqlite.SqliteTenantStoreOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+static MsgHatch.Data.Sqlite.DependencyInjection.SqliteStoreExtensions.UseSqliteStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.Sqlite.DependencyInjection.SqliteStoreExtensions.UseSqliteStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Data.Sqlite.SqliteStoreOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.Sqlite.DependencyInjection.SqliteStoreExtensions.UseSqliteTenantStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Data.Sqlite.SqliteTenantStoreOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.Sqlite.DependencyInjection.SqliteStoreExtensions.UseSqliteTenantStores<TTenantSource>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Data.Sqlite.SqliteTenantStoreOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

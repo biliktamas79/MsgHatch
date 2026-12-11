@@ -1,0 +1,42 @@
+#nullable enable
+const MsgHatch.Channels.Email.Smtp.SmtpOptions.SectionKey = "Smtp" -> string!
+MsgHatch.Channels.Email.Smtp.DependencyInjection.SmtpExtensions
+MsgHatch.Channels.Email.Smtp.ISmtpAccessTokenSource
+MsgHatch.Channels.Email.Smtp.ISmtpAccessTokenSource.GetAccessTokenAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<string!>>
+MsgHatch.Channels.Email.Smtp.SmtpEmailClient
+MsgHatch.Channels.Email.Smtp.SmtpEmailClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Channels.Email.Smtp.SmtpEmailClient.Dispose() -> void
+MsgHatch.Channels.Email.Smtp.SmtpEmailClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
+MsgHatch.Channels.Email.Smtp.SmtpEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Email.Smtp.SmtpEmailClient.SmtpEmailClient(Microsoft.Extensions.Options.IOptions<MsgHatch.Channels.Email.Smtp.SmtpOptions!>! options, Microsoft.Extensions.Logging.ILogger<MsgHatch.Channels.Email.Smtp.SmtpEmailClient!>? logger = null, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.Email.Smtp.SmtpEmailClient!>!>? classifiers = null, System.TimeProvider? timeProvider = null, MsgHatch.Channels.Email.Smtp.ISmtpAccessTokenSource? tokenSource = null) -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Host.get -> string!
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Host.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.IdleTimeout.get -> System.TimeSpan
+MsgHatch.Channels.Email.Smtp.SmtpOptions.IdleTimeout.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.MaxConnections.get -> int
+MsgHatch.Channels.Email.Smtp.SmtpOptions.MaxConnections.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Password.get -> string?
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Password.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Port.get -> int?
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Port.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.SenderEmail.get -> string!
+MsgHatch.Channels.Email.Smtp.SmtpOptions.SenderEmail.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.SenderName.get -> string?
+MsgHatch.Channels.Email.Smtp.SmtpOptions.SenderName.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.ServerCertificateThumbprint.get -> string?
+MsgHatch.Channels.Email.Smtp.SmtpOptions.ServerCertificateThumbprint.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.SmtpOptions() -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Timeout.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Tls.get -> MsgHatch.Channels.Email.Smtp.SmtpTls
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Tls.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.UserName.get -> string?
+MsgHatch.Channels.Email.Smtp.SmtpOptions.UserName.set -> void
+MsgHatch.Channels.Email.Smtp.SmtpOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Channels.Email.Smtp.SmtpTls
+MsgHatch.Channels.Email.Smtp.SmtpTls.Implicit = 1 -> MsgHatch.Channels.Email.Smtp.SmtpTls
+MsgHatch.Channels.Email.Smtp.SmtpTls.None = 2 -> MsgHatch.Channels.Email.Smtp.SmtpTls
+MsgHatch.Channels.Email.Smtp.SmtpTls.StartTls = 0 -> MsgHatch.Channels.Email.Smtp.SmtpTls
+static MsgHatch.Channels.Email.Smtp.DependencyInjection.SmtpExtensions.UseSmtp(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Channels.Email.Smtp.SmtpOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.Email.Smtp.DependencyInjection.SmtpExtensions.UseSmtp<TTokenSource>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Channels.Email.Smtp.SmtpOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

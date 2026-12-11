@@ -1,0 +1,122 @@
+#nullable enable
+const MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.DefaultSchema = "msghatch" -> string!
+const MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.SectionKey = "EntityFramework" -> string!
+MsgHatch.Data.EFCore.DependencyInjection.EntityFrameworkMigrationExtensions
+MsgHatch.Data.EFCore.DependencyInjection.EntityFrameworkStoreExtensions
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.CompleteAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.DateTime triedAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.EntityFrameworkInboxStore(Microsoft.EntityFrameworkCore.IDbContextFactory<MsgHatch.Data.EFCore.MsgHatchDbContext!>! contexts, MsgHatch.Domain.Persistence.MsgHatchJson! json, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Data.EFCore.MsgHatchDbContext!>!>? classifiers = null) -> void
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.FailAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, string! error, System.DateTime triedAtUtc, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Inbox.IInboxStore!
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.For(MsgHatch.Domain.Identity.TenantKey key, Microsoft.EntityFrameworkCore.DbContext! context) -> MsgHatch.Domain.Inbox.IInboxStore!
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.EFCore.EntityFrameworkInboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.ClaimDueAsync(MsgHatch.Domain.Identity.ChannelId channel, int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.OutgoingMessage!>!>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.EntityFrameworkOutboxStore(Microsoft.EntityFrameworkCore.IDbContextFactory<MsgHatch.Data.EFCore.MsgHatchDbContext!>! contexts, MsgHatch.Domain.Persistence.MsgHatchJson! json, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Data.EFCore.MsgHatchDbContext!>!>? classifiers = null) -> void
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Outbox.IOutboxStore!
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.RecordTryAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, MsgHatch.Domain.Delivery.PublishTry! publishTry, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.EFCore.EntityFrameworkOutboxStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.EFCore.EntityFrameworkRegistrySettingsStore
+MsgHatch.Data.EFCore.EntityFrameworkRegistrySettingsStore.DeleteChannelEntryAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkRegistrySettingsStore.DeleteMessageTypeEntryAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkRegistrySettingsStore.EntityFrameworkRegistrySettingsStore(Microsoft.EntityFrameworkCore.IDbContextFactory<MsgHatch.Data.EFCore.MsgHatchDbContext!>! contexts, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Data.EFCore.MsgHatchDbContext!>!>? classifiers = null) -> void
+MsgHatch.Data.EFCore.EntityFrameworkRegistrySettingsStore.GetEntriesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.RegistryEntries!>>
+MsgHatch.Data.EFCore.EntityFrameworkRegistrySettingsStore.SaveChannelEntryAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkRegistrySettingsStore.SaveMessageTypeEntryAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.EntityFrameworkStoreOptions() -> void
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.JsonColumnType.get -> string?
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.JsonColumnType.set -> void
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.RequireCurrentSchema.get -> bool
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.RequireCurrentSchema.set -> void
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.Schema.get -> string!
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.Schema.set -> void
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.TextCollation.get -> string?
+MsgHatch.Data.EFCore.EntityFrameworkStoreOptions.TextCollation.set -> void
+MsgHatch.Data.EFCore.EntityFrameworkTenantRegistryStore
+MsgHatch.Data.EFCore.EntityFrameworkTenantRegistryStore.DeleteTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.EntityFrameworkTenantRegistryStore.EntityFrameworkTenantRegistryStore(Microsoft.EntityFrameworkCore.IDbContextFactory<MsgHatch.Data.EFCore.MsgHatchDbContext!>! contexts, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Data.EFCore.MsgHatchDbContext!>!>? classifiers = null) -> void
+MsgHatch.Data.EFCore.EntityFrameworkTenantRegistryStore.GetTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry?>>
+MsgHatch.Data.EFCore.EntityFrameworkTenantRegistryStore.GetTenantsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!>>
+MsgHatch.Data.EFCore.EntityFrameworkTenantRegistryStore.SaveTenantAsync(MsgHatch.Domain.Persistence.TenantEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreMigration
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreMigration.EntityFrameworkStoreMigration() -> void
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreMigration.JsonColumnType.get -> string?
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreMigration.Schema.get -> string!
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreMigration.TextCollation.get -> string?
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreModelSnapshot
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreModelSnapshot.EntityFrameworkStoreModelSnapshot() -> void
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreModelSnapshot.JsonColumnType.get -> string?
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreModelSnapshot.Schema.get -> string!
+MsgHatch.Data.EFCore.Migrations.EntityFrameworkStoreModelSnapshot.TextCollation.get -> string?
+MsgHatch.Data.EFCore.MsgHatchDbContext
+MsgHatch.Data.EFCore.MsgHatchDbContext.MsgHatchDbContext(Microsoft.EntityFrameworkCore.DbContextOptions<MsgHatch.Data.EFCore.MsgHatchDbContext!>! options) -> void
+MsgHatch.Data.EFCore.MsgHatchModelBuilderExtensions
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.<Clone>$() -> MsgHatch.Data.EFCore.Providers.ClaimStatementNames!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Channel.get -> string?
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Channel.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ChannelParameter.get -> string?
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ChannelParameter.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimCount.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimCount.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimedDueAtUtc.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimedDueAtUtc.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimStatementNames() -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimToken.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimToken.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimTokenParameter.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ClaimTokenParameter.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Equals(MsgHatch.Data.EFCore.Providers.ClaimStatementNames? other) -> bool
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.LeaseUntilUtc.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.LeaseUntilUtc.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.LeaseUntilUtcParameter.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.LeaseUntilUtcParameter.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.MaxCountParameter.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.MaxCountParameter.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.NextTryAtUtc.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.NextTryAtUtc.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.NowUtcParameter.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.NowUtcParameter.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.PendingParameter.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.PendingParameter.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Sequence.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Sequence.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Status.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Status.init -> void
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Table.get -> string!
+MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Table.init -> void
+MsgHatch.Data.EFCore.Providers.EntityFrameworkStoreDialectExtensions
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.ClaimStatement(MsgHatch.Data.EFCore.Providers.ClaimStatementNames! names) -> string?
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.CustomizeEntity(Microsoft.EntityFrameworkCore.Metadata.IMutableEntityType! entity) -> void
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.ErrorCodeOf(System.Data.Common.DbException! exception) -> string?
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.ErrorTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.ErrorType?
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.HasSchemas.get -> bool
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.JsonColumnType.get -> string?
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.ProviderName.get -> string!
+MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect.TextCollation.get -> string?
+override MsgHatch.Data.EFCore.Providers.ClaimStatementNames.Equals(object? obj) -> bool
+override MsgHatch.Data.EFCore.Providers.ClaimStatementNames.GetHashCode() -> int
+override MsgHatch.Data.EFCore.Providers.ClaimStatementNames.ToString() -> string!
+static MsgHatch.Data.EFCore.DependencyInjection.EntityFrameworkMigrationExtensions.MigrateMsgHatchAsync(this System.IServiceProvider! services, System.Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder!>? configure = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static MsgHatch.Data.EFCore.DependencyInjection.EntityFrameworkMigrationExtensions.ScriptMsgHatchMigrations(this System.IServiceProvider! services) -> string!
+static MsgHatch.Data.EFCore.DependencyInjection.EntityFrameworkStoreExtensions.UseEntityFrameworkStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder!>! configure, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.DependencyInjection.EntityFrameworkStoreExtensions.UseEntityFrameworkStores<TContext>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder!>! configure, System.Action<MsgHatch.Data.EFCore.EntityFrameworkStoreOptions!>? configureOptions = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.EFCore.MsgHatchModelBuilderExtensions.MapMsgHatchInbox(this Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder, Microsoft.EntityFrameworkCore.DbContext! context) -> Microsoft.EntityFrameworkCore.ModelBuilder!
+static MsgHatch.Data.EFCore.Providers.ClaimStatementNames.operator !=(MsgHatch.Data.EFCore.Providers.ClaimStatementNames? left, MsgHatch.Data.EFCore.Providers.ClaimStatementNames? right) -> bool
+static MsgHatch.Data.EFCore.Providers.ClaimStatementNames.operator ==(MsgHatch.Data.EFCore.Providers.ClaimStatementNames? left, MsgHatch.Data.EFCore.Providers.ClaimStatementNames? right) -> bool
+static MsgHatch.Data.EFCore.Providers.EntityFrameworkStoreDialectExtensions.UseEntityFrameworkStoreDialect(this Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! builder, MsgHatch.Data.EFCore.Providers.IEntityFrameworkStoreDialect! dialect) -> Microsoft.EntityFrameworkCore.DbContextOptionsBuilder!

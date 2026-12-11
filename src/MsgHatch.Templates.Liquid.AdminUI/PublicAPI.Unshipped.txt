@@ -1,0 +1,43 @@
+#nullable enable
+const MsgHatch.Templates.Liquid.AdminUI.LiquidTemplateEditor.EngineName = "liquid" -> string!
+const MsgHatch.Templates.Liquid.AdminUI.LiquidTokenizer.LiquidTagMessage = "A template must not have a {% liquid %} tag, because the Liquid engine refuses each liquid tag." -> string!
+const MsgHatch.Templates.Liquid.AdminUI.LiquidTokenizer.OpenOutputMessage = "Each {{ must have a closing }}. This {{ has none." -> string!
+const MsgHatch.Templates.Liquid.AdminUI.LiquidTokenizer.OpenTagMessage = "Each {% must have a closing %}. This {% has none." -> string!
+MsgHatch.Templates.Liquid.AdminUI.DependencyInjection.LiquidTemplateEditorExtensions
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Deconstruct(out MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind Kind, out int Start, out int Length) -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Equals(MsgHatch.Templates.Liquid.AdminUI.LiquidSpan other) -> bool
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Kind.get -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Kind.init -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Length.get -> int
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Length.init -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.LiquidSpan() -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.LiquidSpan(MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind Kind, int Start, int Length) -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Start.get -> int
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Start.init -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.Code = 6 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.Comment = 7 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.Delimiter = 1 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.FilterName = 3 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.Number = 5 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.Quoted = 4 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.Raw = 8 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.TagName = 2 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind.Text = 0 -> MsgHatch.Templates.Liquid.AdminUI.LiquidSpanKind
+MsgHatch.Templates.Liquid.AdminUI.LiquidTemplateEditor
+MsgHatch.Templates.Liquid.AdminUI.LiquidTemplateEditor.Dispose() -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidTemplateEditor.LiquidTemplateEditor() -> void
+MsgHatch.Templates.Liquid.AdminUI.LiquidTokenizer
+MsgHatch.Templates.Liquid.AdminUI._Imports
+MsgHatch.Templates.Liquid.AdminUI._Imports.Execute() -> void
+MsgHatch.Templates.Liquid.AdminUI._Imports._Imports() -> void
+override MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.GetHashCode() -> int
+override MsgHatch.Templates.Liquid.AdminUI.LiquidTemplateEditor.CanSaveAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<bool>
+static MsgHatch.Templates.Liquid.AdminUI.DependencyInjection.LiquidTemplateEditorExtensions.AddLiquidTemplateEditor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.operator !=(MsgHatch.Templates.Liquid.AdminUI.LiquidSpan left, MsgHatch.Templates.Liquid.AdminUI.LiquidSpan right) -> bool
+static MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.operator ==(MsgHatch.Templates.Liquid.AdminUI.LiquidSpan left, MsgHatch.Templates.Liquid.AdminUI.LiquidSpan right) -> bool
+static MsgHatch.Templates.Liquid.AdminUI.LiquidTokenizer.FindIssues(string! text) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!
+static MsgHatch.Templates.Liquid.AdminUI.LiquidTokenizer.Tokenize(string! text) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Liquid.AdminUI.LiquidSpan>!
+~override MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.Equals(object obj) -> bool
+~override MsgHatch.Templates.Liquid.AdminUI.LiquidSpan.ToString() -> string

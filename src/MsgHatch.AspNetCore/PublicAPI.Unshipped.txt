@@ -1,0 +1,19 @@
+#nullable enable
+MsgHatch.AspNetCore.DeliveryEndpointOptions
+MsgHatch.AspNetCore.DeliveryEndpointOptions.CanAccess.get -> System.Func<System.Security.Claims.ClaimsPrincipal!, MsgHatch.Domain.Identity.TenantId?, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>?
+MsgHatch.AspNetCore.DeliveryEndpointOptions.CanAccess.set -> void
+MsgHatch.AspNetCore.DeliveryEndpointOptions.DeliveryEndpointOptions() -> void
+MsgHatch.AspNetCore.DeliveryEndpoints
+MsgHatch.AspNetCore.RegistryEndpoints
+MsgHatch.AspNetCore.TenantEndpoints
+MsgHatch.AspNetCore.TrafficEndpoints
+MsgHatch.AspNetCore.TrafficHubOptions
+MsgHatch.AspNetCore.TrafficHubOptions.CanWatch.get -> System.Func<System.Security.Claims.ClaimsPrincipal!, string?, string?, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>?
+MsgHatch.AspNetCore.TrafficHubOptions.CanWatch.set -> void
+MsgHatch.AspNetCore.TrafficHubOptions.TrafficHubOptions() -> void
+static MsgHatch.AspNetCore.DeliveryEndpoints.MapMsgHatchDelivery(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! prefix = "/delivery", System.Action<MsgHatch.AspNetCore.DeliveryEndpointOptions!>? configure = null) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static MsgHatch.AspNetCore.DeliveryEndpoints.MapMsgHatchDeliveryContent(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! prefix = "/delivery", System.Action<MsgHatch.AspNetCore.DeliveryEndpointOptions!>? configure = null) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static MsgHatch.AspNetCore.DeliveryEndpoints.MapMsgHatchDeliveryGlobal(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! prefix = "/delivery", System.Action<MsgHatch.AspNetCore.DeliveryEndpointOptions!>? configure = null) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static MsgHatch.AspNetCore.RegistryEndpoints.MapMsgHatchRegistry(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! prefix = "/registry") -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static MsgHatch.AspNetCore.TenantEndpoints.MapMsgHatchTenants(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! prefix = "/tenants") -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static MsgHatch.AspNetCore.TrafficEndpoints.MapMsgHatchTraffic(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! pattern = "/hubs/traffic") -> Microsoft.AspNetCore.Builder.HubEndpointConventionBuilder!

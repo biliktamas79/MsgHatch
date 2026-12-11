@@ -6497,6 +6497,8 @@ Starting point: the commits of phases 65 to 68, and of each phase that the owner
    - The step of the prefix reservation goes away, because nuget.org reserved the prefix.
 4. After the publish, `PackageValidationBaselineVersion` becomes 1.0.0 in `Directory.Build.props`, and the example of section 5.6 becomes 1.0.0. A new library project sets an empty baseline in its project file until its first publish, and `AGENTS.md` gets this rule.
 5. Describe the phase: the root `README.md` with the install from nuget.org, and `AGENTS.md`.
+6. The commit of step 1 moves each line of the file `PublicAPI.Unshipped.txt` of each package into its file `PublicAPI.Shipped.txt`, so each Unshipped file has only the line `#nullable enable` (D544). From then on, a line of a Shipped file changes only in a new major version.
+7. The first publish sets `PackageValidationBaselineVersion` to 1.0.0 (step 4), so a pack from then on compares the public API with the published 1.0.0 (D544). The files of each package keep the rule of `AGENTS.md`: a change of a public member changes the Unshipped file in the same commit.
 
 Checks before the code:
 - Whether the package validation with a baseline reports a new interface member that has a default implementation. If it does, the rule of item 2 does not work. The probe of phase 75 answers this check (D459): with the .NET SDK 10.0.404 and a baseline package in a local folder, the package validation does not report such a member, so the rule of item 2 works. It gives the error CP0006 for a new interface member with no default implementation.

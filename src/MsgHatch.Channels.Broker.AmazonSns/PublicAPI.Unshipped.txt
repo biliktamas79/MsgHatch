@@ -1,0 +1,17 @@
+#nullable enable
+const MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient.MaxHeaders = 10 -> int
+const MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.SectionKey = "AmazonSns" -> string!
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient.AmazonSnsBrokerClient(Amazon.SimpleNotificationService.IAmazonSimpleNotificationService! sns, Microsoft.Extensions.Options.IOptions<MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions!>! options, Microsoft.Extensions.Logging.ILogger<MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient!>? logger = null, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient!>!>? classifiers = null) -> void
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient.PublishAsync(MsgHatch.Channels.Broker.BrokerPublish publish, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.AmazonSnsOptions() -> void
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.DefaultTopicArn.get -> string?
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.DefaultTopicArn.set -> void
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.Region.get -> string?
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.Region.set -> void
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.Topics.get -> System.Collections.Generic.Dictionary<string!, string!>!
+MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Channels.Broker.AmazonSns.DependencyInjection.AmazonSnsBrokerExtensions
+static MsgHatch.Channels.Broker.AmazonSns.DependencyInjection.AmazonSnsBrokerExtensions.UseAmazonSnsBroker(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Channels.Broker.AmazonSns.AmazonSnsOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

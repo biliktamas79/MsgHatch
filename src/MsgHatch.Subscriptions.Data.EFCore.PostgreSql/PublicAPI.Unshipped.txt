@@ -1,0 +1,3 @@
+#nullable enable
+MsgHatch.Subscriptions.Data.EFCore.PostgreSql.DependencyInjection.EntityFrameworkPostgreSqlSubscriptionStoreExtensions
+static MsgHatch.Subscriptions.Data.EFCore.PostgreSql.DependencyInjection.EntityFrameworkPostgreSqlSubscriptionStoreExtensions.UseEntityFrameworkPostgreSqlSubscriptionStore(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder!>? configureNpgsql = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

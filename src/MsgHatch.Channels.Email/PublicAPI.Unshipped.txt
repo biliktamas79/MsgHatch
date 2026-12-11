@@ -1,0 +1,90 @@
+#nullable enable
+const MsgHatch.Channels.Email.EmailSenderOptions.SectionKey = "EmailSender" -> string!
+MsgHatch.Channels.Email.DependencyInjection.EmailExtensions
+MsgHatch.Channels.Email.EmailAddress
+MsgHatch.Channels.Email.EmailAddress.<Clone>$() -> MsgHatch.Channels.Email.EmailAddress!
+MsgHatch.Channels.Email.EmailAddress.Address.get -> string!
+MsgHatch.Channels.Email.EmailAddress.Deconstruct(out string! Address, out string? Name) -> void
+MsgHatch.Channels.Email.EmailAddress.EmailAddress(string! Address, string? Name = null) -> void
+MsgHatch.Channels.Email.EmailAddress.Equals(MsgHatch.Channels.Email.EmailAddress? other) -> bool
+MsgHatch.Channels.Email.EmailAddress.Name.get -> string?
+MsgHatch.Channels.Email.EmailAddressJsonConverter
+MsgHatch.Channels.Email.EmailAddressJsonConverter.EmailAddressJsonConverter() -> void
+MsgHatch.Channels.Email.EmailChannel
+MsgHatch.Channels.Email.EmailChannelSettings
+MsgHatch.Channels.Email.EmailChannelSettings.Bcc.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
+MsgHatch.Channels.Email.EmailChannelSettings.Bcc.init -> void
+MsgHatch.Channels.Email.EmailChannelSettings.Cc.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
+MsgHatch.Channels.Email.EmailChannelSettings.Cc.init -> void
+MsgHatch.Channels.Email.EmailChannelSettings.Deconstruct(out string? Language, out MsgHatch.Channels.Email.EmailFormat Format, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? To, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Cc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Bcc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? ReplyTo) -> void
+MsgHatch.Channels.Email.EmailChannelSettings.EmailChannelSettings(string? Language = null, MsgHatch.Channels.Email.EmailFormat Format = MsgHatch.Channels.Email.EmailFormat.Html, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? To = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Cc = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Bcc = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? ReplyTo = null) -> void
+MsgHatch.Channels.Email.EmailChannelSettings.Equals(MsgHatch.Channels.Email.EmailChannelSettings? other) -> bool
+MsgHatch.Channels.Email.EmailChannelSettings.Format.get -> MsgHatch.Channels.Email.EmailFormat
+MsgHatch.Channels.Email.EmailChannelSettings.Format.init -> void
+MsgHatch.Channels.Email.EmailChannelSettings.Language.get -> string?
+MsgHatch.Channels.Email.EmailChannelSettings.Language.init -> void
+MsgHatch.Channels.Email.EmailChannelSettings.ReplyTo.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
+MsgHatch.Channels.Email.EmailChannelSettings.ReplyTo.init -> void
+MsgHatch.Channels.Email.EmailChannelSettings.To.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
+MsgHatch.Channels.Email.EmailChannelSettings.To.init -> void
+MsgHatch.Channels.Email.EmailFormat
+MsgHatch.Channels.Email.EmailFormat.Html = 0 -> MsgHatch.Channels.Email.EmailFormat
+MsgHatch.Channels.Email.EmailFormat.PlainText = 1 -> MsgHatch.Channels.Email.EmailFormat
+MsgHatch.Channels.Email.EmailMessage
+MsgHatch.Channels.Email.EmailMessage.<Clone>$() -> MsgHatch.Channels.Email.EmailMessage!
+MsgHatch.Channels.Email.EmailMessage.Bcc.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
+MsgHatch.Channels.Email.EmailMessage.Bcc.init -> void
+MsgHatch.Channels.Email.EmailMessage.Cc.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
+MsgHatch.Channels.Email.EmailMessage.Cc.init -> void
+MsgHatch.Channels.Email.EmailMessage.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>! To, out string! Subject, out string? HtmlBody, out string? TextBody, out MsgHatch.Channels.Email.EmailAddress? From, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Cc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Bcc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? ReplyTo) -> void
+MsgHatch.Channels.Email.EmailMessage.EmailMessage(System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>! To, string! Subject, string? HtmlBody, string? TextBody = null, MsgHatch.Channels.Email.EmailAddress? From = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Cc = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Bcc = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? ReplyTo = null) -> void
+MsgHatch.Channels.Email.EmailMessage.Equals(MsgHatch.Channels.Email.EmailMessage? other) -> bool
+MsgHatch.Channels.Email.EmailMessage.From.get -> MsgHatch.Channels.Email.EmailAddress?
+MsgHatch.Channels.Email.EmailMessage.From.init -> void
+MsgHatch.Channels.Email.EmailMessage.HtmlBody.get -> string?
+MsgHatch.Channels.Email.EmailMessage.HtmlBody.init -> void
+MsgHatch.Channels.Email.EmailMessage.ReplyTo.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
+MsgHatch.Channels.Email.EmailMessage.ReplyTo.init -> void
+MsgHatch.Channels.Email.EmailMessage.Subject.get -> string!
+MsgHatch.Channels.Email.EmailMessage.Subject.init -> void
+MsgHatch.Channels.Email.EmailMessage.TextBody.get -> string?
+MsgHatch.Channels.Email.EmailMessage.TextBody.init -> void
+MsgHatch.Channels.Email.EmailMessage.To.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>!
+MsgHatch.Channels.Email.EmailMessage.To.init -> void
+MsgHatch.Channels.Email.EmailSenderOptions
+MsgHatch.Channels.Email.EmailSenderOptions.EmailSenderOptions() -> void
+MsgHatch.Channels.Email.EmailSenderOptions.From.get -> string?
+MsgHatch.Channels.Email.EmailSenderOptions.From.set -> void
+MsgHatch.Channels.Email.EmailSenderOptions.ReplyTo.get -> string?
+MsgHatch.Channels.Email.EmailSenderOptions.ReplyTo.set -> void
+MsgHatch.Channels.Email.EmailSenderOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+MsgHatch.Channels.Email.IEmailClient
+MsgHatch.Channels.Email.IEmailClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Channels.Email.IEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+override MsgHatch.Channels.Email.EmailAddress.Equals(object? obj) -> bool
+override MsgHatch.Channels.Email.EmailAddress.GetHashCode() -> int
+override MsgHatch.Channels.Email.EmailAddress.ToString() -> string!
+override MsgHatch.Channels.Email.EmailAddressJsonConverter.Read(ref System.Text.Json.Utf8JsonReader reader, System.Type! typeToConvert, System.Text.Json.JsonSerializerOptions! options) -> MsgHatch.Channels.Email.EmailAddress!
+override MsgHatch.Channels.Email.EmailAddressJsonConverter.Write(System.Text.Json.Utf8JsonWriter! writer, MsgHatch.Channels.Email.EmailAddress! value, System.Text.Json.JsonSerializerOptions! options) -> void
+override MsgHatch.Channels.Email.EmailChannelSettings.<Clone>$() -> MsgHatch.Channels.Email.EmailChannelSettings!
+override MsgHatch.Channels.Email.EmailChannelSettings.Equals(object? obj) -> bool
+override MsgHatch.Channels.Email.EmailChannelSettings.GetHashCode() -> int
+override MsgHatch.Channels.Email.EmailChannelSettings.ToString() -> string!
+override MsgHatch.Channels.Email.EmailMessage.Equals(object? obj) -> bool
+override MsgHatch.Channels.Email.EmailMessage.GetHashCode() -> int
+override MsgHatch.Channels.Email.EmailMessage.ToString() -> string!
+override sealed MsgHatch.Channels.Email.EmailChannelSettings.Equals(MsgHatch.Domain.Routing.ChannelSettings? other) -> bool
+static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.AsEmail<TEvent, TPayload>(this MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>! payload, string! name, MsgHatch.Templates.ITemplateEngineFactory! engine, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<MsgHatch.Channels.Email.EmailMessage!>!>? configure = null, System.Action<MsgHatch.Channels.Email.EmailSenderOptions!>? sender = null) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!
+static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.AsEmail<TEvent, TPayload>(this MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>! payload, string! name, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<MsgHatch.Channels.Email.EmailMessage!>!>? configure = null, System.Action<MsgHatch.Channels.Email.EmailSenderOptions!>? sender = null) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!
+static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.UseEmailClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Channels.Email.IEmailClient!>! factory) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.UseEmailClient<TClient>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.WithEmailHealthCheck(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Domain.Health.ChannelCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.Email.EmailAddress.Create(string? text) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Channels.Email.EmailAddress!>
+static MsgHatch.Channels.Email.EmailAddress.operator !=(MsgHatch.Channels.Email.EmailAddress? left, MsgHatch.Channels.Email.EmailAddress? right) -> bool
+static MsgHatch.Channels.Email.EmailAddress.operator ==(MsgHatch.Channels.Email.EmailAddress? left, MsgHatch.Channels.Email.EmailAddress? right) -> bool
+static MsgHatch.Channels.Email.EmailChannelSettings.operator !=(MsgHatch.Channels.Email.EmailChannelSettings? left, MsgHatch.Channels.Email.EmailChannelSettings? right) -> bool
+static MsgHatch.Channels.Email.EmailChannelSettings.operator ==(MsgHatch.Channels.Email.EmailChannelSettings? left, MsgHatch.Channels.Email.EmailChannelSettings? right) -> bool
+static MsgHatch.Channels.Email.EmailMessage.operator !=(MsgHatch.Channels.Email.EmailMessage? left, MsgHatch.Channels.Email.EmailMessage? right) -> bool
+static MsgHatch.Channels.Email.EmailMessage.operator ==(MsgHatch.Channels.Email.EmailMessage? left, MsgHatch.Channels.Email.EmailMessage? right) -> bool
+static readonly MsgHatch.Channels.Email.EmailChannel.Descriptor -> MsgHatch.Domain.Routing.ChannelDescriptor<MsgHatch.Channels.Email.EmailChannelSettings!>!
+static readonly MsgHatch.Channels.Email.EmailChannel.Id -> MsgHatch.Domain.Identity.ChannelId

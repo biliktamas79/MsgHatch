@@ -41,6 +41,9 @@ dotnet_naming_style.underscore_camel.capitalization = camel_case
 dotnet_diagnostic.IDE1006.severity = error
 dotnet_diagnostic.CA2007.severity = none
 dotnet_diagnostic.RS0030.severity = error
+# The freeze keeps the setup methods of D62 with their optional parameter setupMethod (D544).
+dotnet_diagnostic.RS0026.severity = none
+dotnet_diagnostic.RS0027.severity = none
 
 [src/*.Api.Client/**.cs]
 dotnet_diagnostic.CA2007.severity = error

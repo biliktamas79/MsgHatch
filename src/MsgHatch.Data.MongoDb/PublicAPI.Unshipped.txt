@@ -1,0 +1,59 @@
+#nullable enable
+const MsgHatch.Data.MongoDb.MongoDbInboxStore.CollectionName = "MsgHatchInbox" -> string!
+const MsgHatch.Data.MongoDb.MongoDbOutboxStore.ChannelStateCollectionName = "MsgHatchChannelState" -> string!
+const MsgHatch.Data.MongoDb.MongoDbOutboxStore.CollectionName = "MsgHatchOutbox" -> string!
+const MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.ChannelEntryCollectionName = "MsgHatchChannelEntry" -> string!
+const MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.MessageTypeEntryCollectionName = "MsgHatchMessageTypeEntry" -> string!
+const MsgHatch.Data.MongoDb.MongoDbStoreOptions.DefaultDatabaseName = "msghatch" -> string!
+const MsgHatch.Data.MongoDb.MongoDbStoreOptions.SectionKey = "MongoDb" -> string!
+const MsgHatch.Data.MongoDb.MongoDbTenantRegistryStore.TenantEntryCollectionName = "MsgHatchTenantEntry" -> string!
+MsgHatch.Data.MongoDb.DependencyInjection.MongoDbDispatchSignalExtensions
+MsgHatch.Data.MongoDb.DependencyInjection.MongoDbStoreExtensions
+MsgHatch.Data.MongoDb.MongoDbInboxStore
+MsgHatch.Data.MongoDb.MongoDbInboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbInboxStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>
+MsgHatch.Data.MongoDb.MongoDbInboxStore.CompleteAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.DateTime triedAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbInboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.MongoDb.MongoDbInboxStore.FailAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, string! error, System.DateTime triedAtUtc, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbInboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Inbox.IInboxStore!
+MsgHatch.Data.MongoDb.MongoDbInboxStore.MongoDbInboxStore(MongoDB.Driver.IMongoDatabase! database, System.TimeSpan writeTimeout, MsgHatch.Domain.Persistence.MsgHatchJson! json) -> void
+MsgHatch.Data.MongoDb.MongoDbInboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.MongoDb.MongoDbInboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.ClaimDueAsync(MsgHatch.Domain.Identity.ChannelId channel, int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.OutgoingMessage!>!>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.For(MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Domain.Outbox.IOutboxStore!
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.MongoDbOutboxStore(MongoDB.Driver.IMongoDatabase! database, System.TimeSpan writeTimeout, MsgHatch.Domain.Persistence.MsgHatchJson! json) -> void
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.RecordTryAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, MsgHatch.Domain.Delivery.PublishTry! publishTry, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<int>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.MongoDb.MongoDbOutboxStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<bool>>
+MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore
+MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.DeleteChannelEntryAsync(MsgHatch.Domain.Identity.ChannelId channel, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.DeleteMessageTypeEntryAsync(MsgHatch.Domain.Identity.MessageType type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.GetEntriesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.RegistryEntries!>>
+MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.MongoDbRegistrySettingsStore(MongoDB.Driver.IMongoDatabase! database, System.TimeSpan writeTimeout) -> void
+MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.SaveChannelEntryAsync(MsgHatch.Domain.Routing.ChannelEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbRegistrySettingsStore.SaveMessageTypeEntryAsync(MsgHatch.Domain.Routing.MessageTypeEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbStoreOptions
+MsgHatch.Data.MongoDb.MongoDbStoreOptions.ConnectionString.get -> string!
+MsgHatch.Data.MongoDb.MongoDbStoreOptions.ConnectionString.set -> void
+MsgHatch.Data.MongoDb.MongoDbStoreOptions.DatabaseName.get -> string!
+MsgHatch.Data.MongoDb.MongoDbStoreOptions.DatabaseName.set -> void
+MsgHatch.Data.MongoDb.MongoDbStoreOptions.MongoDbStoreOptions() -> void
+MsgHatch.Data.MongoDb.MongoDbStoreOptions.WriteTimeout.get -> System.TimeSpan
+MsgHatch.Data.MongoDb.MongoDbStoreOptions.WriteTimeout.set -> void
+MsgHatch.Data.MongoDb.MongoDbTenantRegistryStore
+MsgHatch.Data.MongoDb.MongoDbTenantRegistryStore.DeleteTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Data.MongoDb.MongoDbTenantRegistryStore.GetTenantAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Persistence.TenantEntry?>>
+MsgHatch.Data.MongoDb.MongoDbTenantRegistryStore.GetTenantsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!>>
+MsgHatch.Data.MongoDb.MongoDbTenantRegistryStore.MongoDbTenantRegistryStore(MongoDB.Driver.IMongoDatabase! database, System.TimeSpan writeTimeout) -> void
+MsgHatch.Data.MongoDb.MongoDbTenantRegistryStore.SaveTenantAsync(MsgHatch.Domain.Persistence.TenantEntry! entry, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+static MsgHatch.Data.MongoDb.DependencyInjection.MongoDbDispatchSignalExtensions.UseMongoDbDispatchSignal(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Data.MongoDb.DependencyInjection.MongoDbStoreExtensions.UseMongoDbStores(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Data.MongoDb.MongoDbStoreOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

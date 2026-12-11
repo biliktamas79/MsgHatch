@@ -1,0 +1,11 @@
+#nullable enable
+const MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions.SectionKey = "RabbitMqSignal" -> string!
+MsgHatch.Dispatch.RabbitMq.DependencyInjection.RabbitMqSignalExtensions
+MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions
+MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions.ExchangeName.get -> string!
+MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions.ExchangeName.set -> void
+MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions.RabbitMqSignalOptions() -> void
+MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions.Uri.get -> System.Uri?
+MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions.Uri.set -> void
+MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+static MsgHatch.Dispatch.RabbitMq.DependencyInjection.RabbitMqSignalExtensions.UseRabbitMqDispatchSignal(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Dispatch.RabbitMq.RabbitMqSignalOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

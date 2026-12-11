@@ -1,0 +1,18 @@
+#nullable enable
+const MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.SectionKey = "SubscriptionApiClient" -> string!
+MsgHatch.Subscriptions.Api.Client.DependencyInjection.SubscriptionApiClientExtensions
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.BaseAddress.get -> System.Uri?
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.BaseAddress.set -> void
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.Prefix.get -> string!
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.Prefix.set -> void
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.SubscriptionApiClientOptions() -> void
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.Timeout.set -> void
+MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
+static MsgHatch.Subscriptions.Api.Client.DependencyInjection.SubscriptionApiClientExtensions.UseSubscriptionApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.Api.Client.DependencyInjection.SubscriptionApiClientExtensions.UseSubscriptionApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.Api.Client.DependencyInjection.SubscriptionApiClientExtensions.UseSubscriptionCommandsApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.Api.Client.DependencyInjection.SubscriptionApiClientExtensions.UseSubscriptionCommandsApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.Api.Client.DependencyInjection.SubscriptionApiClientExtensions.UseSubscriptionQueriesApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Subscriptions.Api.Client.SubscriptionApiClientOptions!>? configure = null, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Subscriptions.Api.Client.DependencyInjection.SubscriptionApiClientExtensions.UseSubscriptionQueriesApiClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Uri! baseAddress, System.Action<Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!>? configureHttp = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

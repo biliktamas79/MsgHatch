@@ -1,0 +1,3 @@
+#nullable enable
+MsgHatch.Subscriptions.Data.EFCore.MySql.DependencyInjection.EntityFrameworkMySqlSubscriptionStoreExtensions
+static MsgHatch.Subscriptions.Data.EFCore.MySql.DependencyInjection.EntityFrameworkMySqlSubscriptionStoreExtensions.UseEntityFrameworkMySqlSubscriptionStore(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! connectionString, System.Action<Microsoft.EntityFrameworkCore.Infrastructure.MySqlDbContextOptionsBuilder!>? configureMySql = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

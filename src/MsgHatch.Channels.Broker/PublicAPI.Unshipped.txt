@@ -1,0 +1,64 @@
+#nullable enable
+MsgHatch.Channels.Broker.BrokerChannel
+MsgHatch.Channels.Broker.BrokerChannelSettings
+MsgHatch.Channels.Broker.BrokerChannelSettings.BrokerChannelSettings(System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers = null) -> void
+MsgHatch.Channels.Broker.BrokerChannelSettings.Deconstruct(out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+MsgHatch.Channels.Broker.BrokerChannelSettings.Equals(MsgHatch.Channels.Broker.BrokerChannelSettings? other) -> bool
+MsgHatch.Channels.Broker.BrokerChannelSettings.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+MsgHatch.Channels.Broker.BrokerChannelSettings.Headers.init -> void
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.BrokerEnvelope(TPayload! Payload, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers = null) -> void
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Deconstruct(out TPayload! Payload, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Equals(MsgHatch.Channels.Broker.BrokerEnvelope<TPayload!>? other) -> bool
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Headers.init -> void
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Payload.get -> TPayload!
+MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Payload.init -> void
+MsgHatch.Channels.Broker.BrokerPublish
+MsgHatch.Channels.Broker.BrokerPublish.BrokerPublish() -> void
+MsgHatch.Channels.Broker.BrokerPublish.BrokerPublish(System.Guid MessageId, MsgHatch.Domain.Identity.TenantId? Tenant, string! ContentType, object! Payload, System.Text.Json.Serialization.Metadata.JsonTypeInfo! PayloadJson, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Headers) -> void
+MsgHatch.Channels.Broker.BrokerPublish.ContentType.get -> string!
+MsgHatch.Channels.Broker.BrokerPublish.ContentType.init -> void
+MsgHatch.Channels.Broker.BrokerPublish.Deconstruct(out System.Guid MessageId, out MsgHatch.Domain.Identity.TenantId? Tenant, out string! ContentType, out object! Payload, out System.Text.Json.Serialization.Metadata.JsonTypeInfo! PayloadJson, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Headers) -> void
+MsgHatch.Channels.Broker.BrokerPublish.Equals(MsgHatch.Channels.Broker.BrokerPublish other) -> bool
+MsgHatch.Channels.Broker.BrokerPublish.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+MsgHatch.Channels.Broker.BrokerPublish.Headers.init -> void
+MsgHatch.Channels.Broker.BrokerPublish.MessageId.get -> System.Guid
+MsgHatch.Channels.Broker.BrokerPublish.MessageId.init -> void
+MsgHatch.Channels.Broker.BrokerPublish.Payload.get -> object!
+MsgHatch.Channels.Broker.BrokerPublish.Payload.init -> void
+MsgHatch.Channels.Broker.BrokerPublish.PayloadJson.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo!
+MsgHatch.Channels.Broker.BrokerPublish.PayloadJson.init -> void
+MsgHatch.Channels.Broker.BrokerPublish.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Channels.Broker.BrokerPublish.Tenant.init -> void
+MsgHatch.Channels.Broker.DependencyInjection.BrokerExtensions
+MsgHatch.Channels.Broker.IBrokerClient
+MsgHatch.Channels.Broker.IBrokerClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Channels.Broker.IBrokerClient.PublishAsync(MsgHatch.Channels.Broker.BrokerPublish publish, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Broker.IBrokerEnvelope
+MsgHatch.Channels.Broker.IBrokerEnvelope.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+MsgHatch.Channels.Broker.IBrokerEnvelope.Payload.get -> object!
+override MsgHatch.Channels.Broker.BrokerChannelSettings.<Clone>$() -> MsgHatch.Channels.Broker.BrokerChannelSettings!
+override MsgHatch.Channels.Broker.BrokerChannelSettings.Equals(object? obj) -> bool
+override MsgHatch.Channels.Broker.BrokerChannelSettings.GetHashCode() -> int
+override MsgHatch.Channels.Broker.BrokerChannelSettings.ToString() -> string!
+override MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Equals(object? obj) -> bool
+override MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.GetHashCode() -> int
+override MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.ToString() -> string!
+override MsgHatch.Channels.Broker.BrokerPublish.GetHashCode() -> int
+override sealed MsgHatch.Channels.Broker.BrokerChannelSettings.Equals(MsgHatch.Domain.Routing.ChannelSettings? other) -> bool
+static MsgHatch.Channels.Broker.BrokerChannelSettings.operator !=(MsgHatch.Channels.Broker.BrokerChannelSettings? left, MsgHatch.Channels.Broker.BrokerChannelSettings? right) -> bool
+static MsgHatch.Channels.Broker.BrokerChannelSettings.operator ==(MsgHatch.Channels.Broker.BrokerChannelSettings? left, MsgHatch.Channels.Broker.BrokerChannelSettings? right) -> bool
+static MsgHatch.Channels.Broker.BrokerPublish.operator !=(MsgHatch.Channels.Broker.BrokerPublish left, MsgHatch.Channels.Broker.BrokerPublish right) -> bool
+static MsgHatch.Channels.Broker.BrokerPublish.operator ==(MsgHatch.Channels.Broker.BrokerPublish left, MsgHatch.Channels.Broker.BrokerPublish right) -> bool
+static MsgHatch.Channels.Broker.DependencyInjection.BrokerExtensions.AsBroker<TEvent, TPayload>(this MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload!>! payload, string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Channels.Broker.BrokerEnvelope<TPayload!>!>! json, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<MsgHatch.Channels.Broker.BrokerEnvelope<TPayload!>!>!>? configure = null) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload!>!
+static MsgHatch.Channels.Broker.DependencyInjection.BrokerExtensions.UseBrokerClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Channels.Broker.IBrokerClient!>! factory) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.Broker.DependencyInjection.BrokerExtensions.UseBrokerClient<TClient>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.Broker.DependencyInjection.BrokerExtensions.WithBrokerHealthCheck(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Domain.Health.ChannelCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static readonly MsgHatch.Channels.Broker.BrokerChannel.Descriptor -> MsgHatch.Domain.Routing.ChannelDescriptor<MsgHatch.Channels.Broker.BrokerChannelSettings!>!
+static readonly MsgHatch.Channels.Broker.BrokerChannel.Id -> MsgHatch.Domain.Identity.ChannelId
+~MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.<Clone>$() -> MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>!
+~override MsgHatch.Channels.Broker.BrokerPublish.Equals(object obj) -> bool
+~override MsgHatch.Channels.Broker.BrokerPublish.ToString() -> string
+~static MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.operator !=(MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>? left, MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>? right) -> bool
+~static MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.operator ==(MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>? left, MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>? right) -> bool

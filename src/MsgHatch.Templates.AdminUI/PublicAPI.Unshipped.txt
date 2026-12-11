@@ -1,0 +1,143 @@
+#nullable enable
+const MsgHatch.Templates.AdminUI.TemplateAdminRoutes.List = "/msghatch/templates" -> string!
+MsgHatch.Templates.AdminUI.DependencyInjection.TemplatesAdminUIExtensions
+MsgHatch.Templates.AdminUI.HighlightedTextArea
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Changed.get -> bool
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Changed.set -> void
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Disabled.get -> bool
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Disabled.set -> void
+MsgHatch.Templates.AdminUI.HighlightedTextArea.DisposeAsync() -> System.Threading.Tasks.ValueTask
+MsgHatch.Templates.AdminUI.HighlightedTextArea.HighlightedTextArea() -> void
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Invalid.get -> bool
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Invalid.set -> void
+MsgHatch.Templates.AdminUI.HighlightedTextArea.ReadOnly.get -> bool
+MsgHatch.Templates.AdminUI.HighlightedTextArea.ReadOnly.set -> void
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Segments.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.AdminUI.TextSegment>!
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Segments.set -> void
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Text.get -> string!
+MsgHatch.Templates.AdminUI.HighlightedTextArea.Text.set -> void
+MsgHatch.Templates.AdminUI.HighlightedTextArea.TextChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
+MsgHatch.Templates.AdminUI.HighlightedTextArea.TextChanged.set -> void
+MsgHatch.Templates.AdminUI.HtmlSpan
+MsgHatch.Templates.AdminUI.HtmlSpan.Deconstruct(out MsgHatch.Templates.AdminUI.HtmlSpanKind Kind, out int Start, out int Length) -> void
+MsgHatch.Templates.AdminUI.HtmlSpan.Equals(MsgHatch.Templates.AdminUI.HtmlSpan other) -> bool
+MsgHatch.Templates.AdminUI.HtmlSpan.HtmlSpan() -> void
+MsgHatch.Templates.AdminUI.HtmlSpan.HtmlSpan(MsgHatch.Templates.AdminUI.HtmlSpanKind Kind, int Start, int Length) -> void
+MsgHatch.Templates.AdminUI.HtmlSpan.Kind.get -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpan.Kind.init -> void
+MsgHatch.Templates.AdminUI.HtmlSpan.Length.get -> int
+MsgHatch.Templates.AdminUI.HtmlSpan.Length.init -> void
+MsgHatch.Templates.AdminUI.HtmlSpan.Start.get -> int
+MsgHatch.Templates.AdminUI.HtmlSpan.Start.init -> void
+MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpanKind.AttributeName = 3 -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpanKind.AttributeValue = 4 -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpanKind.Comment = 5 -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpanKind.Entity = 6 -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpanKind.Markup = 1 -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpanKind.TagName = 2 -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlSpanKind.Text = 0 -> MsgHatch.Templates.AdminUI.HtmlSpanKind
+MsgHatch.Templates.AdminUI.HtmlTokenizer
+MsgHatch.Templates.AdminUI.PlainTemplateEditor
+MsgHatch.Templates.AdminUI.PlainTemplateEditor.PlainTemplateEditor() -> void
+MsgHatch.Templates.AdminUI.TemplateAdminRoutes
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails.Lookup.set -> void
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails.TemplateDeleteDetails() -> void
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails.Version.get -> long
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails.Version.set -> void
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails.VersionText.get -> string?
+MsgHatch.Templates.AdminUI.TemplateDeleteDetails.VersionText.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditorBase
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Changed.get -> bool
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Changed.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditorBase.CheckAsync(string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Disabled.get -> bool
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Disabled.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Issues.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Issues.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Lookup.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditorBase.TemplateEditorBase() -> void
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Text.get -> string!
+MsgHatch.Templates.AdminUI.TemplateEditorBase.Text.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditorBase.TextChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
+MsgHatch.Templates.AdminUI.TemplateEditorBase.TextChanged.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditPage
+MsgHatch.Templates.AdminUI.TemplateEditPage.CompanyId.get -> string?
+MsgHatch.Templates.AdminUI.TemplateEditPage.CompanyId.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditPage.KindName.get -> string!
+MsgHatch.Templates.AdminUI.TemplateEditPage.KindName.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditPage.Language.get -> string!
+MsgHatch.Templates.AdminUI.TemplateEditPage.Language.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditPage.Part.get -> string!
+MsgHatch.Templates.AdminUI.TemplateEditPage.Part.set -> void
+MsgHatch.Templates.AdminUI.TemplateEditPage.TemplateEditPage() -> void
+MsgHatch.Templates.AdminUI.TemplateEditPage.TypeName.get -> string!
+MsgHatch.Templates.AdminUI.TemplateEditPage.TypeName.set -> void
+MsgHatch.Templates.AdminUI.TemplateListPage
+MsgHatch.Templates.AdminUI.TemplateListPage.TemplateListPage() -> void
+MsgHatch.Templates.AdminUI.TemplateMetadata
+MsgHatch.Templates.AdminUI.TemplateMetadata.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.TemplateMetadata.Lookup.set -> void
+MsgHatch.Templates.AdminUI.TemplateMetadata.TemplateMetadata() -> void
+MsgHatch.Templates.AdminUI.TemplateMetadata.Version.get -> long
+MsgHatch.Templates.AdminUI.TemplateMetadata.Version.set -> void
+MsgHatch.Templates.AdminUI.TemplateMetadata.VersionText.get -> string?
+MsgHatch.Templates.AdminUI.TemplateMetadata.VersionText.set -> void
+MsgHatch.Templates.AdminUI.TemplatePreviewPane
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.Dispose() -> void
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.HasSample.get -> bool
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.HasSample.set -> void
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.Lookup.set -> void
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.TemplatePreviewPane() -> void
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.Text.get -> string!
+MsgHatch.Templates.AdminUI.TemplatePreviewPane.Text.set -> void
+MsgHatch.Templates.AdminUI.TemplateViewPage
+MsgHatch.Templates.AdminUI.TemplateViewPage.CompanyId.get -> string?
+MsgHatch.Templates.AdminUI.TemplateViewPage.CompanyId.set -> void
+MsgHatch.Templates.AdminUI.TemplateViewPage.KindName.get -> string!
+MsgHatch.Templates.AdminUI.TemplateViewPage.KindName.set -> void
+MsgHatch.Templates.AdminUI.TemplateViewPage.Language.get -> string!
+MsgHatch.Templates.AdminUI.TemplateViewPage.Language.set -> void
+MsgHatch.Templates.AdminUI.TemplateViewPage.Part.get -> string!
+MsgHatch.Templates.AdminUI.TemplateViewPage.Part.set -> void
+MsgHatch.Templates.AdminUI.TemplateViewPage.TemplateViewPage() -> void
+MsgHatch.Templates.AdminUI.TemplateViewPage.TypeName.get -> string!
+MsgHatch.Templates.AdminUI.TemplateViewPage.TypeName.set -> void
+MsgHatch.Templates.AdminUI.TextSegment
+MsgHatch.Templates.AdminUI.TextSegment.CssClass.get -> string!
+MsgHatch.Templates.AdminUI.TextSegment.CssClass.init -> void
+MsgHatch.Templates.AdminUI.TextSegment.Deconstruct(out int Start, out int Length, out string! CssClass, out string? Mark) -> void
+MsgHatch.Templates.AdminUI.TextSegment.Equals(MsgHatch.Templates.AdminUI.TextSegment other) -> bool
+MsgHatch.Templates.AdminUI.TextSegment.Length.get -> int
+MsgHatch.Templates.AdminUI.TextSegment.Length.init -> void
+MsgHatch.Templates.AdminUI.TextSegment.Mark.get -> string?
+MsgHatch.Templates.AdminUI.TextSegment.Mark.init -> void
+MsgHatch.Templates.AdminUI.TextSegment.Start.get -> int
+MsgHatch.Templates.AdminUI.TextSegment.Start.init -> void
+MsgHatch.Templates.AdminUI.TextSegment.TextSegment() -> void
+MsgHatch.Templates.AdminUI.TextSegment.TextSegment(int Start, int Length, string! CssClass, string? Mark = null) -> void
+MsgHatch.Templates.AdminUI._Imports
+MsgHatch.Templates.AdminUI._Imports.Execute() -> void
+MsgHatch.Templates.AdminUI._Imports._Imports() -> void
+override MsgHatch.Templates.AdminUI.HtmlSpan.GetHashCode() -> int
+override MsgHatch.Templates.AdminUI.TextSegment.GetHashCode() -> int
+static MsgHatch.Templates.AdminUI.DependencyInjection.TemplatesAdminUIExtensions.AddMsgHatchTemplatesAdminUI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.Templates.AdminUI.DependencyInjection.TemplatesAdminUIExtensions.AddTemplateEditor<TEditor>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! engine) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.Templates.AdminUI.HtmlSpan.operator !=(MsgHatch.Templates.AdminUI.HtmlSpan left, MsgHatch.Templates.AdminUI.HtmlSpan right) -> bool
+static MsgHatch.Templates.AdminUI.HtmlSpan.operator ==(MsgHatch.Templates.AdminUI.HtmlSpan left, MsgHatch.Templates.AdminUI.HtmlSpan right) -> bool
+static MsgHatch.Templates.AdminUI.HtmlTokenizer.CssClassOf(MsgHatch.Templates.AdminUI.HtmlSpanKind kind) -> string!
+static MsgHatch.Templates.AdminUI.HtmlTokenizer.Tokenize(string! text) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.AdminUI.HtmlSpan>!
+static MsgHatch.Templates.AdminUI.TemplateAdminRoutes.Edit(MsgHatch.Templates.TemplateLookup lookup) -> string!
+static MsgHatch.Templates.AdminUI.TemplateAdminRoutes.View(MsgHatch.Templates.TemplateLookup lookup) -> string!
+static MsgHatch.Templates.AdminUI.TemplateEditorBase.TextOf(MsgHatch.Templates.TemplateIssue! issue) -> string!
+static MsgHatch.Templates.AdminUI.TextSegment.operator !=(MsgHatch.Templates.AdminUI.TextSegment left, MsgHatch.Templates.AdminUI.TextSegment right) -> bool
+static MsgHatch.Templates.AdminUI.TextSegment.operator ==(MsgHatch.Templates.AdminUI.TextSegment left, MsgHatch.Templates.AdminUI.TextSegment right) -> bool
+virtual MsgHatch.Templates.AdminUI.TemplateEditorBase.CanSaveAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<bool>
+~override MsgHatch.Templates.AdminUI.HtmlSpan.Equals(object obj) -> bool
+~override MsgHatch.Templates.AdminUI.HtmlSpan.ToString() -> string
+~override MsgHatch.Templates.AdminUI.TextSegment.Equals(object obj) -> bool
+~override MsgHatch.Templates.AdminUI.TextSegment.ToString() -> string

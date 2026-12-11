@@ -1,0 +1,45 @@
+#nullable enable
+MsgHatch.Channels.SignalR.DependencyInjection.SignalRExtensions
+MsgHatch.Channels.SignalR.ISignalREnvelope
+MsgHatch.Channels.SignalR.ISignalREnvelope.Payload.get -> object!
+MsgHatch.Channels.SignalR.SignalRChannel
+MsgHatch.Channels.SignalR.SignalRChannelSettings
+MsgHatch.Channels.SignalR.SignalRChannelSettings.Deconstruct(out string? Language) -> void
+MsgHatch.Channels.SignalR.SignalRChannelSettings.Equals(MsgHatch.Channels.SignalR.SignalRChannelSettings? other) -> bool
+MsgHatch.Channels.SignalR.SignalRChannelSettings.Language.get -> string?
+MsgHatch.Channels.SignalR.SignalRChannelSettings.Language.init -> void
+MsgHatch.Channels.SignalR.SignalRChannelSettings.SignalRChannelSettings(string? Language = null) -> void
+MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>
+MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.Deconstruct(out TPayload! Payload) -> void
+MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.Payload.get -> TPayload!
+MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.Payload.init -> void
+MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.SignalREnvelope(TPayload! Payload) -> void
+MsgHatch.Channels.SignalR.SignalRGroups
+MsgHatch.Channels.SignalR.SignalRTransport<THub>
+MsgHatch.Channels.SignalR.SignalRTransport<THub>.Channel.get -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Channels.SignalR.SignalRTransport<THub>.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Channels.SignalR.SignalRTransport<THub>.SendAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, string? redirectTo, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.SignalR.SignalRTransport<THub>.SignalRTransport(Microsoft.AspNetCore.SignalR.IHubContext<THub!>! hub, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.SignalR.SignalRTransport<THub!>!>!>? classifiers = null) -> void
+MsgHatch.Channels.SignalR.SignalRUsers
+override MsgHatch.Channels.SignalR.SignalRChannelSettings.<Clone>$() -> MsgHatch.Channels.SignalR.SignalRChannelSettings!
+override MsgHatch.Channels.SignalR.SignalRChannelSettings.Equals(object? obj) -> bool
+override MsgHatch.Channels.SignalR.SignalRChannelSettings.GetHashCode() -> int
+override MsgHatch.Channels.SignalR.SignalRChannelSettings.ToString() -> string!
+override MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.Equals(object? obj) -> bool
+override MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.GetHashCode() -> int
+override MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.ToString() -> string!
+override sealed MsgHatch.Channels.SignalR.SignalRChannelSettings.Equals(MsgHatch.Domain.Routing.ChannelSettings? other) -> bool
+static MsgHatch.Channels.SignalR.DependencyInjection.SignalRExtensions.AsSignalR<TEvent, TPayload>(this MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload!>! payload, string! name, int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Channels.SignalR.SignalREnvelope<TPayload!>!>! json, System.Action<MsgHatch.Domain.DependencyInjection.ChannelBuilder<MsgHatch.Channels.SignalR.SignalREnvelope<TPayload!>!>!>? configure = null) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload!>!
+static MsgHatch.Channels.SignalR.DependencyInjection.SignalRExtensions.UseSignalR<THub>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.SignalR.DependencyInjection.SignalRExtensions.WithSignalRHealthCheck(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Domain.Health.ChannelCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.SignalR.SignalRChannelSettings.operator !=(MsgHatch.Channels.SignalR.SignalRChannelSettings? left, MsgHatch.Channels.SignalR.SignalRChannelSettings? right) -> bool
+static MsgHatch.Channels.SignalR.SignalRChannelSettings.operator ==(MsgHatch.Channels.SignalR.SignalRChannelSettings? left, MsgHatch.Channels.SignalR.SignalRChannelSettings? right) -> bool
+static MsgHatch.Channels.SignalR.SignalRGroups.ForCompany(MsgHatch.Domain.Identity.TenantId? tenant, MsgHatch.Domain.Identity.CompanyId company) -> string!
+static MsgHatch.Channels.SignalR.SignalRGroups.ForTenant(MsgHatch.Domain.Identity.TenantId? tenant) -> string!
+static MsgHatch.Channels.SignalR.SignalRUsers.ForUser(MsgHatch.Domain.Identity.TenantId? tenant, MsgHatch.Domain.Identity.UserId user) -> string!
+static readonly MsgHatch.Channels.SignalR.SignalRChannel.Descriptor -> MsgHatch.Domain.Routing.ChannelDescriptor<MsgHatch.Channels.SignalR.SignalRChannelSettings!>!
+static readonly MsgHatch.Channels.SignalR.SignalRChannel.Id -> MsgHatch.Domain.Identity.ChannelId
+~MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.<Clone>$() -> MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>!
+~MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.Equals(MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>? other) -> bool
+~static MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.operator !=(MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>? left, MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>? right) -> bool
+~static MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>.operator ==(MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>? left, MsgHatch.Channels.SignalR.SignalREnvelope<TPayload>? right) -> bool

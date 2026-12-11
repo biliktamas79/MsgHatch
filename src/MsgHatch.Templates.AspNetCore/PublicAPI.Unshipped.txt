@@ -1,0 +1,7 @@
+#nullable enable
+MsgHatch.Templates.AspNetCore.TemplateEndpointOptions
+MsgHatch.Templates.AspNetCore.TemplateEndpointOptions.CanAccess.get -> System.Func<System.Security.Claims.ClaimsPrincipal!, MsgHatch.Domain.Identity.TenantId?, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>?
+MsgHatch.Templates.AspNetCore.TemplateEndpointOptions.CanAccess.set -> void
+MsgHatch.Templates.AspNetCore.TemplateEndpointOptions.TemplateEndpointOptions() -> void
+MsgHatch.Templates.AspNetCore.TemplateEndpoints
+static MsgHatch.Templates.AspNetCore.TemplateEndpoints.MapMsgHatchTemplates(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! routes, string! prefix = "/templates", System.Action<MsgHatch.Templates.AspNetCore.TemplateEndpointOptions!>? configure = null) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
