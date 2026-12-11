@@ -139,7 +139,7 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
         $cause = @($exactPairs | Where-Object { $_.Id -eq $dependency.id } | ForEach-Object { ", because $($_.Reason)" })[0]
         if ($dependency.id -like 'MsgHatch.SourceGeneration*') { "$id must not depend on $($dependency.id), because the generator works only at compile time. Set PrivateAssets=`"all`" on its reference." }
         elseif ($dependency.id -eq 'Equatable.Generator') { "$id must not depend on Equatable.Generator, because the generator works only at compile time (D388). Set PrivateAssets=`"all`" on its PackageReference." }
-        elseif ($dependency.id -like 'MsgHatch.*' -and $dependency.version -ne $expectedRange) { "$id must depend on $($dependency.id) with the range $expectedRange$cause. It has $($dependency.version)." }
+        elseif (($dependency.id -eq 'MsgHatch' -or $dependency.id -like 'MsgHatch.*') -and $dependency.version -ne $expectedRange) { "$id must depend on $($dependency.id) with the range $expectedRange$cause. It has $($dependency.version)." }
     }
     $exactPairs | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_.Id } | ForEach-Object { "$id must depend on $($_.Id) with the range [$expectedVersion], because $($_.Reason)." }
 
