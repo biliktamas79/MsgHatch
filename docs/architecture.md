@@ -103,7 +103,7 @@ flowchart TD
     subgraph host["Host with the stores, for example ExampleApp"]
         counter["Traffic counter<br/>a bucket for each second"]
         monitor["Traffic monitor<br/>closed seconds, kept history"]
-        resolver["Scope resolver<br/>the company of a target"]
+        resolver["Scope resolver<br/>the companies of the targets of a tenant"]
         hub["Traffic hub<br/>a stream for each watch"]
         rules["CanWatch<br/>the rules of the host"]
     end
@@ -122,6 +122,7 @@ flowchart TD
 - The monitor keeps the closed seconds of each tenant for `MsgHatch:Traffic:HistorySeconds`, 600 by default. A watch gets the kept seconds of its scope first, so a page that opens or reconnects has its history at once, and then each closed second.
 - The hub streams each watch, so it keeps no state of a watcher. The client connects again after the end of its connection, and skips each second that it gave before.
 - The page groups the seconds into bars of its own interval, aligned to the clock. A change of the interval needs no call to the server and leaves no gap.
+- The monitor asks the scope resolver one time for each tenant of a closed second, and keeps one row for each company, message type, channel, outcome, and test flag (D555).
 - The seconds of a company have only the tries of the messages to the company and to its users. A received event has no company, so only the seconds of a tenant have the received rows.
 - Each row has the flag `Test`. The switch of the page hides the test rows with no call to the server.
 - The closed seconds are no MsgHatch message. So they never reach a channel, they do not count themselves, and a closed second writes no log record.

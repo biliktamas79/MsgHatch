@@ -32,8 +32,8 @@ public static class ScenarioDoubles
             FailureOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Where(user => call.ArgAt<IReadOnlyList<UserId>>(0).Contains(user.Id))])));
         directory.GetCompanyUsersAsync(default, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
             FailureOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Where(user => user.Company == call.ArgAt<CompanyId>(0))])));
-        directory.GetCompanyAsync(default, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
-            FailureOr<CompanyProfile?>.ForValue(companies.FirstOrDefault(company => company.Id == call.ArgAt<CompanyId>(0)))));
+        directory.GetCompaniesAsync(default!, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
+            FailureOr<IReadOnlyList<CompanyProfile>>.ForValue([.. companies.Where(company => call.ArgAt<IReadOnlyList<CompanyId>?>(0)?.Contains(company.Id) == true)])));
         return directory;
     }
 

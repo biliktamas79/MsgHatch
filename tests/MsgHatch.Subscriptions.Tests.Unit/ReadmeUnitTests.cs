@@ -61,9 +61,9 @@ public sealed class ReadmeUnitTests
         await using var provider = services.Build();
 
         // Assert
-        var company = await provider.GetRequiredService<ITrafficScopeResolver>()
-            .CompanyOfAsync(TenantKey.None, new DeliveryTarget(DeliveryTargetKind.User, "1"), Ct);
-        Assert.Equal("100", company);
+        var companies = await provider.GetRequiredService<ITrafficScopeResolver>()
+            .CompaniesOfAsync(TenantKey.None, [new DeliveryTarget(DeliveryTargetKind.User, "1")], Ct);
+        Assert.Equal(["100"], companies);
     }
 
     private sealed class ShopRecipients : IRecipientDirectory
@@ -74,7 +74,7 @@ public sealed class ReadmeUnitTests
         public ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
             ValueTask.FromResult(FailureOr<IReadOnlyList<UserProfile>>.ForValue([]));
 
-        public ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) =>
-            ValueTask.FromResult(FailureOr<CompanyProfile?>.ForValue(null));
+        public ValueTask<FailureOr<IReadOnlyList<CompanyProfile>>> GetCompaniesAsync(IReadOnlyList<CompanyId> companies, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<IReadOnlyList<CompanyProfile>>.ForValue([]));
     }
 }

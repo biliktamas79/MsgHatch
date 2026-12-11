@@ -5,8 +5,6 @@ MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAllAsync(System.Thre
 MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAsync(MsgHatch.Subscriptions.SubscriptionOwner owner, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend
 MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.RemoveByTagAsync(string! tag, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.SetAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! subscriptions, System.Collections.Generic.IReadOnlyList<string!>! tags, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.TryGetAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>?>>
 MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions
 MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.Expiration.get -> System.TimeSpan
 MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.Expiration.set -> void
@@ -37,7 +35,6 @@ MsgHatch.Subscriptions.InMemorySubscriptionStore.InMemorySubscriptionStore() -> 
 MsgHatch.Subscriptions.InMemorySubscriptionStore.QueryAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.SubscriptionPage!>>
 MsgHatch.Subscriptions.InMemorySubscriptionStore.UpdateAsync(MsgHatch.Subscriptions.Subscription! subscription, int expectedRevision, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Subscriptions.IRecipientDirectory
-MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.CompanyProfile?>>
 MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyUsersAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
 MsgHatch.Subscriptions.IRecipientDirectory.GetUsersAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
 MsgHatch.Subscriptions.ISubscriptionStore
@@ -481,3 +478,22 @@ MsgHatch.Subscriptions.SubscriptionDraft.SubscriptionDraft() -> void
 MsgHatch.Subscriptions.SubscriptionQuery.SubscriptionQuery() -> void
 MsgHatch.Subscriptions.UserProfile.UserProfile() -> void
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.RoutingVerificationRequest() -> void
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.SetManyAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry>! entries, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.TryGetManyAsync(System.ReadOnlyMemory<string!> keys, System.Memory<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>?> found, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Deconstruct(out string! Key, out System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! Subscriptions, out System.Collections.Generic.IReadOnlyList<string!>! Tags) -> void
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Equals(MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry other) -> bool
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Key.get -> string!
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Key.init -> void
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.SubscriptionCacheEntry() -> void
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.SubscriptionCacheEntry(string! Key, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! Subscriptions, System.Collections.Generic.IReadOnlyList<string!>! Tags) -> void
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Subscriptions.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Subscriptions.init -> void
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Tags.init -> void
+MsgHatch.Subscriptions.IRecipientDirectory.GetCompaniesAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.CompanyId>! companies, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.CompanyProfile!>!>>
+override MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.GetHashCode() -> int
+static MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.operator !=(MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry left, MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry right) -> bool
+static MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.operator ==(MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry left, MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry right) -> bool
+~override MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.Equals(object obj) -> bool
+~override MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry.ToString() -> string

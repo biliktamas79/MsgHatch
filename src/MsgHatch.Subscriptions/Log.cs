@@ -130,14 +130,15 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1116, Level = LogLevel.Debug,
-        Message = "Recipient directory read the company {CompanyId} of tenant {Tenant}, found {Found}, in {ElapsedMs} ms")]
-    public static partial void GetCompanySucceeded(this ILogger logger, string companyId, string? tenant, bool found, double elapsedMs);
+        Message = "Recipient directory gave {ProfileCount} profiles of {CompanyCount} companies of tenant {Tenant} in {ElapsedMs} ms. The company of a read of one company is {CompanyId}")]
+    public static partial void GetCompaniesSucceeded(
+        this ILogger logger, int profileCount, int companyCount, string? companyId, string? tenant, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1117,
-        Message = "Recipient directory read of the company {CompanyId} of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
-    public static partial void GetCompanyFailed(
-        this ILogger logger, LogLevel level, string companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        Message = "Recipient directory read of {CompanyCount} companies of tenant {Tenant} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}. The company of a read of one company is {CompanyId}")]
+    public static partial void GetCompaniesFailed(
+        this ILogger logger, LogLevel level, int companyCount, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
         string? errorMessage);
 
     [LoggerMessage(

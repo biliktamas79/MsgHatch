@@ -159,7 +159,7 @@ public sealed partial class SubscriptionExtensionsUnitTests
         public ValueTask<Domain.Failures.FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.FailureOr<IReadOnlyList<CompanyProfile>>> GetCompaniesAsync(IReadOnlyList<CompanyId> companies, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 

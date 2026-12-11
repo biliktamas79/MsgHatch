@@ -56,21 +56,23 @@ internal sealed class RecipientDirectoryLoggingWrapper(
         return result;
     }
 
+    /// <summary>Logs the count of the companies, and the company id of a read of one company (section 4.16).</summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<CompanyProfile>>> GetCompaniesAsync(IReadOnlyList<CompanyId> companies, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.GetCompanyAsync(company, ct);
+        var result = await inner.GetCompaniesAsync(companies, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
+        var companyId = companies.Count == 1 ? companies[0].Value : null;
         if (result.IsFailure)
         {
             var level = FailureLogLevels.For(result.Failure);
-            logger.GetCompanyFailed(
-                level, company.Value, Tenant, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
+            logger.GetCompaniesFailed(
+                level, companies.Count, companyId, Tenant, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
-            logger.GetCompanySucceeded(company.Value, Tenant, result.Value is not null, elapsedMs);
+            logger.GetCompaniesSucceeded(result.Value.Count, companies.Count, companyId, Tenant, elapsedMs);
         }
 
         return result;

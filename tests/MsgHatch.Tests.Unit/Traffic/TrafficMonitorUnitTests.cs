@@ -1,3 +1,7 @@
+using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Outbox;
@@ -127,6 +131,52 @@ public sealed partial class TrafficMonitorUnitTests
     }
 
     [Fact]
+    public async Task RunAsync_SecondWith1000TriesTo1000UsersOf10Companies_KeepsOneRowForEachCompanyAndCallsTheResolverOneTime()
+    {
+        // Arrange
+        var resolver = AResolverOfTheCompanyOfEachUser();
+        await using var host = Start(configure: builder => builder.Services.Replace(ServiceDescriptor.Singleton(resolver)));
+        await using var watch = host.Watch("north");
+        await RecordTriesToUsersAsync(host, 1000);
+
+        // Act
+        var second = (await host.AdvanceAsync(watch, 2))[1];
+
+        // Assert
+        await using var companyWatch = host.Watch("north", "c3");
+        var ofCompany = await companyWatch.NextSecondAsync();
+        var scopes = await host.Queries.GetScopesAsync(Ct);
+        Assert.Equal([SucceededTriesOfA(1000)], second.Outgoing);
+        Assert.Equal([SucceededTriesOfA(100)], ofCompany.Outgoing);
+        Assert.Equal([.. Enumerable.Range(0, 10).Select(static company => $"c{company}")], Assert.Single(scopes.Value).Companies);
+        Assert.Equal([1000], resolver.ReceivedCalls().Select(static call => ((IReadOnlyList<DeliveryTarget>)call.GetArguments()[1]!).Count));
+    }
+
+    [Fact]
+    public async Task RunAsync_ResolverGivesAnotherCount_CountsTheTriesWithNoCompanyAndLogs3406()
+    {
+        // Arrange
+        var resolver = Substitute.For<ITrafficScopeResolver>();
+        resolver.CompaniesOfAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<IReadOnlyList<string?>>(["c1"]));
+        await using var host = Start(configure: builder => builder.Services.Replace(ServiceDescriptor.Singleton(resolver)));
+        await using var watch = host.Watch("north");
+        await RecordTriesToUsersAsync(host, 2);
+
+        // Act
+        var second = (await host.AdvanceAsync(watch, 2))[1];
+
+        // Assert
+        await using var companyWatch = host.Watch("north", "c1");
+        var ofCompany = await companyWatch.NextSecondAsync();
+        var record = Assert.Single(host.Services.LogRecords(), static record => record.Id.Id == 3406);
+        Assert.Equal((2L, 0), (Assert.Single(second.Outgoing).Tries, ofCompany.Outgoing.Count));
+        Assert.Equal(
+            (LogLevel.Warning, "north", "1", "2"),
+            (record.Level, record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("CompanyCount"),
+                record.GetStructuredStateValue("TargetCount")));
+    }
+
+    [Fact]
     public async Task RecordTryAsync_KeyWithACounterInItsSecond_AllocatesNoMoreThanACallWithNoCount()
     {
         // Arrange
@@ -174,6 +224,27 @@ public sealed partial class TrafficMonitorUnitTests
     private static readonly Failure _storeError = new(FailureTypes.Unavailable);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static OutgoingTraffic SucceededTriesOfA(long tries) =>
+        new() { MessageType = "A", Channel = "Test", Outcome = PublishOutcome.Succeeded, Test = false, Tries = tries };
+
+    /// <summary>A resolver that gives the company <c>c{n mod 10}</c> for the user <c>u{n}</c>.</summary>
+    private static ITrafficScopeResolver AResolverOfTheCompanyOfEachUser()
+    {
+        var resolver = Substitute.For<ITrafficScopeResolver>();
+        resolver.CompaniesOfAsync(default, default!, default).ReturnsForAnyArgs(static call => ValueTask.FromResult<IReadOnlyList<string?>>(
+            [.. call.ArgAt<IReadOnlyList<DeliveryTarget>>(1).Select(static target => $"c{int.Parse(target.Id[1..], CultureInfo.InvariantCulture) % 10}")]));
+        return resolver;
+    }
+
+    /// <summary>Records one successful try of the type A to each of the users <c>u0</c> to <c>u{count - 1}</c> of north.</summary>
+    private static async Task RecordTriesToUsersAsync(TrafficMonitorHost host, int count)
+    {
+        for (var user = 0; user < count; user++)
+        {
+            await host.RecordTryAsync(AnOutgoingMessage("north", DeliveryTargetKind.User, $"u{user}"));
+        }
+    }
 
     /// <summary>
     /// The bytes that <see cref="_counts"/> calls of a traffic wrapper allocate on this thread, with a watch open. A test

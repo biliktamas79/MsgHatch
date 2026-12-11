@@ -1,4 +1,5 @@
 using MsgHatch.Domain.Identity;
+using MsgHatch.Subscriptions.Caching;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Verification;
 using MsgHatch.Tests.Shared;
@@ -21,6 +22,7 @@ public sealed class PublicRecordsUnitTests
             Languages = ["en"],
         } },
         { "recipients", SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]), SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]) },
+        { "cache entry", new SubscriptionCacheEntry("k", [TestSubscriptions.A(_id)], ["t"]), new SubscriptionCacheEntry("k", [TestSubscriptions.A(_id)], ["t"]) },
     };
 
     public static TheoryData<string, string?, string?> OtherAddressRows => new()

@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 namespace MsgHatch.Domain.Traffic;
 
 /// <summary>
-/// The log events of the traffic monitoring, with the event ids 3400 to 3499 (section 4.16, D343). A closed second and a
-/// count write no record.
+/// The log events of the traffic monitoring, with the event ids 3400 to 3499 (section 4.16, D343). A count writes no record.
+/// A closed second writes no record, unless the scope resolver gives another count than the targets (3406, D555).
 /// </summary>
 internal static partial class Log
 {
@@ -39,4 +39,9 @@ internal static partial class Log
         EventId = 3404, Level = LogLevel.Debug,
         Message = "Traffic watch of tenant {Tenant} and company {Company} ended after {Seconds} seconds in {ElapsedMs} ms")]
     public static partial void WatchEnded(this ILogger logger, string? tenant, string? company, int seconds, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 3406, Level = LogLevel.Warning,
+        Message = "The traffic scope resolver gave {CompanyCount} companies for {TargetCount} targets of tenant {Tenant}. The tries of these targets count with no company")]
+    public static partial void ScopeResolverGaveAnotherCount(this ILogger logger, string? tenant, int companyCount, int targetCount);
 }

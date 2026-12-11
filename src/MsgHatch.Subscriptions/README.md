@@ -2,7 +2,7 @@
 
 The subscription router of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IMessageRouter<TEvent>` of `MsgHatch` from managed subscriptions on three owner levels: the tenant, the company, and the user. It also has the subscription management API (`ISubscriptionQueries` and `ISubscriptionCommands`), the routing verifier (`IRoutingVerifier`), and the subscription cache wrapper.
 
-The consumer gives the recipients through `IRecipientDirectory`: the users, the companies, their languages, and their addresses. A store package keeps the subscriptions.
+The consumer gives the recipients through `IRecipientDirectory`: the users, the companies, their languages, and their addresses. `GetUsersAsync` and `GetCompaniesAsync` read many users or companies with one call, and leave out an unknown id with no error. A store package keeps the subscriptions.
 
 ## Install
 
@@ -34,11 +34,11 @@ The example app of the repository shows a complete registration: [`ExampleSetup.
 
 A store package selects the subscription store with its own setup method, for example `UseSqliteSubscriptionStore` of `MsgHatch.Subscriptions.Data.Sqlite`. A host with its own store implements `ISubscriptionStore`, and selects it with `UseSubscriptionStore<TStore>()`. The store is a singleton tenant service: the store of one tenant key holds only the subscriptions of that tenant, and a constructor parameter of type `TenantKey` gets the key. Each method returns an error for a failure, and does not throw.
 
-A cache package selects the cache backend and turns on the subscription cache, for example `UseHybridSubscriptionCache` of `MsgHatch.Subscriptions.Caching.Hybrid`. A host with its own backend implements `ISubscriptionCacheBackend`, a thread-safe singleton for all tenants, and selects it with `UseSubscriptionCache<TBackend>()`. The options bind from the section `SubscriptionCache` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionCache`.
+A cache package selects the cache backend and turns on the subscription cache, for example `UseHybridSubscriptionCache` of `MsgHatch.Subscriptions.Caching.Hybrid`. A host with its own backend implements `ISubscriptionCacheBackend`, a thread-safe singleton for all tenants, and selects it with `UseSubscriptionCache<TBackend>()`. `TryGetManyAsync` reads many keys with one call, and writes the subscriptions of each key, or null for a miss, at the position of the key. `SetManyAsync` keeps a list of `SubscriptionCacheEntry` values with one call. A backend uses the keys and the result positions of a read only until its task ends, so it awaits each read that it started, also after a failure or a cancel. The options bind from the section `SubscriptionCache` under the root of `AddMsgHatch`, by default `MsgHatch:SubscriptionCache`.
 
 After a change of the subscription data outside the library, for example a direct database update, the host calls `ISubscriptionCache` of the tenant to clear the cache. A change through the subscription store needs no call. `ISubscriptionCache` is a tenant service, so it never clears the cache of another tenant.
 
-The caching wrapper caches only `FindForDeliveryAsync`, the read of each event, with one entry for each tenant, message type, and owner. A miss reads all missing owners with one store call. The reads of the management API go to the store. A change through the store removes the entries of its owner by their tag. A read that started before a change removes the list that it set. An error of the backend never fails a call. With a distributed level such as Redis, and with a FusionCache backplane, a change in one process reaches the cache of each process.
+The caching wrapper caches only `FindForDeliveryAsync`, the read of each event, with one entry for each tenant, message type, and owner. It reads the entries of the default owner, of each company, and of each user of an event with one backend call. A miss reads all missing owners with one store call, and keeps their entries with one backend call. The reads of the management API go to the store. A change through the store removes the entries of its owner by their tag. A read that started before a change removes the list that it set. An error of the backend never fails a call. With a distributed level such as Redis, and with a FusionCache backplane, a change in one process reaches the cache of each process.
 
 ```mermaid
 flowchart TB
@@ -47,7 +47,7 @@ flowchart TB
     commands["ISubscriptionCommands<br/>admin writes"] --> logging
     logging["Logging wrapper"] --> caching["Caching wrapper<br/>one entry for each owner and message type"]
     caching -- "miss, admin read, write" --> store["ISubscriptionStore<br/>file, SQLite, EF Core, MongoDB"]
-    caching -- "get, set, remove by tag" --> backend["ISubscriptionCacheBackend<br/>HybridCache, FusionCache"]
+    caching -- "read many, set many, remove by tag" --> backend["ISubscriptionCacheBackend<br/>HybridCache, FusionCache"]
     backend -. "set by the host" .-> redis["Redis<br/>distributed level, backplane"]
 ```
 
@@ -63,7 +63,7 @@ services.AddMsgHatch()
     .UseRecipientDirectory<ShopRecipients>();
 ```
 
-The monitor then reads `UserProfile.Company` of a user from the recipient directory of the tenant, and keeps the company of a user that the directory finds for 10 minutes, for at most 10,000 users. A company target gives its own id, and an address target gives its id, which is the owner company, or no company for a default subscription. A directory error gives no company and one Warning with the event id 1138, and the next closed second asks again. A host with no directory gives no company for a user.
+The monitor asks the resolver one time for each tenant of a closed second. The resolver reads `UserProfile.Company` of the users of these tries with one `GetUsersAsync` call to the recipient directory of the tenant, and keeps the company of a user that the directory finds for 10 minutes, for at most 10,000 users. A company target gives its own id, and an address target gives its id, which is the owner company, or no company for a default subscription. A directory error gives no company for the users of the call and one Warning with the event id 1138, and the next closed second asks again. A host with no directory gives no company for a user.
 
 ## Subscriptions for addresses
 

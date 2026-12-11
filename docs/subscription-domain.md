@@ -357,7 +357,7 @@ Each example runs on each recipient directory, through `RecipientDirectoryTestsB
 | U1 | `GetUsersAsync` with the users 1 and 2 | The two profiles of section 4, with their companies, UI languages, and email addresses |
 | U2 | `GetUsersAsync` with the users 1 and 99 | Only the profile of user 1, with no error |
 | U3 | `GetCompanyUsersAsync` with Acme, then with the company `"999"` | The users 1, 2, and 5. Then an empty list. |
-| U4 | `GetCompanyAsync` with Acme, then with Globex, then with the company `"999"` | Acme with the default language `hu` and the email address `admin@acme.example`. Globex with the default language `en` and no address. Then null. |
+| U4 | `GetCompaniesAsync` with Acme and Globex, then with the company `"999"` and Acme | Acme with the default language `hu` and the email address `admin@acme.example`, and Globex with the default language `en` and no address. Then only Acme, with no error. |
 
 ### 5.8 Routing verification
 

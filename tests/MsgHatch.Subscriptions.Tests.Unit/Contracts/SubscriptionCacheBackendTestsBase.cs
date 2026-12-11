@@ -1,5 +1,6 @@
 using MsgHatch.Channels.Email;
 using MsgHatch.Channels.SignalR;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Caching;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
@@ -47,5 +48,17 @@ public abstract partial class SubscriptionCacheBackendTestsBase<TBackend> : IAsy
         return TestData.DisposeAsync();
     }
 
-    protected async Task<bool> IsCachedAsync(string key) => (await Backend.TryGetAsync(key, Ct)).Value is not null;
+    protected async Task<bool> IsCachedAsync(string key) => await ReadAsync(key) is not null;
+
+    /// <summary>Reads one key with <see cref="ISubscriptionCacheBackend.TryGetManyAsync"/>.</summary>
+    protected async Task<IReadOnlyList<Subscription>?> ReadAsync(string key)
+    {
+        var found = new IReadOnlyList<Subscription>?[1];
+        await Backend.TryGetManyAsync(new[] { key }, found, Ct);
+        return found[0];
+    }
+
+    /// <summary>Keeps one entry with <see cref="ISubscriptionCacheBackend.SetManyAsync"/>.</summary>
+    protected async Task<Failure?> SetAsync(string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags) =>
+        await Backend.SetManyAsync([new SubscriptionCacheEntry(key, subscriptions, tags)], Expiration, Ct);
 }

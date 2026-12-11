@@ -19,7 +19,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
     private static readonly IReadOnlyList<UserProfile> _users =
         [TestSubscriptions.AUser("1", email: _userEmail), TestSubscriptions.AUser("2", uiLanguage: "hu")];
 
-    private static readonly CompanyProfile _company = TestSubscriptions.ACompany(email: _companyEmail);
+    private static readonly IReadOnlyList<CompanyProfile> _companies = [TestSubscriptions.ACompany(email: _companyEmail)];
     private static readonly UserId[] _userIds = [new("1"), new("2")];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -28,14 +28,14 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
     {
         { "GetUsers", _users },
         { "GetCompanyUsers", _users },
-        { "GetCompany", _company },
+        { "GetCompanies", _companies },
     };
 
     public static TheoryData<string, int> SuccessEventRows => new()
     {
         { "GetUsers", 1112 },
         { "GetCompanyUsers", 1114 },
-        { "GetCompany", 1116 },
+        { "GetCompanies", 1116 },
     };
 
     public static TheoryData<string, int, LogLevel, int> ErrorRows
@@ -43,7 +43,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         get
         {
             var rows = new TheoryData<string, int, LogLevel, int>();
-            foreach (var (operation, eventId) in new[] { ("GetUsers", 1113), ("GetCompanyUsers", 1115), ("GetCompany", 1117) })
+            foreach (var (operation, eventId) in new[] { ("GetUsers", 1113), ("GetCompanyUsers", 1115), ("GetCompanies", 1117) })
             {
                 rows.Add(operation, FailureTypes.Unavailable.Code, LogLevel.Warning, eventId);
                 rows.Add(operation, FailureTypes.NotFound.Code, LogLevel.Error, eventId);
@@ -54,7 +54,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         }
     }
 
-    public static TheoryData<string> Operations => ["GetUsers", "GetCompanyUsers", "GetCompany"];
+    public static TheoryData<string> Operations => ["GetUsers", "GetCompanyUsers", "GetCompanies"];
 
     [Theory]
     [MemberData(nameof(SuccessRows))]
@@ -148,7 +148,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
 
     [Theory]
     [InlineData("GetCompanyUsers", 1114)]
-    [InlineData("GetCompany", 1116)]
+    [InlineData("GetCompanies", 1116)]
     public async Task CompanyOperation_InnerSuccess_LogsTheCompanyId_D37(string operation, int eventId)
     {
         // Arrange
@@ -167,7 +167,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
 
     [Theory]
     [InlineData("GetCompanyUsers", 1115)]
-    [InlineData("GetCompany", 1117)]
+    [InlineData("GetCompanies", 1117)]
     public async Task CompanyOperation_InnerError_LogsTheCompanyId_D37(string operation, int eventId)
     {
         // Arrange
@@ -182,6 +182,27 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal((operation, eventId, _companyId), (operation, record.Id.Id, record.GetStructuredStateValue("CompanyId")));
         await ReceivedOneCallAsync(inner, operation);
+    }
+
+    [Fact]
+    public async Task GetCompaniesAsync_TwoCompanies_LogsTheCountAndNoCompanyId_D37()
+    {
+        // Arrange
+        var inner = ADirectory(error: null);
+        await using var provider = BuildWith(inner);
+        await using var scope = provider.CreateAsyncScope();
+        CompanyId[] companies = [new(_companyId), new("200")];
+
+        // Act
+        await scope.ServiceProvider.GetRequiredKeyedService<IRecipientDirectory>(_t1).GetCompaniesAsync(companies, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (1116, "1", "2", (string?)null),
+            (record.Id.Id, record.GetStructuredStateValue("ProfileCount"), record.GetStructuredStateValue("CompanyCount"),
+                record.GetStructuredStateValue("CompanyId")));
+        await inner.Received(1).GetCompaniesAsync(companies, Ct);
     }
 
     [Fact]
@@ -227,7 +248,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
             .ReturnsForAnyArgs(error is null ? FailureOr<IReadOnlyList<UserProfile>>.ForValue(_users) : error);
         directory.GetCompanyUsersAsync(default, default)
             .ReturnsForAnyArgs(error is null ? FailureOr<IReadOnlyList<UserProfile>>.ForValue(_users) : error);
-        directory.GetCompanyAsync(default, default).ReturnsForAnyArgs(error is null ? FailureOr<CompanyProfile?>.ForValue(_company) : error);
+        directory.GetCompaniesAsync(default!, default).ReturnsForAnyArgs(error is null ? FailureOr<IReadOnlyList<CompanyProfile>>.ForValue(_companies) : error);
         return directory;
     }
 
@@ -236,7 +257,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         {
             "GetUsers" => Of(await directory.GetUsersAsync(_userIds, Ct)),
             "GetCompanyUsers" => Of(await directory.GetCompanyUsersAsync(new CompanyId(_companyId), Ct)),
-            _ => Of(await directory.GetCompanyAsync(new CompanyId(_companyId), Ct)),
+            _ => Of(await directory.GetCompaniesAsync([new CompanyId(_companyId)], Ct)),
         };
 
     private static async Task ReceivedOneCallAsync(IRecipientDirectory inner, string operation)
@@ -250,7 +271,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
                 await inner.Received(1).GetCompanyUsersAsync(new CompanyId(_companyId), Ct);
                 break;
             default:
-                await inner.Received(1).GetCompanyAsync(new CompanyId(_companyId), Ct);
+                await inner.Received(1).GetCompaniesAsync(Arg.Is<IReadOnlyList<CompanyId>>(static companies => companies.SequenceEqual(new[] { new CompanyId(_companyId) })), Ct);
                 break;
         }
     }

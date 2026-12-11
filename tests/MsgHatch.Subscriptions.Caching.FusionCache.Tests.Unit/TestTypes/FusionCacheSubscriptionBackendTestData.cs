@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Time.Testing;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
+using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
+using NSubstitute;
 using ZiggyCreatures.Caching.Fusion;
 
 namespace MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit.TestTypes;
@@ -33,6 +35,16 @@ public sealed class FusionCacheSubscriptionBackendTestData : ISubscriptionCacheB
         (await Caches.GetCache(FusionCacheSubscriptionBackend.CacheName).TryGetAsync<object>(key + ":v1", null, ct)).HasValue;
 
     public void Advance(TimeSpan time) => _time.Advance(time);
+
+    public ISubscriptionCacheBackend WithGatedReads(CacheReadGate gate)
+    {
+        var cache = Substitute.For<IFusionCache>();
+        cache.TryGetAsync<byte[]>(default!, default, default)
+            .ReturnsForAnyArgs(call => new ValueTask<MaybeValue<byte[]>>(gate.ReadAsync<MaybeValue<byte[]>>(call.ArgAt<CancellationToken>(2))));
+        var caches = Substitute.For<IFusionCacheProvider>();
+        caches.GetCache(FusionCacheSubscriptionBackend.CacheName).Returns(cache);
+        return new FusionCacheSubscriptionBackend(caches, ScenarioContentTypes.SettingsJson);
+    }
 
     public async ValueTask DisposeAsync()
     {

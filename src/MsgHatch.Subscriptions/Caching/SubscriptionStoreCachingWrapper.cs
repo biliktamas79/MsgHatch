@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using MsgHatch.Domain.Failures;
@@ -7,8 +8,9 @@ namespace MsgHatch.Subscriptions.Caching;
 
 /// <summary>
 /// The caching wrapper of a subscription store (section 4.15, D38). It caches the subscriptions of one message type and
-/// one owner in one entry, also an empty list, and reads all missing owners with one store call. After each change
-/// through the store, it removes the entries of the owner of the change. A backend error never fails a call.
+/// one owner in one entry, also an empty list. It reads the keys of all owners of a call with one backend call, and the
+/// missing owners with one store call, and it sets their lists with one backend call (D553). After each change through
+/// the store, it removes the entries of the owner of the change. A backend error never fails a call.
 /// A change also counts a generation of its owner, so a read that started before the change removes the old list that it
 /// set (C-4). Owners share the generations of <see cref="_generationCount"/> stripes, so a change of another owner can
 /// only remove an entry that a read can read again.
@@ -26,27 +28,55 @@ internal sealed class SubscriptionStoreCachingWrapper(
 
     private readonly long[] _generations = new long[_generationCount];
 
+    /// <summary>
+    /// Reads the keys of the default owner, each company, and each user with one backend call, in two arrays of the pool,
+    /// which it gives back cleared after the call (D553).
+    /// </summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
         ArgumentNullException.ThrowIfNull(users);
-        var found = new List<Subscription>();
-        var missing = await ReadAsync(type, SubscriptionOwner.Default, found, missing: null, ct);
-        for (var index = 0; index < companies.Count; index++)
+        var owners = new Owners(companies, users);
+        var ownerKeys = ArrayPool<string>.Shared.Rent(owners.Count);
+        var cached = ArrayPool<IReadOnlyList<Subscription>?>.Shared.Rent(owners.Count);
+        try
         {
-            missing = await ReadAsync(type, SubscriptionOwner.ForCompany(companies[index]), found, missing, ct);
-        }
+            for (var index = 0; index < owners.Count; index++)
+            {
+                ownerKeys[index] = keys.Key(type, owners[index]);
+            }
 
-        for (var index = 0; index < users.Count; index++)
+            var failure = await backend.TryGetManyAsync(ownerKeys.AsMemory(0, owners.Count), cached.AsMemory(0, owners.Count), ct);
+            if (failure is not null)
+            {
+                LogBackendFailure(nameof(backend.TryGetManyAsync), type, owner: null, failure);
+            }
+
+            var found = new List<Subscription>();
+            List<int>? missing = null;
+            for (var index = 0; index < owners.Count; index++)
+            {
+                if (failure is null && cached[index] is { } subscriptions)
+                {
+                    found.AddRange(subscriptions);
+                }
+                else
+                {
+                    (missing ??= []).Add(index);
+                }
+            }
+
+            var missingCount = missing?.Count ?? 0;
+            logger.FindForDeliveryCached(owners.Count - missingCount, missingCount, type.Name, key.Tenant?.Value);
+            return missing is null ? found : await ReadMissingOwnersAsync(type, owners, ownerKeys, missing, found, ct);
+        }
+        finally
         {
-            missing = await ReadAsync(type, SubscriptionOwner.ForUser(users[index]), found, missing, ct);
+            ArrayPool<string>.Shared.Return(ownerKeys, clearArray: true);
+            ArrayPool<IReadOnlyList<Subscription>?>.Shared.Return(cached, clearArray: true);
         }
-
-        var missingCount = missing?.Count ?? 0;
-        logger.FindForDeliveryCached(1 + companies.Count + users.Count - missingCount, missingCount, type.Name, key.Tenant?.Value);
-        return missing is null ? found : await ReadMissingOwnersAsync(type, missing, found, ct);
     }
 
     public ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => inner.QueryAsync(query, ct);
@@ -98,36 +128,22 @@ internal sealed class SubscriptionStoreCachingWrapper(
     }
 
     /// <summary>
-    /// Adds the cached subscriptions of the owner to <paramref name="found"/>. On a miss, it gives
-    /// <paramref name="missing"/> with the owner, and makes that list at the first miss (D282).
+    /// Reads the missing owners with one store call, and sets the list of each one, also an empty list, with one backend
+    /// call. A read sets its lists before it compares the generations, and then removes the entry of each owner whose
+    /// generation changed during the read (C-4).
     /// </summary>
-    private async ValueTask<List<SubscriptionOwner>?> ReadAsync(
-        MessageType type, SubscriptionOwner owner, List<Subscription> found, List<SubscriptionOwner>? missing, CancellationToken ct)
-    {
-        var cached = await backend.TryGetAsync(keys.Key(type, owner), ct);
-        if (cached.IsFailure)
-        {
-            LogBackendFailure(nameof(backend.TryGetAsync), type, owner, cached.Failure);
-        }
-
-        if (cached.IsFailure || cached.Value is null)
-        {
-            (missing ??= []).Add(owner);
-        }
-        else
-        {
-            found.AddRange(cached.Value);
-        }
-
-        return missing;
-    }
-
     private async ValueTask<FailureOr<IReadOnlyList<Subscription>>> ReadMissingOwnersAsync(
-        MessageType type, List<SubscriptionOwner> missing, List<Subscription> found, CancellationToken ct)
+        MessageType type, Owners owners, string[] ownerKeys, List<int> missing, List<Subscription> found, CancellationToken ct)
     {
-        CompanyId[] companies = [.. missing.Where(static owner => owner.Company is not null).Select(static owner => owner.Company!.Value)];
-        UserId[] users = [.. missing.Where(static owner => owner.User is not null).Select(static owner => owner.User!.Value)];
-        long[] generations = [.. missing.Select(GenerationOf)];
+        var missingOwners = new SubscriptionOwner[missing.Count];
+        for (var index = 0; index < missing.Count; index++)
+        {
+            missingOwners[index] = owners[missing[index]];
+        }
+
+        CompanyId[] companies = [.. missingOwners.Where(static owner => owner.Company is not null).Select(static owner => owner.Company!.Value)];
+        UserId[] users = [.. missingOwners.Where(static owner => owner.User is not null).Select(static owner => owner.User!.Value)];
+        long[] generations = [.. missingOwners.Select(GenerationOf)];
         var stored = await inner.FindForDeliveryAsync(type, companies, users, ct);
         if (stored.IsFailure)
         {
@@ -135,15 +151,26 @@ internal sealed class SubscriptionStoreCachingWrapper(
         }
 
         var byOwner = stored.Value.ToLookup(static subscription => subscription.Owner);
-        for (var index = 0; index < missing.Count; index++)
+        var entries = new SubscriptionCacheEntry[missingOwners.Length];
+        for (var index = 0; index < missingOwners.Length; index++)
         {
-            var owner = missing[index];
+            var owner = missingOwners[index];
             Subscription[] ofOwner = [.. byOwner[owner]];
             found.AddRange(ofOwner);
-            await SetAsync(type, owner, ofOwner, ct);
-            if (GenerationOf(owner) != generations[index])
+            entries[index] = new SubscriptionCacheEntry(ownerKeys[missing[index]], ofOwner, [keys.TenantTag, keys.OwnerTag(owner)]);
+        }
+
+        var failure = await backend.SetManyAsync(entries, expiration, ct);
+        if (failure is not null)
+        {
+            LogBackendFailure(nameof(backend.SetManyAsync), type, owner: null, failure);
+        }
+
+        for (var index = 0; index < missingOwners.Length; index++)
+        {
+            if (GenerationOf(missingOwners[index]) != generations[index])
             {
-                await RemoveOwnerAsync(owner, ct);
+                await RemoveOwnerAsync(missingOwners[index], ct);
             }
         }
 
@@ -164,15 +191,6 @@ internal sealed class SubscriptionStoreCachingWrapper(
 
     private static int StripeOf(SubscriptionOwner owner) => (int)((uint)owner.GetHashCode() % _generationCount);
 
-    private async ValueTask SetAsync(MessageType type, SubscriptionOwner owner, Subscription[] subscriptions, CancellationToken ct)
-    {
-        var error = await backend.SetAsync(keys.Key(type, owner), subscriptions, [keys.TenantTag, keys.OwnerTag(owner)], expiration, ct);
-        if (error is not null)
-        {
-            LogBackendFailure(nameof(backend.SetAsync), type, owner, error);
-        }
-    }
-
     private async ValueTask RemoveOwnerAsync(SubscriptionOwner owner, CancellationToken ct)
     {
         var error = await backend.RemoveByTagAsync(keys.OwnerTag(owner), ct);
@@ -182,8 +200,20 @@ internal sealed class SubscriptionStoreCachingWrapper(
         }
     }
 
-    private void LogBackendFailure(string operation, MessageType? type, SubscriptionOwner owner, Failure error) =>
+    /// <summary>Logs a failed backend call. A call for the keys of many owners logs no owner (D553).</summary>
+    private void LogBackendFailure(string operation, MessageType? type, SubscriptionOwner? owner, Failure error) =>
         logger.BackendFailed(
-            operation, type?.Name, owner.Company?.Value, owner.User?.Value, key.Tenant?.Value, error.Type.Code, error.Type.Name,
+            operation, type?.Name, owner?.Company?.Value, owner?.User?.Value, key.Tenant?.Value, error.Type.Code, error.Type.Name,
             error.Message);
+
+    /// <summary>The owners of a call by index: the default owner, then each company, then each user (D282).</summary>
+    private readonly struct Owners(IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users)
+    {
+        public int Count => 1 + companies.Count + users.Count;
+
+        public SubscriptionOwner this[int index] =>
+            index == 0 ? SubscriptionOwner.Default
+            : index <= companies.Count ? SubscriptionOwner.ForCompany(companies[index - 1])
+            : SubscriptionOwner.ForUser(users[index - 1 - companies.Count]);
+    }
 }

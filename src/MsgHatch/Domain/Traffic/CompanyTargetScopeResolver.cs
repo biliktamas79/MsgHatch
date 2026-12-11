@@ -10,6 +10,6 @@ namespace MsgHatch.Domain.Traffic;
 /// </summary>
 internal sealed class CompanyTargetScopeResolver : ITrafficScopeResolver
 {
-    public ValueTask<string?> CompanyOfAsync(TenantKey tenant, DeliveryTarget target, CancellationToken ct) =>
-        ValueTask.FromResult(target.Kind == DeliveryTargetKind.Company ? target.Id : null);
+    public ValueTask<IReadOnlyList<string?>> CompaniesOfAsync(TenantKey tenant, IReadOnlyList<DeliveryTarget> targets, CancellationToken ct) =>
+        ValueTask.FromResult<IReadOnlyList<string?>>([.. targets.Select(static target => target.Kind == DeliveryTargetKind.Company ? target.Id : null)]);
 }

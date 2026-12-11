@@ -6,6 +6,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
+using NSubstitute;
 
 namespace MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit.TestTypes;
 
@@ -52,6 +53,15 @@ public sealed class HybridCacheSubscriptionBackendTestData : ISubscriptionCacheB
     }
 
     public void Advance(TimeSpan time) => _time.Advance(time);
+
+    public ISubscriptionCacheBackend WithGatedReads(CacheReadGate gate)
+    {
+        var cache = Substitute.For<HybridCache>();
+        cache.GetOrCreateAsync<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>, HybridCacheSubscriptionEntry?>(
+                default!, default!, default!, default, default, default)
+            .ReturnsForAnyArgs(call => new ValueTask<HybridCacheSubscriptionEntry?>(gate.ReadAsync<HybridCacheSubscriptionEntry?>(call.ArgAt<CancellationToken>(5))));
+        return new HybridCacheSubscriptionBackend(cache);
+    }
 
     public ValueTask DisposeAsync() => _services.DisposeAsync();
 

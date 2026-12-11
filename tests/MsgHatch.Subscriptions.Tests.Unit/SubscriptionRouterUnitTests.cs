@@ -2,12 +2,14 @@ using System.Collections.Concurrent;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MsgHatch.Channels.Email;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
+using MsgHatch.Domain.Routing;
 using MsgHatch.Subscriptions.Resolution;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using NSubstitute;
@@ -30,13 +32,13 @@ public sealed partial class SubscriptionRouterUnitTests
 
     public static TheoryData<string, string[]> CompanyScopeRows => new()
     {
-        { "C", ["GetCompanyAsync(c:100)", "GetCompanyUsersAsync(c:100)"] },
-        { "G", ["GetCompanyAsync(c:100)"] },
+        { "C", ["GetCompaniesAsync(c:100)", "GetCompanyUsersAsync(c:100)"] },
+        { "G", ["GetCompaniesAsync(c:100)"] },
     };
 
     public static TheoryData<string, string[]> FixedProfileRows => new()
     {
-        { "B", ["GetUsersAsync(u:1)", "GetCompanyAsync(c:100)"] },
+        { "B", ["GetUsersAsync(u:1)", "GetCompaniesAsync(c:100)"] },
         { "A", ["GetUsersAsync(u:1)"] },
         { "D", ["GetUsersAsync(u:1)", "GetUsersAsync(u:2)"] },
     };
@@ -142,7 +144,7 @@ public sealed partial class SubscriptionRouterUnitTests
         await ProcessScenarioEventAsync(provider, "A", users: ["1"], company: null);
 
         // Assert
-        Assert.Equal("GetUsersAsync(u:1) GetCompanyAsync(c:100)", string.Join(" ", ScenarioDoubles.Calls(_directories[TenantKey.None])));
+        Assert.Equal("GetUsersAsync(u:1) GetCompaniesAsync(c:100)", string.Join(" ", ScenarioDoubles.Calls(_directories[TenantKey.None])));
     }
 
     [Theory]
@@ -185,7 +187,7 @@ public sealed partial class SubscriptionRouterUnitTests
         // Arrange
         var error = new Failure(FailureTypes.Unavailable);
         var directory = ScenarioDoubles.AScenarioDirectory();
-        directory.GetCompanyAsync(default, Ct).ReturnsForAnyArgs(FailureOr<CompanyProfile?>.ForFailure(error));
+        directory.GetCompaniesAsync(default!, Ct).ReturnsForAnyArgs(FailureOr<IReadOnlyList<CompanyProfile>>.ForFailure(error));
         await using var provider = BuildScenarioHost(directory: _ => directory);
 
         // Act
@@ -193,7 +195,42 @@ public sealed partial class SubscriptionRouterUnitTests
 
         // Assert
         Assert.Same(error, result.Failure);
-        Assert.Equal("GetUsersAsync(u:1) GetCompanyAsync(c:100)", string.Join(" ", ScenarioDoubles.Calls(directory)));
+        Assert.Equal("GetUsersAsync(u:1) GetCompaniesAsync(c:100)", string.Join(" ", ScenarioDoubles.Calls(directory)));
+    }
+
+    [Fact]
+    public async Task RouteAsync_ScopeOf50CompaniesWithACompanySubscription_MakesOneDirectoryCall()
+    {
+        // Arrange
+        string[] users = [.. Enumerable.Range(1, 50).Select(static user => $"{user}")];
+        UserProfile[] profiles = [.. users.Select(static user => TestSubscriptions.AUser(user, company: $"c{user}"))];
+        CompanyProfile[] companies = [.. users.Select(static user => TestSubscriptions.ACompany($"c{user}"))];
+        var forTheCompany = TestSubscriptions.A(
+            type: "B", channel: EmailChannel.Id, settings: new EmailChannelSettings(), recipients: SubscriptionRecipients.Company);
+        var directory = ScenarioDoubles.ADirectory(profiles, companies);
+        await using var provider = BuildScenarioHost(_ => ScenarioDoubles.AStore([forTheCompany]), _ => directory);
+
+        // Act
+        var routes = await RouteAsync(provider, new EventB(users), "B");
+
+        // Assert
+        Assert.Equal(
+            (50, $"GetUsersAsync(u:{string.Join(',', users)}) GetCompaniesAsync(c:{string.Join(',', users.Select(static user => $"c{user}"))})"),
+            (routes.Value.Count, string.Join(" ", ScenarioDoubles.Calls(directory))));
+    }
+
+    [Fact]
+    public async Task RouteAsync_CompanyScope_ReadsTheCompanyWithOneCall()
+    {
+        // Arrange
+        var directory = ScenarioDoubles.AScenarioDirectory();
+        await using var provider = BuildScenarioHost(directory: _ => directory);
+
+        // Act
+        await RouteAsync(provider, new EventG(Company: "100"), "G");
+
+        // Assert
+        Assert.Equal(["GetCompaniesAsync(c:100)"], ScenarioDoubles.Calls(directory));
     }
 
     [Theory]
@@ -288,6 +325,28 @@ public sealed partial class SubscriptionRouterUnitTests
             key => _stores.GetOrAdd(key, store ?? (static _ => ScenarioDoubles.AScenarioStore())),
             key => _directories.GetOrAdd(key, directory ?? (static _ => ScenarioDoubles.AScenarioDirectory())));
         return services.Build();
+    }
+
+    /// <summary>Routes one event of no tenant with the router of its event type, from a new DI scope.</summary>
+    private static async Task<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync<TEvent>(IServiceProvider provider, TEvent domainEvent, string type)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var router = scope.ServiceProvider.GetRequiredKeyedService<IMessageRouter<TEvent>>(TenantKey.None);
+        var delivery = new DeliveryState
+        {
+            Id = Guid.NewGuid(),
+            Status = DeliveryStatus.Pending,
+            TryCount = 0,
+            MaxTryCount = 8,
+            CreatedAtUtc = TestHost.Start.UtcDateTime,
+            LastTryAtUtc = null,
+            NextTryAtUtc = TestHost.Start.UtcDateTime,
+            LeaseUntilUtc = null,
+            ExpiresAtUtc = null,
+            LastError = null,
+        };
+        return await router.RouteAsync(
+            new ReceivedMessage<TEvent>(1, delivery, Tenant: null, new MessageType(type), 1, MessageFlags.None, TraceParent: null, domainEvent), Ct);
     }
 
     private static Task<FailureOr<NotificationResult>> ProcessScenarioEventAsync(

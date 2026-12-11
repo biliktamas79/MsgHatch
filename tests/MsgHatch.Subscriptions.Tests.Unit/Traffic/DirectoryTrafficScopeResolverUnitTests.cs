@@ -14,8 +14,9 @@ using NSubstitute.ExceptionExtensions;
 namespace MsgHatch.Subscriptions.Tests.Unit.Traffic;
 
 /// <summary>
-/// The company of a traffic row that <c>UseSubscriptions</c> selects (D345): the id of a company target, and the company of
-/// a user from the recipient directory of the tenant, which the resolver keeps for 10 minutes and for at most 10,000 users (C-13).
+/// The companies of the traffic rows that <c>UseSubscriptions</c> selects (D345, D555): the id of a company target, and the
+/// company of a user from the recipient directory of the tenant, with one read for each call, which the resolver keeps for 10
+/// minutes and for at most 10,000 users (C-13).
 /// </summary>
 public sealed class DirectoryTrafficScopeResolverUnitTests
 {
@@ -37,23 +38,23 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
 
     [Theory]
     [MemberData(nameof(TargetRows))]
-    public async Task CompanyOfAsync_Target_GivesTheCompanyOfTheTarget(string row, DeliveryTarget target, string? expected)
+    public async Task CompaniesOfAsync_Target_GivesTheCompanyOfTheTarget(string row, DeliveryTarget target, string? expected)
     {
         // Arrange
         var directory = ADirectory();
         await using var provider = BuildWith(directory);
 
         // Act
-        var company = await provider.GetRequiredService<ITrafficScopeResolver>().CompanyOfAsync(_north, target, Ct);
+        var companies = await provider.GetRequiredService<ITrafficScopeResolver>().CompaniesOfAsync(_north, [target], Ct);
 
         // Assert
-        Assert.Equal((row, expected), (row, company));
+        Assert.Equal((row, expected), (row, Assert.Single(companies)));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task CompanyOfAsync_SameUserTwoTimes_ReadsTheDirectoryOneTime(bool subscriptionsFirst)
+    public async Task CompaniesOfAsync_SameUserTwoTimes_ReadsTheDirectoryOneTime(bool subscriptionsFirst)
     {
         // Arrange
         var directory = ADirectory();
@@ -61,7 +62,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
 
         // Act
-        var companies = (await resolver.CompanyOfAsync(_north, _user, Ct), await resolver.CompanyOfAsync(_north, _user, Ct));
+        var companies = (await CompanyOfAsync(resolver, _user), await CompanyOfAsync(resolver, _user));
 
         // Assert
         Assert.Equal(("100", "100"), companies);
@@ -69,7 +70,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     }
 
     [Fact]
-    public async Task CompanyOfAsync_UnknownUserTwoTimes_ReadsTheDirectoryTwoTimes_C13()
+    public async Task CompaniesOfAsync_UnknownUserTwoTimes_ReadsTheDirectoryTwoTimes_C13()
     {
         // Arrange
         var directory = ADirectory();
@@ -78,7 +79,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         var unknown = new DeliveryTarget(DeliveryTargetKind.User, "3");
 
         // Act
-        var companies = (await resolver.CompanyOfAsync(_north, unknown, Ct), await resolver.CompanyOfAsync(_north, unknown, Ct));
+        var companies = (await CompanyOfAsync(resolver, unknown), await CompanyOfAsync(resolver, unknown));
 
         // Assert
         Assert.Equal(((string?)null, (string?)null), companies);
@@ -88,18 +89,18 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     [Theory]
     [InlineData(599, 1)]
     [InlineData(600, 2)]
-    public async Task CompanyOfAsync_SameUserAfterAWait_ReadsTheDirectoryAgainAfterTenMinutes_C13(int seconds, int expectedReads)
+    public async Task CompaniesOfAsync_SameUserAfterAWait_ReadsTheDirectoryAgainAfterTenMinutes_C13(int seconds, int expectedReads)
     {
         // Arrange
         var directory = ADirectory();
         var time = TestHost.NewFakeTime();
         await using var provider = BuildWith(directory, time: time);
         var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
-        await resolver.CompanyOfAsync(_north, _user, Ct);
+        await CompanyOfAsync(resolver, _user);
         time.Advance(TimeSpan.FromSeconds(seconds));
 
         // Act
-        var company = await resolver.CompanyOfAsync(_north, _user, Ct);
+        var company = await CompanyOfAsync(resolver, _user);
 
         // Assert
         Assert.Equal("100", company);
@@ -109,7 +110,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     [Theory]
     [InlineData(10_000, 1)]
     [InlineData(10_001, 2)]
-    public async Task CompanyOfAsync_FirstUserAfterOtherUsers_ReadsItAgainOnlyAboveTheLimitOf10000Users_C13(int users, int expectedReads)
+    public async Task CompaniesOfAsync_FirstUserAfterOtherUsers_ReadsItAgainOnlyAboveTheLimitOf10000Users_C13(int users, int expectedReads)
     {
         // Arrange
         var directory = ADirectoryOfEachUser();
@@ -118,7 +119,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         await ResolveUsersAsync(resolver, users);
 
         // Act
-        var company = await resolver.CompanyOfAsync(_north, _user, Ct);
+        var company = await CompanyOfAsync(resolver, _user);
 
         // Assert
         Assert.Equal("100", company);
@@ -126,7 +127,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     }
 
     [Fact]
-    public async Task CompanyOfAsync_DirectoryError_GivesNoCompanyAndOneWarningWithTheUser_D37()
+    public async Task CompaniesOfAsync_DirectoryError_GivesNoCompanyAndOneWarningWithTheUser_D37()
     {
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
@@ -134,15 +135,15 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         await using var provider = BuildWith(directory);
 
         // Act
-        var company = await provider.GetRequiredService<ITrafficScopeResolver>().CompanyOfAsync(_north, _user, Ct);
+        var company = await CompanyOfAsync(provider.GetRequiredService<ITrafficScopeResolver>(), _user);
 
         // Assert
         Assert.Null(company);
-        Assert.Equal([(LogLevel.Warning, (string?)_user.Id)], ResolverRecordsOf(provider));
+        Assert.Equal([(LogLevel.Warning, (string?)_user.Id, (string?)"1")], ResolverRecordsOf(provider));
     }
 
     [Fact]
-    public async Task CompanyOfAsync_AfterADirectoryError_ReadsTheDirectoryAgain()
+    public async Task CompaniesOfAsync_AfterADirectoryError_ReadsTheDirectoryAgain()
     {
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
@@ -150,10 +151,10 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
             new Failure(FailureTypes.Unavailable), FailureOr<IReadOnlyList<UserProfile>>.ForValue([TestSubscriptions.AUser("1")]));
         await using var provider = BuildWith(directory);
         var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
-        await resolver.CompanyOfAsync(_north, _user, Ct);
+        await CompanyOfAsync(resolver, _user);
 
         // Act
-        var company = await resolver.CompanyOfAsync(_north, _user, Ct);
+        var company = await CompanyOfAsync(resolver, _user);
 
         // Assert
         Assert.Equal("100", company);
@@ -161,7 +162,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     }
 
     [Fact]
-    public async Task CompanyOfAsync_DirectoryThrows_GivesNoCompanyAndOneWarningWithTheUser_D37()
+    public async Task CompaniesOfAsync_DirectoryThrows_GivesNoCompanyAndOneWarningWithTheUser_D37()
     {
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
@@ -169,15 +170,54 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         await using var provider = BuildWith(directory);
 
         // Act
-        var company = await provider.GetRequiredService<ITrafficScopeResolver>().CompanyOfAsync(_north, _user, Ct);
+        var company = await CompanyOfAsync(provider.GetRequiredService<ITrafficScopeResolver>(), _user);
 
         // Assert
         Assert.Null(company);
-        Assert.Equal([(LogLevel.Warning, (string?)_user.Id)], ResolverRecordsOf(provider));
+        Assert.Equal([(LogLevel.Warning, (string?)_user.Id, (string?)"1")], ResolverRecordsOf(provider));
     }
 
     [Fact]
-    public async Task CompanyOfAsync_NoDirectory_GivesNoCompanyAndNoWarningForAUser()
+    public async Task CompaniesOfAsync_TargetsOf3Users_MakesOneDirectoryCall()
+    {
+        // Arrange
+        var directory = ADirectory();
+        await using var provider = BuildWith(directory);
+        DeliveryTarget[] targets =
+        [
+            new(DeliveryTargetKind.User, "1"), new(DeliveryTargetKind.Company, "200"), new(DeliveryTargetKind.User, "2"),
+            new(DeliveryTargetKind.User, "3"), new(DeliveryTargetKind.User, "1"),
+        ];
+
+        // Act
+        var companies = await provider.GetRequiredService<ITrafficScopeResolver>().CompaniesOfAsync(_north, targets, Ct);
+
+        // Assert
+        Assert.Equal(["100", "200", null, null, "100"], companies);
+        _ = directory.Received(1).GetUsersAsync(Arg.Any<IReadOnlyList<UserId>>(), Ct);
+        _ = directory.Received(1).GetUsersAsync(
+            Arg.Is<IReadOnlyList<UserId>>(static read => string.Join(",", read.Select(static user => user.Value)) == "1,2,3"), Ct);
+    }
+
+    [Fact]
+    public async Task CompaniesOfAsync_DirectoryErrorForTwoUsers_GivesNoCompanyAndOneWarningWithTheCountAndNoUser_D37()
+    {
+        // Arrange
+        var directory = Substitute.For<IRecipientDirectory>();
+        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(new Failure(FailureTypes.Unavailable));
+        await using var provider = BuildWith(directory);
+        DeliveryTarget[] targets = [new(DeliveryTargetKind.User, "1"), new(DeliveryTargetKind.User, "2")];
+
+        // Act
+        var companies = await provider.GetRequiredService<ITrafficScopeResolver>().CompaniesOfAsync(_north, targets, Ct);
+
+        // Assert
+        Assert.Equal([null, null], companies);
+        Assert.Equal([(LogLevel.Warning, (string?)null, (string?)"2")], ResolverRecordsOf(provider));
+    }
+
+    [Fact]
+    public async Task CompaniesOfAsync_NoDirectory_GivesNoCompanyAndNoWarningForAUser()
     {
         // Arrange
         var services = TestHost.CreateServices();
@@ -185,7 +225,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         await using var provider = services.Build();
 
         // Act
-        var company = await provider.GetRequiredService<ITrafficScopeResolver>().CompanyOfAsync(_north, _user, Ct);
+        var company = await CompanyOfAsync(provider.GetRequiredService<ITrafficScopeResolver>(), _user);
 
         // Assert
         Assert.Null(company);
@@ -214,14 +254,14 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         return directory;
     }
 
-    /// <summary>Resolves the users 1 to <paramref name="count"/> one time each.</summary>
-    private static async Task ResolveUsersAsync(ITrafficScopeResolver resolver, int count)
-    {
-        for (var user = 1; user <= count; user++)
-        {
-            await resolver.CompanyOfAsync(_north, new DeliveryTarget(DeliveryTargetKind.User, user.ToString(CultureInfo.InvariantCulture)), Ct);
-        }
-    }
+    /// <summary>Resolves the users 1 to <paramref name="count"/> with one call.</summary>
+    private static async Task ResolveUsersAsync(ITrafficScopeResolver resolver, int count) =>
+        await resolver.CompaniesOfAsync(
+            _north, [.. Enumerable.Range(1, count).Select(static user => new DeliveryTarget(DeliveryTargetKind.User, user.ToString(CultureInfo.InvariantCulture)))], Ct);
+
+    /// <summary>Gives the company of one target with one call.</summary>
+    private static async Task<string?> CompanyOfAsync(ITrafficScopeResolver resolver, DeliveryTarget target) =>
+        Assert.Single(await resolver.CompaniesOfAsync(_north, [target], Ct));
 
     private static ServiceProvider BuildWith(IRecipientDirectory directory, bool subscriptionsFirst = false, TimeProvider? time = null)
     {
@@ -232,7 +272,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         return services.Build();
     }
 
-    private static List<(LogLevel Level, string? UserId)> ResolverRecordsOf(IServiceProvider provider) =>
+    private static List<(LogLevel Level, string? UserId, string? UserCount)> ResolverRecordsOf(IServiceProvider provider) =>
         [.. provider.LogRecords().Where(static record => record.Id.Id == 1138)
-            .Select(static record => (record.Level, record.GetStructuredStateValue("UserId")))];
+            .Select(static record => (record.Level, record.GetStructuredStateValue("UserId"), record.GetStructuredStateValue("UserCount")))];
 }

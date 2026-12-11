@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Routing;
 
 namespace MsgHatch.Domain.Traffic;
 
@@ -216,17 +217,36 @@ internal sealed class TrafficMonitor(
         return history;
     }
 
+    /// <summary>
+    /// Asks the resolver one time for each tenant of the second, and merges the rows of the tenant by company, message type,
+    /// channel, outcome, and test flag, with the sum of the tries (D555). A result with another count than the targets
+    /// counts each try of the tenant with no company, and logs the Warning 3406.
+    /// </summary>
     private async Task<List<(TenantKey Tenant, CompanyTries Row)>> TriesWithCompanyAsync(TrafficSnapshot snapshot, CancellationToken ct)
     {
         List<(TenantKey Tenant, CompanyTries Row)> rows = [];
-        foreach (var (key, count) in snapshot.Tries)
+        foreach (var ofTenant in snapshot.Tries.GroupBy(static count => count.Key.Tenant))
         {
-            var company = await resolver.CompanyOfAsync(key.Tenant, key.Target, ct);
-            rows.Add((key.Tenant, new CompanyTries(company, key.MessageType, key.Channel, key.Outcome, key.Test, count)));
+            TriesCount[] counts = [.. ofTenant];
+            DeliveryTarget[] targets = [.. counts.Select(static count => count.Key.Target)];
+            var companies = await resolver.CompaniesOfAsync(ofTenant.Key, targets, ct);
+            if (companies.Count != targets.Length)
+            {
+                logger.ScopeResolverGaveAnotherCount(ofTenant.Key.Tenant?.Value, companies.Count, targets.Length);
+            }
+
+            rows.AddRange(MergedRows(ofTenant.Key, counts, companies.Count == targets.Length ? companies : null));
         }
 
         return rows;
     }
+
+    private static IEnumerable<(TenantKey Tenant, CompanyTries Row)> MergedRows(TenantKey tenant, TriesCount[] counts, IReadOnlyList<string?>? companies) =>
+        counts
+            .Select((count, index) => (Company: companies?[index], count.Key, count.Tries))
+            .GroupBy(static row => (row.Company, row.Key.MessageType, row.Key.Channel, row.Key.Outcome, row.Key.Test))
+            .Select(group => (tenant, new CompanyTries(
+                group.Key.Company, group.Key.MessageType, group.Key.Channel, group.Key.Outcome, group.Key.Test, group.Sum(static row => row.Tries))));
 
     private static TrafficSecond ScopeSecond(TenantKey tenant, string? company, TenantSecond second) =>
         new()

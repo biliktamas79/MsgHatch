@@ -32,19 +32,19 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     {
     }
 
-    public static TheoryData<string, bool, int> ExceptionRows => new()
+    public static TheoryData<string, bool, int, int> ExceptionRows => new()
     {
-        { nameof(ISubscriptionCacheBackend.TryGetAsync), false, 503 },
-        { nameof(ISubscriptionCacheBackend.SetAsync), false, 503 },
-        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), false, 503 },
-        { nameof(ISubscriptionCacheBackend.TryGetAsync), true, 460 },
-        { nameof(ISubscriptionCacheBackend.SetAsync), true, 460 },
-        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), true, 460 },
+        { nameof(ISubscriptionCacheBackend.TryGetManyAsync), false, 503, 1 },
+        { nameof(ISubscriptionCacheBackend.SetManyAsync), false, 503, 1 },
+        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), false, 503, 1 },
+        { nameof(ISubscriptionCacheBackend.TryGetManyAsync), true, 460, 0 },
+        { nameof(ISubscriptionCacheBackend.SetManyAsync), true, 460, 0 },
+        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), true, 460, 1 },
     };
 
     [Theory]
     [MemberData(nameof(ExceptionRows))]
-    public async Task Operation_ExceptionOfHybridCache_GivesTheErrorOfItsKind(string operation, bool cancelled, int expectedCode)
+    public async Task Operation_ExceptionOfHybridCache_GivesTheErrorOfItsKind(string operation, bool cancelled, int expectedCode, int expectedCalls)
     {
         // Arrange
         var cache = AHybridCacheThatThrows(cancelled ? new OperationCanceledException() : new InvalidOperationException());
@@ -56,26 +56,26 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
 
         // Assert
         Assert.Equal((operation, cancelled, (int?)expectedCode), (operation, cancelled, error?.Type.Code));
-        await ReceivedOneCallAsync(cache, operation, ct);
+        await ReceivedCallsAsync(cache, operation, expectedCalls, ct);
     }
 
     [Fact]
-    public async Task TryGetAsync_OperationCanceledExceptionWithNoCancelledToken_GivesUnavailable()
+    public async Task TryGetManyAsync_OperationCanceledExceptionWithNoCancelledToken_GivesUnavailable()
     {
         // Arrange
         var cache = AHybridCacheThatThrows(new OperationCanceledException());
         var backend = new HybridCacheSubscriptionBackend(cache);
 
         // Act
-        var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
+        var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetManyAsync), Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, error?.Type);
-        await ReceivedOneCallAsync(cache, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
+        await ReceivedCallsAsync(cache, nameof(ISubscriptionCacheBackend.TryGetManyAsync), 1, Ct);
     }
 
     [Fact]
-    public async Task TryGetAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
+    public async Task TryGetManyAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
     {
         // Arrange
         var distributed = new SharedDistributedCache();
@@ -89,17 +89,17 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
             TestSubscriptions.A(owner: user, kind: SubscriptionKind.OptOut),
             TestSubscriptions.A(owner: user, channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: [new EmailAddress("ops@example.com")])),
         ];
-        await writer.SetAsync(_key, subscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
+        await writer.SetManyAsync([new SubscriptionCacheEntry(_key, subscriptions, _tags)], TimeSpan.FromMinutes(1), Ct);
 
         // Act
-        var read = await reader.TryGetAsync(_key, Ct);
+        var read = await ReadAsync(reader, _key);
 
         // Assert
         Assert.Equal(subscriptions, read.Value);
     }
 
     [Fact]
-    public async Task TryGetAsync_EntryOfAnotherInstanceUnderTheKeyWithNoFormatVersion_GivesAMiss_D387()
+    public async Task TryGetManyAsync_EntryOfAnotherInstanceUnderTheKeyWithNoFormatVersion_GivesAMiss_D387()
     {
         // Arrange
         var distributed = new SharedDistributedCache();
@@ -109,10 +109,17 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
 
         // Act
-        var read = await reader.TryGetAsync(_key, Ct);
+        var read = await ReadAsync(reader, _key);
 
         // Assert
         Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (read.IsFailure, read.Value));
+    }
+
+    private static async Task<(bool IsFailure, IReadOnlyList<Subscription>? Value)> ReadAsync(ISubscriptionCacheBackend backend, string key)
+    {
+        var found = new IReadOnlyList<Subscription>?[1];
+        var failure = await backend.TryGetManyAsync(new[] { key }, found, Ct);
+        return (failure is not null, found[0]);
     }
 
     private static ServiceProvider HostOn(IDistributedCache distributed)
@@ -135,17 +142,17 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
 
     private static async Task<Failure?> CallAsync(HybridCacheSubscriptionBackend backend, string operation, CancellationToken ct) => operation switch
     {
-        nameof(ISubscriptionCacheBackend.TryGetAsync) => (await backend.TryGetAsync(_key, ct)).Failure,
-        nameof(ISubscriptionCacheBackend.SetAsync) => await backend.SetAsync(_key, [], _tags, TimeSpan.FromMinutes(1), ct),
+        nameof(ISubscriptionCacheBackend.TryGetManyAsync) => await backend.TryGetManyAsync(new[] { _key }, new IReadOnlyList<Subscription>?[1], ct),
+        nameof(ISubscriptionCacheBackend.SetManyAsync) => await backend.SetManyAsync([new SubscriptionCacheEntry(_key, [], _tags)], TimeSpan.FromMinutes(1), ct),
         _ => await backend.RemoveByTagAsync(_tag, ct),
     };
 
-    private static async Task ReceivedOneCallAsync(HybridCache cache, string operation, CancellationToken ct)
+    private static async Task ReceivedCallsAsync(HybridCache cache, string operation, int count, CancellationToken ct)
     {
         switch (operation)
         {
-            case nameof(ISubscriptionCacheBackend.TryGetAsync):
-                await cache.Received(1).GetOrCreateAsync(
+            case nameof(ISubscriptionCacheBackend.TryGetManyAsync):
+                await cache.Received(count).GetOrCreateAsync(
                     _keyOfTheFormat,
                     Arg.Any<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>>(),
                     Arg.Any<Func<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>, CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>>(),
@@ -154,8 +161,8 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
                     null,
                     ct);
                 break;
-            case nameof(ISubscriptionCacheBackend.SetAsync):
-                await cache.Received(1).SetAsync(
+            case nameof(ISubscriptionCacheBackend.SetManyAsync):
+                await cache.Received(count).SetAsync(
                     _keyOfTheFormat,
                     Arg.Is<HybridCacheSubscriptionEntry>(entry => entry.Subscriptions.Count == 0),
                     Arg.Is<HybridCacheEntryOptions?>(options => options!.Expiration == TimeSpan.FromMinutes(1)),
@@ -163,7 +170,7 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
                     ct);
                 break;
             default:
-                await cache.Received(1).RemoveByTagAsync(_tag, ct);
+                await cache.Received(count).RemoveByTagAsync(_tag, ct);
                 break;
         }
     }

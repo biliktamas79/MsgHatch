@@ -10,15 +10,25 @@ namespace MsgHatch.Subscriptions.Tests.Performance;
 /// </summary>
 public sealed class PerfCacheBackend : ISubscriptionCacheBackend
 {
-    private readonly ConcurrentDictionary<string, ValueTask<FailureOr<IReadOnlyList<Subscription>?>>> _entries = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, IReadOnlyList<Subscription>> _entries = new(StringComparer.Ordinal);
 
-    public ValueTask<FailureOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct) =>
-        _entries.TryGetValue(key, out var hit) ? hit : ValueTask.FromResult(FailureOr<IReadOnlyList<Subscription>?>.ForValue(null));
-
-    public ValueTask<Failure?> SetAsync(
-        string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags, TimeSpan expiration, CancellationToken ct)
+    public ValueTask<Failure?> TryGetManyAsync(ReadOnlyMemory<string> keys, Memory<IReadOnlyList<Subscription>?> found, CancellationToken ct)
     {
-        _entries[key] = ValueTask.FromResult(FailureOr<IReadOnlyList<Subscription>?>.ForValue(subscriptions));
+        for (var index = 0; index < keys.Length; index++)
+        {
+            found.Span[index] = _entries.GetValueOrDefault(keys.Span[index]);
+        }
+
+        return ValueTask.FromResult<Failure?>(null);
+    }
+
+    public ValueTask<Failure?> SetManyAsync(IReadOnlyList<SubscriptionCacheEntry> entries, TimeSpan expiration, CancellationToken ct)
+    {
+        for (var index = 0; index < entries.Count; index++)
+        {
+            _entries[entries[index].Key] = entries[index].Subscriptions;
+        }
+
         return ValueTask.FromResult<Failure?>(null);
     }
 

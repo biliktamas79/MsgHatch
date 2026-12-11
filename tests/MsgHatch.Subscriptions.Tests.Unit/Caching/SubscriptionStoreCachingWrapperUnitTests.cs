@@ -12,8 +12,8 @@ using NSubstitute.Core;
 namespace MsgHatch.Subscriptions.Tests.Unit.Caching;
 
 /// <summary>
-/// The caching wrapper of the subscription store (section 4.15, D38), with substitutes for the store and the cache
-/// backend, built with the setup methods.
+/// The caching wrapper of the subscription store (section 4.15, D38, D553), with a substitute for the store and a recording
+/// cache backend, built with the setup methods.
 /// </summary>
 public sealed class SubscriptionStoreCachingWrapperUnitTests
 {
@@ -43,8 +43,8 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
 
     public static TheoryData<string, int> BackendFailureRows => new()
     {
-        { nameof(ISubscriptionCacheBackend.TryGetAsync), 3 },
-        { nameof(ISubscriptionCacheBackend.SetAsync), 3 },
+        { nameof(ISubscriptionCacheBackend.TryGetManyAsync), 1 },
+        { nameof(ISubscriptionCacheBackend.SetManyAsync), 1 },
         { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), 1 },
     };
 
@@ -143,7 +143,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
 
         // Assert
         Assert.Equal(("acme, default", 0), (Names(result.Value), store.ReceivedCalls().Count()));
-        await backend.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default!, default, Ct);
+        Assert.Equal([(nameof(ISubscriptionCacheBackend.TryGetManyAsync), 3)], KeyCounts(backend));
     }
 
     [Fact]
@@ -253,16 +253,14 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     {
         // Arrange
         var store = AStore(_default, _user1);
-        var backend = ABackendThatFailsIn(nameof(ISubscriptionCacheBackend.TryGetAsync));
+        var backend = ABackendThatFailsIn(nameof(ISubscriptionCacheBackend.TryGetManyAsync)).With($"{_t1}:A:d", _default);
         await using var provider = BuildWith(store, backend);
 
         // Act
         var result = await StoreOf(provider).FindForDeliveryAsync(_a, [], [_user1Id], Ct);
 
         // Assert
-        Assert.Equal("default, user1", Names(result.Value));
-        await backend.Received(1).TryGetAsync($"{_t1}:A:d", Ct);
-        await backend.Received(1).TryGetAsync($"{_t1}:A:u:1", Ct);
+        Assert.Equal(("default, user1", $"TryGetManyAsync {_t1}:A:d {_t1}:A:u:1, SetManyAsync {_t1}:A:d {_t1}:A:u:1"), (Names(result.Value), backend.CallText));
         await store.Received(1).FindForDeliveryAsync(_a, CompaniesAre(), UsersAre(_user1Id), Ct);
     }
 
@@ -271,7 +269,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     {
         // Arrange
         var store = AStore(_default, _user1);
-        var backend = ABackendThatFailsIn(nameof(ISubscriptionCacheBackend.SetAsync));
+        var backend = ABackendThatFailsIn(nameof(ISubscriptionCacheBackend.SetManyAsync));
         await using var provider = BuildWith(store, backend);
 
         // Act
@@ -280,8 +278,68 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         // Assert
         Assert.Equal((false, "default, user1"), (result.IsFailure, Names(result.Value)));
         await store.Received(1).FindForDeliveryAsync(_a, CompaniesAre(), UsersAre(_user1Id), Ct);
-        await backend.Received(1).SetAsync($"{_t1}:A:d", SubscriptionsAre(_default), TagsAre(_t1, $"{_t1}:d"), TimeSpan.FromMinutes(1), Ct);
-        await backend.Received(1).SetAsync($"{_t1}:A:u:1", SubscriptionsAre(_user1), TagsAre(_t1, $"{_t1}:u:1"), TimeSpan.FromMinutes(1), Ct);
+        Assert.Equal(
+            [($"{_t1}:A:d", "default", $"{_t1}, {_t1}:d", TimeSpan.FromMinutes(1)), ($"{_t1}:A:u:1", "user1", $"{_t1}, {_t1}:u:1", TimeSpan.FromMinutes(1))],
+            SetCalls(backend).Select(static call => (call.Key, call.Names, string.Join(", ", call.Tags), call.Expiration)));
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_ScopeOf100Owners_MakesOneBackendRead()
+    {
+        // Arrange
+        var store = AStore();
+        CompanyId[] companies = [.. Enumerable.Range(1, 49).Select(static company => new CompanyId($"{company}"))];
+        UserId[] users = [.. Enumerable.Range(1, 50).Select(static user => new UserId($"{user}"))];
+        var backend = ABackend(
+        [
+            ($"{_t1}:A:d", []),
+            .. companies.Select(static company => ($"{_t1}:A:c:{company.Value}", Array.Empty<Subscription>())),
+            .. users.Select(static user => ($"{_t1}:A:u:{user.Value}", Array.Empty<Subscription>())),
+        ]);
+        await using var provider = BuildWith(store, backend);
+
+        // Act
+        await StoreOf(provider).FindForDeliveryAsync(_a, companies, users, Ct);
+
+        // Assert
+        Assert.Equal([(nameof(ISubscriptionCacheBackend.TryGetManyAsync), 100)], KeyCounts(backend));
+        Assert.Empty(store.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_MissOf100Owners_MakesOneStoreReadAndOneBackendSet()
+    {
+        // Arrange
+        var store = AStore();
+        CompanyId[] companies = [.. Enumerable.Range(1, 49).Select(static company => new CompanyId($"{company}"))];
+        UserId[] users = [.. Enumerable.Range(1, 50).Select(static user => new UserId($"{user}"))];
+        var backend = ABackend();
+        await using var provider = BuildWith(store, backend);
+
+        // Act
+        await StoreOf(provider).FindForDeliveryAsync(_a, companies, users, Ct);
+
+        // Assert
+        Assert.Equal([(nameof(ISubscriptionCacheBackend.TryGetManyAsync), 100), (nameof(ISubscriptionCacheBackend.SetManyAsync), 100)], KeyCounts(backend));
+        await store.Received(1).FindForDeliveryAsync(_a, CompaniesAre(companies), UsersAre(users), Ct);
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_FailureOfTheBatchRead_ReadsTheStoreAndLogsOneWarning()
+    {
+        // Arrange
+        var store = AStore(_default, _acme, _user1);
+        var backend = ABackendThatFailsIn(nameof(ISubscriptionCacheBackend.TryGetManyAsync))
+            .With($"{_t1}:A:d", _default).With($"{_t1}:A:c:100", _acme).With($"{_t1}:A:u:1", _user1);
+        await using var provider = BuildWith(store, backend);
+
+        // Act
+        var result = await StoreOf(provider).FindForDeliveryAsync(_a, [_acmeId], [_user1Id], Ct);
+
+        // Assert
+        Assert.Equal("acme, default, user1", Names(result.Value));
+        Assert.Equal([(LogLevel.Warning, (string?)nameof(ISubscriptionCacheBackend.TryGetManyAsync))], WarningsOf(provider));
+        await store.Received(1).FindForDeliveryAsync(_a, CompaniesAre(_acmeId), UsersAre(_user1Id), Ct);
     }
 
     [Theory]
@@ -304,8 +362,8 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     }
 
     [Theory]
-    [InlineData(nameof(ISubscriptionCacheBackend.TryGetAsync), "A/-/-, A/100/-, A/-/1")]
-    [InlineData(nameof(ISubscriptionCacheBackend.SetAsync), "A/-/-, A/100/-, A/-/1")]
+    [InlineData(nameof(ISubscriptionCacheBackend.TryGetManyAsync), "A/-/-")]
+    [InlineData(nameof(ISubscriptionCacheBackend.SetManyAsync), "A/-/-")]
     [InlineData(nameof(ISubscriptionCacheBackend.RemoveByTagAsync), "-/-/1")]
     public async Task Operation_BackendError_LogsTheTypeAndTheOwnerOfEachFailedCall_D37(string operation, string expected)
     {
@@ -366,8 +424,8 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
 
         // Assert
         Assert.Equal(
-            $"TryGetAsync {_t1}:A:d, TryGetAsync {_t1}:A:u:1, RemoveByTagAsync {_t1}:u:1, SetAsync {_t1}:A:u:1, RemoveByTagAsync {_t1}:u:1",
-            string.Join(", ", backend.ReceivedCalls().Select(static call => $"{call.GetMethodInfo().Name} {call.GetArguments()[0]}")));
+            $"TryGetManyAsync {_t1}:A:d {_t1}:A:u:1, RemoveByTagAsync {_t1}:u:1, SetManyAsync {_t1}:A:u:1, RemoveByTagAsync {_t1}:u:1",
+            backend.CallText);
     }
 
     [Fact]
@@ -381,9 +439,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         await StoreOf(provider).FindForDeliveryAsync(_a, [], [_user1Id], Ct);
 
         // Assert
-        Assert.Equal(
-            $"TryGetAsync {_t1}:A:d, TryGetAsync {_t1}:A:u:1, SetAsync {_t1}:A:u:1",
-            string.Join(", ", backend.ReceivedCalls().Select(static call => $"{call.GetMethodInfo().Name} {call.GetArguments()[0]}")));
+        Assert.Equal($"TryGetManyAsync {_t1}:A:d {_t1}:A:u:1, SetManyAsync {_t1}:A:u:1", backend.CallText);
     }
 
     [Theory]
@@ -457,7 +513,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         Assert.Null(error);
         await store.Received(1).GetAsync(id, Ct);
         await store.Received(1).DeleteAsync(id, Ct);
-        await backend.DidNotReceiveWithAnyArgs().RemoveByTagAsync(default!, Ct);
+        Assert.Empty(RemovedTags(backend));
     }
 
     [Fact]
@@ -474,7 +530,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         // Assert
         Assert.Null(error);
         await store.Received(1).AddAsync(_user1, Ct);
-        await backend.Received(1).RemoveByTagAsync($"{_t1}:u:1", Ct);
+        Assert.Equal([$"{_t1}:u:1"], RemovedTags(backend));
     }
 
     [Theory]
@@ -491,7 +547,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var names = await ReadNamesAsync(store, operation);
 
         // Assert
-        Assert.Equal((operation, "user1", 0), (operation, names, backend.ReceivedCalls().Count()));
+        Assert.Equal((operation, "user1", 0), (operation, names, backend.Calls.Count));
         await ReceivedOneReadOfUser1Async(inner, operation);
     }
 
@@ -510,7 +566,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         // Assert
         Assert.Equal(
             ($"{_user1.Type.Name} {_user1.Owner.Level} 1", 0),
-            (string.Join(", ", counts.Value.Select(static count => $"{count.Type.Name} {count.Level} {count.Count}")), backend.ReceivedCalls().Count()));
+            (string.Join(", ", counts.Value.Select(static count => $"{count.Type.Name} {count.Level} {count.Count}")), backend.Calls.Count));
         await inner.Received(1).CountAsync(new SubscriptionQuery {  }, Ct);
     }
 
@@ -556,25 +612,18 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         return store;
     }
 
-    private static ISubscriptionCacheBackend ABackend(params (string Key, Subscription[] Subscriptions)[] cached)
+    private static RecordingCacheBackend ABackend(params (string Key, Subscription[] Subscriptions)[] cached)
     {
-        var entries = cached.ToDictionary(static entry => entry.Key, static entry => (IReadOnlyList<Subscription>)entry.Subscriptions);
-        var backend = Substitute.For<ISubscriptionCacheBackend>();
-        backend.TryGetAsync(default!, default)
-            .ReturnsForAnyArgs(call => FailureOr<IReadOnlyList<Subscription>?>.ForValue(entries.GetValueOrDefault(call.ArgAt<string>(0))));
+        var backend = new RecordingCacheBackend();
+        foreach (var (key, subscriptions) in cached)
+        {
+            backend.With(key, subscriptions);
+        }
+
         return backend;
     }
 
-    private static ISubscriptionCacheBackend ABackendThatFailsIn(string operation)
-    {
-        var error = new Failure(FailureTypes.Unavailable);
-        var backend = Substitute.For<ISubscriptionCacheBackend>();
-        backend.TryGetAsync(default!, default)
-            .ReturnsForAnyArgs(operation == nameof(ISubscriptionCacheBackend.TryGetAsync) ? error : FailureOr<IReadOnlyList<Subscription>?>.ForValue(null));
-        backend.SetAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(operation == nameof(ISubscriptionCacheBackend.SetAsync) ? error : null);
-        backend.RemoveByTagAsync(default!, default).ReturnsForAnyArgs(operation == nameof(ISubscriptionCacheBackend.RemoveByTagAsync) ? error : null);
-        return backend;
-    }
+    private static RecordingCacheBackend ABackendThatFailsIn(string operation) => new(operation);
 
     private static async Task<string> ReadNamesAsync(ISubscriptionStore store, string operation) => operation switch
     {
@@ -624,12 +673,6 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     private static IReadOnlyList<UserId> UsersAre(params UserId[] expected) =>
         Arg.Is<IReadOnlyList<UserId>>(actual => actual.SequenceEqual(expected));
 
-    private static IReadOnlyList<Subscription> SubscriptionsAre(params Subscription[] expected) =>
-        Arg.Is<IReadOnlyList<Subscription>>(actual => actual.SequenceEqual(expected));
-
-    private static IReadOnlyList<string> TagsAre(params string[] expected) =>
-        Arg.Is<IReadOnlyList<string>>(actual => actual.SequenceEqual(expected));
-
     private static string Names(IEnumerable<Subscription> subscriptions) =>
         string.Join(", ", subscriptions.Select(static subscription => _names[subscription.Id]).Order(StringComparer.Ordinal));
 
@@ -640,15 +683,20 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
             string.Join(", ", ((IReadOnlyList<UserId>)arguments[2]!).Select(static user => user.Value)))),
     ];
 
-    private static (string Key, string Names, string[] Tags, TimeSpan Expiration)[] SetCalls(ISubscriptionCacheBackend backend) =>
+    private static (string Key, string Names, string[] Tags, TimeSpan Expiration)[] SetCalls(RecordingCacheBackend backend) =>
     [
-        .. CallsOf(backend, nameof(ISubscriptionCacheBackend.SetAsync)).Select(static arguments => (
-            (string)arguments[0]!, Names((IReadOnlyList<Subscription>)arguments[1]!), (string[])[.. (IReadOnlyList<string>)arguments[2]!],
-            (TimeSpan)arguments[3]!)),
+        .. backend.Sets.Select(static set => (set.Entry.Key, Names(set.Entry.Subscriptions), (string[])[.. set.Entry.Tags], set.Expiration)),
     ];
 
-    private static string[] RemovedTags(ISubscriptionCacheBackend backend) =>
-        [.. CallsOf(backend, nameof(ISubscriptionCacheBackend.RemoveByTagAsync)).Select(static arguments => (string)arguments[0]!)];
+    private static string[] RemovedTags(RecordingCacheBackend backend) =>
+        [.. backend.Calls.Where(static call => call.Operation == nameof(ISubscriptionCacheBackend.RemoveByTagAsync)).Select(static call => call.Keys[0])];
+
+    /// <summary>The operation and the count of the keys of each call of the backend.</summary>
+    private static (string Operation, int KeyCount)[] KeyCounts(RecordingCacheBackend backend) =>
+        [.. backend.Calls.Select(static call => (call.Operation, call.Keys.Length))];
+
+    private static (LogLevel Level, string? Operation)[] WarningsOf(ServiceProvider provider) =>
+        [.. provider.LogRecords().Where(static record => record.Id.Id == 1135).Select(static record => (record.Level, record.GetStructuredStateValue("Operation")))];
 
     private static IEnumerable<object?[]> CallsOf(object substitute, string method) =>
         substitute.ReceivedCalls().Where(call => call.GetMethodInfo().Name == method).Select(static call => call.GetArguments());

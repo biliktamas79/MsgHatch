@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
@@ -179,29 +178,14 @@ public sealed partial class SubscriptionExtensionsUnitTests
         return store;
     }
 
-    private static ISubscriptionCacheBackend AStatefulBackend()
-    {
-        var entries = new ConcurrentDictionary<string, IReadOnlyList<Subscription>>(StringComparer.Ordinal);
-        var backend = Substitute.For<ISubscriptionCacheBackend>();
-        backend.TryGetAsync(default!, default)
-            .ReturnsForAnyArgs(call => FailureOr<IReadOnlyList<Subscription>?>.ForValue(entries.GetValueOrDefault(call.ArgAt<string>(0))));
-        backend.SetAsync(default!, default!, default!, default, default)
-            .ReturnsForAnyArgs(call => Remember(entries, call.ArgAt<string>(0), call.ArgAt<IReadOnlyList<Subscription>>(1)));
-        return backend;
-    }
-
-    private static Failure? Remember(ConcurrentDictionary<string, IReadOnlyList<Subscription>> entries, string key, IReadOnlyList<Subscription> subscriptions)
-    {
-        entries[key] = subscriptions;
-        return null;
-    }
+    private static RecordingCacheBackend AStatefulBackend() => new();
 
     private sealed class TypedBackend : ISubscriptionCacheBackend
     {
-        public ValueTask<FailureOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<Failure?> TryGetManyAsync(ReadOnlyMemory<string> keys, Memory<IReadOnlyList<Subscription>?> found, CancellationToken ct) =>
+            throw new NotSupportedException();
 
-        public ValueTask<Failure?> SetAsync(
-            string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags, TimeSpan expiration, CancellationToken ct) =>
+        public ValueTask<Failure?> SetManyAsync(IReadOnlyList<SubscriptionCacheEntry> entries, TimeSpan expiration, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public ValueTask<Failure?> RemoveByTagAsync(string tag, CancellationToken ct) => throw new NotSupportedException();

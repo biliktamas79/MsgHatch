@@ -107,7 +107,7 @@ public abstract class RoutingVerifierTestsBase<T>
     {
         // Arrange
         var directory = ScenarioDoubles.AScenarioDirectory();
-        directory.GetCompanyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<CompanyProfile?>.ForFailure(new Failure(FailureTypes.Unavailable))));
+        directory.GetCompaniesAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<CompanyProfile>>.ForFailure(new Failure(FailureTypes.Unavailable))));
         await using var host = await AHostAsync(directory: directory);
 
         // Act
@@ -163,8 +163,8 @@ public abstract class RoutingVerifierTestsBase<T>
     {
         // Arrange
         var directory = ScenarioDoubles.AScenarioDirectory();
-        directory.GetCompanyAsync(default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<CompanyProfile?>.ForFailure(new Failure(FailureTypes.OperationCancelled))));
+        directory.GetCompaniesAsync(default!, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<CompanyProfile>>.ForFailure(new Failure(FailureTypes.OperationCancelled))));
         await using var host = await AHostAsync(directory: directory);
 
         // Act

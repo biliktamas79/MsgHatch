@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\SubscriptionCacheFormat.cs" Link="Shared\SubscriptionCacheFormat.cs" />
+    <Compile Include="..\Shared\SubscriptionCacheBatch.cs" Link="Shared\SubscriptionCacheBatch.cs" />
   </ItemGroup>
 
 </Project>

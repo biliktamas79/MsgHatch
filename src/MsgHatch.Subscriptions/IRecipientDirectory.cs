@@ -22,9 +22,12 @@ public interface IRecipientDirectory
     /// <returns>The profiles, or an error.</returns>
     ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct);
 
-    /// <summary>Gives the profile of a company, or null for an unknown company.</summary>
-    /// <param name="company">The company.</param>
+    /// <summary>
+    /// Gives the profiles of the known companies, with one read for all companies (D554). An unknown company is left out,
+    /// with no error.
+    /// </summary>
+    /// <param name="companies">The companies.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The profile, null, or an error.</returns>
-    ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct);
+    /// <returns>The profiles, or an error.</returns>
+    ValueTask<FailureOr<IReadOnlyList<CompanyProfile>>> GetCompaniesAsync(IReadOnlyList<CompanyId> companies, CancellationToken ct);
 }

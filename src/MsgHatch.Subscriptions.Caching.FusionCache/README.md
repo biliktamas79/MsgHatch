@@ -1,6 +1,6 @@
 # MsgHatch.Subscriptions.Caching.FusionCache
 
-The FusionCache backend of the subscription cache of [MsgHatch.Subscriptions](https://github.com/biliktamas79/MsgHatch). The cache keeps the subscriptions of one owner and message type, so the subscription router reads the store less often. A write through the subscription store removes the entries of its owner. Each cache key carries the tenant.
+The FusionCache backend of the subscription cache of [MsgHatch.Subscriptions](https://github.com/biliktamas79/MsgHatch). The cache keeps the subscriptions of one owner and message type, so the subscription router reads the store less often. FusionCache reads and keeps one key in one call, so the backend runs the calls of the keys of one batch with at most 16 calls at the same time. A write through the subscription store removes the entries of its owner. Each cache key carries the tenant.
 
 With the cache on, a change that does not go through the subscription store, for example a direct database update, takes effect only after `ISubscriptionCache.InvalidateAsync` or after the expiration. With many instances, an invalidation reaches the other instances only through a FusionCache backplane.
 

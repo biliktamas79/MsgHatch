@@ -51,24 +51,27 @@ public sealed class ConsumerDirectory(TenantKey key, IOptions<SqliteStoreOptions
         company.TryAs<int>(out var id) ? await ReadUsersAsync("CompanyId = $company", id, ct) : FailureOr<IReadOnlyList<UserProfile>>.ForValue([]);
 
     /// <inheritdoc/>
-    public async ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<CompanyProfile>>> GetCompaniesAsync(IReadOnlyList<CompanyId> companies, CancellationToken ct)
     {
-        if (!company.TryAs<int>(out var id))
+        ArgumentNullException.ThrowIfNull(companies);
+        var ids = companies.Select(static company => company.TryAs<int>(out var id) ? id : (int?)null).OfType<int>();
+        return RunAsync<IReadOnlyList<CompanyProfile>>(async connection =>
         {
-            return FailureOr<CompanyProfile?>.ForValue(null);
-        }
-
-        return await RunAsync<CompanyProfile?>(async connection =>
-        {
-            await using var command = Command(connection, "SELECT Id, DefaultLanguage, AdminEmail FROM Companies WHERE TenantId = $tenant AND Id = $id");
-            command.Parameters.AddWithValue("$id", id);
+            await using var command = Command(
+                connection, $"SELECT Id, DefaultLanguage, AdminEmail FROM Companies WHERE TenantId = $tenant AND Id IN ({string.Join(',', ids)}) ORDER BY Id");
             await using var reader = await command.ExecuteReaderAsync(ct);
-            return await reader.ReadAsync(ct) ? new CompanyProfile
+            var profiles = new List<CompanyProfile>();
+            while (await reader.ReadAsync(ct))
             {
-                Id = CompanyId.From(reader.GetInt32(0)),
-                DefaultLanguage = reader.GetString(1),
-                Addresses = AddressesOf(reader, 2),
-            } : null;
+                profiles.Add(new CompanyProfile
+                {
+                    Id = CompanyId.From(reader.GetInt32(0)),
+                    DefaultLanguage = reader.GetString(1),
+                    Addresses = AddressesOf(reader, 2),
+                });
+            }
+
+            return profiles;
         }, ct);
     }
 

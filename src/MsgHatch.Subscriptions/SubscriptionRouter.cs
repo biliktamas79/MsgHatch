@@ -92,7 +92,8 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
             return await profiles.AddUsersAsync(_directory.GetUsersAsync(profiles.ScopeUsers, ct));
         }
 
-        var error = await profiles.AddCompanyAsync(_directory.GetCompanyAsync(company, ct));
+        profiles.ScopeCompanies = [company];
+        var error = await profiles.AddCompaniesAsync(_directory.GetCompaniesAsync(profiles.ScopeCompanies, ct));
         if (error is not null || !channels.Exists(static channel => (channel.Features & ChannelFeatures.GroupDelivery) == 0))
         {
             return error;
@@ -107,23 +108,32 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
         NotificationScope scope, List<CompanyId> companies, IReadOnlyList<Subscription> subscriptions, List<ChannelDescriptor> channels,
         LoadedProfiles profiles, CancellationToken ct)
     {
-        if (scope.Company is null)
+        if (scope.Company is null && CompaniesToLoad(subscriptions, channels, companies) is { } companiesToLoad)
         {
-            foreach (var company in companies)
+            var error = await profiles.AddCompaniesAsync(_directory.GetCompaniesAsync(companiesToLoad, ct));
+            if (error is not null)
             {
-                if (HasSubscriptionForTheCompany(subscriptions, channels, company))
-                {
-                    var error = await profiles.AddCompanyAsync(_directory.GetCompanyAsync(company, ct));
-                    if (error is not null)
-                    {
-                        return error;
-                    }
-                }
+                return error;
             }
         }
 
         var namedUsers = NamedUsersToLoad(subscriptions, channels, companies, profiles);
         return namedUsers.Length == 0 ? null : await profiles.AddUsersAsync(_directory.GetUsersAsync(namedUsers, ct));
+    }
+
+    /// <summary>Gives the companies of a user scope whose fixed subscriptions need their profile, or null for none (D554).</summary>
+    private static List<CompanyId>? CompaniesToLoad(IReadOnlyList<Subscription> subscriptions, List<ChannelDescriptor> channels, List<CompanyId> companies)
+    {
+        List<CompanyId>? toLoad = null;
+        foreach (var company in companies)
+        {
+            if (HasSubscriptionForTheCompany(subscriptions, channels, company))
+            {
+                (toLoad ??= []).Add(company);
+            }
+        }
+
+        return toLoad;
     }
 
     private static bool HasSubscriptionForTheCompany(IReadOnlyList<Subscription> subscriptions, List<ChannelDescriptor> channels, CompanyId company)
@@ -217,11 +227,14 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
 
         public UserId[] UserIds() => [.. Users.ConvertAll(static user => user.Id)];
 
+        /// <summary>The list of the scope company, which the directory and the store both get (D554), or null for a user scope.</summary>
+        public List<CompanyId>? ScopeCompanies { get; set; }
+
         public List<CompanyId> Companies(NotificationScope scope)
         {
-            if (scope.Company is { } company)
+            if (ScopeCompanies is { } scopeCompanies)
             {
-                return [company];
+                return scopeCompanies;
             }
 
             var companies = new List<CompanyId>();
@@ -252,17 +265,17 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
             return null;
         }
 
-        public async ValueTask<Failure?> AddCompanyAsync(ValueTask<FailureOr<CompanyProfile?>> load)
+        public async ValueTask<Failure?> AddCompaniesAsync(ValueTask<FailureOr<IReadOnlyList<CompanyProfile>>> load)
         {
-            var company = await load;
-            if (company.IsFailure)
+            var companies = await load;
+            if (companies.IsFailure)
             {
-                return company.Failure;
+                return companies.Failure;
             }
 
-            if (company.Value is not null)
+            for (var index = 0; index < companies.Value.Count; index++)
             {
-                CompanyProfiles.Add(company.Value);
+                CompanyProfiles.Add(companies.Value[index]);
             }
 
             return null;

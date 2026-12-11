@@ -1201,7 +1201,6 @@ MsgHatch.Domain.Traffic.ITrafficQueries
 MsgHatch.Domain.Traffic.ITrafficQueries.GetScopesAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.TrafficScope!>!>>
 MsgHatch.Domain.Traffic.ITrafficQueries.WatchAsync(string? tenant, string? company, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Traffic.TrafficSecond!>>!
 MsgHatch.Domain.Traffic.ITrafficScopeResolver
-MsgHatch.Domain.Traffic.ITrafficScopeResolver.CompanyOfAsync(MsgHatch.Domain.Identity.TenantKey tenant, MsgHatch.Domain.Routing.DeliveryTarget target, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<string?>
 MsgHatch.Domain.Traffic.OutgoingTraffic
 MsgHatch.Domain.Traffic.OutgoingTraffic.<Clone>$() -> MsgHatch.Domain.Traffic.OutgoingTraffic!
 MsgHatch.Domain.Traffic.OutgoingTraffic.Channel.get -> string!
@@ -1665,3 +1664,4 @@ MsgHatch.Domain.Traffic.OutgoingTraffic.OutgoingTraffic() -> void
 MsgHatch.Domain.Traffic.ReceivedTraffic.ReceivedTraffic() -> void
 MsgHatch.Domain.Traffic.TrafficScope.TrafficScope() -> void
 MsgHatch.Domain.Traffic.TrafficSecond.TrafficSecond() -> void
+MsgHatch.Domain.Traffic.ITrafficScopeResolver.CompaniesOfAsync(MsgHatch.Domain.Identity.TenantKey tenant, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.DeliveryTarget>! targets, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string?>!>

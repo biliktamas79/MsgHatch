@@ -15,7 +15,8 @@ internal sealed class TestProfileDirectory(IRecipientDirectory directory, UserPr
     public async ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
         WithTheTestProfile(await directory.GetCompanyUsersAsync(company, ct));
 
-    public ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) => directory.GetCompanyAsync(company, ct);
+    public ValueTask<FailureOr<IReadOnlyList<CompanyProfile>>> GetCompaniesAsync(IReadOnlyList<CompanyId> companies, CancellationToken ct) =>
+        directory.GetCompaniesAsync(companies, ct);
 
     private FailureOr<IReadOnlyList<UserProfile>> WithTheTestProfile(FailureOr<IReadOnlyList<UserProfile>> users) =>
         users.IsFailure

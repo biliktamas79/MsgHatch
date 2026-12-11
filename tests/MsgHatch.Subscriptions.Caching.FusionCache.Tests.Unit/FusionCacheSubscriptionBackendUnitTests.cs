@@ -34,19 +34,19 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     {
     }
 
-    public static TheoryData<string, bool, int> ExceptionRows => new()
+    public static TheoryData<string, bool, int, int> ExceptionRows => new()
     {
-        { nameof(ISubscriptionCacheBackend.TryGetAsync), false, 503 },
-        { nameof(ISubscriptionCacheBackend.SetAsync), false, 503 },
-        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), false, 503 },
-        { nameof(ISubscriptionCacheBackend.TryGetAsync), true, 460 },
-        { nameof(ISubscriptionCacheBackend.SetAsync), true, 460 },
-        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), true, 460 },
+        { nameof(ISubscriptionCacheBackend.TryGetManyAsync), false, 503, 1 },
+        { nameof(ISubscriptionCacheBackend.SetManyAsync), false, 503, 1 },
+        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), false, 503, 1 },
+        { nameof(ISubscriptionCacheBackend.TryGetManyAsync), true, 460, 0 },
+        { nameof(ISubscriptionCacheBackend.SetManyAsync), true, 460, 0 },
+        { nameof(ISubscriptionCacheBackend.RemoveByTagAsync), true, 460, 1 },
     };
 
     [Theory]
     [MemberData(nameof(ExceptionRows))]
-    public async Task Operation_ExceptionOfFusionCache_GivesTheErrorOfItsKind(string operation, bool cancelled, int expectedCode)
+    public async Task Operation_ExceptionOfFusionCache_GivesTheErrorOfItsKind(string operation, bool cancelled, int expectedCode, int expectedCalls)
     {
         // Arrange
         var cache = ACacheThatThrows(cancelled ? new OperationCanceledException() : new InvalidOperationException());
@@ -58,26 +58,26 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
 
         // Assert
         Assert.Equal((operation, cancelled, (int?)expectedCode), (operation, cancelled, error?.Type.Code));
-        await ReceivedOneCallAsync(cache, operation, ct);
+        await ReceivedCallsAsync(cache, operation, expectedCalls, ct);
     }
 
     [Fact]
-    public async Task TryGetAsync_OperationCanceledExceptionWithNoCancelledToken_GivesUnavailable()
+    public async Task TryGetManyAsync_OperationCanceledExceptionWithNoCancelledToken_GivesUnavailable()
     {
         // Arrange
         var cache = ACacheThatThrows(new OperationCanceledException());
         var backend = new FusionCacheSubscriptionBackend(AProviderOf(cache), ScenarioContentTypes.SettingsJson);
 
         // Act
-        var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
+        var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetManyAsync), Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, error?.Type);
-        await ReceivedOneCallAsync(cache, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
+        await ReceivedCallsAsync(cache, nameof(ISubscriptionCacheBackend.TryGetManyAsync), 1, Ct);
     }
 
     [Fact]
-    public async Task SetAsync_DefaultEntryOptionsWithASizeOnAMemoryCacheWithALimit_KeepsTheList_C11()
+    public async Task SetManyAsync_DefaultEntryOptionsWithASizeOnAMemoryCacheWithALimit_KeepsTheList_C11()
     {
         // Arrange
         using var memory = new MemoryCache(new MemoryCacheOptions { SizeLimit = 10 });
@@ -85,14 +85,14 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
 
         // Act
-        var error = await backend.SetAsync(_key, TwoSubscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
+        var error = await backend.SetManyAsync([new SubscriptionCacheEntry(_key, TwoSubscriptions, _tags)], TimeSpan.FromMinutes(1), Ct);
 
         // Assert
-        Assert.Equal(((Failure?)null, (int?)2), (error, (await backend.TryGetAsync(_key, Ct)).Value?.Count));
+        Assert.Equal(((Failure?)null, (int?)2), (error, (await ReadAsync(backend, _key)).Value?.Count));
     }
 
     [Fact]
-    public async Task TryGetAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
+    public async Task TryGetManyAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
     {
         // Arrange
         var distributed = new SharedDistributedCache();
@@ -106,17 +106,17 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
             TestSubscriptions.A(owner: user, kind: SubscriptionKind.OptOut),
             TestSubscriptions.A(owner: user, channel: EmailChannel.Id, settings: new EmailChannelSettings("en", To: [new EmailAddress("ops@example.com")])),
         ];
-        await writer.SetAsync(_key, subscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
+        await writer.SetManyAsync([new SubscriptionCacheEntry(_key, subscriptions, _tags)], TimeSpan.FromMinutes(1), Ct);
 
         // Act
-        var read = await reader.TryGetAsync(_key, Ct);
+        var read = await ReadAsync(reader, _key);
 
         // Assert
         Assert.Equal(subscriptions, read.Value);
     }
 
     [Fact]
-    public async Task TryGetAsync_EntryOfAnotherInstanceUnderTheKeyWithNoFormatVersion_GivesAMiss_D387()
+    public async Task TryGetManyAsync_EntryOfAnotherInstanceUnderTheKeyWithNoFormatVersion_GivesAMiss_D387()
     {
         // Arrange
         var distributed = new SharedDistributedCache();
@@ -127,24 +127,31 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
 
         // Act
-        var read = await reader.TryGetAsync(_key, Ct);
+        var read = await ReadAsync(reader, _key);
 
         // Assert
         Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (read.IsFailure, read.Value));
     }
 
     [Fact]
-    public async Task TryGetAsync_SecondReadOfAnEntryInMemory_GivesTheListOfTheFirstRead_D152()
+    public async Task TryGetManyAsync_SecondReadOfAnEntryInMemory_GivesTheListOfTheFirstRead_D152()
     {
         // Arrange
-        await Backend.SetAsync(_key, TwoSubscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
-        var first = await Backend.TryGetAsync(_key, Ct);
+        await Backend.SetManyAsync([new SubscriptionCacheEntry(_key, TwoSubscriptions, _tags)], TimeSpan.FromMinutes(1), Ct);
+        var first = await ReadAsync(Backend, _key);
 
         // Act
-        var second = await Backend.TryGetAsync(_key, Ct);
+        var second = await ReadAsync(Backend, _key);
 
         // Assert
         Assert.Same(first.Value, second.Value);
+    }
+
+    private static async Task<(bool IsFailure, IReadOnlyList<Subscription>? Value)> ReadAsync(ISubscriptionCacheBackend backend, string key)
+    {
+        var found = new IReadOnlyList<Subscription>?[1];
+        var failure = await backend.TryGetManyAsync(new[] { key }, found, Ct);
+        return (failure is not null, found[0]);
     }
 
     private static ServiceProvider HostOn(IDistributedCache distributed) =>
@@ -176,20 +183,20 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
 
     private static async Task<Failure?> CallAsync(FusionCacheSubscriptionBackend backend, string operation, CancellationToken ct) => operation switch
     {
-        nameof(ISubscriptionCacheBackend.TryGetAsync) => (await backend.TryGetAsync(_key, ct)).Failure,
-        nameof(ISubscriptionCacheBackend.SetAsync) => await backend.SetAsync(_key, [], _tags, TimeSpan.FromMinutes(1), ct),
+        nameof(ISubscriptionCacheBackend.TryGetManyAsync) => await backend.TryGetManyAsync(new[] { _key }, new IReadOnlyList<Subscription>?[1], ct),
+        nameof(ISubscriptionCacheBackend.SetManyAsync) => await backend.SetManyAsync([new SubscriptionCacheEntry(_key, [], _tags)], TimeSpan.FromMinutes(1), ct),
         _ => await backend.RemoveByTagAsync(_tag, ct),
     };
 
-    private static async Task ReceivedOneCallAsync(IFusionCache cache, string operation, CancellationToken ct)
+    private static async Task ReceivedCallsAsync(IFusionCache cache, string operation, int count, CancellationToken ct)
     {
         switch (operation)
         {
-            case nameof(ISubscriptionCacheBackend.TryGetAsync):
-                await cache.Received(1).TryGetAsync<byte[]>(_keyOfTheFormat, null, ct);
+            case nameof(ISubscriptionCacheBackend.TryGetManyAsync):
+                await cache.Received(count).TryGetAsync<byte[]>(_keyOfTheFormat, null, ct);
                 break;
-            case nameof(ISubscriptionCacheBackend.SetAsync):
-                await cache.Received(1).SetAsync(
+            case nameof(ISubscriptionCacheBackend.SetManyAsync):
+                await cache.Received(count).SetAsync(
                     _keyOfTheFormat,
                     Arg.Is<byte[]>(json => Encoding.UTF8.GetString(json) == "[]"),
                     Arg.Is<FusionCacheEntryOptions>(options =>
@@ -198,7 +205,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
                     ct);
                 break;
             default:
-                await cache.Received(1).RemoveByTagAsync(_tag, null, ct);
+                await cache.Received(count).RemoveByTagAsync(_tag, null, ct);
                 break;
         }
     }

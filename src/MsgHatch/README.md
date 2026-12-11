@@ -133,7 +133,7 @@ services.AddMsgHatch()
 await monitor.RunAsync(stoppingToken);
 ```
 
-The monitor closes each second two seconds after its start, and keeps the closed seconds of each tenant for `HistorySeconds`. `ITrafficQueries.GetScopesAsync` gives the tenants and the companies that the traffic named. A watch adds no tenant and no company, and a watch of a tenant with no traffic gets an empty second for each closed second. `WatchAsync(tenant, company, ct)` gives the kept seconds of a tenant or of one company first, and then each closed second, until a cancel. An error is an item of the stream. The second of a company has the tries of its company targets, and with `MsgHatch.Subscriptions` also the tries of its users. The monitor counts only the traffic of its own process. `MapMsgHatchTraffic` of `MsgHatch.AspNetCore` streams the seconds to a SignalR client, for example the live traffic page of `MsgHatch.AdminUI.Blazor`.
+The monitor closes each second two seconds after its start, and keeps the closed seconds of each tenant for `HistorySeconds`. `ITrafficQueries.GetScopesAsync` gives the tenants and the companies that the traffic named. A watch adds no tenant and no company, and a watch of a tenant with no traffic gets an empty second for each closed second. `WatchAsync(tenant, company, ct)` gives the kept seconds of a tenant or of one company first, and then each closed second, until a cancel. An error is an item of the stream. The second of a company has the tries of its company targets, and with `MsgHatch.Subscriptions` also the tries of its users. The monitor calls `ITrafficScopeResolver.CompaniesOfAsync` one time for each tenant of a closed second, with the targets of the tries of that tenant, and keeps one row for each company, message type, channel, outcome, and test flag. A result with another count than the targets counts these tries with no company, and logs the Warning 3406. The monitor counts only the traffic of its own process. `MapMsgHatchTraffic` of `MsgHatch.AspNetCore` streams the seconds to a SignalR client, for example the live traffic page of `MsgHatch.AdminUI.Blazor`.
 
 ## Health checks
 
@@ -319,7 +319,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `ITenantSource` | The tenants of a storage for each tenant, and the known tenants of the management routes. | `UseTenantSource` |
 | `IExceptionClassifier<TClient>` | The mapping of an exception of a library that the client package does not reference. | `AddExceptionClassifier` |
 | `ITrafficQueries` | The scopes and the closed seconds of the live traffic. | `UseTrafficQueries`, for example the client of a traffic hub |
-| `ITrafficScopeResolver` | The company of the target of a try, for the seconds of a company. | `UseSubscriptions`, or a `Replace` of the singleton after the setup calls |
+| `ITrafficScopeResolver` | The companies of the targets of the tries of a tenant, with one call for each tenant of a closed second, for the seconds of a company. | `UseSubscriptions`, or a `Replace` of the singleton after the setup calls |
 
 Each store and each transport returns a `Failure` for a failure, and does not throw. A second selection of a store or of the dispatch signal gives a setup error at the start of the host.
 

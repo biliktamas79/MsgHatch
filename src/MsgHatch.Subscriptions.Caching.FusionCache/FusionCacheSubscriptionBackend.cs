@@ -11,8 +11,9 @@ namespace MsgHatch.Subscriptions.Caching.FusionCache;
 /// lists with each serializer of FusionCache (D387). The key of each entry ends with the version of that format. While the
 /// memory level keeps the bytes of an entry, the backend reads them one time only (D152). With a FusionCache backplane,
 /// an invalidation also reaches the other instances. An entry gets the default entry options of the named FusionCache,
-/// with the expiration of the cache options as its duration (C-11). Each exception of FusionCache becomes an
-/// <see cref="Failure"/>. It is thread-safe.
+/// with the expiration of the cache options as its duration (C-11). FusionCache reads and keeps one key in one call, so a
+/// batch runs at most 16 calls at the same time (D553). Each exception of FusionCache becomes a <see cref="Failure"/>. It
+/// is thread-safe.
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
 /// <param name="settingsJson">The serializer of the channel settings.</param>
@@ -26,36 +27,12 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, 
     private readonly ConditionalWeakTable<byte[], IReadOnlyList<Subscription>> _listsOfTheBytesInMemory = new();
 
     /// <inheritdoc />
-    public async ValueTask<FailureOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct)
-    {
-        try
-        {
-            var cached = await _cache.TryGetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), null, ct);
-            return FailureOr<IReadOnlyList<Subscription>?>.ForValue(cached.HasValue ? ReadOnceWhileInMemory(cached.Value) : null);
-        }
-        catch (Exception exception)
-        {
-            return ErrorOf(exception, ct);
-        }
-    }
+    public ValueTask<Failure?> TryGetManyAsync(ReadOnlyMemory<string> keys, Memory<IReadOnlyList<Subscription>?> found, CancellationToken ct) =>
+        SubscriptionCacheBatch.TryGetManyAsync(keys, found, ReadAsync, ErrorOf, ct);
 
     /// <inheritdoc />
-    public async ValueTask<Failure?> SetAsync(
-        string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags, TimeSpan expiration,
-        CancellationToken ct)
-    {
-        try
-        {
-            var json = new ArrayBufferWriter<byte>();
-            SubscriptionCacheFormat.Write(json, subscriptions, settingsJson);
-            await _cache.SetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), [.. json.WrittenSpan], _cache.CreateEntryOptions(duration: expiration), tags, ct);
-            return null;
-        }
-        catch (Exception exception)
-        {
-            return ErrorOf(exception, ct);
-        }
-    }
+    public ValueTask<Failure?> SetManyAsync(IReadOnlyList<SubscriptionCacheEntry> entries, TimeSpan expiration, CancellationToken ct) =>
+        SubscriptionCacheBatch.SetManyAsync(entries, (entry, token) => SetAsync(entry, expiration, token), ErrorOf, ct);
 
     /// <inheritdoc />
     public async ValueTask<Failure?> RemoveByTagAsync(string tag, CancellationToken ct)
@@ -69,6 +46,19 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, 
         {
             return ErrorOf(exception, ct);
         }
+    }
+
+    private async ValueTask<IReadOnlyList<Subscription>?> ReadAsync(string key, CancellationToken ct)
+    {
+        var cached = await _cache.TryGetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), null, ct);
+        return cached.HasValue ? ReadOnceWhileInMemory(cached.Value) : null;
+    }
+
+    private async ValueTask SetAsync(SubscriptionCacheEntry entry, TimeSpan expiration, CancellationToken ct)
+    {
+        var json = new ArrayBufferWriter<byte>();
+        SubscriptionCacheFormat.Write(json, entry.Subscriptions, settingsJson);
+        await _cache.SetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(entry.Key), [.. json.WrittenSpan], _cache.CreateEntryOptions(duration: expiration), entry.Tags, ct);
     }
 
     private IReadOnlyList<Subscription> ReadOnceWhileInMemory(byte[] json)

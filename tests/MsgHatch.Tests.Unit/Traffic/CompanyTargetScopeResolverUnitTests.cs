@@ -26,7 +26,7 @@ public sealed class CompanyTargetScopeResolverUnitTests
 
     [Theory]
     [MemberData(nameof(TargetRows))]
-    public async Task CompanyOfAsync_Target_GivesOnlyTheIdOfACompanyTarget(string row, DeliveryTarget target, string? expected)
+    public async Task CompaniesOfAsync_Target_GivesOnlyTheIdOfACompanyTarget(string row, DeliveryTarget target, string? expected)
     {
         // Arrange
         var services = TestHost.CreateServices();
@@ -35,9 +35,9 @@ public sealed class CompanyTargetScopeResolverUnitTests
         var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
 
         // Act
-        var company = await resolver.CompanyOfAsync(TenantKey.None, target, Ct);
+        var companies = await resolver.CompaniesOfAsync(TenantKey.None, [target], Ct);
 
         // Assert
-        Assert.Equal((row, expected), (row, company));
+        Assert.Equal((row, expected), (row, Assert.Single(companies)));
     }
 }
