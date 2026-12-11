@@ -57,6 +57,23 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void Render_RowWithAStatusThatTheEnumDoesNotDefine_ShowsTheCountWithNoLink()
+    {
+        // Arrange
+        var unknownStatus = (DeliveryStatus)(-1);
+        var row = new MessageCount { Type = _requests, Channel = Email, Status = unknownStatus, Test = false, Count = 3, OldestDueAtUtc = null };
+        DeliveryQueries.GetTrafficAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new TrafficReport([row], [row])));
+
+        // Act
+        var cut = Render<TrafficPage>();
+
+        // Assert
+        Assert.Equal(["Requests Unknown No 3"], cut.FindAll("tr[data-inbox-row]").Select(SpacedTextOf));
+        Assert.Equal(["Requests Email Unknown No 3"], cut.FindAll("tr[data-outbox-row]").Select(SpacedTextOf));
+        Assert.Empty(cut.FindAll("a[data-count]"));
+    }
+
+    [Fact]
     public void Render_TimeFilters_LinksEachCountToItsListWithTheFiltersOfItsRow()
     {
         // Arrange

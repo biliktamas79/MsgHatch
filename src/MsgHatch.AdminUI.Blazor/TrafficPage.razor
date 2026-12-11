@@ -54,7 +54,16 @@
                     <td>@row.Type.Name</td>
                     <td>@EnumTexts.TextOf(row.Status)</td>
                     <td>@RegistryTexts.YesOrNo(row.Test)</td>
-                    <td><a data-count href="@InboxOf(row).TrimStart('/')">@row.Count</a></td>
+                    <td>
+                        @if (Enum.IsDefined(row.Status))
+                        {
+                            <a data-count href="@InboxOf(row).TrimStart('/')">@row.Count</a>
+                        }
+                        else
+                        {
+                            @row.Count
+                        }
+                    </td>
                     <td class="text-nowrap">@DeliveryTexts.TimeOf(row.OldestDueAtUtc)</td>
                 </tr>
             </Row>
@@ -70,7 +79,16 @@
                     <td>@row.Channel?.Name</td>
                     <td>@EnumTexts.TextOf(row.Status)</td>
                     <td>@RegistryTexts.YesOrNo(row.Test)</td>
-                    <td><a data-count href="@OutboxOf(row).TrimStart('/')">@row.Count</a></td>
+                    <td>
+                        @if (Enum.IsDefined(row.Status))
+                        {
+                            <a data-count href="@OutboxOf(row).TrimStart('/')">@row.Count</a>
+                        }
+                        else
+                        {
+                            @row.Count
+                        }
+                    </td>
                     <td class="text-nowrap">@DeliveryTexts.TimeOf(row.OldestDueAtUtc)</td>
                 </tr>
             </Row>
