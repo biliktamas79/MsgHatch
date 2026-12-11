@@ -6483,7 +6483,7 @@ Starting point: the commits of phases 65 to 68, and of each phase that the owner
 - The job `publish` of the workflow publishes a tag `v<version>` through trusted publishing, in the environment `nuget` with the owner as the required reviewer (D309).
 - nuget.org has the trusted publishing policy of `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner.
 
-1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. `CHANGELOG.md` at the root of the repository starts with the entry 1.0.0 (D471): "First stable version. The public API, the configuration keys, and the stored data of 0.27.0 do not change. From this version on, a breaking change raises the major version."
+1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. `CHANGELOG.md` at the root of the repository starts with the entry 1.0.0 (D471): "First stable version. The public API, the configuration keys, and the stored data of 0.28.0 do not change. From this version on, a breaking change raises the major version."
 2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
    - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
    - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
