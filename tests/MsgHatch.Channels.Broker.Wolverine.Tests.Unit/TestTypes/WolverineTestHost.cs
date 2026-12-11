@@ -19,11 +19,11 @@ public sealed class WolverineTestHost : IAsyncDisposable
     private readonly IHost _host;
     private readonly ServiceProvider _clientServices;
 
-    private WolverineTestHost(IHost host, FakeWolverineTransport transport)
+    private WolverineTestHost(IHost host, FakeWolverineTransport transport, Func<IMessageBus>? unkeyedMessageBusFactory)
     {
         _host = host;
         Transport = transport;
-        _clientServices = WolverineHost.Build(host.Services.GetRequiredService<IWolverineRuntime>());
+        _clientServices = WolverineHost.Build(host.Services.GetRequiredService<IWolverineRuntime>(), unkeyedMessageBusFactory);
         Client = _clientServices.GetRequiredService<IBrokerClient>();
     }
 
@@ -35,15 +35,19 @@ public sealed class WolverineTestHost : IAsyncDisposable
     public static Task<WolverineTestHost> StartAsync(CancellationToken ct) =>
         StartAsync(inline: true, syncRetryBlock: true, failedSends: 0, ct);
 
+    /// <summary>Starts a host as <see cref="StartAsync(CancellationToken)"/> does. The client host also registers the unkeyed message bus function <paramref name="unkeyedMessageBusFactory"/>.</summary>
+    public static Task<WolverineTestHost> StartAsync(Func<IMessageBus> unkeyedMessageBusFactory, CancellationToken ct) =>
+        StartAsync(new FakeWolverineTransport(0), inline: true, syncRetryBlock: true, unkeyedMessageBusFactory, ct);
+
     /// <summary>Starts a host with the required setup of section 4.7, whose transport fails each send with <paramref name="failure"/>.</summary>
     public static Task<WolverineTestHost> StartAsync(Func<Exception> failure, CancellationToken ct) =>
-        StartAsync(new FakeWolverineTransport(int.MaxValue, failure), inline: true, syncRetryBlock: true, ct);
+        StartAsync(new FakeWolverineTransport(int.MaxValue, failure), inline: true, syncRetryBlock: true, null, ct);
 
     public static Task<WolverineTestHost> StartAsync(bool inline, bool syncRetryBlock, int failedSends, CancellationToken ct) =>
-        StartAsync(new FakeWolverineTransport(failedSends), inline, syncRetryBlock, ct);
+        StartAsync(new FakeWolverineTransport(failedSends), inline, syncRetryBlock, null, ct);
 
     private static async Task<WolverineTestHost> StartAsync(
-        FakeWolverineTransport transport, bool inline, bool syncRetryBlock, CancellationToken ct)
+        FakeWolverineTransport transport, bool inline, bool syncRetryBlock, Func<IMessageBus>? unkeyedMessageBusFactory, CancellationToken ct)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
@@ -58,7 +62,7 @@ public sealed class WolverineTestHost : IAsyncDisposable
         });
         var host = builder.Build();
         await host.StartAsync(ct);
-        return new WolverineTestHost(host, transport);
+        return new WolverineTestHost(host, transport, unkeyedMessageBusFactory);
     }
 
     public async ValueTask DisposeAsync()

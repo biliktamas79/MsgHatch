@@ -19,15 +19,23 @@ public static class WolverineHost
     public static ServiceProvider Build(IMessageBus bus, params IExceptionClassifier<WolverineBrokerClient>[] classifiers)
     {
         var services = ServicesWith(classifiers);
-        services.AddSingleton<Func<IMessageBus>>(() => bus);
+        services.AddKeyedSingleton<Func<IMessageBus>>(WolverineBrokerExtensions.MessageBusKey, (_, _) => () => bus);
         return services.Build();
     }
 
-    /// <summary>Builds a host whose client sends through a new bus on the Wolverine runtime <paramref name="runtime"/>.</summary>
-    public static ServiceProvider Build(IWolverineRuntime runtime)
+    /// <summary>
+    /// Builds a host whose client sends through a new bus on the Wolverine runtime <paramref name="runtime"/>. The host can
+    /// also register an unkeyed message bus function, which the client must not use.
+    /// </summary>
+    public static ServiceProvider Build(IWolverineRuntime runtime, Func<IMessageBus>? unkeyedMessageBusFactory = null)
     {
         var services = ServicesWith([]);
         services.AddSingleton(runtime);
+        if (unkeyedMessageBusFactory is not null)
+        {
+            services.AddSingleton(unkeyedMessageBusFactory);
+        }
+
         return services.Build();
     }
 

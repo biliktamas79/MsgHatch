@@ -1,5 +1,6 @@
 #nullable enable
 MsgHatch.Channels.Broker.Wolverine.DependencyInjection.WolverineBrokerExtensions
+const MsgHatch.Channels.Broker.Wolverine.DependencyInjection.WolverineBrokerExtensions.MessageBusKey = "MsgHatch.Wolverine.MessageBus" -> string!
 MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient
 MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Channels.Broker.Wolverine.WolverineBrokerClient.PublishAsync(MsgHatch.Channels.Broker.BrokerPublish publish, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>

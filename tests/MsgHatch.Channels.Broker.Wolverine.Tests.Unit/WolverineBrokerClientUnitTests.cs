@@ -184,7 +184,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<IBrok
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Publisher).UseInMemoryStores().UseWolverineBroker()
             .AddContentTypeOfBrokerMessages();
-        services.AddSingleton<Func<IMessageBus>>(() => _bus);
+        services.AddKeyedSingleton<Func<IMessageBus>>(WolverineBrokerExtensions.MessageBusKey, (_, _) => () => _bus);
         await using var provider = services.Build();
         var message = BrokerMessages.AnOutgoingMessage();
         await provider.GetRequiredService<IOutboxStore>().AddAsync([message], Ct);
@@ -199,6 +199,22 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<IBrok
         Assert.Equal(send.Id, currentAtPublish);
         await _bus.Received(1).SendAsync<object>(
             message.Envelope.Payload, Arg.Is<DeliveryOptions>(options => options.Headers["msghatch-id"] == message.Delivery.Id.ToString()));
+    }
+
+    [Fact]
+    public async Task UseWolverineBroker_UnkeyedMessageBusFactoryOfTheHost_SendsThroughTheWolverineRuntime()
+    {
+        // Arrange
+        var unkeyedBus = Substitute.For<IMessageBus>();
+        await using var wolverine = await WolverineTestHost.StartAsync(() => unkeyedBus, Ct);
+        var payload = new TestPayload("text");
+
+        // Act
+        await wolverine.Client.PublishAsync(APublish(payload: payload), Ct);
+
+        // Assert
+        Assert.Same(payload, Assert.Single(wolverine.Transport.Sent).Message);
+        await unkeyedBus.DidNotReceiveWithAnyArgs().SendAsync<object>(default!, default);
     }
 
     [Fact]
