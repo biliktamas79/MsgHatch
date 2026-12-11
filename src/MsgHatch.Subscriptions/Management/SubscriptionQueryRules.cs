@@ -11,7 +11,10 @@ public static class SubscriptionQueryRules
 {
     private const int _maxLimit = 500;
 
-    /// <summary>Checks a query: the limit is 1 to 500, and no filter is the default of its id type (D385).</summary>
+    /// <summary>
+    /// Checks a query: the limit is 1 to 500, no filter is the default of its id type (D385), and the kind is a kind that the
+    /// enum defines (D560).
+    /// </summary>
     /// <param name="query">The query.</param>
     /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/>.</returns>
     /// <exception cref="ArgumentNullException">The query is null.</exception>
@@ -20,11 +23,19 @@ public static class SubscriptionQueryRules
         ArgumentNullException.ThrowIfNull(query);
         return query.Limit is < 1 or > _maxLimit
                 ? new Failure(FailureTypes.ValidationFailed, $"The limit must be 1 to {_maxLimit}. It is {query.Limit}.")
-            : query is { Type.Name: null } or { Company.Value: null } or { User.Value: null }
-                ? new Failure(FailureTypes.ValidationFailed, $"The filter {DefaultFilterOf(query)} must not be the default of its id type, because the default has no name (D385).")
+            : DefaultFilterOf(query) is { } filter
+                ? new Failure(FailureTypes.ValidationFailed, $"The filter {filter} must not be the default of its id type, because the default has no name (D385).")
+            : query.Kind is { } kind && !Enum.IsDefined(kind)
+                ? new Failure(FailureTypes.ValidationFailed, $"The filter {nameof(query.Kind)} must be Channel or OptOut. It is {(int)kind}.")
             : null;
     }
 
-    private static string DefaultFilterOf(SubscriptionQuery query) =>
-        query is { Type.Name: null } ? nameof(query.Type) : query is { Company.Value: null } ? nameof(query.Company) : nameof(query.User);
+    private static string? DefaultFilterOf(SubscriptionQuery query) => query switch
+    {
+        { Type.Name: null } => nameof(query.Type),
+        { Company.Value: null } => nameof(query.Company),
+        { User.Value: null } => nameof(query.User),
+        { Channel.Name: null } => nameof(query.Channel),
+        _ => null,
+    };
 }

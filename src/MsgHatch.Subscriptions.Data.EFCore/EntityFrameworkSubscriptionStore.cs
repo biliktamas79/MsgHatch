@@ -336,10 +336,14 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     private static IQueryable<SubscriptionRow> Filtered(IQueryable<SubscriptionRow> rows, SubscriptionQuery query)
     {
         var level = query.Level?.ToString();
+        var kind = query.Kind?.ToString();
         rows = query.Type is { } type ? rows.Where(row => row.MessageType == type.Name) : rows;
         rows = query.Company is { } company ? rows.Where(row => row.CompanyId == company.Value) : rows;
         rows = query.User is { } user ? rows.Where(row => row.UserId == user.Value) : rows;
-        return level is null ? rows : rows.Where(row => row.Level == level);
+        rows = level is null ? rows : rows.Where(row => row.Level == level);
+        rows = kind is null ? rows : rows.Where(row => row.Kind == kind);
+        rows = query.Channel is { } channel ? rows.Where(row => row.Channel == channel.Name) : rows;
+        return query.Mandatory is { } mandatory ? rows.Where(row => row.Mandatory == mandatory) : rows;
     }
 
     private IQueryable<SubscriptionRow> Rows(MsgHatchSubscriptionDbContext context) =>

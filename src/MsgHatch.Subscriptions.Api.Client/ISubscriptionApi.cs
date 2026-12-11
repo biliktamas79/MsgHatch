@@ -21,12 +21,13 @@ internal interface ISubscriptionApi
 
     [HttpCall("GET", SubscriptionApiRoutes.Subscriptions)]
     Task<FailureOr<SubscriptionPageResponse>> GetSubscriptionsAsync(
-        string? messageType, string? companyId, string? userId, SubscriptionLevel? level, int limit, Guid? after, string? tenantId,
-        CancellationToken ct);
+        string? messageType, string? companyId, string? userId, SubscriptionLevel? level, SubscriptionKind? kind, string? channel, bool? mandatory,
+        int limit, Guid? after, string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.Counts)]
     Task<FailureOr<IReadOnlyList<SubscriptionCountResponse>>> CountSubscriptionsAsync(
-        string? messageType, string? companyId, string? userId, SubscriptionLevel? level, string? tenantId, CancellationToken ct);
+        string? messageType, string? companyId, string? userId, SubscriptionLevel? level, SubscriptionKind? kind, string? channel, bool? mandatory,
+        string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.Subscription)]
     Task<FailureOr<SubscriptionResponse>> GetSubscriptionAsync(Guid id, string? tenantId, CancellationToken ct);

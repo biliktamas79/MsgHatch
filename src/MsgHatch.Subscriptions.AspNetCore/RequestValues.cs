@@ -45,6 +45,16 @@ internal static class RequestValues
             ? Enum.Parse<SubscriptionLevel>(level)
             : new Failure(FailureTypes.ValidationFailed, $"The query parameter level must be Default, Company, or User. It is {level}.");
 
+    public static FailureOr<SubscriptionKind> KindOf(string kind) =>
+        Enum.GetNames<SubscriptionKind>().Contains(kind, StringComparer.Ordinal)
+            ? Enum.Parse<SubscriptionKind>(kind)
+            : new Failure(FailureTypes.ValidationFailed, $"The query parameter kind must be Channel or OptOut. It is {kind}.");
+
+    public static FailureOr<bool> MandatoryOf(string text) =>
+        bool.TryParse(text, out var mandatory)
+            ? mandatory
+            : new Failure(FailureTypes.ValidationFailed, $"The query parameter mandatory must be true or false. Its text, with {text.Length} characters, is neither.");
+
     public static FailureOr<SubscriptionOwner> OwnerOf(SubscriptionRequest request) =>
         (request.Level, request.CompanyId, request.UserId) switch
         {

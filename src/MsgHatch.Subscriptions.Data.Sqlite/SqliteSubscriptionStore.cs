@@ -73,6 +73,9 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         AND (@companyId IS NULL OR CompanyId = @companyId)
         AND (@userId IS NULL OR UserId = @userId)
         AND (@level IS NULL OR Level = @level)
+        AND (@kind IS NULL OR Kind = @kind)
+        AND (@channel IS NULL OR Channel = @channel)
+        AND (@mandatory IS NULL OR Mandatory = @mandatory)
         """;
 
     private const string _query = $"""
@@ -261,7 +264,10 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         .With("@messageType", query.Type?.Name)
         .With("@companyId", query.Company?.Value)
         .With("@userId", query.User?.Value)
-        .With("@level", query.Level?.ToString());
+        .With("@level", query.Level?.ToString())
+        .With("@kind", query.Kind?.ToString())
+        .With("@channel", query.Channel?.Name)
+        .With("@mandatory", query.Mandatory is { } mandatory ? (mandatory ? 1 : 0) : null);
 
     private FailureOr<IReadOnlyList<Subscription>> ReadAll(string sql, Func<SqliteCommand, SqliteCommand> withFilters, CancellationToken ct) =>
         SqliteFailures.Run<IReadOnlyList<Subscription>>(() =>

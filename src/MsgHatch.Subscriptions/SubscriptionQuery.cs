@@ -20,6 +20,15 @@ public sealed record SubscriptionQuery
     /// <summary>The level of the owner.</summary>
     public SubscriptionLevel? Level { get; init; }
 
+    /// <summary>The kind: a channel subscription or an opt-out (D560).</summary>
+    public SubscriptionKind? Kind { get; init; }
+
+    /// <summary>The channel. An opt-out for all channels has no channel, so it matches no channel filter (D560).</summary>
+    public ChannelId? Channel { get; init; }
+
+    /// <summary>The mandatory flag (D560).</summary>
+    public bool? Mandatory { get; init; }
+
     /// <summary>The maximum number of subscriptions of a page, 1 to 500.</summary>
     public int Limit { get; init; } = 100;
 
@@ -35,6 +44,9 @@ public sealed record SubscriptionQuery
         return (Type is null || subscription.Type == Type)
             && (Company is null || subscription.Owner.Company == Company)
             && (User is null || subscription.Owner.User == User)
-            && (Level is null || subscription.Owner.Level == Level);
+            && (Level is null || subscription.Owner.Level == Level)
+            && (Kind is null || subscription.Kind == Kind)
+            && (Channel is null || subscription.Channel == Channel)
+            && (Mandatory is null || subscription.Mandatory == Mandatory);
     }
 }

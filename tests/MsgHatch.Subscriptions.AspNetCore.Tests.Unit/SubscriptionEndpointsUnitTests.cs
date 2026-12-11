@@ -55,6 +55,12 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "list: unknown level", "/subscriptions?level=Owner" },
         { "list: level as a number", "/subscriptions?level=1" },
         { "list: level in lower case", "/subscriptions?level=user" },
+        { "list: kind as a number", "/subscriptions?kind=99" },
+        { "list: kind in lower case", "/subscriptions?kind=optout" },
+        { "list: channel with '-'", "/subscriptions?channel=Fax-1" },
+        { "list: mandatory that is not true or false", "/subscriptions?mandatory=yes" },
+        { "counts: unknown kind", "/subscriptions/counts?kind=Other" },
+        { "counts: empty channel", "/subscriptions/counts?channel=" },
         { "list: limit that is not a number", "/subscriptions?limit=abc" },
         { "list: negative limit", "/subscriptions?limit=-1" },
         { "list: cursor that is not a GUID", "/subscriptions?after=x" },
@@ -170,6 +176,38 @@ public sealed partial class SubscriptionEndpointsUnitTests
         Assert.Equal(
             (HttpStatusCode.OK, $$"""{"items":[{{ExpectedJson.S4}},{{ExpectedJson.S11}}],"next":null}"""),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task GetSubscriptions_KindChannelAndMandatory_GivesThemToTheManager()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        var query = new SubscriptionQuery { Kind = SubscriptionKind.Channel, Channel = new ChannelId("Email"), Mandatory = true };
+        host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>())
+            .Returns(EndpointHost.Success(new SubscriptionPage([], Next: null)));
+
+        // Act
+        var response = await host.GetAsync("/subscriptions?kind=Channel&channel=Email&mandatory=true");
+
+        // Assert
+        Assert.Equal((HttpStatusCode.OK, """{"items":[],"next":null}"""), (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task CountSubscriptions_KindChannelAndMandatory_GivesThemToTheManager()
+    {
+        // Arrange
+        await using var host = await EndpointHost.StartAsync();
+        var query = new SubscriptionQuery { Kind = SubscriptionKind.OptOut, Channel = new ChannelId("Email"), Mandatory = false };
+        host.Manager.CountSubscriptionsAsync(query, Arg.Any<CancellationToken>())
+            .Returns(EndpointHost.Success<IReadOnlyList<SubscriptionCount>>([]));
+
+        // Act
+        var response = await host.GetAsync("/subscriptions/counts?kind=OptOut&channel=Email&mandatory=false");
+
+        // Assert
+        Assert.Equal((HttpStatusCode.OK, "[]"), (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
     }
 
     [Fact]

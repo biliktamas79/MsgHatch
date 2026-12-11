@@ -258,13 +258,19 @@ MsgHatch.Subscriptions.SubscriptionQuery
 MsgHatch.Subscriptions.SubscriptionQuery.<Clone>$() -> MsgHatch.Subscriptions.SubscriptionQuery!
 MsgHatch.Subscriptions.SubscriptionQuery.After.get -> System.Guid?
 MsgHatch.Subscriptions.SubscriptionQuery.After.init -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
+MsgHatch.Subscriptions.SubscriptionQuery.Channel.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Company.get -> MsgHatch.Domain.Identity.CompanyId?
 MsgHatch.Subscriptions.SubscriptionQuery.Company.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Equals(MsgHatch.Subscriptions.SubscriptionQuery? other) -> bool
+MsgHatch.Subscriptions.SubscriptionQuery.Kind.get -> MsgHatch.Subscriptions.SubscriptionKind?
+MsgHatch.Subscriptions.SubscriptionQuery.Kind.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel?
 MsgHatch.Subscriptions.SubscriptionQuery.Level.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Limit.get -> int
 MsgHatch.Subscriptions.SubscriptionQuery.Limit.init -> void
+MsgHatch.Subscriptions.SubscriptionQuery.Mandatory.get -> bool?
+MsgHatch.Subscriptions.SubscriptionQuery.Mandatory.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Matches(MsgHatch.Subscriptions.Subscription! subscription) -> bool
 MsgHatch.Subscriptions.SubscriptionQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
 MsgHatch.Subscriptions.SubscriptionQuery.Type.init -> void

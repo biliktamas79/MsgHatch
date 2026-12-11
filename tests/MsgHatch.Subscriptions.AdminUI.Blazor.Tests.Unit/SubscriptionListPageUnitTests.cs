@@ -147,25 +147,18 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     }
 
     [Fact]
-    public void Change_KindAndMandatory_ShowsOnlyTheSubscriptionsThatMatchBoth()
+    public void Change_KindAndMandatory_QueriesTheSubscriptionsWithBothFilters()
     {
         // Arrange
-        const string kind = "Channel";
-        const string mandatory = "Yes";
-        GivenSubscriptions(
-            Subscription() with { Mandatory = true },
-            Subscription(id: Guid.Empty),
-            Subscription(kind: SubscriptionKind.OptOut, id: new Guid("00000000-0000-0000-0000-000000000002")) with { Mandatory = true, Channel = null, Settings = null });
+        GivenSubscriptions();
         var cut = Render<SubscriptionListPage>();
 
         // Act
-        cut.Find("#msghatch-subscription-kind").Change(kind);
-        cut.Find("#msghatch-subscription-mandatory").Change(mandatory);
+        cut.Find("#msghatch-subscription-kind").Change("OptOut");
+        cut.Find("#msghatch-subscription-mandatory").Change("Yes");
 
         // Assert
-        var row = Assert.Single(cut.FindAll("tr[data-row]"));
-        Assert.Equal((kind, mandatory), (row.Children[2].TextContent, row.Children[5].TextContent));
-        Queries.Received(3).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { Kind = SubscriptionKind.OptOut, Mandatory = true }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -256,19 +249,35 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     }
 
     [Fact]
-    public void Change_Channel_ShowsOnlyTheSubscriptionsOfTheChannel()
+    public void Change_Channel_QueriesTheSubscriptionsWithTheChannel()
     {
         // Arrange
-        GivenSubscriptions(Subscription(), Subscription(channel: Pager, id: Guid.Empty));
+        GivenSubscriptions();
         var cut = Render<SubscriptionListPage>();
 
         // Act
         cut.Find("#msghatch-subscription-channel").Change(Pager.Name);
 
         // Assert
-        var row = Assert.Single(cut.FindAll("tr[data-row]"));
-        Assert.Equal(Pager.Name, row.Children[3].TextContent);
-        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { Channel = Pager }, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void SubscriptionListPage_ChannelFilterWithTheMatchOnTheSecondPageOfTheStore_ShowsTheMatch()
+    {
+        // Arrange
+        var match = Subscription(channel: Pager, id: Guid.Parse("00000000-0000-0000-0000-000000000009"));
+        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Ok(new SubscriptionPage([_onFirstPage], Next: _onFirstPage.Id)));
+        Queries.GetSubscriptionsAsync(new SubscriptionQuery { Channel = Pager }, Arg.Any<CancellationToken>())
+            .Returns(Ok(new SubscriptionPage([match], Next: null)));
+        var cut = Render<SubscriptionListPage>();
+
+        // Act
+        cut.Find("#msghatch-subscription-channel").Change(Pager.Name);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(Pager.Name, Assert.Single(cut.FindAll("tr[data-row]")).Children[3].TextContent));
     }
 
     [Fact]

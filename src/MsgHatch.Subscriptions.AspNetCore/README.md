@@ -37,7 +37,7 @@ Each group requires authorization, also when the host does not call `RequireAuth
 
 ## Pages and counts
 
-The list route `GET {prefix}` gives one page of the subscriptions in the order of their ids, as `{ "items": [...], "next": "..." }` (D377). The query value `limit` sets the size of the page, from 1 to 500, and is 100 by default. `next` is the id of the last item of a full page, and null on the last page. The next request gives it as the query value `after`. The route `GET {prefix}/counts` takes the same filters with no `limit` and no `after`, and gives the count of the subscriptions of each message type and level, as `[{ "messageType": "B", "level": "Company", "count": 2 }]`. The `/me` group has both routes for the signed-in user.
+The list route `GET {prefix}` gives one page of the subscriptions in the order of their ids, as `{ "items": [...], "next": "..." }` (D377). The query value `limit` sets the size of the page, from 1 to 500, and is 100 by default. `next` is the id of the last item of a full page, and null on the last page. The next request gives it as the query value `after`. Both routes take the optional filters `messageType`, `companyId`, `userId`, `level`, `kind` (`Channel` or `OptOut`), `channel` (a channel name, for example `Email`), and `mandatory` (`true` or `false`). A value that is not valid gives the status 400. The route `GET {prefix}/counts` takes the same filters with no `limit` and no `after`, and gives the count of the subscriptions of each message type and level, as `[{ "messageType": "B", "level": "Company", "count": 2 }]`. The `/me` group has both routes for the signed-in user.
 
 ## Tenants
 

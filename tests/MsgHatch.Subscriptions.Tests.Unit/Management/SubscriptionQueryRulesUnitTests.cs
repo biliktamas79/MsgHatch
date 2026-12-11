@@ -14,6 +14,9 @@ public sealed class SubscriptionQueryRulesUnitTests
         { "B-13: the default message type", new SubscriptionQuery { Type = default(MessageType) }, 400 },
         { "B-13: the default company", new SubscriptionQuery { Company = default(CompanyId) }, 400 },
         { "B-13: the default user", new SubscriptionQuery { User = default(UserId) }, 400 },
+        { "D560: a kind, a channel, and the mandatory flag", new SubscriptionQuery { Kind = SubscriptionKind.OptOut, Channel = new ChannelId("Email"), Mandatory = false }, null },
+        { "D560: a kind that the enum does not define", new SubscriptionQuery { Kind = (SubscriptionKind)99 }, 400 },
+        { "D560: the default channel, which has no name", new SubscriptionQuery { Channel = default(ChannelId) }, 400 },
     };
 
     [Theory]

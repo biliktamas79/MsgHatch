@@ -131,6 +131,26 @@ public sealed class SubscriptionApiClientRequestsUnitTests
             string.Join(", ", handler.Uris.Select(static uri => uri.PathAndQuery)));
     }
 
+    [Fact]
+    public async Task GetSubscriptionsAndCountSubscriptionsAsync_KindChannelAndMandatory_SendThem()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, "[]");
+        await using var provider = ClientOn(handler);
+        await using var scope = provider.CreateAsyncScope();
+        var queries = scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>();
+        var query = new SubscriptionQuery { Kind = SubscriptionKind.OptOut, Channel = new ChannelId("Email"), Mandatory = false };
+
+        // Act
+        await queries.GetSubscriptionsAsync(query, Ct);
+        await queries.CountSubscriptionsAsync(query, Ct);
+
+        // Assert
+        Assert.Equal(
+            "/subscriptions?kind=OptOut&channel=Email&mandatory=false&limit=100, /subscriptions/counts?kind=OptOut&channel=Email&mandatory=false",
+            string.Join(", ", handler.Uris.Select(static uri => uri.PathAndQuery)));
+    }
+
     [Theory]
     [MemberData(nameof(ProblemRows))]
     public async Task GetChannelsAsync_ProblemResponse_GivesTheErrorTypeOfTheRow(string row, int status, string body, int expectedCode)

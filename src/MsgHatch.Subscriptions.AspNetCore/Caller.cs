@@ -9,6 +9,9 @@ using MsgHatch.Subscriptions.Management;
 
 namespace MsgHatch.Subscriptions.AspNetCore;
 
+/// <summary>The query texts <c>kind</c>, <c>channel</c>, and <c>mandatory</c> of a subscription list or count (D560).</summary>
+internal readonly record struct SubscriptionFilterTexts(string? Kind, string? Channel, string? Mandatory);
+
 /// <summary>
 /// The queries and the commands of the tenant of one request, and the signed-in user of a <c>/me</c> route (D231). A
 /// <c>/me</c> route uses only the user-level subscriptions of that user, and gives the same 404 for an unknown id and for
@@ -52,12 +55,15 @@ internal sealed record Caller(
     }
 
     public FailureOr<SubscriptionQuery> SubscriptionQueryOf(
-        string? messageType, string? companyId, string? userId, string? level, string? limit = null, string? after = null)
+        string? messageType, string? companyId, string? userId, string? level, SubscriptionFilterTexts filters, string? limit = null, string? after = null)
     {
         var type = RequestValues.Optional(messageType, RequestValues.MessageTypeOf);
         var pageLimit = RequestValues.Optional(limit, RequestValues.LimitOf);
         var cursor = RequestValues.Optional(after, RequestValues.CursorOf);
-        if ((type.Failure ?? pageLimit.Failure ?? cursor.Failure) is { } error)
+        var kind = RequestValues.Optional(filters.Kind, RequestValues.KindOf);
+        var channel = RequestValues.Optional(filters.Channel, RequestValues.ChannelOf);
+        var mandatory = RequestValues.Optional(filters.Mandatory, RequestValues.MandatoryOf);
+        if ((type.Failure ?? pageLimit.Failure ?? cursor.Failure ?? kind.Failure ?? channel.Failure ?? mandatory.Failure) is { } error)
         {
             return error;
         }
@@ -65,7 +71,16 @@ internal sealed record Caller(
         var query = SignedInUser is { } user
             ? new SubscriptionQuery { Type = type.Value, User = user, Level = SubscriptionLevel.User }
             : OwnersQueryOf(type.Value, companyId, userId, level);
-        return query.IsFailure ? query.Failure : query.Value with { Limit = pageLimit.Value ?? query.Value.Limit, After = cursor.Value };
+        return query.IsFailure
+            ? query.Failure
+            : query.Value with
+            {
+                Kind = kind.Value,
+                Channel = channel.Value,
+                Mandatory = mandatory.Value,
+                Limit = pageLimit.Value ?? query.Value.Limit,
+                After = cursor.Value,
+            };
     }
 
     private static FailureOr<SubscriptionQuery> OwnersQueryOf(MessageType? type, string? companyId, string? userId, string? level)

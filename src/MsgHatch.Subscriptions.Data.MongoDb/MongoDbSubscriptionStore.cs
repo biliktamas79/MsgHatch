@@ -39,6 +39,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     private const string _settings = "settings";
     private const string _namedUsers = "namedUsers";
     private const string _kind = "kind";
+    private const string _mandatory = "mandatory";
     private const string _channel = "channel";
     private const string _recipients = "recipients";
 
@@ -311,7 +312,10 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
         filter = query.Type is { } type ? filter & _filter.Eq(_type, type.Name) : filter;
         filter = query.Company is { } company ? filter & _filter.Eq(_company, company.Value) : filter;
         filter = query.User is { } user ? filter & _filter.Eq(_user, user.Value) : filter;
-        return query.Level is { } level ? filter & _filter.Eq(_level, level.ToString()) : filter;
+        filter = query.Level is { } level ? filter & _filter.Eq(_level, level.ToString()) : filter;
+        filter = query.Kind is { } kind ? filter & _filter.Eq(_kind, kind.ToString()) : filter;
+        filter = query.Channel is { } channel ? filter & _filter.Eq(_channel, channel.Name) : filter;
+        return query.Mandatory is { } mandatory ? filter & _filter.Eq(_mandatory, mandatory) : filter;
     }
 
     private FilterDefinition<BsonDocument> OfTenant(FilterDefinition<BsonDocument> filter) => _filter.Eq(_tenant, _tenantId) & filter;
@@ -372,7 +376,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                     ? new BsonArray(subscription.Recipients.Users.Select(static user => user.Value))
                     : BsonNull.Value
             },
-            { "mandatory", subscription.Mandatory },
+            { _mandatory, subscription.Mandatory },
             { "createdAtUtc", BsonDocuments.Time(subscription.CreatedAtUtc) },
             { "lastModifiedAtUtc", BsonDocuments.Time(subscription.LastModifiedAtUtc) },
         }));

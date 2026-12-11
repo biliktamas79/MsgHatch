@@ -7,7 +7,7 @@ public sealed class InitRecordsUnitTests
 {
     public static TheoryData<string, string[]> Rows => new()
     {
-        { "MsgHatch.Subscriptions.SubscriptionQuery", ["Type", "Company", "User", "Level", "Limit", "After"] },
+        { "MsgHatch.Subscriptions.SubscriptionQuery", ["Type", "Company", "User", "Level", "Kind", "Channel", "Mandatory", "Limit", "After"] },
         { "MsgHatch.Subscriptions.Management.MessageTypeQuery", ["Type", "Company", "User"] },
         { "MsgHatch.Subscriptions.Verification.RoutingVerificationRequest", ["Type"] },
         { "MsgHatch.Subscriptions.SubscriptionDraft", ["Recipients", "Mandatory"] },

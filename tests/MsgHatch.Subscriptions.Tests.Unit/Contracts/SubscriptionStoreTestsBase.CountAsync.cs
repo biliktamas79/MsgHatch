@@ -1,3 +1,4 @@
+using MsgHatch.Channels.SignalR;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 
@@ -25,5 +26,15 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
 
         // Assert
         Assert.Equal((row, expected), (row, CountsOf(counts)));
+    }
+
+    [Fact]
+    public async Task CountAsync_ChannelFilter_CountsOnlyThatChannel()
+    {
+        // Act
+        var counts = await SeededStore.CountAsync(new SubscriptionQuery { Channel = SignalRChannel.Id }, Ct);
+
+        // Assert
+        Assert.Equal("C Default 1, D Company 1", CountsOf(counts));
     }
 }

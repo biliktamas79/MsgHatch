@@ -236,13 +236,22 @@
         }
 
         SubscriptionLevel? level = Enum.TryParse<SubscriptionLevel>(_levelFilter, out var known) && Enum.IsDefined(known) ? known : null;
-        var found = await Queries.GetSubscriptionsAsync(new SubscriptionQuery { Type = type, Level = level, After = _current }, _life.Token);
+        var query = new SubscriptionQuery
+        {
+            Type = type,
+            Level = level,
+            Kind = Enum.TryParse<SubscriptionKind>(_kindFilter, out var kind) && Enum.IsDefined(kind) ? kind : null,
+            Channel = ChannelId.Create(_channelFilter) is { IsSuccess: true } channel ? channel.Value : null,
+            Mandatory = _mandatoryFilter.Length > 0 ? _mandatoryFilter == "Yes" : null,
+            After = _current,
+        };
+        var found = await Queries.GetSubscriptionsAsync(query, _life.Token);
         if (load != _lastLoad)
         {
             return;
         }
 
-        _subscriptions = found.IsFailure ? found.Failure : FailureOr<IReadOnlyList<Subscription>>.ForValue([.. found.Value.Items.Where(MatchesTheListFilters)]);
+        _subscriptions = found.IsFailure ? found.Failure : FailureOr<IReadOnlyList<Subscription>>.ForValue(found.Value.Items);
         _next = found.IsFailure ? null : found.Value.Next;
     }
 
@@ -259,11 +268,6 @@
             _levelFilter = level;
         }
     }
-
-    private bool MatchesTheListFilters(Subscription subscription) =>
-        (_channelFilter.Length == 0 || subscription.Channel?.Name == _channelFilter)
-        && (_kindFilter.Length == 0 || string.Equals(subscription.Kind.ToString(), _kindFilter, StringComparison.Ordinal))
-        && (_mandatoryFilter.Length == 0 || subscription.Mandatory == (_mandatoryFilter == "Yes"));
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>
     protected override void Dispose(bool disposing)

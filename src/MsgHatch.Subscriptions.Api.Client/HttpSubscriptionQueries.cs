@@ -34,14 +34,14 @@ internal sealed class HttpSubscriptionQueries(SubscriptionApi api, TenantKey key
             ? invalid
             : ApiResults.One(
                 await api.GetSubscriptionsAsync(
-                    query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, query.Limit, query.After, Tenant, ct).ConfigureAwait(false),
+                    query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, query.Kind, query.Channel?.Name, query.Mandatory, query.Limit, query.After, Tenant, ct).ConfigureAwait(false),
                 page => page.ToPage(registry));
 
     public async ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ApiResults.All(
-            await api.CountSubscriptionsAsync(query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, Tenant, ct).ConfigureAwait(false),
+            await api.CountSubscriptionsAsync(query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, query.Kind, query.Channel?.Name, query.Mandatory, Tenant, ct).ConfigureAwait(false),
             static count => count.ToCount());
     }
 

@@ -1,4 +1,5 @@
 using MsgHatch.Domain.Failures;
+using MsgHatch.Channels.SignalR;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 
@@ -74,5 +75,66 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         Assert.Equal(
             (0, "[00000000 00000001] next 00000001", "[01000000] next none"),
             (added.Count(static error => error is not null), PageOf(first, static id => id.ToString("D")[..8]), PageOf(second, static id => id.ToString("D")[..8])));
+    }
+
+    [Theory]
+    [InlineData(SubscriptionKind.Channel, "#1, #10, #11, #12, #2, #3, #5, #6, #8, #9")]
+    [InlineData(SubscriptionKind.OptOut, "#4, #7")]
+    public async Task QueryAsync_KindFilter_GivesOnlyThatKind(SubscriptionKind kind, string expected)
+    {
+        // Act
+        var subscriptions = await SeededStore.QueryAsync(new SubscriptionQuery { Kind = kind }, Ct);
+
+        // Assert
+        Assert.Equal(expected, Labels(subscriptions));
+    }
+
+    [Theory]
+    [InlineData("Email", "#1, #10, #11, #12, #2, #5, #6, #9")]
+    [InlineData("SignalR", "#3, #8")]
+    [InlineData("Broker", "")]
+    public async Task QueryAsync_ChannelFilter_GivesOnlyThatChannel(string channel, string expected)
+    {
+        // Act
+        var subscriptions = await SeededStore.QueryAsync(new SubscriptionQuery { Channel = new ChannelId(channel) }, Ct);
+
+        // Assert
+        Assert.Equal(expected, Labels(subscriptions));
+    }
+
+    [Theory]
+    [InlineData(true, "#3")]
+    [InlineData(false, "#1, #10, #11, #12, #2, #4, #5, #6, #7, #8, #9")]
+    public async Task QueryAsync_MandatoryFilter_GivesOnlyThatValue(bool mandatory, string expected)
+    {
+        // Act
+        var subscriptions = await SeededStore.QueryAsync(new SubscriptionQuery { Mandatory = mandatory }, Ct);
+
+        // Assert
+        Assert.Equal(expected, Labels(subscriptions));
+    }
+
+    [Fact]
+    public async Task QueryAsync_ThreeFiltersWithTheMatchAfter200Rows_GivesTheMatchOnTheFirstPage()
+    {
+        // Arrange
+        var match = Scenario.S3 with { Id = new Guid("ffffffff-0000-0000-0000-000000000000") };
+        var added = new List<Failure?>();
+        foreach (var number in Enumerable.Range(1, 200))
+        {
+            added.Add(await Store.AddAsync(
+                Scenario.S6 with { Id = new Guid(number, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), Owner = SubscriptionOwner.ForUser(new UserId($"u{number}")) }, Ct));
+        }
+
+        added.Add(await Store.AddAsync(match, Ct));
+        var query = new SubscriptionQuery { Kind = SubscriptionKind.Channel, Channel = SignalRChannel.Id, Mandatory = true };
+
+        // Act
+        var page = await Store.QueryAsync(query, Ct);
+
+        // Assert
+        Assert.Equal(
+            (0, "[ffffffff] next none"),
+            (added.Count(static error => error is not null), PageOf(page, static id => id.ToString("D")[..8])));
     }
 }

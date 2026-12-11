@@ -81,10 +81,11 @@ internal sealed class SubscriptionRoutes(
         });
 
     private Task<IResult> GetSubscriptionsAsync(
-        HttpContext context, string? messageType, string? companyId, string? userId, string? level, string? limit, string? after) =>
+        HttpContext context, string? messageType, string? companyId, string? userId, string? level, string? kind, string? channel, string? mandatory,
+        string? limit, string? after) =>
         RunAsync(context, async caller =>
         {
-            var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level, limit, after);
+            var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level, new SubscriptionFilterTexts(kind, channel, mandatory), limit, after);
             return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.GetSubscriptionsAsync(query.Value, context.RequestAborted),
                 page => SubscriptionPageResponse.From(page, caller.Registry),
@@ -92,10 +93,10 @@ internal sealed class SubscriptionRoutes(
         });
 
     private Task<IResult> CountSubscriptionsAsync(
-        HttpContext context, string? messageType, string? companyId, string? userId, string? level) =>
+        HttpContext context, string? messageType, string? companyId, string? userId, string? level, string? kind, string? channel, string? mandatory) =>
         RunAsync(context, async caller =>
         {
-            var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level);
+            var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level, new SubscriptionFilterTexts(kind, channel, mandatory));
             return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.CountSubscriptionsAsync(query.Value, context.RequestAborted),
                 static counts => [.. counts.Select(SubscriptionCountResponse.From)],

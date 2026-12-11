@@ -1087,6 +1087,9 @@ public sealed record SubscriptionQuery
     public CompanyId? Company { get; init; }
     public UserId? User { get; init; }
     public SubscriptionLevel? Level { get; init; }
+    public SubscriptionKind? Kind { get; init; }
+    public ChannelId? Channel { get; init; }
+    public bool? Mandatory { get; init; }
     public int Limit { get; init; } = 100;
     public Guid? After { get; init; }
 }
@@ -2938,7 +2941,7 @@ Actions:
   - With `query.User`: the subscription or the opt-out that applies to that user for each channel, after the merge of the routing procedure above. Then the fixed subscriptions for named users that name the user. The directory gives the company of the user. An unknown user gives `FailureTypes.NotFound`.
   - With only `query.Company`: for each channel, the subscription or the opt-out that applies to the scope users of that company: a mandatory default subscription, a subscription or an opt-out of the company, or a default subscription or opt-out. Then the fixed subscriptions of the company, and the default subscriptions for the company.
   - With no user and no company: the default subscriptions and the default opt-outs.
-- `GetSubscriptionsAsync(query)` returns one page of the stored subscriptions that match all given filters, with `ISubscriptionStore.QueryAsync`. First, the public `SubscriptionQueryRules.Check(query)` gives `FailureTypes.ValidationFailed` for a `Limit` below 1 or above 500 (D377), and for a filter that is the default of its id type, for example `default(UserId)` (D385).
+- `GetSubscriptionsAsync(query)` returns one page of the stored subscriptions that match all given filters, with `ISubscriptionStore.QueryAsync`. First, the public `SubscriptionQueryRules.Check(query)` gives `FailureTypes.ValidationFailed` for a `Limit` below 1 or above 500 (D377), and for a filter that is the default of its id type, for example `default(UserId)` (D385), for a `Kind` that `SubscriptionKind` does not define, and for the default `Channel`, which has no name (D560). The filters `Kind`, `Channel`, and `Mandatory` go to the store, which applies them in the read of the page and in the count. An opt-out for all channels has no channel, so it matches no `Channel` filter.
 - `CountSubscriptionsAsync(query)` returns the counts of `ISubscriptionStore.CountAsync` for each message type and level (D377).
 - `GetSubscriptionAsync(id)` returns one subscription, or `FailureTypes.NotFound`.
 - `CreateAsync(draft)` validates the draft, and then adds a subscription. The id is `Guid.CreateVersion7` of the time from `TimeProvider`, the revision is 1, and `CreatedAtUtc` and `LastModifiedAtUtc` are the time from `TimeProvider`. A draft with no recipients gets `SubscriptionRecipients.ScopeUsers`.
@@ -3657,7 +3660,7 @@ Liquid editor (D242):
 - The editor shows the text in `HighlightedTextArea` (D252). It marks the character at the line and the column of each issue with `mark`, and shows each message under the text. An issue with no position, for example an unknown filter, shows only its message. For an `html` part, the characters of each Liquid `Text` span get their HTML span kinds. The styles are scoped CSS, so the host loads its bundle `{assembly of the host}.styles.css`.
 
 Subscription pages:
-- The list has filters for the owner level and the message type, which go into `SubscriptionQuery`. The filters for the channel, the kind, and the mandatory flag apply to the items of each page in the page, because `SubscriptionQuery` has no such filter. The list reads one page of 100 subscriptions at a time in the order of the id, with the buttons Previous and Next, so a page can show fewer rows than the server gave (D377).
+- The list has filters for the owner level and the message type, which go into `SubscriptionQuery`. The filters for the channel, the kind, and the mandatory flag also go into `SubscriptionQuery`, so the store applies all 5 filters before it makes a page, and the page has no filter of its own (D560). The list reads one page of 100 subscriptions at a time in the order of the id, with the buttons Previous and Next (D377).
 - The list starts with the filters of the query parameters `type` and `level`, which `SubscriptionAdminRoutes.ListOf` gives. A value that is not valid gives no filter for that value, and the query `new=true` still opens the dialog of a new subscription (D276).
 - Phase 32 removes the page "Applied subscriptions" (`MessageTypesPage`) and its link (D274). `ISubscriptionQueries.GetMessageTypesAsync`, its route, and its client stay.
 - The column "Subscriptions" of the message types page counts the stored subscriptions of each message type for each `SubscriptionLevel` with one `CountSubscriptionsAsync(new SubscriptionQuery())` (D377), and gives "Default N", "Company N", and "User N", also for 0. It reads the registered message types with `IRegistryQueries`, so each message type gets its counts. Each count links to `SubscriptionAdminRoutes.ListOf` of its message type and its level (D276).
