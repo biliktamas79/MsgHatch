@@ -10,7 +10,7 @@
     <Project Path="examples/WolverineExample.UserSimulator/WolverineExample.UserSimulator.csproj" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/MsgHatch.AdminUI/MsgHatch.AdminUI.csproj" />
+    <Project Path="src/MsgHatch.AdminUI.Blazor/MsgHatch.AdminUI.Blazor.csproj" />
     <Project Path="src/MsgHatch.Api.Client/MsgHatch.Api.Client.csproj" />
     <Project Path="src/MsgHatch.Api.Contracts/MsgHatch.Api.Contracts.csproj" />
     <Project Path="src/MsgHatch.AspNetCore/MsgHatch.AspNetCore.csproj" />
@@ -50,7 +50,7 @@
   </Folder>
   <Folder Name="/src/Subscriptions/">
     <Project Path="src/MsgHatch.Subscriptions/MsgHatch.Subscriptions.csproj" />
-    <Project Path="src/MsgHatch.Subscriptions.AdminUI/MsgHatch.Subscriptions.AdminUI.csproj" />
+    <Project Path="src/MsgHatch.Subscriptions.AdminUI.Blazor/MsgHatch.Subscriptions.AdminUI.Blazor.csproj" />
     <Project Path="src/MsgHatch.Subscriptions.Api.Client/MsgHatch.Subscriptions.Api.Client.csproj" />
     <Project Path="src/MsgHatch.Subscriptions.Api.Contracts/MsgHatch.Subscriptions.Api.Contracts.csproj" />
     <Project Path="src/MsgHatch.Subscriptions.AspNetCore/MsgHatch.Subscriptions.AspNetCore.csproj" />
@@ -66,18 +66,18 @@
   </Folder>
   <Folder Name="/src/Templates/">
     <Project Path="src/MsgHatch.Templates/MsgHatch.Templates.csproj" />
-    <Project Path="src/MsgHatch.Templates.AdminUI/MsgHatch.Templates.AdminUI.csproj" />
+    <Project Path="src/MsgHatch.Templates.AdminUI.Blazor/MsgHatch.Templates.AdminUI.Blazor.csproj" />
     <Project Path="src/MsgHatch.Templates.Api.Client/MsgHatch.Templates.Api.Client.csproj" />
     <Project Path="src/MsgHatch.Templates.Api.Contracts/MsgHatch.Templates.Api.Contracts.csproj" />
     <Project Path="src/MsgHatch.Templates.AspNetCore/MsgHatch.Templates.AspNetCore.csproj" />
-    <Project Path="src/MsgHatch.Templates.Liquid.AdminUI/MsgHatch.Templates.Liquid.AdminUI.csproj" />
+    <Project Path="src/MsgHatch.Templates.Liquid.AdminUI.Blazor/MsgHatch.Templates.Liquid.AdminUI.Blazor.csproj" />
     <Project Path="src/MsgHatch.Templates.Liquid/MsgHatch.Templates.Liquid.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AdminUiExample.Tests.Unit/AdminUiExample.Tests.Unit.csproj" />
     <Project Path="tests/AotProbe/AotProbe.csproj" />
     <Project Path="tests/ExampleApp.Tests.Unit/ExampleApp.Tests.Unit.csproj" />
-    <Project Path="tests/MsgHatch.AdminUI.Tests.Unit/MsgHatch.AdminUI.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.AdminUI.Blazor.Tests.Unit/MsgHatch.AdminUI.Blazor.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Api.Client.Tests.Unit/MsgHatch.Api.Client.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Api.Contracts.Tests.Unit/MsgHatch.Api.Contracts.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.AspNetCore.Tests.Unit/MsgHatch.AspNetCore.Tests.Unit.csproj" />
@@ -135,7 +135,7 @@
     <Project Path="tests/MsgHatch.Inbound.MassTransit.Tests.Unit/MsgHatch.Inbound.MassTransit.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/tests/Subscriptions/">
-    <Project Path="tests/MsgHatch.Subscriptions.AdminUI.Tests.Unit/MsgHatch.Subscriptions.AdminUI.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.Subscriptions.AdminUI.Blazor.Tests.Unit/MsgHatch.Subscriptions.AdminUI.Blazor.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Subscriptions.Api.Client.Tests.Unit/MsgHatch.Subscriptions.Api.Client.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Subscriptions.Api.Contracts.Tests.Unit/MsgHatch.Subscriptions.Api.Contracts.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Subscriptions.AspNetCore.Tests.Unit/MsgHatch.Subscriptions.AspNetCore.Tests.Unit.csproj" />
@@ -157,11 +157,11 @@
     <Project Path="tests/MsgHatch.Subscriptions.Tests.Unit/MsgHatch.Subscriptions.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/tests/Templates/">
-    <Project Path="tests/MsgHatch.Templates.AdminUI.Tests.Unit/MsgHatch.Templates.AdminUI.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.Templates.AdminUI.Blazor.Tests.Unit/MsgHatch.Templates.AdminUI.Blazor.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Templates.Api.Client.Tests.Unit/MsgHatch.Templates.Api.Client.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Templates.Api.Contracts.Tests.Unit/MsgHatch.Templates.Api.Contracts.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Templates.AspNetCore.Tests.Unit/MsgHatch.Templates.AspNetCore.Tests.Unit.csproj" />
-    <Project Path="tests/MsgHatch.Templates.Liquid.AdminUI.Tests.Unit/MsgHatch.Templates.Liquid.AdminUI.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.Templates.Liquid.AdminUI.Blazor.Tests.Unit/MsgHatch.Templates.Liquid.AdminUI.Blazor.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Templates.Liquid.Tests.Performance/MsgHatch.Templates.Liquid.Tests.Performance.csproj" />
     <Project Path="tests/MsgHatch.Templates.Liquid.Tests.Unit/MsgHatch.Templates.Liquid.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Templates.Tests.Unit/MsgHatch.Templates.Tests.Unit.csproj" />

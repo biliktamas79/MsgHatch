@@ -8,9 +8,9 @@
     <ProjectReference Include="..\..\src\MsgHatch.Api.Client\MsgHatch.Api.Client.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.Api.Client\MsgHatch.Subscriptions.Api.Client.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.Templates.Api.Client\MsgHatch.Templates.Api.Client.csproj" />
-    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.AdminUI\MsgHatch.Subscriptions.AdminUI.csproj" />
-    <ProjectReference Include="..\..\src\MsgHatch.Templates.AdminUI\MsgHatch.Templates.AdminUI.csproj" />
-    <ProjectReference Include="..\..\src\MsgHatch.Templates.Liquid.AdminUI\MsgHatch.Templates.Liquid.AdminUI.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Subscriptions.AdminUI.Blazor\MsgHatch.Subscriptions.AdminUI.Blazor.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.AdminUI.Blazor\MsgHatch.Templates.AdminUI.Blazor.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch.Templates.Liquid.AdminUI.Blazor\MsgHatch.Templates.Liquid.AdminUI.Blazor.csproj" />
   </ItemGroup>
 
   <ItemGroup>

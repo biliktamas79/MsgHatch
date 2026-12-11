@@ -11,7 +11,7 @@ using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
-using MsgHatch.AdminUI;
+using MsgHatch.AdminUI.Blazor;
 using MsgHatch.Api.Client;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;

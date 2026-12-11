@@ -1,0 +1,143 @@
+#nullable enable
+const MsgHatch.Templates.AdminUI.Blazor.TemplateAdminRoutes.List = "/msghatch/templates" -> string!
+MsgHatch.Templates.AdminUI.Blazor.DependencyInjection.TemplatesAdminUIExtensions
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Changed.get -> bool
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Changed.set -> void
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Disabled.get -> bool
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Disabled.set -> void
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.DisposeAsync() -> System.Threading.Tasks.ValueTask
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.HighlightedTextArea() -> void
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Invalid.get -> bool
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Invalid.set -> void
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.ReadOnly.get -> bool
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.ReadOnly.set -> void
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Segments.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.AdminUI.Blazor.TextSegment>!
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Segments.set -> void
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Text.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.Text.set -> void
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.TextChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
+MsgHatch.Templates.AdminUI.Blazor.HighlightedTextArea.TextChanged.set -> void
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Deconstruct(out MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind Kind, out int Start, out int Length) -> void
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Equals(MsgHatch.Templates.AdminUI.Blazor.HtmlSpan other) -> bool
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.HtmlSpan() -> void
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.HtmlSpan(MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind Kind, int Start, int Length) -> void
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Kind.get -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Kind.init -> void
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Length.get -> int
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Length.init -> void
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Start.get -> int
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Start.init -> void
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind.AttributeName = 3 -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind.AttributeValue = 4 -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind.Comment = 5 -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind.Entity = 6 -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind.Markup = 1 -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind.TagName = 2 -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind.Text = 0 -> MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind
+MsgHatch.Templates.AdminUI.Blazor.HtmlTokenizer
+MsgHatch.Templates.AdminUI.Blazor.PlainTemplateEditor
+MsgHatch.Templates.AdminUI.Blazor.PlainTemplateEditor.PlainTemplateEditor() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateAdminRoutes
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.Lookup.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.TemplateDeleteDetails() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.Version.get -> long
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.Version.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.VersionText.get -> string?
+MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.VersionText.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Changed.get -> bool
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Changed.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.CheckAsync(string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Disabled.get -> bool
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Disabled.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Issues.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Issues.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Lookup.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.TemplateEditorBase() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Text.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Text.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.TextChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.TextChanged.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.CompanyId.get -> string?
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.CompanyId.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.KindName.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.KindName.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.Language.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.Language.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.Part.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.Part.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.TemplateEditPage() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.TypeName.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.TypeName.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateListPage
+MsgHatch.Templates.AdminUI.Blazor.TemplateListPage.TemplateListPage() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata.Lookup.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata.TemplateMetadata() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata.Version.get -> long
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata.Version.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata.VersionText.get -> string?
+MsgHatch.Templates.AdminUI.Blazor.TemplateMetadata.VersionText.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.Dispose() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.HasSample.get -> bool
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.HasSample.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.Lookup.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.TemplatePreviewPane() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.Text.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplatePreviewPane.Text.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.CompanyId.get -> string?
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.CompanyId.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.KindName.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.KindName.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.Language.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.Language.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.Part.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.Part.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.TemplateViewPage() -> void
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.TypeName.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TemplateViewPage.TypeName.set -> void
+MsgHatch.Templates.AdminUI.Blazor.TextSegment
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.CssClass.get -> string!
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.CssClass.init -> void
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Deconstruct(out int Start, out int Length, out string! CssClass, out string? Mark) -> void
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Equals(MsgHatch.Templates.AdminUI.Blazor.TextSegment other) -> bool
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Length.get -> int
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Length.init -> void
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Mark.get -> string?
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Mark.init -> void
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Start.get -> int
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.Start.init -> void
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.TextSegment() -> void
+MsgHatch.Templates.AdminUI.Blazor.TextSegment.TextSegment(int Start, int Length, string! CssClass, string? Mark = null) -> void
+MsgHatch.Templates.AdminUI.Blazor._Imports
+MsgHatch.Templates.AdminUI.Blazor._Imports.Execute() -> void
+MsgHatch.Templates.AdminUI.Blazor._Imports._Imports() -> void
+override MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.GetHashCode() -> int
+override MsgHatch.Templates.AdminUI.Blazor.TextSegment.GetHashCode() -> int
+static MsgHatch.Templates.AdminUI.Blazor.DependencyInjection.TemplatesAdminUIExtensions.AddMsgHatchTemplatesAdminUI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.Templates.AdminUI.Blazor.DependencyInjection.TemplatesAdminUIExtensions.AddTemplateEditor<TEditor>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! engine) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.operator !=(MsgHatch.Templates.AdminUI.Blazor.HtmlSpan left, MsgHatch.Templates.AdminUI.Blazor.HtmlSpan right) -> bool
+static MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.operator ==(MsgHatch.Templates.AdminUI.Blazor.HtmlSpan left, MsgHatch.Templates.AdminUI.Blazor.HtmlSpan right) -> bool
+static MsgHatch.Templates.AdminUI.Blazor.HtmlTokenizer.CssClassOf(MsgHatch.Templates.AdminUI.Blazor.HtmlSpanKind kind) -> string!
+static MsgHatch.Templates.AdminUI.Blazor.HtmlTokenizer.Tokenize(string! text) -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.AdminUI.Blazor.HtmlSpan>!
+static MsgHatch.Templates.AdminUI.Blazor.TemplateAdminRoutes.Edit(MsgHatch.Templates.TemplateLookup lookup) -> string!
+static MsgHatch.Templates.AdminUI.Blazor.TemplateAdminRoutes.View(MsgHatch.Templates.TemplateLookup lookup) -> string!
+static MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.TextOf(MsgHatch.Templates.TemplateIssue! issue) -> string!
+static MsgHatch.Templates.AdminUI.Blazor.TextSegment.operator !=(MsgHatch.Templates.AdminUI.Blazor.TextSegment left, MsgHatch.Templates.AdminUI.Blazor.TextSegment right) -> bool
+static MsgHatch.Templates.AdminUI.Blazor.TextSegment.operator ==(MsgHatch.Templates.AdminUI.Blazor.TextSegment left, MsgHatch.Templates.AdminUI.Blazor.TextSegment right) -> bool
+virtual MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.CanSaveAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<bool>
+~override MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.Equals(object obj) -> bool
+~override MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.ToString() -> string
+~override MsgHatch.Templates.AdminUI.Blazor.TextSegment.Equals(object obj) -> bool
+~override MsgHatch.Templates.AdminUI.Blazor.TextSegment.ToString() -> string

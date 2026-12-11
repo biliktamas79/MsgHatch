@@ -134,7 +134,7 @@ The admin UI reads the token one time, at its start. After a change of the token
 
 ## Live traffic
 
-The page Live traffic of the admin UI package `MsgHatch.AdminUI` shows the messages of one tenant, or of one company of a tenant, while they flow (D343 to D349). `ExampleApp` counts its traffic with `UseTrafficMonitoring`, runs the traffic monitor in `MsgHatchWorker`, and maps the traffic hub of `MsgHatch.AspNetCore` at `/hubs/traffic` with the rules of `TrafficAccess`. `AdminUiExample` watches the hub with the client of `MsgHatch.Api.Client`. The [architecture overview](../../docs/architecture.md) draws the flow.
+The page Live traffic of the admin UI package `MsgHatch.AdminUI.Blazor` shows the messages of one tenant, or of one company of a tenant, while they flow (D343 to D349). `ExampleApp` counts its traffic with `UseTrafficMonitoring`, runs the traffic monitor in `MsgHatchWorker`, and maps the traffic hub of `MsgHatch.AspNetCore` at `/hubs/traffic` with the rules of `TrafficAccess`. `AdminUiExample` watches the hub with the client of `MsgHatch.Api.Client`. The [architecture overview](../../docs/architecture.md) draws the flow.
 
 1. Start `ExampleApp` with the traffic simulator:
 

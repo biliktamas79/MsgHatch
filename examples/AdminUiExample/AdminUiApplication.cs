@@ -1,18 +1,18 @@
 using AdminUiExample.Components;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using MsgHatch.AdminUI;
-using MsgHatch.AdminUI.DependencyInjection;
+using MsgHatch.AdminUI.Blazor;
+using MsgHatch.AdminUI.Blazor.DependencyInjection;
 using MsgHatch.Api.Client;
 using MsgHatch.Api.Client.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Subscriptions.AdminUI;
-using MsgHatch.Subscriptions.AdminUI.DependencyInjection;
+using MsgHatch.Subscriptions.AdminUI.Blazor;
+using MsgHatch.Subscriptions.AdminUI.Blazor.DependencyInjection;
 using MsgHatch.Subscriptions.Api.Client.DependencyInjection;
-using MsgHatch.Templates.AdminUI;
-using MsgHatch.Templates.AdminUI.DependencyInjection;
+using MsgHatch.Templates.AdminUI.Blazor;
+using MsgHatch.Templates.AdminUI.Blazor.DependencyInjection;
 using MsgHatch.Templates.Api.Client.DependencyInjection;
-using MsgHatch.Templates.Liquid.AdminUI.DependencyInjection;
+using MsgHatch.Templates.Liquid.AdminUI.Blazor.DependencyInjection;
 
 namespace AdminUiExample;
 

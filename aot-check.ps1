@@ -9,7 +9,7 @@ $output = Join-Path $PSScriptRoot 'artifacts/aot-probe'
 
 $aotPackages = @(
     'MsgHatch'
-    'MsgHatch.AdminUI'
+    'MsgHatch.AdminUI.Blazor'
     'MsgHatch.Api.Client'
     'MsgHatch.Api.Contracts'
     'MsgHatch.AspNetCore'
@@ -28,7 +28,7 @@ $aotPackages = @(
     'MsgHatch.Dispatch.NamedPipes'
     'MsgHatch.Dispatch.RabbitMq'
     'MsgHatch.Subscriptions'
-    'MsgHatch.Subscriptions.AdminUI'
+    'MsgHatch.Subscriptions.AdminUI.Blazor'
     'MsgHatch.Subscriptions.Api.Client'
     'MsgHatch.Subscriptions.Api.Contracts'
     'MsgHatch.Subscriptions.AspNetCore'
@@ -37,11 +37,11 @@ $aotPackages = @(
     'MsgHatch.Subscriptions.Data.FileSystem'
     'MsgHatch.Subscriptions.Data.Sqlite'
     'MsgHatch.Templates'
-    'MsgHatch.Templates.AdminUI'
+    'MsgHatch.Templates.AdminUI.Blazor'
     'MsgHatch.Templates.Api.Client'
     'MsgHatch.Templates.Api.Contracts'
     'MsgHatch.Templates.AspNetCore'
-    'MsgHatch.Templates.Liquid.AdminUI'
+    'MsgHatch.Templates.Liquid.AdminUI.Blazor'
 )
 
 # Each allowed warning is the start of the key of a warning: the code and the member (D402). Each one has its reason.
@@ -55,7 +55,7 @@ $allowedWarnings = [ordered]@{
     # Blazor, which the four admin UI packages use.
     'IL2104 Microsoft.AspNetCore.Components'                                                     = 'The Blazor components of the admin UIs.'
     # DynamicComponent sets its Type parameter with reflection. AddTemplateEditor keeps each editor type (D240).
-    'IL2110 MsgHatch.Templates.AdminUI.TemplateEditPage.'                                        = 'The DynamicComponent of the template editor.'
+    'IL2110 MsgHatch.Templates.AdminUI.Blazor.TemplateEditPage.'                                        = 'The DynamicComponent of the template editor.'
 }
 
 function Test-Allowed([string]$warning) { @($allowedWarnings.Keys | Where-Object { $warning.StartsWith($_, [StringComparison]::Ordinal) }).Count -gt 0 }

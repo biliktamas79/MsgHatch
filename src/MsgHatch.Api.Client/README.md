@@ -25,7 +25,7 @@ Each interface has its own named HTTP client. The host adds its handlers with `c
 
 ## Traffic client
 
-`UseTrafficApiClient` selects the client of the traffic hub of `MapMsgHatchTraffic` for `ITrafficQueries`, for example for the live traffic page of `MsgHatch.AdminUI`:
+`UseTrafficApiClient` selects the client of the traffic hub of `MapMsgHatchTraffic` for `ITrafficQueries`, for example for the live traffic page of `MsgHatch.AdminUI.Blazor`:
 
 [//]: # (snippet: traffic)
 ```csharp

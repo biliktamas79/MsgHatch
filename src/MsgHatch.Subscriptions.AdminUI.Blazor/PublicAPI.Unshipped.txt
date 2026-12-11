@@ -1,0 +1,41 @@
+#nullable enable
+const MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionAdminRoutes.List = "/msghatch/subscriptions" -> string!
+const MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionAdminRoutes.New = "/msghatch/subscriptions?new=true" -> string!
+const MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionAdminRoutes.Verification = "/msghatch/subscriptions/verification" -> string!
+MsgHatch.Subscriptions.AdminUI.Blazor.DependencyInjection.SubscriptionsAdminUIExtensions
+MsgHatch.Subscriptions.AdminUI.Blazor.RoutingVerificationPage
+MsgHatch.Subscriptions.AdminUI.Blazor.RoutingVerificationPage.RoutingVerificationPage() -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionAdminRoutes
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionDeleteDetails
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionDeleteDetails.Subscription.get -> MsgHatch.Subscriptions.Subscription!
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionDeleteDetails.Subscription.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionDeleteDetails.SubscriptionDeleteDetails() -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Cancelled.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Cancelled.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Created.get -> Microsoft.AspNetCore.Components.EventCallback<MsgHatch.Subscriptions.Subscription!>
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Created.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Dispose() -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Id.get -> System.Guid?
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Id.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.SubscriptionEditor() -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Title.get -> string?
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditor.Title.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditPage
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditPage.Id.get -> System.Guid
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditPage.Id.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionEditPage.SubscriptionEditPage() -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage.Level.get -> string?
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage.Level.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage.New.get -> bool?
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage.New.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage.SubscriptionListPage() -> void
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage.Type.get -> string?
+MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionListPage.Type.set -> void
+MsgHatch.Subscriptions.AdminUI.Blazor._Imports
+MsgHatch.Subscriptions.AdminUI.Blazor._Imports.Execute() -> void
+MsgHatch.Subscriptions.AdminUI.Blazor._Imports._Imports() -> void
+static MsgHatch.Subscriptions.AdminUI.Blazor.DependencyInjection.SubscriptionsAdminUIExtensions.AddMsgHatchSubscriptionsAdminUI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionAdminRoutes.Edit(System.Guid id) -> string!
+static MsgHatch.Subscriptions.AdminUI.Blazor.SubscriptionAdminRoutes.ListOf(MsgHatch.Domain.Identity.MessageType type, MsgHatch.Subscriptions.SubscriptionLevel level) -> string!

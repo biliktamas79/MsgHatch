@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <Description>The Blazor admin pages of the MsgHatch subscriptions and of the routing verification.</Description>
+    <PackageTags>messaging;subscriptions;blazor;admin</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MsgHatch.Subscriptions.Api.Contracts\MsgHatch.Subscriptions.Api.Contracts.csproj" />
+    <ProjectReference Include="..\MsgHatch.AdminUI.Blazor\MsgHatch.AdminUI.Blazor.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,12 @@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.Extensions.DependencyInjection
+@using MsgHatch.AdminUI.Blazor
+@using MsgHatch.Domain.Failures
+@using MsgHatch.Domain.Identity
+@using MsgHatch.Domain.Persistence
+@using MsgHatch.Domain.Routing
+@using MsgHatch.Subscriptions
+@using MsgHatch.Subscriptions.Management
+@using MsgHatch.Subscriptions.Verification
+@attribute [Authorize(Policy = AdminUIPolicy.Name)]
