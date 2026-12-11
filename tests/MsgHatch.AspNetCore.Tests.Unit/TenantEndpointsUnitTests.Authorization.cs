@@ -37,7 +37,7 @@ public sealed partial class TenantEndpointsUnitTests
     {
         // Arrange
         var (queries, commands) = (Substitute.For<ITenantQueries>(), Substitute.For<ITenantCommands>());
-        queries.GetTenantsAsync(Arg.Any<TenantQuery>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<TenantPage>.ForValue(new TenantPage([], Next: null))));
+        queries.GetTenantsAsync(Arg.Any<TenantQuery>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<TenantPage>.ForValue(new TenantPage([], Next: null))));
         await using var host = await RouteGroupHost.StartAsync(
             static routes => routes.MapMsgHatchTenants().AllowAnonymous(), services => AddTenants(services, queries, commands));
 

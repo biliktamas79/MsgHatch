@@ -25,7 +25,7 @@ public sealed class SnsTestDriver : IBrokerClientTestDriver
         return new PublishReceipt("sns-1");
     }
 
-    public void Fails(ErrorType type) => Sns.PublishAsync(default(PublishRequest)!, default).ThrowsAsyncForAnyArgs(ExceptionOf(type));
+    public void Fails(FailureType type) => Sns.PublishAsync(default(PublishRequest)!, default).ThrowsAsyncForAnyArgs(ExceptionOf(type));
 
     public void WaitsUntilCancelled() =>
         Sns.PublishAsync(default(PublishRequest)!, default)
@@ -40,9 +40,9 @@ public sealed class SnsTestDriver : IBrokerClientTestDriver
 
     public PublishRequest SentRequest() => (PublishRequest)Sns.ReceivedCalls().Single().GetArguments()[0]!;
 
-    private static Exception ExceptionOf(ErrorType type) =>
-        type == Errors.Rejected ? new InvalidParameterException("Invalid parameter: the value x-secret is not valid.")
-        : type == Errors.Unavailable ? new HttpRequestException("No connection.")
+    private static Exception ExceptionOf(FailureType type) =>
+        type == FailureTypes.Rejected ? new InvalidParameterException("Invalid parameter: the value x-secret is not valid.")
+        : type == FailureTypes.Unavailable ? new HttpRequestException("No connection.")
         : throw new ArgumentOutOfRangeException(nameof(type), type.Name, "The driver has no SNS exception for this error type.");
 
     private static async Task<PublishResponse> WaitUntilCancelledAsync(CancellationToken ct)

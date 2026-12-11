@@ -11,11 +11,11 @@ public sealed class NoticeLoader<TEvent> : IPayloadLoader<TEvent, Notice>
     where TEvent : IExampleEvent
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<Notice>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<Notice>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         var notice = new Notice(message.Type.Name, message.Event.Text);
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<Notice>>.ForValue([.. Enumerable.Repeat(notice, routes.Length)]));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<Notice>>.ForValue([.. Enumerable.Repeat(notice, routes.Length)]));
     }
 }

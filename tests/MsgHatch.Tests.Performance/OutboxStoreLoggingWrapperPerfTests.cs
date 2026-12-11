@@ -45,10 +45,10 @@ public class OutboxStoreLoggingWrapperPerfTests
     }
 
     [Benchmark(Baseline = true)]
-    public Error? AddAsync_NoWrapper() => _plain.AddAsync(_noMessages, default).GetAwaiter().GetResult();
+    public Failure? AddAsync_NoWrapper() => _plain.AddAsync(_noMessages, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public Error? AddAsync_LoggingWrapperWithDebugOff() => _wrapped.AddAsync(_noMessages, default).GetAwaiter().GetResult();
+    public Failure? AddAsync_LoggingWrapperWithDebugOff() => _wrapped.AddAsync(_noMessages, default).GetAwaiter().GetResult();
 
     private ServiceProvider Build(bool enableLogging)
     {

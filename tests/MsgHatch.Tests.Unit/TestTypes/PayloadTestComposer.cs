@@ -13,7 +13,7 @@ public sealed class PayloadTestComposer(IPayloadLoader<TestEvent, TestPayload> l
 {
     public IPayloadLoader<TestEvent, TestPayload> Loader { get; } = loader;
 
-    public ValueTask<ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>> ComposeAsync(
+    public ValueTask<FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>> ComposeAsync(
         ReceivedMessage<TestEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue([]));
+        ValueTask.FromResult(FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>.ForValue([]));
 }

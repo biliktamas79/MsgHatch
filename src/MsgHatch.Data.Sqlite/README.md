@@ -44,7 +44,7 @@ services.AddMsgHatch()
 }
 ```
 
-A call of a store with a cancelled token gives `Errors.OperationCancelled`, and opens no connection. A write that finds the database busy waits in SQLite for the command timeout of the connection string (`Default Timeout`, 30 seconds by default). `Microsoft.Data.Sqlite` does not stop this wait when the token cancels, so a stop of the host can wait up to this timeout.
+A call of a store with a cancelled token gives `FailureTypes.OperationCancelled`, and opens no connection. A write that finds the database busy waits in SQLite for the command timeout of the connection string (`Default Timeout`, 30 seconds by default). `Microsoft.Data.Sqlite` does not stop this wait when the token cancels, so a stop of the host can wait up to this timeout.
 
 ## One database file for each tenant
 

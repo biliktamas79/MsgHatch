@@ -7,26 +7,26 @@ namespace MsgHatch.Domain.Persistence;
 /// <summary>
 /// The tenant source of the configuration (D392), which <c>UseConfiguredTenants</c> selects. It gives the ids in the order
 /// of the configuration, and makes its list and its set again when the options change, so a reload of the configuration
-/// needs no restart. A reload with ids that are not valid gives <see cref="Errors.ValidationFailed"/> until a valid reload.
+/// needs no restart. A reload with ids that are not valid gives <see cref="FailureTypes.ValidationFailed"/> until a valid reload.
 /// </summary>
 internal sealed class ConfiguredTenantSource(IOptionsMonitor<ConfiguredTenantOptions> options) : ITenantSource
 {
     private Snapshot? _snapshot;
 
-    public ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)
     {
         var snapshot = Current();
         return ValueTask.FromResult(
-            snapshot.IsError ? ErrorOr<IReadOnlyList<TenantId>>.ForError(snapshot.Error!) : ErrorOr<IReadOnlyList<TenantId>>.ForValue(snapshot.Value.Ids));
+            snapshot.IsFailure ? FailureOr<IReadOnlyList<TenantId>>.ForFailure(snapshot.Failure!) : FailureOr<IReadOnlyList<TenantId>>.ForValue(snapshot.Value.Ids));
     }
 
-    public ValueTask<ErrorOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
+    public ValueTask<FailureOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
     {
         var snapshot = Current();
-        return ValueTask.FromResult(snapshot.IsError ? ErrorOr<bool>.ForError(snapshot.Error!) : ErrorOr<bool>.ForValue(snapshot.Value.Set.Contains(tenant)));
+        return ValueTask.FromResult(snapshot.IsFailure ? FailureOr<bool>.ForFailure(snapshot.Failure!) : FailureOr<bool>.ForValue(snapshot.Value.Set.Contains(tenant)));
     }
 
-    private ErrorOr<Snapshot> Current()
+    private FailureOr<Snapshot> Current()
     {
         ConfiguredTenantOptions current;
         try
@@ -35,7 +35,7 @@ internal sealed class ConfiguredTenantSource(IOptionsMonitor<ConfiguredTenantOpt
         }
         catch (OptionsValidationException exception)
         {
-            return new Error(Errors.ValidationFailed, $"The configured tenants are not valid, so the tenant source has no list (D392). {exception.Message}");
+            return new Failure(FailureTypes.ValidationFailed, $"The configured tenants are not valid, so the tenant source has no list (D392). {exception.Message}");
         }
 
         var snapshot = Volatile.Read(ref _snapshot);

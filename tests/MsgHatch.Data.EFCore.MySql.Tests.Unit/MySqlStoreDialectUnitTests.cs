@@ -80,7 +80,7 @@ public sealed class MySqlStoreDialectUnitTests
         var exception = TestMySqlExceptions.AMySqlException(number);
 
         // Act
-        var type = dialect.ErrorTypeOf(exception);
+        var type = dialect.FailureTypeOf(exception);
 
         // Assert
         Assert.Equal((row, expected), (row, type?.Code));

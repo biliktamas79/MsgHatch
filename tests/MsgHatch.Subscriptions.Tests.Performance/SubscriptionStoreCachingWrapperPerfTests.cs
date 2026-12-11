@@ -41,11 +41,11 @@ public class SubscriptionStoreCachingWrapperPerfTests
     }
 
     [Benchmark(Baseline = true)]
-    public ErrorOr<IReadOnlyList<Subscription>> FindForDeliveryAsync_NoCache() =>
+    public FailureOr<IReadOnlyList<Subscription>> FindForDeliveryAsync_NoCache() =>
         _withNoCache.FindForDeliveryAsync(PerfSubscriptions.Type, _companies, _users, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<IReadOnlyList<Subscription>> FindForDeliveryAsync_CacheHit() =>
+    public FailureOr<IReadOnlyList<Subscription>> FindForDeliveryAsync_CacheHit() =>
         _withCache.FindForDeliveryAsync(PerfSubscriptions.Type, _companies, _users, default).GetAwaiter().GetResult();
 
     private static ServiceProvider Build(Action<MsgHatchBuilder> cache)

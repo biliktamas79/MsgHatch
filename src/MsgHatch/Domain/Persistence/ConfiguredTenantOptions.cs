@@ -25,10 +25,10 @@ public sealed class ConfiguredTenantOptions : IValidatableObject
         for (var index = 0; index < Ids.Count; index++)
         {
             var id = TenantId.Create(Ids[index]);
-            if (id.IsError)
+            if (id.IsFailure)
             {
                 yield return new ValidationResult(
-                    $"Ids must have only valid tenant ids. The id at the index {index} breaks this rule: {id.Error!.Message}", [nameof(Ids)]);
+                    $"Ids must have only valid tenant ids. The id at the index {index} breaks this rule: {id.Failure!.Message}", [nameof(Ids)]);
             }
             else if (!firstIndexOf.TryAdd(id.Value.Value, index))
             {

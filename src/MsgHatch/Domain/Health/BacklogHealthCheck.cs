@@ -46,10 +46,10 @@ internal sealed class BacklogHealthCheck(IOutboxDispatchStore store, BacklogChec
         return new HealthCheckResult(stuck.Length == 0 ? HealthStatus.Healthy : HealthStatus.Degraded, description, data: data);
     }
 
-    private static async ValueTask<ErrorOr<ChannelBacklog[]>> CountAsync(IOutboxDispatchStore store, CancellationToken ct)
+    private static async ValueTask<FailureOr<ChannelBacklog[]>> CountAsync(IOutboxDispatchStore store, CancellationToken ct)
     {
         var rows = await store.CountAsync(_pending, ct);
-        return rows.IsError ? rows.Error : ChannelBacklog.Of(rows.Value);
+        return rows.IsFailure ? rows.Failure : ChannelBacklog.Of(rows.Value);
     }
 
     private static Dictionary<string, object> DataOf(ChannelBacklog[] channels, DateTime countUtc)

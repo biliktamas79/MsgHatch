@@ -50,21 +50,21 @@ internal sealed class DeliveryManager(
             tenantServices.GetRequiredService<TimeProvider>(),
             Loggers.For<DeliveryCommandsLoggingWrapper>(tenantServices));
 
-    public async ValueTask<ErrorOr<IReadOnlyList<ChannelStatus>>> GetChannelsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<ChannelStatus>>> GetChannelsAsync(CancellationToken ct)
     {
         var downs = await outboxDispatch.GetDownChannelsAsync(ct);
-        if (downs.IsError)
+        if (downs.IsFailure)
         {
-            return downs.Error!;
+            return downs.Failure!;
         }
 
         var counts = await outboxDispatch.CountAsync(new TrafficQuery(Status: DeliveryStatus.Pending, IncludeTest: true), ct);
-        return counts.IsError
-            ? counts.Error!
-            : ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([.. registry.Channels.Select(descriptor => StatusOf(descriptor, downs.Value, counts.Value))]);
+        return counts.IsFailure
+            ? counts.Failure!
+            : FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([.. registry.Channels.Select(descriptor => StatusOf(descriptor, downs.Value, counts.Value))]);
     }
 
-    public async ValueTask<Error?> PauseChannelAsync(ChannelId channel, string? note, CancellationToken ct)
+    public async ValueTask<Failure?> PauseChannelAsync(ChannelId channel, string? note, CancellationToken ct)
     {
         if ((DeliveryRules.CheckPause(key, note) ?? UnknownChannelError(channel)) is { } error)
         {
@@ -72,10 +72,10 @@ internal sealed class DeliveryManager(
         }
 
         var pause = new ChannelDown(channel, ChannelDownReason.Operator, time.GetUtcNowDateTime(), NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);
-        return (await outboxDispatch.SetChannelDownAsync(pause, ct)).Error;
+        return (await outboxDispatch.SetChannelDownAsync(pause, ct)).Failure;
     }
 
-    public async ValueTask<Error?> ResumeChannelAsync(ChannelId channel, CancellationToken ct)
+    public async ValueTask<Failure?> ResumeChannelAsync(ChannelId channel, CancellationToken ct)
     {
         if ((DeliveryRules.CheckGlobalAction(key) ?? UnknownChannelError(channel)) is { } error)
         {
@@ -83,50 +83,50 @@ internal sealed class DeliveryManager(
         }
 
         var resumed = await outboxDispatch.SetChannelUpAsync(channel, reason: null, time.GetUtcNowDateTime(), ct);
-        if (resumed.IsError)
+        if (resumed.IsFailure)
         {
-            return resumed.Error;
+            return resumed.Failure;
         }
 
         await NotifyAfterTheChangeAsync(nameof(ResumeChannelAsync), DispatchTopic.ForChannel(channel), ct);
         return null;
     }
 
-    public async ValueTask<ErrorOr<TrafficReport>> GetTrafficAsync(TrafficQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<TrafficReport>> GetTrafficAsync(TrafficQuery query, CancellationToken ct)
     {
         if (DeliveryRules.Check(query) is { } error)
         {
             return error;
         }
 
-        var inboxCounts = inbox is null ? ErrorOr<IReadOnlyList<MessageCount>>.ForValue([]) : await inbox.CountAsync(query, ct);
-        if (inboxCounts.IsError)
+        var inboxCounts = inbox is null ? FailureOr<IReadOnlyList<MessageCount>>.ForValue([]) : await inbox.CountAsync(query, ct);
+        if (inboxCounts.IsFailure)
         {
-            return inboxCounts.Error!;
+            return inboxCounts.Failure!;
         }
 
         var outboxCounts = await outbox.CountAsync(query, ct);
-        return outboxCounts.IsError ? outboxCounts.Error! : new TrafficReport(inboxCounts.Value, outboxCounts.Value);
+        return outboxCounts.IsFailure ? outboxCounts.Failure! : new TrafficReport(inboxCounts.Value, outboxCounts.Value);
     }
 
-    public async ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> GetReceivedMessagesAsync(InboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> GetReceivedMessagesAsync(InboxQuery query, CancellationToken ct)
     {
         return DeliveryRules.Check(query) is { } error ? error
             : inbox is null ? new MessagePage<ReceivedMessageSummary>([], Next: null)
             : await inbox.QueryAsync(query, ct);
     }
 
-    public async ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> GetOutgoingMessagesAsync(OutboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> GetOutgoingMessagesAsync(OutboxQuery query, CancellationToken ct)
     {
         return DeliveryRules.Check(query) is { } error ? error : await outbox.QueryAsync(query, ct);
     }
 
-    public async ValueTask<ErrorOr<OutgoingMessageDetail>> GetOutgoingMessageAsync(Guid id, CancellationToken ct)
+    public async ValueTask<FailureOr<OutgoingMessageDetail>> GetOutgoingMessageAsync(Guid id, CancellationToken ct)
     {
         var history = await outbox.GetAsync(id, ct);
-        if (history.IsError)
+        if (history.IsFailure)
         {
-            return history.Error!;
+            return history.Failure!;
         }
 
         if (history.Value is not { } found)
@@ -135,10 +135,10 @@ internal sealed class DeliveryManager(
         }
 
         var trace = TraceTextOf(found.Message.Trace);
-        return trace.IsError ? trace.Error! : new OutgoingMessageDetail(OutgoingMessageSummary.Of(found.Message), trace.Value, found.Tries);
+        return trace.IsFailure ? trace.Failure! : new OutgoingMessageDetail(OutgoingMessageSummary.Of(found.Message), trace.Value, found.Tries);
     }
 
-    public async ValueTask<ErrorOr<MessageContent>> GetReceivedContentAsync(Guid id, CancellationToken ct)
+    public async ValueTask<FailureOr<MessageContent>> GetReceivedContentAsync(Guid id, CancellationToken ct)
     {
         if (inbox is null)
         {
@@ -146,16 +146,16 @@ internal sealed class DeliveryManager(
         }
 
         var message = await inbox.GetAsync(id, ct);
-        return message.IsError ? message.Error! : message.Value is { } found ? ContentOf(id, json.Serialize(found)) : NotFound(id);
+        return message.IsFailure ? message.Failure! : message.Value is { } found ? ContentOf(id, json.Serialize(found)) : NotFound(id);
     }
 
-    public async ValueTask<ErrorOr<MessageContent>> GetOutgoingContentAsync(Guid id, CancellationToken ct)
+    public async ValueTask<FailureOr<MessageContent>> GetOutgoingContentAsync(Guid id, CancellationToken ct)
     {
         var history = await outbox.GetAsync(id, ct);
-        return history.IsError ? history.Error! : history.Value is { } found ? ContentOf(id, json.Serialize(found.Message)) : NotFound(id);
+        return history.IsFailure ? history.Failure! : history.Value is { } found ? ContentOf(id, json.Serialize(found.Message)) : NotFound(id);
     }
 
-    public async ValueTask<ErrorOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct)
     {
         if (DeliveryRules.CheckBulkAction(query) is { } error)
         {
@@ -185,7 +185,7 @@ internal sealed class DeliveryManager(
         return result;
     }
 
-    public async ValueTask<ErrorOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct)
     {
         return DeliveryRules.CheckBulkAction(query) is { } error ? error
             : inbox is null ? new DeliveryActionResult(0, 0)
@@ -194,7 +194,7 @@ internal sealed class DeliveryManager(
                 async page => await inbox.CancelAsync(IdsOf(page), time.GetUtcNowDateTime(), ct));
     }
 
-    public async ValueTask<ErrorOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct)
     {
         if (DeliveryRules.CheckBulkAction(query) is { } error)
         {
@@ -213,7 +213,7 @@ internal sealed class DeliveryManager(
         return result;
     }
 
-    public async ValueTask<ErrorOr<DeliveryActionResult>> CancelOutgoingAsync(OutboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> CancelOutgoingAsync(OutboxQuery query, CancellationToken ct)
     {
         return DeliveryRules.CheckBulkAction(query) is { } error ? error
             : await RunOnPagesAsync(
@@ -221,7 +221,7 @@ internal sealed class DeliveryManager(
                 async page => await outbox.CancelAsync(IdsOf(page), time.GetUtcNowDateTime(), ct));
     }
 
-    public async ValueTask<ErrorOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct)
     {
         if (DeliveryRules.CheckGlobalAction(key) is { } error)
         {
@@ -229,16 +229,16 @@ internal sealed class DeliveryManager(
         }
 
         var inboxDeleted = inboxDispatch is null ? 0 : await inboxDispatch.DeleteTestDataAsync(ct);
-        if (inboxDeleted.IsError)
+        if (inboxDeleted.IsFailure)
         {
-            return inboxDeleted.Error!;
+            return inboxDeleted.Failure!;
         }
 
         var outboxDeleted = await outboxDispatch.DeleteTestDataAsync(ct);
-        return outboxDeleted.IsError ? outboxDeleted.Error! : new DeletedMessages(inboxDeleted.Value, outboxDeleted.Value);
+        return outboxDeleted.IsFailure ? outboxDeleted.Failure! : new DeletedMessages(inboxDeleted.Value, outboxDeleted.Value);
     }
 
-    public async ValueTask<ErrorOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
+    public async ValueTask<FailureOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         if ((DeliveryRules.CheckPurge(key, finishedBeforeUtc, maxCount) ?? FinishTimeError(finishedBeforeUtc)) is { } error)
         {
@@ -246,36 +246,36 @@ internal sealed class DeliveryManager(
         }
 
         var inboxPurged = inboxDispatch is null ? 0 : await inboxDispatch.PurgeAsync(finishedBeforeUtc, maxCount, ct);
-        if (inboxPurged.IsError)
+        if (inboxPurged.IsFailure)
         {
-            return inboxPurged.Error!;
+            return inboxPurged.Failure!;
         }
 
         var outboxPurged = await outboxDispatch.PurgeAsync(finishedBeforeUtc, maxCount, ct);
-        return outboxPurged.IsError ? outboxPurged.Error! : new DeletedMessages(inboxPurged.Value, outboxPurged.Value);
+        return outboxPurged.IsFailure ? outboxPurged.Failure! : new DeletedMessages(inboxPurged.Value, outboxPurged.Value);
     }
 
     /// <summary>
     /// Runs an action on each page of a query, from the first page to the page with no next cursor, and sums the matched
     /// and the changed messages. The cursor stays correct while the action changes the messages (D112).
     /// </summary>
-    private static async Task<ErrorOr<DeliveryActionResult>> RunOnPagesAsync<T>(
-        Func<MessageCursor?, ValueTask<ErrorOr<MessagePage<T>>>> query, Func<MessagePage<T>, Task<ErrorOr<int>>> action)
+    private static async Task<FailureOr<DeliveryActionResult>> RunOnPagesAsync<T>(
+        Func<MessageCursor?, ValueTask<FailureOr<MessagePage<T>>>> query, Func<MessagePage<T>, Task<FailureOr<int>>> action)
     {
         var (matched, changed) = (0, 0);
         MessageCursor? after = null;
         do
         {
             var page = await query(after);
-            if (page.IsError)
+            if (page.IsFailure)
             {
-                return page.Error!;
+                return page.Failure!;
             }
 
             var ids = await action(page.Value);
-            if (ids.IsError)
+            if (ids.IsFailure)
             {
-                return ids.Error!;
+                return ids.Failure!;
             }
 
             matched += page.Value.Items.Count;
@@ -288,7 +288,7 @@ internal sealed class DeliveryManager(
     }
 
     /// <summary>Retries the messages of a page with one store call for each content type, with the retry options of that content type (D87).</summary>
-    private async Task<ErrorOr<int>> RetryEachContentTypeAsync(
+    private async Task<FailureOr<int>> RetryEachContentTypeAsync(
         MessagePage<OutgoingMessageSummary> page, HashSet<ChannelId> changedChannels, CancellationToken ct)
     {
         var changed = 0;
@@ -296,9 +296,9 @@ internal sealed class DeliveryManager(
         {
             var retried = await outbox.RetryAsync(
                 [.. group.Select(static summary => summary.Delivery.Id)], time.GetUtcNowDateTime(), retryOptions.Get(group.Key).MaxTryCount, ct);
-            if (retried.IsError)
+            if (retried.IsFailure)
             {
-                return retried.Error!;
+                return retried.Failure!;
             }
 
             if (retried.Value > 0)
@@ -335,25 +335,25 @@ internal sealed class DeliveryManager(
             pending.Min(static count => count.OldestDueAtUtc));
     }
 
-    private ErrorOr<string?> TraceTextOf(RouteTrace? trace) =>
-        trace is null ? ErrorOr<string?>.ForValue(null) : json.SerializeTrace(trace).ThenIfSuccess(static text => ErrorOr<string?>.ForValue(text));
+    private FailureOr<string?> TraceTextOf(RouteTrace? trace) =>
+        trace is null ? FailureOr<string?>.ForValue(null) : json.SerializeTrace(trace).ThenIfSuccess(static text => FailureOr<string?>.ForValue(text));
 
-    private static ErrorOr<MessageContent> ContentOf(Guid id, ErrorOr<byte[]> utf8Json) =>
-        utf8Json.IsError ? utf8Json.Error : new MessageContent(id, Encoding.UTF8.GetString(utf8Json.Value));
+    private static FailureOr<MessageContent> ContentOf(Guid id, FailureOr<byte[]> utf8Json) =>
+        utf8Json.IsFailure ? utf8Json.Failure : new MessageContent(id, Encoding.UTF8.GetString(utf8Json.Value));
 
     private static Guid[] IdsOf(MessagePage<ReceivedMessageSummary> page) => [.. page.Items.Select(static summary => summary.Delivery.Id)];
 
     private static Guid[] IdsOf(MessagePage<OutgoingMessageSummary> page) => [.. page.Items.Select(static summary => summary.Delivery.Id)];
 
-    private Error? UnknownChannelError(ChannelId channel) =>
-        registry.FindChannel(channel) is null ? new Error(Errors.NotFound, $"The channel {channel.Name} is not registered.") : null;
+    private Failure? UnknownChannelError(ChannelId channel) =>
+        registry.FindChannel(channel) is null ? new Failure(FailureTypes.NotFound, $"The channel {channel.Name} is not registered.") : null;
 
-    private Error? FinishTimeError(DateTime finishedBeforeUtc) =>
+    private Failure? FinishTimeError(DateTime finishedBeforeUtc) =>
         time.GetUtcNowDateTime() is var nowUtc && finishedBeforeUtc > nowUtc
-            ? new Error(
-                Errors.ValidationFailed,
+            ? new Failure(
+                FailureTypes.ValidationFailed,
                 $"finishedBeforeUtc must be the current time or earlier. It is {finishedBeforeUtc:O}, and the current time is {nowUtc:O}.")
             : null;
 
-    private static Error NotFound(Guid id) => new(Errors.NotFound, $"The message {id:D} is not stored for this tenant.");
+    private static Failure NotFound(Guid id) => new(FailureTypes.NotFound, $"The message {id:D} is not stored for this tenant.");
 }

@@ -58,7 +58,7 @@ public sealed class TemplateViewPageUnitTests : TemplatePageContext
     public void Render_PartsRejected_ShowsTheTextOfRejectedAndReadsNoTemplate()
     {
         // Arrange
-        Queries.GetTemplatePartsAsync(Requests, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplatePartInfo>>(Errors.Rejected));
+        Queries.GetTemplatePartsAsync(Requests, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplatePartInfo>>(FailureTypes.Rejected));
 
         // Act
         var cut = RenderPage();
@@ -133,7 +133,7 @@ public sealed class TemplateViewPageUnitTests : TemplatePageContext
     public void Render_MissingTemplate_ShowsTheErrorAndTheLinkBackToTheList()
     {
         // Arrange
-        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(Errors.NotFound, "No template."));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(FailureTypes.NotFound, "No template."));
 
         // Act
         var cut = RenderPage();
@@ -148,7 +148,7 @@ public sealed class TemplateViewPageUnitTests : TemplatePageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(Errors.Unavailable));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(FailureTypes.Unavailable));
 
         // Act
         var cut = RenderPage();

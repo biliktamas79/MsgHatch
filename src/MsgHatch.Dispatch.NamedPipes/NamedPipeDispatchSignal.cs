@@ -8,7 +8,7 @@ namespace MsgHatch.Dispatch.NamedPipes;
 /// The dispatch signal between the processes of one OS user on one machine (D188, D191, D192). The loops of the own
 /// process get each notification at once through an <see cref="InProcessDispatchSignal"/>. The process that waits for a
 /// topic serves the pipe of the topic, and another process that notifies the topic writes into that pipe. While the
-/// pipe of a topic cannot be served, <see cref="WaitAsync"/> returns <see cref="Errors.Unavailable"/>, and the loop uses
+/// pipe of a topic cannot be served, <see cref="WaitAsync"/> returns <see cref="FailureTypes.Unavailable"/>, and the loop uses
 /// its fallback wait (D102, D103). <see cref="DisposeAsync"/> stops each pipe server at once, and lets each writer write
 /// the notification that waits for at most 2 seconds (D467). <see cref="Dispose"/> stops both at once.
 /// </summary>
@@ -25,7 +25,7 @@ internal sealed class NamedPipeDispatchSignal(string pipeNamePrefix, TimeProvide
     private readonly HashSet<DispatchTopic> _notServed = [];
     private bool _disposed;
 
-    public async ValueTask<Error?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
+    public async ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
     {
         await _local.NotifyAsync(topic, ct);
         if (!Serves(topic))
@@ -36,8 +36,8 @@ internal sealed class NamedPipeDispatchSignal(string pipeNamePrefix, TimeProvide
         return null;
     }
 
-    public ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct) =>
-        TryServe(topic) ? _local.WaitAsync(topic, ct) : ValueTask.FromResult<Error?>(new Error(Errors.Unavailable));
+    public ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct) =>
+        TryServe(topic) ? _local.WaitAsync(topic, ct) : ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable));
 
     public void Dispose()
     {

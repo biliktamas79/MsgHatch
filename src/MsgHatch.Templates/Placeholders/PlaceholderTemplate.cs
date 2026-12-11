@@ -18,11 +18,11 @@ internal sealed class PlaceholderTemplate<TPayload>(ParsedTemplate parsed, Templ
 {
     public TemplateLookup Lookup => lookup;
 
-    public ValueTask<ErrorOr<string>> RenderAsync(TPayload payload, CultureInfo culture, CancellationToken ct)
+    public ValueTask<FailureOr<string>> RenderAsync(TPayload payload, CultureInfo culture, CancellationToken ct)
     {
         using var output = new PooledCharBufferWriter();
         using var value = new PooledCharBufferWriter();
         var rendered = PlaceholderRenderer.Render(parsed, payload, TPayload.Writer, culture, output, value);
-        return ValueTask.FromResult(ErrorOr<string>.ForValue(rendered));
+        return ValueTask.FromResult(FailureOr<string>.ForValue(rendered));
     }
 }

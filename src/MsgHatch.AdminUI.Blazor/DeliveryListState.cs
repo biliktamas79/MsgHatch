@@ -11,7 +11,7 @@ namespace MsgHatch.AdminUI.Blazor;
 /// <typeparam name="TItem">The summary of a message.</typeparam>
 /// <param name="read">Reads the page after a cursor, or the first page for null, with the filters of the page.</param>
 /// <param name="clock">The clock of the pause.</param>
-internal sealed class DeliveryListState<TItem>(Func<MessageCursor?, Task<ErrorOr<MessagePage<TItem>>>> read, TimeProvider clock)
+internal sealed class DeliveryListState<TItem>(Func<MessageCursor?, Task<FailureOr<MessagePage<TItem>>>> read, TimeProvider clock)
 {
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(500);
     private readonly Stack<MessageCursor?> _before = new();
@@ -20,10 +20,10 @@ internal sealed class DeliveryListState<TItem>(Func<MessageCursor?, Task<ErrorOr
     private int _lastLoad;
 
     /// <summary>The items of the shown page, an error, or null while the page reads them.</summary>
-    public ErrorOr<IReadOnlyList<TItem>>? Items { get; private set; }
+    public FailureOr<IReadOnlyList<TItem>>? Items { get; private set; }
 
     /// <summary>The result of the last retry or cancel, or null.</summary>
-    public ErrorOr<DeliveryActionResult>? Result { get; private set; }
+    public FailureOr<DeliveryActionResult>? Result { get; private set; }
 
     /// <summary>True when a newer page is before the shown page.</summary>
     public bool HasNewer => _before.Count > 0;
@@ -61,8 +61,8 @@ internal sealed class DeliveryListState<TItem>(Func<MessageCursor?, Task<ErrorOr
             return;
         }
 
-        Items = page.IsError ? page.Error : ErrorOr<IReadOnlyList<TItem>>.ForValue(page.Value.Items);
-        _next = page.IsError ? null : page.Value.Next;
+        Items = page.IsFailure ? page.Failure : FailureOr<IReadOnlyList<TItem>>.ForValue(page.Value.Items);
+        _next = page.IsFailure ? null : page.Value.Next;
     }
 
     /// <summary>Reads the page after the cursor of the last message of the shown page.</summary>
@@ -89,7 +89,7 @@ internal sealed class DeliveryListState<TItem>(Func<MessageCursor?, Task<ErrorOr
     }
 
     /// <summary>Keeps the result of a retry or a cancel, and reads the shown page again.</summary>
-    public async Task ShowResultAsync(ErrorOr<DeliveryActionResult> result)
+    public async Task ShowResultAsync(FailureOr<DeliveryActionResult> result)
     {
         Result = result;
         await LoadAsync();

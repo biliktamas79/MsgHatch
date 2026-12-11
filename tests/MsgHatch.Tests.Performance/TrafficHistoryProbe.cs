@@ -65,7 +65,7 @@ internal static class TrafficHistoryProbe
 
     /// <summary>Counts the traffic of each second, closes the seconds one at a time, and reads each second of the watch.</summary>
     private static async Task CountAndCloseAsync(
-        FakeTimeProvider time, IAsyncEnumerator<ErrorOr<TrafficSecond>> watch, MsgHatch.Domain.Inbox.IInboxDispatchStore inbox,
+        FakeTimeProvider time, IAsyncEnumerator<FailureOr<TrafficSecond>> watch, MsgHatch.Domain.Inbox.IInboxDispatchStore inbox,
         IOutboxDispatchStore outbox, (ReceivedMessage[] Received, OutgoingMessage[] Outgoing) messages, int seconds)
     {
         for (var second = 0; second < seconds; second++)
@@ -121,17 +121,17 @@ internal static class TrafficHistoryProbe
 /// <summary>An inbox dispatch store that accepts each call with no error.</summary>
 internal sealed class PerfInboxStore : MsgHatch.Domain.Inbox.IInboxDispatchStore
 {
-    public ValueTask<ErrorOr<MsgHatch.Domain.Dispatch.ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
+    public ValueTask<FailureOr<MsgHatch.Domain.Dispatch.ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
 
-    public ValueTask<MsgHatch.Domain.Failures.Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) => default;
+    public ValueTask<MsgHatch.Domain.Failures.Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) => default;
 
-    public ValueTask<MsgHatch.Domain.Failures.Error?> FailAsync(ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) => default;
+    public ValueTask<MsgHatch.Domain.Failures.Failure?> FailAsync(ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
 
-    public ValueTask<MsgHatch.Domain.Failures.Error?> CheckHealthAsync(CancellationToken ct) => default;
+    public ValueTask<MsgHatch.Domain.Failures.Failure?> CheckHealthAsync(CancellationToken ct) => default;
 }

@@ -16,17 +16,17 @@ internal sealed class TemplateCommandsLoggingWrapper(
     private string? Tenant => key.Tenant?.Value;
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
+    public async ValueTask<FailureOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SaveTemplateAsync(lookup, text, expectedVersion, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.SaveTemplateFailed(
-                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -37,7 +37,7 @@ internal sealed class TemplateCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.DeleteTemplateAsync(lookup, ct);
@@ -48,7 +48,7 @@ internal sealed class TemplateCommandsLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.DeleteTemplateFailed(
                 level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, error.Type.Code, error.Type.Name,
                 error.Message);

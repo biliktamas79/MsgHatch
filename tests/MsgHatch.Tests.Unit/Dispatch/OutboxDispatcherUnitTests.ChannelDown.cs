@@ -28,9 +28,9 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(), AMessage(), AMessage()));
         var transport = TestTransports.For(TestChannel.Id);
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.RateLimited)));
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.RateLimited)));
         await using var provider = BuildWithTheDownOptions(transport);
 
         // Act
@@ -50,11 +50,11 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(), AMessage(), AMessage(), AMessage(), AMessage()));
         var transport = TestTransports.For(TestChannel.Id);
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1")),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)));
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1")),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)));
         await using var provider = BuildWithTheDownOptions(transport);
 
         // Act
@@ -71,11 +71,11 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(), AMessage(), AMessage(), AMessage(), AMessage()));
         var transport = TestTransports.For(TestChannel.Id);
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Rejected)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)));
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Rejected)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)));
         await using var provider = BuildWithTheDownOptions(transport);
 
         // Act
@@ -90,7 +90,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(), AMessage(), AMessage(expiresAtUtc: _doubles.Now), AMessage()));
-        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Error(Errors.Unavailable)));
+        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Unavailable)));
 
         // Act
         await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
@@ -105,8 +105,8 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(), AMessage(), AMessage()));
-        _doubles.Store.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(wrote)));
-        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Error(Errors.Unavailable)));
+        _doubles.Store.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(wrote)));
+        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Unavailable)));
 
         // Act
         await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
@@ -124,7 +124,7 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(), AMessage(), AMessage(), AMessage()));
         var ofTheSecondChannel = AMessage(TestChannel.SecondId);
         _doubles.ClaimsGive(TestChannel.SecondId, Claim(ofTheSecondChannel));
-        var transport = TestTransports.For(TestChannel.Id, new Error(Errors.Unavailable));
+        var transport = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Unavailable));
         var second = TestTransports.For(TestChannel.SecondId);
         await using var provider = BuildWithTheDownOptions(transport, second);
 
@@ -145,8 +145,8 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task DispatchPendingAsync_DueCheckOfADownChannel_RunsTheCheckBeforeItsClaimAndGivesTheUpTimeOfTheClock()
     {
         // Arrange
-        _doubles.Store.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([ADownState(_doubles.Now)])));
-        _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        _doubles.Store.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDown>>.ForValue([ADownState(_doubles.Now)])));
+        _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
         await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id));
 
         // Act
@@ -165,8 +165,8 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task DispatchPendingAsync_CheckStartThatFails_DoesNotCheckTheHealth()
     {
         // Arrange
-        _doubles.Store.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([ADownState(_doubles.Now)])));
-        _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<bool>>(new Error(Errors.Unavailable)));
+        _doubles.Store.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDown>>.ForValue([ADownState(_doubles.Now)])));
+        _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<bool>>(new Failure(FailureTypes.Unavailable)));
         var transport = TestTransports.For(TestChannel.Id);
         await using var provider = BuildWithTheDownOptions(transport);
 
@@ -182,9 +182,9 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task DispatchPendingAsync_SetChannelUpThatFails_LogsNoChannelUp()
     {
         // Arrange
-        _doubles.Store.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([ADownState(_doubles.Now)])));
-        _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
-        _doubles.Store.SetChannelUpAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<bool>>(new Error(Errors.Unavailable)));
+        _doubles.Store.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDown>>.ForValue([ADownState(_doubles.Now)])));
+        _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
+        _doubles.Store.SetChannelUpAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<bool>>(new Failure(FailureTypes.Unavailable)));
         await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id));
 
         // Act
@@ -204,7 +204,7 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct).ReturnsForAnyArgs(_ =>
         {
             checkStarted.TrySetResult();
-            return ValueTask.FromResult(ErrorOr<bool>.ForValue(true));
+            return ValueTask.FromResult(FailureOr<bool>.ForValue(true));
         });
         var transport = TestTransports.For(TestChannel.Id);
         await using var provider = BuildWithTheDownOptions(transport);
@@ -230,10 +230,10 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         _doubles.ClaimsGive(TestChannel.Id, ClaimDown(ADownState(_doubles.Now.AddSeconds(30))));
         _doubles.Store.TryStartChannelCheckAsync(default, default, default, Ct)
-            .ReturnsForAnyArgs(_ => ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+            .ReturnsForAnyArgs(_ => ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
         var transport = TestTransports.For(TestChannel.Id);
         transport.CheckHealthAsync(Arg.Any<CancellationToken>())
-            .Returns(ValueTask.FromException<Error?>(new InvalidOperationException()), ValueTask.FromResult<Error?>(null));
+            .Returns(ValueTask.FromException<Failure?>(new InvalidOperationException()), ValueTask.FromResult<Failure?>(null));
         await using var provider = BuildWithTheDownOptions(transport);
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         await _doubles.NextClaimAsync();
@@ -296,9 +296,9 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.Store.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(call =>
         {
             setDown.TrySetResult(call.ArgAt<ChannelDown>(0));
-            return ValueTask.FromResult(ErrorOr<bool>.ForValue(true));
+            return ValueTask.FromResult(FailureOr<bool>.ForValue(true));
         });
-        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Error(Errors.Unavailable)));
+        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Unavailable)));
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         await _doubles.NextClaimAsync();
 

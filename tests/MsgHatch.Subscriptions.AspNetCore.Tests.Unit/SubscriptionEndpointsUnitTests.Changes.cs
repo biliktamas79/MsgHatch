@@ -223,7 +223,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.UpdateAsync(default, default, default!, Ct).ReturnsForAnyArgs(EndpointHost.Failure<Subscription>(Errors.Conflict));
+        host.Manager.UpdateAsync(default, default, default!, Ct).ReturnsForAnyArgs(EndpointHost.Failure<Subscription>(FailureTypes.Conflict));
 
         // Act
         var response = await host.SendAsync(HttpMethod.Put, $"/subscriptions/{_anId}", _validDraft);
@@ -280,7 +280,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.DeleteAsync(default, Ct).ReturnsForAnyArgs(new Error(Errors.Unavailable));
+        host.Manager.DeleteAsync(default, Ct).ReturnsForAnyArgs(new Failure(FailureTypes.Unavailable));
 
         // Act
         var response = await host.DeleteAsync($"/subscriptions/{_anId}");

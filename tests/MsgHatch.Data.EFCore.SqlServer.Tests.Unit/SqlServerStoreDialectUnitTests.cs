@@ -36,7 +36,7 @@ public sealed class SqlServerStoreDialectUnitTests
         var exception = TestSqlExceptions.ASqlException(number);
 
         // Act
-        var type = dialect.ErrorTypeOf(exception);
+        var type = dialect.FailureTypeOf(exception);
 
         // Assert
         Assert.Equal((row, expected), (row, type?.Code));
@@ -50,7 +50,7 @@ public sealed class SqlServerStoreDialectUnitTests
         var exception = Substitute.For<DbException>();
 
         // Act
-        var type = dialect.ErrorTypeOf(exception);
+        var type = dialect.FailureTypeOf(exception);
 
         // Assert
         Assert.Null(type);

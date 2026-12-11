@@ -94,7 +94,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.GetTemplatesAsync(Arg.Any<TemplateQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplateEntry>>(Errors.Unavailable, "Connection refused."));
+        Queries.GetTemplatesAsync(Arg.Any<TemplateQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplateEntry>>(FailureTypes.Unavailable, "Connection refused."));
 
         // Act
         var cut = Render<TemplateListPage>();
@@ -108,7 +108,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
     public void Render_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        Queries.GetTemplatesAsync(Arg.Any<TemplateQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplateEntry>>(Errors.Rejected));
+        Queries.GetTemplatesAsync(Arg.Any<TemplateQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplateEntry>>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<TemplateListPage>();
@@ -229,9 +229,9 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Arrange
         const string earlierCompany = "4";
         const string lastCompany = "42";
-        var earlier = new TaskCompletionSource<ErrorOr<IReadOnlyList<TemplateEntry>>>();
+        var earlier = new TaskCompletionSource<FailureOr<IReadOnlyList<TemplateEntry>>>();
         GivenTemplates();
-        Queries.GetTemplatesAsync(new TemplateQuery(null, earlierCompany), Arg.Any<CancellationToken>()).Returns(new ValueTask<ErrorOr<IReadOnlyList<TemplateEntry>>>(earlier.Task));
+        Queries.GetTemplatesAsync(new TemplateQuery(null, earlierCompany), Arg.Any<CancellationToken>()).Returns(new ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>>(earlier.Task));
         Queries.GetTemplatesAsync(new TemplateQuery(null, lastCompany), Arg.Any<CancellationToken>())
             .Returns(Ok<IReadOnlyList<TemplateEntry>>([new TemplateEntry(Lookup(scope: lastCompany), 2)]));
         var cut = Render<TemplateListPage>();
@@ -243,7 +243,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         cut.Find("#msghatch-template-company").Input(lastCompany);
         Clock.Advance(TimeSpan.FromMilliseconds(500));
         cut.WaitForAssertion(() => Assert.Equal([lastCompany], cut.FindAll("tr[data-row]").Select(static row => row.Children[2].TextContent)));
-        await cut.InvokeAsync(() => earlier.SetResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue([new TemplateEntry(Lookup(scope: earlierCompany), 1)])));
+        await cut.InvokeAsync(() => earlier.SetResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([new TemplateEntry(Lookup(scope: earlierCompany), 1)])));
 
         // Assert
         Assert.Equal([lastCompany], cut.FindAll("tr[data-row]").Select(static row => row.Children[2].TextContent));
@@ -306,7 +306,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
     {
         // Arrange
         GivenTemplates();
-        Queries.GetTemplatePartsAsync(null, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplatePartInfo>>(Errors.Unavailable));
+        Queries.GetTemplatePartsAsync(null, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplatePartInfo>>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<TemplateListPage>();
@@ -395,7 +395,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Arrange
         var company = Lookup("hu", "42", "body", TemplatePartKind.Html);
         GivenTemplates(new TemplateEntry(Lookup(), 7), new TemplateEntry(company, 3));
-        Commands.DeleteTemplateAsync(company, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.DeleteTemplateAsync(company, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = Render<TemplateListPage>();
         cut.FindAll("tr[data-row]")[1].QuerySelector("[data-action=delete]")!.Click();
 
@@ -429,7 +429,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
     {
         // Arrange
         GivenTemplates(new TemplateEntry(Lookup(), 7));
-        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(new Error(Errors.Rejected)));
+        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Rejected)));
         var cut = Render<TemplateListPage>();
         cut.Find("tr[data-row] [data-action=delete]").Click();
 

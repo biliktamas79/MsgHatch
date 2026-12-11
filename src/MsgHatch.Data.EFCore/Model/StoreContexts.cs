@@ -9,15 +9,15 @@ namespace MsgHatch.Data.EFCore.Model;
 
 /// <summary>
 /// The boundary of the database operations of an EF Core store: each operation gets its own context from the pooled
-/// factory (D130), and returns an <see cref="Error"/> in place of an exception. A cancelled token gives
-/// <see cref="Errors.OperationCancelled"/>, also when the provider reports the cancel as a database exception, as
+/// factory (D130), and returns a <see cref="Failure"/> in place of an exception. A cancelled token gives
+/// <see cref="FailureTypes.OperationCancelled"/>, also when the provider reports the cancel as a database exception, as
 /// SqlClient does with the number 0 (E-4 of D385). Then the classifiers of the host, the dialect of the provider package,
 /// and the built-in mapping classify the exception, and the first result that is not null wins (D141, D322). The built-in
-/// mapping gives <see cref="Errors.Unavailable"/> for a database failure, and for an
+/// mapping gives <see cref="FailureTypes.Unavailable"/> for a database failure, and for an
 /// <see cref="InvalidOperationException"/> with no inner exception, as SqlClient gives for a timeout of its connection
 /// pool (E-5 of D385), or with a database exception inside, as the execution strategy of a provider gives for a transient
-/// failure. It gives <see cref="Errors.SerializationFailed"/> for a stored value that a person changed into an
-/// invalid value. A provider that is not relational gives <see cref="Errors.NotFound"/> (D175, D318). The message of each
+/// failure. It gives <see cref="FailureTypes.SerializationFailed"/> for a stored value that a person changed into an
+/// invalid value. A provider that is not relational gives <see cref="FailureTypes.NotFound"/> (D175, D318). The message of each
 /// error of an exception is the name of the exception type and the code of the database exception inside it, which the
 /// dialect gives, or with no dialect its SQLSTATE (D490).
 /// </summary>
@@ -29,7 +29,7 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
 {
     private readonly IExceptionClassifier<TContext>[] _classifiers = [.. classifiers ?? []];
 
-    public async ValueTask<ErrorOr<T>> RunAsync<T>(Func<TContext, ValueTask<ErrorOr<T>>> operation, CancellationToken ct)
+    public async ValueTask<FailureOr<T>> RunAsync<T>(Func<TContext, ValueTask<FailureOr<T>>> operation, CancellationToken ct)
     {
         IEntityFrameworkStoreDialect? dialect = null;
         try
@@ -38,11 +38,11 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
             dialect = StoreOptionsExtension.Of(context).Dialect;
             return context.Database.IsRelational()
                 ? await operation(context)
-                : new Error(Errors.NotFound, $"The EF Core stores need a relational provider, and {context.Database.ProviderName} is not relational.");
+                : new Failure(FailureTypes.NotFound, $"The EF Core stores need a relational provider, and {context.Database.ProviderName} is not relational.");
         }
         catch (Exception exception) when (ct.IsCancellationRequested && (exception is OperationCanceledException || DatabaseExceptionOf(exception) is not null))
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
         catch (Exception exception) when (ErrorOf(exception, dialect) is { } error)
         {
@@ -50,19 +50,19 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
         }
     }
 
-    public async ValueTask<Error?> RunAsync(Func<TContext, ValueTask<Error?>> operation, CancellationToken ct)
+    public async ValueTask<Failure?> RunAsync(Func<TContext, ValueTask<Failure?>> operation, CancellationToken ct)
     {
         var result = await RunAsync<bool>(async context => await operation(context) is { } error ? error : true, ct);
-        return result.Error;
+        return result.Failure;
     }
 
-    private Error? ErrorOf(Exception exception, IEntityFrameworkStoreDialect? dialect) =>
+    private Failure? ErrorOf(Exception exception, IEntityFrameworkStoreDialect? dialect) =>
         (_classifiers.Classify(exception) ?? DialectErrorTypeOf(exception, dialect)) is { } type
-            ? new Error(type, MessageOf(exception, dialect), exception)
+            ? new Failure(type, MessageOf(exception, dialect), exception)
             : BuiltInErrorOf(exception, dialect);
 
-    private static ErrorType? DialectErrorTypeOf(Exception exception, IEntityFrameworkStoreDialect? dialect) =>
-        dialect is not null && DatabaseExceptionOf(exception) is { } databaseException ? dialect.ErrorTypeOf(databaseException) : null;
+    private static FailureType? DialectErrorTypeOf(Exception exception, IEntityFrameworkStoreDialect? dialect) =>
+        dialect is not null && DatabaseExceptionOf(exception) is { } databaseException ? dialect.FailureTypeOf(databaseException) : null;
 
     private static DbException? DatabaseExceptionOf(Exception? exception) => exception switch
     {
@@ -72,13 +72,13 @@ internal sealed class StoreContexts<TContext>(IDbContextFactory<TContext> factor
     };
 
     // ponytail: an InvalidOperationException of a defect of EF Core also gives Unavailable, as the timeout of the pool does; an interceptor of the failed opens if the two must differ
-    private static Error? BuiltInErrorOf(Exception exception, IEntityFrameworkStoreDialect? dialect) => exception switch
+    private static Failure? BuiltInErrorOf(Exception exception, IEntityFrameworkStoreDialect? dialect) => exception switch
     {
         DbException or DbUpdateException or RetryLimitExceededException or TimeoutException
             or InvalidOperationException { InnerException: null or DbException or DbUpdateException } =>
-            new Error(Errors.Unavailable, MessageOf(exception, dialect), exception),
-        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
-        FormatException or ArgumentException => new Error(Errors.SerializationFailed, MessageOf(exception, dialect), exception),
+            new Failure(FailureTypes.Unavailable, MessageOf(exception, dialect), exception),
+        JsonException json => new Failure(FailureTypes.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
+        FormatException or ArgumentException => new Failure(FailureTypes.SerializationFailed, MessageOf(exception, dialect), exception),
         _ => null,
     };
 

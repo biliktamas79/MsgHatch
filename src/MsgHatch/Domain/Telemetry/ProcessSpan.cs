@@ -56,17 +56,17 @@ internal readonly struct ProcessSpan : IDisposable
         return new ProcessSpan(activity, received.TraceParent);
     }
 
-    public void Finish(ErrorOr<NotificationResult> result)
+    public void Finish(FailureOr<NotificationResult> result)
     {
         if (_activity is not { IsAllDataRequested: true })
         {
             return;
         }
 
-        if (result.IsError)
+        if (result.IsFailure)
         {
             _activity.SetStatus(ActivityStatusCode.Error);
-            _activity.SetTag(TelemetryNames.ErrorType, result.Error.Type.Name);
+            _activity.SetTag(TelemetryNames.ErrorType, result.Failure.Type.Name);
             return;
         }
 

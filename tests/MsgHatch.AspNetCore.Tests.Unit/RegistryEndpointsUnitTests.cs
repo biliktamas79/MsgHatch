@@ -179,8 +179,8 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
     public async Task PutChannel_WriterError_GivesItsStatusWithAProblemDetailsOfTheErrorName(int errorCode, HttpStatusCode expected)
     {
         // Arrange
-        var error = new Error(ErrorTypeOf(errorCode), "The writer failed.");
-        _host.Writer.Configure().SaveChannelAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<ChannelEntry>.ForError(error)));
+        var error = new Failure(FailureTypeOf(errorCode), "The writer failed.");
+        _host.Writer.Configure().SaveChannelAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<ChannelEntry>.ForFailure(error)));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("PUT", "/registry/channels/Test", """{"enabled":true,"revision":0}"""), Ct);
@@ -196,10 +196,10 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
     public async Task Routes_WriterOrQueryError_GiveTheProblemBodyWithTheTitleAndTheErrorType(int errorCode, HttpStatusCode expected)
     {
         // Arrange
-        var error = new Error(ErrorTypeOf(errorCode), "The writer failed.");
-        _host.Writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForError(error)));
-        _host.Writer.Configure().SaveMessageTypeAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageTypeEntry>.ForError(error)));
-        _host.Writer.ResetChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        var error = new Failure(FailureTypeOf(errorCode), "The writer failed.");
+        _host.Writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<RegistryEntries>.ForFailure(error)));
+        _host.Writer.Configure().SaveMessageTypeAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessageTypeEntry>.ForFailure(error)));
+        _host.Writer.ResetChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         (string, string?, int?) problem = ($"{expected}", error.Type.Name, error.Type.Code);
 
         // Act
@@ -229,7 +229,7 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(
-            ($"{HttpStatusCode.BadRequest}", (string?)Errors.ValidationFailed.Name, (int?)Errors.ValidationFailed.Code),
+            ($"{HttpStatusCode.BadRequest}", (string?)FailureTypes.ValidationFailed.Name, (int?)FailureTypes.ValidationFailed.Code),
             (problem.Status, problem.Title, problem.ErrorCode));
         Assert.Empty(_host.Writer.ReceivedCalls());
     }
@@ -238,7 +238,7 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
     public async Task PutMessageType_WriterConflict_Gives409()
     {
         // Arrange
-        _host.Writer.Configure().SaveMessageTypeAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageTypeEntry>.ForError(new Error(Errors.Conflict))));
+        _host.Writer.Configure().SaveMessageTypeAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessageTypeEntry>.ForFailure(new Failure(FailureTypes.Conflict))));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("PUT", "/registry/message-types/TestEvent", """{"enabled":true,"revision":0}"""), Ct);
@@ -272,7 +272,7 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
     public async Task Delete_WriterError_GivesItsStatus(string path, string member)
     {
         // Arrange
-        var error = ValueTask.FromResult<Error?>(new Error(Errors.Unavailable));
+        var error = ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable));
         _host.Writer.ResetChannelAsync(default, Ct).ReturnsForAnyArgs(error);
         _host.Writer.ResetMessageTypeAsync(default, Ct).ReturnsForAnyArgs(error);
 
@@ -291,7 +291,7 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
     public async Task Get_WriterUnavailable_Gives503(string path)
     {
         // Arrange
-        _host.Writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForError(new Error(Errors.Unavailable))));
+        _host.Writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<RegistryEntries>.ForFailure(new Failure(FailureTypes.Unavailable))));
 
         // Act
         var response = await _host.Client.GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -342,9 +342,9 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
     }
 
     private void WriterGives(RegistryEntries entries) =>
-        _host.Writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(entries)));
+        _host.Writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(entries)));
 
-    private static ErrorType ErrorTypeOf(int code) => Errors.Find(code)!;
+    private static FailureType FailureTypeOf(int code) => FailureTypes.Find(code)!;
 
     private static async Task<string?> TitleOf(HttpResponseMessage response)
     {
@@ -360,7 +360,7 @@ public sealed partial class RegistryEndpointsUnitTests : IAsyncLifetime
             $"{response.StatusCode}",
             root.GetProperty("title").GetString(),
             root.TryGetProperty("detail", out var detail) ? detail.GetString() : null,
-            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.ErrorTypeBody)?.Code : null);
+            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.FailureTypeBody)?.Code : null);
     }
 
     private static (string Status, string? Title, int? ErrorCode) StatusTitleAndCodeOf((string Status, string? Title, string? Detail, int? ErrorCode) problem) =>

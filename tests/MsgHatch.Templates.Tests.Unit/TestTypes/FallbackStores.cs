@@ -26,7 +26,7 @@ public sealed class FallbackStores
 
     public List<string> Lookups { get; } = [];
 
-    public Error? TenantError { get; set; }
+    public Failure? TenantError { get; set; }
 
     private ITemplateStore StoreNamed(string name)
     {
@@ -36,13 +36,13 @@ public sealed class FallbackStores
             var lookup = call.ArgAt<TemplateLookup>(0);
             var text = $"{name}:{lookup.Language}:{lookup.Scope}";
             Lookups.Add(text);
-            return ValueTask.FromResult<ErrorOr<TemplateSource?>>(name == "tenant" && TenantError is not null ? TenantError : ResultOf(text));
+            return ValueTask.FromResult<FailureOr<TemplateSource?>>(name == "tenant" && TenantError is not null ? TenantError : ResultOf(text));
         });
         return store;
     }
 
-    private ErrorOr<TemplateSource?> ResultOf(string text) =>
-        ErrorOr<TemplateSource?>.ForValue(
+    private FailureOr<TemplateSource?> ResultOf(string text) =>
+        FailureOr<TemplateSource?>.ForValue(
             _seeded.Contains(text)
                 ? PlaceholderTemplateTestData.ASource(text)
                 : null);

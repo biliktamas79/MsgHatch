@@ -83,7 +83,7 @@ public sealed class MessageTypeListPageUnitTests : RegistryPageContext
     public void Render_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryMessageType>>(Errors.Rejected));
+        Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryMessageType>>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<MessageTypeListPage>();
@@ -133,7 +133,7 @@ public sealed class MessageTypeListPageUnitTests : RegistryPageContext
         // Arrange
         const string itemText = "Second item";
         AddColumns(
-            ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>.ForError(new Error(Errors.Unavailable)),
+            FailureOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>.ForFailure(new Failure(FailureTypes.Unavailable)),
             Ok((MessageTypes[0].Type, [new(itemText, null)])));
 
         // Act
@@ -189,8 +189,8 @@ public sealed class MessageTypeListPageUnitTests : RegistryPageContext
     }
 
     private void AddColumns(
-        ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> first,
-        ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> second)
+        FailureOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> first,
+        FailureOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> second)
     {
         var cells = new TestColumnCells();
         (cells.ByHeader["First"], cells.ByHeader["Second"]) = (first, second);
@@ -198,9 +198,9 @@ public sealed class MessageTypeListPageUnitTests : RegistryPageContext
         Services.AddMessageTypeColumn<FirstTestColumn>().AddMessageTypeColumn<SecondTestColumn>();
     }
 
-    private static ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> Ok(
+    private static FailureOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> Ok(
         params (MessageType Type, MessageTypeCellItem[] Items)[] cells) =>
-        ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>.ForValue(
+        FailureOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>.ForValue(
             cells.ToDictionary(static cell => cell.Type, static cell => (IReadOnlyList<MessageTypeCellItem>)cell.Items));
 
     private static string TextOf(AngleSharp.Dom.IElement cell) =>

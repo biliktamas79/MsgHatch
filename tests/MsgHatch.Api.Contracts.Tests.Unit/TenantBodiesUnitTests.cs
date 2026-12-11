@@ -34,7 +34,7 @@ public sealed class TenantBodiesUnitTests
         var entry = body.ToEntry();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, entry.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, entry.Failure?.Type);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class TenantBodiesUnitTests
         var page = body.ToPage();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, page.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, page.Failure?.Type));
     }
 
     [Fact]

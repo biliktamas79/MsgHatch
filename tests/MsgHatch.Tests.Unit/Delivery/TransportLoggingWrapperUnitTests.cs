@@ -56,7 +56,7 @@ public sealed class TransportLoggingWrapperUnitTests
     public async Task SendAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = TestTransports.For(TestChannel.Id, expected);
         await using var provider = BuildWith(inner);
         var transport = provider.GetRequiredService<ITransport>();
@@ -66,7 +66,7 @@ public sealed class TransportLoggingWrapperUnitTests
         var result = await transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Same(expected, result.Error);
+        Assert.Same(expected, result.Failure);
         _ = inner.Received(1).SendAsync(message, null, Ct);
     }
 
@@ -74,7 +74,7 @@ public sealed class TransportLoggingWrapperUnitTests
     public async Task SendAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = TestTransports.For(TestChannel.Id, new Error(Errors.RateLimited));
+        var inner = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.RateLimited));
         await using var provider = BuildWith(inner);
         var transport = provider.GetRequiredService<ITransport>();
         var message = TestMessages.AnOutgoingMessage();
@@ -92,7 +92,7 @@ public sealed class TransportLoggingWrapperUnitTests
     public async Task SendAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = TestTransports.For(TestChannel.Id, new Error(Errors.Rejected));
+        var inner = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Rejected));
         await using var provider = BuildWith(inner);
         var transport = provider.GetRequiredService<ITransport>();
         var message = TestMessages.AnOutgoingMessage();
@@ -171,7 +171,7 @@ public sealed class TransportLoggingWrapperUnitTests
     public async Task SendAsync_ErrorOfAMessageOfACompany_LogsTheReceivedMessageAndTheCompany_D37()
     {
         // Arrange
-        var inner = TestTransports.For(TestChannel.Id, new Error(Errors.Rejected));
+        var inner = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Rejected));
         await using var provider = BuildWith(inner);
         var transport = provider.GetRequiredService<ITransport>();
         var message = TestMessages.AnOutgoingMessage(targetKind: DeliveryTargetKind.Company, targetId: "c7");
@@ -228,7 +228,7 @@ public sealed class TransportLoggingWrapperUnitTests
     public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AHealthCheck(expected);
         await using var provider = BuildWith(inner);
         var transport = provider.GetRequiredService<ITransport>();
@@ -245,7 +245,7 @@ public sealed class TransportLoggingWrapperUnitTests
     public async Task CheckHealthAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AHealthCheck(new Error(Errors.Unavailable));
+        var inner = AHealthCheck(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         var transport = provider.GetRequiredService<ITransport>();
 
@@ -289,7 +289,7 @@ public sealed class TransportLoggingWrapperUnitTests
         Assert.Same(inner, transport);
     }
 
-    private static ITransport AHealthCheck(Error? error)
+    private static ITransport AHealthCheck(Failure? error)
     {
         var transport = TestTransports.For(TestChannel.Id);
         transport.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));

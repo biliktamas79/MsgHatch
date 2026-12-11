@@ -42,7 +42,7 @@ public sealed class OutboxDispatcherLoggingWrapperUnitTests
     public async Task DispatchPendingAsync_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStore(expected);
         await using var provider = BuildWith(store);
 
@@ -50,7 +50,7 @@ public sealed class OutboxDispatcherLoggingWrapperUnitTests
         var summary = await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
 
         // Assert
-        Assert.Same(expected, summary.Error);
+        Assert.Same(expected, summary.Failure);
         Assert.Equal(LogLevel.Warning, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1315).Level);
         _ = store.Received(1).ClaimDueAsync(TestChannel.Id, 10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(60), Ct);
     }
@@ -59,7 +59,7 @@ public sealed class OutboxDispatcherLoggingWrapperUnitTests
     public async Task DispatchPendingAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var store = AStore(new Error(Errors.ValidationFailed));
+        var store = AStore(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(store);
 
         // Act
@@ -91,7 +91,7 @@ public sealed class OutboxDispatcherLoggingWrapperUnitTests
     public async Task AddMsgHatch_EnableLoggingFalse_RegistersNoLoggingWrapperOfTheDispatcher()
     {
         // Arrange
-        var store = AStore(new Error(Errors.Unavailable));
+        var store = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(store, enableLogging: false);
 
         // Act
@@ -102,7 +102,7 @@ public sealed class OutboxDispatcherLoggingWrapperUnitTests
         _ = store.Received(1).ClaimDueAsync(TestChannel.Id, 10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(60), Ct);
     }
 
-    private static IOutboxDispatchStore AStore(ErrorOr<ClaimResult<OutgoingMessage>> claimed)
+    private static IOutboxDispatchStore AStore(FailureOr<ClaimResult<OutgoingMessage>> claimed)
     {
         var store = Substitute.For<IOutboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(claimed));

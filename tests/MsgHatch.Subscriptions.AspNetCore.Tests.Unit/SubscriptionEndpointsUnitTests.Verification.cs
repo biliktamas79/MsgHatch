@@ -133,7 +133,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public async Task Verify_VerifierError_GivesItsStatusWithAProblemWithTheErrorName(string row, ErrorType error, int status)
+    public async Task Verify_VerifierError_GivesItsStatusWithAProblemWithTheErrorName(string row, FailureType error, int status)
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();

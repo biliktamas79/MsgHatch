@@ -43,7 +43,7 @@ public sealed class SubscriptionPageAndCountResponseUnitTests(ScenarioRegistry s
         var page = response.ToPage(scenario.Registry);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, page.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, page.Failure?.Type));
     }
 
     [Fact]
@@ -67,6 +67,6 @@ public sealed class SubscriptionPageAndCountResponseUnitTests(ScenarioRegistry s
         var count = response.ToCount();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, count.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, count.Failure?.Type));
     }
 }

@@ -8,8 +8,8 @@ namespace MsgHatch.Domain.Management;
 
 /// <summary>
 /// The in-process tenant queries and commands (D394) on the registered <see cref="ITenantRegistryStore"/>. Each call runs
-/// <see cref="TenantEntryRules"/> first, and each command of a tenant key gives <see cref="Errors.Rejected"/> before that,
-/// because the tenants belong to the whole system. With no store, each call gives <see cref="Errors.NotFound"/>, as the
+/// <see cref="TenantEntryRules"/> first, and each command of a tenant key gives <see cref="FailureTypes.Rejected"/> before that,
+/// because the tenants belong to the whole system. With no store, each call gives <see cref="FailureTypes.NotFound"/>, as the
 /// registry commands do with no writer (D284). A save gives the entry the next revision and the time of
 /// <see cref="TimeProvider"/>.
 /// </summary>
@@ -19,7 +19,7 @@ internal sealed class TenantManager(TenantKey key, ITenantRegistryStore? store, 
     public static TenantManager Create(IServiceProvider services, TenantKey key) =>
         new(key, services.GetService<ITenantRegistryStore>(), services.GetRequiredService<TimeProvider>());
 
-    public async ValueTask<ErrorOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct)
     {
         if (TenantEntryRules.Check(query) is { } invalid)
         {
@@ -32,10 +32,10 @@ internal sealed class TenantManager(TenantKey key, ITenantRegistryStore? store, 
         }
 
         var tenants = await store.GetTenantsAsync(ct);
-        return tenants.IsError ? tenants.Error! : TenantPage.Of(tenants.Value, query);
+        return tenants.IsFailure ? tenants.Failure! : TenantPage.Of(tenants.Value, query);
     }
 
-    public async ValueTask<ErrorOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct)
     {
         if ((TenantEntryRules.Check(tenant) ?? (store is null ? NoStore() : null)) is { } refused)
         {
@@ -43,12 +43,12 @@ internal sealed class TenantManager(TenantKey key, ITenantRegistryStore? store, 
         }
 
         var entry = await store!.GetTenantAsync(tenant, ct);
-        return entry.IsError ? entry.Error!
+        return entry.IsFailure ? entry.Failure!
             : entry.Value is { } found ? found
-            : new Error(Errors.NotFound, $"The tenant registry has no tenant {tenant.Value}.");
+            : new Failure(FailureTypes.NotFound, $"The tenant registry has no tenant {tenant.Value}.");
     }
 
-    public async ValueTask<ErrorOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         if ((TenantEntryRules.CheckChange(key) ?? TenantEntryRules.Check(entry) ?? (store is null ? NoStore() : null)) is { } refused)
         {
@@ -60,10 +60,10 @@ internal sealed class TenantManager(TenantKey key, ITenantRegistryStore? store, 
         return error is null ? saved : error;
     }
 
-    public async ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public async ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
         (TenantEntryRules.CheckChange(key) ?? TenantEntryRules.Check(tenant) ?? (store is null ? NoStore() : null))
         ?? await store!.DeleteTenantAsync(tenant, ct);
 
-    private static Error NoStore() =>
-        new(Errors.NotFound, "The host has no tenant registry store, so it cannot read or change the tenants (D394). Call a store setup method that registers one, for example UseInMemoryStores, or call UseTenantRegistryStore.");
+    private static Failure NoStore() =>
+        new(FailureTypes.NotFound, "The host has no tenant registry store, so it cannot read or change the tenants (D394). Call a store setup method that registers one, for example UseInMemoryStores, or call UseTenantRegistryStore.");
 }

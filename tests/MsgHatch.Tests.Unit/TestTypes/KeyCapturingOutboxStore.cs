@@ -11,21 +11,21 @@ public sealed class KeyCapturingOutboxStore(TenantKey key) : IOutboxStore
 {
     public TenantKey Key { get; } = key;
 
-    public ValueTask<Error?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) =>
-        ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) =>
+        ValueTask.FromResult<Failure?>(null);
 
-    public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(new MessagePage<OutgoingMessageSummary>([], Next: null)));
+    public ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForValue(new MessagePage<OutgoingMessageSummary>([], Next: null)));
 
-    public ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<OutgoingMessageHistory?>.ForValue(null));
+    public ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<OutgoingMessageHistory?>.ForValue(null));
 
-    public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<int>.ForValue(0));
+    public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<int>.ForValue(0));
 
-    public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<int>.ForValue(0));
+    public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<int>.ForValue(0));
 
-    public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageCount>>.ForValue([]));
+    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue([]));
 }

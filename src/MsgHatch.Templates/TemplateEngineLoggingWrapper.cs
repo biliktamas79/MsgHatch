@@ -15,7 +15,7 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
     : ITemplateEngine<TPayload>
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<ITemplate<TPayload>>> PrepareAsync(TemplateRequest request, CancellationToken ct)
+    public async ValueTask<FailureOr<ITemplate<TPayload>>> PrepareAsync(TemplateRequest request, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.PrepareAsync(request, ct);
@@ -24,7 +24,7 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.CheckAsync(lookup, text, ct);
@@ -33,7 +33,7 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<string>> RenderAsync(TemplateLookup lookup, string text, TPayload payload, CancellationToken ct)
+    public async ValueTask<FailureOr<string>> RenderAsync(TemplateLookup lookup, string text, TPayload payload, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.RenderAsync(lookup, text, payload, ct);
@@ -41,14 +41,14 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
         return result;
     }
 
-    private void LogRender(TemplateLookup lookup, ErrorOr<string> result, double elapsedMs)
+    private void LogRender(TemplateLookup lookup, FailureOr<string> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = CheckLevelOf(result.Error);
+            var level = CheckLevelOf(result.Failure);
             logger.RenderDraftFailed(
-                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -56,14 +56,14 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
         }
     }
 
-    private void LogCheck(TemplateLookup lookup, ErrorOr<IReadOnlyList<TemplateIssue>> result, double elapsedMs)
+    private void LogCheck(TemplateLookup lookup, FailureOr<IReadOnlyList<TemplateIssue>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = CheckLevelOf(result.Error);
+            var level = CheckLevelOf(result.Failure);
             logger.CheckFailed(
-                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message);
+                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name,
+                result.Failure.Message);
         }
         else if (result.Value.Count > 0)
         {
@@ -79,17 +79,17 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
     /// A text that the check or the render of a draft rejects is an expected answer to the input of an operator, not a fault of
     /// the system.
     /// </summary>
-    private static LogLevel CheckLevelOf(Error error) =>
-        error.Type == Errors.TemplateInvalid ? LogLevel.Information : ErrorLogLevels.For(error);
+    private static LogLevel CheckLevelOf(Failure error) =>
+        error.Type == FailureTypes.TemplateInvalid ? LogLevel.Information : FailureLogLevels.For(error);
 
-    private void LogPrepare(TemplateRequest request, ErrorOr<ITemplate<TPayload>> result, double elapsedMs)
+    private void LogPrepare(TemplateRequest request, FailureOr<ITemplate<TPayload>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = LevelOf(request, result.Error);
+            var level = LevelOf(request, result.Failure);
             logger.PrepareFailed(
-                level, request.Type.Name, request.Part, request.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                level, request.Type.Name, request.Part, request.Scope, key.Tenant?.Value, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -97,6 +97,6 @@ internal sealed class TemplateEngineLoggingWrapper<TPayload>(
         }
     }
 
-    private static LogLevel LevelOf(TemplateRequest request, Error error) =>
-        request.Optional && error.Type == Errors.NotFound ? LogLevel.Debug : ErrorLogLevels.For(error);
+    private static LogLevel LevelOf(TemplateRequest request, Failure error) =>
+        request.Optional && error.Type == FailureTypes.NotFound ? LogLevel.Debug : FailureLogLevels.For(error);
 }

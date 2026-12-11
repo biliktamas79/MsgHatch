@@ -46,7 +46,7 @@ public abstract partial class TemplateEngineTestsBase<TEngine>
         var rendered = await Engine.RenderAsync(ALookup(), text, APayload(), Ct);
 
         // Assert
-        Assert.Equal((422, issues.Value[0].Message), (CodeOf(rendered), rendered.Error?.Message));
+        Assert.Equal((422, issues.Value[0].Message), (CodeOf(rendered), rendered.Failure?.Message));
     }
 
     [Fact]

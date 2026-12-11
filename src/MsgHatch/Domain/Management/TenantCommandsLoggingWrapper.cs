@@ -23,16 +23,16 @@ internal sealed class TenantCommandsLoggingWrapper(
             inner, key, Loggers.For<TenantCommandsLoggingWrapper>(tenantServices), tenantServices.GetRequiredService<TimeProvider>());
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SaveTenantAsync(entry, ct);
-        LogChange(nameof(SaveTenantAsync), entry.Tenant.Value, result.IsError ? entry.Revision : result.Value.Revision, result.IsError ? result.Error : null, started);
+        LogChange(nameof(SaveTenantAsync), entry.Tenant.Value, result.IsFailure ? entry.Revision : result.Value.Revision, result.IsFailure ? result.Failure : null, started);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.DeleteTenantAsync(tenant, ct);
@@ -40,7 +40,7 @@ internal sealed class TenantCommandsLoggingWrapper(
         return error;
     }
 
-    private void LogChange(string operation, string? tenant, int? revision, Error? error, long started)
+    private void LogChange(string operation, string? tenant, int? revision, Failure? error, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
@@ -49,7 +49,7 @@ internal sealed class TenantCommandsLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.ChangeTenantFailed(level, operation, tenant, revision, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
     }

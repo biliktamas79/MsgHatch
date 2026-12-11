@@ -489,7 +489,7 @@ public sealed partial class MsgHatchBuilderUnitTests
     private static ITenantSource ATenantSourceOfT1()
     {
         var source = Substitute.For<ITenantSource>();
-        source.GetTenantsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TenantId>>.ForValue([_t1.Tenant!.Value])));
+        source.GetTenantsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TenantId>>.ForValue([_t1.Tenant!.Value])));
         return source;
     }
 

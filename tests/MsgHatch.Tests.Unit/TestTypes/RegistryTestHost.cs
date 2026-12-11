@@ -57,24 +57,24 @@ public static class RegistryTestHost
     {
         var store = Substitute.For<IRegistrySettingsStore>();
         store.GetEntriesAsync(default).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(reads[0])),
-            [.. reads.Skip(1).Select(static read => ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(read)))]);
-        store.SaveChannelEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
-        store.SaveMessageTypeEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
-        store.DeleteChannelEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
-        store.DeleteMessageTypeEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+            ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(reads[0])),
+            [.. reads.Skip(1).Select(static read => ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(read)))]);
+        store.SaveChannelEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
+        store.SaveMessageTypeEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
+        store.DeleteChannelEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
+        store.DeleteMessageTypeEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         return store;
     }
 
     /// <summary>A store substitute that gives the error for each member.</summary>
-    public static IRegistrySettingsStore AStoreThatFails(Error error)
+    public static IRegistrySettingsStore AStoreThatFails(Failure error)
     {
         var store = Substitute.For<IRegistrySettingsStore>();
-        store.GetEntriesAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForError(error)));
-        store.SaveChannelEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        store.SaveMessageTypeEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        store.DeleteChannelEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        store.DeleteMessageTypeEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        store.GetEntriesAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<RegistryEntries>.ForFailure(error)));
+        store.SaveChannelEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        store.SaveMessageTypeEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        store.DeleteChannelEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        store.DeleteMessageTypeEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         return store;
     }
 
@@ -102,10 +102,10 @@ public static class RegistryTestHost
     /// or a reset of the channel Test or of the message type <c>TestEvent</c>.
     /// </summary>
     /// <returns>The error of the command, or null.</returns>
-    public static async Task<Error?> RunEntryCommandAsync(IRegistryCommands commands, string command, CancellationToken ct) => command switch
+    public static async Task<Failure?> RunEntryCommandAsync(IRegistryCommands commands, string command, CancellationToken ct) => command switch
     {
-        nameof(IRegistryCommands.SaveChannelAsync) => (await commands.SaveChannelAsync(AChannelEntry(), ct)).Error,
-        nameof(IRegistryCommands.SaveMessageTypeAsync) => (await commands.SaveMessageTypeAsync(AMessageTypeEntry(), ct)).Error,
+        nameof(IRegistryCommands.SaveChannelAsync) => (await commands.SaveChannelAsync(AChannelEntry(), ct)).Failure,
+        nameof(IRegistryCommands.SaveMessageTypeAsync) => (await commands.SaveMessageTypeAsync(AMessageTypeEntry(), ct)).Failure,
         nameof(IRegistryCommands.ResetChannelAsync) => await commands.ResetChannelAsync(TestChannel.Id, ct),
         nameof(IRegistryCommands.ResetMessageTypeAsync) => await commands.ResetMessageTypeAsync(TestEventType, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(command), command, "No command of the registry has this name."),

@@ -31,7 +31,7 @@ internal sealed class DispatchLoop<T>(
     private volatile Channel<T>? _queue;
     private int _running;
     private long _lastClaimTicks;
-    private volatile ErrorType? _lastClaimError;
+    private volatile FailureType? _lastClaimError;
 
     private enum Wake
     {
@@ -111,13 +111,13 @@ internal sealed class DispatchLoop<T>(
         return queued;
     }
 
-    public async ValueTask<ErrorOr<DispatchSummary>> RunOnceAsync(int batchSize, CancellationToken ct)
+    public async ValueTask<FailureOr<DispatchSummary>> RunOnceAsync(int batchSize, CancellationToken ct)
     {
         await work.BeforeBatchAsync(ct);
         var claimed = await ClaimSafelyAsync(batchSize, time.GetUtcNowDateTime(), ct);
-        if (claimed.IsError)
+        if (claimed.IsFailure)
         {
-            return claimed.Error;
+            return claimed.Failure;
         }
 
         work.AfterClaim(claimed.Value);
@@ -212,7 +212,7 @@ internal sealed class DispatchLoop<T>(
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            RecordClaim(time.GetUtcNowDateTime(), Errors.Exception);
+            RecordClaim(time.GetUtcNowDateTime(), FailureTypes.Exception);
             logger.ClaimRoundFailed(work.Topic.Name, pollDelay.TotalSeconds, exception);
             await Task.Delay(pollDelay, time, ct);
             return Longer(pollDelay);
@@ -225,7 +225,7 @@ internal sealed class DispatchLoop<T>(
         ForgetGivenTime();
         var nowUtc = time.GetUtcNowDateTime();
         var claimed = await ClaimSafelyAsync(free, nowUtc, ct);
-        if (claimed.IsError)
+        if (claimed.IsFailure)
         {
             await WaitAsync(nowUtc + pollDelay, ct);
             return Longer(pollDelay);
@@ -248,23 +248,23 @@ internal sealed class DispatchLoop<T>(
         return signalled || count > 0 ? options.PollInterval : Longer(pollDelay);
     }
 
-    private async ValueTask<ErrorOr<ClaimResult<T>>> ClaimSafelyAsync(int maxCount, DateTime nowUtc, CancellationToken ct)
+    private async ValueTask<FailureOr<ClaimResult<T>>> ClaimSafelyAsync(int maxCount, DateTime nowUtc, CancellationToken ct)
     {
         try
         {
             var claimed = await work.ClaimAsync(maxCount, nowUtc, ct);
-            RecordClaim(nowUtc, claimed.IsError ? claimed.Error.Type : null);
+            RecordClaim(nowUtc, claimed.IsFailure ? claimed.Failure.Type : null);
             return claimed;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            RecordClaim(nowUtc, Errors.Exception);
-            return Boundary.ErrorOf(exception);
+            RecordClaim(nowUtc, FailureTypes.Exception);
+            return Boundary.FailureOf(exception);
         }
     }
 
     /// <summary>Writes the error before the time, so a reader that reads the time first sees the error of that claim.</summary>
-    private void RecordClaim(DateTime nowUtc, ErrorType? error)
+    private void RecordClaim(DateTime nowUtc, FailureType? error)
     {
         _lastClaimError = error;
         Volatile.Write(ref _lastClaimTicks, nowUtc.Ticks);
@@ -324,9 +324,9 @@ internal sealed class DispatchLoop<T>(
             ? CancellationTokenSource.CreateLinkedTokenSource(ct)
             : CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
 
-    private static bool IsBroken(Error? error) => error is not null && error.Type != Errors.OperationCancelled;
+    private static bool IsBroken(Failure? error) => error is not null && error.Type != FailureTypes.OperationCancelled;
 
-    private static Wake WakeOf(Error? error, CancellationTokenSource? timeout) =>
+    private static Wake WakeOf(Failure? error, CancellationTokenSource? timeout) =>
         error is null ? Wake.Signal : WakeOfACancelledWait(timeout);
 
     private static Wake WakeOfACancelledWait(CancellationTokenSource? timeout) =>
@@ -364,9 +364,9 @@ internal sealed class DispatchLoop<T>(
         }
 
         var released = await ReleaseSafelyAsync(messages, recordCt);
-        if (released.IsError)
+        if (released.IsFailure)
         {
-            var error = released.Error;
+            var error = released.Failure;
             logger.ClaimedMessagesReleaseFailed(work.Topic.Name, messages.Count, error.Type.Code, error.Type.Name, error.Message, error.Exception);
             return;
         }
@@ -379,7 +379,7 @@ internal sealed class DispatchLoop<T>(
         }
     }
 
-    private async ValueTask<ErrorOr<int>> ReleaseSafelyAsync(IReadOnlyList<T> messages, CancellationToken recordCt)
+    private async ValueTask<FailureOr<int>> ReleaseSafelyAsync(IReadOnlyList<T> messages, CancellationToken recordCt)
     {
         try
         {
@@ -388,7 +388,7 @@ internal sealed class DispatchLoop<T>(
         }
         catch (Exception exception)
         {
-            return Boundary.ErrorOf(exception);
+            return Boundary.FailureOf(exception);
         }
     }
 

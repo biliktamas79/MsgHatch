@@ -18,17 +18,17 @@ internal sealed class HttpSubscriptionCommands(SubscriptionApi api, TenantKey ke
 {
     private string? Tenant => key.Tenant?.Value;
 
-    public async ValueTask<ErrorOr<Subscription>> CreateAsync(SubscriptionDraft draft, CancellationToken ct) =>
+    public async ValueTask<FailureOr<Subscription>> CreateAsync(SubscriptionDraft draft, CancellationToken ct) =>
         SubscriptionDraftRules.Check(draft) is { } invalid
             ? invalid
             : ApiResults.One(await api.CreateAsync(SubscriptionRequest.From(draft, registry), Tenant, ct).ConfigureAwait(false), subscription => subscription.ToSubscription(registry));
 
-    public async ValueTask<ErrorOr<Subscription>> UpdateAsync(Guid id, int expectedRevision, SubscriptionDraft draft, CancellationToken ct) =>
+    public async ValueTask<FailureOr<Subscription>> UpdateAsync(Guid id, int expectedRevision, SubscriptionDraft draft, CancellationToken ct) =>
         SubscriptionDraftRules.Check(draft) is { } invalid
             ? invalid
             : ApiResults.One(
                 await api.UpdateAsync(id, SubscriptionRequest.From(draft, registry, expectedRevision), Tenant, ct).ConfigureAwait(false),
                 subscription => subscription.ToSubscription(registry));
 
-    public async ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct) => await api.DeleteAsync(id, Tenant, ct).ConfigureAwait(false);
+    public async ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct) => await api.DeleteAsync(id, Tenant, ct).ConfigureAwait(false);
 }

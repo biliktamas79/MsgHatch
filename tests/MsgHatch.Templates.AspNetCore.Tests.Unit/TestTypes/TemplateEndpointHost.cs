@@ -91,20 +91,20 @@ public sealed class TemplateEndpointHost : IAsyncDisposable
     {
         var manager = Substitute.For<ITemplateManagement>();
         manager.SaveTemplateAsync(default, default!, default, default).ReturnsForAnyArgs(static call =>
-            ValueTask.FromResult(ErrorOr<TemplateEntry>.ForValue(new TemplateEntry(call.ArgAt<TemplateLookup>(0), 7))));
+            ValueTask.FromResult(FailureOr<TemplateEntry>.ForValue(new TemplateEntry(call.ArgAt<TemplateLookup>(0), 7))));
         manager.GetTemplateAsync(default, default).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<TemplateSource>.ForValue(new TemplateSource(new TemplateKey("C:\\host\\templates\\A.en.subject.txt", 5), "Order of {{Name}}"))));
-        manager.GetTemplatesAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue(
+            ValueTask.FromResult(FailureOr<TemplateSource>.ForValue(new TemplateSource(new TemplateKey("C:\\host\\templates\\A.en.subject.txt", 5), "Order of {{Name}}"))));
+        manager.GetTemplatesAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForValue(
         [
             new TemplateEntry(new TemplateLookup(new MessageType("A"), "en", Scope: null, "subject", TemplatePartKind.PlainText), 5) { VersionText = "Version five" },
             new TemplateEntry(new TemplateLookup(new MessageType("A"), "hu", "42", "body", TemplatePartKind.Html), 6),
         ])));
-        manager.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
-        manager.GetTemplatePartsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePartInfo>>.ForValue(
+        manager.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
+        manager.GetTemplatePartsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePartInfo>>.ForValue(
             [new TemplatePartInfo(new MessageType("A"), new TemplatePart("subject", TemplatePartKind.PlainText), ["placeholder", "liquid"], HasSample: true)])));
-        manager.CheckTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue(
+        manager.CheckTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue(
             [new TemplateIssue("An issue.", 2, 5), new TemplateIssue("Another issue.", Line: null, Column: null)])));
-        manager.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePreview>>.ForValue(
+        manager.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePreview>>.ForValue(
             [new TemplatePreview("Email:A", "Rendelés Minta"), new TemplatePreview("Sms:A", "<p>Minta</p>")])));
         return manager;
     }

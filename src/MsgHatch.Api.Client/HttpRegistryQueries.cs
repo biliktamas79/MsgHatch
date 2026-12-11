@@ -13,12 +13,12 @@ namespace MsgHatch.Api.Client;
 /// <param name="api">The generated client of the routes.</param>
 internal sealed class HttpRegistryQueries(RegistryApi api) : IRegistryQueries
 {
-    public async ValueTask<ErrorOr<IReadOnlyList<RegistryChannel>>> GetChannelsAsync(CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<RegistryChannel>>> GetChannelsAsync(CancellationToken ct) =>
         ApiResults.All(await api.GetChannelsAsync(ct).ConfigureAwait(false), static channel => channel.ToChannel());
 
-    public async ValueTask<ErrorOr<IReadOnlyList<RegistryMessageType>>> GetMessageTypesAsync(CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<RegistryMessageType>>> GetMessageTypesAsync(CancellationToken ct) =>
         ApiResults.All(await api.GetMessageTypesAsync(ct).ConfigureAwait(false), static type => type.ToMessageType());
 
-    public async ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelHistoryAsync(ChannelId channel, CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelHistoryAsync(ChannelId channel, CancellationToken ct) =>
         ApiResults.All(await api.GetChannelHistoryAsync(channel.Name, ct).ConfigureAwait(false), static row => row.ToState());
 }

@@ -110,7 +110,7 @@ public sealed class ChannelListPageUnitTests : RegistryPageContext
     public void Render_ChannelsUnavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryChannel>>(Errors.Unavailable));
+        Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryChannel>>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<ChannelListPage>();
@@ -125,7 +125,7 @@ public sealed class ChannelListPageUnitTests : RegistryPageContext
     public void Render_MessageTypesRejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryMessageType>>(Errors.Rejected));
+        Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryMessageType>>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<ChannelListPage>();

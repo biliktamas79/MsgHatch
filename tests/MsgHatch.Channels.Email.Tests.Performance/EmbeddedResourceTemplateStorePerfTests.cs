@@ -20,5 +20,5 @@ public class EmbeddedResourceTemplateStorePerfTests
     }
 
     [Benchmark]
-    public ErrorOr<TemplateSource?> FindAsync_SourceCacheHit() => _store.FindAsync(_lookup, default).GetAwaiter().GetResult();
+    public FailureOr<TemplateSource?> FindAsync_SourceCacheHit() => _store.FindAsync(_lookup, default).GetAwaiter().GetResult();
 }

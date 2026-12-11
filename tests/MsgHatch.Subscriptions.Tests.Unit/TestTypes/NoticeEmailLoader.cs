@@ -9,7 +9,7 @@ namespace MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 public sealed class NoticeEmailLoader<TEvent> : IPayloadLoader<TEvent, NoticeEmail>
 {
-    public ValueTask<ErrorOr<IReadOnlyList<NoticeEmail>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<NoticeEmail>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<NoticeEmail>>.ForValue([.. routes.ToArray().Select(static route => new NoticeEmail(route.Target.Id))]));
+        ValueTask.FromResult(FailureOr<IReadOnlyList<NoticeEmail>>.ForValue([.. routes.ToArray().Select(static route => new NoticeEmail(route.Target.Id))]));
 }

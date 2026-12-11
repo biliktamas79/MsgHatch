@@ -13,15 +13,15 @@ internal sealed class RegistryWriterLoggingWrapper(
     IRegistryWriter inner, ILogger<RegistryWriterLoggingWrapper> logger, TimeProvider time) : IRegistryWriter
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetEntriesAsync(ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.WriterReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.WriterReadFailed(level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -32,25 +32,25 @@ internal sealed class RegistryWriterLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<ChannelEntry>> SaveChannelAsync(ChannelEntry entry, CancellationToken ct)
+    public async ValueTask<FailureOr<ChannelEntry>> SaveChannelAsync(ChannelEntry entry, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SaveChannelAsync(entry, ct);
-        LogChange(nameof(SaveChannelAsync), entry.Channel.Name, result.IsError ? entry.Revision : result.Value.Revision, result.Error, started);
+        LogChange(nameof(SaveChannelAsync), entry.Channel.Name, result.IsFailure ? entry.Revision : result.Value.Revision, result.Failure, started);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<MessageTypeEntry>> SaveMessageTypeAsync(MessageTypeEntry entry, CancellationToken ct)
+    public async ValueTask<FailureOr<MessageTypeEntry>> SaveMessageTypeAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SaveMessageTypeAsync(entry, ct);
-        LogChange(nameof(SaveMessageTypeAsync), entry.Type.Name, result.IsError ? entry.Revision : result.Value.Revision, result.Error, started);
+        LogChange(nameof(SaveMessageTypeAsync), entry.Type.Name, result.IsFailure ? entry.Revision : result.Value.Revision, result.Failure, started);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> ResetChannelAsync(ChannelId channel, CancellationToken ct)
+    public async ValueTask<Failure?> ResetChannelAsync(ChannelId channel, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.ResetChannelAsync(channel, ct);
@@ -59,7 +59,7 @@ internal sealed class RegistryWriterLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> ResetMessageTypeAsync(MessageType type, CancellationToken ct)
+    public async ValueTask<Failure?> ResetMessageTypeAsync(MessageType type, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.ResetMessageTypeAsync(type, ct);
@@ -67,7 +67,7 @@ internal sealed class RegistryWriterLoggingWrapper(
         return error;
     }
 
-    private void LogChange(string operation, string entry, int? revision, Error? error, long started)
+    private void LogChange(string operation, string entry, int? revision, Failure? error, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
@@ -76,7 +76,7 @@ internal sealed class RegistryWriterLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.WriterChangeFailed(level, operation, entry, revision, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
     }

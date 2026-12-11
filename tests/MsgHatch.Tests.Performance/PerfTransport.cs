@@ -12,7 +12,7 @@ namespace MsgHatch.Tests.Performance;
 /// </summary>
 public sealed class PerfTransport : ITransport, IValueTaskSource
 {
-    private static readonly ValueTask<ErrorOr<PublishReceipt>> _receipt = ValueTask.FromResult(ErrorOr<PublishReceipt>.ForValue(new PublishReceipt(null)));
+    private static readonly ValueTask<FailureOr<PublishReceipt>> _receipt = ValueTask.FromResult(FailureOr<PublishReceipt>.ForValue(new PublishReceipt(null)));
 
     private ManualResetValueTaskSourceCore<bool> _sends = new() { RunContinuationsAsynchronously = true };
     private int _remaining = int.MaxValue;
@@ -27,7 +27,7 @@ public sealed class PerfTransport : ITransport, IValueTaskSource
         return new ValueTask(this, _sends.Version);
     }
 
-    public ValueTask<ErrorOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
+    public ValueTask<FailureOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
     {
         if (Interlocked.Decrement(ref _remaining) == 0)
         {
@@ -37,7 +37,7 @@ public sealed class PerfTransport : ITransport, IValueTaskSource
         return _receipt;
     }
 
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 
     void IValueTaskSource.GetResult(short token) => _sends.GetResult(token);
 

@@ -99,23 +99,23 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
     public IInboxStore For(TenantKey key) => new TenantStore(this, key);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
+    public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : SqliteFailures.Run(() =>
             {
                 using var connection = SqliteSchema.Core.Open(ConnectionString);
-                return ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(SqliteClaim.Run(
+                return FailureOr<ClaimResult<ReceivedMessage>>.ForValue(SqliteClaim.Run(
                     connection, _claim, channel: null, maxCount, nowUtc, nowUtc + lease, document => _json.DeserializeReceived(document)));
             }, ct));
 
     /// <inheritdoc />
-    public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
+    public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(Update(message, _complete, command => command.With("@triedAtUtc", SqliteValues.Time(triedAtUtc)), ct));
 
     /// <inheritdoc />
-    public ValueTask<Error?> FailAsync(
+    public ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(Update(message, _fail, command => command
             .With("@status", (nextTryAtUtc is null ? DeliveryStatus.Failed : DeliveryStatus.Pending).ToString())
@@ -124,36 +124,36 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
             .With("@lastError", error), ct));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        return ValueTask.FromResult(messages.Count == 0 ? 0 : SqliteFailures.Run(() => ErrorOr<int>.ForValue(Release(messages, nowUtc)), ct));
+        return ValueTask.FromResult(messages.Count == 0 ? 0 : SqliteFailures.Run(() => FailureOr<int>.ForValue(Release(messages, nowUtc)), ct));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : SqliteFailures.Run(() => ErrorOr<int>.ForValue(SqliteManagement.Inbox.Purge(ConnectionString, finishedBeforeUtc, maxCount)), ct));
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            : SqliteFailures.Run(() => FailureOr<int>.ForValue(SqliteManagement.Inbox.Purge(ConnectionString, finishedBeforeUtc, maxCount)), ct));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() =>
         {
             using var connection = SqliteSchema.Core.Open(ConnectionString);
             using var command = connection.Command(_deleteTestData);
-            return ErrorOr<int>.ForValue(command.ExecuteNonQuery());
+            return FailureOr<int>.ForValue(command.ExecuteNonQuery());
         }, ct));
 
     /// <inheritdoc />
     /// <remarks>It opens a connection, and reads the table <c>MsgHatchInbox</c> with a query that gives no row (D441).</remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() =>
         {
             using var connection = SqliteSchema.Core.Open(ConnectionString);
             using var command = connection.Command(_checkHealth);
             _ = command.ExecuteScalar();
-            return (Error?)null;
+            return (Failure?)null;
         }, ct));
 
     /// <summary>Runs one update for each claim of a tenant: the messages with the same lease end and tenant (D462).</summary>
@@ -176,7 +176,7 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
         return released;
     }
 
-    private Error? Update(ReceivedMessage message, string sql, Func<SqliteCommand, SqliteCommand> withValues, CancellationToken ct)
+    private Failure? Update(ReceivedMessage message, string sql, Func<SqliteCommand, SqliteCommand> withValues, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         return SqliteFailures.Run(() =>
@@ -195,23 +195,23 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
                 .With("@tenantId", SqliteValues.Tenant(message.Tenant))
                 .With("@id", SqliteValues.Id(message.Delivery.Id));
             return (long)isStored.ExecuteScalar()! == 0
-                ? new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.")
-                : new Error(Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.");
+                ? new Failure(FailureTypes.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.")
+                : new Failure(FailureTypes.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.");
         }, ct);
     }
 
-    private Error? Add(TenantKey key, ReceivedMessage message, CancellationToken ct)
+    private Failure? Add(TenantKey key, ReceivedMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(Errors.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
+            return new Failure(FailureTypes.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
         }
 
         var document = _json.Serialize(message);
-        if (document.IsError)
+        if (document.IsFailure)
         {
-            return document.Error;
+            return document.Failure;
         }
 
         return SqliteFailures.Run(() =>
@@ -240,13 +240,13 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
         return SqliteManagement.Page(command, query.Limit, SummaryOf, static summary => summary.Delivery);
     }
 
-    private ErrorOr<ReceivedMessage?> Get(TenantKey key, Guid id)
+    private FailureOr<ReceivedMessage?> Get(TenantKey key, Guid id)
     {
         using var connection = SqliteSchema.Core.Open(ConnectionString);
         using var command = connection.Command(_get).With("@tenantId", SqliteValues.Tenant(key.Tenant)).With("@id", SqliteValues.Id(id));
         return command.ExecuteScalar() is string document
-            ? _json.DeserializeReceived(Encoding.UTF8.GetBytes(document)).ThenIfSuccess(static message => ErrorOr<ReceivedMessage?>.ForValue(message))
-            : ErrorOr<ReceivedMessage?>.ForValue(null);
+            ? _json.DeserializeReceived(Encoding.UTF8.GetBytes(document)).ThenIfSuccess(static message => FailureOr<ReceivedMessage?>.ForValue(message))
+            : FailureOr<ReceivedMessage?>.ForValue(null);
     }
 
     private static ReceivedMessageSummary SummaryOf(SqliteDataReader row) =>
@@ -257,37 +257,37 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
 
     private sealed class TenantStore(SqliteInboxStore store, TenantKey key) : IInboxStore
     {
-        public ValueTask<Error?> AddAsync(ReceivedMessage message, CancellationToken ct) =>
+        public ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct) =>
             ValueTask.FromResult(store.Add(key, message, ct));
 
-        public ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct)
+        public ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(query);
-            return ValueTask.FromResult(SqliteFailures.Run(() => ErrorOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query)), ct));
+            return ValueTask.FromResult(SqliteFailures.Run(() => FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query)), ct));
         }
 
-        public ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) =>
+        public ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) =>
             ValueTask.FromResult(SqliteFailures.Run(() => store.Get(key, id), ct));
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(query);
             return ValueTask.FromResult(SqliteFailures.Run(() =>
-                ErrorOr<IReadOnlyList<MessageCount>>.ForValue(SqliteManagement.Inbox.Count(store.ConnectionString, query, key)), ct));
+                FailureOr<IReadOnlyList<MessageCount>>.ForValue(SqliteManagement.Inbox.Count(store.ConnectionString, query, key)), ct));
         }
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(ids);
             return ValueTask.FromResult(SqliteFailures.Run(() =>
-                ErrorOr<int>.ForValue(SqliteManagement.Inbox.Retry(store.ConnectionString, key, ids, nowUtc, addedTries)), ct));
+                FailureOr<int>.ForValue(SqliteManagement.Inbox.Retry(store.ConnectionString, key, ids, nowUtc, addedTries)), ct));
         }
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(ids);
             return ValueTask.FromResult(SqliteFailures.Run(() =>
-                ErrorOr<int>.ForValue(SqliteManagement.Inbox.Cancel(store.ConnectionString, key, ids, nowUtc)), ct));
+                FailureOr<int>.ForValue(SqliteManagement.Inbox.Cancel(store.ConnectionString, key, ids, nowUtc)), ct));
         }
     }
 }

@@ -44,15 +44,15 @@ internal sealed class SubscriptionRoutes(
     private static async Task<IResult> VerifyAsync(HttpContext context)
     {
         var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
-        if (key.IsError)
+        if (key.IsFailure)
         {
-            return Problem(key.Error);
+            return Problem(key.Failure);
         }
 
         var request = RequestValues.VerificationRequestOf(await ReadAsync(context, _json.RoutingVerificationBody));
-        if (request.IsError)
+        if (request.IsFailure)
         {
-            return Problem(request.Error);
+            return Problem(request.Failure);
         }
 
         var verifier = context.RequestServices.GetRequiredKeyedService<IRoutingVerifier>(key.Value);
@@ -73,7 +73,7 @@ internal sealed class SubscriptionRoutes(
         RunAsync(context, async caller =>
         {
             var query = caller.MessageTypeQueryOf(messageType, companyId, userId);
-            return query.IsError ? Problem(query.Error) : Json(
+            return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.GetMessageTypesAsync(query.Value, context.RequestAborted),
                 states => [.. states.Select(state => MessageTypeResponse.From(state, caller.Registry))],
                 _json.IReadOnlyListMessageTypeResponse);
@@ -84,7 +84,7 @@ internal sealed class SubscriptionRoutes(
         RunAsync(context, async caller =>
         {
             var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level, limit, after);
-            return query.IsError ? Problem(query.Error) : Json(
+            return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.GetSubscriptionsAsync(query.Value, context.RequestAborted),
                 page => SubscriptionPageResponse.From(page, caller.Registry),
                 _json.SubscriptionPageResponse);
@@ -95,7 +95,7 @@ internal sealed class SubscriptionRoutes(
         RunAsync(context, async caller =>
         {
             var query = caller.SubscriptionQueryOf(messageType, companyId, userId, level);
-            return query.IsError ? Problem(query.Error) : Json(
+            return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.CountSubscriptionsAsync(query.Value, context.RequestAborted),
                 static counts => [.. counts.Select(SubscriptionCountResponse.From)],
                 _json.IReadOnlyListSubscriptionCountResponse);
@@ -111,15 +111,15 @@ internal sealed class SubscriptionRoutes(
         RunAsync(context, async caller =>
         {
             var draft = caller.DraftOf(await ReadAsync(context, _json.SubscriptionRequest));
-            if (draft.IsError)
+            if (draft.IsFailure)
             {
-                return Problem(draft.Error);
+                return Problem(draft.Failure);
             }
 
             var created = await caller.Commands.CreateAsync(draft.Value, context.RequestAborted);
-            if (created.IsError)
+            if (created.IsFailure)
             {
-                return Problem(created.Error);
+                return Problem(created.Failure);
             }
 
             context.Response.Headers.Location = caller.LocationOf(context.Request, created.Value.Id);
@@ -132,14 +132,14 @@ internal sealed class SubscriptionRoutes(
         {
             var request = await ReadAsync(context, _json.SubscriptionRequest);
             var draft = caller.DraftOf(request);
-            if (draft.IsError)
+            if (draft.IsFailure)
             {
-                return Problem(draft.Error);
+                return Problem(draft.Failure);
             }
 
             if (request.Value.Revision is not { } revision)
             {
-                return Problem(new Error(Errors.ValidationFailed, $"The body of an update of subscription {id} must have the field revision, the revision that the caller read. It is null."));
+                return Problem(new Failure(FailureTypes.ValidationFailed, $"The body of an update of subscription {id} must have the field revision, the revision that the caller read. It is null."));
             }
 
             return await caller.OwnerErrorAsync(id, context.RequestAborted) is { } ownerError ? Problem(ownerError) : Json(
@@ -162,8 +162,8 @@ internal sealed class SubscriptionRoutes(
         if (signedInUser is null)
         {
             var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
-            return key.IsError
-                ? Problem(key.Error)
+            return key.IsFailure
+                ? Problem(key.Failure)
                 : await action(new Caller(context.RequestServices, key.Value, registry, SignedInUser: null, key.Value.Tenant));
         }
 
@@ -173,32 +173,32 @@ internal sealed class SubscriptionRoutes(
         }
 
         var signedInKey = await SignedInKeyAsync(context);
-        return signedInKey.IsError
-            ? Problem(signedInKey.Error)
+        return signedInKey.IsFailure
+            ? Problem(signedInKey.Failure)
             : await action(new Caller(context.RequestServices, signedInKey.Value, registry, user, QueryTenant: null, signedInChannels));
     }
 
-    private async ValueTask<ErrorOr<TenantKey>> SignedInKeyAsync(HttpContext context) =>
+    private async ValueTask<FailureOr<TenantKey>> SignedInKeyAsync(HttpContext context) =>
         signedInTenant?.Invoke(context.User) is { } tenant ? await TenantRequests.KnownKeyAsync(context, tenant) : TenantKey.None;
 
     private static Func<ClaimsPrincipal, TenantId?, CancellationToken, ValueTask<bool>>? CanAccessOf(HttpContext context) =>
         context.GetEndpoint()?.Metadata.GetMetadata<SubscriptionEndpointOptions>()?.CanAccess;
 
-    private static async Task<ErrorOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
+    private static async Task<FailureOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
         where T : class
     {
         try
         {
             return await context.Request.ReadFromJsonAsync(typeInfo, context.RequestAborted) is { } request
                 ? request
-                : new Error(Errors.ValidationFailed, $"The body must be a JSON object of {typeof(T).Name}. It is the JSON null.");
+                : new Failure(FailureTypes.ValidationFailed, $"The body must be a JSON object of {typeof(T).Name}. It is the JSON null.");
         }
         catch (JsonException exception)
         {
-            return new Error(Errors.ValidationFailed, exception.Message);
+            return new Failure(FailureTypes.ValidationFailed, exception.Message);
         }
     }
 
-    private static IResult Json<T, TResponse>(ErrorOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
-        result.IsError ? Problem(result.Error) : TypedResults.Json(toResponse(result.Value), typeInfo);
+    private static IResult Json<T, TResponse>(FailureOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
+        result.IsFailure ? Problem(result.Failure) : TypedResults.Json(toResponse(result.Value), typeInfo);
 }

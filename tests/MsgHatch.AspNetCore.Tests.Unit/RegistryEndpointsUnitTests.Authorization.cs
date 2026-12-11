@@ -37,7 +37,7 @@ public sealed partial class RegistryEndpointsUnitTests
     {
         // Arrange
         var (queries, commands) = (Substitute.For<IRegistryQueries>(), Substitute.For<IRegistryCommands>());
-        queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<RegistryChannel>>.ForValue([])));
+        queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<RegistryChannel>>.ForValue([])));
         await using var host = await RouteGroupHost.StartAsync(
             static routes => routes.MapMsgHatchRegistry().AllowAnonymous(), services => AddRegistry(services, queries, commands));
 

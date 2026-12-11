@@ -10,7 +10,7 @@ namespace MsgHatch.Tests.Unit.Contracts;
 
 /// <summary>
 /// The use cases of <see cref="ITenantCommands"/> (D394, D395): the save with the expected revision and the delete, the
-/// rules before the store, <see cref="Errors.Rejected"/> for the commands of a tenant key, and a host with no tenant registry
+/// rules before the store, <see cref="FailureTypes.Rejected"/> for the commands of a tenant key, and a host with no tenant registry
 /// store. Each implementation gets them with one subclass that only builds it.
 /// </summary>
 /// <typeparam name="T">The implementation.</typeparam>
@@ -61,7 +61,7 @@ public abstract class TenantCommandsTestsBase<T>
         var saved = await host.Service(TenantKey.None).SaveTenantAsync(entry, Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict.Code, saved.Error?.Type.Code);
+        Assert.Equal(FailureTypes.Conflict.Code, saved.Failure?.Type.Code);
     }
 
     [Theory]
@@ -76,7 +76,7 @@ public abstract class TenantCommandsTestsBase<T>
         var saved = await host.Service(TenantKey.None).SaveTenantAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed.Code, 0), (row, saved.Error?.Type.Code, store.ReceivedCalls().Count()));
+        Assert.Equal((row, FailureTypes.ValidationFailed.Code, 0), (row, saved.Failure?.Type.Code, store.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public abstract class TenantCommandsTestsBase<T>
         var saved = await host.Service(TenantTestHost.T1).SaveTenantAsync(entry, Ct); // the tenants belong to the whole system
 
         // Assert
-        Assert.Equal((Errors.Rejected.Code, 0), (saved.Error?.Type.Code, store.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.Rejected.Code, 0), (saved.Failure?.Type.Code, store.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public abstract class TenantCommandsTestsBase<T>
         var error = await host.Service(TenantTestHost.T1).DeleteTenantAsync(new TenantId("north"), Ct); // the tenants belong to the whole system
 
         // Assert
-        Assert.Equal((Errors.Rejected.Code, 0), (error?.Type.Code, store.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.Rejected.Code, 0), (error?.Type.Code, store.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public abstract class TenantCommandsTestsBase<T>
         var saved = await host.Service(TenantKey.None).SaveTenantAsync(TenantTestHost.AnEntry("north", revision: 0), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound.Code, saved.Error?.Type.Code);
+        Assert.Equal(FailureTypes.NotFound.Code, saved.Failure?.Type.Code);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public abstract class TenantCommandsTestsBase<T>
         var error = await host.Service(TenantKey.None).DeleteTenantAsync(new TenantId("north"), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound.Code, error?.Type.Code);
+        Assert.Equal(FailureTypes.NotFound.Code, error?.Type.Code);
     }
 
     [Fact]
@@ -174,21 +174,21 @@ public abstract class TenantCommandsTestsBase<T>
         var error = await host.Service(TenantKey.None).DeleteTenantAsync(tenant, Ct);
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed.Code, 0), (error?.Type.Code, store.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.ValidationFailed.Code, 0), (error?.Type.Code, store.ReceivedCalls().Count()));
     }
 
     [Fact]
     public async Task SaveTenantAsync_ErrorOfTheStore_GivesThatErrorType()
     {
         // Arrange
-        var store = TenantTestHost.AStore(new Error(Errors.Unavailable, "The store is not available."));
+        var store = TenantTestHost.AStore(new Failure(FailureTypes.Unavailable, "The store is not available."));
         await using var host = await StartAsync(services => TenantTestHost.AddTenantsOn(services, store));
 
         // Act
         var saved = await host.Service(TenantKey.None).SaveTenantAsync(TenantTestHost.AnEntry("north", revision: 0), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable.Code, saved.Error?.Type.Code);
+        Assert.Equal(FailureTypes.Unavailable.Code, saved.Failure?.Type.Code);
     }
 
     /// <summary>Starts a host of the implementation, whose server has the services of a test.</summary>

@@ -27,5 +27,5 @@ internal interface IMessageHandler
     /// Upgrades a claimed received message of an old version (section 4.13), and runs the steps 2 to 6 for it in the
     /// given DI scope, with the tenant of the message (D126).
     /// </summary>
-    ValueTask<ErrorOr<NotificationResult>> ProcessAsync(ReceivedMessage message, IServiceProvider scopedServices, CancellationToken ct);
+    ValueTask<FailureOr<NotificationResult>> ProcessAsync(ReceivedMessage message, IServiceProvider scopedServices, CancellationToken ct);
 }

@@ -27,7 +27,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var stored = await TenantStore(T1).GetAsync(Guid.NewGuid(), Ct);
 
         // Assert
-        Assert.Equal((false, null), (stored.IsError, stored.Value));
+        Assert.Equal((false, null), (stored.IsFailure, stored.Value));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var stored = await TenantStore(TenantKey.None).GetAsync(id, Ct);
 
         // Assert
-        Assert.Equal((false, null), (stored.IsError, stored.Value));
+        Assert.Equal((false, null), (stored.IsFailure, stored.Value));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var stored = await TenantStore(T1).GetAsync(message.Delivery.Id, Ct);
 
         // Assert
-        Assert.Equal((false, null), (stored.IsError, stored.Value));
+        Assert.Equal((false, null), (stored.IsFailure, stored.Value));
     }
 
     [Fact]

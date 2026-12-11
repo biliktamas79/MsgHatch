@@ -152,7 +152,7 @@ public sealed partial class NotificationServiceUnitTests
     {
         // Arrange
         _doubles.Router(TenantKey.None).RouteAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(new Error(Errors.Unavailable, "provider down")));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(new Failure(FailureTypes.Unavailable, "provider down")));
         var context = AContext();
         await using var provider = _doubles.Build(_time);
         var spans = new ConcurrentQueue<Activity>();
@@ -293,7 +293,7 @@ public sealed partial class NotificationServiceUnitTests
         _doubles.Router(TenantKey.None).RouteAsync(default!, Ct).ReturnsForAnyArgs(_ =>
         {
             _time.Advance(TimeSpan.FromSeconds(2));
-            return ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue(_doubles.Routes));
+            return ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue(_doubles.Routes));
         });
         var context = AContext();
         await using var provider = _doubles.Build(_time);

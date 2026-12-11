@@ -55,20 +55,20 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
     public IInboxStore For(TenantKey key) => new TenantStore(this, key);
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
+    public async ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _storage.RunAsync(
                 () => ClaimAsync(_storage.Documents, _filter.Empty, maxCount, nowUtc, lease, projection: null, Read, ct),
                 ct);
 
     /// <inheritdoc />
     /// <remarks>It sends the command <c>ping</c>, and reads the collection with a filter that matches no document (D441).</remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => _storage.CheckHealthAsync(ct);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => _storage.CheckHealthAsync(ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
+    public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         return UpdateAsync(
@@ -83,7 +83,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> FailAsync(
+    public ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -99,7 +99,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         return messages.Count == 0
@@ -114,18 +114,18 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _storage.RunAsync<int>(async () => await MessageOperations.PurgeAsync(_storage.Documents, finishedBeforeUtc, maxCount, ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         _storage.RunAsync<int>(async () => await MessageOperations.DeleteTestDataAsync(_storage.Documents, ct), ct);
 
-    private ErrorOr<ReceivedMessage> Read(BsonDocument document) => _json.DeserializeReceived(BsonDocuments.ToJson(document, Id));
+    private FailureOr<ReceivedMessage> Read(BsonDocument document) => _json.DeserializeReceived(BsonDocuments.ToJson(document, Id));
 
-    private ValueTask<Error?> UpdateAsync(ReceivedMessage message, UpdateDefinition<BsonDocument> update, CancellationToken ct) =>
+    private ValueTask<Failure?> UpdateAsync(ReceivedMessage message, UpdateDefinition<BsonDocument> update, CancellationToken ct) =>
         _storage.RunAsync(
             async () =>
             {
@@ -134,45 +134,45 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
                     _filter.And(stored, LeaseEndsAt(message.Delivery.LeaseUntilUtc)), update, cancellationToken: ct);
                 if (result.MatchedCount > 0)
                 {
-                    return (Error?)null;
+                    return (Failure?)null;
                 }
 
                 return await _storage.Documents.Find(stored).AnyAsync(ct)
-                    ? new Error(Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.")
-                    : new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
+                    ? new Failure(FailureTypes.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.")
+                    : new Failure(FailureTypes.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
             },
             ct);
 
-    private async ValueTask<Error?> AddAsync(TenantKey key, ReceivedMessage message, CancellationToken ct)
+    private async ValueTask<Failure?> AddAsync(TenantKey key, ReceivedMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(Errors.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
+            return new Failure(FailureTypes.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
         }
 
         var json = _json.Serialize(message);
-        if (json.IsError)
+        if (json.IsFailure)
         {
-            return json.Error;
+            return json.Failure;
         }
 
-        var document = MongoDbStorage.Read(() => ErrorOr<BsonDocument>.ForValue(WithFlags(WithTimesAndId(BsonDocuments.FromJson(json.Value), message.Delivery), message.Flags)));
-        if (document.IsError)
+        var document = MongoDbStorage.Read(() => FailureOr<BsonDocument>.ForValue(WithFlags(WithTimesAndId(BsonDocuments.FromJson(json.Value), message.Delivery), message.Flags)));
+        if (document.IsFailure)
         {
-            return document.Error;
+            return document.Failure;
         }
 
         return await _storage.RunAsync(
             async () =>
             {
                 await MongoDbStorage.InsertNewAsync(_storage.Documents, [document.Value], ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
     }
 
-    private ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(TenantKey key, InboxQuery query, CancellationToken ct)
+    private ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(TenantKey key, InboxQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var filter = Filter(key, query.Ids, query.Status, query.CreatedFromUtc, query.CreatedToUtc, query.DueBeforeUtc, query.IncludeTest, query.After);
@@ -186,15 +186,15 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
             ct);
     }
 
-    private ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(TenantKey key, Guid id, CancellationToken ct) =>
+    private ValueTask<FailureOr<ReceivedMessage?>> GetAsync(TenantKey key, Guid id, CancellationToken ct) =>
         _storage.RunAsync<ReceivedMessage?>(
             async () =>
                 await _storage.Documents.Find(_filter.And(OfTenant(key.Tenant), _filter.Eq(MessageId, IdText(id)))).FirstOrDefaultAsync(ct) is { } document
-                    ? Read(document).ThenIfSuccess(static message => ErrorOr<ReceivedMessage?>.ForValue(message))
-                    : ErrorOr<ReceivedMessage?>.ForValue(null),
+                    ? Read(document).ThenIfSuccess(static message => FailureOr<ReceivedMessage?>.ForValue(message))
+                    : FailureOr<ReceivedMessage?>.ForValue(null),
             ct);
 
-    private ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TenantKey key, TrafficQuery query, CancellationToken ct)
+    private ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TenantKey key, TrafficQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var filter = Traffic(OfTenant(key.Tenant), query);
@@ -208,7 +208,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
                 IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount(
                     new MessageType(group["_id"]["type"].AsString), Channel: null, Enum.Parse<DeliveryStatus>(group["_id"]["status"].AsString),
                     group["_id"]["test"].AsBoolean, group["count"].AsInt32, OldestOf(group)))];
-                return ErrorOr<IReadOnlyList<MessageCount>>.ForValue(counts);
+                return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
     }
@@ -217,7 +217,7 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
     /// Cancels the pending documents of the ids with no active lease. A cancelled received message gets no try, so one pipeline
     /// update gives each document its last try time, or else its creation time, as the finish time (D520).
     /// </summary>
-    private ValueTask<ErrorOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+    private ValueTask<FailureOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
     {
         var cancel = new BsonDocument("$set", new BsonDocument
         {
@@ -237,20 +237,20 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
 
     private sealed class TenantStore(MongoDbInboxStore store, TenantKey key) : IInboxStore
     {
-        public ValueTask<Error?> AddAsync(ReceivedMessage message, CancellationToken ct) => store.AddAsync(key, message, ct);
+        public ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct) => store.AddAsync(key, message, ct);
 
-        public ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
             store.QueryAsync(key, query, ct);
 
-        public ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
+        public ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
             store.CountAsync(key, query, ct);
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
             store._storage.RunAsync<int>(async () => await MessageOperations.RetryAsync(store._storage.Documents, key, ids, nowUtc, addedTries, ct), ct);
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
             store.CancelAsync(key, ids, nowUtc, ct);
     }
 }

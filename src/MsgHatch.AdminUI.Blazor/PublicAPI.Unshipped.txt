@@ -54,7 +54,7 @@ MsgHatch.AdminUI.Blazor.AdminList<TItem>.EmptyText.get -> string!
 MsgHatch.AdminUI.Blazor.AdminList<TItem>.EmptyText.set -> void
 MsgHatch.AdminUI.Blazor.AdminList<TItem>.Head.get -> Microsoft.AspNetCore.Components.RenderFragment?
 MsgHatch.AdminUI.Blazor.AdminList<TItem>.Head.set -> void
-MsgHatch.AdminUI.Blazor.AdminList<TItem>.Items.get -> MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<TItem>!>?
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Items.get -> MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<TItem>!>?
 MsgHatch.AdminUI.Blazor.AdminList<TItem>.Items.set -> void
 MsgHatch.AdminUI.Blazor.AdminList<TItem>.Pager.get -> Microsoft.AspNetCore.Components.RenderFragment?
 MsgHatch.AdminUI.Blazor.AdminList<TItem>.Pager.set -> void
@@ -146,20 +146,20 @@ MsgHatch.AdminUI.Blazor.DeleteDialog.Question.get -> string!
 MsgHatch.AdminUI.Blazor.DeleteDialog.Question.set -> void
 MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions
-MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Cancel.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>>!>!
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Cancel.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>>!>!
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Cancel.set -> void
-MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Completed.get -> Microsoft.AspNetCore.Components.EventCallback<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>>
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Completed.get -> Microsoft.AspNetCore.Components.EventCallback<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>>
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Completed.set -> void
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.DeliveryBulkActions() -> void
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Disabled.get -> bool
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Disabled.set -> void
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Noun.get -> string!
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Noun.set -> void
-MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Retry.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>>!>!
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Retry.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>>!>!
 MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Retry.set -> void
 MsgHatch.AdminUI.Blazor.DeliveryResultAlert
 MsgHatch.AdminUI.Blazor.DeliveryResultAlert.DeliveryResultAlert() -> void
-MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Result.get -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.DeliveryActionResult>?
+MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Result.get -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>?
 MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Result.set -> void
 MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Text.get -> System.Func<MsgHatch.Domain.Management.DeliveryActionResult, string!>!
 MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Text.set -> void
@@ -170,16 +170,16 @@ MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.DeliveryStatusBadge() -> void
 MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
 MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.Flags.set -> void
 MsgHatch.AdminUI.Blazor.DependencyInjection.AdminUIExtensions
-MsgHatch.AdminUI.Blazor.ErrorAlert
-MsgHatch.AdminUI.Blazor.ErrorAlert.Class.get -> string?
-MsgHatch.AdminUI.Blazor.ErrorAlert.Class.set -> void
-MsgHatch.AdminUI.Blazor.ErrorAlert.Error.get -> MsgHatch.Domain.Failures.Error?
-MsgHatch.AdminUI.Blazor.ErrorAlert.Error.set -> void
-MsgHatch.AdminUI.Blazor.ErrorAlert.ErrorAlert() -> void
-MsgHatch.AdminUI.Blazor.ErrorAlert.Text.get -> string?
-MsgHatch.AdminUI.Blazor.ErrorAlert.Text.set -> void
+MsgHatch.AdminUI.Blazor.FailureAlert
+MsgHatch.AdminUI.Blazor.FailureAlert.Class.get -> string?
+MsgHatch.AdminUI.Blazor.FailureAlert.Class.set -> void
+MsgHatch.AdminUI.Blazor.FailureAlert.Failure.get -> MsgHatch.Domain.Failures.Failure?
+MsgHatch.AdminUI.Blazor.FailureAlert.Failure.set -> void
+MsgHatch.AdminUI.Blazor.FailureAlert.FailureAlert() -> void
+MsgHatch.AdminUI.Blazor.FailureAlert.Text.get -> string?
+MsgHatch.AdminUI.Blazor.FailureAlert.Text.set -> void
 MsgHatch.AdminUI.Blazor.IMessageTypeColumn
-MsgHatch.AdminUI.Blazor.IMessageTypeColumn.GetCellsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.MessageType, System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.MessageTypeCellItem!>!>!>>
+MsgHatch.AdminUI.Blazor.IMessageTypeColumn.GetCellsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.MessageType, System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.MessageTypeCellItem!>!>!>>
 MsgHatch.AdminUI.Blazor.IMessageTypeColumn.Header.get -> string!
 MsgHatch.AdminUI.Blazor.InboxListPage
 MsgHatch.AdminUI.Blazor.InboxListPage.From.get -> string?
@@ -197,7 +197,7 @@ MsgHatch.AdminUI.Blazor.LiveTrafficPage
 MsgHatch.AdminUI.Blazor.LiveTrafficPage.DisposeAsync() -> System.Threading.Tasks.ValueTask
 MsgHatch.AdminUI.Blazor.LiveTrafficPage.LiveTrafficPage() -> void
 MsgHatch.AdminUI.Blazor.MessageContentPanel
-MsgHatch.AdminUI.Blazor.MessageContentPanel.Load.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Management.MessageContent!>>!>!
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Load.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.MessageContent!>>!>!
 MsgHatch.AdminUI.Blazor.MessageContentPanel.Load.set -> void
 MsgHatch.AdminUI.Blazor.MessageContentPanel.MessageContentPanel() -> void
 MsgHatch.AdminUI.Blazor.MessageTypeCellItem
@@ -388,7 +388,7 @@ override MsgHatch.AdminUI.Blazor.TrafficReceivedRow.ToString() -> string!
 override MsgHatch.AdminUI.Blazor.TrafficTick.Equals(object? obj) -> bool
 override MsgHatch.AdminUI.Blazor.TrafficTick.GetHashCode() -> int
 override MsgHatch.AdminUI.Blazor.TrafficTick.ToString() -> string!
-static MsgHatch.AdminUI.Blazor.AdminErrors.TextOf(MsgHatch.Domain.Failures.Error! error) -> string!
+static MsgHatch.AdminUI.Blazor.AdminErrors.TextOf(MsgHatch.Domain.Failures.Failure! error) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.InboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.OutboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, MsgHatch.Domain.Identity.ChannelId? channel = null, MsgHatch.Domain.Routing.DeliveryTarget? target = null, System.Guid? sourceMessageId = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.OutgoingMessage(System.Guid id) -> string!

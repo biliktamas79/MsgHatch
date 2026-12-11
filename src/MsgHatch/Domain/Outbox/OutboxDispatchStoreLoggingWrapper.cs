@@ -14,7 +14,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     IOutboxDispatchStore inner, ILogger<OutboxDispatchStoreLoggingWrapper> logger, TimeProvider time) : IOutboxDispatchStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
+    public async ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -24,7 +24,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> RecordTryAsync(
+    public async ValueTask<Failure?> RecordTryAsync(
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -34,16 +34,16 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.ReleaseAsync(messages, nowUtc, ct);
-        LogManagement(nameof(ReleaseAsync), result.Error, result.IsError ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
+        LogManagement(nameof(ReleaseAsync), result.Failure, result.IsFailure ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.DeleteTestDataAsync(ct);
@@ -52,25 +52,25 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.CountAsync(query, ct);
-        LogManagement(nameof(CountAsync), result.Error, result.IsError ? 0 : result.Value.Count, time.GetElapsedTime(started).TotalMilliseconds);
+        LogManagement(nameof(CountAsync), result.Failure, result.IsFailure ? 0 : result.Value.Count, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
-        LogManagement(nameof(PurgeAsync), result.Error, result.IsError ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
+        LogManagement(nameof(PurgeAsync), result.Failure, result.IsFailure ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetDownChannelsAsync(ct);
@@ -79,7 +79,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
+    public async ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SetChannelDownAsync(down, ct);
@@ -88,7 +88,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SetChannelUpAsync(channel, reason, upAtUtc, ct);
@@ -97,7 +97,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetChannelStatesAsync(fromUtc, ct);
@@ -106,7 +106,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
+    public async ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -116,7 +116,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.CheckHealthAsync(ct);
@@ -124,13 +124,13 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         return error;
     }
 
-    private void LogClaim(ChannelId channel, ErrorOr<ClaimResult<OutgoingMessage>> result, double elapsedMs)
+    private void LogClaim(ChannelId channel, FailureOr<ClaimResult<OutgoingMessage>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.ClaimFailed(
-                level, channel.Name, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+                level, channel.Name, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -139,7 +139,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         }
     }
 
-    private void LogRecordTry(OutgoingMessage message, PublishTry publishTry, Error? error, double elapsedMs)
+    private void LogRecordTry(OutgoingMessage message, PublishTry publishTry, Failure? error, double elapsedMs)
     {
         var target = TargetLogIds.Of(message.Target);
         if (error is null)
@@ -151,7 +151,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.RecordTryFailed(
                 level, publishTry.TryNumber, publishTry.Outcome, message.Delivery.Id, message.SourceMessageId, message.Type.Name,
                 message.Channel.Name, message.Tenant?.Value, target.UserId, target.CompanyId,
@@ -159,14 +159,14 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         }
     }
 
-    private void LogDeleteTestData(ErrorOr<int> result, double elapsedMs)
+    private void LogDeleteTestData(FailureOr<int> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.DeleteTestDataFailed(
-                level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message, result.Error.Exception);
+                level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name,
+                result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -174,7 +174,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         }
     }
 
-    private void LogManagement(string operation, Error? error, int count, double elapsedMs)
+    private void LogManagement(string operation, Failure? error, int count, double elapsedMs)
     {
         if (error is null)
         {
@@ -182,18 +182,18 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.ManagementFailed(level, operation, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
-    private void LogGetDownChannels(ErrorOr<IReadOnlyList<ChannelDown>> result, double elapsedMs)
+    private void LogGetDownChannels(FailureOr<IReadOnlyList<ChannelDown>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.GetDownChannelsFailed(
-                level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+                level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -201,13 +201,13 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         }
     }
 
-    private void LogGetChannelStates(ErrorOr<IReadOnlyList<ChannelState>> result, double elapsedMs)
+    private void LogGetChannelStates(FailureOr<IReadOnlyList<ChannelState>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.GetChannelStatesFailed(
-                level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+                level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -215,14 +215,14 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         }
     }
 
-    private void LogChange(string operation, ChannelId channel, ChannelDownReason? reason, ErrorOr<bool> result, double elapsedMs)
+    private void LogChange(string operation, ChannelId channel, ChannelDownReason? reason, FailureOr<bool> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.ChannelStateChangeFailed(
-                level, operation, channel.Name, reason, elapsedMs, result.Error.Type.Code, result.Error.Type.Name,
-                result.Error.Message, result.Error.Exception);
+                level, operation, channel.Name, reason, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name,
+                result.Failure.Message, result.Failure.Exception);
         }
         else
         {

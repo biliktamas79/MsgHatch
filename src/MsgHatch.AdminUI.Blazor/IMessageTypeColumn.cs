@@ -16,7 +16,7 @@ public interface IMessageTypeColumn
     /// <summary>Gives the items of the cell of each message type in one call. A message type with no entry has an empty cell.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The items of each cell, or the error, which the page shows above the list with the header.</returns>
-    ValueTask<ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>> GetCellsAsync(CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>> GetCellsAsync(CancellationToken ct);
 }
 
 /// <summary>One badge in a cell of an <see cref="IMessageTypeColumn"/> (D275).</summary>

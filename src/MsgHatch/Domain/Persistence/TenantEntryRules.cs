@@ -6,7 +6,7 @@ namespace MsgHatch.Domain.Persistence;
 
 /// <summary>
 /// The stateless rules of a tenant entry (D391, D394), with the lengths of the registry entries (D171). A rule that fails
-/// gives <see cref="Errors.ValidationFailed"/>. The rules need no store, so a client runs them before a call (D234).
+/// gives <see cref="FailureTypes.ValidationFailed"/>. The rules need no store, so a client runs them before a call (D234).
 /// </summary>
 public static class TenantEntryRules
 {
@@ -22,7 +22,7 @@ public static class TenantEntryRules
     /// <param name="entry">The entry.</param>
     /// <returns>Null for a valid entry, or the error of the first rule that fails.</returns>
     /// <exception cref="ArgumentNullException">The entry is null.</exception>
-    public static Error? Check(TenantEntry entry)
+    public static Failure? Check(TenantEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return Check(entry.Tenant)
@@ -33,8 +33,8 @@ public static class TenantEntryRules
 
     /// <summary>Checks that a tenant id is not <c>default(TenantId)</c> (D385).</summary>
     /// <param name="tenant">The tenant.</param>
-    /// <returns>Null for a valid id, or <see cref="Errors.ValidationFailed"/>.</returns>
-    public static Error? Check(TenantId tenant) =>
+    /// <returns>Null for a valid id, or <see cref="FailureTypes.ValidationFailed"/>.</returns>
+    public static Failure? Check(TenantId tenant) =>
         tenant.Value is null ? Invalid("The tenant must not be default(TenantId) (D385). Make the id with TenantId.Create.") : null;
 
     /// <summary>
@@ -44,7 +44,7 @@ public static class TenantEntryRules
     /// <param name="query">The query.</param>
     /// <returns>Null for a valid query, or the error of the first rule that fails.</returns>
     /// <exception cref="ArgumentNullException">The query is null.</exception>
-    public static Error? Check(TenantQuery query)
+    public static Failure? Check(TenantQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
         return query.Limit is < 1 or > _maxLimit ? Invalid($"The limit must be 1 to {_maxLimit}. It is {query.Limit}.")
@@ -57,17 +57,17 @@ public static class TenantEntryRules
     /// <see cref="TenantKey.None"/> change them (D394).
     /// </summary>
     /// <param name="key">The tenant key of the commands.</param>
-    /// <returns>Null for <see cref="TenantKey.None"/>, or <see cref="Errors.Rejected"/>.</returns>
-    public static Error? CheckChange(TenantKey key) =>
+    /// <returns>Null for <see cref="TenantKey.None"/>, or <see cref="FailureTypes.Rejected"/>.</returns>
+    public static Failure? CheckChange(TenantKey key) =>
         key.Tenant is { } tenant
-            ? new Error(Errors.Rejected, $"The tenants belong to the whole system, so only the commands of TenantKey.None change them (D394). These commands have the tenant {tenant.Value}.")
+            ? new Failure(FailureTypes.Rejected, $"The tenants belong to the whole system, so only the commands of TenantKey.None change them (D394). These commands have the tenant {tenant.Value}.")
             : null;
 
-    private static Error? CheckText(string? text, string name, int maxLength) =>
+    private static Failure? CheckText(string? text, string name, int maxLength) =>
         text is null ? null
         : string.IsNullOrWhiteSpace(text) ? Invalid($"{name} must be null or have a character that is not white space. It has only white space.")
         : text.Length > maxLength ? Invalid($"{name} must have at most {maxLength} characters. It has {text.Length}.")
         : null;
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

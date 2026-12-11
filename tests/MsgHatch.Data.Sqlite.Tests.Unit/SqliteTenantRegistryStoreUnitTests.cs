@@ -36,7 +36,7 @@ public sealed class SqliteTenantRegistryStoreUnitTests()
         var entry = await Store.GetTenantAsync(North, cancelled.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, entry.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, entry.Failure?.Type);
     }
 }
 

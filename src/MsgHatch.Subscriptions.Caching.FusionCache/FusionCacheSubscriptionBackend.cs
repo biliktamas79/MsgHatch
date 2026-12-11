@@ -12,7 +12,7 @@ namespace MsgHatch.Subscriptions.Caching.FusionCache;
 /// memory level keeps the bytes of an entry, the backend reads them one time only (D152). With a FusionCache backplane,
 /// an invalidation also reaches the other instances. An entry gets the default entry options of the named FusionCache,
 /// with the expiration of the cache options as its duration (C-11). Each exception of FusionCache becomes an
-/// <see cref="Error"/>. It is thread-safe.
+/// <see cref="Failure"/>. It is thread-safe.
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
 /// <param name="settingsJson">The serializer of the channel settings.</param>
@@ -26,12 +26,12 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, 
     private readonly ConditionalWeakTable<byte[], IReadOnlyList<Subscription>> _listsOfTheBytesInMemory = new();
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct)
     {
         try
         {
             var cached = await _cache.TryGetAsync<byte[]>(SubscriptionCacheFormat.KeyOf(key), null, ct);
-            return ErrorOr<IReadOnlyList<Subscription>?>.ForValue(cached.HasValue ? ReadOnceWhileInMemory(cached.Value) : null);
+            return FailureOr<IReadOnlyList<Subscription>?>.ForValue(cached.HasValue ? ReadOnceWhileInMemory(cached.Value) : null);
         }
         catch (Exception exception)
         {
@@ -40,7 +40,7 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, 
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> SetAsync(
+    public async ValueTask<Failure?> SetAsync(
         string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags, TimeSpan expiration,
         CancellationToken ct)
     {
@@ -58,7 +58,7 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, 
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> RemoveByTagAsync(string tag, CancellationToken ct)
+    public async ValueTask<Failure?> RemoveByTagAsync(string tag, CancellationToken ct)
     {
         try
         {
@@ -82,8 +82,8 @@ public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, 
         return subscriptions;
     }
 
-    private static Error ErrorOf(Exception exception, CancellationToken ct) =>
+    private static Failure ErrorOf(Exception exception, CancellationToken ct) =>
         exception is OperationCanceledException && ct.IsCancellationRequested
-            ? new Error(Errors.OperationCancelled, "The FusionCache call was cancelled.", exception)
-            : new Error(Errors.Unavailable, $"FusionCache failed with {exception.GetType().Name}.", exception);
+            ? new Failure(FailureTypes.OperationCancelled, "The FusionCache call was cancelled.", exception)
+            : new Failure(FailureTypes.Unavailable, $"FusionCache failed with {exception.GetType().Name}.", exception);
 }

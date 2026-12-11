@@ -45,12 +45,12 @@ public sealed record TenantEntryResponse(string Tenant, string? DisplayName, str
         return new TenantEntryResponse(entry.Tenant.Value, entry.DisplayName, entry.Description, entry.Revision, entry.LastModifiedAtUtc);
     }
 
-    /// <summary>Gives the entry of the body. A tenant id that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the entry of the body. A tenant id that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The entry, or an error.</returns>
-    public ErrorOr<TenantEntry> ToEntry()
+    public FailureOr<TenantEntry> ToEntry()
     {
         var tenant = WireValues.TenantOf(Tenant);
-        return tenant.IsError ? tenant.Error
+        return tenant.IsFailure ? tenant.Failure
             : tenant.Value is not { } id ? WireValues.Invalid("A tenant of the response must have a tenant id, not null.")
             : new TenantEntry(id, DisplayName, Description, Revision, LastModifiedAtUtc);
     }
@@ -72,9 +72,9 @@ public sealed partial record TenantPageResponse([property: SequenceEquality] IRe
         return new TenantPageResponse([.. page.Items.Select(TenantEntryResponse.From)], page.Next?.Value);
     }
 
-    /// <summary>Gives the page of the body. A tenant id that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the page of the body. A tenant id that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The page, or an error.</returns>
-    public ErrorOr<TenantPage> ToPage()
+    public FailureOr<TenantPage> ToPage()
     {
         if (Items is null)
         {
@@ -85,15 +85,15 @@ public sealed partial record TenantPageResponse([property: SequenceEquality] IRe
         for (var index = 0; index < items.Length; index++)
         {
             var entry = Items[index].ToEntry();
-            if (entry.IsError)
+            if (entry.IsFailure)
             {
-                return entry.Error;
+                return entry.Failure;
             }
 
             items[index] = entry.Value;
         }
 
         var next = WireValues.TenantOf(Next);
-        return next.IsError ? next.Error : new TenantPage(items, next.Value);
+        return next.IsFailure ? next.Failure : new TenantPage(items, next.Value);
     }
 }

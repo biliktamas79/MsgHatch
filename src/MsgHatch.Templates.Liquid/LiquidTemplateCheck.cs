@@ -23,9 +23,9 @@ internal sealed partial class LiquidTemplateCheck(FilterCollection filters) : As
     {
         var draft = DraftOf(lookup, text);
         var template = LiquidTemplateCache.Parse(draft);
-        if (template.IsError)
+        if (template.IsFailure)
         {
-            return [ParseIssueOf(template.Error.Message ?? template.Error.Type.Name)];
+            return [ParseIssueOf(template.Failure.Message ?? template.Failure.Type.Name)];
         }
 
         var check = new LiquidTemplateCheck(filters);

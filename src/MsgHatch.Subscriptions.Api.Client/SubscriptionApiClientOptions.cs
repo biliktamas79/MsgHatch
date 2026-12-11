@@ -24,7 +24,7 @@ public sealed class SubscriptionApiClientOptions : IValidatableObject
     [Required]
     public string Prefix { get; set; } = "/subscriptions";
 
-    /// <summary>The time limit of one request, from 1 second to 10 minutes. The default is 30 seconds. A request that is too slow gives <c>Errors.Unavailable</c>.</summary>
+    /// <summary>The time limit of one request, from 1 second to 10 minutes. The default is 30 seconds. A request that is too slow gives <c>FailureTypes.Unavailable</c>.</summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The source-generated validator checks this rule with its own copy of the attribute, with no reflection.")]
     [Range(typeof(TimeSpan), "00:00:01", "00:10:00", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);

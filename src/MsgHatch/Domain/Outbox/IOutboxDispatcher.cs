@@ -23,8 +23,8 @@ public interface IOutboxDispatcher
     /// <see cref="DispatchOptions.LeaseSafetyMargin"/> before its send starts gets no send and no try: the batch releases
     /// it, and it counts only in <see cref="DispatchSummary.Claimed"/> (D512).
     /// </summary>
-    /// <param name="batchSize">The maximum number of messages of each channel. A value less than 1 gives <see cref="Errors.ValidationFailed"/>.</param>
+    /// <param name="batchSize">The maximum number of messages of each channel. A value less than 1 gives <see cref="FailureTypes.ValidationFailed"/>.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The counts of all channels, or the error.</returns>
-    ValueTask<ErrorOr<DispatchSummary>> DispatchPendingAsync(int batchSize, CancellationToken ct);
+    ValueTask<FailureOr<DispatchSummary>> DispatchPendingAsync(int batchSize, CancellationToken ct);
 }

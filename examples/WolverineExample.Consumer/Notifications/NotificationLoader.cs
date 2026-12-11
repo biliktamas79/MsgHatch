@@ -15,7 +15,7 @@ namespace WolverineExample.Consumer.Notifications;
 public sealed class NotificationLoader<TEvent>(Func<TEvent, string> text) : IPayloadLoader<TEvent, Notification>
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<Notification>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<Notification>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -28,6 +28,6 @@ public sealed class NotificationLoader<TEvent>(Func<TEvent, string> text) : IPay
                 DeterministicId.Create(message.Delivery.Id, message.Tenant, route.Target, route.Channel), notificationText);
         }
 
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<Notification>>.ForValue(notifications));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<Notification>>.ForValue(notifications));
     }
 }

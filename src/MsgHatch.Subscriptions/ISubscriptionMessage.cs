@@ -16,5 +16,5 @@ internal interface ISubscriptionMessage
 
     int TestCaseCount { get; }
 
-    ValueTask<Error?> VerifyAsync(RoutingVerifier verifier, VerificationRun run, MessageType type, CancellationToken ct);
+    ValueTask<Failure?> VerifyAsync(RoutingVerifier verifier, VerificationRun run, MessageType type, CancellationToken ct);
 }

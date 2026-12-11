@@ -28,7 +28,7 @@ public sealed class OutboxDispatcherUnitTests
     {
         // Arrange
         var client = Substitute.For<IEmailClient>();
-        client.SendAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1")));
+        client.SendAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1")));
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseInMemoryStores().UseTestTemplates().UseEmailClient(_ => client)
             .AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderShippedEmail")), name: "OrderShipped");

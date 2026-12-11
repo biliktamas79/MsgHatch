@@ -45,7 +45,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     public async Task Member_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AStoreOf(expected);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
@@ -65,7 +65,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     public async Task Member_PermanentError_LogsAnErrorWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.ValidationFailed));
+        var inner = AStoreOf(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
         var message = AMessage();
@@ -94,7 +94,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(((Error?)null, LogLevel.Debug, eventId), (error, record.Level, record.Id.Id));
+        Assert.Equal(((Failure?)null, LogLevel.Debug, eventId), (error, record.Level, record.Id.Id));
         AssertForwardedOnce(inner, member, message);
     }
 
@@ -104,7 +104,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     public async Task Member_ConflictOfALostLease_LogsAnInformationRecord_D373(string member)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.Conflict));
+        var inner = AStoreOf(new Failure(FailureTypes.Conflict));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
 
@@ -123,7 +123,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         var claimed = new ClaimResult<ReceivedMessage>([AMessage()], TestMessages.CreatedAtUtc);
         var inner = AStoreOf(error: null);
         inner.ClaimDueAsync(default, default, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(claimed)));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(claimed)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
 
@@ -140,7 +140,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     {
         // Arrange
         var inner = AStoreOf(error: null);
-        inner.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(7)));
+        inner.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(7)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
 
@@ -157,7 +157,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     {
         // Arrange
         var inner = AStoreOf(error: null);
-        inner.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(3)));
+        inner.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(3)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
 
@@ -231,7 +231,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)"));
+        var inner = AStoreOf(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
         var message = AMessage();
@@ -245,23 +245,23 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         AssertForwardedOnce(inner, member, message);
     }
 
-    private static Error AStoreErrorWithAnException() =>
-        new(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+    private static Failure AStoreErrorWithAnException() =>
+        new(FailureTypes.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
 
     private static ReceivedMessage<TestEvent> AMessage() => TestMessages.AReceivedMessage(new TestEvent("text"));
 
-    private static async Task<Error?> CallAsync(IInboxDispatchStore store, string member, ReceivedMessage message)
+    private static async Task<Failure?> CallAsync(IInboxDispatchStore store, string member, ReceivedMessage message)
     {
         var now = TestMessages.CreatedAtUtc;
         return member switch
         {
-            nameof(IInboxDispatchStore.ClaimDueAsync) => (await store.ClaimDueAsync(1, now, TimeSpan.FromSeconds(30), Ct)).Error,
+            nameof(IInboxDispatchStore.ClaimDueAsync) => (await store.ClaimDueAsync(1, now, TimeSpan.FromSeconds(30), Ct)).Failure,
             nameof(IInboxDispatchStore.CompleteAsync) => await store.CompleteAsync(message, now, Ct),
             nameof(IInboxDispatchStore.FailAsync) => await store.FailAsync(message, "Unavailable", now, now.AddSeconds(5), Ct),
-            nameof(IInboxDispatchStore.DeleteTestDataAsync) => (await store.DeleteTestDataAsync(Ct)).Error,
+            nameof(IInboxDispatchStore.DeleteTestDataAsync) => (await store.DeleteTestDataAsync(Ct)).Failure,
             nameof(IInboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
-            nameof(IInboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Error,
-            _ => (await store.PurgeAsync(now, 10, Ct)).Error,
+            nameof(IInboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
+            _ => (await store.PurgeAsync(now, 10, Ct)).Failure,
         };
     }
 
@@ -296,20 +296,20 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         }
     }
 
-    private static IInboxDispatchStore AStoreOf(Error? error)
+    private static IInboxDispatchStore AStoreOf(Failure? error)
     {
         var store = Substitute.For<IInboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([], null))
-            : ErrorOr<ClaimResult<ReceivedMessage>>.ForError(error)));
+            ? FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([], null))
+            : FailureOr<ClaimResult<ReceivedMessage>>.ForFailure(error)));
         store.CompleteAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         store.FailAsync(default!, default!, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         store.DeleteTestDataAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+            error is null ? FailureOr<int>.ForValue(0) : FailureOr<int>.ForFailure(error)));
         store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+            error is null ? FailureOr<int>.ForValue(0) : FailureOr<int>.ForFailure(error)));
         store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+            error is null ? FailureOr<int>.ForValue(0) : FailureOr<int>.ForFailure(error)));
         store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;
     }

@@ -111,13 +111,13 @@ internal sealed class MsgHatchMetrics
             { TelemetryNames.MessageType, type.Name }, { TelemetryNames.Channel, channel.Name }, { TelemetryNames.Test, IsTest(flags) },
         });
 
-    public void RecordRouteFailed(MessageType type, ChannelId channel, Error error) =>
+    public void RecordRouteFailed(MessageType type, ChannelId channel, Failure error) =>
         _routesFailed.Add(1, new TagList
         {
             { TelemetryNames.MessageType, type.Name }, { TelemetryNames.Channel, channel.Name }, { TelemetryNames.ErrorType, error.Type.Name },
         });
 
-    public void RecordProcessed(MessageType type, MessageFlags flags, Error? error, TimeSpan elapsed)
+    public void RecordProcessed(MessageType type, MessageFlags flags, Failure? error, TimeSpan elapsed)
     {
         var tags = new TagList { { TelemetryNames.MessageType, type.Name }, { TelemetryNames.Test, IsTest(flags) } };
         if (error is not null)

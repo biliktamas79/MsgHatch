@@ -167,7 +167,7 @@ internal sealed class InboxWakeInterceptor(IDispatchSignal signal, ILogger<Inbox
         }
     }
 
-    private async ValueTask<Error?> NotifySafelyAsync(CancellationToken ct)
+    private async ValueTask<Failure?> NotifySafelyAsync(CancellationToken ct)
     {
         try
         {
@@ -175,11 +175,11 @@ internal sealed class InboxWakeInterceptor(IDispatchSignal signal, ILogger<Inbox
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
         catch (Exception exception)
         {
-            return new Error(Errors.Exception, exception.GetType().Name, exception);
+            return new Failure(FailureTypes.Exception, exception.GetType().Name, exception);
         }
     }
 

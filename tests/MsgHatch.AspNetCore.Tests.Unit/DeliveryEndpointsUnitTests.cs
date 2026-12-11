@@ -148,7 +148,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         const string channel = "Email";
         const string note = "SES outage, ticket 42";
         const string body = $$"""{"note":"{{note}}"}""";
-        _host.Commands.PauseChannelAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+        _host.Commands.PauseChannelAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("POST", $"/delivery/channels/{channel}/pause", body), Ct);
@@ -163,7 +163,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
     {
         // Arrange
         _host.Commands.PurgeAsync(default, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<DeletedMessages>.ForValue(new DeletedMessages(3, 4))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeletedMessages>.ForValue(new DeletedMessages(3, 4))));
 
         // Act
         var response = await _host.Client.SendAsync(
@@ -183,7 +183,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         const int matched = 5;
         const int changed = 4;
         _host.Commands.RetryOutgoingAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<DeliveryActionResult>.ForValue(new DeliveryActionResult(matched, changed))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeliveryActionResult>.ForValue(new DeliveryActionResult(matched, changed))));
         const string body =
             $$"""{"status":"Failed","channel":"{{channel}}","targetKind":"User","targetId":"{{userId}}","createdFromUtc":"2030-01-01T00:00:00Z","includeTest":true}""";
 
@@ -204,7 +204,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
     {
         // Arrange
         _host.Commands.CancelOutgoingAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<DeliveryActionResult>.ForValue(new DeliveryActionResult(1, 1))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeliveryActionResult>.ForValue(new DeliveryActionResult(1, 1))));
 
         // Act
         await _host.Client.SendAsync(RequestOf("POST", "/delivery/outbox/cancel", """{"targetKind":"Tenant"}"""), Ct);
@@ -221,7 +221,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         var cursor = new MessageCursor(_time.AddTicks(1), _id);
         var summary = OutgoingMessageSummary.Of(TestMessages.AnOutgoingMessage(id: _id, flags: MessageFlags.Test));
         _host.Queries.GetOutgoingMessagesAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(
-            ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(new MessagePage<OutgoingMessageSummary>([summary], cursor))));
+            FailureOr<MessagePage<OutgoingMessageSummary>>.ForValue(new MessagePage<OutgoingMessageSummary>([summary], cursor))));
         using var first = JsonDocument.Parse(await _host.Client.GetStringAsync(new Uri("/delivery/outbox?limit=1", UriKind.Relative), Ct));
         var next = first.RootElement.GetProperty("next").GetString();
 
@@ -246,7 +246,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         var detail = new OutgoingMessageDetail(
             OutgoingMessageSummary.Of(message), JsonSerializer.Serialize(trace, TestJsonContext.Default.TestTrace),
             [PublishTry.Cancel(_id, 1, _time)]);
-        _host.Queries.GetOutgoingMessageAsync(_id, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<OutgoingMessageDetail>.ForValue(detail)));
+        _host.Queries.GetOutgoingMessageAsync(_id, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<OutgoingMessageDetail>.ForValue(detail)));
 
         // Act
         var text = await _host.Client.GetStringAsync(new Uri($"/delivery/outbox/{_id}", UriKind.Relative), Ct);
@@ -269,7 +269,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         var message = TestMessages.AnOutgoingMessage(new TestEnvelope("client1@example.com"), id: _id, flags: MessageFlags.Test);
         var expected = Encoding.UTF8.GetString(_host.Services.GetRequiredService<MsgHatchJson>().Serialize(message).Value);
         _host.Queries.GetOutgoingContentAsync(_id, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageContent>.ForValue(new MessageContent(_id, expected))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessageContent>.ForValue(new MessageContent(_id, expected))));
 
         // Act
         var response = await _host.Client.GetAsync(new Uri($"/delivery/outbox/{_id}/content", UriKind.Relative), Ct);
@@ -288,7 +288,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         var message = TestMessages.AReceivedMessage(new TestEvent("Ősz-űr"), delivery: TestMessages.ADeliveryState(_id));
         var expected = Encoding.UTF8.GetString(_host.Services.GetRequiredService<MsgHatchJson>().Serialize(message).Value);
         _host.Queries.GetReceivedContentAsync(_id, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageContent>.ForValue(new MessageContent(_id, expected))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessageContent>.ForValue(new MessageContent(_id, expected))));
 
         // Act
         var text = await _host.Client.GetStringAsync(new Uri($"/delivery/inbox/{_id}/content", UriKind.Relative), Ct);
@@ -314,7 +314,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
             $"{response.StatusCode}",
             root.GetProperty("title").GetString(),
             root.TryGetProperty("detail", out var detail) ? detail.GetString() : null,
-            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.ErrorTypeBody)?.Code : null);
+            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.FailureTypeBody)?.Code : null);
     }
 
     private static async Task<int?> ErrorCodeOf(HttpResponseMessage response) => (await ProblemOf(response)).ErrorCode;

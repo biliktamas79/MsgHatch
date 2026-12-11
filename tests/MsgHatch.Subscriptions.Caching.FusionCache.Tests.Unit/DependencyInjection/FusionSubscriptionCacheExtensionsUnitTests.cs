@@ -68,7 +68,7 @@ public sealed class FusionSubscriptionCacheExtensionsUnitTests
         var error = await provider.GetRequiredKeyedService<ISubscriptionCache>(_t1).InvalidateAllAsync(Ct);
 
         // Assert
-        Assert.Equal((true, (Error?)null), (backend is FusionCacheSubscriptionBackend, error));
+        Assert.Equal((true, (Failure?)null), (backend is FusionCacheSubscriptionBackend, error));
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class FusionSubscriptionCacheExtensionsUnitTests
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default)
-            .ReturnsForAnyArgs(ErrorOr<IReadOnlyList<Subscription>>.ForValue([TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut)]));
+            .ReturnsForAnyArgs(FailureOr<IReadOnlyList<Subscription>>.ForValue([TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut)]));
         return store;
     }
 }

@@ -19,36 +19,36 @@ public static class DemoLogin
     /// <param name="data">The demo data.</param>
     /// <param name="request">The login request.</param>
     /// <returns>
-    /// The account, <see cref="Errors.NotFound"/> for a user that the tenant does not have,
-    /// <see cref="Errors.ValidationFailed"/> for a user with more than one account and no choice, or
-    /// <see cref="Errors.Rejected"/> for an account that the user does not have in the tenant.
+    /// The account, <see cref="FailureTypes.NotFound"/> for a user that the tenant does not have,
+    /// <see cref="FailureTypes.ValidationFailed"/> for a user with more than one account and no choice, or
+    /// <see cref="FailureTypes.Rejected"/> for an account that the user does not have in the tenant.
     /// </returns>
-    public static ErrorOr<DemoAccount> FindAccount(DemoDataOptions data, LoginRequest request)
+    public static FailureOr<DemoAccount> FindAccount(DemoDataOptions data, LoginRequest request)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(request);
         var tenant = data.FindTenant(request.Tenant);
         if (tenant?.FindUser(request.User) is not { } user)
         {
-            return new Error(Errors.NotFound, "The tenant has no such user.");
+            return new Failure(FailureTypes.NotFound, "The tenant has no such user.");
         }
 
         var company = request.Account ?? (user.Accounts is [var only] ? only : null);
         if (company is null)
         {
-            return new Error(Errors.ValidationFailed, "The user has accounts in more than one company of the tenant. Choose one account.");
+            return new Failure(FailureTypes.ValidationFailed, "The user has accounts in more than one company of the tenant. Choose one account.");
         }
 
         return user.Accounts.Contains(company)
             ? new DemoAccount(new TenantId(tenant.Id), new CompanyId(company), new UserId(user.Id))
-            : new Error(Errors.Rejected, "The user has no account in this company of the tenant.");
+            : new Failure(FailureTypes.Rejected, "The user has no account in this company of the tenant.");
     }
 
     internal static IResult Handle(LoginRequest request, IOptions<DemoDataOptions> data, DemoTokens tokens)
     {
         var account = FindAccount(data.Value, request);
-        return account.IsError
-            ? DemoProblems.Of(account.Error)
+        return account.IsFailure
+            ? DemoProblems.Of(account.Failure)
             : Results.Ok(new LoginResponse(tokens.Create(account.Value), account.Value.Tenant.Value, account.Value.Company.Value, account.Value.User.Value));
     }
 }

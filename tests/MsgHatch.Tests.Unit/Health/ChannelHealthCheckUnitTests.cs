@@ -126,7 +126,7 @@ public sealed partial class ChannelHealthCheckUnitTests
     {
         // Arrange
         DownChannelsGive();
-        _doubles.ClaimsGive(TestChannel.Id, new Error(Errors.Unavailable));
+        _doubles.ClaimsGive(TestChannel.Id, new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: TestTransports.For(TestChannel.Id));
         await AClaimOfTheLoopAsync(provider);
         DownChannelsGive(Paused(TestChannel.Id));
@@ -142,7 +142,7 @@ public sealed partial class ChannelHealthCheckUnitTests
     public async Task CheckHealthAsync_EachReadFailed_GivesDegradedWithTheStateUnknown_D431()
     {
         // Arrange
-        DownChannelsGiveInTurn(static _ => ReadError(Errors.Unavailable));
+        DownChannelsGiveInTurn(static _ => ReadError(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id));
 
         // Act
@@ -157,7 +157,7 @@ public sealed partial class ChannelHealthCheckUnitTests
     public async Task CheckHealthAsync_StoreErrorAfterARead_GivesTheKeptStateWithTheStoreErrorAndTheTimeOfTheRead_D431()
     {
         // Arrange
-        DownChannelsGiveInTurn(static _ => Answered(DownForErrors(TestChannel.Id)), static _ => ReadError(Errors.RateLimited));
+        DownChannelsGiveInTurn(static _ => Answered(DownForErrors(TestChannel.Id)), static _ => ReadError(FailureTypes.RateLimited));
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id));
         await provider.CheckAsync(_name, Ct);
         _doubles.Time.Advance(TimeSpan.FromSeconds(5));
@@ -213,23 +213,23 @@ public sealed partial class ChannelHealthCheckUnitTests
 
     /// <summary>Makes the reads of the down channels give the results in turn, and the last result for each later read.</summary>
     private void DownChannelsGiveInTurn(
-        Func<CallInfo, ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>>> first, params Func<CallInfo, ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>>>[] then) =>
+        Func<CallInfo, ValueTask<FailureOr<IReadOnlyList<ChannelDown>>>> first, params Func<CallInfo, ValueTask<FailureOr<IReadOnlyList<ChannelDown>>>>[] then) =>
         _doubles.Store.GetDownChannelsAsync(default).ReturnsForAnyArgs(first, then);
 
-    private static ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> Answered(params ChannelDown[] downChannels) =>
-        ValueTask.FromResult<ErrorOr<IReadOnlyList<ChannelDown>>>(downChannels);
+    private static ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> Answered(params ChannelDown[] downChannels) =>
+        ValueTask.FromResult<FailureOr<IReadOnlyList<ChannelDown>>>(downChannels);
 
-    private static ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> ReadError(ErrorType type) =>
-        ValueTask.FromResult<ErrorOr<IReadOnlyList<ChannelDown>>>(new Error(type));
+    private static ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> ReadError(FailureType type) =>
+        ValueTask.FromResult<FailureOr<IReadOnlyList<ChannelDown>>>(new Failure(type));
 
-    private static ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> NeverAnswered(TaskCompletionSource started)
+    private static ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> NeverAnswered(TaskCompletionSource started)
     {
         started.TrySetResult();
-        return new ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>>(new TaskCompletionSource<ErrorOr<IReadOnlyList<ChannelDown>>>().Task);
+        return new ValueTask<FailureOr<IReadOnlyList<ChannelDown>>>(new TaskCompletionSource<FailureOr<IReadOnlyList<ChannelDown>>>().Task);
     }
 
     private static ChannelDown DownForErrors(ChannelId channel) =>
-        new(channel, ChannelDownReason.Errors, TestHost.Start.UtcDateTime, TestHost.Start.UtcDateTime.AddMinutes(1), Errors.Unavailable.Code, Errors.Unavailable.Name, Note: null);
+        new(channel, ChannelDownReason.Errors, TestHost.Start.UtcDateTime, TestHost.Start.UtcDateTime.AddMinutes(1), FailureTypes.Unavailable.Code, FailureTypes.Unavailable.Name, Note: null);
 
     private static ChannelDown Paused(ChannelId channel) =>
         new(channel, ChannelDownReason.Operator, TestHost.Start.UtcDateTime, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, Note: "secret@example.com");

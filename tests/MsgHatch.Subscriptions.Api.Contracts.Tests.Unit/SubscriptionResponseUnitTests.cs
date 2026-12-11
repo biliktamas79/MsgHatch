@@ -68,7 +68,7 @@ public sealed class SubscriptionResponseUnitTests(ScenarioRegistry scenario) : I
         var subscription = response.ToSubscription(scenario.Registry);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, subscription.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, subscription.Failure?.Type.Code));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class SubscriptionResponseUnitTests(ScenarioRegistry scenario) : I
         var subscription = response.ToSubscription(scenario.Registry);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, subscription.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, subscription.Failure?.Type);
     }
 
     private SubscriptionResponse ResponseWith(string change)

@@ -53,7 +53,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var transport = Substitute.For<ITransport>();
         transport.Channel.Returns(TestChannel.Id);
         transport.SendAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(call => new ValueTask<ErrorOr<PublishReceipt>>(sends.SendAsync(call.ArgAt<OutgoingMessage>(0))));
+            .ReturnsForAnyArgs(call => new ValueTask<FailureOr<PublishReceipt>>(sends.SendAsync(call.ArgAt<OutgoingMessage>(0))));
         await using var provider = _doubles.Build(static o => o.MaxDegreeOfParallelism = 4, transports: transport);
 
         // Act
@@ -78,7 +78,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var claimed = AMessage(id: _fixedId);
         _doubles.ClaimsGive(TestChannel.Id, Claim(claimed));
         var transport = TestTransports.For(TestChannel.Id);
-        transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(receipt));
+        transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(receipt));
         await using var provider = _doubles.Build(transports: transport);
 
         // Act
@@ -100,9 +100,9 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(claimed[0]), Claim(claimed[1]), Claim(claimed[2]));
         var transport = TestTransports.For(TestChannel.Id);
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.RateLimited)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.Unavailable)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt(providerMessageId)));
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.RateLimited)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.Unavailable)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt(providerMessageId)));
         await using var provider = _doubles.Build(transports: transport);
         var dispatcher = provider.GetRequiredService<IOutboxDispatcher>();
         await dispatcher.DispatchPendingAsync(10, Ct);
@@ -135,7 +135,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         var message = AMessage(id: _fixedId, tryCount: tryNumber - 1, maxTryCount: 10);
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
-        var transport = TestTransports.For(TestChannel.Id, new Error(Errors.RateLimited));
+        var transport = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.RateLimited));
         await using var provider = _doubles.Build(transports: transport, more: b => b.AddMessage(
             "TestEvent", 2, TestJsonContext.Default.TestEvent, m => m
                 .WithRouter<TwoRouteTestRouter>()
@@ -163,7 +163,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         var message = AMessage(id: _fixedId, maxTryCount: 10);
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
-        var error = new Error(Errors.Find(errorCode)!) { RetryAfter = waitSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null };
+        var error = new Failure(FailureTypes.Find(errorCode)!) { RetryAfter = waitSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null };
         var transport = TestTransports.For(TestChannel.Id, error);
         await using var provider = _doubles.Build(transports: transport);
 
@@ -206,7 +206,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         var message = AMessage(tryCount: tryNumber - 1, maxTryCount: 8);
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
-        var error = errorCode == 503 ? new Error(Errors.Unavailable) : new Error(Errors.Rejected);
+        var error = errorCode == 503 ? new Failure(FailureTypes.Unavailable) : new Failure(FailureTypes.Rejected);
         var transport = TestTransports.For(TestChannel.Id, error);
         await using var provider = _doubles.Build(transports: transport);
 
@@ -268,7 +268,7 @@ public sealed partial class OutboxDispatcherUnitTests
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(_ =>
         {
             stop.Cancel();
-            return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.OperationCancelled));
+            return ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.OperationCancelled));
         });
         await using var provider = _doubles.Build(transports: transport);
 
@@ -276,7 +276,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var summary = await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, summary.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, summary.Failure?.Type);
         await _doubles.Store.DidNotReceiveWithAnyArgs().RecordTryAsync(default!, default!, default, Ct);
     }
 
@@ -287,7 +287,7 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage()));
         var transport = TestTransports.For(TestChannel.Id);
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.OperationCancelled)));
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.OperationCancelled)));
         await using var provider = _doubles.Build(transports: transport);
 
         // Act
@@ -371,11 +371,11 @@ public sealed partial class OutboxDispatcherUnitTests
         return transport;
     }
 
-    private static async ValueTask<ErrorOr<PublishReceipt>> SendThatEndsAtTheCancelAsync(TaskCompletionSource started, bool throws, CancellationToken ct)
+    private static async ValueTask<FailureOr<PublishReceipt>> SendThatEndsAtTheCancelAsync(TaskCompletionSource started, bool throws, CancellationToken ct)
     {
         started.TrySetResult();
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return throws ? throw new OperationCanceledException(ct) : new Error(Errors.OperationCancelled);
+        return throws ? throw new OperationCanceledException(ct) : new Failure(FailureTypes.OperationCancelled);
     }
 
     [Fact]
@@ -390,7 +390,7 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.Store.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(call =>
         {
             cancelledAtTheRecord.Enqueue(call.ArgAt<CancellationToken>(3).IsCancellationRequested);
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         });
         await using var provider = _doubles.Build(transports: transport);
 
@@ -398,7 +398,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var summary = await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, stop.Token);
 
         // Assert
-        Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, Assert.Single(cancelledAtTheRecord)));
+        Assert.Equal((FailureTypes.OperationCancelled, false), (summary.Failure?.Type, Assert.Single(cancelledAtTheRecord)));
         _ = _doubles.Store.Received(1).RecordTryAsync(
             message, Arg.Is<PublishTry>(t => t.Outcome == PublishOutcome.Succeeded), null, Arg.Any<CancellationToken>());
     }
@@ -423,8 +423,8 @@ public sealed partial class OutboxDispatcherUnitTests
         // Assert
         var summary = await dispatch.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
         Assert.Equal(
-            (Errors.OperationCancelled, TimeSpan.FromSeconds(5), false),
-            (summary.Error?.Type, await _doubles.Time.NextWaitAsync(), _doubles.Time.HasMoreWaits));
+            (FailureTypes.OperationCancelled, TimeSpan.FromSeconds(5), false),
+            (summary.Failure?.Type, await _doubles.Time.NextWaitAsync(), _doubles.Time.HasMoreWaits));
     }
 
     private static ITransport AnyTransportThatSucceedsAndThenCancels(CancellationTokenSource stop)
@@ -433,7 +433,7 @@ public sealed partial class OutboxDispatcherUnitTests
         transport.SendAsync(default!, default, default).ReturnsForAnyArgs(_ =>
         {
             stop.Cancel();
-            return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1"));
+            return ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1"));
         });
         return transport;
     }
@@ -445,7 +445,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var message = AMessage();
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
         _doubles.Store.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)), ValueTask.FromResult<Error?>(null));
+            ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)), ValueTask.FromResult<Failure?>(null));
         var transport = TestTransports.For(TestChannel.Id);
         await using var provider = _doubles.Build(transports: transport);
 
@@ -555,9 +555,9 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage()), Claim(AMessage()), Claim(AMessage()));
         var transport = TestTransports.For(TestChannel.Id);
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
-            static _ => ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.RateLimited)),
+            static _ => ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.RateLimited)),
             static _ => throw new InvalidOperationException("defective transport"),
-            static _ => ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.RateLimited)));
+            static _ => ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.RateLimited)));
         await using var provider = _doubles.Build(
             transports: transport, more: static b => b.ConfigureChannelDown(TestChannel.Id, static o => o.ErrorThreshold = 2));
         var dispatcher = provider.GetRequiredService<IOutboxDispatcher>();
@@ -628,7 +628,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var summary = await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(0, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, summary.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, summary.Failure?.Type);
         _ = _doubles.Store.DidNotReceiveWithAnyArgs().ClaimDueAsync(default, default, default, default, Ct);
     }
 
@@ -675,7 +675,7 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task DispatchPendingAsync_ClaimError_ReturnsTheError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         _doubles.ClaimsGive(TestChannel.Id, error);
         var transport = TestTransports.For(TestChannel.Id);
         await using var provider = _doubles.Build(transports: transport);
@@ -684,7 +684,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var summary = await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
 
         // Assert
-        Assert.Same(error, summary.Error);
+        Assert.Same(error, summary.Failure);
         _ = _doubles.Store.Received(1).ClaimDueAsync(TestChannel.Id, 10, _doubles.Now, TimeSpan.FromSeconds(60), Ct);
         _ = transport.DidNotReceiveWithAnyArgs().SendAsync(default!, default, Ct);
         _ = _doubles.Store.DidNotReceiveWithAnyArgs().RecordTryAsync(default!, default!, default, Ct);
@@ -705,7 +705,7 @@ public sealed partial class OutboxDispatcherUnitTests
 
         public int MostAtTheSameTime { get; private set; }
 
-        public async Task<ErrorOr<PublishReceipt>> SendAsync(OutgoingMessage message)
+        public async Task<FailureOr<PublishReceipt>> SendAsync(OutgoingMessage message)
         {
             lock (_lock)
             {

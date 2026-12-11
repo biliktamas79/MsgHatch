@@ -11,8 +11,8 @@ namespace MsgHatch.Data.EFCore;
 /// <summary>
 /// The registry settings on EF Core (section 4.20): one row of <c>ChannelEntry</c> for each channel entry, and
 /// one row of <c>MessageTypeEntry</c> for each message type entry, with <c>DisabledChannels</c> as a JSON array.
-/// A new entry is an insert, and a key that is already stored gives <see cref="Errors.Conflict"/>. A change is an
-/// update with the expected revision, and a changed row count of 0 gives <see cref="Errors.Conflict"/>.
+/// A new entry is an insert, and a key that is already stored gives <see cref="FailureTypes.Conflict"/>. A change is an
+/// update with the expected revision, and a changed row count of 0 gives <see cref="FailureTypes.Conflict"/>.
 /// </summary>
 public sealed class EntityFrameworkRegistrySettingsStore : IRegistrySettingsStore
 {
@@ -32,7 +32,7 @@ public sealed class EntityFrameworkRegistrySettingsStore : IRegistrySettingsStor
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
         _contexts.RunAsync<RegistryEntries>(
             async context =>
             {
@@ -45,7 +45,7 @@ public sealed class EntityFrameworkRegistrySettingsStore : IRegistrySettingsStor
             ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         var name = entry.Channel.Name;
@@ -69,7 +69,7 @@ public sealed class EntityFrameworkRegistrySettingsStore : IRegistrySettingsStor
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         var name = entry.Type.Name;
@@ -95,30 +95,30 @@ public sealed class EntityFrameworkRegistrySettingsStore : IRegistrySettingsStor
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
         _contexts.RunAsync(
             async context =>
             {
                 await context.ChannelEntries.Where(row => row.Channel == channel.Name).ExecuteDeleteAsync(ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
         _contexts.RunAsync(
             async context =>
             {
                 await context.MessageTypeEntries.Where(row => row.Type == type.Name).ExecuteDeleteAsync(ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
     /// <summary>
-    /// Inserts the row of a new entry. A failed insert of a key that is stored gives <see cref="Errors.Conflict"/>, so of
-    /// two writers only one creates the entry. Each other failed insert gives <see cref="Errors.Unavailable"/>.
+    /// Inserts the row of a new entry. A failed insert of a key that is stored gives <see cref="FailureTypes.Conflict"/>, so of
+    /// two writers only one creates the entry. Each other failed insert gives <see cref="FailureTypes.Unavailable"/>.
     /// </summary>
-    private ValueTask<Error?> InsertAsync<TRow>(TRow row, Func<MsgHatchDbContext, Task<bool>> isStored, CancellationToken ct)
+    private ValueTask<Failure?> InsertAsync<TRow>(TRow row, Func<MsgHatchDbContext, Task<bool>> isStored, CancellationToken ct)
         where TRow : class =>
         _contexts.RunAsync(
             async context =>
@@ -141,11 +141,11 @@ public sealed class EntityFrameworkRegistrySettingsStore : IRegistrySettingsStor
             },
             ct);
 
-    private ValueTask<Error?> UpdateAsync(Func<MsgHatchDbContext, Task<int>> update, CancellationToken ct) =>
+    private ValueTask<Failure?> UpdateAsync(Func<MsgHatchDbContext, Task<int>> update, CancellationToken ct) =>
         _contexts.RunAsync(async context => await update(context) == 1 ? null : StoredRevisionIsNotThePrevious(), ct);
 
-    private static Error StoredRevisionIsNotThePrevious() =>
-        new(Errors.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
+    private static Failure StoredRevisionIsNotThePrevious() =>
+        new(FailureTypes.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
 
     /// <exception cref="ArgumentException">The row has an invalid channel name.</exception>
     private static ChannelEntry ChannelEntryOf(ChannelEntryRow row) =>

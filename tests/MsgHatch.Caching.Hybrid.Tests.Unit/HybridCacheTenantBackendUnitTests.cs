@@ -49,7 +49,7 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         // Act
         var error = operation switch
         {
-            nameof(ITenantCacheBackend.TryGetTenantListAsync) => (await backend.TryGetTenantListAsync(Key, ct)).Error,
+            nameof(ITenantCacheBackend.TryGetTenantListAsync) => (await backend.TryGetTenantListAsync(Key, ct)).Failure,
             nameof(ITenantCacheBackend.SetTenantListAsync) => await backend.SetTenantListAsync(Key, [], Expiration, ct),
             _ => await backend.RemoveAsync(Key, ct),
         };

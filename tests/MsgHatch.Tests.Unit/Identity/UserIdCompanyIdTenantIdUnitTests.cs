@@ -146,7 +146,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
         var result = _ops[kind].Create(text);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
     }
 
     [Theory]
@@ -217,7 +217,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
         Func<Guid, string> FromGuid,
         Func<string, (bool Success, int Id)> TryAsInt,
         Func<string, (bool Success, Guid Id)> TryAsGuid,
-        Func<string?, ErrorOr<string>> Create,
+        Func<string?, FailureOr<string>> Create,
         Action<string?> Construct,
         Func<string, string, bool> TextsGiveEqualIds,
         Func<int, string, bool> FromIntEqualsText,
@@ -231,7 +231,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
             static id => UserId.From(id).Value,
             static text => (new UserId(text).TryAs(out int id), id),
             static text => (new UserId(text).TryAs(out Guid id), id),
-            static text => UserId.Create(text).ThenIfSuccess(static id => ErrorOr<string>.ForValue(id.Value)),
+            static text => UserId.Create(text).ThenIfSuccess(static id => FailureOr<string>.ForValue(id.Value)),
             static text => _ = new UserId(text!),
             static (a, b) => new UserId(a) == new UserId(b),
             static (id, text) => UserId.From(id) == new UserId(text),
@@ -242,7 +242,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
             static id => CompanyId.From(id).Value,
             static text => (new CompanyId(text).TryAs(out int id), id),
             static text => (new CompanyId(text).TryAs(out Guid id), id),
-            static text => CompanyId.Create(text).ThenIfSuccess(static id => ErrorOr<string>.ForValue(id.Value)),
+            static text => CompanyId.Create(text).ThenIfSuccess(static id => FailureOr<string>.ForValue(id.Value)),
             static text => _ = new CompanyId(text!),
             static (a, b) => new CompanyId(a) == new CompanyId(b),
             static (id, text) => CompanyId.From(id) == new CompanyId(text),
@@ -253,7 +253,7 @@ public sealed class UserIdCompanyIdTenantIdUnitTests
             static id => TenantId.From(id).Value,
             static text => (new TenantId(text).TryAs(out int id), id),
             static text => (new TenantId(text).TryAs(out Guid id), id),
-            static text => TenantId.Create(text).ThenIfSuccess(static id => ErrorOr<string>.ForValue(id.Value)),
+            static text => TenantId.Create(text).ThenIfSuccess(static id => FailureOr<string>.ForValue(id.Value)),
             static text => _ = new TenantId(text!),
             static (a, b) => new TenantId(a) == new TenantId(b),
             static (id, text) => TenantId.From(id) == new TenantId(text),

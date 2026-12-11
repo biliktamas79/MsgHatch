@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Health;
 /// A refresh runs inside <see cref="Boundary"/>, and uses no token of a run.
 /// </summary>
 // ponytail: a cache in each check, one shared snapshot of the stores if many checks load them
-internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<ErrorOr<T>>> load, TimeSpan cacheDuration, bool waitForEachRefresh, TimeProvider time)
+internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<FailureOr<T>>> load, TimeSpan cacheDuration, bool waitForEachRefresh, TimeProvider time)
 {
     private readonly Lock _lock = new();
     private Task<Kept<T>>? _refresh;
@@ -47,8 +47,8 @@ internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<ErrorOr<T
         var loaded = await Boundary.RunAsync(static load => load(CancellationToken.None), load, CancellationToken.None);
         lock (_lock)
         {
-            var kept = loaded.IsError
-                ? (_kept ?? new Kept<T>(default!, ReadAtUtc: null, StoreError: null)) with { StoreError = loaded.Error.Type }
+            var kept = loaded.IsFailure
+                ? (_kept ?? new Kept<T>(default!, ReadAtUtc: null, StoreError: null)) with { StoreError = loaded.Failure.Type }
                 : new Kept<T>(loaded.Value, time.GetUtcNowDateTime(), StoreError: null);
             _kept = kept;
             _refreshedAt = time.GetTimestamp();
@@ -62,4 +62,4 @@ internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<ErrorOr<T
 /// <param name="Value">The value of the last read with no error. Only valid when <paramref name="ReadAtUtc"/> is not null.</param>
 /// <param name="ReadAtUtc">The time of the last read with no error, or null when each read failed.</param>
 /// <param name="StoreError">The error of the last refresh, or null after a read with no error.</param>
-internal sealed record Kept<T>(T Value, DateTime? ReadAtUtc, ErrorType? StoreError);
+internal sealed record Kept<T>(T Value, DateTime? ReadAtUtc, FailureType? StoreError);

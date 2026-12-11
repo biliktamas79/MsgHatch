@@ -52,16 +52,16 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     public IOutboxStore For(TenantKey key) => new TenantStore(this, key);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
+    public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => LatestStateOf(channel)?.ToDown() is { } down
                 ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
                 : _files.WhileNoClaimRuns(() => Claim(channel, maxCount, nowUtc, nowUtc + lease))));
 
     /// <inheritdoc />
-    public ValueTask<Error?> RecordTryAsync(
+    public ValueTask<Failure?> RecordTryAsync(
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -75,41 +75,41 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     /// publish tries unchanged. A file that the code cannot read, or that another process holds open, counts as not released,
     /// and the release goes on with the next message, as a claim does (D-10).
     /// </remarks>
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         return ValueTask.FromResult(messages.Count == 0
             ? 0
-            : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
+            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => ErrorOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+        ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return ValueTask.FromResult(FileFailures.Run(() => ErrorOr<IReadOnlyList<MessageCount>>.ForValue(Count(query, tenant: null))));
+        return ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<MessageCount>>.ForValue(Count(query, tenant: null))));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => ErrorOr<IReadOnlyList<ChannelDown>>.ForValue(
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
+        ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<ChannelDown>>.ForValue(
         [
             .. ChannelFolders().Select(static folder => StateFilesOf(folder).LastOrDefault()).OfType<string>()
                 .Select(path => ReadStateFile(path).ToDown()).OfType<ChannelDown>(),
         ])));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
+    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(down);
         return ValueTask.FromResult(FileFailures.Run(
@@ -117,25 +117,25 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => ErrorOr<IReadOnlyList<ChannelState>>.ForValue(
+    public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
+        ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<ChannelState>>.ForValue(
             ChannelState.NewestFirst(ChannelFolders().SelectMany(StateFilesOf).Select(ReadStateFile), fromUtc))));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(
             () => ChannelState.Change(() => LatestStateOf(channel), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc), TryAddState)));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
+    public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => ErrorOr<bool>.ForValue(TryMoveNextCheck(channel, nowUtc, nextCheckAtUtc))));
+        ValueTask.FromResult(FileFailures.Run(() => FailureOr<bool>.ForValue(TryMoveNextCheck(channel, nowUtc, nextCheckAtUtc))));
 
     /// <inheritdoc />
     /// <remarks>It checks that the root folder exists, and creates, reads, and deletes a probe file in the folder of the store (D441).</remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult(ProbeFile.Check(RootPath, _root));
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult(ProbeFile.Check(RootPath, _root));
 
-    private ErrorOr<ClaimResult<OutgoingMessage>> Claim(ChannelId channel, int maxCount, DateTime nowUtc, DateTime leaseUntilUtc)
+    private FailureOr<ClaimResult<OutgoingMessage>> Claim(ChannelId channel, int maxCount, DateTime nowUtc, DateTime leaseUntilUtc)
     {
         string[] folders = [ChannelFolder(_root, channel), ChannelFolder(_testRoot, channel)];
         var claimed = new List<OutgoingMessage>();
@@ -161,11 +161,11 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         {
             var oldContent = File.ReadAllBytes(path);
             var leased = _json.DeserializeOutgoing(oldContent)
-                .ThenIfSuccess(message => ErrorOr<OutgoingMessage>.ForValue(Leased(message, leaseUntilUtc)));
+                .ThenIfSuccess(message => FailureOr<OutgoingMessage>.ForValue(Leased(message, leaseUntilUtc)));
             var content = leased.ThenIfSuccess(message => OutboxFile.Write(_json, message, oldContent, newTry: null));
-            if (content.IsError)
+            if (content.IsFailure)
             {
-                SetAside(path, content.Error!);
+                SetAside(path, content.Failure!);
                 return null;
             }
 
@@ -188,27 +188,27 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             static message => message.Delivery, OutgoingMessageSummary.Of, query.After, query.Limit);
     }
 
-    private ErrorOr<OutgoingMessageHistory?> Get(TenantKey key, Guid id)
+    private FailureOr<OutgoingMessageHistory?> Get(TenantKey key, Guid id)
     {
         if (PathOf(id) is not { } path)
         {
-            return ErrorOr<OutgoingMessageHistory?>.ForValue(null);
+            return FailureOr<OutgoingMessageHistory?>.ForValue(null);
         }
 
         var content = File.ReadAllBytes(path);
         var message = _json.DeserializeOutgoing(content).InFile(RootPath, path);
-        if (message.IsError)
+        if (message.IsFailure)
         {
-            return message.Error;
+            return message.Failure;
         }
 
         if (message.Value.Tenant != key.Tenant)
         {
-            return ErrorOr<OutgoingMessageHistory?>.ForValue(null);
+            return FailureOr<OutgoingMessageHistory?>.ForValue(null);
         }
 
         var tries = OutboxFile.ReadTries(id, content).InFile(RootPath, path);
-        return tries.IsError ? tries.Error : new OutgoingMessageHistory(message.Value, tries.Value);
+        return tries.IsFailure ? tries.Failure : new OutgoingMessageHistory(message.Value, tries.Value);
     }
 
     /// <summary>
@@ -318,7 +318,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         {
             var oldContent = File.ReadAllBytes(path);
             var stored = _json.DeserializeOutgoing(oldContent);
-            if (stored.IsError || stored.Value.Delivery.ReleasedAt(message.Delivery.LeaseUntilUtc, nowUtc) is not { } delivery
+            if (stored.IsFailure || stored.Value.Delivery.ReleasedAt(message.Delivery.LeaseUntilUtc, nowUtc) is not { } delivery
                 || OutboxFile.Write(_json, stored.Value with { Delivery = delivery }, oldContent, newTry: null) is not { IsSuccess: true } content)
             {
                 return false;
@@ -333,19 +333,19 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
         }
     }
 
-    private Error? RecordTry(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc)
+    private Failure? RecordTry(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc)
     {
         var path = MessageFiles.Find(ChannelFolder(RootOf(message.Flags), message.Channel), MessageFiles.KeyOf(message.Delivery.Id, tenant: null));
         if (path is null)
         {
-            return new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id}.");
+            return new Failure(FailureTypes.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id}.");
         }
 
         var oldContent = File.ReadAllBytes(path);
         var stored = _json.DeserializeOutgoing(oldContent).InFile(RootPath, path);
-        if (stored.IsError || stored.Value.Delivery.TryCount != publishTry.TryNumber - 1)
+        if (stored.IsFailure || stored.Value.Delivery.TryCount != publishTry.TryNumber - 1)
         {
-            return stored.Error;
+            return stored.Failure;
         }
 
         var changed = stored.Value with { Delivery = AfterTry(stored.Value.Delivery, publishTry, nextTryAtUtc) };
@@ -355,15 +355,15 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             MessageFiles.Replace(path, changed.Delivery, content.Value);
         }
 
-        return content.Error;
+        return content.Failure;
     }
 
-    private Error? Add(TenantKey key, IReadOnlyList<OutgoingMessage> messages)
+    private Failure? Add(TenantKey key, IReadOnlyList<OutgoingMessage> messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
         if (messages.Any(message => message.Tenant != key.Tenant))
         {
-            return new Error(Errors.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
+            return new Failure(FailureTypes.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
         }
 
         return FileFailures.Run(() =>
@@ -371,9 +371,9 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
             foreach (var message in messages)
             {
                 var content = OutboxFile.Write(_json, message, oldContent: null, newTry: null);
-                if (content.IsError)
+                if (content.IsFailure)
                 {
-                    return content.Error;
+                    return content.Failure;
                 }
 
                 var root = RootOf(message.Flags);
@@ -474,7 +474,7 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
     /// Keeps a file that the code cannot read out of the claims: a newer version stays claimed, so a newer instance
     /// reads it after the lease (section 4.13), and a permanent error moves it to <c>failed</c>.
     /// </summary>
-    private static void SetAside(string path, Error error)
+    private static void SetAside(string path, Failure error)
     {
         if (!error.Type.IsTransient)
         {
@@ -498,26 +498,26 @@ public sealed class FileSystemOutboxStore : IOutboxDispatchStore
 
     private sealed class TenantStore(FileSystemOutboxStore store, TenantKey key) : IOutboxStore
     {
-        public ValueTask<Error?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) =>
+        public ValueTask<Failure?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) =>
             ValueTask.FromResult(store.Add(key, messages));
 
-        public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query))));
+        public ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
+            ValueTask.FromResult(FileFailures.Run(() => FailureOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query))));
 
-        public ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) =>
+        public ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) =>
             ValueTask.FromResult(FileFailures.Run(() => store.Get(key, id)));
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(query);
-            return ValueTask.FromResult(FileFailures.Run(() => ErrorOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(query, key))));
+            return ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(query, key))));
         }
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => ErrorOr<int>.ForValue(
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(
                 store.Change(key, ids, message => Retried(message, nowUtc, addedTries)))));
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => ErrorOr<int>.ForValue(store.Change(key, ids, message => Cancelled(message, nowUtc)))));
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(store.Change(key, ids, message => Cancelled(message, nowUtc)))));
     }
 }

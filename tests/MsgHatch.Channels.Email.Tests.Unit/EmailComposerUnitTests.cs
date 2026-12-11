@@ -182,7 +182,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: null, settings: settings));
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, Assert.Single(result.Value).Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, Assert.Single(result.Value).Failure?.Type);
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", address: "client1@example.com", settings: settings));
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, Assert.Single(result.Value).Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, Assert.Single(result.Value).Failure?.Type);
     }
 
     public static TheoryData<string, DeliveryTarget, string?, EmailChannelSettings, string> BadAddressSourceRows => new()
@@ -319,7 +319,7 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(route);
 
         // Assert
-        var error = Assert.Single(result.Value).Error;
+        var error = Assert.Single(result.Value).Failure;
         Assert.Equal((row, 400, expectedMessage, false), (row, error?.Type.Code, error?.Message, error?.Message?.Contains('@', StringComparison.Ordinal)));
     }
 
@@ -327,14 +327,14 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_LoaderError_IsTheOuterError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         _doubles.LoadResult = _ => error;
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"), AnEmailRoute("u2"));
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         await _doubles.Engine.DidNotReceiveWithAnyArgs().PrepareAsync(default!, Ct);
     }
 
@@ -342,13 +342,13 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_LoaderGivesAnotherNumberOfPayloads_FailsWithAnOuterValidationFailed()
     {
         // Arrange
-        _doubles.LoadResult = static _ => ErrorOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("u1")]);
+        _doubles.LoadResult = static _ => FailureOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("u1")]);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"), AnEmailRoute("u2"));
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         await _doubles.Engine.DidNotReceiveWithAnyArgs().PrepareAsync(default!, Ct);
     }
 
@@ -356,7 +356,7 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_LoaderGivesANullPayload_FailsThatRouteWithValidationFailed()
     {
         // Arrange
-        _doubles.LoadResult = static _ => ErrorOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("u1"), null!]);
+        _doubles.LoadResult = static _ => FailureOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("u1"), null!]);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"), AnEmailRoute("u2"));
@@ -369,7 +369,7 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_MissingTemplateOfOneGroup_FailsOnlyTheMessagesOfThatGroupWithNotFound()
     {
         // Arrange
-        _doubles.PrepareResult = request => request.Language == "hu" ? new Error(Errors.NotFound) : _doubles.TheTemplate(request);
+        _doubles.PrepareResult = request => request.Language == "hu" ? new Failure(FailureTypes.NotFound) : _doubles.TheTemplate(request);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1", "en"), AnEmailRoute("u2", "hu"), AnEmailRoute("u3", "en"), AnEmailRoute("u4", "hu"));
@@ -398,7 +398,7 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_RenderErrorForOneRoute_FailsOnlyThatRoute()
     {
         // Arrange
-        _doubles.RenderResult = static (_, payload) => payload.Name == "u2" ? new Error(Errors.TemplateInvalid) : "part";
+        _doubles.RenderResult = static (_, payload) => payload.Name == "u2" ? new Failure(FailureTypes.TemplateInvalid) : "part";
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"), AnEmailRoute("u2"));
@@ -473,7 +473,7 @@ public sealed class EmailComposerUnitTests
         // Arrange
         var defaultRender = _doubles.RenderResult;
         _doubles.RenderResult = (request, payload) =>
-            request.Part == part && request.Kind == kind ? new Error(Errors.TemplateInvalid) : defaultRender(request, payload);
+            request.Part == part && request.Kind == kind ? new Failure(FailureTypes.TemplateInvalid) : defaultRender(request, payload);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
@@ -488,7 +488,7 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_MissingRequiredPart_FailsTheGroupWithNotFound(string part, TemplatePartKind kind)
     {
         // Arrange
-        _doubles.PrepareResult = request => request.Part == part && request.Kind == kind ? new Error(Errors.NotFound) : _doubles.TheTemplate(request);
+        _doubles.PrepareResult = request => request.Part == part && request.Kind == kind ? new Failure(FailureTypes.NotFound) : _doubles.TheTemplate(request);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
@@ -504,20 +504,20 @@ public sealed class EmailComposerUnitTests
     {
         // Arrange
         _doubles.PrepareResult = request => request.Part == "body" && request.Kind == TemplatePartKind.PlainText
-            ? new Error(Errors.Unavailable)
+            ? new Failure(FailureTypes.Unavailable)
             : _doubles.TheTemplate(request);
 
         // Act
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
 
         // Assert
-        Assert.Equal([Errors.Unavailable.Code], result.Value.Select(CodeOf));
+        Assert.Equal([FailureTypes.Unavailable.Code], result.Value.Select(CodeOf));
     }
 
-    private ErrorOr<ITemplate<TestPayload>> NoTextPart(TemplateRequest request) =>
-        request.Part == "body" && request.Kind == TemplatePartKind.PlainText ? new Error(Errors.NotFound) : _doubles.TheTemplate(request);
+    private FailureOr<ITemplate<TestPayload>> NoTextPart(TemplateRequest request) =>
+        request.Part == "body" && request.Kind == TemplatePartKind.PlainText ? new Failure(FailureTypes.NotFound) : _doubles.TheTemplate(request);
 
-    private static int CodeOf(ErrorOr<EmailMessage> email) => email.IsError ? email.Error.Type.Code : 0;
+    private static int CodeOf(FailureOr<EmailMessage> email) => email.IsFailure ? email.Failure.Type.Code : 0;
 
     private static EmailChannelSettings DuplicateSecondTo() => new(To: [An("client2@example.com"), An("CLIENT2@example.com")]);
 }

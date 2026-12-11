@@ -96,7 +96,7 @@ public abstract class TenantCacheBackendTestsBase<TBackend> : IAsyncDisposable
         var error = await Backend.SetTenantListAsync(Key, [TwoTenants[1]], Expiration, Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, "södra"), (error, IdsOf((await Backend.TryGetTenantListAsync(Key, Ct)).Value)));
+        Assert.Equal(((Failure?)null, "södra"), (error, IdsOf((await Backend.TryGetTenantListAsync(Key, Ct)).Value)));
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public abstract class TenantCacheBackendTestsBase<TBackend> : IAsyncDisposable
         var error = await Backend.RemoveAsync(Key, Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, (IReadOnlyList<TenantEntry>?)null), (error, (await Backend.TryGetTenantListAsync(Key, Ct)).Value));
+        Assert.Equal(((Failure?)null, (IReadOnlyList<TenantEntry>?)null), (error, (await Backend.TryGetTenantListAsync(Key, Ct)).Value));
     }
 
     private static string IdsOf(IReadOnlyList<TenantEntry>? tenants) => string.Join(' ', tenants?.Select(static tenant => tenant.Tenant.Value) ?? []);

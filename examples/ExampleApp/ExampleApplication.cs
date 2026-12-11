@@ -152,7 +152,7 @@ public static class ExampleApplication
     {
         ArgumentNullException.ThrowIfNull(caller);
         var user = UserId.Create(caller.FindFirstValue(ClaimTypes.NameIdentifier));
-        return user.IsError ? null : user.Value;
+        return user.IsFailure ? null : user.Value;
     }
 
     /// <summary>
@@ -166,7 +166,7 @@ public static class ExampleApplication
     {
         ArgumentNullException.ThrowIfNull(caller);
         var tenant = TenantId.Create(caller.FindFirstValue(TrafficAccess.TenantClaim));
-        return tenant.IsError ? null : tenant.Value;
+        return tenant.IsFailure ? null : tenant.Value;
     }
 
     private static void ConfigureWolverine(WolverineOptions options)

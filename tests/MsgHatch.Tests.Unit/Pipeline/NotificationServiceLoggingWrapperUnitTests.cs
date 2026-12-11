@@ -28,7 +28,7 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
     public async Task ProcessAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         RouterGives(error);
         await using var provider = _doubles.Build(_time);
 
@@ -36,14 +36,14 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
         var result = await ProcessAsync(provider, new MessageContext(Guid.NewGuid(), _tenant));
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
     }
 
     [Fact]
     public async Task ProcessAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        RouterGives(new Error(Errors.Unavailable));
+        RouterGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(_time);
 
         // Act
@@ -57,7 +57,7 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
     public async Task ProcessAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        RouterGives(new Error(Errors.ValidationFailed));
+        RouterGives(new Failure(FailureTypes.ValidationFailed));
         await using var provider = _doubles.Build(_time);
 
         // Act
@@ -131,7 +131,7 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
     public async Task PreviewAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        RouterGives(new Error(Errors.ValidationFailed));
+        RouterGives(new Failure(FailureTypes.ValidationFailed));
         await using var provider = _doubles.Build(_time);
 
         // Act
@@ -159,15 +159,15 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
     public async Task AcceptAsync_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
-        _doubles.Inbox(TenantKey.For(_tenant)).AddAsync(default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        var error = new Failure(FailureTypes.Unavailable);
+        _doubles.Inbox(TenantKey.For(_tenant)).AddAsync(default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         await using var provider = _doubles.Build(_time);
 
         // Act
         var result = await AcceptAsync(provider);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         Assert.Equal(LogLevel.Warning, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1009).Level);
     }
 
@@ -176,7 +176,7 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
     {
         // Arrange
         _doubles.Inbox(TenantKey.For(_tenant)).AddAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.ValidationFailed)));
+            .ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.ValidationFailed)));
         await using var provider = _doubles.Build(_time);
 
         // Act
@@ -186,18 +186,18 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
         Assert.Equal(LogLevel.Error, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1009).Level);
     }
 
-    private static async Task<ErrorOr<Guid>> AcceptAsync(IServiceProvider provider)
+    private static async Task<FailureOr<Guid>> AcceptAsync(IServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>()
             .AcceptAsync(new TestEvent("text"), new MessageContext(Guid.NewGuid(), _tenant), TestContext.Current.CancellationToken);
     }
 
-    private void RouterGives(Error error) =>
+    private void RouterGives(Failure error) =>
         _doubles.Router(TenantKey.For(_tenant)).RouteAsync(default!, default)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(error));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(error));
 
-    private static async Task<ErrorOr<IReadOnlyList<RouteResult>>> PreviewAsync(
+    private static async Task<FailureOr<IReadOnlyList<RouteResult>>> PreviewAsync(
         IServiceProvider provider, IReadOnlyList<MessageRoute>? routes)
     {
         await using var scope = provider.CreateAsyncScope();
@@ -205,7 +205,7 @@ public sealed class NotificationServiceLoggingWrapperUnitTests
             .PreviewAsync(new TestEvent("text"), new MessageContext(Guid.NewGuid(), _tenant), routes, TestContext.Current.CancellationToken);
     }
 
-    private static async Task<ErrorOr<NotificationResult>> ProcessAsync(IServiceProvider provider, MessageContext context)
+    private static async Task<FailureOr<NotificationResult>> ProcessAsync(IServiceProvider provider, MessageContext context)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>()

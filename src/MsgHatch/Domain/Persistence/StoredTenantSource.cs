@@ -10,17 +10,17 @@ namespace MsgHatch.Domain.Persistence;
 /// </summary>
 internal sealed class StoredTenantSource(ITenantRegistryStore store) : ITenantSource
 {
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)
     {
         var entries = await store.GetTenantsAsync(ct);
-        return entries.IsError
-            ? entries.Error!
-            : ErrorOr<IReadOnlyList<TenantId>>.ForValue([.. entries.Value.Select(static entry => entry.Tenant)]);
+        return entries.IsFailure
+            ? entries.Failure!
+            : FailureOr<IReadOnlyList<TenantId>>.ForValue([.. entries.Value.Select(static entry => entry.Tenant)]);
     }
 
-    public async ValueTask<ErrorOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<FailureOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
     {
         var entry = await store.GetTenantAsync(tenant, ct);
-        return entry.IsError ? entry.Error! : entry.Value is not null;
+        return entry.IsFailure ? entry.Failure! : entry.Value is not null;
     }
 }

@@ -17,15 +17,15 @@ internal sealed class SubscriptionQueriesLoggingWrapper(
     private string? Tenant => key.Tenant?.Value;
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<ChannelDescriptor>>> GetChannelsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<ChannelDescriptor>>> GetChannelsAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetChannelsAsync(ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.GetChannelsFailed(level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.GetChannelsFailed(level, Tenant, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -36,17 +36,17 @@ internal sealed class SubscriptionQueriesLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageTypeState>>> GetMessageTypesAsync(MessageTypeQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageTypeState>>> GetMessageTypesAsync(MessageTypeQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetMessageTypesAsync(query, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.GetMessageTypesFailed(
-                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -58,17 +58,17 @@ internal sealed class SubscriptionQueriesLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetSubscriptionsAsync(query, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.GetSubscriptionsFailed(
-                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -80,17 +80,17 @@ internal sealed class SubscriptionQueriesLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.CountSubscriptionsAsync(query, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.CountSubscriptionsFailed(
-                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                level, query.Type?.Name, query.Company?.Value, query.User?.Value, Tenant, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -102,16 +102,16 @@ internal sealed class SubscriptionQueriesLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct)
+    public async ValueTask<FailureOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetSubscriptionAsync(id, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.GetSubscriptionFailed(
-                level, id, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, id, Tenant, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {

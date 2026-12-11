@@ -16,12 +16,12 @@ namespace MsgHatch.Domain.Traffic;
 /// </summary>
 internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, TrafficCounter counter) : IOutboxDispatchStore
 {
-    public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
+    public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         inner.ClaimDueAsync(channel, maxCount, nowUtc, lease, ct);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
+    public async ValueTask<Failure?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         var error = await inner.RecordTryAsync(message, publishTry, nextTryAtUtc, ct);
         if (error is null)
@@ -32,28 +32,28 @@ internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, Tra
         return error;
     }
 
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         inner.ReleaseAsync(messages, nowUtc, ct);
 
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
 
-    public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => inner.CountAsync(query, ct);
+    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => inner.CountAsync(query, ct);
 
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
 
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) => inner.GetDownChannelsAsync(ct);
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) => inner.GetDownChannelsAsync(ct);
 
-    public ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) => inner.SetChannelDownAsync(down, ct);
+    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) => inner.SetChannelDownAsync(down, ct);
 
-    public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         inner.SetChannelUpAsync(channel, reason, upAtUtc, ct);
 
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
         inner.GetChannelStatesAsync(fromUtc, ct);
 
-    public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         inner.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
 
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
 }

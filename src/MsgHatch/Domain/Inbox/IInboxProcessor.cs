@@ -23,8 +23,8 @@ public interface IInboxProcessor
     /// <see cref="DispatchOptions.LeaseSafetyMargin"/> before its pipeline starts gets no pipeline run and no try: the
     /// batch releases it, and it counts only in <see cref="DispatchSummary.Claimed"/> (D512).
     /// </summary>
-    /// <param name="batchSize">The maximum number of messages. A value less than 1 gives <see cref="Errors.ValidationFailed"/>.</param>
+    /// <param name="batchSize">The maximum number of messages. A value less than 1 gives <see cref="FailureTypes.ValidationFailed"/>.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The counts, or the error.</returns>
-    ValueTask<ErrorOr<DispatchSummary>> ProcessPendingAsync(int batchSize, CancellationToken ct);
+    ValueTask<FailureOr<DispatchSummary>> ProcessPendingAsync(int batchSize, CancellationToken ct);
 }

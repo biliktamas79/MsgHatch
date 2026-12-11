@@ -13,15 +13,15 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
     ITenantRegistryStore inner, ILogger<TenantRegistryStoreLoggingWrapper> logger, TimeProvider time) : ITenantRegistryStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetTenantsAsync(ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.TenantRegistryReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.TenantRegistryReadFailed(level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -32,16 +32,16 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetTenantAsync(tenant, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.TenantRegistryLookupFailed(
-                level, tenant.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+                level, tenant.Value, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -52,7 +52,7 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
+    public async ValueTask<Failure?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.SaveTenantAsync(entry, ct);
@@ -61,7 +61,7 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.DeleteTenantAsync(tenant, ct);
@@ -69,7 +69,7 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
         return error;
     }
 
-    private void LogChange(string operation, TenantId tenant, int? revision, Error? error, long started)
+    private void LogChange(string operation, TenantId tenant, int? revision, Failure? error, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
@@ -78,7 +78,7 @@ internal sealed class TenantRegistryStoreLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.TenantRegistryChangeFailed(
                 level, operation, tenant.Value, revision, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }

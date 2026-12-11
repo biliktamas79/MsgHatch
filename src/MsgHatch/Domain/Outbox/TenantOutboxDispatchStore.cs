@@ -26,13 +26,13 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
+    public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         _dispatch.ClaimAsync(channel.Name, maxCount, nowUtc, (store, count) => store.ClaimDueAsync(channel, count, nowUtc, lease, ct), ct);
 
     /// <inheritdoc />
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> RecordTryAsync(
+    public async ValueTask<Failure?> RecordTryAsync(
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -48,48 +48,48 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
 
     /// <inheritdoc />
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
         var counts = await _dispatch.CollectAsync(store => store.CountAsync(query, ct), ct);
-        return counts.IsError ? counts.Error : ErrorOr<IReadOnlyList<MessageCount>>.ForValue(Sum(counts.Value));
+        return counts.IsFailure ? counts.Failure : FailureOr<IReadOnlyList<MessageCount>>.ForValue(Sum(counts.Value));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         _dispatch.ReleaseAsync(messages, static message => message.Tenant, (store, own) => store.ReleaseAsync(own, nowUtc, ct));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         _dispatch.DeleteAsync(int.MaxValue, (store, _) => store.DeleteTestDataAsync(ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         _dispatch.DeleteAsync(maxCount, (store, left) => store.PurgeAsync(finishedBeforeUtc, left, ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
         SystemStore.GetDownChannelsAsync(ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) =>
         SystemStore.SetChannelDownAsync(down, ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         SystemStore.SetChannelUpAsync(channel, reason, upAtUtc, ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
         SystemStore.GetChannelStatesAsync(fromUtc, ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
+    public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         SystemStore.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
 
     /// <inheritdoc />
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => (await CheckEachStorageAsync(ct)).FirstError;
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => (await CheckEachStorageAsync(ct)).FirstError;
 
     /// <summary>Checks the store of each storage, for the store check of the health checks (D441).</summary>
     internal ValueTask<StorageCheck> CheckEachStorageAsync(CancellationToken ct) =>
@@ -115,7 +115,7 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
     private sealed class NewMessagesTeller(IOutboxStore inner, TenantKey key, TenantDispatch<IOutboxDispatchStore> dispatch) : IOutboxStore
     {
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-        public async ValueTask<Error?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
+        public async ValueTask<Failure?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
         {
             var error = await inner.AddAsync(messages, ct);
             if (error is null)
@@ -127,10 +127,10 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
         }
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-        public async ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
+        public async ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
         {
             var retried = await inner.RetryAsync(ids, nowUtc, addedTries, ct);
-            if (!retried.IsError)
+            if (!retried.IsFailure)
             {
                 dispatch.ForgetNextDue(key);
             }
@@ -138,15 +138,15 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
             return retried;
         }
 
-        public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
             inner.QueryAsync(query, ct);
 
-        public ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) => inner.GetAsync(id, ct);
+        public ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) => inner.GetAsync(id, ct);
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
             inner.CountAsync(query, ct);
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
             inner.CancelAsync(ids, nowUtc, ct);
     }
 }

@@ -11,7 +11,7 @@ namespace MsgHatch.Subscriptions.Management;
 /// <summary>
 /// The subscription management API on <see cref="ISubscriptionStore"/> (D53, D78, section 4.17). A create or an update
 /// runs the rules of <see cref="SubscriptionDraftRules"/> first, then the checks that need the registry and the directory,
-/// and checks the conflicts only for a valid draft, so an invalid draft never gives <see cref="Errors.Conflict"/> (D234).
+/// and checks the conflicts only for a valid draft, so an invalid draft never gives <see cref="FailureTypes.Conflict"/> (D234).
 /// </summary>
 internal sealed class SubscriptionManager(
     ISubscriptionStore store,
@@ -26,19 +26,19 @@ internal sealed class SubscriptionManager(
     private readonly HashSet<Type> _scopedEventTypes =
         [.. scopedMessages.Where(static message => message.HasScope).Select(static message => message.EventType)];
 
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelDescriptor>>> GetChannelsAsync(CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDescriptor>>.ForValue(registry.Channels));
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDescriptor>>> GetChannelsAsync(CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDescriptor>>.ForValue(registry.Channels));
 
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageTypeState>>> GetMessageTypesAsync(MessageTypeQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageTypeState>>> GetMessageTypesAsync(MessageTypeQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         UserProfile? user = null;
         if (query.User is { } userId)
         {
             var profile = await ProfileOfAsync(userId, ct);
-            if (profile.IsError || profile.Value is null)
+            if (profile.IsFailure || profile.Value is null)
             {
-                return profile.Error ?? new Error(Errors.NotFound, "The recipient directory has no profile for the user of the query.");
+                return profile.Failure ?? new Failure(FailureTypes.NotFound, "The recipient directory has no profile for the user of the query.");
             }
 
             user = profile.Value;
@@ -50,9 +50,9 @@ internal sealed class SubscriptionManager(
             var company = user is null ? query.Company : user.Company;
             var subscriptions = await store.FindForDeliveryAsync(
                 type.Type, company is { } c ? [c] : [], user is null ? [] : [user.Id], ct);
-            if (subscriptions.IsError)
+            if (subscriptions.IsFailure)
             {
-                return subscriptions.Error;
+                return subscriptions.Failure;
             }
 
             states.Add(new MessageTypeState(type.Type, type.Channels, Applied(type.Type, subscriptions.Value, user, company)));
@@ -61,22 +61,22 @@ internal sealed class SubscriptionManager(
         return states;
     }
 
-    public ValueTask<ErrorOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct) =>
-        SubscriptionQueryRules.Check(query) is { } invalid ? ValueTask.FromResult<ErrorOr<SubscriptionPage>>(invalid) : store.QueryAsync(query, ct);
+    public ValueTask<FailureOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct) =>
+        SubscriptionQueryRules.Check(query) is { } invalid ? ValueTask.FromResult<FailureOr<SubscriptionPage>>(invalid) : store.QueryAsync(query, ct);
 
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return store.CountAsync(query, ct);
     }
 
-    public async ValueTask<ErrorOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct)
+    public async ValueTask<FailureOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct)
     {
         var stored = await store.GetAsync(id, ct);
-        return stored.IsError ? stored.Error : stored.Value ?? (ErrorOr<Subscription>)NotFound(id);
+        return stored.IsFailure ? stored.Failure : stored.Value ?? (FailureOr<Subscription>)NotFound(id);
     }
 
-    public async ValueTask<ErrorOr<Subscription>> CreateAsync(SubscriptionDraft draft, CancellationToken ct)
+    public async ValueTask<FailureOr<Subscription>> CreateAsync(SubscriptionDraft draft, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var recipients = draft.Recipients ?? SubscriptionRecipients.ScopeUsers;
@@ -94,7 +94,7 @@ internal sealed class SubscriptionManager(
         return error is null ? subscription : error;
     }
 
-    public async ValueTask<ErrorOr<Subscription>> UpdateAsync(Guid id, int expectedRevision, SubscriptionDraft draft, CancellationToken ct)
+    public async ValueTask<FailureOr<Subscription>> UpdateAsync(Guid id, int expectedRevision, SubscriptionDraft draft, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(draft);
         if (SubscriptionDraftRules.Check(draft) is { } brokenRule)
@@ -103,9 +103,9 @@ internal sealed class SubscriptionManager(
         }
 
         var stored = await store.GetAsync(id, ct);
-        if (stored.IsError || stored.Value is null)
+        if (stored.IsFailure || stored.Value is null)
         {
-            return stored.Error ?? NotFound(id);
+            return stored.Failure ?? NotFound(id);
         }
 
         var recipients = draft.Recipients ?? SubscriptionRecipients.ScopeUsers;
@@ -129,7 +129,7 @@ internal sealed class SubscriptionManager(
         return error is null ? updated : error;
     }
 
-    public ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct) => store.DeleteAsync(id, ct);
+    public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct) => store.DeleteAsync(id, ct);
 
     private List<Subscription> Applied(MessageType type, IReadOnlyList<Subscription> subscriptions, UserProfile? user, CompanyId? company)
     {
@@ -155,19 +155,19 @@ internal sealed class SubscriptionManager(
     private IEnumerable<MessageTypeDescriptor> RoutedMessageTypes(MessageType? only) =>
         registry.MessageTypes.Where(type => _scopedEventTypes.Contains(type.EventType) && (only is null || type.Type == only));
 
-    private async ValueTask<ErrorOr<UserProfile?>> ProfileOfAsync(UserId user, CancellationToken ct)
+    private async ValueTask<FailureOr<UserProfile?>> ProfileOfAsync(UserId user, CancellationToken ct)
     {
         var profiles = await directory.GetUsersAsync([user], ct);
-        return profiles.IsError ? profiles.Error : profiles.Value.FirstOrDefault(profile => profile.Id == user);
+        return profiles.IsFailure ? profiles.Failure : profiles.Value.FirstOrDefault(profile => profile.Id == user);
     }
 
-    private async ValueTask<Error?> ValidationOrConflictAsync(
+    private async ValueTask<Failure?> ValidationOrConflictAsync(
         SubscriptionDraft draft, SubscriptionRecipients recipients, Subscription? stored, CancellationToken ct) =>
         ValidationError(draft, recipients, stored)
         ?? await NamedUsersErrorAsync(draft, recipients, ct)
         ?? await ConflictAsync(draft, recipients, stored?.Id, ct);
 
-    private Error? ValidationError(SubscriptionDraft draft, SubscriptionRecipients recipients, Subscription? stored)
+    private Failure? ValidationError(SubscriptionDraft draft, SubscriptionRecipients recipients, Subscription? stored)
     {
         var type = RoutedMessageTypes(draft.Type).FirstOrDefault();
         return type is null
@@ -181,10 +181,10 @@ internal sealed class SubscriptionManager(
     private static bool ChangesTheIdentity(Subscription stored, SubscriptionDraft draft, SubscriptionRecipients recipients) =>
         stored.Owner != draft.Owner || stored.Type != draft.Type || stored.Recipients.Kind != recipients.Kind;
 
-    private static Error? OptOutChannelError(SubscriptionDraft draft, MessageTypeDescriptor type) =>
+    private static Failure? OptOutChannelError(SubscriptionDraft draft, MessageTypeDescriptor type) =>
         draft.Channel is { } channel && !type.Channels.Contains(channel) ? UnregisteredChannel(channel, type) : null;
 
-    private Error? ChannelSubscriptionError(SubscriptionDraft draft, MessageTypeDescriptor type)
+    private Failure? ChannelSubscriptionError(SubscriptionDraft draft, MessageTypeDescriptor type)
     {
         var channelId = draft.Channel.GetValueOrDefault();
         var settings = draft.Settings!;
@@ -195,10 +195,10 @@ internal sealed class SubscriptionManager(
             : SettingsLanguageError(settings, channel) ?? SettingsValidatorError(settings, channel);
     }
 
-    private static Error UnregisteredChannel(ChannelId channel, MessageTypeDescriptor type) =>
+    private static Failure UnregisteredChannel(ChannelId channel, MessageTypeDescriptor type) =>
         Invalid($"The channel {channel.Name} must be a channel of the message type {type.Type.Name}, which has the channels {string.Join(", ", type.Channels.Select(static id => id.Name))}.");
 
-    private static Error? SettingsLanguageError(ChannelSettings settings, ChannelDescriptor channel) =>
+    private static Failure? SettingsLanguageError(ChannelSettings settings, ChannelDescriptor channel) =>
         settings is not ILanguageSettings { Language: { } language } ? null
         : (channel.Features & ChannelFeatures.Languages) == 0
             ? Invalid($"The settings must have no language, because the channel {channel.Id.Name} has no feature Languages.")
@@ -206,12 +206,12 @@ internal sealed class SubscriptionManager(
             ? Invalid($"The language of the settings must be the name of a known culture, for example en-US. The given language, with {language.Length} characters, is not a known culture.")
         : null;
 
-    private Error? SettingsValidatorError(ChannelSettings settings, ChannelDescriptor channel) =>
+    private Failure? SettingsValidatorError(ChannelSettings settings, ChannelDescriptor channel) =>
         validators.FirstOrDefault(validator => validator.Channel == channel.Id)?.Validate(settings, channel.Features) is { } error
             ? Invalid($"The settings validator of the channel {channel.Id.Name} rejects the settings with {error.Type.Name}: {error.Message ?? "the validator gave no message."}")
             : null;
 
-    private async ValueTask<Error?> NamedUsersErrorAsync(SubscriptionDraft draft, SubscriptionRecipients recipients, CancellationToken ct)
+    private async ValueTask<Failure?> NamedUsersErrorAsync(SubscriptionDraft draft, SubscriptionRecipients recipients, CancellationToken ct)
     {
         if (draft.Kind != SubscriptionKind.Channel || recipients.Kind != RecipientKind.NamedUsers)
         {
@@ -219,9 +219,9 @@ internal sealed class SubscriptionManager(
         }
 
         var profiles = await directory.GetUsersAsync(recipients.Users, ct);
-        if (profiles.IsError)
+        if (profiles.IsFailure)
         {
-            return profiles.Error;
+            return profiles.Failure;
         }
 
         var unknownPosition = recipients.Users.Index()
@@ -235,16 +235,16 @@ internal sealed class SubscriptionManager(
             : null;
     }
 
-    private async ValueTask<Error?> ConflictAsync(
+    private async ValueTask<Failure?> ConflictAsync(
         SubscriptionDraft draft, SubscriptionRecipients recipients, Guid? updated, CancellationToken ct)
     {
         CompanyId? companyOfTheUser = null;
         if (draft.Owner.User is { } user)
         {
             var profile = await ProfileOfAsync(user, ct);
-            if (profile.IsError)
+            if (profile.IsFailure)
             {
-                return profile.Error;
+                return profile.Failure;
             }
 
             companyOfTheUser = profile.Value?.Company;
@@ -253,9 +253,9 @@ internal sealed class SubscriptionManager(
         var company = draft.Owner.Company ?? companyOfTheUser;
         var existing = await store.FindForDeliveryAsync(
             draft.Type, company is { } c ? [c] : [], draft.Owner.User is { } u ? [u] : [], ct);
-        if (existing.IsError)
+        if (existing.IsFailure)
         {
-            return existing.Error;
+            return existing.Failure;
         }
 
         foreach (var subscription in existing.Value)
@@ -269,8 +269,8 @@ internal sealed class SubscriptionManager(
         return null;
     }
 
-    private static Error ConflictWith(Subscription stored, SubscriptionDraft draft, SubscriptionRecipients recipients, CompanyId? companyOfTheUser) =>
-        new(Errors.Conflict, IsLockedByAMandatorySubscription(stored, draft, recipients, companyOfTheUser)
+    private static Failure ConflictWith(Subscription stored, SubscriptionDraft draft, SubscriptionRecipients recipients, CompanyId? companyOfTheUser) =>
+        new(FailureTypes.Conflict, IsLockedByAMandatorySubscription(stored, draft, recipients, companyOfTheUser)
             ? $"The mandatory subscription {stored.Id} of the level {stored.Owner.Level} for the channel {stored.Channel?.Name} locks this channel for each lower level (rule 2.4.5). An opt-out for all channels is allowed."
             : $"The owner already has the subscription {stored.Id} for the message type {stored.Type.Name}, which conflicts with the change (rules 2.4.1 to 2.4.3). Update or delete that subscription.");
 
@@ -308,7 +308,7 @@ internal sealed class SubscriptionManager(
         }
     }
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 
-    private static Error NotFound(Guid id) => new(Errors.NotFound, $"The store has no subscription with the id {id}.");
+    private static Failure NotFound(Guid id) => new(FailureTypes.NotFound, $"The store has no subscription with the id {id}.");
 }

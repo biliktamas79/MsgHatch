@@ -54,7 +54,7 @@ public sealed partial class OutboxDispatcherUnitTests
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(call =>
         {
             sent.TrySetResult(call.ArgAt<OutgoingMessage>(0));
-            return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1"));
+            return ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1"));
         });
         await using var consumer = BuildProcess(outbox, MsgHatchRoles.Consumer);
         await using var publisher = BuildProcess(

@@ -102,7 +102,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
     {
         // Arrange
         const string message = "The subscription does not exist.";
-        Queries.GetSubscriptionAsync(Id, Arg.Any<CancellationToken>()).Returns(Fail<Subscription>(Errors.NotFound, message));
+        Queries.GetSubscriptionAsync(Id, Arg.Any<CancellationToken>()).Returns(Fail<Subscription>(FailureTypes.NotFound, message));
 
         // Act
         var cut = RenderEdit();
@@ -116,7 +116,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
     public void Render_ChannelsUnavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelDescriptor>>(Errors.Unavailable));
+        Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelDescriptor>>(FailureTypes.Unavailable));
 
         // Act
         var cut = RenderEdit();
@@ -203,7 +203,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
         // Arrange
         const string number = "456";
         Commands.UpdateAsync(Id, _stored.Revision, Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(
-            ErrorOr<Subscription>.ForError(new Error(Errors.Conflict, $"The stored revision of subscription {Id} is 5, not the expected {_stored.Revision}. Read the subscription again."))));
+            FailureOr<Subscription>.ForFailure(new Failure(FailureTypes.Conflict, $"The stored revision of subscription {Id} is 5, not the expected {_stored.Revision}. Read the subscription again."))));
         var cut = RenderEdit();
         cut.Find("#msghatch-edit-settings").Change($$"""{"number":"{{number}}"}""");
         Queries.GetSubscriptionAsync(Id, Arg.Any<CancellationToken>()).Returns(Ok(Subscription(settings: new FaxSettings("789"), revision: 5)));
@@ -226,7 +226,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
         // Arrange
         const string message = "A mandatory subscription must be a default or company subscription with the recipients ScopeUsers. It has the level User and the recipients ScopeUsers.";
         Commands.UpdateAsync(Id, _stored.Revision, Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>())
-            .Returns(Fail<Subscription>(Errors.ValidationFailed, message));
+            .Returns(Fail<Subscription>(FailureTypes.ValidationFailed, message));
         var cut = RenderEdit();
 
         // Act
@@ -318,7 +318,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
     public void ClickDelete_Confirmed_DeletesTheSubscriptionAndOpensTheList()
     {
         // Arrange
-        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = RenderEdit();
         cut.Find("[data-action=delete]").Click();
 
@@ -364,7 +364,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
     public async Task ClickDelete_ConfirmedAndThePageClosesBeforeADeleteThatSucceedsEnds_OpensNoList_D384()
     {
         // Arrange
-        var delete = CallUntilTheClose.Of(Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()), (Error?)null);
+        var delete = CallUntilTheClose.Of(Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()), (Failure?)null);
         var cut = RenderEdit();
         cut.Find("[data-action=delete]").Click();
         var deleting = cut.Find("[data-action=confirm-delete]").ClickAsync(new MouseEventArgs());
@@ -416,7 +416,7 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
         // Arrange
         var question = JSInterop.Setup<bool>("confirm", static _ => true);
         question.SetResult(false);
-        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = RenderEdit();
         cut.Find("#msghatch-edit-settings").Change("""{"number":"456"}""");
         cut.Find("[data-action=delete]").Click();

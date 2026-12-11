@@ -35,17 +35,17 @@ public sealed record RegistryChannelResponse(
             channel.Entry is { } entry ? ChannelEntryResponse.From(entry) : null);
     }
 
-    /// <summary>Gives the channel of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the channel of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The channel, or an error.</returns>
-    public ErrorOr<RegistryChannel> ToChannel()
+    public FailureOr<RegistryChannel> ToChannel()
     {
         var id = WireValues.ChannelOf(Id);
         var current = Current?.ToState();
         var entry = Entry?.ToEntry();
-        return id.IsError ? id.Error
+        return id.IsFailure ? id.Failure
             : Name is null ? WireValues.Invalid($"The channel {Id} of the response must have a name, not null.")
-            : current is { IsError: true } ? current.Value.Error
-            : entry is { IsError: true } ? entry.Value.Error
+            : current is { IsFailure: true } ? current.Value.Failure
+            : entry is { IsFailure: true } ? entry.Value.Failure
             : new RegistryChannel(id.Value, Name, Description, Features, Enabled, Revision, current?.Value, entry?.Value);
     }
 }
@@ -108,13 +108,13 @@ public sealed record ChannelStateResponse(
 
     /// <summary>
     /// Gives the state row of the body. A channel name that is not valid, or a <c>Down</c> row with no reason, gives
-    /// <see cref="Errors.SerializationFailed"/> (D228).
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The state row, or an error.</returns>
-    public ErrorOr<ChannelState> ToState()
+    public FailureOr<ChannelState> ToState()
     {
         var channel = WireValues.ChannelOf(Channel);
-        return channel.IsError ? channel.Error
+        return channel.IsFailure ? channel.Failure
             : Kind == ChannelStateKind.Down && Reason is null ? WireValues.Invalid($"A Down state row must have a reason, not null. The row {Version} of the channel {Channel} has none.")
             : new ChannelState(
                 channel.Value, Version, Kind, SinceUtc, PreviousKind,
@@ -141,13 +141,13 @@ public sealed record ChannelCheckResponse(string Channel, int? ErrorCode, string
 
     /// <summary>
     /// Gives the check of the body. A channel name that is not valid, or an error code with no error name or an error name
-    /// with no error code, gives <see cref="Errors.SerializationFailed"/> (D228).
+    /// with no error code, gives <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The check, or an error.</returns>
-    public ErrorOr<ChannelCheck> ToCheck()
+    public FailureOr<ChannelCheck> ToCheck()
     {
         var channel = WireValues.ChannelOf(Channel);
-        return channel.IsError ? channel.Error
+        return channel.IsFailure ? channel.Failure
             : ErrorCode is null != ErrorName is null ? WireValues.Invalid($"A failed check must have both an error code and an error name, and a passed check neither. The check of the channel {Channel} has only one of them.")
             : new ChannelCheck(channel.Value, ErrorCode, ErrorName, Changed);
     }
@@ -180,15 +180,15 @@ public sealed partial record RegistryMessageTypeResponse(
             type.Entry is { } entry ? MessageTypeEntryResponse.From(entry) : null);
     }
 
-    /// <summary>Gives the message type of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the message type of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The message type, or an error.</returns>
-    public ErrorOr<RegistryMessageType> ToMessageType()
+    public FailureOr<RegistryMessageType> ToMessageType()
     {
         var type = WireValues.MessageTypeOf(Name);
         var channels = WireValues.ChannelsOf(Channels);
         var disabled = WireValues.ChannelsOf(DisabledChannels);
         var entry = Entry?.ToEntry();
-        return (type.Error ?? channels.Error ?? disabled.Error ?? entry?.Error) is { } invalid
+        return (type.Failure ?? channels.Failure ?? disabled.Failure ?? entry?.Failure) is { } invalid
             ? invalid
             : new RegistryMessageType(type.Value, DisplayName, Description, channels.Value, Enabled, disabled.Value, Revision, entry?.Value);
     }
@@ -217,12 +217,12 @@ public sealed record ChannelEntryResponse(
         return new ChannelEntryResponse(entry.Channel.Name, entry.DisplayName, entry.Description, entry.Enabled, entry.Revision, entry.LastModifiedAtUtc);
     }
 
-    /// <summary>Gives the entry of the body. A channel name that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the entry of the body. A channel name that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The entry, or an error.</returns>
-    public ErrorOr<ChannelEntry> ToEntry()
+    public FailureOr<ChannelEntry> ToEntry()
     {
         var channel = WireValues.ChannelOf(Channel);
-        return channel.IsError ? channel.Error : new ChannelEntry(channel.Value, DisplayName, Description, Enabled, Revision, LastModifiedAtUtc);
+        return channel.IsFailure ? channel.Failure : new ChannelEntry(channel.Value, DisplayName, Description, Enabled, Revision, LastModifiedAtUtc);
     }
 }
 
@@ -256,14 +256,14 @@ public sealed partial record MessageTypeEntryResponse(
 
     /// <summary>
     /// Gives the entry of the body. A message type name or a channel name that is not valid, or no list of disabled channels,
-    /// gives <see cref="Errors.SerializationFailed"/> (D228).
+    /// gives <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The entry, or an error.</returns>
-    public ErrorOr<MessageTypeEntry> ToEntry()
+    public FailureOr<MessageTypeEntry> ToEntry()
     {
         var type = WireValues.MessageTypeOf(Type);
         var disabled = WireValues.ChannelsOf(DisabledChannels);
-        return (type.Error ?? disabled.Error) is { } invalid
+        return (type.Failure ?? disabled.Failure) is { } invalid
             ? invalid
             : new MessageTypeEntry(type.Value, DisplayName, Description, Enabled, disabled.Value, Revision, LastModifiedAtUtc);
     }

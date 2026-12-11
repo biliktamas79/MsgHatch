@@ -7,17 +7,17 @@ namespace MsgHatch.Tests.Unit.Failures;
 /// <summary>The rule of the exception classifiers of a client (D141): the first result that is not null wins.</summary>
 public sealed class ExceptionClassifiersUnitTests
 {
-    public static TheoryData<string, ErrorType?[], int?, int[]> ClassifyRows => new()
+    public static TheoryData<string, FailureType?[], int?, int[]> ClassifyRows => new()
     {
         { "No classifier", [], null, [] },
         { "Only classifiers that do not know the exception", [null, null], null, [1, 1] },
-        { "The first classifier that knows the exception wins", [null, Errors.Conflict, Errors.Rejected], 409, [1, 1, 0] },
+        { "The first classifier that knows the exception wins", [null, FailureTypes.Conflict, FailureTypes.Rejected], 409, [1, 1, 0] },
     };
 
     [Theory]
     [MemberData(nameof(ClassifyRows))]
     public void Classify_ClassifiersInTheirOrder_GivesTheFirstErrorTypeThatIsNotNull(
-        string row, ErrorType?[] results, int? expectedCode, int[] expectedCalls)
+        string row, FailureType?[] results, int? expectedCode, int[] expectedCalls)
     {
         // Arrange
         IExceptionClassifier<TestClient>[] classifiers = [.. results.Select(AClassifier)];
@@ -32,7 +32,7 @@ public sealed class ExceptionClassifiersUnitTests
         Assert.Equal(expectedCalls, calls);
     }
 
-    private static IExceptionClassifier<TestClient> AClassifier(ErrorType? result)
+    private static IExceptionClassifier<TestClient> AClassifier(FailureType? result)
     {
         var classifier = Substitute.For<IExceptionClassifier<TestClient>>();
         classifier.Classify(default!).ReturnsForAnyArgs(result);

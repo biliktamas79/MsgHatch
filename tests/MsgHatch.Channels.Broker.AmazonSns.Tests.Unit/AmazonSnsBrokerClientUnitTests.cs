@@ -205,7 +205,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await client.PublishAsync(APublish() with { ContentType = "Broker:OtherMessage" }, Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound, result.Error?.Type);
+        Assert.Equal(FailureTypes.NotFound, result.Failure?.Type);
         Assert.Empty(_sns.ReceivedCalls());
     }
 
@@ -266,7 +266,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await Client.PublishAsync(APublish(headers: HeadersOf(count: 11)), Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         Assert.Empty(_sns.ReceivedCalls());
     }
 
@@ -278,7 +278,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await Client.PublishAsync(APublish(headers: new Dictionary<string, string> { [name] = "value" }), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed, 0), (row, result.Error?.Type, _sns.ReceivedCalls().Count()));
+        Assert.Equal((row, FailureTypes.ValidationFailed, 0), (row, result.Failure?.Type, _sns.ReceivedCalls().Count()));
     }
 
     [Theory]
@@ -292,7 +292,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await Client.PublishAsync(APublish(headers: new Dictionary<string, string> { [name] = "value" }), Ct);
 
         // Assert
-        Assert.Equal((row, (Error?)null), (row, result.IsError ? result.Error : null));
+        Assert.Equal((row, (Failure?)null), (row, result.IsFailure ? result.Failure : null));
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(r => r.MessageAttributes.ContainsKey(name)), Ct);
     }
 
@@ -304,8 +304,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await Client.PublishAsync(APublish(headers: new Dictionary<string, string> { ["x-source"] = value }), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed, 0), (row, result.Error?.Type, _sns.ReceivedCalls().Count()));
-        Assert.DoesNotContain("order", result.Error?.Message ?? "order", StringComparison.Ordinal);
+        Assert.Equal((row, FailureTypes.ValidationFailed, 0), (row, result.Failure?.Type, _sns.ReceivedCalls().Count()));
+        Assert.DoesNotContain("order", result.Failure?.Message ?? "order", StringComparison.Ordinal);
     }
 
     [Fact]
@@ -318,20 +318,20 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await Client.PublishAsync(APublish(headers: new Dictionary<string, string> { ["x-source"] = value }), Ct);
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed, 0), (result.Error?.Type, _sns.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.ValidationFailed, 0), (result.Failure?.Type, _sns.ReceivedCalls().Count()));
     }
 
     [Fact]
     public async Task PublishAsync_SnsExceptionWithAHeaderValue_ReturnsAnErrorMessageWithNoHeaderValue()
     {
         // Arrange
-        Driver.Fails(Errors.Rejected);
+        Driver.Fails(FailureTypes.Rejected);
 
         // Act
         var result = await Client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.DoesNotContain("x-secret", result.Error?.Message ?? "x-secret", StringComparison.Ordinal);
+        Assert.DoesNotContain("x-secret", result.Failure?.Message ?? "x-secret", StringComparison.Ordinal);
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
     }
 
@@ -347,7 +347,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await Client.PublishAsync(publish, Ct);
 
         // Assert
-        Assert.Equal((row, Errors.Rejected), (row, result.Error?.Type));
+        Assert.Equal((row, FailureTypes.Rejected), (row, result.Failure?.Type));
         Assert.Empty(_sns.ReceivedCalls());
     }
 
@@ -362,7 +362,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await Client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, result.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, result.Failure?.Type.Code));
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
     }
 
@@ -377,7 +377,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
     }
 
@@ -394,7 +394,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await client.PublishAsync(APublish(), stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), stop.Token);
     }
 
@@ -445,7 +445,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         Assert.Equal(
             (LogLevel.Critical, 2311, "InvalidClientTokenId", false, false),
             (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains("x-secret", StringComparison.Ordinal),
-                (result.Error?.Message ?? "x-secret").Contains("x-secret", StringComparison.Ordinal)));
+                (result.Failure?.Message ?? "x-secret").Contains("x-secret", StringComparison.Ordinal)));
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
     }
 
@@ -461,7 +461,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal((code, Errors.Unauthenticated), (code, result.Error?.Type));
+        Assert.Equal((code, FailureTypes.Unauthenticated), (code, result.Failure?.Type));
     }
 
     [Fact]
@@ -475,7 +475,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, error?.Type);
     }
 
     [Fact]
@@ -492,7 +492,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         Assert.Equal(
             (LogLevel.Critical, 2312, "ProfileNotFoundException", false, false),
             (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains("x-secret", StringComparison.Ordinal),
-                (result.Error?.Message ?? "x-secret").Contains("x-secret", StringComparison.Ordinal)));
+                (result.Failure?.Message ?? "x-secret").Contains("x-secret", StringComparison.Ordinal)));
         await _sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Ct);
     }
 
@@ -508,7 +508,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var result = await client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal((Errors.CredentialsUnavailable, 0), (result.Error?.Type, handler.Requests));
+        Assert.Equal((FailureTypes.CredentialsUnavailable, 0), (result.Failure?.Type, handler.Requests));
     }
 
     [Fact]
@@ -523,14 +523,14 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.CredentialsUnavailable, 0), (error?.Type, handler.Requests));
+        Assert.Equal((FailureTypes.CredentialsUnavailable, 0), (error?.Type, handler.Requests));
     }
 
     [Fact]
     public async Task PublishAsync_RejectedMessage_LogsNothing()
     {
         // Arrange
-        Driver.Fails(Errors.Rejected);
+        Driver.Fails(FailureTypes.Rejected);
 
         // Act
         await Client.PublishAsync(APublish(), Ct);
@@ -585,7 +585,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var error = await Client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
         await _sns.Received(1).GetTopicAttributesAsync(Arg.Is<GetTopicAttributesRequest>(static r => r.TopicArn == _defaultTopic), Ct);
         await _sns.DidNotReceive().GetTopicAttributesAsync(Arg.Is<GetTopicAttributesRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Arg.Any<CancellationToken>());
     }
@@ -617,7 +617,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, typeof(NotFoundException)), (error?.Type, error?.Exception?.GetType()));
+        Assert.Equal((FailureTypes.Unavailable, typeof(NotFoundException)), (error?.Type, error?.Exception?.GetType()));
     }
 
     [Fact]
@@ -632,7 +632,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         var error = await Client.CheckHealthAsync(stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, error?.Type);
         await _sns.Received(1).GetTopicAttributesAsync(Arg.Is<GetTopicAttributesRequest>(static r => r.TopicArn == _defaultTopic), stop.Token);
         await _sns.DidNotReceive().GetTopicAttributesAsync(Arg.Is<GetTopicAttributesRequest>(static r => r.TopicArn == _topicOfTheTestMessage), Arg.Any<CancellationToken>());
     }
@@ -654,8 +654,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
 
         // Assert
         Assert.Equal(
-            (row, Errors.RateLimited, expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null),
-            (row, result.Error?.Type, result.Error?.RetryAfter));
+            (row, FailureTypes.RateLimited, expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null),
+            (row, result.Failure?.Type, result.Failure?.RetryAfter));
     }
 
     private static AmazonSimpleNotificationServiceException AnHttpError(int statusCode) =>

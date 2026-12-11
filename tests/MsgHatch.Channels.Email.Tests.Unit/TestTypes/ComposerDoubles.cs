@@ -47,16 +47,16 @@ public sealed class ComposerDoubles
 
     public List<(TestPayload Payload, TemplateRequest Request, CultureInfo Culture)> Renders { get; } = [];
 
-    public Func<MessageRoute[], ErrorOr<IReadOnlyList<TestPayload>>> LoadResult { get; set; } =
-        static routes => ErrorOr<IReadOnlyList<TestPayload>>.ForValue([.. routes.Select(static route => new TestPayload(route.Target.Id))]);
+    public Func<MessageRoute[], FailureOr<IReadOnlyList<TestPayload>>> LoadResult { get; set; } =
+        static routes => FailureOr<IReadOnlyList<TestPayload>>.ForValue([.. routes.Select(static route => new TestPayload(route.Target.Id))]);
 
-    public Func<TemplateRequest, ErrorOr<ITemplate<TestPayload>>> PrepareResult { get; set; }
+    public Func<TemplateRequest, FailureOr<ITemplate<TestPayload>>> PrepareResult { get; set; }
 
     /// <summary>The lookup that found each prepared template. By default, the language and the scope of its request.</summary>
     public Func<TemplateRequest, TemplateLookup> LookupOf { get; set; } =
         static request => new(request.Type, request.Language, request.Scope, request.Part, request.Kind);
 
-    public Func<TemplateRequest, TestPayload, ErrorOr<string>> RenderResult { get; set; } = static (request, payload) =>
+    public Func<TemplateRequest, TestPayload, FailureOr<string>> RenderResult { get; set; } = static (request, payload) =>
         request.Part == "subject" ? $"Subject {payload.Name}"
         : request.Kind == TemplatePartKind.Html ? $"<p>{payload.Name}</p>"
         : $"Text {payload.Name}";
@@ -65,7 +65,7 @@ public sealed class ComposerDoubles
     public EmailSenderOptions? Sender { get; set; }
 
     /// <summary>Composes with the composer of <c>AsEmail</c> from the setup, because the composer type is internal (D380).</summary>
-    public async ValueTask<ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>>> ComposeAsync(params MessageRoute[] routes)
+    public async ValueTask<FailureOr<IReadOnlyList<FailureOr<EmailMessage>>>> ComposeAsync(params MessageRoute[] routes)
     {
         var services = TestHost.CreateServices();
         services.AddMsgHatchWithStores(enableLogging: false).AddTestEvent(m => m.WithPayload<TestPayload>(
@@ -79,14 +79,14 @@ public sealed class ComposerDoubles
             .ComposeAsync(TestMessages.AReceivedMessage(new TestEvent("1001")), routes, TestContext.Current.CancellationToken);
     }
 
-    public ErrorOr<ITemplate<TestPayload>> TheTemplate(TemplateRequest request) =>
-        ErrorOr<ITemplate<TestPayload>>.ForValue(new RecordingTemplate(this, request));
+    public FailureOr<ITemplate<TestPayload>> TheTemplate(TemplateRequest request) =>
+        FailureOr<ITemplate<TestPayload>>.ForValue(new RecordingTemplate(this, request));
 
     private sealed class RecordingTemplate(ComposerDoubles doubles, TemplateRequest request) : ITemplate<TestPayload>
     {
         public TemplateLookup Lookup => doubles.LookupOf(request);
 
-        public ValueTask<ErrorOr<string>> RenderAsync(TestPayload payload, CultureInfo culture, CancellationToken ct)
+        public ValueTask<FailureOr<string>> RenderAsync(TestPayload payload, CultureInfo culture, CancellationToken ct)
         {
             doubles.Renders.Add((payload, request, culture));
             return ValueTask.FromResult(doubles.RenderResult(request, payload));

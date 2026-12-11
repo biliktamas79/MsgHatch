@@ -12,7 +12,7 @@ namespace MsgHatch.Caching.FusionCache;
 /// the format of the cached tenants, so a distributed level of the named FusionCache stores the list with each serializer of
 /// FusionCache. The key of each entry ends with the version of that format. While the memory level keeps the bytes of an
 /// entry, the backend reads them one time only. With a FusionCache backplane, a remove also reaches the other processes.
-/// Each exception of FusionCache becomes an <see cref="Error"/>. It is thread-safe.
+/// Each exception of FusionCache becomes a <see cref="Failure"/>. It is thread-safe.
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
 public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITenantCacheBackend
@@ -25,12 +25,12 @@ public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITen
     private readonly ConditionalWeakTable<byte[], IReadOnlyList<TenantEntry>> _listsOfTheBytesInMemory = new();
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct)
     {
         try
         {
             var cached = await _cache.TryGetAsync<byte[]>(TenantCacheFormat.KeyOf(key), token: ct);
-            return ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(cached.HasValue ? ReadOnceWhileInMemory(cached.Value) : null);
+            return FailureOr<IReadOnlyList<TenantEntry>?>.ForValue(cached.HasValue ? ReadOnceWhileInMemory(cached.Value) : null);
         }
         catch (Exception exception)
         {
@@ -39,7 +39,7 @@ public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITen
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
+    public async ValueTask<Failure?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
     {
         try
         {
@@ -53,7 +53,7 @@ public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITen
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> RemoveAsync(string key, CancellationToken ct)
+    public async ValueTask<Failure?> RemoveAsync(string key, CancellationToken ct)
     {
         try
         {
@@ -77,8 +77,8 @@ public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITen
         return tenants;
     }
 
-    private static Error ErrorOf(Exception exception, CancellationToken ct) =>
+    private static Failure ErrorOf(Exception exception, CancellationToken ct) =>
         exception is OperationCanceledException && ct.IsCancellationRequested
-            ? new Error(Errors.OperationCancelled, "The FusionCache call was cancelled.", exception)
-            : new Error(Errors.Unavailable, $"FusionCache failed with {exception.GetType().Name}.", exception);
+            ? new Failure(FailureTypes.OperationCancelled, "The FusionCache call was cancelled.", exception)
+            : new Failure(FailureTypes.Unavailable, $"FusionCache failed with {exception.GetType().Name}.", exception);
 }

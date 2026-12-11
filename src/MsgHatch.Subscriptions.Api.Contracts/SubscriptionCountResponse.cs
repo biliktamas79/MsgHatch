@@ -17,13 +17,13 @@ public sealed record SubscriptionCountResponse(string MessageType, SubscriptionL
         return new SubscriptionCountResponse(count.Type.Name, count.Level, count.Count);
     }
 
-    /// <summary>Gives the count of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the count of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The count, or an error.</returns>
-    public ErrorOr<SubscriptionCount> ToCount()
+    public FailureOr<SubscriptionCount> ToCount()
     {
         var type = WireValues.MessageTypeOf(MessageType);
         var level = WireValues.EnumOf(Level, "level");
-        return type.Error ?? level.Error ?? (Count < 1 ? WireValues.Invalid($"The count of the message type {MessageType} at the level {Level} must be 1 or more. It is {Count}.") : null)
-            ?? (ErrorOr<SubscriptionCount>)new SubscriptionCount(type.Value, Level, Count);
+        return type.Failure ?? level.Failure ?? (Count < 1 ? WireValues.Invalid($"The count of the message type {MessageType} at the level {Level} must be 1 or more. It is {Count}.") : null)
+            ?? (FailureOr<SubscriptionCount>)new SubscriptionCount(type.Value, Level, Count);
     }
 }

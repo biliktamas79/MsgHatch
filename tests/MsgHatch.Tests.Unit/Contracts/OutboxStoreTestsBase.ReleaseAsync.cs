@@ -110,7 +110,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var released = await Store.ReleaseAsync([leased], Now, Ct);
 
         // Assert
-        Assert.Equal((false, 0, 0), (released.IsError, released.Value, (await TestData.GetStoredAsync(Ct)).Count));
+        Assert.Equal((false, 0, 0), (released.IsFailure, released.Value, (await TestData.GetStoredAsync(Ct)).Count));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var released = await Store.ReleaseAsync([], Now, Ct);
 
         // Assert
-        Assert.Equal((false, 0), (released.IsError, released.Value));
+        Assert.Equal((false, 0), (released.IsFailure, released.Value));
     }
 
     [Fact]

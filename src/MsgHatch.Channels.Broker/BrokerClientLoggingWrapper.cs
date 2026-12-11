@@ -13,7 +13,7 @@ internal sealed class BrokerClientLoggingWrapper(IBrokerClient inner, ILogger<Br
     : IBrokerClient
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.PublishAsync(publish, ct);
@@ -22,7 +22,7 @@ internal sealed class BrokerClientLoggingWrapper(IBrokerClient inner, ILogger<Br
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.CheckHealthAsync(ct);
@@ -30,13 +30,13 @@ internal sealed class BrokerClientLoggingWrapper(IBrokerClient inner, ILogger<Br
         return error;
     }
 
-    private void LogPublish(Guid messageId, string? tenant, ErrorOr<PublishReceipt> result, double elapsedMs)
+    private void LogPublish(Guid messageId, string? tenant, FailureOr<PublishReceipt> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.PublishFailed(
-                level, messageId, tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, messageId, tenant, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -44,7 +44,7 @@ internal sealed class BrokerClientLoggingWrapper(IBrokerClient inner, ILogger<Br
         }
     }
 
-    private void LogCheckHealth(Error? error, double elapsedMs)
+    private void LogCheckHealth(Failure? error, double elapsedMs)
     {
         if (error is null)
         {
@@ -52,7 +52,7 @@ internal sealed class BrokerClientLoggingWrapper(IBrokerClient inner, ILogger<Br
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.CheckHealthFailed(level, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
     }

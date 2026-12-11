@@ -78,7 +78,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
 
         // Assert
         var message = await startTls.MessageAsync(MessageIdOf(id), Ct);
-        Assert.Equal((false, "shop"), (result.IsError, message.Username));
+        Assert.Equal((false, "shop"), (result.IsFailure, message.Username));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
 
         // Assert
         var message = await implicitTls.MessageAsync(MessageIdOf(id), Ct);
-        Assert.Equal((false, MessageIdOf(id)), (result.IsError, message.MessageId));
+        Assert.Equal((false, MessageIdOf(id)), (result.IsFailure, message.MessageId));
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, expectedCode), (row, result.Error?.Type.Code));
+        Assert.Equal((row, expectedCode), (row, result.Failure?.Type.Code));
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, error?.Type);
     }
 
     [Theory]
@@ -137,7 +137,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal((mailpit, (Error?)null), (mailpit, error));
+        Assert.Equal((mailpit, (Failure?)null), (mailpit, error));
     }
 
     private static string MessageIdOf(Guid id) => $"{id:D}@example.com";

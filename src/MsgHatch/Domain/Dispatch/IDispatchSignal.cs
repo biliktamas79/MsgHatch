@@ -13,7 +13,7 @@ public interface IDispatchSignal
     /// <param name="topic">The topic.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null for a success, else the error.</returns>
-    ValueTask<Error?> NotifyAsync(DispatchTopic topic, CancellationToken ct);
+    ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct);
 
     /// <summary>
     /// Waits for a notification of a topic. A notification after the last wait for the topic, also before the first
@@ -22,8 +22,8 @@ public interface IDispatchSignal
     /// <param name="topic">The topic.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// Null for a notification, <see cref="Errors.OperationCancelled"/> when the token is cancelled, or another error
+    /// Null for a notification, <see cref="FailureTypes.OperationCancelled"/> when the token is cancelled, or another error
     /// when the signal does not work.
     /// </returns>
-    ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct);
+    ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct);
 }

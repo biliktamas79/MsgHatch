@@ -42,7 +42,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0, 0),
+            (HttpStatusCode.Forbidden, (int?)FailureTypes.Rejected.Code, 0, 0),
             (response.StatusCode, await ErrorCodeOf(response), host.T2Calls.Count(), host.Calls.Count()));
     }
 
@@ -58,7 +58,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (row, HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0),
+            (row, HttpStatusCode.Forbidden, (int?)FailureTypes.Rejected.Code, 0),
             (row, response.StatusCode, await ErrorCodeOf(response), host.T2Calls.Count() + host.Calls.Count()));
     }
 
@@ -73,8 +73,8 @@ public sealed partial class DeliveryEndpointsUnitTests
             asked.Add((caller.Identity?.Name, tenant));
             return ValueTask.FromResult(true);
         });
-        host.T2Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
-        host.Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
+        host.T2Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
+        host.Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
         (string?, TenantId?) expected = (DeliveryHost.CallerName, tenant is null ? null : new TenantId(tenant));
 
         // Act
@@ -101,7 +101,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0, 0),
             (response.StatusCode, await ErrorCodeOf(response), asked, host.T2Calls.Count() + host.Calls.Count()));
     }
 
@@ -121,7 +121,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0, 0),
             (response.StatusCode, await ErrorCodeOf(response), asked, host.T2Calls.Count() + host.Calls.Count()));
     }
 
@@ -136,7 +136,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0),
+            (HttpStatusCode.Forbidden, (int?)FailureTypes.Rejected.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), host.T2Calls.Count()));
     }
 
@@ -157,7 +157,7 @@ public sealed partial class DeliveryEndpointsUnitTests
                 return Substitute.For<IDeliveryQueries>();
             });
         });
-        host.T2Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
+        host.T2Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
 
         // Act
         var response = await host.Client.GetAsync(new Uri($"/delivery/channels?tenantId={tenant}", UriKind.Relative), Ct);
@@ -174,29 +174,29 @@ public sealed partial class DeliveryEndpointsUnitTests
         // Arrange
         await using var host = await DeliveryHost.StartAsync(
             configureOverview: DeliveryHost.AllowEachTenant,
-            services: static services => services.AddSingleton(ASourceThatFails(new Error(Errors.Unavailable, "The tenant database is down."))));
+            services: static services => services.AddSingleton(ASourceThatFails(new Failure(FailureTypes.Unavailable, "The tenant database is down."))));
 
         // Act
         var response = await host.Client.GetAsync(new Uri("/delivery/channels?tenantId=t2", UriKind.Relative), Ct);
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.ServiceUnavailable, (int?)Errors.Unavailable.Code, 0),
+            (HttpStatusCode.ServiceUnavailable, (int?)FailureTypes.Unavailable.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), host.T2Calls.Count()));
     }
 
     private static ITenantSource ASourceWithOnly(TenantId tenant)
     {
         var source = Substitute.For<ITenantSource>();
-        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
-        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(false)));
+        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
         return source;
     }
 
-    private static ITenantSource ASourceThatFails(Error error)
+    private static ITenantSource ASourceThatFails(Failure error)
     {
         var source = Substitute.For<ITenantSource>();
-        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(error)));
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForFailure(error)));
         return source;
     }
 
@@ -210,6 +210,6 @@ public sealed partial class DeliveryEndpointsUnitTests
         var response = await host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/pause", "{}"), Ct);
 
         // Assert
-        Assert.Equal((HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0), (response.StatusCode, await ErrorCodeOf(response), host.Calls.Count()));
+        Assert.Equal((HttpStatusCode.Forbidden, (int?)FailureTypes.Rejected.Code, 0), (response.StatusCode, await ErrorCodeOf(response), host.Calls.Count()));
     }
 }

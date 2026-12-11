@@ -53,7 +53,7 @@ internal sealed class TrafficMonitor(
         }
     }
 
-    public ValueTask<ErrorOr<IReadOnlyList<TrafficScope>>> GetScopesAsync(CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<TrafficScope>>> GetScopesAsync(CancellationToken ct)
     {
         lock (_lock)
         {
@@ -65,11 +65,11 @@ internal sealed class TrafficMonitor(
                     .Select(static pair => new TrafficScope(
                         pair.Key.Tenant?.Value, CanWatchTenant: true, [.. pair.Value.Companies.Order(StringComparer.Ordinal)])),
             ];
-            return ValueTask.FromResult<ErrorOr<IReadOnlyList<TrafficScope>>>(ErrorOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
+            return ValueTask.FromResult<FailureOr<IReadOnlyList<TrafficScope>>>(FailureOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
         }
     }
 
-    public async IAsyncEnumerable<ErrorOr<TrafficSecond>> WatchAsync(
+    public async IAsyncEnumerable<FailureOr<TrafficSecond>> WatchAsync(
         string? tenant, string? company, [EnumeratorCancellation] CancellationToken ct)
     {
         if (TrafficRules.CheckScope(tenant, company) is { } error)

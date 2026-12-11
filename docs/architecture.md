@@ -36,7 +36,7 @@ flowchart TD
 
 - `AcceptAsync` writes the event into the inbox, and returns. The inbox loop then runs the pipeline for each claimed event (D12).
 - `ProcessAsync` runs the pipeline at once, with no inbox row. A caller uses it when its source is a resilient broker that delivers the event again after an error (D12).
-- In a host with an `ITenantSource`, `AcceptAsync` and `ProcessAsync` ask the source for the tenant of each event with a tenant, before the first keyed resolve. With the default `Refuse` of `InboxOptions.UnknownTenant`, an unknown tenant gives `Errors.NotFound`, and with `Store`, the event goes on with the Warning event 1014 (D479, D480, D492). A claimed inbox message gets no check, because it is already in the store.
+- In a host with an `ITenantSource`, `AcceptAsync` and `ProcessAsync` ask the source for the tenant of each event with a tenant, before the first keyed resolve. With the default `Refuse` of `InboxOptions.UnknownTenant`, an unknown tenant gives `FailureTypes.NotFound`, and with `Store`, the event goes on with the Warning event 1014 (D479, D480, D492). A claimed inbox message gets no check, because it is already in the store.
 - The inbound adapter `MsgHatch.Inbound.MassTransit` gives each event of a MassTransit bus to `ProcessAsync` or to `AcceptAsync` by its mode, with no consumer of the host for each message type (D415, D418).
 - The router gives one route for each target and channel. The router of `MsgHatch.Subscriptions` resolves the subscriptions of the default, the company, and the user level.
 - The composer of each channel builds one outgoing message for each route. The outbox stores each message. The event consumer does not send (D101).

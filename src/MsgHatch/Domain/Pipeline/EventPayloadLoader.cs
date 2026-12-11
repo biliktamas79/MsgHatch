@@ -11,10 +11,10 @@ namespace MsgHatch.Domain.Pipeline;
 /// <typeparam name="TEvent">The type of the domain event, which is also the payload type.</typeparam>
 internal sealed class EventPayloadLoader<TEvent> : IPayloadLoader<TEvent, TEvent>
 {
-    public ValueTask<ErrorOr<IReadOnlyList<TEvent>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<TEvent>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<TEvent>>.ForValue([.. Enumerable.Repeat(message.Event, routes.Length)]));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<TEvent>>.ForValue([.. Enumerable.Repeat(message.Event, routes.Length)]));
     }
 }

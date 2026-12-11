@@ -26,7 +26,7 @@ public abstract class TemplateEditorBase : ComponentBase
     [Parameter]
     public EventCallback<string> TextChanged { get; set; }
 
-    /// <summary>The issues that the page found, for example the message of <see cref="Errors.TemplateInvalid"/> from a save.</summary>
+    /// <summary>The issues that the page found, for example the message of <see cref="FailureTypes.TemplateInvalid"/> from a save.</summary>
     [Parameter]
     public IReadOnlyList<TemplateIssue> Issues { get; set; } = [];
 
@@ -62,6 +62,6 @@ public abstract class TemplateEditorBase : ComponentBase
     /// <param name="text">The text of the draft.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The issues of the text, an empty list for a text that passes, or the error of the check.</returns>
-    protected ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(string text, CancellationToken ct) =>
+    protected ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckAsync(string text, CancellationToken ct) =>
         Services.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None).CheckTemplateAsync(Lookup, text, ct);
 }

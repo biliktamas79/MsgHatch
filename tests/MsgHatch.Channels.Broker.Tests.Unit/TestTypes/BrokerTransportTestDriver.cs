@@ -36,20 +36,20 @@ public sealed class BrokerTransportTestDriver : ITransportTestDriver, IDisposabl
     public PublishReceipt Succeeds()
     {
         var receipt = new PublishReceipt("broker-1");
-        Client.PublishAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(receipt));
+        Client.PublishAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(receipt));
         return receipt;
     }
 
-    public void Fails(ErrorType type) =>
-        Client.PublishAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(type)));
+    public void Fails(FailureType type) =>
+        Client.PublishAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(type)));
 
     public void WaitsUntilCancelled() =>
         Client.PublishAsync(default, default)
-            .ReturnsForAnyArgs(static call => new ValueTask<ErrorOr<PublishReceipt>>(WaitUntilCancelledAsync(call.ArgAt<CancellationToken>(1))));
+            .ReturnsForAnyArgs(static call => new ValueTask<FailureOr<PublishReceipt>>(WaitUntilCancelledAsync(call.ArgAt<CancellationToken>(1))));
 
-    private static async Task<ErrorOr<PublishReceipt>> WaitUntilCancelledAsync(CancellationToken ct)
+    private static async Task<FailureOr<PublishReceipt>> WaitUntilCancelledAsync(CancellationToken ct)
     {
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return new Error(Errors.OperationCancelled);
+        return new Failure(FailureTypes.OperationCancelled);
     }
 }

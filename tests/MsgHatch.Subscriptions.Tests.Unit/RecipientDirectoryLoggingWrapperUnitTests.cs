@@ -45,9 +45,9 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
             var rows = new TheoryData<string, int, LogLevel, int>();
             foreach (var (operation, eventId) in new[] { ("GetUsers", 1113), ("GetCompanyUsers", 1115), ("GetCompany", 1117) })
             {
-                rows.Add(operation, Errors.Unavailable.Code, LogLevel.Warning, eventId);
-                rows.Add(operation, Errors.NotFound.Code, LogLevel.Error, eventId);
-                rows.Add(operation, Errors.OperationCancelled.Code, LogLevel.Information, eventId);
+                rows.Add(operation, FailureTypes.Unavailable.Code, LogLevel.Warning, eventId);
+                rows.Add(operation, FailureTypes.NotFound.Code, LogLevel.Error, eventId);
+                rows.Add(operation, FailureTypes.OperationCancelled.Code, LogLevel.Information, eventId);
             }
 
             return rows;
@@ -69,7 +69,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         var result = await CallAsync(scope.ServiceProvider.GetRequiredKeyedService<IRecipientDirectory>(_t1), operation);
 
         // Assert
-        Assert.Equal((operation, true, (Error?)null), (operation, ReferenceEquals(expected, result.Value), result.Error));
+        Assert.Equal((operation, true, (Failure?)null), (operation, ReferenceEquals(expected, result.Value), result.Failure));
         await ReceivedOneCallAsync(inner, operation);
     }
 
@@ -78,7 +78,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
     public async Task Operation_InnerError_ReturnsTheSameError(string operation)
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var inner = ADirectory(error);
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
@@ -87,7 +87,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         var result = await CallAsync(scope.ServiceProvider.GetRequiredKeyedService<IRecipientDirectory>(_t1), operation);
 
         // Assert
-        Assert.Equal((operation, true), (operation, ReferenceEquals(error, result.Error)));
+        Assert.Equal((operation, true), (operation, ReferenceEquals(error, result.Failure)));
         await ReceivedOneCallAsync(inner, operation);
     }
 
@@ -114,7 +114,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
     public async Task Operation_InnerError_LogsTheLevelOfTheErrorWithItsEventId(string operation, int errorCode, LogLevel level, int eventId)
     {
         // Arrange
-        var inner = ADirectory(new Error(ErrorTypeOf(errorCode)));
+        var inner = ADirectory(new Failure(FailureTypeOf(errorCode)));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -171,7 +171,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
     public async Task CompanyOperation_InnerError_LogsTheCompanyId_D37(string operation, int eventId)
     {
         // Arrange
-        var inner = ADirectory(new Error(Errors.Unavailable));
+        var inner = ADirectory(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -217,21 +217,21 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         Assert.Same(inner, directory);
     }
 
-    private static ErrorType ErrorTypeOf(int code) =>
-        new[] { Errors.Unavailable, Errors.NotFound, Errors.OperationCancelled }.Single(type => type.Code == code);
+    private static FailureType FailureTypeOf(int code) =>
+        new[] { FailureTypes.Unavailable, FailureTypes.NotFound, FailureTypes.OperationCancelled }.Single(type => type.Code == code);
 
-    private static IRecipientDirectory ADirectory(Error? error)
+    private static IRecipientDirectory ADirectory(Failure? error)
     {
         var directory = Substitute.For<IRecipientDirectory>();
         directory.GetUsersAsync(default!, default)
-            .ReturnsForAnyArgs(error is null ? ErrorOr<IReadOnlyList<UserProfile>>.ForValue(_users) : error);
+            .ReturnsForAnyArgs(error is null ? FailureOr<IReadOnlyList<UserProfile>>.ForValue(_users) : error);
         directory.GetCompanyUsersAsync(default, default)
-            .ReturnsForAnyArgs(error is null ? ErrorOr<IReadOnlyList<UserProfile>>.ForValue(_users) : error);
-        directory.GetCompanyAsync(default, default).ReturnsForAnyArgs(error is null ? ErrorOr<CompanyProfile?>.ForValue(_company) : error);
+            .ReturnsForAnyArgs(error is null ? FailureOr<IReadOnlyList<UserProfile>>.ForValue(_users) : error);
+        directory.GetCompanyAsync(default, default).ReturnsForAnyArgs(error is null ? FailureOr<CompanyProfile?>.ForValue(_company) : error);
         return directory;
     }
 
-    private static async Task<(object? Value, Error? Error)> CallAsync(IRecipientDirectory directory, string operation) =>
+    private static async Task<(object? Value, Failure? Failure)> CallAsync(IRecipientDirectory directory, string operation) =>
         operation switch
         {
             "GetUsers" => Of(await directory.GetUsersAsync(_userIds, Ct)),
@@ -255,7 +255,7 @@ public sealed class RecipientDirectoryLoggingWrapperUnitTests
         }
     }
 
-    private static (object? Value, Error? Error) Of<T>(ErrorOr<T> result) => result.IsError ? (null, result.Error) : (result.Value, null);
+    private static (object? Value, Failure? Failure) Of<T>(FailureOr<T> result) => result.IsFailure ? (null, result.Failure) : (result.Value, null);
 
     private static ServiceProvider BuildWith(IRecipientDirectory inner, bool enableLogging = true)
     {

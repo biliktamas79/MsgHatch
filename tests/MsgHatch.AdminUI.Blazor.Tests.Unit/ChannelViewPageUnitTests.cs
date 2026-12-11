@@ -104,7 +104,7 @@ public sealed class ChannelViewPageUnitTests : RegistryPageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailableAndHasNoMainAction()
     {
         // Arrange
-        Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryMessageType>>(Errors.Unavailable));
+        Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<RegistryMessageType>>(FailureTypes.Unavailable));
 
         // Act
         var cut = RenderPage("Email");

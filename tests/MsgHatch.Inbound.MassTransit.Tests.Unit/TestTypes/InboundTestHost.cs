@@ -90,10 +90,10 @@ public static class InboundTestHost
         return created;
     }
 
-    public static void Processes<TEvent>(this INotificationService notifications, ErrorOr<NotificationResult> result) =>
+    public static void Processes<TEvent>(this INotificationService notifications, FailureOr<NotificationResult> result) =>
         notifications.ProcessAsync(Arg.Any<TEvent>(), Arg.Any<MessageContext>(), Arg.Any<CancellationToken>()).Returns(result);
 
-    public static void Accepts<TEvent>(this INotificationService notifications, ErrorOr<Guid> result) =>
+    public static void Accepts<TEvent>(this INotificationService notifications, FailureOr<Guid> result) =>
         notifications.AcceptAsync(Arg.Any<TEvent>(), Arg.Any<MessageContext>(), Arg.Any<CancellationToken>()).Returns(result);
 
     /// <summary>A host with the real pipeline of MsgHatch on the in-memory stores, the adapter in the given mode, and the test bus.</summary>

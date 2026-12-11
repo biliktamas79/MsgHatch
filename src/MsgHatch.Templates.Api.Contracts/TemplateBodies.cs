@@ -33,12 +33,12 @@ public sealed record TemplateEntryResponse(
             entry.Lookup.Type.Name, entry.Lookup.Language, entry.Lookup.Scope, entry.Lookup.Part, entry.Lookup.Kind, entry.Version, entry.VersionText);
     }
 
-    /// <summary>Gives the entry of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the entry of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The entry, or an error.</returns>
-    public ErrorOr<TemplateEntry> ToEntry()
+    public FailureOr<TemplateEntry> ToEntry()
     {
         var lookup = TemplateWireValues.LookupOf(MessageType, Language, CompanyId, Part, Kind);
-        return lookup.IsError ? lookup.Error : new TemplateEntry(lookup.Value, Version) { VersionText = VersionText };
+        return lookup.IsFailure ? lookup.Failure : new TemplateEntry(lookup.Value, Version) { VersionText = VersionText };
     }
 }
 
@@ -64,19 +64,19 @@ public sealed record TemplateResponse(
         return new TemplateResponse(lookup.Type.Name, lookup.Language, lookup.Scope, lookup.Part, lookup.Kind, source.Key.Version, source.Text, source.VersionText);
     }
 
-    /// <summary>Gives the lookup of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the lookup of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The lookup, or an error.</returns>
-    public ErrorOr<TemplateLookup> ToLookup() => TemplateWireValues.LookupOf(MessageType, Language, CompanyId, Part, Kind);
+    public FailureOr<TemplateLookup> ToLookup() => TemplateWireValues.LookupOf(MessageType, Language, CompanyId, Part, Kind);
 
     /// <summary>
     /// Gives the text of the body with its key. The API has no template id (D224), so the id of the key is a stable id of the
-    /// lookup, which a caller reads as opaque. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).
+    /// lookup, which a caller reads as opaque. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The text with its key, or an error.</returns>
-    public ErrorOr<TemplateSource> ToSource()
+    public FailureOr<TemplateSource> ToSource()
     {
         var lookup = ToLookup();
-        return lookup.IsError ? lookup.Error
+        return lookup.IsFailure ? lookup.Failure
             : Text is null ? TemplateWireValues.Invalid("text of a template must not be null.")
             : new TemplateSource(new TemplateKey(TemplateWireValues.StableIdOf(lookup.Value), Version), Text) { VersionText = VersionText };
     }
@@ -103,9 +103,9 @@ public sealed record TemplateIssueResponse(string Message, int? Line, int? Colum
         return new TemplateIssueResponse(issue.Message, issue.Line, issue.Column);
     }
 
-    /// <summary>Gives the issue of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the issue of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The issue, or an error.</returns>
-    public ErrorOr<TemplateIssue> ToIssue() =>
+    public FailureOr<TemplateIssue> ToIssue() =>
         Message is null ? TemplateWireValues.Invalid("message of an issue must not be null.")
         : Line < 1 ? TemplateWireValues.Invalid($"line of an issue must be 1 or more, or null. It is {Line}.")
         : Column < 1 ? TemplateWireValues.Invalid($"column of an issue must be 1 or more, or null. It is {Column}.")
@@ -130,12 +130,12 @@ public sealed partial record TemplatePartResponse(string MessageType, string Par
         return new TemplatePartResponse(info.Type.Name, info.Part.Name, info.Part.Kind, info.Engines, info.HasSample);
     }
 
-    /// <summary>Gives the declared part of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the declared part of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The declared part, or an error.</returns>
-    public ErrorOr<TemplatePartInfo> ToPartInfo()
+    public FailureOr<TemplatePartInfo> ToPartInfo()
     {
         var lookup = TemplateWireValues.LookupOf(MessageType, TemplateWireValues.NoLanguage, companyId: null, Part, Kind);
-        return lookup.IsError ? lookup.Error
+        return lookup.IsFailure ? lookup.Failure
             : Engines is null || Engines.Any(string.IsNullOrWhiteSpace)
                 ? TemplateWireValues.Invalid("engines of a part must not be null, and each engine name must not be null, empty, or white space.")
             : new TemplatePartInfo(lookup.Value.Type, new TemplatePart(Part, Kind), [.. Engines], HasSample);
@@ -162,15 +162,15 @@ public sealed record TemplatePreviewResponse(string Registration, string Text)
         return new TemplatePreviewResponse(preview.Registration, preview.Text);
     }
 
-    /// <summary>Gives the preview of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the preview of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The preview, or an error.</returns>
-    public ErrorOr<TemplatePreview> ToPreview() =>
+    public FailureOr<TemplatePreview> ToPreview() =>
         string.IsNullOrWhiteSpace(Registration) || Text is null
             ? TemplateWireValues.Invalid("registration of a preview must not be null, empty, or white space, and text of a preview must not be null.")
             : new TemplatePreview(Registration, Text);
 }
 
-/// <summary>Checks each value of a template body from the wire. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+/// <summary>Checks each value of a template body from the wire. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
 internal static class TemplateWireValues
 {
     /// <summary>
@@ -182,12 +182,12 @@ internal static class TemplateWireValues
     /// <summary>The language of the lookup that checks a declared part, which has no language: the BCP 47 tag of an undetermined language.</summary>
     public const string NoLanguage = "und";
 
-    public static ErrorOr<TemplateLookup> LookupOf(string messageType, string language, string? companyId, string part, TemplatePartKind kind)
+    public static FailureOr<TemplateLookup> LookupOf(string messageType, string language, string? companyId, string part, TemplatePartKind kind)
     {
         var type = MessageTypeOf(messageType);
-        if (type.IsError)
+        if (type.IsFailure)
         {
-            return type.Error;
+            return type.Failure;
         }
 
         if (language is null)
@@ -207,9 +207,9 @@ internal static class TemplateWireValues
     public static string StableIdOf(TemplateLookup lookup) =>
         $"{lookup.Type.Name}/{lookup.Language}/{lookup.Part}/{lookup.Kind}" + (lookup.Scope is { } scope ? $"?companyId={Uri.EscapeDataString(scope)}" : string.Empty);
 
-    public static Error Invalid(string message) => new(Errors.SerializationFailed, message);
+    public static Failure Invalid(string message) => new(FailureTypes.SerializationFailed, message);
 
-    private static ErrorOr<MessageType> MessageTypeOf(string name)
+    private static FailureOr<MessageType> MessageTypeOf(string name)
     {
         try
         {

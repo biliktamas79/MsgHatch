@@ -79,7 +79,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         network.DropConnections();
 
         // Assert
-        Assert.Equal(Errors.Unavailable, (await CompletedAsync(wait))?.Type);
+        Assert.Equal(FailureTypes.Unavailable, (await CompletedAsync(wait))?.Type);
     }
 
     [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
@@ -100,7 +100,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         var error = await NotifyUntilCompletedAsync(notifier, _topic, signal.WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal((Errors.Unavailable, (Error?)null), (inThePause?.Type, error));
+        Assert.Equal((FailureTypes.Unavailable, (Failure?)null), (inThePause?.Type, error));
     }
 
     [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
@@ -129,14 +129,14 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         var notifier = host.GetRequiredService<IDispatchSignal>();
         await ConnectedAsync(receiver, notifier);
         DispatchTopic[] topics = [.. Enumerable.Range(1, _channelsOfTheStoppedHost).Select(i => DispatchTopic.ForChannel(new ChannelId($"Channel{i}")))];
-        Task<Error?>[] waits = [.. topics.Select(topic => receiver.WaitAsync(topic, Ct).AsTask())];
+        Task<Failure?>[] waits = [.. topics.Select(topic => receiver.WaitAsync(topic, Ct).AsTask())];
         await NotifyEachAsync(notifier, topics);
 
         // Act
         await host.DisposeAsync();
 
         // Assert
-        Assert.Equal(Enumerable.Repeat<Error?>(null, _channelsOfTheStoppedHost), await Task.WhenAll(waits).WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct));
+        Assert.Equal(Enumerable.Repeat<Failure?>(null, _channelsOfTheStoppedHost), await Task.WhenAll(waits).WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct));
     }
 
     private static async Task NotifyEachAsync(IDispatchSignal notifier, DispatchTopic[] topics)
@@ -171,7 +171,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         return signal;
     }
 
-    private static async Task<Error?> NotifyUntilCompletedAsync(IDispatchSignal notifier, DispatchTopic topic, ValueTask<Error?> wait)
+    private static async Task<Failure?> NotifyUntilCompletedAsync(IDispatchSignal notifier, DispatchTopic topic, ValueTask<Failure?> wait)
     {
         var completed = wait.AsTask();
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
@@ -186,7 +186,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         return await completed;
     }
 
-    private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
+    private static Task<Failure?> CompletedAsync(ValueTask<Failure?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
     private static async Task UntilAsync(Func<bool> condition)

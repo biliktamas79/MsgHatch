@@ -139,7 +139,7 @@ public sealed class EndpointHost : IAsyncDisposable
     }
 
     /// <summary>Gives the status, the title, the detail, and the member <c>errorType</c> of a problem response (D233).</summary>
-    public static async Task<(int Status, string? Title, string? Detail, ErrorTypeBody? ErrorType)> ProblemWithErrorTypeOf(HttpResponseMessage response)
+    public static async Task<(int Status, string? Title, string? Detail, FailureTypeBody? FailureType)> ProblemWithErrorTypeOf(HttpResponseMessage response)
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var root = document.RootElement;
@@ -147,14 +147,14 @@ public sealed class EndpointHost : IAsyncDisposable
             (int)response.StatusCode,
             root.GetProperty("title").GetString(),
             root.GetProperty("detail").GetString(),
-            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.ErrorTypeBody) : null);
+            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.FailureTypeBody) : null);
     }
 
     /// <summary>A manager result with an error, for example for <c>Returns</c>.</summary>
-    public static ValueTask<ErrorOr<T>> Failure<T>(ErrorType type) => ValueTask.FromResult(ErrorOr<T>.ForError(new Error(type, "The test failure.")));
+    public static ValueTask<FailureOr<T>> Failure<T>(FailureType type) => ValueTask.FromResult(FailureOr<T>.ForFailure(new Failure(type, "The test failure.")));
 
     /// <summary>A manager result with a value.</summary>
-    public static ValueTask<ErrorOr<T>> Success<T>(T value) => ValueTask.FromResult(ErrorOr<T>.ForValue(value));
+    public static ValueTask<FailureOr<T>> Success<T>(T value) => ValueTask.FromResult(FailureOr<T>.ForValue(value));
 
     private static void AddBoth(IServiceCollection services, TenantKey key, ISubscriptionManagement management)
     {

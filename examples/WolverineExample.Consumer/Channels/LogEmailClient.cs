@@ -12,13 +12,13 @@ namespace WolverineExample.Consumer.Channels;
 public sealed class LogEmailClient(ILogger<LogEmailClient> logger) : IEmailClient
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         logger.EmailSent(messageId, string.Join(", ", message.To), message.Subject, message.TextBody ?? message.HtmlBody);
-        return ValueTask.FromResult(ErrorOr<PublishReceipt>.ForValue(new PublishReceipt($"log-{messageId}")));
+        return ValueTask.FromResult(FailureOr<PublishReceipt>.ForValue(new PublishReceipt($"log-{messageId}")));
     }
 
     /// <inheritdoc/>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 }

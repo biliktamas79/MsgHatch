@@ -33,21 +33,21 @@ internal sealed class ChannelRegistration<TEvent, TEnvelope>(
 
     public IReadOnlyDictionary<int, Func<object, TEnvelope>> Upgrades { get; } = upgrades;
 
-    public async ValueTask<Error?> ComposeAsync(
+    public async ValueTask<Failure?> ComposeAsync(
         IServiceProvider services, TenantKey key, ReceivedMessage<TEvent> received, ReadOnlyMemory<MessageRoute> routes,
-        ReadOnlyMemory<int> positions, ErrorOr<OutgoingMessage>[] outcomes, OutgoingDefaults defaults, CancellationToken ct)
+        ReadOnlyMemory<int> positions, FailureOr<OutgoingMessage>[] outcomes, OutgoingDefaults defaults, CancellationToken ct)
     {
         var composer = services.GetRequiredKeyedService<IEnvelopeComposer<TEvent, TEnvelope>>(TenantKeyBoxes.Of(key));
         var envelopes = await composer.ComposeAsync(received, routes, ct);
-        if (envelopes.IsError)
+        if (envelopes.IsFailure)
         {
-            return envelopes.Error;
+            return envelopes.Failure;
         }
 
         if (envelopes.Value.Count != routes.Length)
         {
-            return new Error(
-                Errors.ValidationFailed, $"The composer of {ContentType} must give one envelope for each route. It gave {envelopes.Value.Count} envelopes for {routes.Length} routes.");
+            return new Failure(
+                FailureTypes.ValidationFailed, $"The composer of {ContentType} must give one envelope for each route. It gave {envelopes.Value.Count} envelopes for {routes.Length} routes.");
         }
 
         var retry = defaults.RetryOptions.Get(ContentType);
@@ -62,11 +62,11 @@ internal sealed class ChannelRegistration<TEvent, TEnvelope>(
         return null;
     }
 
-    public ErrorOr<OutgoingMessage> Upgrade(OutgoingMessage message) => message.ContentVersion switch
+    public FailureOr<OutgoingMessage> Upgrade(OutgoingMessage message) => message.ContentVersion switch
     {
         var version when version == Version => message,
         var version when Upgrades.TryGetValue(version, out var upgrade) => Upgraded(message, upgrade(message.Content)),
-        var version => new Error(Errors.UnsupportedVersion, $"The content type {ContentType} has no upgrade from version {version} to the current version {Version}. Register one with WithUpgrade of the channel registration."),
+        var version => new Failure(FailureTypes.UnsupportedVersion, $"The content type {ContentType} has no upgrade from version {version} to the current version {Version}. Register one with WithUpgrade of the channel registration."),
     };
 
     private OutgoingMessage<TEnvelope> Upgraded(OutgoingMessage old, TEnvelope envelope) =>
@@ -74,18 +74,18 @@ internal sealed class ChannelRegistration<TEvent, TEnvelope>(
             old.SchemaVersion, old.Delivery, old.SourceMessageId, old.Tenant, old.Type, old.Channel, old.Target, old.ContentType,
             Version, old.Flags, old.TraceParent, old.Trace, envelope);
 
-    private ErrorOr<OutgoingMessage> ToMessage(
-        ReceivedMessage<TEvent> received, MessageRoute route, ErrorOr<TEnvelope> envelope, RetryOptions retry,
+    private FailureOr<OutgoingMessage> ToMessage(
+        ReceivedMessage<TEvent> received, MessageRoute route, FailureOr<TEnvelope> envelope, RetryOptions retry,
         OutgoingDefaults defaults)
     {
-        if (envelope.IsError)
+        if (envelope.IsFailure)
         {
-            return envelope.Error;
+            return envelope.Failure;
         }
 
         if (envelope.Value is null)
         {
-            return new Error(Errors.ValidationFailed, $"The composer of {ContentType} must give an envelope or an error for each route. It gave null for a route.");
+            return new Failure(FailureTypes.ValidationFailed, $"The composer of {ContentType} must give an envelope or an error for each route. It gave null for a route.");
         }
 
         var id = DeterministicId.Create(received.Delivery.Id, received.Tenant, route.Target, Channel);

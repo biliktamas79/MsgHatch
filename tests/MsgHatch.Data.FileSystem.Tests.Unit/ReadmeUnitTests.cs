@@ -90,6 +90,6 @@ public sealed class ReadmeUnitTests : IDisposable
         // Assert
         var claimed = await provider.GetRequiredService<IOutboxDispatchStore>()
             .ClaimDueAsync(TestChannel.Id, 10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(30), Ct);
-        Assert.Equal(((ErrorType?)null, message.Delivery.Id), (error?.Type, Assert.Single(claimed.Value.Messages).Delivery.Id));
+        Assert.Equal(((FailureType?)null, message.Delivery.Id), (error?.Type, Assert.Single(claimed.Value.Messages).Delivery.Id));
     }
 }

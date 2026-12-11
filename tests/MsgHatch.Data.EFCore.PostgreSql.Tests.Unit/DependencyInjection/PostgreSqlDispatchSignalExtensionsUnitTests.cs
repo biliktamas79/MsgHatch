@@ -140,7 +140,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
         var error = await CompletedAsync(provider.GetRequiredService<IDispatchSignal>().WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal((Errors.Unavailable, true), (error?.Type, database.Connections > 0));
+        Assert.Equal((FailureTypes.Unavailable, true), (error?.Type, database.Connections > 0));
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
         var error = await CompletedAsync(provider.GetRequiredService<IDispatchSignal>().WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal((Errors.Unavailable, true), (error?.Type, database.Connections > 0));
+        Assert.Equal((FailureTypes.Unavailable, true), (error?.Type, database.Connections > 0));
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class PostgreSqlDispatchSignalExtensionsUnitTests
         Assert.Equal("dataSource", Assert.IsType<ArgumentNullException>(exception).ParamName);
     }
 
-    private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
+    private static Task<Failure?> CompletedAsync(ValueTask<Failure?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
     private static void AssertStoresNotOnPostgreSql(Exception? exception) =>

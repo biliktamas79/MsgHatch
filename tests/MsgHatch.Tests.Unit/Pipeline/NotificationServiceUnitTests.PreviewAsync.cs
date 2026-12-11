@@ -33,9 +33,9 @@ public sealed partial class NotificationServiceUnitTests
     public async Task PreviewAsync_OuterComposerError_ReturnsThatError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>>(error));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>>(error));
         var context = AContext();
         await using var provider = _doubles.Build(_time);
 
@@ -43,7 +43,7 @@ public sealed partial class NotificationServiceUnitTests
         var results = await PreviewAsync(provider, context, [ARoute("u1")]);
 
         // Assert
-        Assert.Same(error, results.Error);
+        Assert.Same(error, results.Failure);
         _ = _doubles.Composer(TenantKey.None).Received(1).ComposeAsync(ReceivedMessageOf(context), RoutesTo("u1"), Ct);
         _ = _doubles.Router(TenantKey.None).DidNotReceiveWithAnyArgs().RouteAsync(default!, Ct);
     }
@@ -103,7 +103,7 @@ public sealed partial class NotificationServiceUnitTests
         // Assert
         Assert.Equal(
             [(true, (int?)null), (false, 409)],
-            results.Value.Select(static r => (r.Message is not null, r.Error?.Type.Code)));
+            results.Value.Select(static r => (r.Message is not null, r.Failure?.Type.Code)));
         _ = _doubles.Composer(TenantKey.None).Received(1).ComposeAsync(
             ReceivedMessageOf(context), Arg.Is<ReadOnlyMemory<MessageRoute>>(r => r.ToArray().SequenceEqual(new[] { routes[0] })), Ct);
         _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
@@ -122,8 +122,8 @@ public sealed partial class NotificationServiceUnitTests
 
         // Assert
         Assert.Equal(
-            [(true, (int?)null), (false, Errors.ValidationFailed.Code), (true, (int?)null)],
-            results.Value.Select(static r => (r.Message is not null, r.Error?.Type.Code)));
+            [(true, (int?)null), (false, FailureTypes.ValidationFailed.Code), (true, (int?)null)],
+            results.Value.Select(static r => (r.Message is not null, r.Failure?.Type.Code)));
         _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
     }
 
@@ -159,7 +159,7 @@ public sealed partial class NotificationServiceUnitTests
         var results = await service.PreviewAsync(new OtherTestEvent("text"), AContext(), routes: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound, results.Error?.Type);
+        Assert.Equal(FailureTypes.NotFound, results.Failure?.Type);
         _ = _doubles.Router(TenantKey.None).DidNotReceiveWithAnyArgs().RouteAsync(default!, Ct);
     }
 
@@ -226,7 +226,7 @@ public sealed partial class NotificationServiceUnitTests
         var results = await PreviewAsync(provider, context, routes);
 
         // Assert
-        Assert.Equal([null, null, 409], results.Value.Select(static result => result.Error?.Type.Code));
+        Assert.Equal([null, null, 409], results.Value.Select(static result => result.Failure?.Type.Code));
         _ = _doubles.Composer(TenantKey.None).Received(1).ComposeAsync(
             ReceivedMessageOf(context), Arg.Is<ReadOnlyMemory<MessageRoute>>(r => r.ToArray().SequenceEqual(new[] { routes[0], routes[1] })), Ct);
     }
@@ -242,7 +242,7 @@ public sealed partial class NotificationServiceUnitTests
         var results = await PreviewAsync(provider, context, [ARoute("u1")]);
 
         // Assert
-        Assert.Null(Assert.Single(results.Value).Error);
+        Assert.Null(Assert.Single(results.Value).Failure);
         _ = _doubles.Composer(TenantKey.None).Received(1).ComposeAsync(ReceivedMessageOf(context), RoutesTo("u1"), Ct);
     }
 
@@ -262,7 +262,7 @@ public sealed partial class NotificationServiceUnitTests
     private static string[] ComposerCalls(object composer) =>
         [.. composer.ReceivedCalls().Select(static call => string.Join(",", ((ReadOnlyMemory<MessageRoute>)call.GetArguments()[1]!).ToArray().Select(static route => route.Target.Id)))];
 
-    private static async Task<ErrorOr<IReadOnlyList<RouteResult>>> PreviewAsync(
+    private static async Task<FailureOr<IReadOnlyList<RouteResult>>> PreviewAsync(
         IServiceProvider provider, MessageContext context, IReadOnlyList<MessageRoute>? routes)
     {
         await using var scope = provider.CreateAsyncScope();

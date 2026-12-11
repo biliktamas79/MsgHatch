@@ -37,15 +37,15 @@ public sealed class ChannelSettingsJson
     /// <param name="settings">The settings.</param>
     /// <returns>
     /// The content type, the version, and the JSON. An unregistered channel, or settings of another type than the settings
-    /// type of the channel, give <see cref="Errors.SerializationFailed"/>.
+    /// type of the channel, give <see cref="FailureTypes.SerializationFailed"/>.
     /// </returns>
-    public ErrorOr<SerializedSettings> Serialize(ChannelId channel, ChannelSettings settings)
+    public FailureOr<SerializedSettings> Serialize(ChannelId channel, ChannelSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var contentType = _settingsPrefix + channel.Name;
         return _newestEntries.TryGetValue(contentType, out var entry) && entry.ClrType == settings.GetType()
             ? new SerializedSettings(contentType, entry.Version, JsonSerializer.Serialize(settings, entry.ContentJsonTypeInfo))
-            : new Error(Errors.SerializationFailed, entry is null
+            : new Failure(FailureTypes.SerializationFailed, entry is null
                 ? $"The channel {channel.Name} has no registered settings type, so the content type {contentType} is unknown. Register the channel with its setup method, which calls AddChannelType."
                 : $"The settings of the channel {channel.Name} must have the type {entry.ClrType.Name}. They have the type {settings.GetType().Name}.");
     }
@@ -55,31 +55,31 @@ public sealed class ChannelSettingsJson
     /// <param name="version">The version.</param>
     /// <param name="json">The JSON of the settings.</param>
     /// <returns>
-    /// The settings. A version that is newer than the code gives <see cref="Errors.UnsupportedVersion"/>. An unknown
-    /// content type, a content type that is not a settings type, or invalid JSON gives <see cref="Errors.SerializationFailed"/>.
+    /// The settings. A version that is newer than the code gives <see cref="FailureTypes.UnsupportedVersion"/>. An unknown
+    /// content type, a content type that is not a settings type, or invalid JSON gives <see cref="FailureTypes.SerializationFailed"/>.
     /// The message of a JSON error is only the name of the exception type, with no position: the text of the settings can be
     /// a part of a stored file, so a position in it is not a position in the stored value (D529).
     /// </returns>
-    public ErrorOr<ChannelSettings> Deserialize(string contentType, int version, string json)
+    public FailureOr<ChannelSettings> Deserialize(string contentType, int version, string json)
     {
         ArgumentNullException.ThrowIfNull(contentType);
         ArgumentNullException.ThrowIfNull(json);
         if (!_registry.TryFind(contentType, version, out var entry))
         {
             return IsNewerThanTheCode(contentType, version)
-                ? new Error(Errors.UnsupportedVersion, $"The version {version} of {contentType} is newer than the code, which knows versions up to {_newestEntries[contentType].Version}. Update the code to read it.")
-                : new Error(Errors.SerializationFailed, $"The content type registry has no settings type for {contentType} version {version}.");
+                ? new Failure(FailureTypes.UnsupportedVersion, $"The version {version} of {contentType} is newer than the code, which knows versions up to {_newestEntries[contentType].Version}. Update the code to read it.")
+                : new Failure(FailureTypes.SerializationFailed, $"The content type registry has no settings type for {contentType} version {version}.");
         }
 
         try
         {
             return JsonSerializer.Deserialize(json, entry.ContentJsonTypeInfo) is ChannelSettings settings
                 ? settings
-                : new Error(Errors.SerializationFailed, $"The settings JSON of {contentType} version {version} must be an object. It is the JSON null.");
+                : new Failure(FailureTypes.SerializationFailed, $"The settings JSON of {contentType} version {version} must be an object. It is the JSON null.");
         }
         catch (JsonException exception)
         {
-            return new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception);
+            return new Failure(FailureTypes.SerializationFailed, StoreErrorTexts.Of(exception), exception);
         }
     }
 

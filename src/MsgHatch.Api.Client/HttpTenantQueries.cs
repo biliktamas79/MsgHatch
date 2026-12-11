@@ -13,12 +13,12 @@ namespace MsgHatch.Api.Client;
 /// <param name="api">The generated client of the routes.</param>
 internal sealed class HttpTenantQueries(TenantApi api) : ITenantQueries
 {
-    public async ValueTask<ErrorOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct) =>
+    public async ValueTask<FailureOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct) =>
         TenantEntryRules.Check(query) is { } invalid
             ? invalid
             : ApiResults.One(await api.GetTenantsAsync(query.Limit, query.After?.Value, ct).ConfigureAwait(false), static body => body.ToPage());
 
-    public async ValueTask<ErrorOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public async ValueTask<FailureOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
         TenantEntryRules.Check(tenant) is { } invalid
             ? invalid
             : ApiResults.One(await api.GetTenantAsync(tenant.Value, ct).ConfigureAwait(false), static body => body.ToEntry());

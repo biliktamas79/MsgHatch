@@ -4,11 +4,11 @@ namespace MsgHatch.Tests.Unit.TestTypes;
 
 /// <summary>
 /// A store call that hangs until its token is cancelled, as the call of a hung store does. It then gives
-/// <see cref="Errors.OperationCancelled"/>, as a store does for a cancelled token.
+/// <see cref="FailureTypes.OperationCancelled"/>, as a store does for a cancelled token.
 /// </summary>
 public static class HungStore
 {
-    public static async ValueTask<Error?> CallAsync(TaskCompletionSource started, CancellationToken ct)
+    public static async ValueTask<Failure?> CallAsync(TaskCompletionSource started, CancellationToken ct)
     {
         started.TrySetResult();
         try
@@ -19,6 +19,6 @@ public static class HungStore
         {
         }
 
-        return new Error(Errors.OperationCancelled);
+        return new Failure(FailureTypes.OperationCancelled);
     }
 }

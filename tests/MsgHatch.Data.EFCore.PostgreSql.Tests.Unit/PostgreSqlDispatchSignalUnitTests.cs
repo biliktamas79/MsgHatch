@@ -80,7 +80,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await CompletedAsync(_signal.WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
 
         // Assert
         Assert.True(wait.IsCompleted);
-        Assert.Equal((Errors.Unavailable, connectsOfTheFirstListen), ((await wait)?.Type, _database.Connections));
+        Assert.Equal((FailureTypes.Unavailable, connectsOfTheFirstListen), ((await wait)?.Type, _database.Connections));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         await Task.Delay(_timeForALateWarning, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
         Assert.Equal([(_notListening, LogLevel.Warning)], [.. _host.LogRecords.Select(static record => (record.Id.Id, record.Level))]);
     }
 
@@ -130,7 +130,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var notify = await signal.NotifyAsync(_topic, Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)null, (ErrorType?)null), (notify?.Type, (await CompletedAsync(wait))?.Type));
+        Assert.Equal(((FailureType?)null, (FailureType?)null), (notify?.Type, (await CompletedAsync(wait))?.Type));
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         await host.DisposeAsync();
 
         // Assert
-        Assert.Equal(Errors.Unavailable, (await CompletedAsync(wait))?.Type);
+        Assert.Equal(FailureTypes.Unavailable, (await CompletedAsync(wait))?.Type);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await host.Signal.WaitAsync(_topic, Ct).AsTask().WaitAsync(_moreThanTheListenTimeout, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await host.Signal.WaitAsync(_topic, Ct).AsTask().WaitAsync(_moreThanATimeoutOf1Second, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await NotifyUntilAnErrorAsync(host.Signal, _moreThanTheListenTimeout);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error.Type);
+        Assert.Equal(FailureTypes.Unavailable, error.Type);
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await NotifyUntilAnErrorAsync(host.Signal, _moreThanATimeoutOf1Second);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error.Type);
+        Assert.Equal(FailureTypes.Unavailable, error.Type);
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         await cancel.CancelAsync();
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, (await CompletedAsync(wait))?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, (await CompletedAsync(wait))?.Type);
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await NotifyUntilAnErrorAsync(_signal, TestHost.HangGuard);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error.Type);
+        Assert.Equal(FailureTypes.Unavailable, error.Type);
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await CompletedAsync(host.Signal.WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal((Errors.Unavailable, true, 0), (error?.Type, _database.Connections > 0, stores.Connections));
+        Assert.Equal((FailureTypes.Unavailable, true, 0), (error?.Type, _database.Connections > 0, stores.Connections));
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
         var error = await NotifyUntilAnErrorAsync(host.Signal, TestHost.HangGuard);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, true, 0), (error.Type, _database.Connections > 0, stores.Connections));
+        Assert.Equal((FailureTypes.Unavailable, true, 0), (error.Type, _database.Connections > 0, stores.Connections));
     }
 
     private static DispatchSignalHost HostOn(string connectionString, FakeTimeProvider time) =>
@@ -289,7 +289,7 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
 
     private static string ConnectionStringOf(int port) => $"Host=127.0.0.1;Port={port};Database=signal;GssEncryptionMode=Disable";
 
-    private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
+    private static Task<Failure?> CompletedAsync(ValueTask<Failure?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
     private static async Task UntilAsync(Func<bool> condition)
@@ -306,11 +306,11 @@ public sealed class PostgreSqlDispatchSignalUnitTests : IDisposable
     /// Notifies until a notification returns an error, for at most <paramref name="limit"/> of real time. The signal writes
     /// the notifications in the background, and only the result of the next notification shows that a write failed.
     /// </summary>
-    private static async Task<Error> NotifyUntilAnErrorAsync(IDispatchSignal signal, TimeSpan limit)
+    private static async Task<Failure> NotifyUntilAnErrorAsync(IDispatchSignal signal, TimeSpan limit)
     {
         using var hang = new CancellationTokenSource(limit, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
-        Error? error;
+        Failure? error;
         while ((error = await signal.NotifyAsync(_topic, guard.Token)) is null)
         {
             await Task.Delay(_timeForAWrite, TimeProvider.System, guard.Token);

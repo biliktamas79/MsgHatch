@@ -11,7 +11,7 @@ internal sealed class NotificationServiceLoggingWrapper(
     INotificationService inner, ILogger<NotificationServiceLoggingWrapper> logger, TimeProvider time) : INotificationService
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<NotificationResult>> ProcessAsync<TEvent>(
+    public async ValueTask<FailureOr<NotificationResult>> ProcessAsync<TEvent>(
         TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -21,7 +21,7 @@ internal sealed class NotificationServiceLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct)
+    public async ValueTask<FailureOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.AcceptAsync(domainEvent, context, ct);
@@ -30,7 +30,7 @@ internal sealed class NotificationServiceLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<RouteResult>>> PreviewAsync<TEvent>(
+    public async ValueTask<FailureOr<IReadOnlyList<RouteResult>>> PreviewAsync<TEvent>(
         TEvent domainEvent, MessageContext context, IReadOnlyList<MessageRoute>? routes, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -39,14 +39,14 @@ internal sealed class NotificationServiceLoggingWrapper(
         return result;
     }
 
-    private void LogPreview(string eventType, MessageContext context, ErrorOr<IReadOnlyList<RouteResult>> result, double elapsedMs)
+    private void LogPreview(string eventType, MessageContext context, FailureOr<IReadOnlyList<RouteResult>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.PreviewFailed(
-                level, context.MessageId, eventType, context.Tenant?.Value, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                level, context.MessageId, eventType, context.Tenant?.Value, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -55,14 +55,14 @@ internal sealed class NotificationServiceLoggingWrapper(
         }
     }
 
-    private void LogAccept(string eventType, MessageContext context, ErrorOr<Guid> result, double elapsedMs)
+    private void LogAccept(string eventType, MessageContext context, FailureOr<Guid> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.AcceptFailed(
                 level, context.MessageId, eventType, context.Tenant?.Value, context.Flags, elapsedMs,
-                result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -70,14 +70,14 @@ internal sealed class NotificationServiceLoggingWrapper(
         }
     }
 
-    private void LogProcess(string eventType, MessageContext context, ErrorOr<NotificationResult> result, double elapsedMs)
+    private void LogProcess(string eventType, MessageContext context, FailureOr<NotificationResult> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.ProcessFailed(
                 level, context.MessageId, eventType, context.Tenant?.Value, context.Flags, elapsedMs,
-                result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {

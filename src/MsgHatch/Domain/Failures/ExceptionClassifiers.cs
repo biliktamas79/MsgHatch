@@ -8,7 +8,7 @@ public static class ExceptionClassifiers
     /// <param name="classifiers">The classifiers, in the order of their registration.</param>
     /// <param name="exception">The exception of the library.</param>
     /// <returns>The error type of the first classifier that knows the exception, or null when none knows it.</returns>
-    public static ErrorType? Classify<TClient>(this IEnumerable<IExceptionClassifier<TClient>> classifiers, Exception exception)
+    public static FailureType? Classify<TClient>(this IEnumerable<IExceptionClassifier<TClient>> classifiers, Exception exception)
     {
         ArgumentNullException.ThrowIfNull(classifiers);
         foreach (var classifier in classifiers)

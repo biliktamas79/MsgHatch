@@ -21,14 +21,14 @@ public static class TemplateLookupRules
     /// culture data of the machine, so it is not a rule.
     /// </summary>
     /// <param name="lookup">The lookup.</param>
-    /// <returns>Null, or <see cref="Errors.ValidationFailed"/> with the message of the first rule that the lookup breaks.</returns>
-    public static Error? Check(TemplateLookup lookup) => ScopeError(lookup.Scope) ?? PartError(lookup.Part) ?? LanguageError(lookup.Language);
+    /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/> with the message of the first rule that the lookup breaks.</returns>
+    public static Failure? Check(TemplateLookup lookup) => ScopeError(lookup.Scope) ?? PartError(lookup.Part) ?? LanguageError(lookup.Language);
 
     /// <summary>Checks the filters of a list: the template scope is null or a valid <see cref="CompanyId"/> whose folder name has at most 255 characters.</summary>
     /// <param name="query">The filters.</param>
-    /// <returns>Null, or <see cref="Errors.ValidationFailed"/>.</returns>
+    /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/>.</returns>
     /// <exception cref="ArgumentNullException">The query is null.</exception>
-    public static Error? Check(TemplateQuery query)
+    public static Failure? Check(TemplateQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ScopeError(query.Scope);
@@ -36,9 +36,9 @@ public static class TemplateLookupRules
 
     /// <summary>Checks the text of a save or of a check: it has at most 1,000,000 characters.</summary>
     /// <param name="text">The text.</param>
-    /// <returns>Null, or <see cref="Errors.ValidationFailed"/>.</returns>
+    /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/>.</returns>
     /// <exception cref="ArgumentNullException">The text is null.</exception>
-    public static Error? CheckText(string text)
+    public static Failure? CheckText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         return text.Length > _maxTextLength
@@ -46,7 +46,7 @@ public static class TemplateLookupRules
             : null;
     }
 
-    private static Error? ScopeError(string? scope)
+    private static Failure? ScopeError(string? scope)
     {
         if (scope is null)
         {
@@ -54,9 +54,9 @@ public static class TemplateLookupRules
         }
 
         var company = CompanyId.Create(scope);
-        if (company.IsError)
+        if (company.IsFailure)
         {
-            return company.Error;
+            return company.Failure;
         }
 
         var folderLength = ScopeFolders.FolderOf(scope)!.Length;
@@ -66,13 +66,13 @@ public static class TemplateLookupRules
             : null;
     }
 
-    private static Error? PartError(string? part) =>
+    private static Failure? PartError(string? part) =>
         TemplatePartNames.IsValid(part)
             ? null
             : Invalid($"The part {part} must start with an ASCII letter, and have only ASCII letters, digits, and _.");
 
-    private static Error? LanguageError(string? language) =>
+    private static Failure? LanguageError(string? language) =>
         string.IsNullOrEmpty(language) ? Invalid("A template lookup must have a language, for example en or hu-HU. Its language is empty.") : null;
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

@@ -224,7 +224,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, result.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, result.Failure?.Type.Code));
     }
 
     [Theory]
@@ -238,7 +238,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, result.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, result.Failure?.Type.Code));
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
     }
 
     [Theory]
@@ -293,7 +293,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
     public async Task SendAsync_RejectedEmail_LogsNothing()
     {
         // Arrange
-        Driver.Fails(Errors.Rejected);
+        Driver.Fails(FailureTypes.Rejected);
 
         // Act
         await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
@@ -312,7 +312,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.DoesNotContain(_address, result.Error?.Message ?? _address, StringComparison.Ordinal);
+        Assert.DoesNotContain(_address, result.Failure?.Message ?? _address, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -368,7 +368,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var error = await Client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Theory]
@@ -383,8 +383,8 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
 
         // Assert
         Assert.Equal(
-            (row, Errors.RateLimited, expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null),
-            (row, result.Error?.Type, result.Error?.RetryAfter));
+            (row, FailureTypes.RateLimited, expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null),
+            (row, result.Failure?.Type, result.Failure?.RetryAfter));
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
         var error = await Client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.RateLimited, (TimeSpan?)TimeSpan.FromSeconds(3)), (error?.Type, error?.RetryAfter));
+        Assert.Equal((FailureTypes.RateLimited, (TimeSpan?)TimeSpan.FromSeconds(3)), (error?.Type, error?.RetryAfter));
     }
 
     private static ResendOptions AnOptions(string senderEmail = "noreply@example.com", string? senderName = "Example") =>

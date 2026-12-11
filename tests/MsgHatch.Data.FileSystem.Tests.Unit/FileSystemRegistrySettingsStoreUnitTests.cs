@@ -34,7 +34,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((row, (ErrorType?)null, entry), (row, error?.Type, Assert.Single((await Store.GetEntriesAsync(Ct)).Value.Channels)));
+        Assert.Equal((row, (FailureType?)null, entry), (row, error?.Type, Assert.Single((await Store.GetEntriesAsync(Ct)).Value.Channels)));
     }
 
     [Theory]
@@ -48,7 +48,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((row, (ErrorType?)Errors.ValidationFailed, 0), (row, error?.Type, FilesUnder(Store.RootPath)));
+        Assert.Equal((row, (FailureType?)FailureTypes.ValidationFailed, 0), (row, error?.Type, FilesUnder(Store.RootPath)));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, entries.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, entries.Failure?.Type);
     }
 
     [Fact]
@@ -132,8 +132,8 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, entries.Error?.Type);
-        Assert.Matches(SentenceOf("registry/channels/X.json", "JsonReaderException"), entries.Error?.Message);
+        Assert.Equal(FailureTypes.SerializationFailed, entries.Failure?.Type);
+        Assert.Matches(SentenceOf("registry/channels/X.json", "JsonReaderException"), entries.Failure?.Message);
     }
 
     /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>
@@ -153,7 +153,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.UnsupportedVersion, entries.Error?.Type);
+        Assert.Equal(FailureTypes.UnsupportedVersion, entries.Failure?.Type);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2), Ct);
 
         // Assert
-        Assert.Equal((Errors.UnsupportedVersion, newer), (error?.Type, await File.ReadAllTextAsync(path, Ct)));
+        Assert.Equal((FailureTypes.UnsupportedVersion, newer), (error?.Type, await File.ReadAllTextAsync(path, Ct)));
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2), Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2, displayName: "New"), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, stored), (error?.Type, Assert.Single((await Store.GetEntriesAsync(Ct)).Value.Channels)));
+        Assert.Equal((FailureTypes.Unavailable, stored), (error?.Type, Assert.Single((await Store.GetEntriesAsync(Ct)).Value.Channels)));
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 2), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email, revision: 1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     private static int FilesUnder(string rootPath) =>

@@ -30,7 +30,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (command, HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0, 0),
+            (command, HttpStatusCode.Forbidden, (int?)FailureTypes.Rejected.Code, 0, 0),
             (command, response.StatusCode, await ErrorCodeOf(response), host.Calls.Count(), host.T2Calls.Count()));
     }
 
@@ -65,7 +65,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (command, HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
+            (command, HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0, 0),
             (command, response.StatusCode, await ErrorCodeOf(response), asks, host.Calls.Count()));
     }
 

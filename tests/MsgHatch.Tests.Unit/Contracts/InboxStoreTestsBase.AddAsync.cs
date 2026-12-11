@@ -64,7 +64,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
             Enumerable.Range(0, 8).Select(_ => Task.Run(() => TenantStore(T1).AddAsync(message, Ct).AsTask(), Ct))));
 
         // Assert
-        Assert.Equal(new Error?[160], errors);
+        Assert.Equal(new Failure?[160], errors);
         Assert.Equal(
             messages.Select(static message => message.Delivery.Id).Order(),
             (await TestData.GetStoredAsync(Ct)).Select(static message => message.Delivery.Id).Order());
@@ -109,7 +109,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var error = await TenantStore(Keys[storeTenant]).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 }

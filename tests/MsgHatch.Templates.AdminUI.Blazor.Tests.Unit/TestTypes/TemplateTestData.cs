@@ -16,7 +16,7 @@ public static class TemplateTestData
 
     public static TemplateSource Source(string text = "Hello {{Name}}", long version = 7) => new(new TemplateKey("Requests/en/subject/PlainText", version), text);
 
-    public static ValueTask<ErrorOr<T>> Ok<T>(T value) => ValueTask.FromResult(ErrorOr<T>.ForValue(value));
+    public static ValueTask<FailureOr<T>> Ok<T>(T value) => ValueTask.FromResult(FailureOr<T>.ForValue(value));
 
-    public static ValueTask<ErrorOr<T>> Fail<T>(ErrorType type, string? message = null) => ValueTask.FromResult(ErrorOr<T>.ForError(new Error(type, message)));
+    public static ValueTask<FailureOr<T>> Fail<T>(FailureType type, string? message = null) => ValueTask.FromResult(FailureOr<T>.ForFailure(new Failure(type, message)));
 }

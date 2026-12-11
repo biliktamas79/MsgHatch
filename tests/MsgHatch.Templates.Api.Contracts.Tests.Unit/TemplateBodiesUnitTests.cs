@@ -83,7 +83,7 @@ public sealed class TemplateBodiesUnitTests
         var entry = response.ToEntry();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, entry.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, entry.Failure?.Type.Code));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class TemplateBodiesUnitTests
         var issue = new TemplateIssueResponse("An issue.", line, column).ToIssue();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, issue.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, issue.Failure?.Type.Code);
     }
 
     [Theory]
@@ -184,7 +184,7 @@ public sealed class TemplateBodiesUnitTests
         var preview = new TemplatePreviewResponse(registration, text!).ToPreview();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, preview.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, preview.Failure?.Type.Code);
     }
 
     [Theory]
@@ -196,7 +196,7 @@ public sealed class TemplateBodiesUnitTests
         var info = new TemplatePartResponse(messageType, part, TemplatePartKind.Html, ["liquid"], HasSample: false).ToPartInfo();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, info.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, info.Failure?.Type.Code);
     }
 
     [Fact]

@@ -147,7 +147,7 @@ public sealed partial class OutboxDispatcherUnitTests
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(_ =>
         {
             logger.Log(LogLevel.Information, _transportEvent, "Sent", null, static (state, _) => state);
-            return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1"));
+            return ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1"));
         });
     }
 }

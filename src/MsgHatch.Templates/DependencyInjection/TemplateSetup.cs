@@ -111,8 +111,8 @@ internal sealed record EngineSelection(
     Delegate Engine,
     MessageType Type,
     IReadOnlyList<TemplatePart> Parts,
-    Func<IServiceProvider, TemplateLookup, string, CancellationToken, ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>>> Check,
-    Func<IServiceProvider, TemplateLookup, string, object, CancellationToken, ValueTask<ErrorOr<string>>> Render);
+    Func<IServiceProvider, TemplateLookup, string, CancellationToken, ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>>> Check,
+    Func<IServiceProvider, TemplateLookup, string, object, CancellationToken, ValueTask<FailureOr<string>>> Render);
 
 /// <summary>The sample payload of the template registrations of one payload type and one message type (D254).</summary>
 internal sealed record TemplateSample(MessageType Type, Type PayloadType, object Sample);

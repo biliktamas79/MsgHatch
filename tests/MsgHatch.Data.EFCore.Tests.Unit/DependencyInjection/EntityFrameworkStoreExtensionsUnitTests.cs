@@ -185,7 +185,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests : IDisposabl
         var outbox = await new EntityFrameworkOutboxStore(contexts, json).ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
 
         // Assert
-        Assert.Equal([Errors.NotFound, Errors.NotFound], [inbox.Error?.Type, outbox.Error?.Type]);
+        Assert.Equal([FailureTypes.NotFound, FailureTypes.NotFound], [inbox.Failure?.Type, outbox.Failure?.Type]);
     }
 
     [Theory]
@@ -194,7 +194,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests : IDisposabl
         string row, bool hostKnowsIt, int? dialectCode, int expected)
     {
         // Arrange
-        var dialect = new SqliteTestDialect(errorType: dialectCode is { } code ? Errors.Find(code) : null);
+        var dialect = new SqliteTestDialect(errorType: dialectCode is { } code ? FailureTypes.Find(code) : null);
         await using var provider = Build(
             o => o.UseSqlite(_database.ConnectionString).UseEntityFrameworkStoreDialect(dialect),
             builder => _ = hostKnowsIt
@@ -207,7 +207,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests : IDisposabl
         var registry = await provider.GetRequiredService<IRegistrySettingsStore>().GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal((row, $"{expected},{expected},{expected}"), (row, $"{inbox.Error?.Type.Code},{outbox.Error?.Type.Code},{registry.Error?.Type.Code}"));
+        Assert.Equal((row, $"{expected},{expected},{expected}"), (row, $"{inbox.Failure?.Type.Code},{outbox.Failure?.Type.Code},{registry.Failure?.Type.Code}"));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests : IDisposabl
     {
         // Arrange
         var classifier = Substitute.For<IExceptionClassifier<MsgHatchDbContext>>();
-        classifier.Classify(Arg.Any<Exception>()).Returns(Errors.Conflict);
+        classifier.Classify(Arg.Any<Exception>()).Returns(FailureTypes.Conflict);
         await using var provider = Build(o => o.UseSqlite(_database.ConnectionString), builder => builder.Services.AddSingleton(classifier));
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await cancelled.CancelAsync();
@@ -224,7 +224,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests : IDisposabl
         var result = await provider.GetRequiredService<EntityFrameworkInboxStore>().ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), cancelled.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         classifier.DidNotReceive().Classify(Arg.Any<Exception>());
     }
 

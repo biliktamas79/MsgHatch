@@ -171,7 +171,7 @@ public sealed class TrafficHubHost : IAsyncDisposable
     }
 
     /// <summary>The error type of a hub error, which the hub sends as the message after <c>HubException: </c>.</summary>
-    public static string ErrorTypeOf(Exception? exception)
+    public static string FailureTypeOf(Exception? exception)
     {
         var message = Assert.IsType<HubException>(exception).Message;
         return message[(message.LastIndexOf("HubException: ", StringComparison.Ordinal) + "HubException: ".Length)..];

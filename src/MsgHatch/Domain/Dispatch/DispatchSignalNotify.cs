@@ -7,10 +7,10 @@ internal static class DispatchSignalNotify
 {
     /// <summary>
     /// Notifies a topic, and gives a failure as an error: the error of <see cref="IDispatchSignal.NotifyAsync"/>,
-    /// <see cref="Errors.OperationCancelled"/> for a cancel of <paramref name="ct"/>, or <see cref="Boundary.ErrorOf"/> for each
+    /// <see cref="FailureTypes.OperationCancelled"/> for a cancel of <paramref name="ct"/>, or <see cref="Boundary.FailureOf"/> for each
     /// other exception.
     /// </summary>
-    public static async ValueTask<Error?> NotifySafelyAsync(this IDispatchSignal signal, DispatchTopic topic, CancellationToken ct)
+    public static async ValueTask<Failure?> NotifySafelyAsync(this IDispatchSignal signal, DispatchTopic topic, CancellationToken ct)
     {
         try
         {
@@ -18,11 +18,11 @@ internal static class DispatchSignalNotify
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
         catch (Exception exception)
         {
-            return Boundary.ErrorOf(exception);
+            return Boundary.FailureOf(exception);
         }
     }
 }

@@ -103,16 +103,16 @@ public sealed class TenantApiClientExtensionsUnitTests
         var ofATenant = scope.ServiceProvider.GetRequiredKeyedService<ITenantCommands>(TenantTestHost.T1);
 
         // Act
-        ErrorType?[] errors =
+        FailureType?[] errors =
         [
-            (await queries.GetTenantsAsync(new TenantQuery(Limit: 501), Ct)).Error?.Type,
-            (await queries.GetTenantAsync(default, Ct)).Error?.Type,
-            (await commands.SaveTenantAsync(TenantTestHost.AnEntry("north", revision: -1), Ct)).Error?.Type,
+            (await queries.GetTenantsAsync(new TenantQuery(Limit: 501), Ct)).Failure?.Type,
+            (await queries.GetTenantAsync(default, Ct)).Failure?.Type,
+            (await commands.SaveTenantAsync(TenantTestHost.AnEntry("north", revision: -1), Ct)).Failure?.Type,
             (await ofATenant.DeleteTenantAsync(new TenantId("north"), Ct))?.Type,
         ];
 
         // Assert
-        Assert.Equal([Errors.ValidationFailed, Errors.ValidationFailed, Errors.ValidationFailed, Errors.Rejected], errors);
+        Assert.Equal([FailureTypes.ValidationFailed, FailureTypes.ValidationFailed, FailureTypes.ValidationFailed, FailureTypes.Rejected], errors);
         Assert.Empty(handler.Uris);
     }
 

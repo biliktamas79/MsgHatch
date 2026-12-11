@@ -19,30 +19,30 @@ internal sealed class BrokerComposer<TEvent, TPayload>(IPayloadLoader<TEvent, TP
     where TPayload : class
 {
     /// <inheritdoc/>
-    public async ValueTask<ErrorOr<IReadOnlyList<ErrorOr<BrokerEnvelope<TPayload>>>>> ComposeAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<FailureOr<BrokerEnvelope<TPayload>>>>> ComposeAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         var payloads = await loader.LoadAsync(message, routes, ct);
-        if (payloads.IsError)
+        if (payloads.IsFailure)
         {
-            return payloads.Error;
+            return payloads.Failure;
         }
 
         if (payloads.Value.Count != routes.Length)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The payload loader must give one payload for each route. It gave {payloads.Value.Count} payloads for {routes.Length} routes.");
         }
 
         var routeArray = routes.ToArray();
-        return ErrorOr<IReadOnlyList<ErrorOr<BrokerEnvelope<TPayload>>>>.ForValue(
+        return FailureOr<IReadOnlyList<FailureOr<BrokerEnvelope<TPayload>>>>.ForValue(
             [.. payloads.Value.Select((payload, index) => EnvelopeOf(payload, routeArray[index]))]);
     }
 
-    private static ErrorOr<BrokerEnvelope<TPayload>> EnvelopeOf(TPayload? payload, MessageRoute route) =>
+    private static FailureOr<BrokerEnvelope<TPayload>> EnvelopeOf(TPayload? payload, MessageRoute route) =>
         payload is null
-            ? new Error(Errors.ValidationFailed, "The payload loader must give a payload for each route. It gave null for a route.")
+            ? new Failure(FailureTypes.ValidationFailed, "The payload loader must give a payload for each route. It gave null for a route.")
             : new BrokerEnvelope<TPayload>(payload, (route.Settings as BrokerChannelSettings)?.Headers);
 }

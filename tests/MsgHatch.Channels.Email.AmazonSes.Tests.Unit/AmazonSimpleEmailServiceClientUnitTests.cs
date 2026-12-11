@@ -268,7 +268,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, result.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, result.Failure?.Type.Code));
         await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
     }
 
@@ -284,7 +284,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var result = await client.SendAsync(id, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
     }
 
@@ -302,7 +302,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var result = await client.SendAsync(id, TestMessages.AnEmail(), stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), stop.Token);
     }
 
@@ -327,7 +327,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     public async Task SendAsync_RejectedMessage_LogsNothing()
     {
         // Arrange
-        Driver.Fails(Errors.Rejected);
+        Driver.Fails(FailureTypes.Rejected);
         var id = Guid.NewGuid();
 
         // Act
@@ -342,14 +342,14 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     public async Task SendAsync_SesExceptionWithAnAddress_ReturnsAnErrorMessageWithNoAddress()
     {
         // Arrange
-        Driver.Fails(Errors.Rejected);
+        Driver.Fails(FailureTypes.Rejected);
         var id = Guid.NewGuid();
 
         // Act
         var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.DoesNotContain(_address, result.Error?.Message ?? _address, StringComparison.Ordinal);
+        Assert.DoesNotContain(_address, result.Failure?.Message ?? _address, StringComparison.Ordinal);
         await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
     }
 
@@ -363,7 +363,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var error = await Client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
         await _ses.Received(1).GetAccountAsync(Arg.Any<GetAccountRequest>(), Ct);
     }
 
@@ -378,7 +378,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
-        Assert.Equal((Errors.Unavailable, 2100, "AccessDeniedException"), (error?.Type, record.Id.Id, record.GetStructuredStateValue("Reason")));
+        Assert.Equal((FailureTypes.Unavailable, 2100, "AccessDeniedException"), (error?.Type, record.Id.Id, record.GetStructuredStateValue("Reason")));
         await _ses.Received(1).GetAccountAsync(Arg.Any<GetAccountRequest>(), Ct);
     }
 
@@ -397,7 +397,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         Assert.Equal(
             (LogLevel.Critical, 2101, "UnrecognizedClientException", false, false),
             (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains(_address, StringComparison.Ordinal),
-                (result.Error?.Message ?? _address).Contains(_address, StringComparison.Ordinal)));
+                (result.Failure?.Message ?? _address).Contains(_address, StringComparison.Ordinal)));
         await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
     }
 
@@ -413,7 +413,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((code, Errors.Unauthenticated), (code, result.Error?.Type));
+        Assert.Equal((code, FailureTypes.Unauthenticated), (code, result.Failure?.Type));
     }
 
     [Fact]
@@ -427,7 +427,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, error?.Type);
     }
 
     [Fact]
@@ -445,7 +445,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         Assert.Equal(
             (LogLevel.Critical, 2102, "ProfileNotFoundException", false, false),
             (record.Level, record.Id.Id, record.GetStructuredStateValue("Reason"), record.Message.Contains(_address, StringComparison.Ordinal),
-                (result.Error?.Message ?? _address).Contains(_address, StringComparison.Ordinal)));
+                (result.Failure?.Message ?? _address).Contains(_address, StringComparison.Ordinal)));
         await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
     }
 
@@ -461,7 +461,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((Errors.CredentialsUnavailable, 0), (result.Error?.Type, handler.Requests));
+        Assert.Equal((FailureTypes.CredentialsUnavailable, 0), (result.Failure?.Type, handler.Requests));
     }
 
     [Fact]
@@ -476,7 +476,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.CredentialsUnavailable, 0), (error?.Type, handler.Requests));
+        Assert.Equal((FailureTypes.CredentialsUnavailable, 0), (error?.Type, handler.Requests));
     }
 
     [Fact]
@@ -510,8 +510,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
 
         // Assert
         Assert.Equal(
-            (row, Errors.RateLimited, expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null),
-            (row, result.Error?.Type, result.Error?.RetryAfter));
+            (row, FailureTypes.RateLimited, expectedSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : (TimeSpan?)null),
+            (row, result.Failure?.Type, result.Failure?.RetryAfter));
     }
 
     private static AmazonSesOptions AnOptions() => new() { SenderEmail = "noreply@example.com", SenderName = "Example" };

@@ -10,6 +10,6 @@ public sealed record FixedTenants(IReadOnlyList<TenantId> Ids);
 /// <summary>A tenant source that gives the tenants of the registered <see cref="FixedTenants"/>.</summary>
 public sealed class FixedTenantSource(FixedTenants tenants) : ITenantSource
 {
-    public ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TenantId>>.ForValue(tenants.Ids));
+    public ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TenantId>>.ForValue(tenants.Ids));
 }

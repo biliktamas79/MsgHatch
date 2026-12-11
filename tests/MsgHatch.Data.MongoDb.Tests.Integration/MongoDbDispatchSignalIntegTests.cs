@@ -127,10 +127,10 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
         await _database.Database.Client.DropDatabaseAsync(_database.Database.DatabaseNamespace.DatabaseName, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, (await CompletedAsync(waiting))?.Type);
+        Assert.Equal(FailureTypes.Unavailable, (await CompletedAsync(waiting))?.Type);
         var next = Signal.WaitAsync(_topic, Ct);
         Assert.True(next.IsCompleted);
-        Assert.Equal(Errors.Unavailable, (await next)?.Type);
+        Assert.Equal(FailureTypes.Unavailable, (await next)?.Type);
         Assert.Equal([(_watchBroken, LogLevel.Warning)], [.. _host.LogRecords.Select(static record => (record.Id.Id, record.Level))]);
     }
 
@@ -168,8 +168,8 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
         var error = await CompletedAsync(signal.WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
-        Assert.Equal(Errors.Unavailable, (await signal.WaitAsync(_topic, Ct))?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, (await signal.WaitAsync(_topic, Ct))?.Type);
         _time.Advance(await _time.NextWaitAsync());
         await _time.NextWaitAsync();
         var warning = Assert.Single(host.LogRecords);
@@ -299,7 +299,7 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
         var error = await NotifyUntilAnErrorAsync(signal);
 
         // Assert
-        Assert.Equal((null, Errors.Unavailable), (first?.Type, error.Type));
+        Assert.Equal((null, FailureTypes.Unavailable), (first?.Type, error.Type));
     }
 
     private static DispatchSignalHost HostOn(string connectionString, string databaseName, WaitRecordingTimeProvider time) =>
@@ -311,11 +311,11 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
     /// Notifies until a notification returns an error. The signal inserts the notifications in the background, and only the
     /// result of the next notification shows that an insert failed.
     /// </summary>
-    private static async Task<Error> NotifyUntilAnErrorAsync(IDispatchSignal signal)
+    private static async Task<Failure> NotifyUntilAnErrorAsync(IDispatchSignal signal)
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);
-        Error? error;
+        Failure? error;
         while ((error = await signal.NotifyAsync(_topic, guard.Token)) is null)
         {
             await Task.Delay(OneTry, TimeProvider.System, guard.Token);

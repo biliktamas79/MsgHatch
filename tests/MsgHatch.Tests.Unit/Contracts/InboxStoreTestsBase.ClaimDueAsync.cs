@@ -17,7 +17,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var result = await ClaimAsync(maxCount: 0);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
     }
 
     [Theory]

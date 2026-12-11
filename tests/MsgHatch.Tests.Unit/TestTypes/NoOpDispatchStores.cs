@@ -9,54 +9,54 @@ using MsgHatch.Domain.Outbox;
 namespace MsgHatch.Tests.Unit.TestTypes;
 
 /// <summary>
-/// Dispatch stores that give a complete and a try the result <c>Error</c>, by default no error, and allocate nothing, so a
+/// Dispatch stores that give a complete and a try the result <c>Failure</c>, by default no error, and allocate nothing, so a
 /// test can count the bytes of the traffic wrappers alone. A substitute records each call, and so allocates.
 /// </summary>
 public sealed class NoOpInboxDispatchStore : IInboxDispatchStore
 {
-    public Error? Error { get; set; }
+    public Failure? Failure { get; set; }
 
-    public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
+    public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
 
-    public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) => new(Error);
+    public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) => new(Failure);
 
-    public ValueTask<Error?> FailAsync(ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) => default;
+    public ValueTask<Failure?> FailAsync(ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
 
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => default;
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => default;
 }
 
 /// <inheritdoc cref="NoOpInboxDispatchStore"/>
 public sealed class NoOpOutboxDispatchStore : IOutboxDispatchStore
 {
-    public Error? Error { get; set; }
+    public Failure? Failure { get; set; }
 
-    public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
+    public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
 
-    public ValueTask<Error?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct) => new(Error);
+    public ValueTask<Failure?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct) => new(Failure);
 
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => default;
+    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) => default;
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) => default;
+    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) => default;
+    public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) => default;
+    public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) => default;
 
-    public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) => default;
+    public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) => default;
 
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => default;
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => default;
 }

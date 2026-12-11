@@ -10,7 +10,7 @@ This document describes the subscription domain of the package `MsgHatch.Subscri
 
 - A user is a person who gets messages. A company is a group of users. A user belongs to one company or to no company.
 - `UserId` and `CompanyId` hold strings, so that each consumer keeps its own id type, for example `int`, `long`, `Guid`, or a string (design D73).
-- `From<T>` maps an id of the consumer's type to its text, with the invariant culture. `TryAs<T>` maps the text back. `Create` checks a string from outside, for example from an HTTP request, and returns `Errors.ValidationFailed` for an invalid string.
+- `From<T>` maps an id of the consumer's type to its text, with the invariant culture. `TryAs<T>` maps the text back. `Create` checks a string from outside, for example from an HTTP request, and returns `FailureTypes.ValidationFailed` for an invalid string.
 - A tenant is a group of companies and users that MsgHatch keeps apart from the other tenants. `TenantId` holds a string, as the other ids do. User ids and company ids are unique only inside one tenant, so the user `"1"` of one tenant is not the user `"1"` of another tenant (design D114). A setup with one tenant uses no tenant.
 - MsgHatch keeps the tenants apart with tenant services: the subscription router, the subscription store, and the recipient directory exist one time for each tenant, with the tenant key as their DI key. Their methods have no tenant parameter (design D126).
 - The consumer's `IRecipientDirectory` of one tenant knows the company, the UI language, and the channel addresses of each user, the default language and the channel addresses of each company, and the users of each company (design D76). A company address is the address of the company itself, for example the email address of the company administrator.
@@ -96,12 +96,12 @@ Common rules:
 ### 2.2 Language, address, and template scope
 
 - **Language.** The language of the channel settings, `ILanguageSettings.Language` (design D145). If it is null: the UI language of the user, or the default language of the company for a company target or for the address target of a company subscription. If that is also missing: `MsgHatchOptions.DefaultLanguage`.
-- **Address.** For a user target, the address of the user for the channel, from the directory. For a company target on a channel without group delivery, the address of the company for the channel. When the profile has no address for the channel, the route of that target has no address. The email composer then fails the message to that target with `Errors.ValidationFailed`. The other targets of the event still get their messages. An address target has no address: the email composer sends to the lists of the settings.
+- **Address.** For a user target, the address of the user for the channel, from the directory. For a company target on a channel without group delivery, the address of the company for the channel. When the profile has no address for the channel, the route of that target has no address. The email composer then fails the message to that target with `FailureTypes.ValidationFailed`. The other targets of the event still get their messages. An address target has no address: the email composer sends to the lists of the settings.
 - **Template scope.** The company of the target user, the target company, or the owner company of an address target. A company can therefore have its own email templates. An address target of a default subscription has no template scope.
 
 ### 2.3 Validation of a change
 
-A create or an update returns `Errors.ValidationFailed`, and changes nothing, when:
+A create or an update returns `FailureTypes.ValidationFailed`, and changes nothing, when:
 1. The owner does not match its level.
 2. The message type is not registered, or has no scope function, so the subscription router does not route it.
 3. A subscription names a channel that the message type has not registered. Or a channel subscription has no channel or no settings.
@@ -122,7 +122,7 @@ Rule 10 keeps the recipients `Addresses` from the user level, and rule 13 keeps 
 
 ### 2.4 Conflicts
 
-A create or an update returns `Errors.Conflict`, and changes nothing, when:
+A create or an update returns `FailureTypes.Conflict`, and changes nothing, when:
 1. The owner already has a subscription for the same message type, channel, and recipient kind. An opt-out for one channel counts as a subscription for that channel.
 2. The change adds an opt-out for all channels, and the owner already has a subscription for the scope users for the same message type.
 3. The change adds a subscription for the scope users, and the owner already has an opt-out for all channels for the same message type.
@@ -282,7 +282,7 @@ Each example calls `ProcessAsync` with the scenario, the in-memory outbox, subst
 | P2 | B, users 1, 2 | An email to `client1@acme.example` in English, with a text body and no HTML body. An email to `admin@acme.example` in Hungarian, with an HTML body and no text body, because the template B has no Hungarian text part, and the text body takes only the language of the HTML body (D214). | 2 stored, 0 failed |
 | P3 | C, company Acme | One SignalR message with the target `c:100` and the method name `C` | 1 stored, 0 failed |
 | P4 | D, company Globex | One SignalR message with the target `c:200`, and one email to `client3@globex.example` | 2 stored, 0 failed |
-| P5 | A, users 1, 5 | An email to `client1@acme.example` | 1 stored, 1 failed, with `Errors.ValidationFailed` for user 5, who has no email address |
+| P5 | A, users 1, 5 | An email to `client1@acme.example` | 1 stored, 1 failed, with `FailureTypes.ValidationFailed` for user 5, who has no email address |
 | P6 | A, users 1, processed two times with the same message id | The same outgoing message id both times | 1 stored each time |
 | P7 | D, users 1 | An email to `client2@acme.example` in Hungarian. The directory gets a second `GetUsersAsync` call with only user 2. | 1 stored, 0 failed |
 
@@ -297,29 +297,29 @@ Each example uses the scenario of section 4, `ISubscriptionQueries`, and `ISubsc
 | M3 | A2 | user 1 | A: #1 at `Default`. B: #6 at `User`. C: #3 at `Default`. D: none. E: #7 (the opt-out) at `User`. |
 | M4 | A2 | company Acme | A: #1 at `Default`. B: #4 (the opt-out) and #10, both at `Company`. C: #3 at `Default`. D: #11 at `Company`. E: #5 at `Company`. |
 | M5 | A2 | message type B and user 2 | Only B: #4 at `Company`. The fixed #10 goes to the company, not to user 2. |
-| M6 | A2 | user 99 | `Errors.NotFound` |
+| M6 | A2 | user 99 | `FailureTypes.NotFound` |
 | M7 | A3 | company Acme | #4, #5, #10, and #11 |
 | M8 | A3 | message type B | #2, #4, #6, and #10 |
 | M9 | A3 | level `User` | #6, #7, and #12 |
-| M10 | A5 | User 2, A, channel `SignalR` | `Errors.ValidationFailed`, because A has not registered `SignalR` (rule 2.3.3) |
-| M11 | A5 | User 1, C, channel `Email`, `SignalRChannelSettings` | `Errors.ValidationFailed`, because the settings type is wrong (rule 2.3.4) |
-| M12 | A5 | User 1, A, channel `Email`, language `"xx-invalid"` | `Errors.ValidationFailed`, because the culture is unknown (rule 2.3.6) |
-| M13 | A5 | User 1, A, opt-out for the channel `Email`, with `EmailChannelSettings` | `Errors.ValidationFailed` (rule 2.3.8) |
+| M10 | A5 | User 2, A, channel `SignalR` | `FailureTypes.ValidationFailed`, because A has not registered `SignalR` (rule 2.3.3) |
+| M11 | A5 | User 1, C, channel `Email`, `SignalRChannelSettings` | `FailureTypes.ValidationFailed`, because the settings type is wrong (rule 2.3.4) |
+| M12 | A5 | User 1, A, channel `Email`, language `"xx-invalid"` | `FailureTypes.ValidationFailed`, because the culture is unknown (rule 2.3.6) |
+| M13 | A5 | User 1, A, opt-out for the channel `Email`, with `EmailChannelSettings` | `FailureTypes.ValidationFailed` (rule 2.3.8) |
 | M14 | A5 | User 2, C, channel `Email`, language `hu` | A new subscription with revision 1, a version 7 `Guid` id, and the fake time as both times. After it, R5 also gives `u:2 / Email / hu / User`. The delivery `u:2 / SignalR / hu / Default` stays, because the levels merge for each channel. |
-| M15 | A5 | Three rows: company Acme, B, channel `Email` (#4 is an opt-out). User 1, B, opt-out for all channels (#6 is a channel). User 1, B, channel `Email` again (#6 exists). | `Errors.Conflict` for each row (rules 2.4.3, 2.4.2, and 2.4.1) |
-| M16 | A6 | #6 with the expected revision 1, format `Html`. Then #6 again with the expected revision 1. | Revision 2 and the new `LastModifiedAtUtc`. Then `Errors.Conflict` (rule 2.4.4). |
-| M17 | A6 | #6 with the owner user 2. Then #6 with the message type A. | `Errors.ValidationFailed` both times (rule 2.3.9) |
-| M18 | A7, then A4 | Delete #7. Then read #7. | The read gives `Errors.NotFound`. After it, R7 gives `u:1 / Email / en / Company`, because the company subscription #5 now applies. |
+| M15 | A5 | Three rows: company Acme, B, channel `Email` (#4 is an opt-out). User 1, B, opt-out for all channels (#6 is a channel). User 1, B, channel `Email` again (#6 exists). | `FailureTypes.Conflict` for each row (rules 2.4.3, 2.4.2, and 2.4.1) |
+| M16 | A6 | #6 with the expected revision 1, format `Html`. Then #6 again with the expected revision 1. | Revision 2 and the new `LastModifiedAtUtc`. Then `FailureTypes.Conflict` (rule 2.4.4). |
+| M17 | A6 | #6 with the owner user 2. Then #6 with the message type A. | `FailureTypes.ValidationFailed` both times (rule 2.3.9) |
+| M18 | A7, then A4 | Delete #7. Then read #7. | The read gives `FailureTypes.NotFound`. After it, R7 gives `u:1 / Email / en / Company`, because the company subscription #5 now applies. |
 | M19 | A2 | message type D and user 2 | Only D: #11 at `Company`. #12 is not in the result, because the fixed #11 gives the same target and channel. |
-| M20 | A5 | Three rows: user 1, C, opt-out for the channel `SignalR`. User 1, C, channel `SignalR`, language `hu`. User 1, C, opt-out for all channels. | `Errors.Conflict` for the first two rows, because the default #3 is mandatory for `SignalR` (rule 2.4.5). The third row succeeds. After it, R5 still gives `u:1 / SignalR / en / Default`, because the mandatory channel stays. |
-| M21 | A5 | Four rows: user 1, A, channel `Email`, recipients company. Company Acme, D, channel `Email`, named user 3. Company Acme, A, opt-out for all channels, recipients company. User 1, A, channel `Email`, mandatory. | `Errors.ValidationFailed` for each row (rules 2.3.10, 2.3.11, 2.3.12, and 2.3.13) |
+| M20 | A5 | Three rows: user 1, C, opt-out for the channel `SignalR`. User 1, C, channel `SignalR`, language `hu`. User 1, C, opt-out for all channels. | `FailureTypes.Conflict` for the first two rows, because the default #3 is mandatory for `SignalR` (rule 2.4.5). The third row succeeds. After it, R5 still gives `u:1 / SignalR / en / Default`, because the mandatory channel stays. |
+| M21 | A5 | Four rows: user 1, A, channel `Email`, recipients company. Company Acme, D, channel `Email`, named user 3. Company Acme, A, opt-out for all channels, recipients company. User 1, A, channel `Email`, mandatory. | `FailureTypes.ValidationFailed` for each row (rules 2.3.10, 2.3.11, 2.3.12, and 2.3.13) |
 | M22 | A5 | User 2, E, opt-out for the channel `Email` | A new subscription. After it, R8 gives no delivery, because the user opt-out overrides the company subscription #5 for `Email`. |
-| M23 | A5 | Company Acme, B, channel `Email`, recipients addresses, the settings of #13. Then the same draft again. | A new subscription. Then `Errors.Conflict` (rule 2.4.1). After the first one, R4 also gives `a:100 / Email / hu / Company`. |
-| M24 | A5 | Four rows: user 1, A, channel `Email`, recipients addresses, a `To` address. Company Acme, B, channel `Email`, recipients addresses, only a `Bcc` address. Company Acme, C, channel `SignalR`, recipients addresses. Company Acme, B, channel `Email`, recipients addresses, a `To` address, mandatory. | `Errors.ValidationFailed` for each row (rules 2.3.10, 2.3.14, 2.3.14, and 2.3.13) |
-| M25 | A5 | Two rows: user 1, A, channel `Email`, recipients scope users, a `To` address. Company Acme, D, channel `Email`, named user 2, a `Bcc` address. | `Errors.ValidationFailed` for each row (rule 2.3.15) |
-| M26 | A5 | Company Acme, B, channel `Email`, recipients addresses, the `To` address `orders@acme.example` and the `Cc` address `ORDERS@acme.example` | `Errors.ValidationFailed` (rule 2.3.7), because an address is two times in `To`, `Cc`, and `Bcc`, with no regard to case (design D355). A text such as `a@acme.example, b@acme.example` is not an `EmailAddress`, so the settings never hold it, and the JSON of the settings with it gives `Errors.ValidationFailed` (design D389) |
+| M23 | A5 | Company Acme, B, channel `Email`, recipients addresses, the settings of #13. Then the same draft again. | A new subscription. Then `FailureTypes.Conflict` (rule 2.4.1). After the first one, R4 also gives `a:100 / Email / hu / Company`. |
+| M24 | A5 | Four rows: user 1, A, channel `Email`, recipients addresses, a `To` address. Company Acme, B, channel `Email`, recipients addresses, only a `Bcc` address. Company Acme, C, channel `SignalR`, recipients addresses. Company Acme, B, channel `Email`, recipients addresses, a `To` address, mandatory. | `FailureTypes.ValidationFailed` for each row (rules 2.3.10, 2.3.14, 2.3.14, and 2.3.13) |
+| M25 | A5 | Two rows: user 1, A, channel `Email`, recipients scope users, a `To` address. Company Acme, D, channel `Email`, named user 2, a `Bcc` address. | `FailureTypes.ValidationFailed` for each row (rule 2.3.15) |
+| M26 | A5 | Company Acme, B, channel `Email`, recipients addresses, the `To` address `orders@acme.example` and the `Cc` address `ORDERS@acme.example` | `FailureTypes.ValidationFailed` (rule 2.3.7), because an address is two times in `To`, `Cc`, and `Bcc`, with no regard to case (design D355). A text such as `a@acme.example, b@acme.example` is not an `EmailAddress`, so the settings never hold it, and the JSON of the settings with it gives `FailureTypes.ValidationFailed` (design D389) |
 | M27 | A5 | User 1, A, channel `Email`, `ReplyTo` `Support <support@acme.example>` | A new subscription with the `ReplyTo` list, because `ReplyTo` is allowed for each recipient kind |
-| M28 | A3 | The limit 0, then 501, then -1 | `Errors.ValidationFailed` for each (design D377) |
+| M28 | A3 | The limit 0, then 501, then -1 | `FailureTypes.ValidationFailed` for each (design D377) |
 | M29 | A3 | The limit 1, then 500 | #1 with the cursor #1, because the page is full. Then all twelve in the order of the id with no cursor. |
 | M30 | A3 | Company Acme, the limit 2, and the cursor #4 | #5 and #10 with the cursor #10 |
 | M31 | A11 | Message type B | `B Company 2`, `B Default 1`, and `B User 1` |
@@ -331,16 +331,16 @@ Each example runs on each subscription store, through `SubscriptionStoreTestsBas
 | No. | Given | When | Then |
 |---|---|---|---|
 | S1 | An empty store | `AddAsync` of #6, then `GetAsync` of its id | The same subscription, with the settings as `EmailChannelSettings("en", PlainText)`, the recipients scope users, and no mandatory flag |
-| S2 | #6 is stored | `AddAsync` of a second subscription for user 1, B, `Email`. Then `AddAsync` of user 1, B, `SignalR`. | `Errors.Conflict`. Then success. |
+| S2 | #6 is stored | `AddAsync` of a second subscription for user 1, B, `Email`. Then `AddAsync` of user 1, B, `SignalR`. | `FailureTypes.Conflict`. Then success. |
 | S3 | #6 is stored with revision 1 | `UpdateAsync` with the expected revision 1 and revision 2 | Success. `GetAsync` gives revision 2. |
-| S4 | #6 is stored with revision 2 | `UpdateAsync` with the expected revision 1 | `Errors.Conflict`. The stored subscription does not change. |
-| S5 | An empty store | `UpdateAsync` of an unknown id | `Errors.NotFound` |
+| S4 | #6 is stored with revision 2 | `UpdateAsync` with the expected revision 1 | `FailureTypes.Conflict`. The stored subscription does not change. |
+| S5 | An empty store | `UpdateAsync` of an unknown id | `FailureTypes.NotFound` |
 | S6 | #6 is stored | `DeleteAsync` of #6, then `GetAsync`. Then `DeleteAsync` of an unknown id. | null. Then success. |
 | S7 | The scenario | `QueryAsync` with each filter alone, with the company Acme and the level `Company` together, and with no filter | Each result whole: the matching labels of section 4, and all twelve with no filter |
 | S8 | The scenario | `FindForDeliveryAsync` with B, the company Acme, and the users 1 and 2 | #2, #4, #6, and #10 |
 | S9 | The scenario | `FindForDeliveryAsync` with A, no companies, and no users | #1 |
 | S10 | An empty store | `AddAsync` for the user `"auth0|abc"` and for the company `"Ődön-Űr"`, then `QueryAsync` with each id | Each subscription is found with its id unchanged. |
-| S11 | An empty store | `AddAsync` of #4 and of #10. Then `AddAsync` of a second subscription for Acme, B, `Email`, recipients company. Then `AddAsync` of #11, and `GetAsync` of its id. | Success two times, because #4 and #10 differ in their channel and in their recipient kind: #4 is an opt-out for all channels. Then `Errors.Conflict`. Then #11 with its named user 2 unchanged. |
+| S11 | An empty store | `AddAsync` of #4 and of #10. Then `AddAsync` of a second subscription for Acme, B, `Email`, recipients company. Then `AddAsync` of #11, and `GetAsync` of its id. | Success two times, because #4 and #10 differ in their channel and in their recipient kind: #4 is an opt-out for all channels. Then `FailureTypes.Conflict`. Then #11 with its named user 2 unchanged. |
 | S12 | The empty stores of the keys `TenantKey.None` and `"t2"`, on one storage | `AddAsync` of #6 to the first store, and of a copy of #6 with a new id to the store of `"t2"`. Then `FindForDeliveryAsync` with B and the user 1 on each store. | Success two times, because the two stores are apart. Then only #6. Then only the copy. |
 | S13 | An empty store | `AddAsync` of #10, then `AddAsync` of a copy of #10 with a new id and the recipients scope users | Success two times, because the two subscriptions differ only in their recipient kind. |
 | S14 | The scenario | `QueryAsync` with no filter and the limit 5, then 12, then 13 | #1 to #5 in this order with the cursor #5. All twelve in the order of the id with the cursor #12, because the page is full. All twelve with no cursor. |
@@ -372,7 +372,7 @@ Each example runs `IRoutingVerifier.VerifyAsync` on the scenario of section 4, w
 | X5 | The scenario | Type D, test user 1 only | `basic / Company Acme / u:2 / Email / hu / Passed` two times, one for each variation. The fixed #11 sends to user 2 in the UI language of user 2. No `Skipped` row: #8 and #9 of Globex and #12 of user 2 are outside the scope of the test event, so the store read of the routing does not give them (design D489). |
 | X6 | Type C has no test case | Type C, test user 1 | One `Skipped` row for C |
 | X7 | The scenario | All types, test users 1 and 3 | The outbox store gets no `AddAsync` call, and no transport gets a call. `Failed` is 0, because each template exists and Acme has an email address. |
-| X8 | The scenario | Type A, 101 test users. Then type A, test user 1, and 21 languages. | `Errors.ValidationFailed` for each request, before a read of the store. 100 test users and 20 languages are allowed (design D377). A request with more than 1,000 variations also gives `Errors.ValidationFailed` before a read (design D489). |
+| X8 | The scenario | Type A, 101 test users. Then type A, test user 1, and 21 languages. | `FailureTypes.ValidationFailed` for each request, before a read of the store. 100 test users and 20 languages are allowed (design D377). A request with more than 1,000 variations also gives `FailureTypes.ValidationFailed` before a read (design D489). |
 
 ### 5.9 Resolution traces
 

@@ -23,7 +23,7 @@ internal sealed class SubscriptionMessage<TEvent> : ISubscriptionMessage
 
     public int TestCaseCount => TestCases.Count;
 
-    public ValueTask<Error?> VerifyAsync(RoutingVerifier verifier, VerificationRun run, MessageType type, CancellationToken ct) =>
+    public ValueTask<Failure?> VerifyAsync(RoutingVerifier verifier, VerificationRun run, MessageType type, CancellationToken ct) =>
         verifier.VerifyTestCasesAsync(this, type, run, ct);
 
     /// <summary>Gives the subscription data of the message type, and registers it at the first call.</summary>

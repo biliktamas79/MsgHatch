@@ -60,7 +60,7 @@ public sealed class TrafficHubUnitTests
         var error = await Record.ExceptionAsync(() => NextAsync(client, "north", null));
 
         // Assert
-        Assert.Equal(nameof(Errors.Rejected), ErrorTypeOf(error));
+        Assert.Equal(nameof(FailureTypes.Rejected), FailureTypeOf(error));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class TrafficHubUnitTests
         var error = await Record.ExceptionAsync(() => NextAsync(client, tenant, company));
 
         // Assert
-        Assert.Equal((row, nameof(Errors.Rejected)), (row, ErrorTypeOf(error)));
+        Assert.Equal((row, nameof(FailureTypes.Rejected)), (row, FailureTypeOf(error)));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class TrafficHubUnitTests
         var error = await Record.ExceptionAsync(() => NextAsync(client, "north", null));
 
         // Assert
-        Assert.Equal(nameof(Errors.Rejected), ErrorTypeOf(error));
+        Assert.Equal(nameof(FailureTypes.Rejected), FailureTypeOf(error));
     }
 
     [Theory]
@@ -134,7 +134,7 @@ public sealed class TrafficHubUnitTests
         var error = await Record.ExceptionAsync(() => NextAsync(client, tenant, company));
 
         // Assert
-        Assert.Equal(nameof(Errors.ValidationFailed), ErrorTypeOf(error));
+        Assert.Equal(nameof(FailureTypes.ValidationFailed), FailureTypeOf(error));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class TrafficHubUnitTests
     {
         // Arrange
         var queries = Substitute.For<ITrafficQueries>();
-        queries.WatchAsync("north", null, Arg.Any<CancellationToken>()).Returns(ItemsOf(new Error(Errors.SerializationFailed), null, Ct));
+        queries.WatchAsync("north", null, Arg.Any<CancellationToken>()).Returns(ItemsOf(new Failure(FailureTypes.SerializationFailed), null, Ct));
         await using var host = await StartAsync(queries: queries);
         await using var client = await host.ConnectAsync(Operator);
 
@@ -150,7 +150,7 @@ public sealed class TrafficHubUnitTests
         var error = await Record.ExceptionAsync(() => NextAsync(client, "north", null));
 
         // Assert
-        Assert.Equal(nameof(Errors.SerializationFailed), ErrorTypeOf(error));
+        Assert.Equal(nameof(FailureTypes.SerializationFailed), FailureTypeOf(error));
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class TrafficHubUnitTests
         // Arrange
         var second = new TrafficSecond("north", null, TestHost.Start.UtcDateTime, [], []);
         var queries = Substitute.For<ITrafficQueries>();
-        queries.WatchAsync("north", null, Arg.Any<CancellationToken>()).Returns(ItemsOf(new Error(Errors.Unavailable), second, Ct));
+        queries.WatchAsync("north", null, Arg.Any<CancellationToken>()).Returns(ItemsOf(new Failure(FailureTypes.Unavailable), second, Ct));
         await using var host = await StartAsync(queries: queries);
         await using var client = await host.ConnectAsync(Operator);
 
@@ -312,14 +312,14 @@ public sealed class TrafficHubUnitTests
             {
                 return await NextAsync(client, "north", null);
             }
-            catch (HubException exception) when (ErrorTypeOf(exception) == nameof(Errors.Rejected))
+            catch (HubException exception) when (FailureTypeOf(exception) == nameof(FailureTypes.Rejected))
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, ct);
             }
         }
     }
 
-    private static async IAsyncEnumerable<ErrorOr<TrafficSecond>> ItemsOf(Error error, TrafficSecond? second, [EnumeratorCancellation] CancellationToken ct)
+    private static async IAsyncEnumerable<FailureOr<TrafficSecond>> ItemsOf(Failure error, TrafficSecond? second, [EnumeratorCancellation] CancellationToken ct)
     {
         await Task.Yield();
         yield return error;

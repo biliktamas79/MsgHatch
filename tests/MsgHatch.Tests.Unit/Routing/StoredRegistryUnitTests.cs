@@ -135,9 +135,9 @@ public sealed partial class StoredRegistryUnitTests
     public async Task FindChannel_FirstReadThatHasNotEnded_GivesTheValuesOfTheCode()
     {
         // Arrange
-        var read = new TaskCompletionSource<ErrorOr<RegistryEntries>>();
+        var read = new TaskCompletionSource<FailureOr<RegistryEntries>>();
         var store = Substitute.For<IRegistrySettingsStore>();
-        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<ErrorOr<RegistryEntries>>(read.Task));
+        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<FailureOr<RegistryEntries>>(read.Task));
         await using var provider = Build(store);
 
         // Act
@@ -198,8 +198,8 @@ public sealed partial class StoredRegistryUnitTests
         var entry = AChannelEntry(revision: 1);
         var store = Substitute.For<IRegistrySettingsStore>();
         store.GetEntriesAsync(Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(new RegistryEntries([entry], []))),
-            ValueTask.FromResult(ErrorOr<RegistryEntries>.ForError(new Error(Errors.Unavailable))));
+            ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(new RegistryEntries([entry], []))),
+            ValueTask.FromResult(FailureOr<RegistryEntries>.ForFailure(new Failure(FailureTypes.Unavailable))));
         await using var provider = Build(store, time, enableLogging: false);
         var registry = provider.GetRequiredService<IMessageRegistry>();
 
@@ -234,9 +234,9 @@ public sealed partial class StoredRegistryUnitTests
     {
         // Arrange
         var time = TestHost.NewFakeTime();
-        var read = new TaskCompletionSource<ErrorOr<RegistryEntries>>();
+        var read = new TaskCompletionSource<FailureOr<RegistryEntries>>();
         var store = Substitute.For<IRegistrySettingsStore>();
-        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<ErrorOr<RegistryEntries>>(read.Task));
+        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<FailureOr<RegistryEntries>>(read.Task));
         await using var provider = Build(store, time);
         _ = provider.GetRequiredService<IMessageRegistry>();
 
@@ -256,8 +256,8 @@ public sealed partial class StoredRegistryUnitTests
         IRegistryWriter? writer = null;
         var store = AStoreThatReads(NoEntries());
         store.GetEntriesAsync(Ct).ReturnsForAnyArgs(
-            _ => ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(NoEntries())),
-            async ValueTask<ErrorOr<RegistryEntries>> (call) =>
+            _ => ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(NoEntries())),
+            async ValueTask<FailureOr<RegistryEntries>> (call) =>
             {
                 _ = await writer!.SaveChannelAsync(AChannelEntry(displayName: displayName), Ct);
                 return NoEntries();

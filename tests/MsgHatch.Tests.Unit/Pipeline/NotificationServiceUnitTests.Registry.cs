@@ -27,7 +27,7 @@ public sealed partial class NotificationServiceUnitTests
         var result = await ProcessAsync(provider, AContext());
 
         // Assert
-        Assert.Equal((0, 0, 0, 0), (result.Value.Stored, result.Value.Failed, result.Value.Errors.Count, result.Value.Skipped));
+        Assert.Equal((0, 0, 0, 0), (result.Value.Stored, result.Value.Failed, result.Value.Failures.Count, result.Value.Skipped));
         Assert.Empty(_doubles.Stored);
         _ = _doubles.Router(TenantKey.None).DidNotReceiveWithAnyArgs().RouteAsync(default!, Ct);
         _ = _doubles.Composer(TenantKey.None).DidNotReceiveWithAnyArgs().ComposeAsync(default!, default, Ct);
@@ -123,9 +123,9 @@ public sealed partial class NotificationServiceUnitTests
     {
         // Arrange
         _doubles.Routes = [ARoute("u1")];
-        var read = new TaskCompletionSource<ErrorOr<RegistryEntries>>();
+        var read = new TaskCompletionSource<FailureOr<RegistryEntries>>();
         var store = Substitute.For<IRegistrySettingsStore>();
-        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<ErrorOr<RegistryEntries>>(read.Task));
+        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<FailureOr<RegistryEntries>>(read.Task));
         await using var provider = _doubles.Build(_time, more: b => b.UseRegistrySettingsStore(_ => store).UseStoredRegistry());
         var processing = ProcessAsync(provider, AContext());
         var waited = !processing.IsCompleted;
@@ -145,7 +145,7 @@ public sealed partial class NotificationServiceUnitTests
     {
         // Arrange
         _doubles.Routes = [ARoute("u1"), ARoute("u2")];
-        var store = RegistryTestHost.AStoreThatFails(new Error(Errors.Unavailable));
+        var store = RegistryTestHost.AStoreThatFails(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(_time, more: b => b.UseRegistrySettingsStore(_ => store).UseStoredRegistry());
 
         // Act
@@ -162,7 +162,7 @@ public sealed partial class NotificationServiceUnitTests
     {
         // Arrange
         var store = Substitute.For<IRegistrySettingsStore>();
-        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<ErrorOr<RegistryEntries>>(new TaskCompletionSource<ErrorOr<RegistryEntries>>().Task));
+        store.GetEntriesAsync(Ct).ReturnsForAnyArgs(new ValueTask<FailureOr<RegistryEntries>>(new TaskCompletionSource<FailureOr<RegistryEntries>>().Task));
         await using var provider = _doubles.Build(_time, more: b => b.UseRegistrySettingsStore(_ => store).UseStoredRegistry());
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var processing = ProcessAsync(provider, AContext(), cancellation.Token);
@@ -172,7 +172,7 @@ public sealed partial class NotificationServiceUnitTests
         var result = await processing;
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         _ = store.Received(1).GetEntriesAsync(Arg.Any<CancellationToken>());
         _ = _doubles.Router(TenantKey.None).DidNotReceiveWithAnyArgs().RouteAsync(default!, Ct);
     }
@@ -229,7 +229,7 @@ public sealed partial class NotificationServiceUnitTests
         return store;
     }
 
-    private static async Task<ErrorOr<IReadOnlyList<RouteResult>>> PreviewAsync(IServiceProvider provider, MessageContext context)
+    private static async Task<FailureOr<IReadOnlyList<RouteResult>>> PreviewAsync(IServiceProvider provider, MessageContext context)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>().PreviewAsync(new TestEvent("text"), context, routes: null, Ct);

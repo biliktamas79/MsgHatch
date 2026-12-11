@@ -35,20 +35,20 @@ public sealed class EmailTransportTestDriver : ITransportTestDriver, IDisposable
     public PublishReceipt Succeeds()
     {
         var receipt = new PublishReceipt("ses-1");
-        Client.SendAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(receipt));
+        Client.SendAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(receipt));
         return receipt;
     }
 
-    public void Fails(ErrorType type) =>
-        Client.SendAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(type)));
+    public void Fails(FailureType type) =>
+        Client.SendAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(type)));
 
     public void WaitsUntilCancelled() =>
         Client.SendAsync(default, default!, default)
-            .ReturnsForAnyArgs(static call => new ValueTask<ErrorOr<PublishReceipt>>(WaitUntilCancelledAsync(call.ArgAt<CancellationToken>(2))));
+            .ReturnsForAnyArgs(static call => new ValueTask<FailureOr<PublishReceipt>>(WaitUntilCancelledAsync(call.ArgAt<CancellationToken>(2))));
 
-    private static async Task<ErrorOr<PublishReceipt>> WaitUntilCancelledAsync(CancellationToken ct)
+    private static async Task<FailureOr<PublishReceipt>> WaitUntilCancelledAsync(CancellationToken ct)
     {
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return new Error(Errors.OperationCancelled);
+        return new Failure(FailureTypes.OperationCancelled);
     }
 }

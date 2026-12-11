@@ -55,7 +55,7 @@ flowchart LR
 - Channels and message types from the code, with optional stored settings for an administrator: names, descriptions, and enabled flags.
 - Test messages that stay separate from real data, previews that store and send nothing, and a full routing verification with previews.
 - A purge of finished messages after a retention that the host selects.
-- Errors as values (`ErrorOr<T>`), async APIs with cancellation, and `TimeProvider` for all times.
+- Errors as values (`FailureOr<T>`), async APIs with cancellation, and `TimeProvider` for all times.
 - Traces and metrics for OpenTelemetry through the .NET APIs, with no extra package. A send in a publisher process links to the trace of its event. An opt-in parent mode puts the inbox stage of an event into the trace of the request, and the logs of the inbox stage and of each send get the trace id of the stage before them as `LinkedTraceId`.
 
 ## Packages

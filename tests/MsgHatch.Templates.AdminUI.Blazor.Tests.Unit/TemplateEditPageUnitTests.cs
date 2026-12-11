@@ -38,7 +38,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     public void Render_NoStoredTemplate_ShowsANewTemplateWithVersion0AndNoDelete()
     {
         // Arrange
-        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(Errors.NotFound));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(FailureTypes.NotFound));
 
         // Act
         var cut = RenderPage();
@@ -188,7 +188,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(Errors.Unavailable));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(FailureTypes.Unavailable));
 
         // Act
         var cut = RenderPage();
@@ -202,7 +202,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     public void Render_PartsRejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        Queries.GetTemplatePartsAsync(Requests, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplatePartInfo>>(Errors.Rejected));
+        Queries.GetTemplatePartsAsync(Requests, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<TemplatePartInfo>>(FailureTypes.Rejected));
 
         // Act
         var cut = RenderPage();
@@ -265,7 +265,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     {
         // Arrange
         const string newText = "New";
-        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(Errors.NotFound));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(FailureTypes.NotFound));
         Commands.SaveTemplateAsync(Lookup(), newText, 0, Arg.Any<CancellationToken>()).Returns(Ok(new TemplateEntry(Lookup(), 1)));
         var cut = RenderPage();
         cut.Find("textarea").Input(newText);
@@ -284,7 +284,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
         // Arrange
         const string mine = "Mine";
         var theirs = Source("Theirs", 9);
-        Commands.SaveTemplateAsync(Lookup(), mine, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(Errors.Conflict));
+        Commands.SaveTemplateAsync(Lookup(), mine, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(FailureTypes.Conflict));
         var cut = RenderPage();
         cut.Find("textarea").Input(mine);
         Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Ok(theirs));
@@ -306,7 +306,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
         // Arrange
         const string invalidText = "{{ Name";
         const string message = "The tag has no end.";
-        Commands.SaveTemplateAsync(Lookup(), invalidText, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(Errors.TemplateInvalid, message));
+        Commands.SaveTemplateAsync(Lookup(), invalidText, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(FailureTypes.TemplateInvalid, message));
         var cut = RenderPage();
         cut.Find("textarea").Input(invalidText);
 
@@ -325,7 +325,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     {
         // Arrange
         const string message = "The store is not writable.";
-        Commands.SaveTemplateAsync(Lookup(), Arg.Any<string>(), _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(Errors.ValidationFailed, message));
+        Commands.SaveTemplateAsync(Lookup(), Arg.Any<string>(), _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(FailureTypes.ValidationFailed, message));
         var cut = RenderPage();
 
         // Act
@@ -401,7 +401,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     public void ClickDelete_Confirmed_DeletesTheTemplateAndOpensTheList()
     {
         // Arrange
-        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = RenderPage();
         cut.Find("[data-action=delete]").Click();
 
@@ -417,7 +417,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     public void ClickDelete_ConfirmedAndRejected_ShowsTheTextOfRejectedAndStays()
     {
         // Arrange
-        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(new Error(Errors.Rejected)));
+        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Rejected)));
         var cut = RenderPage();
         cut.Find("[data-action=delete]").Click();
 
@@ -531,7 +531,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     public async Task ClickDelete_ConfirmedAndThePageClosesBeforeADeleteThatSucceedsEnds_OpensNoList_D384()
     {
         // Arrange
-        var delete = CallUntilTheClose.Of(Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()), (Error?)null);
+        var delete = CallUntilTheClose.Of(Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()), (Failure?)null);
         var cut = RenderPage();
         cut.Find("[data-action=delete]").Click();
         var deleting = cut.Find("[data-action=confirm-delete]").ClickAsync(new MouseEventArgs());
@@ -581,7 +581,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
         // Arrange
         var question = JSInterop.Setup<bool>("confirm", static _ => true);
         question.SetResult(false);
-        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = RenderPage();
         cut.Find("textarea").Input("Hi {{Name}}");
         cut.Find("[data-action=delete]").Click();

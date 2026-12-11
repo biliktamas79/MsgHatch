@@ -73,7 +73,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var result = await host.Service(TenantKey.None).SaveTemplateAsync(ALookup(), "Order of {{Nmae}}", 0, Ct);
 
         // Assert
-        Assert.Equal((422, false), (result.Error?.Type.Code, File.Exists(SharedPathOf("subject.txt"))));
+        Assert.Equal((422, false), (result.Failure?.Type.Code, File.Exists(SharedPathOf("subject.txt"))));
     }
 
     [Theory]
@@ -89,7 +89,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var result = await host.Service(TenantKey.None).SaveTemplateAsync(ALookup(part: part, kind: kind), "Text", 0, Ct);
 
         // Assert
-        Assert.Equal((400, 0), (result.Error?.Type.Code, Directory.EnumerateFiles(folder.Root, $"{_type.Name}.*").Count()));
+        Assert.Equal((400, 0), (result.Failure?.Type.Code, Directory.EnumerateFiles(folder.Root, $"{_type.Name}.*").Count()));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var result = await host.Service(TenantKey.None).SaveTemplateAsync(ALookup() with { Type = new("Unregistered") }, "Text", 0, Ct);
 
         // Assert
-        Assert.Equal(404, result.Error?.Type.Code);
+        Assert.Equal(404, result.Failure?.Type.Code);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var result = await host.Service(TenantKey.None).SaveTemplateAsync(partial, "<main>{{ content }}</main>", 0, Ct);
 
         // Assert
-        Assert.Equal((404, false), (result.Error?.Type.Code, File.Exists(Path.Combine(folder.Root, $"Partials.en.{_type.Name}.html"))));
+        Assert.Equal((404, false), (result.Failure?.Type.Code, File.Exists(Path.Combine(folder.Root, $"Partials.en.{_type.Name}.html"))));
     }
 
     [Theory]
@@ -149,7 +149,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var delete = await commands.DeleteTemplateAsync(lookup, Ct);
 
         // Assert
-        Assert.Equal((row, 400, 400, 0), (row, save.Error?.Type.Code, delete?.Type.Code, store.ReceivedCalls().Count()));
+        Assert.Equal((row, 400, 400, 0), (row, save.Failure?.Type.Code, delete?.Type.Code, store.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var result = await host.Service(TenantKey.None).SaveTemplateAsync(ALookup(scope: scope), "Company", 0, Ct);
 
         // Assert
-        Assert.Equal((null, 255), (result.Error, ScopeFolders.FolderOf(scope)!.Length));
+        Assert.Equal((null, 255), (result.Failure, ScopeFolders.FolderOf(scope)!.Length));
     }
 
     [Theory]
@@ -178,7 +178,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var result = await host.Service(TenantKey.None).SaveTemplateAsync(ALookup(scope: $"length{length}"), new string('x', length), 0, Ct);
 
         // Assert
-        Assert.Equal(expectedCode, result.Error?.Type.Code);
+        Assert.Equal(expectedCode, result.Failure?.Type.Code);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var result = await commands.SaveTemplateAsync(ALookup(), "Third", first.Value.Version, Ct);
 
         // Assert
-        Assert.Equal(409, result.Error?.Type.Code);
+        Assert.Equal(409, result.Failure?.Type.Code);
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var delete = await commands.DeleteTemplateAsync(lookup, Ct);
 
         // Assert
-        Assert.Equal((400, 400), (save.Error?.Type.Code, delete?.Type.Code));
+        Assert.Equal((400, 400), (save.Failure?.Type.Code, delete?.Type.Code));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var shared = await host.Server.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None).GetTemplateAsync(ALookup(), Ct);
         Assert.Equal(
             (tenantText, 404, true),
-            (tenant.Value?.Text, shared.Error?.Type.Code, File.Exists(Path.Combine(folder.Parent, "tenants", "t1", $"{_type.Name}.en.subject.txt"))));
+            (tenant.Value?.Text, shared.Failure?.Type.Code, File.Exists(Path.Combine(folder.Parent, "tenants", "t1", $"{_type.Name}.en.subject.txt"))));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var delete = await commands.DeleteTemplateAsync(ALookup(), Ct);
 
         // Assert
-        Assert.Equal((404, 404), (save.Error?.Type.Code, delete?.Type.Code));
+        Assert.Equal((404, 404), (save.Failure?.Type.Code, delete?.Type.Code));
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
         var sms = await commands.SaveTemplateAsync(ALookup(part: "sms"), "Note", 0, Ct);
 
         // Assert
-        Assert.Equal((null, 422), (subject.Error, sms.Error?.Type.Code));
+        Assert.Equal((null, 422), (subject.Failure, sms.Failure?.Type.Code));
         await orders.Received(1).CheckAsync(Arg.Any<TemplateLookup>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await notes.Received(1).CheckAsync(Arg.Any<TemplateLookup>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -310,7 +310,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
 
         // Assert
         var rule = TemplateLookupRules.CheckText(text);
-        Assert.Equal((true, rule), (rule is not null, save.Error));
+        Assert.Equal((true, rule), (rule is not null, save.Failure));
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
 
         // Assert
         var rule = TemplateLookupRules.Check(lookup);
-        Assert.Equal((true, rule, rule), (rule is not null, save.Error, delete));
+        Assert.Equal((true, rule, rule), (rule is not null, save.Failure, delete));
     }
 
     [Fact]
@@ -347,8 +347,8 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
     /// <returns>The started host.</returns>
     protected abstract ValueTask<IManagementTestHost<T>> StartAsync(Action<IServiceCollection> addServices);
 
-    private static ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> Issues(params TemplateIssue[] issues) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue(issues));
+    private static ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> Issues(params TemplateIssue[] issues) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue(issues));
 
     private static ITemplateEngine<OrderEmail> AnEngineWithNoIssues()
     {

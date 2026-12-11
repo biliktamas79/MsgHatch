@@ -23,7 +23,7 @@
     <ChildContent>
         @if (_loadError is not null)
         {
-            <ErrorAlert Error="_loadError" />
+            <FailureAlert Failure="_loadError" />
         }
         else if (_lookup is not { } lookup)
         {
@@ -48,7 +48,7 @@
         <AdminActions>
             <Start><a class="btn btn-outline-secondary" data-action="back" href="@TemplateAdminRoutes.List.TrimStart('/')">Back to the templates</a></Start>
             <Middle>
-                <ErrorAlert Error="_formError" Class="mb-0 py-1 px-2" />
+                <FailureAlert Failure="_formError" Class="mb-0 py-1 px-2" />
                 @if (HasChanges)
                 {
                     <p class="text-warning mb-0" data-state="pending">The text has changes that are not saved.</p>
@@ -95,8 +95,8 @@
     private bool _busy;
     private bool _saved;
     private bool _confirmDelete;
-    private Error? _loadError;
-    private Error? _formError;
+    private Failure? _loadError;
+    private Failure? _formError;
     private IReadOnlyList<TemplateIssue> _issues = [];
 
     /// <summary>The name of the message type, from the address.</summary>
@@ -135,9 +135,9 @@
         _saved = false;
         _issues = [];
         var lookup = TemplateRouteValues.LookupOf(TypeName, Language, CompanyId, Part, KindName);
-        if (lookup.IsError)
+        if (lookup.IsFailure)
         {
-            _loadError = lookup.Error;
+            _loadError = lookup.Failure;
             return;
         }
 
@@ -147,7 +147,7 @@
         }
 
         var parts = await Queries.GetTemplatePartsAsync(lookup.Value.Type, _life.Token);
-        _loadError = parts.IsError ? parts.Error : await LoadAsync(lookup.Value);
+        _loadError = parts.IsFailure ? parts.Failure : await LoadAsync(lookup.Value);
         if (_loadError is null)
         {
             var part = TemplateParts.Of(parts.Value, lookup.Value);
@@ -156,12 +156,12 @@
         }
     }
 
-    private async Task<Error?> LoadAsync(TemplateLookup lookup)
+    private async Task<Failure?> LoadAsync(TemplateLookup lookup)
     {
         var source = await Queries.GetTemplateAsync(lookup, _life.Token);
-        if (source.IsError && source.Error.Type != Errors.NotFound)
+        if (source.IsFailure && source.Failure.Type != FailureTypes.NotFound)
         {
-            return source.Error;
+            return source.Failure;
         }
 
         _exists = source.IsSuccess;
@@ -189,9 +189,9 @@
             }
 
             var saved = await Commands.SaveTemplateAsync(lookup, _text, _version, _life.Token);
-            if (saved.IsError)
+            if (saved.IsFailure)
             {
-                await ShowSaveErrorAsync(lookup, saved.Error);
+                await ShowSaveErrorAsync(lookup, saved.Failure);
                 return;
             }
 
@@ -203,15 +203,15 @@
         }
     }
 
-    private async Task ShowSaveErrorAsync(TemplateLookup lookup, Error error)
+    private async Task ShowSaveErrorAsync(TemplateLookup lookup, Failure error)
     {
-        if (error.Type == Errors.TemplateInvalid)
+        if (error.Type == FailureTypes.TemplateInvalid)
         {
             _issues = [new TemplateIssue(error.Message ?? error.Type.Name, Line: null, Column: null)];
             return;
         }
 
-        _formError = error.Type == Errors.Conflict ? await LoadAsync(lookup) ?? error : error;
+        _formError = error.Type == FailureTypes.Conflict ? await LoadAsync(lookup) ?? error : error;
     }
 
     private async Task DeleteAsync()

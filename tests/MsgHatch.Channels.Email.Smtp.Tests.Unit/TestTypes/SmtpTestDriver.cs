@@ -16,13 +16,13 @@ internal sealed class SmtpTestDriver : IEmailClientTestDriver, IAsyncDisposable
 
     public void Accepts(string providerMessageId) => Server.Replies(FakeSmtpServer.End, $"250 2.0.0 Ok: queued as {providerMessageId}");
 
-    public void Fails(ErrorType type)
+    public void Fails(FailureType type)
     {
-        if (type == Errors.Rejected)
+        if (type == FailureTypes.Rejected)
         {
             Server.Replies("RCPT", "550 5.1.1 Unknown user");
         }
-        else if (type == Errors.Unavailable)
+        else if (type == FailureTypes.Unavailable)
         {
             Server.Replies("MAIL", "451 4.3.0 Try again later");
         }

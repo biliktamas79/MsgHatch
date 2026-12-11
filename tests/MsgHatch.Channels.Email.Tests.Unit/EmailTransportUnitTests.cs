@@ -75,7 +75,7 @@ public sealed class EmailTransportUnitTests : TransportTestsBase<ITransport>, ID
         var result = await Transport.SendAsync(message, redirectTo, Ct); // a redirect address that breaks a rule of D355
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         Assert.Empty(_client.ReceivedCalls());
     }
 
@@ -92,7 +92,7 @@ public sealed class EmailTransportUnitTests : TransportTestsBase<ITransport>, ID
         var result = await Transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         Assert.Empty(_client.ReceivedCalls());
     }
 
@@ -100,8 +100,8 @@ public sealed class EmailTransportUnitTests : TransportTestsBase<ITransport>, ID
     public async Task CheckHealthAsync_ErrorOfTheClient_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
-        _client.CheckHealthAsync(Ct).Returns(ValueTask.FromResult<Error?>(expected));
+        var expected = new Failure(FailureTypes.Unavailable);
+        _client.CheckHealthAsync(Ct).Returns(ValueTask.FromResult<Failure?>(expected));
 
         // Act
         var error = await Transport.CheckHealthAsync(Ct);

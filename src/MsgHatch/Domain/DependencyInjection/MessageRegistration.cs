@@ -56,22 +56,22 @@ internal sealed class MessageRegistration<TEvent>(MessageType type, int version)
             .Select(group => $"The payload type {group.Key.Name} of the message type {Type.Name} must have one loader (D135). It has {group.Count()}."),
     ];
 
-    public ValueTask<ErrorOr<NotificationResult>> ProcessAsync(
+    public ValueTask<FailureOr<NotificationResult>> ProcessAsync(
         ReceivedMessage message, IServiceProvider scopedServices, CancellationToken ct)
     {
         var current = Upgrade(message);
-        return current.IsError
-            ? ValueTask.FromResult<ErrorOr<NotificationResult>>(current.Error)
+        return current.IsFailure
+            ? ValueTask.FromResult<FailureOr<NotificationResult>>(current.Failure)
             : scopedServices.GetRequiredService<NotificationPipeline>().ProcessReceivedAsync(this, current.Value, ct);
     }
 
-    private ErrorOr<ReceivedMessage<TEvent>> Upgrade(ReceivedMessage message) => message.ContentVersion switch
+    private FailureOr<ReceivedMessage<TEvent>> Upgrade(ReceivedMessage message) => message.ContentVersion switch
     {
         var version when version == Version && message is ReceivedMessage<TEvent> current => current,
         var version when _upgrades.TryGetValue(version, out var upgrade) => new ReceivedMessage<TEvent>(
             message.SchemaVersion, message.Delivery, message.Tenant, message.Type, Version, message.Flags, message.TraceParent,
             upgrade(message)),
-        var version => new Error(Errors.UnsupportedVersion, $"The message type {Type.Name} has no upgrade from version {version} to the current version {Version}. Register one with WithUpgrade of the message registration."),
+        var version => new Failure(FailureTypes.UnsupportedVersion, $"The message type {Type.Name} has no upgrade from version {version} to the current version {Version}. Register one with WithUpgrade of the message registration."),
     };
 
     public IChannelRegistration<TEvent>? FindChannel(ChannelId channel)

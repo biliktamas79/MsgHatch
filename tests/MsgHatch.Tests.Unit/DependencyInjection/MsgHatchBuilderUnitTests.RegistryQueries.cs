@@ -17,7 +17,7 @@ public sealed partial class MsgHatchBuilderUnitTests
     {
         // Arrange
         var queries = Substitute.For<IRegistryQueries>();
-        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<RegistryChannel>>.ForValue([])));
+        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<RegistryChannel>>.ForValue([])));
         var keys = new List<TenantKey>();
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseRegistryQueries((_, key) =>

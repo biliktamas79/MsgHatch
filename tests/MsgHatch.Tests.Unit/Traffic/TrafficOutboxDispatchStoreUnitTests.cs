@@ -30,7 +30,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     public async Task RecordTryAsync_InnerError_ReturnsTheSameError(bool enableLogging)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<IOutboxDispatchStore>();
         var message = TestMessages.AnOutgoingMessage();
         var publishTry = TrafficMessages.ATry(message);
@@ -90,12 +90,12 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
         IReadOnlyList<ChannelState> states = [];
         var down = new ChannelDown(_channel, ChannelDownReason.Errors, _now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, Note: null);
         inner.DeleteTestDataAsync(Ct).Returns(2);
-        inner.CountAsync(query, Ct).Returns(ErrorOr<IReadOnlyList<MessageCount>>.ForValue(counts));
+        inner.CountAsync(query, Ct).Returns(FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts));
         inner.PurgeAsync(_now, 10, Ct).Returns(3);
-        inner.GetDownChannelsAsync(Ct).Returns(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue(downs));
+        inner.GetDownChannelsAsync(Ct).Returns(FailureOr<IReadOnlyList<ChannelDown>>.ForValue(downs));
         inner.SetChannelDownAsync(down, Ct).Returns(true);
         inner.SetChannelUpAsync(_channel, ChannelDownReason.Errors, _now, Ct).Returns(false);
-        inner.GetChannelStatesAsync(_now, Ct).Returns(ErrorOr<IReadOnlyList<ChannelState>>.ForValue(states));
+        inner.GetChannelStatesAsync(_now, Ct).Returns(FailureOr<IReadOnlyList<ChannelState>>.ForValue(states));
         inner.TryStartChannelCheckAsync(_channel, _now, _now, Ct).Returns(true);
         await using var provider = BuildWith(inner, enableLogging: false);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
@@ -138,7 +138,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<IOutboxDispatchStore>();
         inner.CheckHealthAsync(Ct).Returns(expected);
         await using var provider = BuildWith(inner, enableLogging: false);

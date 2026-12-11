@@ -12,8 +12,8 @@ namespace MsgHatch.Templates.Liquid.Tests.Unit.TestTypes;
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 public sealed class LineOrderLoader<TEvent> : IPayloadLoader<TEvent, LineOrderEmail>
 {
-    public ValueTask<ErrorOr<IReadOnlyList<LineOrderEmail>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<LineOrderEmail>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<LineOrderEmail>>.ForValue(
+        ValueTask.FromResult(FailureOr<IReadOnlyList<LineOrderEmail>>.ForValue(
             [.. routes.ToArray().Select(static route => LineOrderEmail.AnOrder(route.Target.Id, route.Target.Id == "u1" ? "Leave it at the door" : null))]));
 }

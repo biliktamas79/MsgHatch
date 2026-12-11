@@ -41,17 +41,17 @@ internal sealed class TenantDispatch<TStore>(
         }
     }
 
-    public async ValueTask<ErrorOr<ClaimResult<T>>> ClaimAsync<T>(
-        string lane, int maxCount, DateTime nowUtc, Func<TStore, int, ValueTask<ErrorOr<ClaimResult<T>>>> claim, CancellationToken ct)
+    public async ValueTask<FailureOr<ClaimResult<T>>> ClaimAsync<T>(
+        string lane, int maxCount, DateTime nowUtc, Func<TStore, int, ValueTask<FailureOr<ClaimResult<T>>>> claim, CancellationToken ct)
     {
         var listed = await tenants.GetTenantsAsync(ct);
-        if (listed.IsError)
+        if (listed.IsFailure)
         {
-            return listed.Error;
+            return listed.Failure;
         }
 
         var system = await claim(StoreOf(TenantKey.None), maxCount);
-        if (system.IsError || system.Value.Down is not null)
+        if (system.IsFailure || system.Value.Down is not null)
         {
             return system;
         }
@@ -77,7 +77,7 @@ internal sealed class TenantDispatch<TStore>(
                 continue;
             }
 
-            ErrorOr<ClaimResult<T>> result;
+            FailureOr<ClaimResult<T>> result;
             try
             {
                 result = await ClaimOfOneTenantAsync(claim, key, maxCount - messages.Count, ct);
@@ -87,14 +87,14 @@ internal sealed class TenantDispatch<TStore>(
                 return new ClaimResult<T>(messages, nextDueAtUtc);
             }
 
-            if (result.IsError && result.Error.Type == Errors.OperationCancelled)
+            if (result.IsFailure && result.Failure.Type == FailureTypes.OperationCancelled)
             {
-                return ClaimedBeforeTheCancel(messages, nextDueAtUtc, result.Error);
+                return ClaimedBeforeTheCancel(messages, nextDueAtUtc, result.Failure);
             }
 
-            if (result.IsError)
+            if (result.IsFailure)
             {
-                LogSkippedTenant(tenant, lane, result.Error);
+                LogSkippedTenant(tenant, lane, result.Failure);
                 continue;
             }
 
@@ -111,25 +111,25 @@ internal sealed class TenantDispatch<TStore>(
     /// The claim of a tenant was cancelled at the stop. The messages that the round claimed from the tenants before it stay
     /// with the loop, which releases them (D464, D465). With no such message, the claim gives the cancel.
     /// </summary>
-    private static ErrorOr<ClaimResult<T>> ClaimedBeforeTheCancel<T>(List<T> messages, DateTime? nextDueAtUtc, Error cancel) =>
+    private static FailureOr<ClaimResult<T>> ClaimedBeforeTheCancel<T>(List<T> messages, DateTime? nextDueAtUtc, Failure cancel) =>
         messages.Count > 0 ? new ClaimResult<T>(messages, nextDueAtUtc) : cancel;
 
     /// <summary>Calls each store, the store of <see cref="TenantKey.None"/> first, and stops at the first error.</summary>
-    public async ValueTask<ErrorOr<List<T>>> CollectAsync<T>(Func<TStore, ValueTask<ErrorOr<IReadOnlyList<T>>>> call, CancellationToken ct)
+    public async ValueTask<FailureOr<List<T>>> CollectAsync<T>(Func<TStore, ValueTask<FailureOr<IReadOnlyList<T>>>> call, CancellationToken ct)
     {
         var keys = await KeysAsync(ct);
-        if (keys.IsError)
+        if (keys.IsFailure)
         {
-            return keys.Error;
+            return keys.Failure;
         }
 
         List<T> items = [];
         foreach (var key in keys.Value)
         {
             var result = await call(StoreOf(key));
-            if (result.IsError)
+            if (result.IsFailure)
             {
-                return result.Error;
+                return result.Failure;
             }
 
             items.AddRange(result.Value);
@@ -142,21 +142,21 @@ internal sealed class TenantDispatch<TStore>(
     /// Deletes in each store, the store of <see cref="TenantKey.None"/> first, until <paramref name="maxCount"/> messages
     /// in total, and stops at the first error. A store gets the count that is left.
     /// </summary>
-    public async ValueTask<ErrorOr<int>> DeleteAsync(int maxCount, Func<TStore, int, ValueTask<ErrorOr<int>>> delete, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> DeleteAsync(int maxCount, Func<TStore, int, ValueTask<FailureOr<int>>> delete, CancellationToken ct)
     {
         var keys = await KeysAsync(ct);
-        if (keys.IsError)
+        if (keys.IsFailure)
         {
-            return keys.Error;
+            return keys.Failure;
         }
 
         var deleted = 0;
         foreach (var key in keys.Value)
         {
             var result = await delete(StoreOf(key), maxCount - deleted);
-            if (result.IsError)
+            if (result.IsFailure)
             {
-                return result.Error;
+                return result.Failure;
             }
 
             deleted += result.Value;
@@ -175,20 +175,20 @@ internal sealed class TenantDispatch<TStore>(
     /// the same time, so a store that does not answer holds no other store (D465). An exception of a store is the error of
     /// its key. After each call ends, it gives the first error in the order of the keys.
     /// </summary>
-    public async ValueTask<ErrorOr<int>> ReleaseAsync<T>(
-        IReadOnlyList<T> messages, Func<T, TenantId?> tenantOf, Func<TStore, IReadOnlyList<T>, ValueTask<ErrorOr<int>>> release)
+    public async ValueTask<FailureOr<int>> ReleaseAsync<T>(
+        IReadOnlyList<T> messages, Func<T, TenantId?> tenantOf, Func<TStore, IReadOnlyList<T>, ValueTask<FailureOr<int>>> release)
     {
         ArgumentNullException.ThrowIfNull(messages);
         IGrouping<TenantKey, T>[] groups = [.. messages.GroupBy(message => TenantKey.For(tenantOf(message)))];
         var results = await Task.WhenAll(groups.Select(group => ReleaseInTheStoreOfAsync(group.Key, [.. group], release)));
         var released = 0;
-        Error? firstError = null;
+        Failure? firstError = null;
         for (var position = 0; position < groups.Length; position++)
         {
             var result = results[position];
-            if (result.IsError)
+            if (result.IsFailure)
             {
-                firstError ??= result.Error;
+                firstError ??= result.Failure;
                 continue;
             }
 
@@ -202,8 +202,8 @@ internal sealed class TenantDispatch<TStore>(
         return firstError is null ? released : firstError;
     }
 
-    private async Task<ErrorOr<int>> ReleaseInTheStoreOfAsync<T>(
-        TenantKey key, IReadOnlyList<T> messages, Func<TStore, IReadOnlyList<T>, ValueTask<ErrorOr<int>>> release)
+    private async Task<FailureOr<int>> ReleaseInTheStoreOfAsync<T>(
+        TenantKey key, IReadOnlyList<T> messages, Func<TStore, IReadOnlyList<T>, ValueTask<FailureOr<int>>> release)
     {
         try
         {
@@ -211,27 +211,27 @@ internal sealed class TenantDispatch<TStore>(
         }
         catch (Exception exception)
         {
-            return Boundary.ErrorOf(exception);
+            return Boundary.FailureOf(exception);
         }
     }
 
     /// <summary>
     /// Checks the store of each storage, the store of <see cref="TenantKey.None"/> first (D441). A store that throws counts as
-    /// a failed storage with <see cref="Errors.Exception"/>. A tenant source that fails counts as a failure of the system
+    /// a failed storage with <see cref="FailureTypes.Exception"/>. A tenant source that fails counts as a failure of the system
     /// storage, because the system storage holds the tenant list (D431). It writes the event 1505 when the store of a tenant
     /// starts to fail, and the event 1506 when it passes again (D438).
     /// </summary>
     // ponytail: one storage after the other, checks at the same time with a limit if many tenant storages make the check slow
-    public async ValueTask<StorageCheck> CheckEachAsync(Func<TStore, ValueTask<Error?>> check, CancellationToken ct)
+    public async ValueTask<StorageCheck> CheckEachAsync(Func<TStore, ValueTask<Failure?>> check, CancellationToken ct)
     {
         var system = await CheckOneAsync(check, TenantKey.None, ct);
         var listed = await tenants.GetTenantsAsync(ct);
-        if (listed.IsError)
+        if (listed.IsFailure)
         {
-            return new StorageCheck(1, system is null ? 0 : 1, SystemFailed: true, system ?? listed.Error);
+            return new StorageCheck(1, system is null ? 0 : 1, SystemFailed: true, system ?? listed.Failure);
         }
 
-        var (failed, firstError) = system is null ? (0, (Error?)null) : (1, system);
+        var (failed, firstError) = system is null ? (0, (Failure?)null) : (1, system);
         foreach (var tenant in listed.Value)
         {
             var error = await CheckOneAsync(check, TenantKey.For(tenant), ct);
@@ -246,7 +246,7 @@ internal sealed class TenantDispatch<TStore>(
         return new StorageCheck(listed.Value.Count + 1, failed, SystemFailed: system is not null, firstError);
     }
 
-    private async ValueTask<Error?> CheckOneAsync(Func<TStore, ValueTask<Error?>> check, TenantKey key, CancellationToken ct)
+    private async ValueTask<Failure?> CheckOneAsync(Func<TStore, ValueTask<Failure?>> check, TenantKey key, CancellationToken ct)
     {
         try
         {
@@ -254,12 +254,12 @@ internal sealed class TenantDispatch<TStore>(
         }
         catch (Exception exception) when (!(exception is OperationCanceledException && ct.IsCancellationRequested))
         {
-            return Boundary.ErrorOf(exception);
+            return Boundary.FailureOf(exception);
         }
     }
 
     /// <summary>Logs only a change of the check of a tenant store, so a failed storage gives one record when it starts to fail and one when it recovers.</summary>
-    private void RecordCheck(TenantId tenant, Error? error)
+    private void RecordCheck(TenantId tenant, Failure? error)
     {
         var key = TenantKey.For(tenant);
         bool changed;
@@ -279,17 +279,17 @@ internal sealed class TenantDispatch<TStore>(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.TenantStoreCheckFailed(level, tenant.Value, error.Type.Code, error.Type.Name, error.Message);
         }
     }
 
-    private async ValueTask<ErrorOr<IReadOnlyList<TenantKey>>> KeysAsync(CancellationToken ct)
+    private async ValueTask<FailureOr<IReadOnlyList<TenantKey>>> KeysAsync(CancellationToken ct)
     {
         var listed = await tenants.GetTenantsAsync(ct);
-        return listed.IsError
-            ? listed.Error
-            : ErrorOr<IReadOnlyList<TenantKey>>.ForValue([TenantKey.None, .. listed.Value.Select(static tenant => TenantKey.For(tenant))]);
+        return listed.IsFailure
+            ? listed.Failure
+            : FailureOr<IReadOnlyList<TenantKey>>.ForValue([TenantKey.None, .. listed.Value.Select(static tenant => TenantKey.For(tenant))]);
     }
 
     private bool StartsSweep(string lane, DateTime nowUtc)
@@ -367,8 +367,8 @@ internal sealed class TenantDispatch<TStore>(
     /// Claims from the store of one tenant, and gives an exception of the store as its error, so that the claim skips only
     /// this tenant and claims the other tenants (A-10).
     /// </summary>
-    private async ValueTask<ErrorOr<ClaimResult<T>>> ClaimOfOneTenantAsync<T>(
-        Func<TStore, int, ValueTask<ErrorOr<ClaimResult<T>>>> claim, TenantKey key, int maxCount, CancellationToken ct)
+    private async ValueTask<FailureOr<ClaimResult<T>>> ClaimOfOneTenantAsync<T>(
+        Func<TStore, int, ValueTask<FailureOr<ClaimResult<T>>>> claim, TenantKey key, int maxCount, CancellationToken ct)
     {
         try
         {
@@ -376,13 +376,13 @@ internal sealed class TenantDispatch<TStore>(
         }
         catch (Exception exception) when (!(exception is OperationCanceledException && ct.IsCancellationRequested))
         {
-            return Boundary.ErrorOf(exception);
+            return Boundary.FailureOf(exception);
         }
     }
 
-    private void LogSkippedTenant(TenantId tenant, string lane, Error error)
+    private void LogSkippedTenant(TenantId tenant, string lane, Failure error)
     {
-        var level = ErrorLogLevels.For(error);
+        var level = FailureLogLevels.For(error);
         var channel = lane.Length == 0 ? null : lane;
         logger.TenantClaimFailed(level, tenant.Value, channel, error.Type.Code, error.Type.Name, error.Message);
     }
@@ -418,8 +418,8 @@ internal sealed class TenantDispatch<TStore>(
 /// <param name="Failed">The number of the storages whose store failed its check.</param>
 /// <param name="SystemFailed">True when the store of the system storage or the tenant source failed.</param>
 /// <param name="FirstError">The first error, or null when each store answers.</param>
-internal readonly record struct StorageCheck(int Storages, int Failed, bool SystemFailed, Error? FirstError)
+internal readonly record struct StorageCheck(int Storages, int Failed, bool SystemFailed, Failure? FirstError)
 {
     /// <summary>The check of a host with one storage, the system storage.</summary>
-    public static StorageCheck OfOne(Error? error) => new(1, error is null ? 0 : 1, SystemFailed: error is not null, error);
+    public static StorageCheck OfOne(Failure? error) => new(1, error is null ? 0 : 1, SystemFailed: error is not null, error);
 }

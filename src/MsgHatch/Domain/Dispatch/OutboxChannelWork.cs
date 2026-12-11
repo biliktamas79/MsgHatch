@@ -65,7 +65,7 @@ internal sealed class OutboxChannelWork(
         }
     }
 
-    public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimAsync(int maxCount, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimAsync(int maxCount, DateTime nowUtc, CancellationToken ct) =>
         store.ClaimDueAsync(transport.Channel, maxCount, nowUtc, options.Lease, ct);
 
     public DateTime? AfterClaim(ClaimResult<OutgoingMessage> result)
@@ -87,7 +87,7 @@ internal sealed class OutboxChannelWork(
 
     public DateTime? LeaseUntilUtcOf(OutgoingMessage message) => message.Delivery.LeaseUntilUtc;
 
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         store.ReleaseAsync(messages, nowUtc, ct);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
@@ -126,7 +126,7 @@ internal sealed class OutboxChannelWork(
         var target = TargetLogIds.Of(message.Target);
         logger.OutgoingMessageFailed(
             message.Delivery.Id, message.SourceMessageId, message.Type.Name, message.Channel.Name, message.Tenant?.Value, target.UserId,
-            target.CompanyId, message.Flags, Errors.Exception.Code, Errors.Exception.Name, exception);
+            target.CompanyId, message.Flags, FailureTypes.Exception.Code, FailureTypes.Exception.Name, exception);
     }
 
     private async ValueTask CheckWhenDueAsync(ChannelDown down, CancellationToken ct)
@@ -138,7 +138,7 @@ internal sealed class OutboxChannelWork(
         }
     }
 
-    private async ValueTask<Error?> CheckProviderAsync(CancellationToken ct)
+    private async ValueTask<Failure?> CheckProviderAsync(CancellationToken ct)
     {
         try
         {
@@ -194,7 +194,7 @@ internal sealed class OutboxChannelWork(
             return await RecordAsync(message, noSend, nextTryAtUtc: null, recordCt);
         }
 
-        ErrorOr<OutgoingMessage> current;
+        FailureOr<OutgoingMessage> current;
         try
         {
             current = CurrentVersionOf(message);
@@ -204,9 +204,9 @@ internal sealed class OutboxChannelWork(
             return await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, recordCt);
         }
 
-        if (current.IsError)
+        if (current.IsFailure)
         {
-            var unsupported = TryOf(message, tryNumber, startedAtUtc, startedAtUtc, current.Error);
+            var unsupported = TryOf(message, tryNumber, startedAtUtc, startedAtUtc, current.Failure);
             return await RecordAsync(message, unsupported, NextTryAtUtc(message, unsupported), recordCt);
         }
 
@@ -214,7 +214,7 @@ internal sealed class OutboxChannelWork(
     }
 
     /// <summary>
-    /// Records a final try with <see cref="Errors.TooManyClaims"/> and no send for a message at the claim limit (D514).
+    /// Records a final try with <see cref="FailureTypes.TooManyClaims"/> and no send for a message at the claim limit (D514).
     /// After the record, it logs the event 1411, and forgets a kept try of the message. When the record fails 2 times, the
     /// message stays pending, and the next claim records again.
     /// </summary>
@@ -224,7 +224,7 @@ internal sealed class OutboxChannelWork(
         var atUtc = time.GetUtcNowDateTime();
         var ended = new PublishTry(
             message.Delivery.Id, tryNumber, atUtc, atUtc, PublishOutcome.PermanentError, ProviderMessageId: null,
-            Errors.TooManyClaims.Code, Errors.TooManyClaims.Name, ClaimLimit.TextOf(message.Delivery));
+            FailureTypes.TooManyClaims.Code, FailureTypes.TooManyClaims.Name, ClaimLimit.TextOf(message.Delivery));
         var result = await RecordAsync(message, ended, nextTryAtUtc: null, recordCt);
         if (result.Outcome != ItemOutcome.Failed)
         {
@@ -280,7 +280,7 @@ internal sealed class OutboxChannelWork(
     /// Keeps the try of a send that succeeded and that the store did not record, and logs the event 1410, also when the
     /// set is full. A full set keeps no new try, so that message is sent again at its next claim (D517).
     /// </summary>
-    private void KeepSentTry(OutgoingMessage message, PublishTry sent, Error recordError)
+    private void KeepSentTry(OutgoingMessage message, PublishTry sent, Failure recordError)
     {
         lock (_keptTriesLock)
         {
@@ -298,15 +298,15 @@ internal sealed class OutboxChannelWork(
     }
 
     private PublishTry? TryWithNoSend(OutgoingMessage message, int tryNumber, DateTime startedAtUtc) =>
-        message.Delivery.ExpiresAtUtc <= startedAtUtc ? NoSendTry(message, tryNumber, startedAtUtc, PublishOutcome.Expired, Errors.Expired)
+        message.Delivery.ExpiresAtUtc <= startedAtUtc ? NoSendTry(message, tryNumber, startedAtUtc, PublishOutcome.Expired, FailureTypes.Expired)
         : IsTest(message) && testDelivery.Mode == TestDeliveryMode.Suppress
             ? NoSendTry(message, tryNumber, startedAtUtc, PublishOutcome.Suppressed, error: null)
         : null;
 
-    private static PublishTry NoSendTry(OutgoingMessage message, int tryNumber, DateTime atUtc, PublishOutcome outcome, ErrorType? error) =>
+    private static PublishTry NoSendTry(OutgoingMessage message, int tryNumber, DateTime atUtc, PublishOutcome outcome, FailureType? error) =>
         new(message.Delivery.Id, tryNumber, atUtc, atUtc, outcome, ProviderMessageId: null, error?.Code, error?.Name, ErrorMessage: null);
 
-    private ErrorOr<OutgoingMessage> CurrentVersionOf(OutgoingMessage message) =>
+    private FailureOr<OutgoingMessage> CurrentVersionOf(OutgoingMessage message) =>
         upgrades.TryGetValue(message.ContentType, out var upgrade) ? upgrade.Upgrade(message) : message;
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
@@ -321,7 +321,7 @@ internal sealed class OutboxChannelWork(
         }
 
         using var span = SendSpan.Start(message, tryNumber);
-        ErrorOr<PublishReceipt> sent;
+        FailureOr<PublishReceipt> sent;
         try
         {
             sent = await transport.SendAsync(current, RedirectOf(message), lease.TokenOr(ct));
@@ -332,13 +332,13 @@ internal sealed class OutboxChannelWork(
         }
         catch (Exception exception) when (!IsCancellationOf(exception, ct))
         {
-            span.Finish(PublishOutcome.TransientError, new Error(Errors.Exception));
+            span.Finish(PublishOutcome.TransientError, new Failure(FailureTypes.Exception));
             var thrown = await RecordThrownTryAsync(message, tryNumber, startedAtUtc, exception, recordCt);
             answer.Record();
             return thrown;
         }
 
-        if (sent.IsError && IsTheEndOfTheLease(lease, ct))
+        if (sent.IsFailure && IsTheEndOfTheLease(lease, ct))
         {
             sent = LeaseEndedError(message);
         }
@@ -351,9 +351,9 @@ internal sealed class OutboxChannelWork(
         }
 
         var publishTry = TryOf(message, tryNumber, startedAtUtc, finishedAtUtc, sent);
-        span.Finish(publishTry.Outcome, sent.Error);
+        span.Finish(publishTry.Outcome, sent.Failure);
         metrics.RecordSendDuration(transport.Channel, publishTry.Outcome, time.GetElapsedTime(sendStarted));
-        var result = await RecordAsync(message, publishTry, NextTryAtUtc(message, publishTry, sent.Error?.RetryAfter), recordCt);
+        var result = await RecordAsync(message, publishTry, NextTryAtUtc(message, publishTry, sent.Failure?.RetryAfter), recordCt);
         await CountErrorsInARowAsync(publishTry, ct);
         return result;
     }
@@ -362,15 +362,15 @@ internal sealed class OutboxChannelWork(
     private static bool IsTheEndOfTheLease(LeaseEnds.LeaseUse lease, CancellationToken ct) =>
         lease.HasEnded && !ct.IsCancellationRequested;
 
-    private Error LeaseEndedError(OutgoingMessage message) =>
-        new(Errors.Unavailable,
+    private Failure LeaseEndedError(OutgoingMessage message) =>
+        new(FailureTypes.Unavailable,
             $"A send must end {options.LeaseSafetyMargin} before the end of the lease of its message. The lease ends at {message.Delivery.LeaseUntilUtc:O}.");
 
     private static bool IsCancellationOf(Exception exception, CancellationToken ct) =>
         exception is OperationCanceledException && ct.IsCancellationRequested;
 
     /// <summary>
-    /// Records a transient try with <see cref="Errors.Exception"/> for a transport or an upgrade function that throws. It
+    /// Records a transient try with <see cref="FailureTypes.Exception"/> for a transport or an upgrade function that throws. It
     /// does not change the error count of the down state, because a throw is a fault of the code, not an outage (D137).
     /// </summary>
     private async ValueTask<ItemResult> RecordThrownTryAsync(
@@ -378,7 +378,7 @@ internal sealed class OutboxChannelWork(
     {
         LogException(message, exception);
         var thrown = TryOf(
-            message, tryNumber, startedAtUtc, time.GetUtcNowDateTime(), Boundary.ErrorOf(exception));
+            message, tryNumber, startedAtUtc, time.GetUtcNowDateTime(), Boundary.FailureOf(exception));
         return await RecordAsync(message, thrown, NextTryAtUtc(message, thrown), recordCt);
     }
 
@@ -388,14 +388,14 @@ internal sealed class OutboxChannelWork(
     private static bool IsTest(OutgoingMessage message) => message.Flags.HasFlag(MessageFlags.Test);
 
     private static PublishTry TryOf(
-        OutgoingMessage message, int tryNumber, DateTime startedAtUtc, DateTime finishedAtUtc, ErrorOr<PublishReceipt> sent)
+        OutgoingMessage message, int tryNumber, DateTime startedAtUtc, DateTime finishedAtUtc, FailureOr<PublishReceipt> sent)
     {
-        if (sent.IsError)
+        if (sent.IsFailure)
         {
-            var outcome = sent.Error.Type.IsTransient ? PublishOutcome.TransientError : PublishOutcome.PermanentError;
+            var outcome = sent.Failure.Type.IsTransient ? PublishOutcome.TransientError : PublishOutcome.PermanentError;
             return new PublishTry(
-                message.Delivery.Id, tryNumber, startedAtUtc, finishedAtUtc, outcome, ProviderMessageId: null, sent.Error.Type.Code,
-                sent.Error.Type.Name, sent.Error.Message);
+                message.Delivery.Id, tryNumber, startedAtUtc, finishedAtUtc, outcome, ProviderMessageId: null, sent.Failure.Type.Code,
+                sent.Failure.Type.Name, sent.Failure.Message);
         }
 
         return new PublishTry(
@@ -467,7 +467,7 @@ internal sealed class OutboxChannelWork(
             transport.Channel, ChannelDownReason.Errors, lastTry.FinishedAtUtc, lastTry.FinishedAtUtc + downOptions.CheckInterval,
             lastTry.ErrorCode, lastTry.ErrorName, Note: null);
         var wrote = await store.SetChannelDownAsync(down, ct);
-        if (wrote.IsError)
+        if (wrote.IsFailure)
         {
             return;
         }
@@ -479,8 +479,8 @@ internal sealed class OutboxChannelWork(
         }
     }
 
-    private static bool IsCancelledByTheStop(ErrorOr<PublishReceipt> sent, CancellationToken ct) =>
-        sent.IsError && sent.Error.Type == Errors.OperationCancelled && ct.IsCancellationRequested;
+    private static bool IsCancelledByTheStop(FailureOr<PublishReceipt> sent, CancellationToken ct) =>
+        sent.IsFailure && sent.Failure.Type == FailureTypes.OperationCancelled && ct.IsCancellationRequested;
 
     private static ItemOutcome OutcomeOf(PublishOutcome outcome, DateTime? nextTryAtUtc) => outcome switch
     {

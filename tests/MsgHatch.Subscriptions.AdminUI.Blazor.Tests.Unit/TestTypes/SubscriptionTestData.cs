@@ -34,7 +34,7 @@ public static class SubscriptionTestData
             settings ?? new FaxSettings("123"), recipients ?? SubscriptionRecipients.ScopeUsers, Mandatory: false,
             new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
-    public static ValueTask<ErrorOr<T>> Ok<T>(T value) => ValueTask.FromResult(ErrorOr<T>.ForValue(value));
+    public static ValueTask<FailureOr<T>> Ok<T>(T value) => ValueTask.FromResult(FailureOr<T>.ForValue(value));
 
-    public static ValueTask<ErrorOr<T>> Fail<T>(ErrorType type, string? message = null) => ValueTask.FromResult(ErrorOr<T>.ForError(new Error(type, message)));
+    public static ValueTask<FailureOr<T>> Fail<T>(FailureType type, string? message = null) => ValueTask.FromResult(FailureOr<T>.ForFailure(new Failure(type, message)));
 }

@@ -24,7 +24,7 @@ public sealed partial class RegistryEndpointsUnitTests
         var keys = new List<TenantKey>();
         var commands = Substitute.For<IRegistryCommands>();
         commands.CheckChannelAsync(new ChannelId(channel), Arg.Any<CancellationToken>()).Returns(
-            ValueTask.FromResult(ErrorOr<ChannelCheck>.ForValue(new ChannelCheck(new ChannelId(channel), errorCode, errorName, Changed: true))));
+            ValueTask.FromResult(FailureOr<ChannelCheck>.ForValue(new ChannelCheck(new ChannelId(channel), errorCode, errorName, Changed: true))));
         await using var host = await RegistryHost.StartAsync(withWriter: false, configure: builder => builder.UseRegistryCommands((_, key) =>
         {
             keys.Add(key);
@@ -46,8 +46,8 @@ public sealed partial class RegistryEndpointsUnitTests
         // Arrange
         var keys = new List<TenantKey>();
         var commands = Substitute.For<IRegistryCommands>();
-        commands.SaveChannelAsync(default!, Ct).ReturnsForAnyArgs(static call => ValueTask.FromResult(ErrorOr<ChannelEntry>.ForValue(call.ArgAt<ChannelEntry>(0))));
-        commands.SaveMessageTypeAsync(default!, Ct).ReturnsForAnyArgs(static call => ValueTask.FromResult(ErrorOr<MessageTypeEntry>.ForValue(call.ArgAt<MessageTypeEntry>(0))));
+        commands.SaveChannelAsync(default!, Ct).ReturnsForAnyArgs(static call => ValueTask.FromResult(FailureOr<ChannelEntry>.ForValue(call.ArgAt<ChannelEntry>(0))));
+        commands.SaveMessageTypeAsync(default!, Ct).ReturnsForAnyArgs(static call => ValueTask.FromResult(FailureOr<MessageTypeEntry>.ForValue(call.ArgAt<MessageTypeEntry>(0))));
         await using var host = await RegistryHost.StartAsync(withWriter: false, configure: builder => builder.UseRegistryCommands((_, key) =>
         {
             keys.Add(key);

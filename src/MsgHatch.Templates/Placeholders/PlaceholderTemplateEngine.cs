@@ -43,33 +43,33 @@ public sealed class PlaceholderTemplateEngine<TPayload> : ITemplateEngine<TPaylo
     }
 
     /// <inheritdoc/>
-    public async ValueTask<ErrorOr<ITemplate<TPayload>>> PrepareAsync(TemplateRequest request, CancellationToken ct)
+    public async ValueTask<FailureOr<ITemplate<TPayload>>> PrepareAsync(TemplateRequest request, CancellationToken ct)
     {
         var source = await _selector.FindAsync(request, ct);
-        if (source.IsError)
+        if (source.IsFailure)
         {
-            return source.Error;
+            return source.Failure;
         }
 
         var template = ParsedTemplateCache<TPayload>.GetOrParse(source.Value, _maxEntries);
-        return template.IsError ? template.Error : ErrorOr<ITemplate<TPayload>>.ForValue(template.Value);
+        return template.IsFailure ? template.Failure : FailureOr<ITemplate<TPayload>>.ForValue(template.Value);
     }
 
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
-        IReadOnlyList<TemplateIssue> issues = TemplateParser.Parse(DraftOf(lookup, text), lookup.Kind, TPayload.Writer).Error is { } error
+        IReadOnlyList<TemplateIssue> issues = TemplateParser.Parse(DraftOf(lookup, text), lookup.Kind, TPayload.Writer).Failure is { } error
             ? [new TemplateIssue(error.Message ?? error.Type.Name, Line: null, Column: null)]
             : [];
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue(issues));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue(issues));
     }
 
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<string>> RenderAsync(TemplateLookup lookup, string text, TPayload payload, CancellationToken ct)
+    public ValueTask<FailureOr<string>> RenderAsync(TemplateLookup lookup, string text, TPayload payload, CancellationToken ct)
     {
         var parsed = TemplateParser.Parse(DraftOf(lookup, text), lookup.Kind, TPayload.Writer);
-        return parsed.IsError
-            ? ValueTask.FromResult<ErrorOr<string>>(parsed.Error)
+        return parsed.IsFailure
+            ? ValueTask.FromResult<FailureOr<string>>(parsed.Failure)
             : new PlaceholderTemplate<TPayload>(parsed.Value, lookup).RenderAsync(payload, CultureInfo.GetCultureInfo(lookup.Language), ct);
     }
 

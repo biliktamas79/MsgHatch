@@ -86,7 +86,7 @@ The example sends through Office 365. `IMailboxTokens` is a service of the host,
 ```csharp
 public sealed class OfficeTokenSource(IMailboxTokens tokens) : ISmtpAccessTokenSource
 {
-    public async ValueTask<ErrorOr<string>> GetAccessTokenAsync(CancellationToken ct) =>
+    public async ValueTask<FailureOr<string>> GetAccessTokenAsync(CancellationToken ct) =>
         await tokens.GetSmtpAccessTokenAsync(ct);
 }
 ```
@@ -145,7 +145,7 @@ The header Message-ID is `<{outgoing message id}@{domain of the sender}>`, with 
 
 ## Errors
 
-The client returns an `Error` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<SmtpEmailClient, TClassifier>()` adds. Then the built-in mapping applies:
+The client returns a `Failure` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<SmtpEmailClient, TClassifier>()` adds. Then the built-in mapping applies:
 
 | Failure | Error | Log event |
 |---|---|---|

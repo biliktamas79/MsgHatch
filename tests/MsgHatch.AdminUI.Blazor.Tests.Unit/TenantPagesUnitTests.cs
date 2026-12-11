@@ -97,7 +97,7 @@ public sealed class TenantEditPageUnitTests : RegistryPageContext
     public void ClickSave_Conflict_ShowsTheErrorAndReadsTheTenantAgain()
     {
         // Arrange
-        TenantCommands.SaveTenantAsync(Arg.Any<TenantEntry>(), Arg.Any<CancellationToken>()).Returns(Fail<TenantEntry>(Errors.Conflict));
+        TenantCommands.SaveTenantAsync(Arg.Any<TenantEntry>(), Arg.Any<CancellationToken>()).Returns(Fail<TenantEntry>(FailureTypes.Conflict));
         var cut = RenderEdit("north");
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-field=revision]")));
         cut.Find("[data-field=display-name]").Input("Other");
@@ -117,7 +117,7 @@ public sealed class TenantEditPageUnitTests : RegistryPageContext
     public void ConfirmDelete_StoredTenant_DeletesItsEntryAndGoesToTheList_D395()
     {
         // Arrange
-        TenantCommands.DeleteTenantAsync(default, Xunit.TestContext.Current.CancellationToken).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+        TenantCommands.DeleteTenantAsync(default, Xunit.TestContext.Current.CancellationToken).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         var cut = RenderEdit("north");
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=delete]")));
         cut.Find("[data-action=delete]").Click();
@@ -162,7 +162,7 @@ public sealed class TenantEditPageUnitTests : RegistryPageContext
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(
-            (Errors.ValidationFailed.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), 0),
+            (FailureTypes.ValidationFailed.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), 0),
             (cut.Find("[data-actions-middle] .alert-danger").GetAttribute("data-error-code"), ApiCalls)));
     }
 
@@ -170,7 +170,7 @@ public sealed class TenantEditPageUnitTests : RegistryPageContext
     public void Render_UnknownTenant_ShowsNotFoundAndNoSaveButton()
     {
         // Arrange
-        TenantQueries.GetTenantAsync(new TenantId("west"), Arg.Any<CancellationToken>()).Returns(Fail<TenantEntry>(Errors.NotFound));
+        TenantQueries.GetTenantAsync(new TenantId("west"), Arg.Any<CancellationToken>()).Returns(Fail<TenantEntry>(FailureTypes.NotFound));
 
         // Act
         var cut = RenderEdit("west");

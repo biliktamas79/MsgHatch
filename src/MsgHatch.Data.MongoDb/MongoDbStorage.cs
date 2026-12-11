@@ -10,11 +10,11 @@ namespace MsgHatch.Data.MongoDb;
 /// The boundary of the database operations of a MongoDB store on one collection. Before its first operation, it creates
 /// the indexes of the collection, one time for each database in the process. So a collection that a person drops while
 /// the process runs comes back with no index but <c>_id_</c>, and gets its indexes at the next start (F-9 of D385). An
-/// operation returns an <see cref="Error"/> in place of an exception: a refused permission or login gives
-/// <see cref="Errors.Rejected"/>, a document that the validator of the collection refuses gives
-/// <see cref="Errors.ValidationFailed"/>, and each other server failure gives <see cref="Errors.Unavailable"/> (F-10 of
-/// D385). A stored value that a person changed into an invalid value gives <see cref="Errors.SerializationFailed"/>, and
-/// a cancelled token gives <see cref="Errors.OperationCancelled"/>.
+/// operation returns a <see cref="Failure"/> in place of an exception: a refused permission or login gives
+/// <see cref="FailureTypes.Rejected"/>, a document that the validator of the collection refuses gives
+/// <see cref="FailureTypes.ValidationFailed"/>, and each other server failure gives <see cref="FailureTypes.Unavailable"/> (F-10 of
+/// D385). A stored value that a person changed into an invalid value gives <see cref="FailureTypes.SerializationFailed"/>, and
+/// a cancelled token gives <see cref="FailureTypes.OperationCancelled"/>.
 /// </summary>
 internal sealed class MongoDbStorage
 {
@@ -63,7 +63,7 @@ internal sealed class MongoDbStorage
     /// <summary>The write concern <c>WMajority</c> with the write timeout, also for the transaction of a store (D536).</summary>
     public static WriteConcern WriteConcernOf(TimeSpan writeTimeout) => WriteConcern.WMajority.With(wTimeout: writeTimeout);
 
-    public async ValueTask<ErrorOr<T>> RunAsync<T>(Func<ValueTask<ErrorOr<T>>> operation, CancellationToken ct)
+    public async ValueTask<FailureOr<T>> RunAsync<T>(Func<ValueTask<FailureOr<T>>> operation, CancellationToken ct)
     {
         try
         {
@@ -72,7 +72,7 @@ internal sealed class MongoDbStorage
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
         catch (Exception exception) when (ErrorOf(exception) is { } error)
         {
@@ -80,28 +80,28 @@ internal sealed class MongoDbStorage
         }
     }
 
-    public async ValueTask<Error?> RunAsync(Func<ValueTask<Error?>> operation, CancellationToken ct)
+    public async ValueTask<Failure?> RunAsync(Func<ValueTask<Failure?>> operation, CancellationToken ct)
     {
         var result = await RunAsync<bool>(async () => await operation() is { } error ? error : true, ct);
-        return result.Error;
+        return result.Failure;
     }
 
     /// <summary>
     /// The health check of the store of the collection (D441): it sends the command <c>ping</c>, and reads the collection with
     /// an <c>_id</c> filter that matches no document, because no <c>_id</c> is <c>MinKey</c>.
     /// </summary>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) =>
         RunAsync(
             async () =>
             {
                 _ = await Database.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1), cancellationToken: ct);
                 _ = await Documents.Find(Builders<BsonDocument>.Filter.Eq("_id", BsonMinKey.Value)).Limit(1).ToListAsync(ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
     /// <summary>Reads one stored document, and gives the error of that document in place of an exception.</summary>
-    public static ErrorOr<T> Read<T>(Func<ErrorOr<T>> read)
+    public static FailureOr<T> Read<T>(Func<FailureOr<T>> read)
     {
         try
         {
@@ -159,24 +159,24 @@ internal sealed class MongoDbStorage
 
     private async Task CreateIndexesAsync() => await Documents.Indexes.CreateManyAsync(_indexes, CancellationToken.None);
 
-    private static Error? ErrorOf(Exception exception) => exception switch
+    private static Failure? ErrorOf(Exception exception) => exception switch
     {
-        MongoException mongo => new Error(ErrorTypeOf(mongo), StoreErrorTexts.Of(exception, CodeOf(mongo)), exception),
-        TimeoutException => new Error(Errors.Unavailable, StoreErrorTexts.Of(exception), exception),
-        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
+        MongoException mongo => new Failure(ErrorTypeOf(mongo), StoreErrorTexts.Of(exception, CodeOf(mongo)), exception),
+        TimeoutException => new Failure(FailureTypes.Unavailable, StoreErrorTexts.Of(exception), exception),
+        JsonException json => new Failure(FailureTypes.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
         FormatException or ArgumentException or InvalidCastException or KeyNotFoundException or BsonException =>
-            new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
+            new Failure(FailureTypes.SerializationFailed, StoreErrorTexts.Of(exception), exception),
         _ => null,
     };
 
     /// <summary>The permanent error types of the codes that no retry fixes, so the dispatcher does not try them again (D322).</summary>
-    private static ErrorType ErrorTypeOf(MongoException exception) => exception is MongoAuthenticationException
-        ? Errors.Rejected
+    private static FailureType ErrorTypeOf(MongoException exception) => exception is MongoAuthenticationException
+        ? FailureTypes.Rejected
         : CodeOf(exception) switch
         {
-            _unauthorized or _authenticationFailed => Errors.Rejected,
-            _documentValidationFailure => Errors.ValidationFailed,
-            _ => Errors.Unavailable,
+            _unauthorized or _authenticationFailed => FailureTypes.Rejected,
+            _documentValidationFailure => FailureTypes.ValidationFailed,
+            _ => FailureTypes.Unavailable,
         };
 
     /// <summary>

@@ -31,8 +31,8 @@ internal sealed class InboxProcessor(DispatchLoop<ReceivedMessage> loop) : IInbo
 
     public ValueTask RunAsync(CancellationToken ct) => loop.RunAsync(ct);
 
-    public ValueTask<ErrorOr<DispatchSummary>> ProcessPendingAsync(int batchSize, CancellationToken ct) =>
+    public ValueTask<FailureOr<DispatchSummary>> ProcessPendingAsync(int batchSize, CancellationToken ct) =>
         batchSize < 1
-            ? ValueTask.FromResult<ErrorOr<DispatchSummary>>(new Error(Errors.ValidationFailed, $"batchSize must be 1 or more. It is {batchSize}."))
+            ? ValueTask.FromResult<FailureOr<DispatchSummary>>(new Failure(FailureTypes.ValidationFailed, $"batchSize must be 1 or more. It is {batchSize}."))
             : Boundary.RunAsync(() => loop.RunOnceAsync(batchSize, ct), ct);
 }

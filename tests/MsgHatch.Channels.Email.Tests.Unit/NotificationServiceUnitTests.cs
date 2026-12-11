@@ -88,12 +88,12 @@ public sealed class NotificationServiceUnitTests
         engine.PrepareAsync(default, Ct).ReturnsForAnyArgs(call =>
         {
             prepares.Add((key, call.ArgAt<TemplateRequest>(0).Language));
-            return ValueTask.FromResult<ErrorOr<ITemplate<OrderEmail>>>(new Error(Errors.NotFound));
+            return ValueTask.FromResult<FailureOr<ITemplate<OrderEmail>>>(new Failure(FailureTypes.NotFound));
         });
         return engine;
     }
 
-    private static async Task<ErrorOr<NotificationResult>> ProcessAsync(IServiceProvider provider, MessageContext context)
+    private static async Task<FailureOr<NotificationResult>> ProcessAsync(IServiceProvider provider, MessageContext context)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>().ProcessAsync(new TestEvent("1001"), context, Ct);

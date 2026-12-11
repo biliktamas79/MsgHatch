@@ -50,7 +50,7 @@
     </div>
 </Filters>
 <ChildContent>
-<ErrorAlert Error="_deleteError" />
+<FailureAlert Failure="_deleteError" />
 <AdminList TItem="TemplateEntry" Items="_entries" EmptyText="There are no templates.">
     <Head>
         <tr><th>Message type</th><th>Language</th><th>Company</th><th>Part</th><th>Kind</th><th>Version</th><th></th></tr>
@@ -86,9 +86,9 @@
 
 <AdminDialog Open="_newOpen" Title="New template">
     <ChildContent>
-        @if (_parts is { IsError: true } failed)
+        @if (_parts is { IsFailure: true } failed)
         {
-            <ErrorAlert Error="failed.Error" />
+            <FailureAlert Failure="failed.Failure" />
         }
         else if (_parts is { Value.Count: > 0 } parts)
         {
@@ -112,7 +112,7 @@
                     <input id="msghatch-template-new-company" class="form-control" @bind="_newCompany" />
                 </div>
             </div>
-            <ErrorAlert Error="_newError" />
+            <FailureAlert Failure="_newError" />
         }
         else
         {
@@ -133,8 +133,8 @@
 @code {
     private readonly CancellationTokenSource _life = new();
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(500);
-    private ErrorOr<IReadOnlyList<TemplatePartInfo>>? _parts;
-    private ErrorOr<IReadOnlyList<TemplateEntry>>? _entries;
+    private FailureOr<IReadOnlyList<TemplatePartInfo>>? _parts;
+    private FailureOr<IReadOnlyList<TemplateEntry>>? _entries;
     private string _typeFilter = string.Empty;
     private string _companyFilter = string.Empty;
     private string _languageFilter = string.Empty;
@@ -144,10 +144,10 @@
     private string _newPart = "0";
     private string _newLanguage = "en";
     private string _newCompany = string.Empty;
-    private Error? _newError;
+    private Failure? _newError;
     private bool _newOpen;
     private TemplateEntry? _deleting;
-    private Error? _deleteError;
+    private Failure? _deleteError;
 
     private ITemplateQueries Queries => Services.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None);
 
@@ -188,9 +188,9 @@
         if (_typeFilter.Length > 0)
         {
             var parsed = MessageType.Create(_typeFilter);
-            if (parsed.IsError)
+            if (parsed.IsFailure)
             {
-                _entries = parsed.Error;
+                _entries = parsed.Failure;
                 return;
             }
 
@@ -203,7 +203,7 @@
             return;
         }
 
-        _entries = found.IsError ? found : ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue([.. found.Value.Where(MatchesTheListFilters)]);
+        _entries = found.IsFailure ? found : FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([.. found.Value.Where(MatchesTheListFilters)]);
     }
 
     private async Task LoadAfterAPauseAsync()
@@ -225,7 +225,7 @@
     {
         if (_parts is not { IsSuccess: true } parts || !int.TryParse(_newPart, out var index) || index < 0 || index >= parts.Value.Count)
         {
-            _newError = new Error(Errors.ValidationFailed, "A new template must have a part. Select a part in the list.");
+            _newError = new Failure(FailureTypes.ValidationFailed, "A new template must have a part. Select a part in the list.");
             return;
         }
 
@@ -242,10 +242,10 @@
 
     private void CloseNewDialog() => (_newOpen, _newError) = (false, null);
 
-    private static IEnumerable<string> TypesOf(ErrorOr<IReadOnlyList<TemplatePartInfo>>? parts) =>
+    private static IEnumerable<string> TypesOf(FailureOr<IReadOnlyList<TemplatePartInfo>>? parts) =>
         parts is { IsSuccess: true } found ? found.Value.Select(static part => part.Type.Name).Distinct(StringComparer.Ordinal) : [];
 
-    private static IEnumerable<string> PartNamesOf(ErrorOr<IReadOnlyList<TemplatePartInfo>>? parts) =>
+    private static IEnumerable<string> PartNamesOf(FailureOr<IReadOnlyList<TemplatePartInfo>>? parts) =>
         parts is { IsSuccess: true } found ? found.Value.Select(static part => part.Part.Name).Distinct(StringComparer.Ordinal) : [];
 
     private static string? OptionalOf(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

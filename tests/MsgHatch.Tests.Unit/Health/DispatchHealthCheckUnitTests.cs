@@ -116,7 +116,7 @@ public sealed class DispatchHealthCheckUnitTests
     public async Task CheckHealthAsync_LoopThatRunsAfterAFailedClaim_GivesHealthy()
     {
         // Arrange
-        _doubles.ClaimsGive(TestChannel.Id, new Error(Errors.Unavailable));
+        _doubles.ClaimsGive(TestChannel.Id, new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithDispatchHealthCheck(), transports: TestTransports.For(TestChannel.Id));
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         await _doubles.NextClaimAsync();

@@ -13,59 +13,59 @@ namespace MsgHatch.AspNetCore;
 /// <summary>
 /// Reads the queries and the bodies of the delivery endpoints into the queries of <see cref="IDeliveryQueries"/> and
 /// <see cref="IDeliveryCommands"/> (section 4.19). Each value from outside is checked: an invalid value gives
-/// <see cref="Errors.ValidationFailed"/>, and so 400. A cursor is the text <c>{CreatedAtUtc}_{Id}</c>, with the time in the
+/// <see cref="FailureTypes.ValidationFailed"/>, and so 400. A cursor is the text <c>{CreatedAtUtc}_{Id}</c>, with the time in the
 /// format of D57.
 /// </summary>
 internal static class DeliveryRequestValues
 {
     private const DateTimeStyles _utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal;
 
-    public static ErrorOr<MessageCursor> CursorOf(string text) =>
+    public static FailureOr<MessageCursor> CursorOf(string text) =>
         DeliveryApiRoutes.TryParseCursor(text, out var cursor)
             ? cursor
             : Invalid("The query parameter after must be a cursor of the form {CreatedAtUtc}_{Id}. Use the value of next of the previous page.");
 
-    public static ErrorOr<ChannelId> ChannelOf(string name) => ChannelId.Create(name);
+    public static FailureOr<ChannelId> ChannelOf(string name) => ChannelId.Create(name);
 
-    public static ErrorOr<TrafficQuery> TrafficQueryOf(IQueryCollection query)
+    public static FailureOr<TrafficQuery> TrafficQueryOf(IQueryCollection query)
     {
         var from = Optional(query, DeliveryApiRoutes.Query.CreatedFromUtc, TimeOf);
         var to = Optional(query, DeliveryApiRoutes.Query.CreatedToUtc, TimeOf);
         var status = Optional(query, DeliveryApiRoutes.Query.Status, EnumOf<DeliveryStatus>);
         var includeTest = Optional(query, DeliveryApiRoutes.Query.IncludeTest, BoolOf);
-        return from.Error ?? to.Error ?? status.Error ?? includeTest.Error
-            ?? (ErrorOr<TrafficQuery>)new TrafficQuery(from.Value, to.Value, status.Value, includeTest.Value ?? false);
+        return from.Failure ?? to.Failure ?? status.Failure ?? includeTest.Failure
+            ?? (FailureOr<TrafficQuery>)new TrafficQuery(from.Value, to.Value, status.Value, includeTest.Value ?? false);
     }
 
-    public static ErrorOr<InboxQuery> InboxQueryOf(IQueryCollection query)
+    public static FailureOr<InboxQuery> InboxQueryOf(IQueryCollection query)
     {
         var shared = SharedOf(query);
-        return shared.IsError ? shared.Error! : shared.Value.ToInbox();
+        return shared.IsFailure ? shared.Failure! : shared.Value.ToInbox();
     }
 
-    public static ErrorOr<OutboxQuery> OutboxQueryOf(IQueryCollection query)
+    public static FailureOr<OutboxQuery> OutboxQueryOf(IQueryCollection query)
     {
         var shared = SharedOf(query);
         var channel = Optional(query[DeliveryApiRoutes.Query.Channel], ChannelOf);
         var target = TargetOf(First(query[DeliveryApiRoutes.Query.TargetKind]), First(query[DeliveryApiRoutes.Query.TargetId]));
         var source = Optional(query, DeliveryApiRoutes.Query.SourceMessageId, GuidOf);
-        return shared.Error ?? channel.Error ?? target.Error ?? source.Error
-            ?? (ErrorOr<OutboxQuery>)shared.Value.ToOutbox(channel.Value, target.Value, source.Value);
+        return shared.Failure ?? channel.Failure ?? target.Failure ?? source.Failure
+            ?? (FailureOr<OutboxQuery>)shared.Value.ToOutbox(channel.Value, target.Value, source.Value);
     }
 
-    public static ErrorOr<InboxQuery> InboxQueryOf(InboxFilterRequest body)
+    public static FailureOr<InboxQuery> InboxQueryOf(InboxFilterRequest body)
     {
         var type = Optional(body.MessageType, MessageTypeOf);
-        return type.Error ?? (ErrorOr<InboxQuery>)new InboxQuery(
+        return type.Failure ?? (FailureOr<InboxQuery>)new InboxQuery(
             body.Ids, body.Status, type.Value, Utc(body.CreatedFromUtc), Utc(body.CreatedToUtc), Utc(body.DueBeforeUtc), body.IncludeTest);
     }
 
-    public static ErrorOr<OutboxQuery> OutboxQueryOf(OutboxFilterRequest body)
+    public static FailureOr<OutboxQuery> OutboxQueryOf(OutboxFilterRequest body)
     {
         var type = Optional(body.MessageType, MessageTypeOf);
         var channel = Optional(body.Channel, ChannelOf);
         var target = TargetOf(body.TargetKind?.ToString(), body.TargetId);
-        return type.Error ?? channel.Error ?? target.Error ?? (ErrorOr<OutboxQuery>)new OutboxQuery(
+        return type.Failure ?? channel.Failure ?? target.Failure ?? (FailureOr<OutboxQuery>)new OutboxQuery(
             body.Ids, body.Status, type.Value, channel.Value, target.Value, body.SourceMessageId, Utc(body.CreatedFromUtc),
             Utc(body.CreatedToUtc), Utc(body.DueBeforeUtc), body.IncludeTest);
     }
@@ -76,7 +76,7 @@ internal static class DeliveryRequestValues
 
     private static DateTime? Utc(DateTime? time) => time is { } value ? Utc(value) : null;
 
-    private static ErrorOr<SharedFilters> SharedOf(IQueryCollection query)
+    private static FailureOr<SharedFilters> SharedOf(IQueryCollection query)
     {
         var ids = IdsOf(query[DeliveryApiRoutes.Query.Ids]);
         var status = Optional(query, DeliveryApiRoutes.Query.Status, EnumOf<DeliveryStatus>);
@@ -87,18 +87,18 @@ internal static class DeliveryRequestValues
         var includeTest = Optional(query, DeliveryApiRoutes.Query.IncludeTest, BoolOf);
         var limit = Optional(query, DeliveryApiRoutes.Query.Limit, IntOf);
         var after = Optional(query[DeliveryApiRoutes.Query.After], CursorOf);
-        return ids.Error ?? status.Error ?? type.Error ?? from.Error ?? to.Error ?? dueBefore.Error ?? includeTest.Error
-            ?? limit.Error ?? after.Error
-            ?? (ErrorOr<SharedFilters>)new SharedFilters(
+        return ids.Failure ?? status.Failure ?? type.Failure ?? from.Failure ?? to.Failure ?? dueBefore.Failure ?? includeTest.Failure
+            ?? limit.Failure ?? after.Failure
+            ?? (FailureOr<SharedFilters>)new SharedFilters(
                 ids.Value, status.Value, type.Value, from.Value, to.Value, dueBefore.Value, includeTest.Value ?? false,
                 limit.Value ?? 50, after.Value);
     }
 
-    private static ErrorOr<IReadOnlyList<Guid>?> IdsOf(StringValues values)
+    private static FailureOr<IReadOnlyList<Guid>?> IdsOf(StringValues values)
     {
         if (values.Count == 0)
         {
-            return ErrorOr<IReadOnlyList<Guid>?>.ForValue(null);
+            return FailureOr<IReadOnlyList<Guid>?>.ForValue(null);
         }
 
         var ids = new Guid[values.Count];
@@ -110,10 +110,10 @@ internal static class DeliveryRequestValues
             }
         }
 
-        return ErrorOr<IReadOnlyList<Guid>?>.ForValue(ids);
+        return FailureOr<IReadOnlyList<Guid>?>.ForValue(ids);
     }
 
-    private static ErrorOr<DeliveryTarget?> TargetOf(string? kind, string? id) =>
+    private static FailureOr<DeliveryTarget?> TargetOf(string? kind, string? id) =>
         (kind, id) switch
         {
             (null, null) => (DeliveryTarget?)null,
@@ -121,7 +121,7 @@ internal static class DeliveryRequestValues
             _ => Invalid("targetKind must have a value when targetId has one."),
         };
 
-    private static ErrorOr<DeliveryTarget?> TargetOf(DeliveryTargetKind kind, string? id) =>
+    private static FailureOr<DeliveryTarget?> TargetOf(DeliveryTargetKind kind, string? id) =>
         (kind, id) switch
         {
             (DeliveryTargetKind.Tenant, null or "") => new DeliveryTarget(kind, ""),
@@ -130,15 +130,15 @@ internal static class DeliveryRequestValues
             _ => Invalid($"targetId must match the targetKind {kind}. A Tenant target must have no targetId, an Addresses target has one or none (D352), and each other target must have one."),
         };
 
-    private static ErrorOr<T?> Optional<T>(StringValues values, Func<string, ErrorOr<T>> parse)
+    private static FailureOr<T?> Optional<T>(StringValues values, Func<string, FailureOr<T>> parse)
         where T : struct =>
         Optional(First(values), parse);
 
-    private static ErrorOr<T?> Optional<T>(IQueryCollection query, string parameter, Func<string, string, ErrorOr<T>> parse)
+    private static FailureOr<T?> Optional<T>(IQueryCollection query, string parameter, Func<string, string, FailureOr<T>> parse)
         where T : struct =>
         Optional(First(query[parameter]), text => parse(parameter, text));
 
-    private static ErrorOr<T?> Optional<T>(string? value, Func<string, ErrorOr<T>> parse)
+    private static FailureOr<T?> Optional<T>(string? value, Func<string, FailureOr<T>> parse)
         where T : struct
     {
         if (value is null)
@@ -147,36 +147,36 @@ internal static class DeliveryRequestValues
         }
 
         var parsed = parse(value);
-        return parsed.IsError ? parsed.Error! : parsed.Value;
+        return parsed.IsFailure ? parsed.Failure! : parsed.Value;
     }
 
     private static string? First(StringValues values) => values.Count == 0 ? null : values[0];
 
-    public static ErrorOr<MessageType> MessageTypeOf(string name) => MessageType.Create(name);
+    public static FailureOr<MessageType> MessageTypeOf(string name) => MessageType.Create(name);
 
-    private static ErrorOr<T> EnumOf<T>(string parameter, string text)
+    private static FailureOr<T> EnumOf<T>(string parameter, string text)
         where T : struct, Enum =>
         Enum.GetNames<T>().Contains(text, StringComparer.Ordinal)
             ? Enum.Parse<T>(text)
             : Invalid($"{parameter} must be one of the {typeof(T).Name} names {string.Join(", ", Enum.GetNames<T>())}, with the same case. Its value has {text.Length} characters.");
 
-    private static ErrorOr<DateTime> TimeOf(string parameter, string text) =>
+    private static FailureOr<DateTime> TimeOf(string parameter, string text) =>
         DateTime.TryParse(text, CultureInfo.InvariantCulture, _utc, out var time)
             ? time
             : Invalid($"{parameter} must be an ISO 8601 date and time, for example 2030-01-01T00:00:00Z.");
 
-    private static ErrorOr<bool> BoolOf(string parameter, string text) =>
+    private static FailureOr<bool> BoolOf(string parameter, string text) =>
         bool.TryParse(text, out var value) ? value : Invalid($"{parameter} must be true or false.");
 
-    private static ErrorOr<int> IntOf(string parameter, string text) =>
+    private static FailureOr<int> IntOf(string parameter, string text) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
             ? value
             : Invalid($"{parameter} must be a whole number of at most 2147483647, with only the digits 0 to 9.");
 
-    private static ErrorOr<Guid> GuidOf(string parameter, string text) =>
+    private static FailureOr<Guid> GuidOf(string parameter, string text) =>
         Guid.TryParse(text, out var id) ? id : Invalid($"{parameter} must be a GUID.");
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 
     private sealed record SharedFilters(
         IReadOnlyList<Guid>? Ids, DeliveryStatus? Status, MessageType? Type, DateTime? CreatedFromUtc, DateTime? CreatedToUtc,

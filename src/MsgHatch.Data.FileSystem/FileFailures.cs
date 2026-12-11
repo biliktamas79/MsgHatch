@@ -4,10 +4,10 @@ using MsgHatch.Domain.Failures;
 namespace MsgHatch.Data.FileSystem;
 
 /// <summary>
-/// The boundary of the file operations of the stores: a store returns an <see cref="Error"/>, and does not throw. A file
-/// system failure gives <see cref="Errors.Unavailable"/>, and a file that a person changed into invalid JSON gives
-/// <see cref="Errors.SerializationFailed"/>. A file of a newer format version gives <see cref="Errors.UnsupportedVersion"/> (D376).
-/// A name of more than 255 characters gives <see cref="Errors.ValidationFailed"/>, because a retry cannot store it (D385).
+/// The boundary of the file operations of the stores: a store returns a <see cref="Failure"/>, and does not throw. A file
+/// system failure gives <see cref="FailureTypes.Unavailable"/>, and a file that a person changed into invalid JSON gives
+/// <see cref="FailureTypes.SerializationFailed"/>. A file of a newer format version gives <see cref="FailureTypes.UnsupportedVersion"/> (D376).
+/// A name of more than 255 characters gives <see cref="FailureTypes.ValidationFailed"/>, because a retry cannot store it (D385).
 /// The error of a file that a store cannot read names the file by its path inside the store, the path relative to the root
 /// folder of the store with <c>/</c> between its parts, so that a person can find it, and holds no folder of the machine
 /// (D397, D499). A path that is not under the root folder gives only the file name. A file with invalid JSON gives one form
@@ -43,7 +43,7 @@ internal static class FileFailures
         }
     }
 
-    public static Error? Run(Func<Error?> operation)
+    public static Failure? Run(Func<Failure?> operation)
     {
         try
         {
@@ -55,7 +55,7 @@ internal static class FileFailures
         }
     }
 
-    public static ErrorOr<T> Run<T>(Func<ErrorOr<T>> operation)
+    public static FailureOr<T> Run<T>(Func<FailureOr<T>> operation)
     {
         try
         {
@@ -68,10 +68,10 @@ internal static class FileFailures
     }
 
     /// <summary>Names the file in the error of a read of the file.</summary>
-    public static ErrorOr<T> InFile<T>(this ErrorOr<T> read, string root, string path) => read.IsError ? InFile(read.Error!, root, path) : read;
+    public static FailureOr<T> InFile<T>(this FailureOr<T> read, string root, string path) => read.IsFailure ? InFile(read.Failure!, root, path) : read;
 
     /// <summary>Names the file in the error of a read of the file, and gives the fix for a file with invalid JSON or an invalid value.</summary>
-    public static Error InFile(Error error, string root, string path) => error with
+    public static Failure InFile(Failure error, string root, string path) => error with
     {
         Message = error.Exception is JsonException or ArgumentException
             ? InvalidJson(root, path, error.Message)
@@ -81,7 +81,7 @@ internal static class FileFailures
     /// <summary>
     /// Runs a read of the JSON of a file. A <see cref="JsonException"/> of the read keeps the message of the file in its
     /// <see cref="Exception.Data"/>, and goes on to <see cref="Run"/>, so its error has the same sentence as an error of
-    /// <see cref="InFile(Error, string, string)"/> (D499, D503).
+    /// <see cref="InFile(Failure, string, string)"/> (D499, D503).
     /// </summary>
     /// <exception cref="JsonException">The file holds invalid JSON.</exception>
     public static T ReadJson<T>(string root, string path, Func<T> read)
@@ -113,20 +113,20 @@ internal static class FileFailures
     private static string InvalidJson(string root, string path, string? reason) =>
         $"The file store cannot read the JSON of the file {FileOf(root, path)}. Correct the file, or move it out of the folder of the store. {reason}";
 
-    private static Error? ErrorOf(Exception exception) => exception switch
+    private static Failure? ErrorOf(Exception exception) => exception switch
     {
-        PathTooLongException => new Error(
-            Errors.ValidationFailed,
+        PathTooLongException => new Failure(
+            FailureTypes.ValidationFailed,
             $"A file or folder name of the file store must have at most {_maxNameLength} characters, the limit of NTFS, ext4, and APFS, "
             + $"and the operating system also has a limit for the whole path. Use a shorter id or a shorter root folder (D385). {StoreErrorTexts.WithHResult(exception)}",
             exception),
-        UnauthorizedAccessException => new Error(
-            Errors.Unavailable,
+        UnauthorizedAccessException => new Failure(
+            FailureTypes.Unavailable,
             $"The user of the process must have read and write access to the folder of the file store. {StoreErrorTexts.WithHResult(exception)}",
             exception),
-        IOException => new Error(Errors.Unavailable, $"A file operation of the file store failed. {StoreErrorTexts.WithHResult(exception)}", exception),
-        JsonException json => new Error(Errors.SerializationFailed, json.Data[_messageOfTheFile] as string ?? StoreErrorTexts.OfJson(json), exception),
-        InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
+        IOException => new Failure(FailureTypes.Unavailable, $"A file operation of the file store failed. {StoreErrorTexts.WithHResult(exception)}", exception),
+        JsonException json => new Failure(FailureTypes.SerializationFailed, json.Data[_messageOfTheFile] as string ?? StoreErrorTexts.OfJson(json), exception),
+        InvalidDataException => new Failure(FailureTypes.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };
 }

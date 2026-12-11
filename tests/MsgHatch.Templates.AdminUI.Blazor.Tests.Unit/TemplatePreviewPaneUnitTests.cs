@@ -116,7 +116,7 @@ public sealed class TemplatePreviewPaneUnitTests : TemplatePageContext
         const string invalidText = "Hello {{Name";
         const string message = "The template has an unclosed placeholder.";
         Queries.PreviewTemplateAsync(default, default!, Arg.Any<CancellationToken>())
-            .ReturnsForAnyArgs(Fail<IReadOnlyList<TemplatePreview>>(Errors.TemplateInvalid, message));
+            .ReturnsForAnyArgs(Fail<IReadOnlyList<TemplatePreview>>(FailureTypes.TemplateInvalid, message));
 
         // Act
         var cut = RenderPane(Lookup(), invalidText);
@@ -131,7 +131,7 @@ public sealed class TemplatePreviewPaneUnitTests : TemplatePageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.PreviewTemplateAsync(default, default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<IReadOnlyList<TemplatePreview>>(Errors.Unavailable));
+        Queries.PreviewTemplateAsync(default, default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<IReadOnlyList<TemplatePreview>>(FailureTypes.Unavailable));
 
         // Act
         var cut = RenderPane(Lookup(), _text);
@@ -177,9 +177,9 @@ public sealed class TemplatePreviewPaneUnitTests : TemplatePageContext
         const string firstText = "a";
         const string laterText = "ab";
         const string laterPreview = "Later";
-        var running = new TaskCompletionSource<ErrorOr<IReadOnlyList<TemplatePreview>>>();
+        var running = new TaskCompletionSource<FailureOr<IReadOnlyList<TemplatePreview>>>();
         CancellationToken first = default;
-        Queries.PreviewTemplateAsync(Lookup(), firstText, Arg.Do<CancellationToken>(ct => first = ct)).Returns(new ValueTask<ErrorOr<IReadOnlyList<TemplatePreview>>>(running.Task));
+        Queries.PreviewTemplateAsync(Lookup(), firstText, Arg.Do<CancellationToken>(ct => first = ct)).Returns(new ValueTask<FailureOr<IReadOnlyList<TemplatePreview>>>(running.Task));
         Queries.PreviewTemplateAsync(Lookup(), laterText, Arg.Any<CancellationToken>())
             .Returns(Ok<IReadOnlyList<TemplatePreview>>([new TemplatePreview("Email:Requests", laterPreview)]));
         var cut = RenderPane(Lookup(), firstText);
@@ -188,7 +188,7 @@ public sealed class TemplatePreviewPaneUnitTests : TemplatePageContext
         cut.Render(p => p.Add(x => x.Text, laterText));
         Clock.Advance(TimeSpan.FromMilliseconds(500));
         cut.WaitForAssertion(() => Assert.Equal(laterPreview, cut.Find("pre").TextContent));
-        running.SetResult(ErrorOr<IReadOnlyList<TemplatePreview>>.ForValue([new TemplatePreview("Email:Requests", "Earlier")]));
+        running.SetResult(FailureOr<IReadOnlyList<TemplatePreview>>.ForValue([new TemplatePreview("Email:Requests", "Earlier")]));
 
         // Assert
         Assert.Equal((true, laterPreview), (first.IsCancellationRequested, cut.Find("pre").TextContent));

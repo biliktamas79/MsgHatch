@@ -83,7 +83,7 @@ public sealed partial class NotificationServiceUnitTests
     {
         // Arrange
         _doubles.Routes = [ARoute("u1")];
-        _doubles.Store(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        _doubles.Store(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         var signal = Substitute.For<IDispatchSignal>();
         await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
 
@@ -100,7 +100,7 @@ public sealed partial class NotificationServiceUnitTests
         // Arrange
         _doubles.Routes = [ARoute("u1")];
         var signal = Substitute.For<IDispatchSignal>();
-        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
 
         // Act
@@ -119,7 +119,7 @@ public sealed partial class NotificationServiceUnitTests
         // Arrange
         _doubles.Routes = [ARoute("u1")];
         var signal = Substitute.For<IDispatchSignal>();
-        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs<ValueTask<Error?>>(_ => throw new InvalidOperationException());
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs<ValueTask<Failure?>>(_ => throw new InvalidOperationException());
         await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
 
         // Act
@@ -135,7 +135,7 @@ public sealed partial class NotificationServiceUnitTests
         // Arrange
         _doubles.Routes = [ARoute("u1")];
         var signal = Substitute.For<IDispatchSignal>();
-        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
         var context = AContext(_tenant);
 
@@ -156,7 +156,7 @@ public sealed partial class NotificationServiceUnitTests
     {
         // Arrange
         var signal = Substitute.For<IDispatchSignal>();
-        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
         var context = AContext(_tenant, MessageFlags.Test);
 
@@ -190,7 +190,7 @@ public sealed partial class NotificationServiceUnitTests
     public async Task AcceptAsync_InboxStoreError_NotifiesNoTopic()
     {
         // Arrange
-        _doubles.Inbox(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        _doubles.Inbox(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         var signal = Substitute.For<IDispatchSignal>();
         await using var provider = _doubles.Build(_time, more: b => b.UseDispatchSignal(_ => signal));
 

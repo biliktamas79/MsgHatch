@@ -22,15 +22,15 @@ internal sealed class TenantQueriesLoggingWrapper(
             inner, key, Loggers.For<TenantQueriesLoggingWrapper>(tenantServices), tenantServices.GetRequiredService<TimeProvider>());
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetTenantsAsync(query, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.GetTenantsFailed(level, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.GetTenantsFailed(level, Tenant, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -41,15 +41,15 @@ internal sealed class TenantQueriesLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetTenantAsync(tenant, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.GetTenantFailed(level, tenant.Value, Tenant, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.GetTenantFailed(level, tenant.Value, Tenant, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {

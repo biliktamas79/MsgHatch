@@ -77,7 +77,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     {
         // Arrange
         var (queries, commands) = (Substitute.For<IDeliveryQueries>(), Substitute.For<IDeliveryCommands>());
-        commands.DeleteTestDataAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<DeletedMessages>.ForValue(new DeletedMessages(0, 0))));
+        commands.DeleteTestDataAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<DeletedMessages>.ForValue(new DeletedMessages(0, 0))));
         await using var host = await RouteGroupHost.StartAsync(
             static routes => routes.MapMsgHatchDeliveryGlobal().AllowAnonymous(), services => AddDelivery(services, queries, commands));
 
@@ -93,7 +93,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     {
         // Arrange
         var (queries, commands) = (Substitute.For<IDeliveryQueries>(), Substitute.For<IDeliveryCommands>());
-        queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
+        queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
         await using var host = await RouteGroupHost.StartAsync(
             static routes => routes.MapMsgHatchDelivery().AllowAnonymous(), services => AddDelivery(services, queries, commands));
 
@@ -109,7 +109,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     {
         // Arrange
         var (queries, commands) = (Substitute.For<IDeliveryQueries>(), Substitute.For<IDeliveryCommands>());
-        queries.GetReceivedContentAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<MessageContent>.ForValue(new MessageContent(_id, "{}"))));
+        queries.GetReceivedContentAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<MessageContent>.ForValue(new MessageContent(_id, "{}"))));
         await using var host = await RouteGroupHost.StartAsync(
             static routes => routes.MapMsgHatchDeliveryContent().AllowAnonymous(), services => AddDelivery(services, queries, commands));
 

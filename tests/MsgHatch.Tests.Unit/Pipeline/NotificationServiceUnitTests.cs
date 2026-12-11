@@ -25,14 +25,14 @@ public sealed partial class NotificationServiceUnitTests
     private static MessageContext AContext(TenantId? tenant = null, MessageFlags flags = MessageFlags.None, Guid? id = null) =>
         new(id ?? Guid.NewGuid(), tenant, flags);
 
-    private static async Task<ErrorOr<NotificationResult>> ProcessAsync<TEvent>(
+    private static async Task<FailureOr<NotificationResult>> ProcessAsync<TEvent>(
         IServiceProvider provider, TEvent domainEvent, MessageContext context, CancellationToken? ct = null)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>().ProcessAsync(domainEvent, context, ct ?? Ct);
     }
 
-    private static Task<ErrorOr<NotificationResult>> ProcessAsync(
+    private static Task<FailureOr<NotificationResult>> ProcessAsync(
         IServiceProvider provider, MessageContext context, CancellationToken? ct = null) =>
         ProcessAsync(provider, new TestEvent("text"), context, ct);
 

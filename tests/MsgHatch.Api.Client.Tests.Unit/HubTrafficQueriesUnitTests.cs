@@ -81,7 +81,7 @@ public sealed class HubTrafficQueriesUnitTests
         var first = await watch.NextAsync();
 
         // Assert
-        Assert.Equal(Errors.Rejected, first?.Error?.Type);
+        Assert.Equal(FailureTypes.Rejected, first?.Failure?.Type);
         Assert.Null(await watch.NextAsync());
     }
 
@@ -101,7 +101,7 @@ public sealed class HubTrafficQueriesUnitTests
         var first = await watch.NextAsync();
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed, 0), (first?.Error?.Type, handlers));
+        Assert.Equal((FailureTypes.ValidationFailed, 0), (first?.Failure?.Type, handlers));
         Assert.Null(await watch.NextAsync());
     }
 
@@ -116,7 +116,7 @@ public sealed class HubTrafficQueriesUnitTests
         var scopes = await client.GetRequiredService<ITrafficQueries>().GetScopesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Rejected, scopes.Error?.Type);
+        Assert.Equal(FailureTypes.Rejected, scopes.Failure?.Type);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class HubTrafficQueriesUnitTests
         var scopes = await client.GetRequiredService<ITrafficQueries>().GetScopesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, scopes.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, scopes.Failure?.Type);
     }
 
     public static TheoryData<string, TrafficScope?[]?> ScopesThatTheContractDoesNotAllowRows => new()
@@ -151,7 +151,7 @@ public sealed class HubTrafficQueriesUnitTests
         var scopes = await client.GetRequiredService<ITrafficQueries>().GetScopesAsync(Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, scopes.IsError ? scopes.Error.Type : null));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, scopes.IsFailure ? scopes.Failure.Type : null));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class HubTrafficQueriesUnitTests
 
         // Assert
         Assert.Equal([SecondOf(1), SecondOf(2), SecondOf(3)], before.Select(static item => item.SecondUtc));
-        Assert.Equal(Errors.Unavailable, outage?.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, outage?.Failure?.Type);
         Assert.Equal(SecondOf(4), (await next).SecondUtc);
     }
 
@@ -202,7 +202,7 @@ public sealed class HubTrafficQueriesUnitTests
         return services.Build();
     }
 
-    private static async IAsyncEnumerable<ErrorOr<TrafficSecond>> SecondsThenWait(long[] seconds, [EnumeratorCancellation] CancellationToken ct)
+    private static async IAsyncEnumerable<FailureOr<TrafficSecond>> SecondsThenWait(long[] seconds, [EnumeratorCancellation] CancellationToken ct)
     {
         foreach (var second in seconds)
         {

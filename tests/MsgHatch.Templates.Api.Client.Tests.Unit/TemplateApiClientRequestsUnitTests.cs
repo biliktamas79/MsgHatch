@@ -22,20 +22,20 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
 {
     private static readonly MessageType _type = new("Requests");
 
-    private static readonly Dictionary<string, Func<ITemplateQueries, ITemplateCommands, Task<Error?>>> _brokenRules = new()
+    private static readonly Dictionary<string, Func<ITemplateQueries, ITemplateCommands, Task<Failure?>>> _brokenRules = new()
     {
-        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery(Scope: ""), Ct)).Error,
-        ["a read with a part with a space"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(part: "sub ject"), Ct)).Error,
-        ["a read with an empty language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(language: ""), Ct)).Error,
+        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery(Scope: ""), Ct)).Failure,
+        ["a read with a part with a space"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(part: "sub ject"), Ct)).Failure,
+        ["a read with an empty language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(language: ""), Ct)).Failure,
         ["a check with a company id with a control character"] = static async (queries, _) =>
-            (await queries.CheckTemplateAsync(ALookup(scope: "acme\u0001"), "Text", Ct)).Error,
-        ["a check of a text that is too long"] = static async (queries, _) => (await queries.CheckTemplateAsync(ALookup(), new string('x', 1_000_001), Ct)).Error,
-        ["a preview with a part with a space"] = static async (queries, _) => (await queries.PreviewTemplateAsync(ALookup(part: "sub ject"), "Text", Ct)).Error,
+            (await queries.CheckTemplateAsync(ALookup(scope: "acme\u0001"), "Text", Ct)).Failure,
+        ["a check of a text that is too long"] = static async (queries, _) => (await queries.CheckTemplateAsync(ALookup(), new string('x', 1_000_001), Ct)).Failure,
+        ["a preview with a part with a space"] = static async (queries, _) => (await queries.PreviewTemplateAsync(ALookup(part: "sub ject"), "Text", Ct)).Failure,
         ["a preview of a text that is too long"] = static async (queries, _) =>
-            (await queries.PreviewTemplateAsync(ALookup(), new string('x', 1_000_001), Ct)).Error,
-        ["a save of a text that is too long"] = static async (_, commands) => (await commands.SaveTemplateAsync(ALookup(), new string('x', 1_000_001), 0, Ct)).Error,
+            (await queries.PreviewTemplateAsync(ALookup(), new string('x', 1_000_001), Ct)).Failure,
+        ["a save of a text that is too long"] = static async (_, commands) => (await commands.SaveTemplateAsync(ALookup(), new string('x', 1_000_001), 0, Ct)).Failure,
         ["a save with a company id whose folder name has 256 characters"] = static async (_, commands) =>
-            (await commands.SaveTemplateAsync(ALookup(scope: new string('A', 128)), "Text", 0, Ct)).Error,
+            (await commands.SaveTemplateAsync(ALookup(scope: new string('A', 128)), "Text", 0, Ct)).Failure,
         ["a delete with a part that starts with a digit"] = static async (_, commands) => await commands.DeleteTemplateAsync(ALookup(part: "1subject"), Ct),
     };
 
@@ -70,7 +70,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         var error = await _brokenRules[row](scope.ServiceProvider.GetRequiredService<ITemplateQueries>(), scope.ServiceProvider.GetRequiredService<ITemplateCommands>());
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed, 0), (row, error?.Type, handler.Uris.Count));
+        Assert.Equal((row, FailureTypes.ValidationFailed, 0), (row, error?.Type, handler.Uris.Count));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         var parts = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatePartsAsync(type: null, Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode, "/templates/parts"), (row, parts.Error?.Type.Code, Assert.Single(handler.Uris).PathAndQuery));
+        Assert.Equal((row, (int?)expectedCode, "/templates/parts"), (row, parts.Failure?.Type.Code, Assert.Single(handler.Uris).PathAndQuery));
     }
 
     [Theory]
@@ -119,7 +119,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         var entries = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatesAsync(new TemplateQuery(), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, entries.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, entries.Failure?.Type));
     }
 
     [Theory]
@@ -136,7 +136,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         var previews = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().PreviewTemplateAsync(ALookup(), "Text", Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, previews.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, previews.Failure?.Type));
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         var parts = await host.Service(TenantKey.None).GetTemplatePartsAsync(type: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.Exception, parts.Error?.Type);
+        Assert.Equal(FailureTypes.Exception, parts.Failure?.Type);
     }
 
     [Fact]

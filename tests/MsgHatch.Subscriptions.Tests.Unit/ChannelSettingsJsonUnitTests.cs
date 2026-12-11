@@ -63,7 +63,7 @@ public sealed class ChannelSettingsJsonUnitTests
         var written = _json.Serialize(TestSubscriptions.TestChannel, settings);
 
         // Assert
-        Assert.Equal(415, written.Error?.Type.Code);
+        Assert.Equal(415, written.Failure?.Type.Code);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class ChannelSettingsJsonUnitTests
         var written = _json.Serialize(EmailChannel.Id, settings);
 
         // Assert
-        Assert.Equal(415, written.Error?.Type.Code);
+        Assert.Equal(415, written.Failure?.Type.Code);
     }
 
     [Theory]
@@ -87,7 +87,7 @@ public sealed class ChannelSettingsJsonUnitTests
         var read = _json.Deserialize(contentType, version, json);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, read.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, read.Failure?.Type.Code));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class ChannelSettingsJsonUnitTests
         var read = _json.Deserialize("Settings:Email", 1, json);
 
         // Assert
-        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message)); // the text can be a part of a stored file, so the error has no position
+        Assert.Equal((FailureTypes.SerializationFailed, "JsonException"), (read.Failure?.Type, read.Failure?.Message)); // the text can be a part of a stored file, so the error has no position
     }
 
     private static ChannelSettings SettingsOf(string channel) => channel switch

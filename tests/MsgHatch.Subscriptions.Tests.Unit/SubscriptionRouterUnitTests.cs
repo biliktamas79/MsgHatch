@@ -164,7 +164,7 @@ public sealed partial class SubscriptionRouterUnitTests
     public async Task ProcessAsync_ErrorOfTheStoreOrTheDirectory_FailsTheEventWithThatError(string failing, string storeCalls, string directoryCalls)
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         await using var provider = BuildScenarioHost(
             _ => failing == "store" ? AFailingStore(error) : ScenarioDoubles.AScenarioStore(),
             _ => failing == "directory" ? AFailingDirectory(error) : ScenarioDoubles.AScenarioDirectory());
@@ -175,7 +175,7 @@ public sealed partial class SubscriptionRouterUnitTests
         // Assert
         Assert.Equal(
             (failing, true, storeCalls, directoryCalls),
-            (failing, ReferenceEquals(error, result.Error), string.Join(" ", ScenarioDoubles.Calls(_stores[TenantKey.None])),
+            (failing, ReferenceEquals(error, result.Failure), string.Join(" ", ScenarioDoubles.Calls(_stores[TenantKey.None])),
                 string.Join(" ", ScenarioDoubles.Calls(_directories[TenantKey.None]))));
     }
 
@@ -183,16 +183,16 @@ public sealed partial class SubscriptionRouterUnitTests
     public async Task ProcessAsync_ErrorOfTheDirectoryForTheCompanyOfAFixedSubscription_FailsTheEventWithThatError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var directory = ScenarioDoubles.AScenarioDirectory();
-        directory.GetCompanyAsync(default, Ct).ReturnsForAnyArgs(ErrorOr<CompanyProfile?>.ForError(error));
+        directory.GetCompanyAsync(default, Ct).ReturnsForAnyArgs(FailureOr<CompanyProfile?>.ForFailure(error));
         await using var provider = BuildScenarioHost(directory: _ => directory);
 
         // Act
         var result = await provider.ProcessAsync(new EventB(["1"]));
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         Assert.Equal("GetUsersAsync(u:1) GetCompanyAsync(c:100)", string.Join(" ", ScenarioDoubles.Calls(directory)));
     }
 
@@ -212,7 +212,7 @@ public sealed partial class SubscriptionRouterUnitTests
         var readBack = json.DeserializeOutgoing(Encoding.UTF8.GetBytes(text));
 
         // Assert
-        Assert.Equal((row, expected), (row, readBack.IsError ? readBack.Error.Type.Name : OwnerText(((ResolutionTrace)readBack.Value.Trace!).Applied.Owner)));
+        Assert.Equal((row, expected), (row, readBack.IsFailure ? readBack.Failure.Type.Name : OwnerText(((ResolutionTrace)readBack.Value.Trace!).Applied.Owner)));
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public sealed partial class SubscriptionRouterUnitTests
         return services.Build();
     }
 
-    private static Task<ErrorOr<NotificationResult>> ProcessScenarioEventAsync(
+    private static Task<FailureOr<NotificationResult>> ProcessScenarioEventAsync(
         IServiceProvider provider, string type, string[]? users, string? company) => type switch
         {
             "A" => provider.ProcessAsync(new EventA(users, company)),
@@ -301,14 +301,14 @@ public sealed partial class SubscriptionRouterUnitTests
             _ => provider.ProcessAsync(new EventG(users, company)),
         };
 
-    private static ISubscriptionStore AFailingStore(Error error)
+    private static ISubscriptionStore AFailingStore(Failure error)
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(error);
         return store;
     }
 
-    private static IRecipientDirectory AFailingDirectory(Error error)
+    private static IRecipientDirectory AFailingDirectory(Failure error)
     {
         var directory = Substitute.For<IRecipientDirectory>();
         directory.GetUsersAsync(default!, default).ReturnsForAnyArgs(error);

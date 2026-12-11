@@ -29,6 +29,6 @@ public sealed class TrafficRulesUnitTests
         var error = TrafficRules.CheckScope(tenant, company);
 
         // Assert
-        Assert.Equal((row, valid ? null : Errors.ValidationFailed), (row, error?.Type));
+        Assert.Equal((row, valid ? null : FailureTypes.ValidationFailed), (row, error?.Type));
     }
 }

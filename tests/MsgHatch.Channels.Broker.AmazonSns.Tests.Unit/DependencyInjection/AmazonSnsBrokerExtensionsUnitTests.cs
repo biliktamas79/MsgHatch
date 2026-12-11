@@ -89,7 +89,7 @@ public sealed class AmazonSnsBrokerExtensionsUnitTests : IDisposable
         var result = await provider.GetRequiredService<IBrokerClient>().PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         await sns.Received(1).PublishAsync(Arg.Is<PublishRequest>(static r => r.TopicArn == _topic), Ct);
     }
 

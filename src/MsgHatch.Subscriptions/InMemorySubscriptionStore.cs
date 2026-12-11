@@ -18,7 +18,7 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    public ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
@@ -32,61 +32,61 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         lock (_lock)
         {
-            return ValueTask.FromResult(ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(_subscriptions.FindAll(query.Matches), query)));
+            return ValueTask.FromResult(FailureOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(_subscriptions.FindAll(query.Matches), query)));
         }
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         lock (_lock)
         {
-            return ValueTask.FromResult(ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(_subscriptions.FindAll(query.Matches))));
+            return ValueTask.FromResult(FailureOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(_subscriptions.FindAll(query.Matches))));
         }
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct)
+    public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct)
     {
         lock (_lock)
         {
-            return ValueTask.FromResult(ErrorOr<Subscription?>.ForValue(_subscriptions.Find(subscription => subscription.Id == id)));
+            return ValueTask.FromResult(FailureOr<Subscription?>.ForValue(_subscriptions.Find(subscription => subscription.Id == id)));
         }
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct)
+    public ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         lock (_lock)
         {
             if (ConflictsWithASubscriptionOfTheOwner(subscription))
             {
-                return ValueTask.FromResult<Error?>(ConflictWithTheOwner(subscription));
+                return ValueTask.FromResult<Failure?>(ConflictWithTheOwner(subscription));
             }
 
             _subscriptions.Add(subscription);
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         }
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
+    public ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         lock (_lock)
         {
             var index = _subscriptions.FindIndex(stored => stored.Id == subscription.Id);
-            Error? error =
-                index < 0 ? new Error(Errors.NotFound, $"The store has no subscription with the id {subscription.Id}.")
+            Failure? error =
+                index < 0 ? new Failure(FailureTypes.NotFound, $"The store has no subscription with the id {subscription.Id}.")
                 : _subscriptions[index].Revision != expectedRevision
-                    ? new Error(Errors.Conflict, $"The stored revision of subscription {subscription.Id} is {_subscriptions[index].Revision}, not the expected {expectedRevision}. Read the subscription again.")
+                    ? new Failure(FailureTypes.Conflict, $"The stored revision of subscription {subscription.Id} is {_subscriptions[index].Revision}, not the expected {expectedRevision}. Read the subscription again.")
                 : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner(subscription)
                 : null;
             if (error is null)
@@ -99,20 +99,20 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct)
+    public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct)
     {
         lock (_lock)
         {
             _subscriptions.RemoveAll(subscription => subscription.Id == id);
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         }
     }
 
-    private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> Matching(Predicate<Subscription> match)
+    private ValueTask<FailureOr<IReadOnlyList<Subscription>>> Matching(Predicate<Subscription> match)
     {
         lock (_lock)
         {
-            return ValueTask.FromResult(ErrorOr<IReadOnlyList<Subscription>>.ForValue(_subscriptions.FindAll(match)));
+            return ValueTask.FromResult(FailureOr<IReadOnlyList<Subscription>>.ForValue(_subscriptions.FindAll(match)));
         }
     }
 
@@ -129,6 +129,6 @@ public sealed class InMemorySubscriptionStore : ISubscriptionStore
     private static bool IsOptOutForAllChannels(Subscription subscription) =>
         subscription.Kind == SubscriptionKind.OptOut && subscription.Channel is null;
 
-    private static Error ConflictWithTheOwner(Subscription subscription) =>
-        new(Errors.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
+    private static Failure ConflictWithTheOwner(Subscription subscription) =>
+        new(FailureTypes.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
 }

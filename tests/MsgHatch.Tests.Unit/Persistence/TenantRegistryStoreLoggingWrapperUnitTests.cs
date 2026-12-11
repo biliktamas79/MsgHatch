@@ -35,7 +35,7 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
     public async Task Member_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AStoreOf(expected);
         await using var provider = BuildWith(inner);
 
@@ -52,7 +52,7 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
     public async Task Member_PermanentError_LogsAnErrorWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.Conflict));
+        var inner = AStoreOf(new Failure(FailureTypes.Conflict));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -98,7 +98,7 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
     {
         // Arrange
         var inner = Substitute.For<ITenantRegistryStore>();
-        inner.GetTenantAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TenantEntry?>.ForValue(null)));
+        inner.GetTenantAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TenantEntry?>.ForValue(null)));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -128,7 +128,7 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+        var expected = new Failure(FailureTypes.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
         await using var provider = BuildWith(AStoreOf(expected));
 
         // Act
@@ -146,7 +146,7 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
     {
         // Arrange
-        await using var provider = BuildWith(AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)")));
+        await using var provider = BuildWith(AStoreOf(new Failure(FailureTypes.Unavailable, "SqliteException (19)")));
 
         // Act
         await CallAsync(provider.GetRequiredService<ITenantRegistryStore>(), member);
@@ -160,23 +160,23 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
 
     private static TenantEntry AnEntry() => new(_north, "North shops", "Secret plan", 3, TestHost.Start.UtcDateTime);
 
-    private static async Task<Error?> CallAsync(ITenantRegistryStore store, string member) => member switch
+    private static async Task<Failure?> CallAsync(ITenantRegistryStore store, string member) => member switch
     {
-        nameof(ITenantRegistryStore.GetTenantsAsync) => (await store.GetTenantsAsync(Ct)).Error,
-        nameof(ITenantRegistryStore.GetTenantAsync) => (await store.GetTenantAsync(_north, Ct)).Error,
+        nameof(ITenantRegistryStore.GetTenantsAsync) => (await store.GetTenantsAsync(Ct)).Failure,
+        nameof(ITenantRegistryStore.GetTenantAsync) => (await store.GetTenantAsync(_north, Ct)).Failure,
         nameof(ITenantRegistryStore.SaveTenantAsync) => await store.SaveTenantAsync(AnEntry(), Ct),
         _ => await store.DeleteTenantAsync(_north, Ct),
     };
 
-    private static ITenantRegistryStore AStoreOf(Error? error)
+    private static ITenantRegistryStore AStoreOf(Failure? error)
     {
         var store = Substitute.For<ITenantRegistryStore>();
         store.GetTenantsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<IReadOnlyList<TenantEntry>>.ForValue([AnEntry()])
-            : ErrorOr<IReadOnlyList<TenantEntry>>.ForError(error)));
+            ? FailureOr<IReadOnlyList<TenantEntry>>.ForValue([AnEntry()])
+            : FailureOr<IReadOnlyList<TenantEntry>>.ForFailure(error)));
         store.GetTenantAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<TenantEntry?>.ForValue(AnEntry())
-            : ErrorOr<TenantEntry?>.ForError(error)));
+            ? FailureOr<TenantEntry?>.ForValue(AnEntry())
+            : FailureOr<TenantEntry?>.ForFailure(error)));
         store.SaveTenantAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         store.DeleteTenantAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;

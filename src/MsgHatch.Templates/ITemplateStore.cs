@@ -14,7 +14,7 @@ public interface ITemplateStore
     /// <param name="lookup">The message type, the language, and the template scope.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The template, null when no template matches, or the error of the storage.</returns>
-    ValueTask<ErrorOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct);
+    ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct);
 
     /// <summary>
     /// Gives the text of a version of this store for a user, for example a date. Only the store knows the format of its

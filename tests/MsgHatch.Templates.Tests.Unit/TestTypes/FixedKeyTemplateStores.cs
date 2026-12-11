@@ -14,7 +14,7 @@ public static class FixedKeyTemplateStores
     {
         var store = Substitute.For<ITemplateStore>();
         store.FindAsync(default, default).ReturnsForAnyArgs(call =>
-            ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(sources.GetValueOrDefault(call.ArgAt<TemplateLookup>(0)))));
+            ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(sources.GetValueOrDefault(call.ArgAt<TemplateLookup>(0)))));
         return store;
     }
 

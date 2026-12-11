@@ -16,7 +16,7 @@ namespace MsgHatch.Channels.Email.Smtp;
 
 /// <summary>
 /// The SMTP implementation of <see cref="IEmailClient"/>, on <c>SmtpClient</c> of MailKit (D403). It gives each email to
-/// one SMTP server, and converts each failure into an <see cref="Error"/>, and does not throw (section 4.12). The header
+/// one SMTP server, and converts each failure into a <see cref="Failure"/>, and does not throw (section 4.12). The header
 /// Message-ID of an email is <c>&lt;{outgoing message id}@{domain of the sender}&gt;</c>, so each try of one message
 /// has the same Message-ID (D409). The message of an error has only the status code and the error code of MailKit, or
 /// the name of the exception type, because the text of a reply can contain an address (D407). The client keeps its
@@ -53,16 +53,16 @@ public sealed class SmtpEmailClient(
     private SmtpConnectionPool Pool => LazyInitializer.EnsureInitialized(ref _pool, NewPool);
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         try
         {
             using var email = EmailOf(messageId, message);
             var sent = await Pool.UseAsync(ConnectAsync, (connection, token) => connection.SendAsync(email, token), ct);
-            if (sent.IsError)
+            if (sent.IsFailure)
             {
-                return sent.Error!;
+                return sent.Failure!;
             }
 
             return SmtpReplies.ReceiptOf(sent.Value.ResponseText);
@@ -76,10 +76,10 @@ public sealed class SmtpEmailClient(
     /// <summary>Takes a connection of the pool or opens one, and sends NOOP. A reply 250 gives null.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// Null when the server accepts commands. Else <see cref="Errors.Unauthenticated"/> for a refused login,
-    /// <see cref="Errors.CredentialsUnavailable"/> for a failed token source (D440), or <see cref="Errors.Unavailable"/>.
+    /// Null when the server accepts commands. Else <see cref="FailureTypes.Unauthenticated"/> for a refused login,
+    /// <see cref="FailureTypes.CredentialsUnavailable"/> for a failed token source (D440), or <see cref="FailureTypes.Unavailable"/>.
     /// </returns>
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         try
         {
@@ -88,12 +88,12 @@ public sealed class SmtpEmailClient(
                 await connection.NoOpAsync(token);
                 return true;
             }, ct);
-            return noop.Error;
+            return noop.Failure;
         }
         catch (Exception exception)
         {
             var error = ErrorOf(exception, ct);
-            return error.Type == Errors.OperationCancelled || error.Type == Errors.Unauthenticated ? error : error with { Type = Errors.Unavailable };
+            return error.Type == FailureTypes.OperationCancelled || error.Type == FailureTypes.Unauthenticated ? error : error with { Type = FailureTypes.Unavailable };
         }
     }
 
@@ -112,12 +112,12 @@ public sealed class SmtpEmailClient(
 
     private SmtpConnectionPool NewPool() => new(Options.MaxConnections, Options.IdleTimeout, _timeProvider);
 
-    private async Task<ErrorOr<SmtpClient>> ConnectAsync(CancellationToken ct)
+    private async Task<FailureOr<SmtpClient>> ConnectAsync(CancellationToken ct)
     {
         var accessToken = await AccessTokenAsync(ct);
-        if (accessToken.IsError)
+        if (accessToken.IsFailure)
         {
-            return accessToken.Error!;
+            return accessToken.Failure!;
         }
 
         var connection = new SmtpClient { Timeout = (int)Options.Timeout.TotalMilliseconds };
@@ -139,7 +139,7 @@ public sealed class SmtpEmailClient(
         }
     }
 
-    private async ValueTask<ErrorOr<string?>> AccessTokenAsync(CancellationToken ct)
+    private async ValueTask<FailureOr<string?>> AccessTokenAsync(CancellationToken ct)
     {
         if (tokenSource is null)
         {
@@ -149,9 +149,9 @@ public sealed class SmtpEmailClient(
         try
         {
             var accessToken = await tokenSource.GetAccessTokenAsync(ct);
-            if (accessToken.IsError)
+            if (accessToken.IsFailure)
             {
-                return TokenSourceError(accessToken.Error!.Type.Name, accessToken.Error.Exception);
+                return TokenSourceError(accessToken.Failure!.Type.Name, accessToken.Failure.Exception);
             }
 
             return accessToken.Value;
@@ -159,7 +159,7 @@ public sealed class SmtpEmailClient(
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             return _classifiers.Classify(exception) is { } type
-                ? new Error(type, MessageOf(exception), exception)
+                ? new Failure(type, MessageOf(exception), exception)
                 : TokenSourceError(exception.GetType().Name, exception);
         }
     }
@@ -198,41 +198,41 @@ public sealed class SmtpEmailClient(
 
     private static string DomainOf(MailboxAddress address) => new IdnMapping().GetAscii(address.Domain);
 
-    private Error ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    private Failure ErrorOf(Exception exception, CancellationToken ct) => exception switch
     {
-        OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
-        _ when _classifiers.Classify(exception) is { } type => new Error(type, MessageOf(exception), exception),
+        OperationCanceledException when ct.IsCancellationRequested => new Failure(FailureTypes.OperationCancelled),
+        _ when _classifiers.Classify(exception) is { } type => new Failure(type, MessageOf(exception), exception),
         AuthenticationException or SmtpServiceNotAuthenticatedException => LoginError(exception, status: null),
         SmtpCommandException command when IsARefusedLogin(command.StatusCode) => LoginError(exception, (int)command.StatusCode),
         SslHandshakeException or NotSupportedException => TlsError(exception),
-        SmtpCommandException { StatusCode: < (SmtpStatusCode)500 } => new Error(Errors.Unavailable, MessageOf(exception), exception),
-        SmtpCommandException => new Error(Errors.Rejected, MessageOf(exception), exception),
+        SmtpCommandException { StatusCode: < (SmtpStatusCode)500 } => new Failure(FailureTypes.Unavailable, MessageOf(exception), exception),
+        SmtpCommandException => new Failure(FailureTypes.Rejected, MessageOf(exception), exception),
         SmtpProtocolException or IOException or TimeoutException or ServiceNotConnectedException or System.Net.Sockets.SocketException =>
-            new Error(Errors.Unavailable, MessageOf(exception), exception),
-        _ => new Error(Errors.Exception, MessageOf(exception), exception),
+            new Failure(FailureTypes.Unavailable, MessageOf(exception), exception),
+        _ => new Failure(FailureTypes.Exception, MessageOf(exception), exception),
     };
 
     private static bool IsARefusedLogin(SmtpStatusCode status) =>
         status is SmtpStatusCode.AuthenticationRequired or (SmtpStatusCode)534 or SmtpStatusCode.AuthenticationInvalidCredentials or (SmtpStatusCode)538;
 
-    private Error LoginError(Exception exception, int? status)
+    private Failure LoginError(Exception exception, int? status)
     {
         var reason = exception is SmtpCommandException command ? command.ErrorCode.ToString() : exception.GetType().Name;
         _logger.AuthenticationFailed(status, reason);
-        return new Error(Errors.Unauthenticated, MessageOf(exception), exception);
+        return new Failure(FailureTypes.Unauthenticated, MessageOf(exception), exception);
     }
 
-    private Error TokenSourceError(string cause, Exception? exception)
+    private Failure TokenSourceError(string cause, Exception? exception)
     {
         _logger.TokenSourceFailed(cause);
-        return new Error(Errors.CredentialsUnavailable, $"SMTP: {nameof(ISmtpAccessTokenSource)} {cause}", exception);
+        return new Failure(FailureTypes.CredentialsUnavailable, $"SMTP: {nameof(ISmtpAccessTokenSource)} {cause}", exception);
     }
 
-    private Error TlsError(Exception exception)
+    private Failure TlsError(Exception exception)
     {
         var reason = exception.GetType().Name;
         _logger.TlsFailed(reason);
-        return new Error(Errors.Unavailable, MessageOf(exception), exception);
+        return new Failure(FailureTypes.Unavailable, MessageOf(exception), exception);
     }
 
     private static string MessageOf(Exception exception) => exception is SmtpCommandException command

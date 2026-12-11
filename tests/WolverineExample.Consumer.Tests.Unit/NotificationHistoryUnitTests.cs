@@ -120,7 +120,7 @@ public sealed class NotificationHistoryUnitTests : IAsyncLifetime
         await using (var scope = _host.Provider.CreateAsyncScope())
         {
             var commands = scope.ServiceProvider.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.For(_north));
-            Assert.False((await commands.CancelOutgoingAsync(new OutboxQuery(Ids: [cancelled]), Ct)).IsError);
+            Assert.False((await commands.CancelOutgoingAsync(new OutboxQuery(Ids: [cancelled]), Ct)).IsFailure);
         }
 
         // Act
@@ -176,6 +176,6 @@ public sealed class NotificationHistoryUnitTests : IAsyncLifetime
 
     private static DeliveryTarget User(UserId user) => new(DeliveryTargetKind.User, user.Value);
 
-    private static string[] TypesOf(MsgHatch.Domain.Failures.ErrorOr<IReadOnlyList<MissedNotification>> missed) =>
+    private static string[] TypesOf(MsgHatch.Domain.Failures.FailureOr<IReadOnlyList<MissedNotification>> missed) =>
         [.. missed.Value.Select(static notification => notification.MessageType)];
 }

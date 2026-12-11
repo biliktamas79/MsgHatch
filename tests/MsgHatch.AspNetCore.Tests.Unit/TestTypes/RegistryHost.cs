@@ -72,13 +72,13 @@ public sealed class RegistryHost : IAsyncDisposable
     private static IRegistryWriter AWriter()
     {
         var writer = Substitute.For<IRegistryWriter>();
-        writer.GetEntriesAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(new RegistryEntries([], []))));
-        writer.SaveChannelAsync(default!, default).ReturnsForAnyArgs(static call => ValueTask.FromResult(ErrorOr<ChannelEntry>.ForValue(
+        writer.GetEntriesAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(new RegistryEntries([], []))));
+        writer.SaveChannelAsync(default!, default).ReturnsForAnyArgs(static call => ValueTask.FromResult(FailureOr<ChannelEntry>.ForValue(
             call.ArgAt<ChannelEntry>(0) with { Revision = call.ArgAt<ChannelEntry>(0).Revision + 1, LastModifiedAtUtc = TestHost.Start.UtcDateTime })));
-        writer.SaveMessageTypeAsync(default!, default).ReturnsForAnyArgs(static call => ValueTask.FromResult(ErrorOr<MessageTypeEntry>.ForValue(
+        writer.SaveMessageTypeAsync(default!, default).ReturnsForAnyArgs(static call => ValueTask.FromResult(FailureOr<MessageTypeEntry>.ForValue(
             call.ArgAt<MessageTypeEntry>(0) with { Revision = call.ArgAt<MessageTypeEntry>(0).Revision + 1, LastModifiedAtUtc = TestHost.Start.UtcDateTime })));
-        writer.ResetChannelAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
-        writer.ResetMessageTypeAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+        writer.ResetChannelAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
+        writer.ResetMessageTypeAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         return writer;
     }
 

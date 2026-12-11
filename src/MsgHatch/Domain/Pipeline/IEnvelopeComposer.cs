@@ -19,6 +19,6 @@ public interface IEnvelopeComposer<TEvent, TEnvelope>
     /// <returns>
     /// One inner result for each route. An inner error fails only that message. An outer error fails the event.
     /// </returns>
-    ValueTask<ErrorOr<IReadOnlyList<ErrorOr<TEnvelope>>>> ComposeAsync(
+    ValueTask<FailureOr<IReadOnlyList<FailureOr<TEnvelope>>>> ComposeAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct);
 }

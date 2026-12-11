@@ -78,7 +78,7 @@ internal sealed record CachedSubscription(
     private static SerializedSettings SerializedOf(ChannelId channel, ChannelSettings settings, ChannelSettingsJson settingsJson)
     {
         var serialized = settingsJson.Serialize(channel, settings);
-        return serialized.IsError ? throw new JsonException(serialized.Error!.Message) : serialized.Value;
+        return serialized.IsFailure ? throw new JsonException(serialized.Failure!.Message) : serialized.Value;
     }
 
     private static JsonElement ElementOf(string json)
@@ -104,7 +104,7 @@ internal sealed record CachedSubscription(
         }
 
         var read = settingsJson.Deserialize(SettingsType ?? string.Empty, SettingsVersion ?? 0, element.GetRawText());
-        return read.IsError ? throw new JsonException(read.Error!.Message) : read.Value;
+        return read.IsFailure ? throw new JsonException(read.Failure!.Message) : read.Value;
     }
 
     private SubscriptionRecipients RecipientsValue() => Recipients switch

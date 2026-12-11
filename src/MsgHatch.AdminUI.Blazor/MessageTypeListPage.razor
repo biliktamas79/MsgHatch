@@ -63,10 +63,10 @@
 
 @code {
     private readonly CancellationTokenSource _life = new();
-    private ErrorOr<IReadOnlyList<RegistryMessageType>>? _types;
+    private FailureOr<IReadOnlyList<RegistryMessageType>>? _types;
     private IReadOnlyList<IMessageTypeColumn> _columns = [];
     private readonly Dictionary<IMessageTypeColumn, IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>> _cells = [];
-    private readonly List<(IMessageTypeColumn Column, Error Error)> _columnErrors = [];
+    private readonly List<(IMessageTypeColumn Column, Failure Failure)> _columnErrors = [];
 
     private IRegistryQueries Queries => Services.GetRequiredKeyedService<IRegistryQueries>(TenantKey.None);
 
@@ -79,7 +79,7 @@
         }
 
         _types = await Queries.GetMessageTypesAsync(_life.Token);
-        if (_types.Value.IsError)
+        if (_types.Value.IsFailure)
         {
             return;
         }
@@ -88,9 +88,9 @@
         foreach (var column in _columns)
         {
             var cells = await column.GetCellsAsync(_life.Token);
-            if (cells.IsError)
+            if (cells.IsFailure)
             {
-                _columnErrors.Add((column, cells.Error));
+                _columnErrors.Add((column, cells.Failure));
             }
             else
             {

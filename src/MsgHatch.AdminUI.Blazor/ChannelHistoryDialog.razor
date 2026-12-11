@@ -7,7 +7,7 @@
     <ChildContent>
         @if (_error is not null)
         {
-            <ErrorAlert Error="_error" />
+            <FailureAlert Failure="_error" />
         }
         else if (_rows is null)
         {
@@ -60,7 +60,7 @@
     private RegistryChannel? _loaded;
     private IReadOnlyList<ChannelState>? _rows;
     private IReadOnlyList<TimelineSegment> _segments = [];
-    private Error? _error;
+    private Failure? _error;
     private DateTime _nowUtc;
 
     /// <summary>The channel of the history, or null for a closed dialog.</summary>
@@ -89,9 +89,9 @@
 
         _nowUtc = Time.GetUtcNow().UtcDateTime;
         var history = await Queries.GetChannelHistoryAsync(channel.Id, _life.Token);
-        if (history.IsError)
+        if (history.IsFailure)
         {
-            _error = history.Error;
+            _error = history.Failure;
             return;
         }
 

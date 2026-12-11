@@ -18,7 +18,7 @@ namespace MsgHatch.Dispatch.RabbitMq;
 /// One connection in the background publishes each notified topic to the exchange, with no persistence. It also reads
 /// its own exclusive queue with a name from the server, and gives each topic of another signal instance to the local
 /// signal. While the signal has no connection, <see cref="WaitAsync"/> and <see cref="NotifyAsync"/> return
-/// <see cref="Errors.Unavailable"/>, so the loop uses its fallback wait (D102, D103). The signal connects again after
+/// <see cref="FailureTypes.Unavailable"/>, so the loop uses its fallback wait (D102, D103). The signal connects again after
 /// <see cref="_reconnectPause"/>. <see cref="DisposeAsync"/> starts no new connection, lets the open connection publish the
 /// topics that wait for at most 2 seconds, and returns when the connection is closed (D467). The consumer reads its queue
 /// until that end, because it shares the connection. A container that disposes synchronously calls <see cref="Dispose"/>,
@@ -51,24 +51,24 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
     private CancellationTokenSource? _attempt;
     private bool _outageLogged;
 
-    public async ValueTask<Error?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
+    public async ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
     {
         await _local.NotifyAsync(topic, ct);
         _unpublished[topic] = true;
         _publishNeeded.Writer.TryWrite(true);
-        return CurrentAttempt() is null ? new Error(Errors.Unavailable) : null;
+        return CurrentAttempt() is null ? new Failure(FailureTypes.Unavailable) : null;
     }
 
-    public async ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct)
+    public async ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct)
     {
         if (CurrentAttempt() is not { } attempt)
         {
-            return new Error(Errors.Unavailable);
+            return new Failure(FailureTypes.Unavailable);
         }
 
         using var waitOrLoss = CancellationTokenSource.CreateLinkedTokenSource(ct, attempt);
         var error = await _local.WaitAsync(topic, waitOrLoss.Token);
-        return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
+        return error is null || ct.IsCancellationRequested ? error : new Failure(FailureTypes.Unavailable);
     }
 
     public void Dispose()

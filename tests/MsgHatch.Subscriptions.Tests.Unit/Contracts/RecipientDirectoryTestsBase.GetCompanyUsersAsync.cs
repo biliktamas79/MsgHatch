@@ -24,6 +24,6 @@ public abstract partial class RecipientDirectoryTestsBase<TDirectory>
         var users = await Directory.GetCompanyUsersAsync(new CompanyId("999"), Ct);
 
         // Assert
-        Assert.Equal((false, 0), (users.IsError, users.Value.Count));
+        Assert.Equal((false, 0), (users.IsFailure, users.Value.Count));
     }
 }

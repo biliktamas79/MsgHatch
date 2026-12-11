@@ -9,7 +9,7 @@ namespace MsgHatch.Subscriptions.Data.FileSystem;
 /// The subscription store in JSON files (section 4.5, D78, D97): the file
 /// <c>{RootPath}/subscriptions/{tenantFolder}/{MessageType}/{level}/{ownerId}/{id}.json</c> for each subscription. The
 /// store of one tenant key reads and writes only the folder of its tenant. A file lock on the owner folder serializes the
-/// changes of one owner, and a change while another caller holds that lock gives <see cref="Errors.Unavailable"/>. It is
+/// changes of one owner, and a change while another caller holds that lock gives <see cref="FailureTypes.Unavailable"/>. It is
 /// thread-safe.
 /// </summary>
 // ponytail: one file for each subscription and a folder lock suit small subscription sets, use a database store for many owners
@@ -42,7 +42,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     public string RootPath { get; }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    public ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
@@ -57,36 +57,36 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ValueTask.FromResult(Read(FilesOf(_tenantFolder, SearchOption.AllDirectories), query.Matches)
-            .ThenIfSuccess(matching => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(matching, query))));
+            .ThenIfSuccess(matching => FailureOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(matching, query))));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ValueTask.FromResult(Read(FilesOf(_tenantFolder, SearchOption.AllDirectories), query.Matches)
-            .ThenIfSuccess(static matching => ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(matching))));
+            .ThenIfSuccess(static matching => FailureOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(matching))));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) =>
+    public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run<Subscription?>(() =>
         {
             if (FileOf(id) is not { } path)
             {
-                return ErrorOr<Subscription?>.ForValue(null);
+                return FailureOr<Subscription?>.ForValue(null);
             }
 
             var subscription = ReadFile(path);
-            return subscription.IsError ? subscription.Error! : subscription.Value;
+            return subscription.IsFailure ? subscription.Failure! : subscription.Value;
         }));
 
     /// <inheritdoc />
-    public ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct)
+    public ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(ChangeOwner(subscription, () =>
@@ -94,16 +94,16 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
+    public ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(ChangeOwner(subscription, () => FileOf(subscription.Id) is { } path
             ? Replace(path, subscription, expectedRevision)
-            : new Error(Errors.NotFound, $"The store has no subscription with the id {subscription.Id}.")));
+            : new Failure(FailureTypes.NotFound, $"The store has no subscription with the id {subscription.Id}.")));
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() =>
         {
             if (FileOf(id) is { } path)
@@ -115,13 +115,13 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
             return null;
         }));
 
-    private Error? Replace(string path, Subscription subscription, int expectedRevision)
+    private Failure? Replace(string path, Subscription subscription, int expectedRevision)
     {
         var stored = ReadFile(path);
-        Error? error =
-            stored.IsError ? stored.Error
+        Failure? error =
+            stored.IsFailure ? stored.Failure
             : stored.Value.Revision != expectedRevision
-                ? new Error(Errors.Conflict, $"The stored revision of subscription {subscription.Id} is {stored.Value.Revision}, not the expected {expectedRevision}. Read the subscription again.")
+                ? new Failure(FailureTypes.Conflict, $"The stored revision of subscription {subscription.Id} is {stored.Value.Revision}, not the expected {expectedRevision}. Read the subscription again.")
             : ConflictsWithASubscriptionOfTheOwner(subscription) ? ConflictWithTheOwner(subscription)
             : Write(subscription);
         if (error is null && !string.Equals(path, PathOf(subscription), StringComparison.Ordinal))
@@ -132,7 +132,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         return error;
     }
 
-    private Error? ChangeOwner(Subscription subscription, Func<Error?> change) =>
+    private Failure? ChangeOwner(Subscription subscription, Func<Failure?> change) =>
         FileFailures.Run(() =>
         {
             FileFailures.ThrowIfANameIsTooLong(PathOf(subscription));
@@ -140,16 +140,16 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
             return change();
         });
 
-    private ErrorOr<IReadOnlyList<Subscription>> Read(IEnumerable<string> files, Func<Subscription, bool> match) =>
+    private FailureOr<IReadOnlyList<Subscription>> Read(IEnumerable<string> files, Func<Subscription, bool> match) =>
         FileFailures.Run<IReadOnlyList<Subscription>>(() =>
         {
             var subscriptions = new List<Subscription>();
             foreach (var path in files)
             {
                 var subscription = ReadFile(path);
-                if (subscription.IsError)
+                if (subscription.IsFailure)
                 {
-                    return subscription.Error!;
+                    return subscription.Failure!;
                 }
 
                 if (match(subscription.Value))
@@ -161,7 +161,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
             return subscriptions;
         });
 
-    private ErrorOr<Subscription> ReadFile(string path)
+    private FailureOr<Subscription> ReadFile(string path)
     {
         try
         {
@@ -169,16 +169,16 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         }
         catch (ArgumentException exception)
         {
-            return FileFailures.InFile(new Error(Errors.SerializationFailed, exception.Message, exception), RootPath, path);
+            return FileFailures.InFile(new Failure(FailureTypes.SerializationFailed, exception.Message, exception), RootPath, path);
         }
     }
 
-    private Error? Write(Subscription subscription)
+    private Failure? Write(Subscription subscription)
     {
         var file = SubscriptionFile.From(subscription, _tenant, _settingsJson);
-        if (file.IsError)
+        if (file.IsFailure)
         {
-            return file.Error;
+            return file.Failure;
         }
 
         MessageFiles.Overwrite(PathOf(subscription), JsonSerializer.SerializeToUtf8Bytes(file.Value, SubscriptionFileJson.Default.SubscriptionFile));
@@ -202,8 +202,8 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         JsonSerializer.Deserialize(File.ReadAllBytes(path), SubscriptionFileJson.Default.SubscriptionFile)
         ?? throw new JsonException("A subscription file must hold a JSON object, not the JSON null.");
 
-    private static Error ConflictWithTheOwner(Subscription subscription) =>
-        new(Errors.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
+    private static Failure ConflictWithTheOwner(Subscription subscription) =>
+        new(FailureTypes.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
 
     private string? FileOf(Guid id) => FilesOf(_tenantFolder, SearchOption.AllDirectories, $"{id:D}.json").FirstOrDefault();
 

@@ -36,118 +36,118 @@ internal sealed class EmailComposer<TEvent, TPayload>(
     private readonly EmailAddress[]? _replyTo = SenderAddressOf(sender?.ReplyTo) is { } replyTo ? [replyTo] : null;
 
     /// <inheritdoc/>
-    public async ValueTask<ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>>> ComposeAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<FailureOr<EmailMessage>>>> ComposeAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         var payloads = await loader.LoadAsync(message, routes, ct);
-        if (payloads.IsError)
+        if (payloads.IsFailure)
         {
-            return payloads.Error;
+            return payloads.Failure;
         }
 
         if (payloads.Value.Count != routes.Length)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The payload loader must give one payload for each route. It gave {payloads.Value.Count} payloads for {routes.Length} routes.");
         }
 
-        var emails = new ErrorOr<EmailMessage>[routes.Length];
+        var emails = new FailureOr<EmailMessage>[routes.Length];
         foreach (var group in RouteGrouping.ByLanguageAndScope(routes))
         {
             await ComposeGroupAsync(message.Type, group, payloads.Value, emails, ct);
         }
 
-        return ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>>.ForValue(emails);
+        return FailureOr<IReadOnlyList<FailureOr<EmailMessage>>>.ForValue(emails);
     }
 
     private async ValueTask ComposeGroupAsync(
         MessageType type, RouteGroup<(string Language, string? TemplateScope)> group, IReadOnlyList<TPayload> payloads,
-        ErrorOr<EmailMessage>[] emails, CancellationToken ct)
+        FailureOr<EmailMessage>[] emails, CancellationToken ct)
     {
         var template = await PrepareAsync(type, group.Key.Language, group.Key.TemplateScope, ct);
         for (var index = 0; index < group.Routes.Length; index++)
         {
             var position = group.Positions.Span[index];
             var route = group.Routes.Span[index];
-            emails[position] = template.IsError
-                ? template.Error
+            emails[position] = template.IsFailure
+                ? template.Failure
                 : await RenderAsync(template.Value, route, payloads[position], ct);
         }
     }
 
-    private async ValueTask<ErrorOr<EmailTemplate>> PrepareAsync(MessageType type, string language, string? scope, CancellationToken ct)
+    private async ValueTask<FailureOr<EmailTemplate>> PrepareAsync(MessageType type, string language, string? scope, CancellationToken ct)
     {
         var culture = CultureOf(language);
         if (culture is null)
         {
-            return new Error(
-                Errors.ValidationFailed, $"The language of a route must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
+            return new Failure(
+                FailureTypes.ValidationFailed, $"The language of a route must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
         }
 
         var subject = await engine.PrepareAsync(new TemplateRequest(type, language, scope, _subjectPart, TemplatePartKind.PlainText), ct);
-        if (subject.IsError)
+        if (subject.IsFailure)
         {
-            return subject.Error;
+            return subject.Failure;
         }
 
         var html = await engine.PrepareAsync(new TemplateRequest(type, language, scope, _bodyPart, TemplatePartKind.Html), ct);
-        if (html.IsError)
+        if (html.IsFailure)
         {
-            return html.Error;
+            return html.Failure;
         }
 
         var text = await engine.PrepareAsync(TextBodyLike(html.Value.Lookup), ct);
-        if (text.IsError && text.Error.Type != Errors.NotFound)
+        if (text.IsFailure && text.Failure.Type != FailureTypes.NotFound)
         {
-            return text.Error;
+            return text.Failure;
         }
 
-        return new EmailTemplate(subject.Value, html.Value, text.IsError ? null : text.Value, culture);
+        return new EmailTemplate(subject.Value, html.Value, text.IsFailure ? null : text.Value, culture);
     }
 
     /// <summary>The optional text body in the language and scope where the html body was found, so no email mixes two languages (D214).</summary>
     private static TemplateRequest TextBodyLike(TemplateLookup html) =>
         new(html.Type, html.Language, html.Scope, _bodyPart, TemplatePartKind.PlainText, Optional: true);
 
-    private async ValueTask<ErrorOr<EmailMessage>> RenderAsync(EmailTemplate template, MessageRoute route, TPayload payload, CancellationToken ct)
+    private async ValueTask<FailureOr<EmailMessage>> RenderAsync(EmailTemplate template, MessageRoute route, TPayload payload, CancellationToken ct)
     {
         var addresses = AddressesOf(route);
-        if (addresses.IsError)
+        if (addresses.IsFailure)
         {
-            return addresses.Error;
+            return addresses.Failure;
         }
 
         if (payload is null)
         {
-            return new Error(
-                Errors.ValidationFailed, $"The payload loader must give a payload for each route. It gave null for the route to {TargetOf(route.Target)}.");
+            return new Failure(
+                FailureTypes.ValidationFailed, $"The payload loader must give a payload for each route. It gave null for the route to {TargetOf(route.Target)}.");
         }
 
         var subject = await template.Subject.RenderAsync(payload, template.Culture, ct);
-        if (subject.IsError)
+        if (subject.IsFailure)
         {
-            return subject.Error;
+            return subject.Failure;
         }
 
         var html = route.Settings is EmailChannelSettings { Format: EmailFormat.PlainText }
-            ? ErrorOr<string?>.ForValue(null)
+            ? FailureOr<string?>.ForValue(null)
             : await RenderPartAsync(template.Html, payload, template.Culture, ct);
-        if (html.IsError)
+        if (html.IsFailure)
         {
-            return html.Error;
+            return html.Failure;
         }
 
         var text = await RenderPartAsync(template.Text, payload, template.Culture, ct);
-        if (text.IsError)
+        if (text.IsFailure)
         {
-            return text.Error;
+            return text.Failure;
         }
 
         return html.Value is null && text.Value is null
-            ? new Error(
-                Errors.TemplateInvalid,
+            ? new Failure(
+                FailureTypes.TemplateInvalid,
                 $"An email of the format PlainText must have a text body. The templates of {template.Html.Lookup.Type.Name} have no PlainText part {_bodyPart} in the language {template.Html.Lookup.Language}. Add it, or use the format Html.")
             : new EmailMessage(
                 addresses.Value.To, OneLine(subject.Value), html.Value, text.Value, _from, addresses.Value.Cc, addresses.Value.Bcc,
@@ -160,16 +160,16 @@ internal sealed class EmailComposer<TEvent, TPayload>(
     /// </summary>
     private static string OneLine(string subject) => subject.ReplaceLineEndings(" ").Trim();
 
-    private ErrorOr<EmailAddressLists> AddressesOf(MessageRoute route)
+    private FailureOr<EmailAddressLists> AddressesOf(MessageRoute route)
     {
         var settings = route.Settings as EmailChannelSettings;
         IReadOnlyList<EmailAddress> to = [.. settings?.To ?? []];
         if (!string.IsNullOrWhiteSpace(route.Address))
         {
             var routeAddress = EmailAddresses.RouteAddressOf(route.Address);
-            if (routeAddress.IsError)
+            if (routeAddress.IsFailure)
             {
-                return WithTheSource(routeAddress.Error, route);
+                return WithTheSource(routeAddress.Failure, route);
             }
 
             to = [routeAddress.Value, .. to];
@@ -177,8 +177,8 @@ internal sealed class EmailComposer<TEvent, TPayload>(
 
         if (to.Count == 0)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"An email must have at least one To address. The route to {TargetOf(route.Target)} has no address, and its settings have no To address.");
         }
 
@@ -186,7 +186,7 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         return EmailAddresses.Check(lists.To, lists.Cc, lists.Bcc, lists.ReplyTo) is { } invalid ? WithTheSource(invalid, route) : lists;
     }
 
-    private static Error WithTheSource(Error invalid, MessageRoute route) => invalid with { Message = $"{invalid.Message} {SourceOfTheAddresses(route)}" };
+    private static Failure WithTheSource(Failure invalid, MessageRoute route) => invalid with { Message = $"{invalid.Message} {SourceOfTheAddresses(route)}" };
 
     private static EmailAddress? SenderAddressOf(string? text)
     {
@@ -196,9 +196,9 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         }
 
         var address = EmailAddress.Create(text);
-        return address.IsError
+        return address.IsFailure
             ? throw new ArgumentException(
-                $"Each address of EmailSenderOptions must be valid, because their validation runs before the composer. {address.Error.Message}", nameof(text))
+                $"Each address of EmailSenderOptions must be valid, because their validation runs before the composer. {address.Failure.Message}", nameof(text))
             : address.Value;
     }
 
@@ -218,16 +218,16 @@ internal sealed class EmailComposer<TEvent, TPayload>(
 
     private static IReadOnlyList<EmailAddress>? NullIfEmpty(IReadOnlyList<EmailAddress>? addresses) => addresses is { Count: > 0 } ? addresses : null;
 
-    private static async ValueTask<ErrorOr<string?>> RenderPartAsync(
+    private static async ValueTask<FailureOr<string?>> RenderPartAsync(
         ITemplate<TPayload>? template, TPayload payload, CultureInfo culture, CancellationToken ct)
     {
         if (template is null)
         {
-            return ErrorOr<string?>.ForValue(null);
+            return FailureOr<string?>.ForValue(null);
         }
 
         var rendered = await template.RenderAsync(payload, culture, ct);
-        return rendered.IsError ? rendered.Error : ErrorOr<string?>.ForValue(rendered.Value);
+        return rendered.IsFailure ? rendered.Failure : FailureOr<string?>.ForValue(rendered.Value);
     }
 
     private static CultureInfo? CultureOf(string language)

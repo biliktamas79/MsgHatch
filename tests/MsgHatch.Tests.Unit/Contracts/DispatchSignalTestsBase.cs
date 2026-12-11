@@ -70,7 +70,7 @@ public abstract class DispatchSignalTestsBase<TSignal>(TSignal signal)
         // Assert
         Assert.False(second.IsCompleted);
         await stop.CancelAsync();
-        Assert.Equal(Errors.OperationCancelled, (await second)?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, (await second)?.Type);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public abstract class DispatchSignalTestsBase<TSignal>(TSignal signal)
         // Assert
         Assert.False(wait.IsCompleted);
         await stop.CancelAsync();
-        Assert.Equal(Errors.OperationCancelled, (await wait)?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, (await wait)?.Type);
     }
 
     [Fact]
@@ -100,6 +100,6 @@ public abstract class DispatchSignalTestsBase<TSignal>(TSignal signal)
         var error = await Signal.WaitAsync(_topic, stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, error?.Type);
     }
 }

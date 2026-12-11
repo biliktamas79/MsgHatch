@@ -154,7 +154,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         // Arrange
         await using var host = await EndpointHost.StartAsync(
             configure: EndpointHost.AllowEachTenant,
-            services: static services => services.AddSingleton(ASourceThatFails(new Error(Errors.Unavailable, "The tenant database is down."))));
+            services: static services => services.AddSingleton(ASourceThatFails(new Failure(FailureTypes.Unavailable, "The tenant database is down."))));
 
         // Act
         var problem = await EndpointHost.ProblemOf(await host.GetAsync("/subscriptions/channels?tenantId=t2"));
@@ -166,15 +166,15 @@ public sealed partial class SubscriptionEndpointsUnitTests
     private static ITenantSource ASourceWithOnly(TenantId tenant)
     {
         var source = Substitute.For<ITenantSource>();
-        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
-        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(false)));
+        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
         return source;
     }
 
-    private static ITenantSource ASourceThatFails(Error error)
+    private static ITenantSource ASourceThatFails(Failure error)
     {
         var source = Substitute.For<ITenantSource>();
-        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(error)));
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForFailure(error)));
         return source;
     }
 

@@ -13,20 +13,20 @@ internal sealed class InMemoryTenantCacheBackend(TimeProvider time) : ITenantCac
 {
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
-    public ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(
+    public ValueTask<FailureOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TenantEntry>?>.ForValue(
             _entries.TryGetValue(key, out var entry) && time.GetUtcNow() < entry.ExpiresAt ? entry.Tenants : null));
 
-    public ValueTask<Error?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
+    public ValueTask<Failure?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
     {
         _entries[key] = new Entry(tenants, time.GetUtcNow() + expiration);
-        return ValueTask.FromResult<Error?>(null);
+        return ValueTask.FromResult<Failure?>(null);
     }
 
-    public ValueTask<Error?> RemoveAsync(string key, CancellationToken ct)
+    public ValueTask<Failure?> RemoveAsync(string key, CancellationToken ct)
     {
         _entries.TryRemove(key, out _);
-        return ValueTask.FromResult<Error?>(null);
+        return ValueTask.FromResult<Failure?>(null);
     }
 
     private sealed record Entry(IReadOnlyList<TenantEntry> Tenants, DateTimeOffset ExpiresAt);

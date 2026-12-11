@@ -36,7 +36,7 @@ public sealed partial class TemplateEndpointsUnitTests
     {
         // Arrange
         var management = Substitute.For<ITemplateManagement>();
-        management.GetTemplatesAsync(Arg.Any<TemplateQuery>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue([])));
+        management.GetTemplatesAsync(Arg.Any<TemplateQuery>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([])));
         await using var host = await RouteGroupHost.StartAsync(static routes => routes.MapMsgHatchTemplates().AllowAnonymous(), services => AddTemplates(services, management));
 
         // Act

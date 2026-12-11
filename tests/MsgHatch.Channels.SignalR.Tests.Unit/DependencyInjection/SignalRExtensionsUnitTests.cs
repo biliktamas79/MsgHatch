@@ -85,7 +85,7 @@ public sealed class SignalRExtensionsUnitTests
         var result = await Assert.Single(provider.GetServices<ITransport>()).SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         await hub.Proxy.Received(1).SendCoreAsync("TestEvent", Arg.Is<object?[]>(arguments => arguments.Length == 1 && ReferenceEquals(arguments[0], message.Envelope.Payload)), Arg.Any<CancellationToken>());
     }
 

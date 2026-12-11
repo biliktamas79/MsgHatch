@@ -64,21 +64,21 @@ internal static class DeliveryRoutes
         RunGlobalAsync(context, commands => WithBodyAsync(context, _json.PauseRequest, async body =>
         {
             var id = ChannelOf(channel);
-            return id.IsError ? Problem(id.Error!) : NoContent(await commands.PauseChannelAsync(id.Value, body.Note, context.RequestAborted));
+            return id.IsFailure ? Problem(id.Failure!) : NoContent(await commands.PauseChannelAsync(id.Value, body.Note, context.RequestAborted));
         }));
 
     private static Task<IResult> ResumeAsync(HttpContext context, string channel) =>
         RunGlobalAsync(context, async commands =>
         {
             var id = ChannelOf(channel);
-            return id.IsError ? Problem(id.Error!) : NoContent(await commands.ResumeChannelAsync(id.Value, context.RequestAborted));
+            return id.IsFailure ? Problem(id.Failure!) : NoContent(await commands.ResumeChannelAsync(id.Value, context.RequestAborted));
         });
 
     private static Task<IResult> GetTrafficAsync(HttpContext context) =>
         RunQueryAsync(context, async queries =>
         {
             var query = TrafficQueryOf(context.Request.Query);
-            return query.IsError ? Problem(query.Error!) : Json(
+            return query.IsFailure ? Problem(query.Failure!) : Json(
                 await queries.GetTrafficAsync(query.Value, context.RequestAborted), TrafficReportResponse.From, _json.TrafficReportResponse);
         });
 
@@ -86,7 +86,7 @@ internal static class DeliveryRoutes
         RunQueryAsync(context, async queries =>
         {
             var query = InboxQueryOf(context.Request.Query);
-            return query.IsError ? Problem(query.Error!) : Json(
+            return query.IsFailure ? Problem(query.Failure!) : Json(
                 await queries.GetReceivedMessagesAsync(query.Value, context.RequestAborted),
                 static page => PageOf(page, ReceivedMessageSummaryResponse.From),
                 _json.MessagePageResponseReceivedMessageSummaryResponse);
@@ -96,7 +96,7 @@ internal static class DeliveryRoutes
         RunQueryAsync(context, async queries =>
         {
             var query = OutboxQueryOf(context.Request.Query);
-            return query.IsError ? Problem(query.Error!) : Json(
+            return query.IsFailure ? Problem(query.Failure!) : Json(
                 await queries.GetOutgoingMessagesAsync(query.Value, context.RequestAborted),
                 static page => PageOf(page, OutgoingMessageSummaryResponse.From),
                 _json.MessagePageResponseOutgoingMessageSummaryResponse);
@@ -135,20 +135,20 @@ internal static class DeliveryRoutes
         RunQueryAsync(context, async queries => Content(await queries.GetOutgoingContentAsync(id, context.RequestAborted)));
 
     private static Task<IResult> ActOnInboxAsync(
-        HttpContext context, Func<IDeliveryCommands, InboxQuery, CancellationToken, ValueTask<ErrorOr<DeliveryActionResult>>> action) =>
+        HttpContext context, Func<IDeliveryCommands, InboxQuery, CancellationToken, ValueTask<FailureOr<DeliveryActionResult>>> action) =>
         RunCommandAsync(context, commands => WithBodyAsync(context, _json.InboxFilterRequest, async body =>
         {
             var query = InboxQueryOf(body);
-            return query.IsError ? Problem(query.Error!) : Json(
+            return query.IsFailure ? Problem(query.Failure!) : Json(
                 await action(commands, query.Value, context.RequestAborted), static result => result, _json.DeliveryActionResult);
         }));
 
     private static Task<IResult> ActOnOutboxAsync(
-        HttpContext context, Func<IDeliveryCommands, OutboxQuery, CancellationToken, ValueTask<ErrorOr<DeliveryActionResult>>> action) =>
+        HttpContext context, Func<IDeliveryCommands, OutboxQuery, CancellationToken, ValueTask<FailureOr<DeliveryActionResult>>> action) =>
         RunCommandAsync(context, commands => WithBodyAsync(context, _json.OutboxFilterRequest, async body =>
         {
             var query = OutboxQueryOf(body);
-            return query.IsError ? Problem(query.Error!) : Json(
+            return query.IsFailure ? Problem(query.Failure!) : Json(
                 await action(commands, query.Value, context.RequestAborted), static result => result, _json.DeliveryActionResult);
         }));
 
@@ -162,8 +162,8 @@ internal static class DeliveryRoutes
         where TService : notnull
     {
         var key = await TenantRequests.KeyOfAsync(context, CanAccessOf(context));
-        return key.IsError
-            ? Problem(key.Error!)
+        return key.IsFailure
+            ? Problem(key.Failure!)
             : await action(context.RequestServices.GetRequiredKeyedService<TService>(key.Value));
     }
 
@@ -176,7 +176,7 @@ internal static class DeliveryRoutes
     /// </summary>
     private static Task<IResult> RunGlobalAsync(HttpContext context, Func<IDeliveryCommands, Task<IResult>> action) =>
         context.Request.Query.ContainsKey(DeliveryApiRoutes.Query.TenantId)
-            ? Task.FromResult<IResult>(Problem(new Error(Errors.ValidationFailed, "This route must have no tenantId, because it acts on all tenants. Remove the query parameter tenantId.")))
+            ? Task.FromResult<IResult>(Problem(new Failure(FailureTypes.ValidationFailed, "This route must have no tenantId, because it acts on all tenants. Remove the query parameter tenantId.")))
             : RunCommandAsync(context, action);
 
     private static MessagePageResponse<TResponse> PageOf<TSummary, TResponse>(MessagePage<TSummary> page, Func<TSummary, TResponse> response) =>
@@ -184,35 +184,35 @@ internal static class DeliveryRoutes
 
     /// <summary>
     /// Reads the JSON body, and runs the action with it. The filter of the route group checked the content type before
-    /// (D487). Invalid JSON gives 400 with the error type <see cref="Errors.ValidationFailed"/>.
+    /// (D487). Invalid JSON gives 400 with the error type <see cref="FailureTypes.ValidationFailed"/>.
     /// </summary>
     public static async Task<IResult> WithBodyAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo, Func<T, Task<IResult>> action)
         where T : class
     {
         var body = await ReadAsync(context, typeInfo);
-        return body.IsError ? Problem(body.Error!) : await action(body.Value);
+        return body.IsFailure ? Problem(body.Failure!) : await action(body.Value);
     }
 
-    private static async Task<ErrorOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
+    private static async Task<FailureOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
         where T : class
     {
         try
         {
             return await context.Request.ReadFromJsonAsync(typeInfo, context.RequestAborted) is { } request
                 ? request
-                : new Error(Errors.ValidationFailed, $"The body must be a JSON object of {typeof(T).Name}. It is the JSON null.");
+                : new Failure(FailureTypes.ValidationFailed, $"The body must be a JSON object of {typeof(T).Name}. It is the JSON null.");
         }
         catch (JsonException exception)
         {
-            return new Error(Errors.ValidationFailed, exception.Message);
+            return new Failure(FailureTypes.ValidationFailed, exception.Message);
         }
     }
 
-    private static IResult Json<T, TResponse>(ErrorOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
-        result.IsError ? Problem(result.Error!) : TypedResults.Json(toResponse(result.Value), typeInfo);
+    private static IResult Json<T, TResponse>(FailureOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
+        result.IsFailure ? Problem(result.Failure!) : TypedResults.Json(toResponse(result.Value), typeInfo);
 
-    private static IResult Content(ErrorOr<MessageContent> content) =>
-        content.IsError ? Problem(content.Error!) : TypedResults.Text(content.Value.Json, "application/json", Encoding.UTF8);
+    private static IResult Content(FailureOr<MessageContent> content) =>
+        content.IsFailure ? Problem(content.Failure!) : TypedResults.Text(content.Value.Json, "application/json", Encoding.UTF8);
 
-    private static IResult NoContent(Error? error) => error is null ? TypedResults.NoContent() : Problem(error);
+    private static IResult NoContent(Failure? error) => error is null ? TypedResults.NoContent() : Problem(error);
 }

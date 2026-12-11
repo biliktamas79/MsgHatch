@@ -42,7 +42,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     public async Task SendAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Rejected);
+        var expected = new Failure(FailureTypes.Rejected);
         var (inner, id, email) = (AClient(expected), Guid.NewGuid(), TestMessages.AnEmail());
         await using var provider = BuildWith(inner);
 
@@ -50,7 +50,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
 
         // Assert
-        Assert.Same(expected, result.Error);
+        Assert.Same(expected, result.Failure);
         await inner.Received(1).SendAsync(id, email, Ct);
     }
 
@@ -58,7 +58,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     public async Task SendAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var (inner, id, email) = (AClient(new Error(Errors.RateLimited)), Guid.NewGuid(), TestMessages.AnEmail());
+        var (inner, id, email) = (AClient(new Failure(FailureTypes.RateLimited)), Guid.NewGuid(), TestMessages.AnEmail());
         await using var provider = BuildWith(inner);
 
         // Act
@@ -74,7 +74,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     public async Task SendAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var (inner, id, email) = (AClient(new Error(Errors.Rejected)), Guid.NewGuid(), TestMessages.AnEmail());
+        var (inner, id, email) = (AClient(new Failure(FailureTypes.Rejected)), Guid.NewGuid(), TestMessages.AnEmail());
         await using var provider = BuildWith(inner);
 
         // Act
@@ -90,7 +90,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     public async Task SendAsync_CancelledError_LogsInformationWithItsEventId()
     {
         // Arrange
-        var (inner, id, email) = (AClient(new Error(Errors.OperationCancelled)), Guid.NewGuid(), TestMessages.AnEmail());
+        var (inner, id, email) = (AClient(new Failure(FailureTypes.OperationCancelled)), Guid.NewGuid(), TestMessages.AnEmail());
         await using var provider = BuildWith(inner);
 
         // Act
@@ -124,7 +124,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     public async Task SendAsync_EmailWithAnAddressAndASubject_NoLogRecordContainsThem(bool rejected)
     {
         // Arrange
-        ErrorOr<PublishReceipt> result = rejected ? new Error(Errors.Rejected) : new PublishReceipt("ses-1");
+        FailureOr<PublishReceipt> result = rejected ? new Failure(FailureTypes.Rejected) : new PublishReceipt("ses-1");
         var (inner, id) = (AClient(result), Guid.NewGuid());
         await using var provider = BuildWith(inner);
         var email = TestMessages.AnEmail(to: [An(_address)], subject: _subject, cc: [An(_address), An(_address)], bcc: [An(_address), An(_address)]);
@@ -142,7 +142,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AHealthCheck(expected);
         await using var provider = BuildWith(inner);
 
@@ -158,7 +158,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     public async Task CheckHealthAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AHealthCheck(new Error(Errors.Unavailable));
+        var inner = AHealthCheck(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -200,14 +200,14 @@ public sealed class EmailClientLoggingWrapperUnitTests
         Assert.Same(inner, client);
     }
 
-    private static IEmailClient AClient(ErrorOr<PublishReceipt> result)
+    private static IEmailClient AClient(FailureOr<PublishReceipt> result)
     {
         var client = Substitute.For<IEmailClient>();
         client.SendAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return client;
     }
 
-    private static IEmailClient AHealthCheck(Error? error)
+    private static IEmailClient AHealthCheck(Failure? error)
     {
         var client = Substitute.For<IEmailClient>();
         client.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));

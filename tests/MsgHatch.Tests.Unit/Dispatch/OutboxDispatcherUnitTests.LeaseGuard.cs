@@ -122,7 +122,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(leaseUntilUtc: _doubles.Now.AddSeconds(5))));
-        _doubles.ReleaseGives(new Error(Errors.Unavailable));
+        _doubles.ReleaseGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(transports: TestTransports.For(TestChannel.Id));
 
         // Act
@@ -142,7 +142,7 @@ public sealed partial class OutboxDispatcherUnitTests
         transport.SendAsync(default!, default, default).ReturnsForAnyArgs(_ =>
         {
             _doubles.Time.Advance(sendTime);
-            return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1"));
+            return ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1"));
         });
         return transport;
     }

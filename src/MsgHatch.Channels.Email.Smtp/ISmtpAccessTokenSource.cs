@@ -12,5 +12,5 @@ public interface ISmtpAccessTokenSource
     /// <summary>Gives an access token that is valid for the login of a new connection.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The access token, or the error. An error or an exception gives <c>Unavailable</c> to the send (D407).</returns>
-    ValueTask<ErrorOr<string>> GetAccessTokenAsync(CancellationToken ct);
+    ValueTask<FailureOr<string>> GetAccessTokenAsync(CancellationToken ct);
 }

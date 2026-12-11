@@ -31,7 +31,7 @@ public sealed class ResendEmailClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.NotEmpty(result.Value.ProviderMessageId!);
     }
 
@@ -46,7 +46,7 @@ public sealed class ResendEmailClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.NotEmpty(result.Value.ProviderMessageId!);
     }
 
@@ -64,7 +64,7 @@ public sealed class ResendEmailClientIntegTests
         var second = await client.SendAsync(id, email, Ct);
 
         // Assert
-        Assert.Null(first.Error);
+        Assert.Null(first.Failure);
         Assert.Equal(first.Value.ProviderMessageId, second.Value.ProviderMessageId);
     }
 
@@ -81,7 +81,7 @@ public sealed class ResendEmailClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.NotEmpty(result.Value.ProviderMessageId!);
     }
 
@@ -109,7 +109,7 @@ public sealed class ResendEmailClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, result.Failure?.Type);
     }
 
     [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
@@ -122,7 +122,7 @@ public sealed class ResendEmailClientIntegTests
         var error = await provider.GetRequiredService<IEmailClient>().CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, error?.Type);
     }
 
     /// <summary>The recipient with a label after <c>+</c>, which the Resend test address and most inboxes accept as the same mailbox.</summary>

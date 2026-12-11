@@ -23,9 +23,9 @@ public sealed partial record RoutingVerificationBody([property: SequenceEquality
         return new RoutingVerificationBody([.. request.TestUsers.Select(static user => user.Value)], [.. request.Languages], request.Type?.Name);
     }
 
-    /// <summary>Gives the verification request of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the verification request of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The request, or an error.</returns>
-    public ErrorOr<RoutingVerificationRequest> ToRequest()
+    public FailureOr<RoutingVerificationRequest> ToRequest()
     {
         if (TestUsers is null || Languages is null)
         {
@@ -37,9 +37,9 @@ public sealed partial record RoutingVerificationBody([property: SequenceEquality
         for (var index = 0; index < users.Length; index++)
         {
             var user = WireValues.UserOf(TestUsers[index]);
-            if (user.IsError)
+            if (user.IsFailure)
             {
-                return user.Error;
+                return user.Failure;
             }
 
             users[index] = user.Value;
@@ -51,6 +51,6 @@ public sealed partial record RoutingVerificationBody([property: SequenceEquality
         }
 
         var type = WireValues.MessageTypeOf(MessageType);
-        return type.IsError ? type.Error : new RoutingVerificationRequest(users, [.. Languages], type.Value);
+        return type.IsFailure ? type.Failure : new RoutingVerificationRequest(users, [.. Languages], type.Value);
     }
 }

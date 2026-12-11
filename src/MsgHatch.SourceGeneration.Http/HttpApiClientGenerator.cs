@@ -6,7 +6,7 @@ namespace MsgHatch.SourceGeneration.Http;
 /// <summary>
 /// Writes the HTTP client of each internal interface with <c>[HttpApi]</c> (D236, section 4.23): an internal sealed class
 /// with a constructor that takes the <c>HttpClient</c> and the route prefix. Each method sends one
-/// request, and gives each failure as an <c>Error</c> of <c>ErrorProblems</c> (D233), so no method throws for an error
+/// request, and gives each failure as a <c>Failure</c> of <c>ErrorProblems</c> (D233), so no method throws for an error
 /// status, a network error, or a timeout. A member that the generator cannot write gives an error diagnostic.
 /// </summary>
 [Generator(LanguageNames.CSharp)]

@@ -41,5 +41,5 @@ public abstract partial class TemplateEngineTestsBase<TEngine>(TEngine engine, I
         return rendered.Value;
     }
 
-    protected static int? CodeOf<T>(ErrorOr<T> result) => result.Error?.Type.Code;
+    protected static int? CodeOf<T>(FailureOr<T> result) => result.Failure?.Type.Code;
 }

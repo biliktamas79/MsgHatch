@@ -85,7 +85,7 @@ public sealed class DeliveryRulesUnitTests
         var error = Check(row);
 
         // Assert
-        Assert.Equal((row, valid ? null : Errors.ValidationFailed), (row, error?.Type));
+        Assert.Equal((row, valid ? null : FailureTypes.ValidationFailed), (row, error?.Type));
     }
 
     [Theory]
@@ -96,7 +96,7 @@ public sealed class DeliveryRulesUnitTests
         var error = DeliveryRules.CheckBulkAction(OutboxQueryWith(filter));
 
         // Assert
-        Assert.Equal((filter, (Error?)null), (filter, error));
+        Assert.Equal((filter, (Failure?)null), (filter, error));
     }
 
     [Theory]
@@ -107,10 +107,10 @@ public sealed class DeliveryRulesUnitTests
         var error = DeliveryRules.CheckBulkAction(InboxQueryWith(filter));
 
         // Assert
-        Assert.Equal((filter, (Error?)null), (filter, error));
+        Assert.Equal((filter, (Failure?)null), (filter, error));
     }
 
-    private static Error? Check(string row) => row switch
+    private static Failure? Check(string row) => row switch
     {
         "inbox limit 0" => DeliveryRules.Check(new InboxQuery(Limit: 0)),
         "inbox limit 1" => DeliveryRules.Check(new InboxQuery(Limit: 1)),

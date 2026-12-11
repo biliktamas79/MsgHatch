@@ -4,7 +4,7 @@ using MsgHatch.Domain.Failures;
 namespace MsgHatch.Tests.Unit.Failures;
 
 /// <summary>The log level of a failed call of a logging wrapper (section 4.15).</summary>
-public sealed class ErrorLogLevelsUnitTests
+public sealed class FailureLogLevelsUnitTests
 {
     [Theory]
     [InlineData(460, "OperationCancelled", true, LogLevel.Information)]
@@ -13,10 +13,10 @@ public sealed class ErrorLogLevelsUnitTests
     public void For_ErrorType_GivesTheLevelOfTheDesign(int code, string name, bool isTransient, LogLevel expected)
     {
         // Arrange
-        var error = new Error(new ErrorType(code, name, isTransient));
+        var error = new Failure(new FailureType(code, name, isTransient));
 
         // Act
-        var level = ErrorLogLevels.For(error);
+        var level = FailureLogLevels.For(error);
 
         // Assert
         Assert.Equal(expected, level);

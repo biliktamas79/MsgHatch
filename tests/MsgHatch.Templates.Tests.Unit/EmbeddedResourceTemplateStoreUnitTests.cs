@@ -68,7 +68,7 @@ public sealed class EmbeddedResourceTemplateStoreUnitTests()
         var result = await store.FindAsync(ALookup(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
         assembly.Received(1).GetManifestResourceStream("Prefix.TestEvent.en.subject.txt");
     }
 

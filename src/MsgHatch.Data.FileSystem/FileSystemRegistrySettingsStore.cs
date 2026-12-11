@@ -33,13 +33,13 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
     public string RootPath { get; }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => ErrorOr<RegistryEntries>.ForValue(new RegistryEntries(
+    public ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
+        ValueTask.FromResult(FileFailures.Run(() => FailureOr<RegistryEntries>.ForValue(new RegistryEntries(
             [.. ReadAll(_channels, FileStoreJsonContext.Default.ChannelEntry).OrderBy(static entry => entry.Channel.Name, StringComparer.Ordinal)],
             [.. ReadAll(_messageTypes, FileStoreJsonContext.Default.MessageTypeEntry).OrderBy(static entry => entry.Type.Name, StringComparer.Ordinal)]))));
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(FileFailures.Run(() => Save(
@@ -47,7 +47,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(FileFailures.Run(() => Save(
@@ -56,11 +56,11 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() => Delete(PathOf(_channels, channel.Name))));
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() => Delete(PathOf(_messageTypes, type.Name))));
 
     private static string PathOf(string folder, string name)
@@ -81,13 +81,13 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         return VersionedFile.Read(stream, json, RootPath, path);
     }
 
-    private Error? Save<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf) =>
+    private Failure? Save<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf) =>
         revision == 1 ? Create(path, entry, json) : Replace(path, entry, revision, json, revisionOf);
 
-    private static Error? Create<T>(string path, T entry, JsonTypeInfo<T> json) =>
+    private static Failure? Create<T>(string path, T entry, JsonTypeInfo<T> json) =>
         MessageFiles.TryCreate(path, VersionedFile.Write(entry, json)) ? null : Conflict(revision: 1);
 
-    private Error? Replace<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf)
+    private Failure? Replace<T>(string path, T entry, int revision, JsonTypeInfo<T> json, Func<T, int> revisionOf)
     {
         using var writeLock = LockOrThrow();
         if (!File.Exists(path))
@@ -104,7 +104,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         return null;
     }
 
-    private Error? Delete(string path)
+    private Failure? Delete(string path)
     {
         using var writeLock = LockOrThrow();
         if (File.Exists(path))
@@ -115,10 +115,10 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
         return null;
     }
 
-    /// <summary>Takes the write lock of the registry, or throws <see cref="IOException"/>, which gives <see cref="Errors.Unavailable"/>.</summary>
+    /// <summary>Takes the write lock of the registry, or throws <see cref="IOException"/>, which gives <see cref="FailureTypes.Unavailable"/>.</summary>
     private FileStream LockOrThrow() =>
         MessageFiles.TryLock(_writeLock) ?? throw new IOException("Another writer of the registry holds its write lock. Save the entry again.");
 
-    private static Error Conflict(int revision) =>
-        new(Errors.Conflict, $"The save of the revision {revision} needs the stored revision {revision - 1}, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
+    private static Failure Conflict(int revision) =>
+        new(FailureTypes.Conflict, $"The save of the revision {revision} needs the stored revision {revision - 1}, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
 }

@@ -23,11 +23,11 @@ public readonly record struct CompanyId
 
     /// <summary>Checks a string from outside, for example from an HTTP request.</summary>
     /// <param name="value">The text of the id.</param>
-    /// <returns>The id, or <see cref="Errors.ValidationFailed"/> for an invalid text.</returns>
-    public static ErrorOr<CompanyId> Create(string? value) =>
+    /// <returns>The id, or <see cref="FailureTypes.ValidationFailed"/> for an invalid text.</returns>
+    public static FailureOr<CompanyId> Create(string? value) =>
         StringIds.IsValid(value)
             ? new CompanyId(value)
-            : new Error(Errors.ValidationFailed, StringIds.RuleBrokenBy("A company id", value));
+            : new Failure(FailureTypes.ValidationFailed, StringIds.RuleBrokenBy("A company id", value));
 
     /// <summary>Maps an id of the consumer, for example an <see cref="int"/> or a <see cref="Guid"/>, with the invariant culture.</summary>
     /// <typeparam name="T">The type of the id of the consumer.</typeparam>

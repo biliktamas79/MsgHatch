@@ -38,7 +38,7 @@ public sealed class NotificationHistory(IServiceProvider services, TimeProvider 
     /// <param name="lastMessageId">The id of the last notification that the client got, or null.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The notifications, or the error of the outbox.</returns>
-    public async ValueTask<ErrorOr<IReadOnlyList<MissedNotification>>> GetMissedAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<MissedNotification>>> GetMissedAsync(
         TenantId tenant, UserId user, CompanyId? company, Guid? lastMessageId, CancellationToken ct)
     {
         await using var scope = services.CreateAsyncScope();
@@ -47,9 +47,9 @@ public sealed class NotificationHistory(IServiceProvider services, TimeProvider 
             ? [new(DeliveryTargetKind.User, user.Value), new(DeliveryTargetKind.Company, id.Value)]
             : [new(DeliveryTargetKind.User, user.Value)];
         var from = await StartOfAsync(queries, targets, lastMessageId, ct);
-        if (from.IsError)
+        if (from.IsFailure)
         {
-            return from.Error;
+            return from.Failure;
         }
 
         List<OutgoingMessageSummary> found = [];
@@ -57,9 +57,9 @@ public sealed class NotificationHistory(IServiceProvider services, TimeProvider 
         {
             var page = await queries.GetOutgoingMessagesAsync(
                 new OutboxQuery(Channel: SignalRChannel.Id, Target: target, CreatedFromUtc: from.Value, Limit: _limit), ct);
-            if (page.IsError)
+            if (page.IsFailure)
             {
-                return page.Error;
+                return page.Failure;
             }
 
             found.AddRange(page.Value.Items.Where(summary => summary.Delivery.Status != DeliveryStatus.Cancelled && summary.Delivery.Id != lastMessageId));
@@ -68,7 +68,7 @@ public sealed class NotificationHistory(IServiceProvider services, TimeProvider 
         return await ContentOfAsync(scope.ServiceProvider.GetRequiredKeyedService<IOutboxStore>(TenantKey.For(tenant)), found, ct);
     }
 
-    private async ValueTask<ErrorOr<DateTime>> StartOfAsync(
+    private async ValueTask<FailureOr<DateTime>> StartOfAsync(
         IDeliveryQueries queries, DeliveryTarget[] targets, Guid? lastMessageId, CancellationToken ct)
     {
         var windowStart = time.GetUtcNow().UtcDateTime - Window;
@@ -78,25 +78,25 @@ public sealed class NotificationHistory(IServiceProvider services, TimeProvider 
         }
 
         var last = await queries.GetOutgoingMessageAsync(id, ct);
-        if (last.IsError)
+        if (last.IsFailure)
         {
-            return last.Error.Type == Errors.NotFound ? windowStart : last.Error;
+            return last.Failure.Type == FailureTypes.NotFound ? windowStart : last.Failure;
         }
 
         var summary = last.Value.Summary;
         return summary.Channel == SignalRChannel.Id && targets.Contains(summary.Target) ? summary.Delivery.CreatedAtUtc - Window : windowStart;
     }
 
-    private static async ValueTask<ErrorOr<IReadOnlyList<MissedNotification>>> ContentOfAsync(
+    private static async ValueTask<FailureOr<IReadOnlyList<MissedNotification>>> ContentOfAsync(
         IOutboxStore outbox, List<OutgoingMessageSummary> found, CancellationToken ct)
     {
         List<MissedNotification> missed = [];
         foreach (var summary in found.OrderBy(static summary => summary.Delivery.CreatedAtUtc).ThenBy(static summary => summary.Delivery.Id))
         {
             var history = await outbox.GetAsync(summary.Delivery.Id, ct);
-            if (history.IsError)
+            if (history.IsFailure)
             {
-                return history.Error;
+                return history.Failure;
             }
 
             if (history.Value?.Message.Content is SignalREnvelope<Notification> envelope)

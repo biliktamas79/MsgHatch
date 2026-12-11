@@ -50,7 +50,7 @@ public sealed class SqliteInboxStoreUnitTests()
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class SqliteInboxStoreUnitTests()
         var error = await TenantStore(T1).AddAsync(AMessage(T1), cancelled.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -136,7 +136,7 @@ public sealed class SqliteInboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            (Errors.UnsupportedVersion, false),
+            (FailureTypes.UnsupportedVersion, false),
             (error?.Type, TestDatabases.Rows(Store.ConnectionString, "SELECT name FROM sqlite_master WHERE name = 'MsgHatchInbox'").Count > 0));
     }
 
@@ -166,7 +166,7 @@ public sealed class SqliteInboxStoreUnitTests()
         var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, "SqliteException (19)", true), (error?.Type, error?.Message, error?.Exception is SqliteException));
+        Assert.Equal((FailureTypes.Unavailable, "SqliteException (19)", true), (error?.Type, error?.Message, error?.Exception is SqliteException));
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class SqliteInboxStoreUnitTests()
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class SqliteInboxStoreUnitTests()
         var error = await TenantStore(T1).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 

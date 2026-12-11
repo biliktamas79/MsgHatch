@@ -123,7 +123,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
                 () => Store.RecordTryAsync(message, ATry(message, 1, PublishOutcome.Succeeded), nextTryAtUtc: null, Ct).AsTask(), Ct))));
 
         // Assert
-        Assert.Equal(new Error?[160], errors);
+        Assert.Equal(new Failure?[160], errors);
         Assert.Equal(Enumerable.Repeat(1, 20), await TryCountsAsync(messages));
     }
 
@@ -137,7 +137,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var error = await Store.RecordTryAsync(message, ATry(message, 1, PublishOutcome.Succeeded), nextTryAtUtc: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound, error?.Type);
+        Assert.Equal(FailureTypes.NotFound, error?.Type);
     }
 
     private async Task<List<int>> TryCountsAsync(IEnumerable<OutgoingMessage> messages)

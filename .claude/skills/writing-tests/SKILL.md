@@ -138,7 +138,7 @@ public async Task UseResend_ConfigSectionPath_BindsTheOptionsUnderTheRoot()
 
 **A failure.** Assert a stable identifier, never a text:
 
-1. Assert the `ErrorType` or its code, for example `Assert.Equal(Errors.Unavailable, error?.Type)`.
+1. Assert the `FailureType` or its code, for example `Assert.Equal(FailureTypes.Unavailable, error?.Type)`.
 2. For an options error, assert the options type, the options name, or the name of the failed property, for example with `OptionsFailures.FailedProperties`.
 3. For a setup error that has no code, assert the start of the message that names the setup methods, as the startup validation tests do. Do not assert the rest of the text.
 4. Never assert a translated text, a display name, or a formatted date or number.

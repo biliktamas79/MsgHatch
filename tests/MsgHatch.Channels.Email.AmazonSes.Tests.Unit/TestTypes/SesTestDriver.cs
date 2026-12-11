@@ -15,7 +15,7 @@ public sealed class SesTestDriver : IEmailClientTestDriver
     public void Accepts(string providerMessageId) =>
         Ses.SendEmailAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(new SendEmailResponse { MessageId = providerMessageId }));
 
-    public void Fails(ErrorType type) => Ses.SendEmailAsync(default!, default).ThrowsAsyncForAnyArgs(ExceptionOf(type));
+    public void Fails(FailureType type) => Ses.SendEmailAsync(default!, default).ThrowsAsyncForAnyArgs(ExceptionOf(type));
 
     public void WaitsUntilCancelled() =>
         Ses.SendEmailAsync(default!, default).ReturnsForAnyArgs(static call => WaitUntilCancelledAsync(call.ArgAt<CancellationToken>(1)));
@@ -26,9 +26,9 @@ public sealed class SesTestDriver : IEmailClientTestDriver
     public void CannotSend() =>
         Ses.GetAccountAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(new GetAccountResponse { SendingEnabled = false }));
 
-    private static Exception ExceptionOf(ErrorType type) =>
-        type == Errors.Rejected ? new MessageRejectedException("The address client1@example.com is not verified.")
-        : type == Errors.Unavailable ? new HttpRequestException("No connection.")
+    private static Exception ExceptionOf(FailureType type) =>
+        type == FailureTypes.Rejected ? new MessageRejectedException("The address client1@example.com is not verified.")
+        : type == FailureTypes.Unavailable ? new HttpRequestException("No connection.")
         : throw new ArgumentOutOfRangeException(nameof(type), type.Name, "The driver has no SES exception for this error type.");
 
     private static async Task<SendEmailResponse> WaitUntilCancelledAsync(CancellationToken ct)

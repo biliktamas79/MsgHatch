@@ -17,7 +17,7 @@ public interface ITransportTestDriver
     PublishReceipt Succeeds();
 
     /// <summary>Makes the provider fail the next send, so that the transport gives an error of the given type.</summary>
-    void Fails(ErrorType type);
+    void Fails(FailureType type);
 
     /// <summary>Makes the provider wait in the next send until its token is cancelled.</summary>
     void WaitsUntilCancelled();

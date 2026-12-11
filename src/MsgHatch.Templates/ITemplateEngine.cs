@@ -13,8 +13,8 @@ public interface ITemplateEngine<TPayload>
     /// <summary>Finds and prepares the template of one part for a message type, language, and template scope.</summary>
     /// <param name="request">The message type, the language, the template scope, and the part.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The prepared template, or <see cref="Errors.NotFound"/> when no template exists.</returns>
-    ValueTask<ErrorOr<ITemplate<TPayload>>> PrepareAsync(TemplateRequest request, CancellationToken ct);
+    /// <returns>The prepared template, or <see cref="FailureTypes.NotFound"/> when no template exists.</returns>
+    ValueTask<FailureOr<ITemplate<TPayload>>> PrepareAsync(TemplateRequest request, CancellationToken ct);
 
     /// <summary>
     /// Checks the text of one part before a write, as a prepare after a store read checks it, with no store read and no
@@ -27,7 +27,7 @@ public interface ITemplateEngine<TPayload>
     /// One issue for each problem of the text, an empty list for a valid text, or an error when the check did not run
     /// (D241).
     /// </returns>
-    ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct);
 
     /// <summary>
     /// Renders the text of one part that is not stored, for example the draft of an editor, with no store read and no cache
@@ -39,9 +39,9 @@ public interface ITemplateEngine<TPayload>
     /// <param name="payload">The payload, for example the sample of a registration (D254).</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// The output string, <see cref="Errors.TemplateInvalid"/> with the message of the first issue for a text that does not
+    /// The output string, <see cref="FailureTypes.TemplateInvalid"/> with the message of the first issue for a text that does not
     /// parse, or the error of the render.
     /// </returns>
     /// <exception cref="System.Globalization.CultureNotFoundException">The language of the lookup is not the name of a culture.</exception>
-    ValueTask<ErrorOr<string>> RenderAsync(TemplateLookup lookup, string text, TPayload payload, CancellationToken ct);
+    ValueTask<FailureOr<string>> RenderAsync(TemplateLookup lookup, string text, TPayload payload, CancellationToken ct);
 }

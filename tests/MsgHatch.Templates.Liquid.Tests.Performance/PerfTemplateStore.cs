@@ -27,18 +27,18 @@ public sealed class PerfTemplateStore : ITemplateStore
         "Order {{ Name }}: {% render 'Items' %}",
     ];
 
-    private static readonly ValueTask<ErrorOr<TemplateSource?>> _partial = ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(
+    private static readonly ValueTask<FailureOr<TemplateSource?>> _partial = ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(
         new TemplateSource(new TemplateKey($"perf:partial:{_partialName}", 1), "{{ Count }} items")));
 
-    private static readonly ValueTask<ErrorOr<TemplateSource?>> _missing = ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(null));
+    private static readonly ValueTask<FailureOr<TemplateSource?>> _missing = ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(null));
 
-    private readonly ValueTask<ErrorOr<TemplateSource?>>[][] _sources;
+    private readonly ValueTask<FailureOr<TemplateSource?>>[][] _sources;
     private int _next;
 
     private PerfTemplateStore(int versions, string id)
     {
-        _sources = [.. Enumerable.Range(1, versions).Select(version => (ValueTask<ErrorOr<TemplateSource?>>[])
-            [.. _texts.Select((text, part) => ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(
+        _sources = [.. Enumerable.Range(1, versions).Select(version => (ValueTask<FailureOr<TemplateSource?>>[])
+            [.. _texts.Select((text, part) => ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(
                 new TemplateSource(new TemplateKey($"{id}:{part}", version), text))))])];
     }
 
@@ -48,7 +48,7 @@ public sealed class PerfTemplateStore : ITemplateStore
     /// <summary>A store that gives a new version for each of the next <paramref name="lookups"/> lookups.</summary>
     public static PerfTemplateStore NewVersions(int lookups) => new(lookups, $"perf:changing:{Guid.NewGuid():N}");
 
-    public ValueTask<ErrorOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
+    public ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
     {
         if (lookup.Type == TemplatePartials.Type)
         {

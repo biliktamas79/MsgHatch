@@ -175,7 +175,7 @@ public sealed partial class SubscriptionExtensionsUnitTests
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default)
-            .ReturnsForAnyArgs(ErrorOr<IReadOnlyList<Subscription>>.ForValue([TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")))]));
+            .ReturnsForAnyArgs(FailureOr<IReadOnlyList<Subscription>>.ForValue([TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")))]));
         return store;
     }
 
@@ -184,13 +184,13 @@ public sealed partial class SubscriptionExtensionsUnitTests
         var entries = new ConcurrentDictionary<string, IReadOnlyList<Subscription>>(StringComparer.Ordinal);
         var backend = Substitute.For<ISubscriptionCacheBackend>();
         backend.TryGetAsync(default!, default)
-            .ReturnsForAnyArgs(call => ErrorOr<IReadOnlyList<Subscription>?>.ForValue(entries.GetValueOrDefault(call.ArgAt<string>(0))));
+            .ReturnsForAnyArgs(call => FailureOr<IReadOnlyList<Subscription>?>.ForValue(entries.GetValueOrDefault(call.ArgAt<string>(0))));
         backend.SetAsync(default!, default!, default!, default, default)
             .ReturnsForAnyArgs(call => Remember(entries, call.ArgAt<string>(0), call.ArgAt<IReadOnlyList<Subscription>>(1)));
         return backend;
     }
 
-    private static Error? Remember(ConcurrentDictionary<string, IReadOnlyList<Subscription>> entries, string key, IReadOnlyList<Subscription> subscriptions)
+    private static Failure? Remember(ConcurrentDictionary<string, IReadOnlyList<Subscription>> entries, string key, IReadOnlyList<Subscription> subscriptions)
     {
         entries[key] = subscriptions;
         return null;
@@ -198,12 +198,12 @@ public sealed partial class SubscriptionExtensionsUnitTests
 
     private sealed class TypedBackend : ISubscriptionCacheBackend
     {
-        public ValueTask<ErrorOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<FailureOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct) => throw new NotSupportedException();
 
-        public ValueTask<Error?> SetAsync(
+        public ValueTask<Failure?> SetAsync(
             string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags, TimeSpan expiration, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Error?> RemoveByTagAsync(string tag, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<Failure?> RemoveByTagAsync(string tag, CancellationToken ct) => throw new NotSupportedException();
     }
 }

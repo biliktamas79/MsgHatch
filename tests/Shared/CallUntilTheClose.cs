@@ -14,8 +14,8 @@ internal sealed class CallUntilTheClose
 
     public CancellationToken? Token { get; private set; }
 
-    /// <summary>The call ends with <see cref="Errors.OperationCancelled"/>, as a call of the HTTP client ends.</summary>
-    public static CallUntilTheClose Of<T>(ValueTask<ErrorOr<T>> call) => Of(call, ErrorOr<T>.ForError(new Error(Errors.OperationCancelled)));
+    /// <summary>The call ends with <see cref="FailureTypes.OperationCancelled"/>, as a call of the HTTP client ends.</summary>
+    public static CallUntilTheClose Of<T>(ValueTask<FailureOr<T>> call) => Of(call, FailureOr<T>.ForFailure(new Failure(FailureTypes.OperationCancelled)));
 
     /// <summary>The call ends with <paramref name="result"/>, as a call ends that did its work before the close.</summary>
     public static CallUntilTheClose Of<T>(ValueTask<T> call, T result)

@@ -86,7 +86,7 @@ public sealed class ResendExtensionsUnitTests : IDisposable
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
     }
 
     [Fact]

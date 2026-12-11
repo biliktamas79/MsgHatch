@@ -6,13 +6,13 @@ using SQLitePCL;
 namespace MsgHatch.Data.Sqlite;
 
 /// <summary>
-/// The boundary of the database operations of the stores: a store returns an <see cref="Error"/>, and does not throw. A
+/// The boundary of the database operations of the stores: a store returns a <see cref="Failure"/>, and does not throw. A
 /// SQLite failure gives an error type by its <see cref="SqliteException.SqliteErrorCode"/> (D-14 of D385): a read-only
-/// database or a refused permission gives <see cref="Errors.Rejected"/>, a corrupt file or a file that is not a database
-/// gives <see cref="Errors.SerializationFailed"/>, and each other code, for example a busy database after the command
-/// timeout, gives <see cref="Errors.Unavailable"/>. A down state or a subscription that a person changed into an invalid value gives
-/// <see cref="Errors.SerializationFailed"/>. A schema version that is newer than the code gives
-/// <see cref="Errors.UnsupportedVersion"/> (D376). A cancelled token gives <see cref="Errors.OperationCancelled"/> before
+/// database or a refused permission gives <see cref="FailureTypes.Rejected"/>, a corrupt file or a file that is not a database
+/// gives <see cref="FailureTypes.SerializationFailed"/>, and each other code, for example a busy database after the command
+/// timeout, gives <see cref="FailureTypes.Unavailable"/>. A down state or a subscription that a person changed into an invalid value gives
+/// <see cref="FailureTypes.SerializationFailed"/>. A schema version that is newer than the code gives
+/// <see cref="FailureTypes.UnsupportedVersion"/> (D376). A cancelled token gives <see cref="FailureTypes.OperationCancelled"/> before
 /// the operation opens a connection. Microsoft.Data.Sqlite does not stop a busy wait when the token cancels, so a call
 /// that waits for a busy database ends at the busy timeout. The message of each error of an exception is the name of the
 /// exception type and its <see cref="SqliteException.SqliteErrorCode"/>, never the text of the exception (D490). An
@@ -20,11 +20,11 @@ namespace MsgHatch.Data.Sqlite;
 /// </summary>
 internal static class SqliteFailures
 {
-    public static Error? Run(Func<Error?> operation, CancellationToken ct)
+    public static Failure? Run(Func<Failure?> operation, CancellationToken ct)
     {
         if (ct.IsCancellationRequested)
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
 
         try
@@ -37,11 +37,11 @@ internal static class SqliteFailures
         }
     }
 
-    public static ErrorOr<T> Run<T>(Func<ErrorOr<T>> operation, CancellationToken ct)
+    public static FailureOr<T> Run<T>(Func<FailureOr<T>> operation, CancellationToken ct)
     {
         if (ct.IsCancellationRequested)
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
 
         try
@@ -54,19 +54,19 @@ internal static class SqliteFailures
         }
     }
 
-    private static Error? ErrorOf(Exception exception) => exception switch
+    private static Failure? ErrorOf(Exception exception) => exception switch
     {
-        SqliteException sqlite => new Error(TypeOf(sqlite), StoreErrorTexts.Of(exception, sqlite.SqliteErrorCode), exception),
-        JsonException json => new Error(Errors.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
-        FormatException or ArgumentException => new Error(Errors.SerializationFailed, StoreErrorTexts.Of(exception), exception),
-        InvalidDataException => new Error(Errors.UnsupportedVersion, exception.Message, exception),
+        SqliteException sqlite => new Failure(TypeOf(sqlite), StoreErrorTexts.Of(exception, sqlite.SqliteErrorCode), exception),
+        JsonException json => new Failure(FailureTypes.SerializationFailed, StoreErrorTexts.OfJson(json), exception),
+        FormatException or ArgumentException => new Failure(FailureTypes.SerializationFailed, StoreErrorTexts.Of(exception), exception),
+        InvalidDataException => new Failure(FailureTypes.UnsupportedVersion, exception.Message, exception),
         _ => null,
     };
 
-    private static ErrorType TypeOf(SqliteException exception) => (exception.SqliteErrorCode & 0xFF) switch
+    private static FailureType TypeOf(SqliteException exception) => (exception.SqliteErrorCode & 0xFF) switch
     {
-        raw.SQLITE_READONLY or raw.SQLITE_PERM or raw.SQLITE_AUTH => Errors.Rejected,
-        raw.SQLITE_CORRUPT or raw.SQLITE_NOTADB => Errors.SerializationFailed,
-        _ => Errors.Unavailable,
+        raw.SQLITE_READONLY or raw.SQLITE_PERM or raw.SQLITE_AUTH => FailureTypes.Rejected,
+        raw.SQLITE_CORRUPT or raw.SQLITE_NOTADB => FailureTypes.SerializationFailed,
+        _ => FailureTypes.Unavailable,
     };
 }

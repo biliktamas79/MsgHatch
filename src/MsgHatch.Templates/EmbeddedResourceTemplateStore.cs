@@ -40,15 +40,15 @@ public sealed class EmbeddedResourceTemplateStore : ITemplateStore
     public string RenderVersion(long version) => "Built in";
 
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
+    public ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
     {
         try
         {
-            return ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(_sources.TryGetValue(lookup, out var source) ? source : Read(lookup)));
+            return ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(_sources.TryGetValue(lookup, out var source) ? source : Read(lookup)));
         }
         catch (Exception exception) when (exception is IOException or BadImageFormatException)
         {
-            return ValueTask.FromResult<ErrorOr<TemplateSource?>>(new Error(Errors.Unavailable, exception.Message, exception));
+            return ValueTask.FromResult<FailureOr<TemplateSource?>>(new Failure(FailureTypes.Unavailable, exception.Message, exception));
         }
     }
 

@@ -126,8 +126,8 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
         var key = new TemplateKey(Guid.NewGuid().ToString(), 7);
         var store = Substitute.For<ITemplateStore>();
         store.FindAsync(default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(new TemplateSource(key, firstText))),
-            ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(new TemplateSource(key, "Second"))));
+            ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(new TemplateSource(key, firstText))),
+            ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(new TemplateSource(key, "Second"))));
         var engine = EngineWith(tenantStore: null, store);
         await engine.PrepareAsync(ARequest(), Ct);
 
@@ -234,8 +234,8 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
         var id = Guid.NewGuid().ToString();
         var store = Substitute.For<ITemplateStore>();
         store.FindAsync(default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(new TemplateSource(new(id, 1), "First"))),
-            ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(new TemplateSource(new(id, 2), secondText))));
+            ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(new TemplateSource(new(id, 1), "First"))),
+            ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(new TemplateSource(new(id, 2), secondText))));
         var engine = EngineWith(tenantStore: null, store);
         await engine.PrepareAsync(ARequest(), Ct);
 
@@ -402,7 +402,7 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
     public async Task PrepareAsync_StoreError_GivesTheErrorAndLooksUpNoOtherTemplate()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var stores = new FallbackStores(_tenantWithScope) { TenantError = error };
         await using var host = new EngineHost(stores.Tenant, stores.Shared);
 
@@ -410,7 +410,7 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
         var result = await host.Engine(_t1).PrepareAsync(ARequest("hu") with { Scope = "acme" }, Ct);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         Assert.Equal(["tenant:hu:acme"], stores.Lookups);
     }
 
@@ -432,16 +432,16 @@ public sealed class PlaceholderTemplateEngineUnitTests(PlaceholderTemplateTestDa
     private static ITemplateStore AStoreWith(TemplateSource source)
     {
         var store = Substitute.For<ITemplateStore>();
-        store.FindAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(source)));
+        store.FindAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(source)));
         return store;
     }
 
     private static async Task<string> OutcomeOfAsync(ITemplateEngine<OrderEmail> engine, TemplateRequest request, string name = "Client 1")
     {
         var template = await engine.PrepareAsync(request, Ct);
-        if (template.IsError)
+        if (template.IsFailure)
         {
-            return template.Error.Type.Code.ToString(CultureInfo.InvariantCulture);
+            return template.Failure.Type.Code.ToString(CultureInfo.InvariantCulture);
         }
 
         var rendered = await template.Value.RenderAsync(

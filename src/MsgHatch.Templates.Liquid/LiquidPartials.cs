@@ -30,8 +30,8 @@ internal sealed class LiquidPartials(TemplateSelector selector, string language,
     /// <summary>Gives a render these partials.</summary>
     public void AddTo(TemplateContext context) => context.AmbientValues[_partialsKey] = this;
 
-    /// <summary>Gets the error of a template store that a partial lookup of the render got, so a render gives it in place of <c>Errors.TemplateInvalid</c>.</summary>
-    public static Error? StoreErrorOf(TemplateContext context) => context.AmbientValues.GetValueOrDefault(_storeErrorKey) as Error;
+    /// <summary>Gets the error of a template store that a partial lookup of the render got, so a render gives it in place of <c>FailureTypes.TemplateInvalid</c>.</summary>
+    public static Failure? StoreErrorOf(TemplateContext context) => context.AmbientValues.GetValueOrDefault(_storeErrorKey) as Failure;
 
     private async ValueTask<TemplateSourceInfo> FindAsync(string name, TemplateContext context, CancellationToken ct)
     {
@@ -42,9 +42,9 @@ internal sealed class LiquidPartials(TemplateSelector selector, string language,
         }
 
         var match = await selector.FindAsync(new TemplateRequest(TemplatePartials.Type, language, scope, name, kind), ct);
-        if (match.IsError)
+        if (match.IsFailure)
         {
-            KeepStoreError(match.Error, context);
+            KeepStoreError(match.Failure, context);
             throw new FluidException(
                 $"The template renders the {kind} partial {name}, but no template store has it in the language {language} or the default language. Save it as a template of the message type {TemplatePartials.Type.Name}.");
         }
@@ -56,9 +56,9 @@ internal sealed class LiquidPartials(TemplateSelector selector, string language,
             string.Create(CultureInfo.InvariantCulture, $"{LiquidTemplateCache.NumberOf(match.Value, maxEntries)}|{source.Key.Id}|{source.Key.Version}"));
     }
 
-    private static void KeepStoreError(Error error, TemplateContext context)
+    private static void KeepStoreError(Failure error, TemplateContext context)
     {
-        if (error.Type != Errors.NotFound)
+        if (error.Type != FailureTypes.NotFound)
         {
             context.AmbientValues[_storeErrorKey] = error;
         }

@@ -50,9 +50,9 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
 
     public static TheoryData<int, LogLevel> LevelRows => new()
     {
-        { Errors.Unavailable.Code, LogLevel.Warning },
-        { Errors.Conflict.Code, LogLevel.Error },
-        { Errors.OperationCancelled.Code, LogLevel.Information },
+        { FailureTypes.Unavailable.Code, LogLevel.Warning },
+        { FailureTypes.Conflict.Code, LogLevel.Error },
+        { FailureTypes.OperationCancelled.Code, LogLevel.Information },
     };
 
     [Theory]
@@ -69,7 +69,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(ManagerRecords(provider));
-        Assert.Equal((operation, (Error?)null, LogLevel.Debug, eventId, (string?)null), (operation, error, record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
+        Assert.Equal((operation, (Failure?)null, LogLevel.Debug, eventId, (string?)null), (operation, error, record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
     }
 
     [Theory]
@@ -77,7 +77,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     public async Task Operation_ErrorOfTheStore_ReturnsItAndLogsAWarningWithItsEventId(string operation, int eventId)
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(error));
         await using var scope = provider.CreateAsyncScope();
 
@@ -94,8 +94,8 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     public async Task GetSubscriptionsAsync_ErrorOfTheStore_LogsTheLevelOfTheError(int errorCode, LogLevel level)
     {
         // Arrange
-        var errorType = new[] { Errors.Unavailable, Errors.Conflict, Errors.OperationCancelled }.Single(type => type.Code == errorCode);
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(errorType)));
+        var errorType = new[] { FailureTypes.Unavailable, FailureTypes.Conflict, FailureTypes.OperationCancelled }.Single(type => type.Code == errorCode);
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Failure(errorType)));
         await using var scope = provider.CreateAsyncScope();
 
         // Act
@@ -131,7 +131,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     public async Task QueryWithFilters_ErrorOfTheStore_LogsTheIdsOfTheFilters_D37(string operation, int eventId)
     {
         // Arrange
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(Errors.Unavailable)));
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Failure(FailureTypes.Unavailable)));
         await using var scope = provider.CreateAsyncScope();
 
         // Act
@@ -184,7 +184,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     public async Task Command_ErrorOfTheStore_LogsTheTypeTheChannelAndTheOwnerOfTheDraft_D37(string operation, int eventId, string type)
     {
         // Arrange
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Error(Errors.Unavailable)));
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), store: _ => AFailingStore(new Failure(FailureTypes.Unavailable)));
         await using var scope = provider.CreateAsyncScope();
 
         // Act
@@ -264,16 +264,16 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         var query = new SubscriptionQuery(_filters.Type, _filters.Company, _filters.User);
         _ = operation switch
         {
-            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(_filters.Type, _filters.Company, _filters.User), Ct)).Error,
-            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(query, Ct)).Error,
-            _ => (await queries.CountSubscriptionsAsync(query, Ct)).Error,
+            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(_filters.Type, _filters.Company, _filters.User), Ct)).Failure,
+            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(query, Ct)).Failure,
+            _ => (await queries.CountSubscriptionsAsync(query, Ct)).Failure,
         };
     }
 
     private static List<FakeLogRecord> ManagerRecords(IServiceProvider provider) =>
         [.. provider.LogRecords().Where(static record => record.Id.Id is (>= 1120 and <= 1133) or 1142 or 1143)];
 
-    private static ISubscriptionStore AFailingStore(Error error)
+    private static ISubscriptionStore AFailingStore(Failure error)
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(error);
@@ -286,20 +286,20 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         return store;
     }
 
-    private static async Task<Error?> CallAsync(IServiceProvider services, string operation)
+    private static async Task<Failure?> CallAsync(IServiceProvider services, string operation)
     {
         var queries = services.GetRequiredService<ISubscriptionQueries>();
         var commands = services.GetRequiredService<ISubscriptionCommands>();
         var draft = _draft;
         return operation switch
         {
-            "GetChannels" => (await queries.GetChannelsAsync(Ct)).Error,
-            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(), Ct)).Error,
-            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(new SubscriptionQuery(), Ct)).Error,
-            "CountSubscriptions" => (await queries.CountSubscriptionsAsync(new SubscriptionQuery(), Ct)).Error,
-            "GetSubscription" => (await queries.GetSubscriptionAsync(Scenario.S6.Id, Ct)).Error,
-            "Create" => (await commands.CreateAsync(draft with { Type = new MessageType("A") }, Ct)).Error,
-            "Update" => (await commands.UpdateAsync(Scenario.S6.Id, 1, draft, Ct)).Error,
+            "GetChannels" => (await queries.GetChannelsAsync(Ct)).Failure,
+            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(), Ct)).Failure,
+            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(new SubscriptionQuery(), Ct)).Failure,
+            "CountSubscriptions" => (await queries.CountSubscriptionsAsync(new SubscriptionQuery(), Ct)).Failure,
+            "GetSubscription" => (await queries.GetSubscriptionAsync(Scenario.S6.Id, Ct)).Failure,
+            "Create" => (await commands.CreateAsync(draft with { Type = new MessageType("A") }, Ct)).Failure,
+            "Update" => (await commands.UpdateAsync(Scenario.S6.Id, 1, draft, Ct)).Failure,
             _ => await commands.DeleteAsync(Scenario.S7.Id, Ct),
         };
     }

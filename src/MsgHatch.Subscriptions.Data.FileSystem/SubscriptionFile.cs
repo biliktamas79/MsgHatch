@@ -29,15 +29,15 @@ internal sealed record SubscriptionFile(
 {
     private const int _currentSchemaVersion = 1;
 
-    public static ErrorOr<SubscriptionFile> From(Subscription subscription, TenantId? tenant, ChannelSettingsJson settingsJson)
+    public static FailureOr<SubscriptionFile> From(Subscription subscription, TenantId? tenant, ChannelSettingsJson settingsJson)
     {
         SerializedSettings? settings = null;
         if (subscription.Settings is { } value)
         {
             var serialized = settingsJson.Serialize(subscription.Channel.GetValueOrDefault(), value);
-            if (serialized.IsError)
+            if (serialized.IsFailure)
             {
-                return serialized.Error!;
+                return serialized.Failure!;
             }
 
             settings = serialized.Value;
@@ -53,12 +53,12 @@ internal sealed record SubscriptionFile(
     /// <summary>Gives the subscription of the file.</summary>
     /// <exception cref="JsonException">The owner does not match its level.</exception>
     /// <exception cref="ArgumentException">An id or a name in the file is not valid.</exception>
-    public ErrorOr<Subscription> ToSubscription(ChannelSettingsJson settingsJson)
+    public FailureOr<Subscription> ToSubscription(ChannelSettingsJson settingsJson)
     {
         if (SchemaVersion > _currentSchemaVersion)
         {
-            return new Error(
-                Errors.UnsupportedVersion,
+            return new Failure(
+                FailureTypes.UnsupportedVersion,
                 $"The schema version {SchemaVersion} of the file of subscription {Id} is newer than the code, which reads versions up to {_currentSchemaVersion}. Update the code to read it.");
         }
 
@@ -66,9 +66,9 @@ internal sealed record SubscriptionFile(
         if (Settings is { } element)
         {
             var read = settingsJson.Deserialize(SettingsType ?? string.Empty, SettingsVersion ?? 0, element.GetRawText());
-            if (read.IsError)
+            if (read.IsFailure)
             {
-                return read.Error!;
+                return read.Failure!;
             }
 
             settings = read.Value;

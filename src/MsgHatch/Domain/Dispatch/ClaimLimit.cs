@@ -15,7 +15,7 @@ internal static class ClaimLimit
 
     public static bool IsReached(DeliveryState delivery) => delivery.ClaimCount - delivery.TryCount > MaxClaimsWithNoTry;
 
-    /// <summary>The text of <see cref="Errors.TooManyClaims"/> for a message at the limit, with the rule and its data (D397).</summary>
+    /// <summary>The text of <see cref="FailureTypes.TooManyClaims"/> for a message at the limit, with the rule and its data (D397).</summary>
     public static string TextOf(DeliveryState delivery) =>
         string.Create(
             CultureInfo.InvariantCulture,

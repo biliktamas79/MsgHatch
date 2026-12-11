@@ -33,7 +33,7 @@ public sealed partial class LiquidTemplateTestData : ITemplateTestData, IAsyncDi
     {
         Store = Substitute.For<ITemplateStore>();
         Store.FindAsync(default, default).ReturnsForAnyArgs(call =>
-            ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(_templates.GetValueOrDefault(call.ArgAt<TemplateLookup>(0)))));
+            ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(_templates.GetValueOrDefault(call.ArgAt<TemplateLookup>(0)))));
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.DefaultLanguage = "en")
             .UseTemplateStore(_ => Store)

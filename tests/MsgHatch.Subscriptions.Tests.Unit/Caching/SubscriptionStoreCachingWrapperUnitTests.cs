@@ -235,7 +235,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     public async Task FindForDeliveryAsync_InnerError_ReturnsTheSameErrorAndSetsNothing()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var store = AStoreThatFailsToFind(error);
         var backend = ABackend();
         await using var provider = BuildWith(store, backend);
@@ -244,7 +244,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var result = await StoreOf(provider).FindForDeliveryAsync(_a, [_acmeId], [_user1Id], Ct);
 
         // Assert
-        Assert.Equal((true, 0), (ReferenceEquals(error, result.Error), SetCalls(backend).Length));
+        Assert.Equal((true, 0), (ReferenceEquals(error, result.Failure), SetCalls(backend).Length));
         await store.Received(1).FindForDeliveryAsync(_a, CompaniesAre(_acmeId), UsersAre(_user1Id), Ct);
     }
 
@@ -278,7 +278,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var result = await StoreOf(provider).FindForDeliveryAsync(_a, [], [_user1Id], Ct);
 
         // Assert
-        Assert.Equal((false, "default, user1"), (result.IsError, Names(result.Value)));
+        Assert.Equal((false, "default, user1"), (result.IsFailure, Names(result.Value)));
         await store.Received(1).FindForDeliveryAsync(_a, CompaniesAre(), UsersAre(_user1Id), Ct);
         await backend.Received(1).SetAsync($"{_t1}:A:d", SubscriptionsAre(_default), TagsAre(_t1, $"{_t1}:d"), TimeSpan.FromMinutes(1), Ct);
         await backend.Received(1).SetAsync($"{_t1}:A:u:1", SubscriptionsAre(_user1), TagsAre(_t1, $"{_t1}:u:1"), TimeSpan.FromMinutes(1), Ct);
@@ -347,11 +347,11 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         // Arrange
         var store = AStore(_user1);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<ErrorOr<IReadOnlyList<Subscription>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<FailureOr<IReadOnlyList<Subscription>>>(TaskCreationOptions.RunContinuationsAsynchronously);
         store.FindForDeliveryAsync(default, default!, default!, Ct).ReturnsForAnyArgs(_ =>
         {
             started.SetResult();
-            return new ValueTask<ErrorOr<IReadOnlyList<Subscription>>>(release.Task);
+            return new ValueTask<FailureOr<IReadOnlyList<Subscription>>>(release.Task);
         });
         var backend = ABackend(($"{_t1}:A:d", []));
         await using var provider = BuildWith(store, backend);
@@ -361,7 +361,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
 
         // Act
         await wrapper.AddAsync(_user1, Ct);
-        release.SetResult(ErrorOr<IReadOnlyList<Subscription>>.ForValue([]));
+        release.SetResult(FailureOr<IReadOnlyList<Subscription>>.ForValue([]));
         await read.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
         // Assert
@@ -399,7 +399,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var error = await ChangeAsync(StoreOf(provider), operation);
 
         // Assert
-        Assert.Equal((operation, (Error?)null, $"{_t1}:u:1"), (operation, error, string.Join(", ", RemovedTags(backend))));
+        Assert.Equal((operation, (Failure?)null, $"{_t1}:u:1"), (operation, error, string.Join(", ", RemovedTags(backend))));
         await ReceivedOneChangeOfUser1Async(store, operation);
     }
 
@@ -408,7 +408,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     public async Task Change_InnerError_ReturnsTheSameErrorAndRemovesNothing(string operation)
     {
         // Arrange
-        var error = new Error(Errors.Conflict);
+        var error = new Failure(FailureTypes.Conflict);
         var store = AStoreThatFailsToChange(error);
         var backend = ABackend();
         await using var provider = BuildWith(store, backend);
@@ -425,7 +425,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     public async Task DeleteAsync_ReadError_ReturnsTheSameErrorAndDeletesNothing()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var store = AStoreThatFailsToRead(error);
         var backend = ABackend();
         await using var provider = BuildWith(store, backend);
@@ -526,28 +526,28 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     private static ISubscriptionStore AStore(params Subscription[] subscriptions)
     {
         var store = Substitute.For<ISubscriptionStore>();
-        store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<Subscription>>.ForValue(subscriptions));
-        store.QueryAsync(default!, default).ReturnsForAnyArgs(ErrorOr<SubscriptionPage>.ForValue(new SubscriptionPage(subscriptions, Next: null)));
-        store.CountAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(subscriptions)));
-        store.GetAsync(default, default).ReturnsForAnyArgs(ErrorOr<Subscription?>.ForValue(subscriptions.FirstOrDefault()));
+        store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(FailureOr<IReadOnlyList<Subscription>>.ForValue(subscriptions));
+        store.QueryAsync(default!, default).ReturnsForAnyArgs(FailureOr<SubscriptionPage>.ForValue(new SubscriptionPage(subscriptions, Next: null)));
+        store.CountAsync(default!, default).ReturnsForAnyArgs(FailureOr<IReadOnlyList<SubscriptionCount>>.ForValue(SubscriptionCount.Of(subscriptions)));
+        store.GetAsync(default, default).ReturnsForAnyArgs(FailureOr<Subscription?>.ForValue(subscriptions.FirstOrDefault()));
         return store;
     }
 
-    private static ISubscriptionStore AStoreThatFailsToFind(Error error)
+    private static ISubscriptionStore AStoreThatFailsToFind(Failure error)
     {
         var store = AStore();
         store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(error);
         return store;
     }
 
-    private static ISubscriptionStore AStoreThatFailsToRead(Error error)
+    private static ISubscriptionStore AStoreThatFailsToRead(Failure error)
     {
         var store = AStore(_user1);
         store.GetAsync(default, default).ReturnsForAnyArgs(error);
         return store;
     }
 
-    private static ISubscriptionStore AStoreThatFailsToChange(Error error)
+    private static ISubscriptionStore AStoreThatFailsToChange(Failure error)
     {
         var store = AStore(_user1);
         store.AddAsync(default!, default).ReturnsForAnyArgs(error);
@@ -561,16 +561,16 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var entries = cached.ToDictionary(static entry => entry.Key, static entry => (IReadOnlyList<Subscription>)entry.Subscriptions);
         var backend = Substitute.For<ISubscriptionCacheBackend>();
         backend.TryGetAsync(default!, default)
-            .ReturnsForAnyArgs(call => ErrorOr<IReadOnlyList<Subscription>?>.ForValue(entries.GetValueOrDefault(call.ArgAt<string>(0))));
+            .ReturnsForAnyArgs(call => FailureOr<IReadOnlyList<Subscription>?>.ForValue(entries.GetValueOrDefault(call.ArgAt<string>(0))));
         return backend;
     }
 
     private static ISubscriptionCacheBackend ABackendThatFailsIn(string operation)
     {
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var backend = Substitute.For<ISubscriptionCacheBackend>();
         backend.TryGetAsync(default!, default)
-            .ReturnsForAnyArgs(operation == nameof(ISubscriptionCacheBackend.TryGetAsync) ? error : ErrorOr<IReadOnlyList<Subscription>?>.ForValue(null));
+            .ReturnsForAnyArgs(operation == nameof(ISubscriptionCacheBackend.TryGetAsync) ? error : FailureOr<IReadOnlyList<Subscription>?>.ForValue(null));
         backend.SetAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(operation == nameof(ISubscriptionCacheBackend.SetAsync) ? error : null);
         backend.RemoveByTagAsync(default!, default).ReturnsForAnyArgs(operation == nameof(ISubscriptionCacheBackend.RemoveByTagAsync) ? error : null);
         return backend;
@@ -582,7 +582,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         _ => Names([(await store.GetAsync(_user1.Id, Ct)).Value!]),
     };
 
-    private static async Task<Error?> ChangeAsync(ISubscriptionStore store, string operation) => operation switch
+    private static async Task<Failure?> ChangeAsync(ISubscriptionStore store, string operation) => operation switch
     {
         "Add" => await store.AddAsync(_user1, Ct),
         "Update" => await store.UpdateAsync(_user1 with { Revision = 2 }, 1, Ct),

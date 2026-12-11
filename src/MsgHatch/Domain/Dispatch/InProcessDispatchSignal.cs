@@ -15,14 +15,14 @@ public sealed class InProcessDispatchSignal : IDispatchSignal
     private readonly ConcurrentDictionary<DispatchTopic, Channel<bool>> _topics = new();
 
     /// <inheritdoc />
-    public ValueTask<Error?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
+    public ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
     {
         QueueOf(topic).Writer.TryWrite(true);
-        return ValueTask.FromResult<Error?>(null);
+        return ValueTask.FromResult<Failure?>(null);
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct)
+    public async ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct)
     {
         try
         {
@@ -31,7 +31,7 @@ public sealed class InProcessDispatchSignal : IDispatchSignal
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
     }
 

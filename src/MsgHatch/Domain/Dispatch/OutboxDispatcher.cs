@@ -58,20 +58,20 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
     public async ValueTask RunAsync(CancellationToken ct) =>
         await Task.WhenAll(loops.Select(loop => loop.RunAsync(ct).AsTask()));
 
-    public ValueTask<ErrorOr<DispatchSummary>> DispatchPendingAsync(int batchSize, CancellationToken ct) =>
+    public ValueTask<FailureOr<DispatchSummary>> DispatchPendingAsync(int batchSize, CancellationToken ct) =>
         batchSize < 1
-            ? ValueTask.FromResult<ErrorOr<DispatchSummary>>(new Error(Errors.ValidationFailed, $"batchSize must be 1 or more. It is {batchSize}."))
+            ? ValueTask.FromResult<FailureOr<DispatchSummary>>(new Failure(FailureTypes.ValidationFailed, $"batchSize must be 1 or more. It is {batchSize}."))
             : Boundary.RunAsync(() => DispatchEachChannelAsync(batchSize, ct), ct);
 
-    private async ValueTask<ErrorOr<DispatchSummary>> DispatchEachChannelAsync(int batchSize, CancellationToken ct)
+    private async ValueTask<FailureOr<DispatchSummary>> DispatchEachChannelAsync(int batchSize, CancellationToken ct)
     {
         var total = default(DispatchSummary);
         foreach (var loop in loops)
         {
             var summary = await loop.RunOnceAsync(batchSize, ct);
-            if (summary.IsError)
+            if (summary.IsFailure)
             {
-                return summary.Error;
+                return summary.Failure;
             }
 
             total = new DispatchSummary(

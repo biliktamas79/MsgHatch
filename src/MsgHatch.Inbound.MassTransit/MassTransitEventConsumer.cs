@@ -34,9 +34,9 @@ internal sealed class MassTransitEventConsumer<TEvent>(
     public async Task Consume(ConsumeContext<TEvent> context)
     {
         var messageContext = MessageContextOf(context);
-        if (messageContext.IsError)
+        if (messageContext.IsFailure)
         {
-            throw Failure(messageContext.Error!, context.MessageId);
+            throw Failure(messageContext.Failure!, context.MessageId);
         }
 
         var error = options.Value.Mode == MassTransitInboundMode.Accept
@@ -48,25 +48,25 @@ internal sealed class MassTransitEventConsumer<TEvent>(
         }
     }
 
-    private async ValueTask<Error?> ProcessAsync(ConsumeContext<TEvent> context, MessageContext messageContext)
+    private async ValueTask<Failure?> ProcessAsync(ConsumeContext<TEvent> context, MessageContext messageContext)
     {
         var result = await notifications.ProcessAsync(context.Message, messageContext, context.CancellationToken);
-        return result.IsError ? result.Error : null;
+        return result.IsFailure ? result.Failure : null;
     }
 
-    private async ValueTask<Error?> AcceptAsync(ConsumeContext<TEvent> context, MessageContext messageContext)
+    private async ValueTask<Failure?> AcceptAsync(ConsumeContext<TEvent> context, MessageContext messageContext)
     {
         var inboxId = await notifications.AcceptAsync(context.Message, messageContext, context.CancellationToken);
-        return inboxId.IsError ? inboxId.Error : null;
+        return inboxId.IsFailure ? inboxId.Failure : null;
     }
 
     /// <summary>
     /// A cancel of the consume context is a stop of the bus, not a failure of the message, so it gives
     /// <see cref="OperationCanceledException"/> with the token of the consume context (D420).
     /// </summary>
-    private static InvalidOperationException FailureOfTheCall(Error error, ConsumeContext context)
+    private static InvalidOperationException FailureOfTheCall(Failure error, ConsumeContext context)
     {
-        if (error.Type == Errors.OperationCancelled)
+        if (error.Type == FailureTypes.OperationCancelled)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
         }
@@ -74,25 +74,25 @@ internal sealed class MassTransitEventConsumer<TEvent>(
         return Failure(error, context.MessageId);
     }
 
-    private ErrorOr<MessageContext> MessageContextOf(ConsumeContext<TEvent> context)
+    private FailureOr<MessageContext> MessageContextOf(ConsumeContext<TEvent> context)
     {
         if (context.MessageId is not { } messageId)
         {
             _logger.MessageIdMissing(_eventType);
-            return new Error(Errors.ValidationFailed, $"A MassTransit message of the event type {_eventType} must have a message id. It has none.");
+            return new Failure(FailureTypes.ValidationFailed, $"A MassTransit message of the event type {_eventType} must have a message id. It has none.");
         }
 
         var tenantId = TenantOf(context, messageId);
-        if (tenantId.IsError)
+        if (tenantId.IsFailure)
         {
-            return tenantId.Error!;
+            return tenantId.Failure!;
         }
 
         var flags = FlagsOf(context, messageId);
-        return flags.IsError ? flags.Error! : new MessageContext(messageId, tenantId.Value, flags.Value);
+        return flags.IsFailure ? flags.Failure! : new MessageContext(messageId, tenantId.Value, flags.Value);
     }
 
-    private ErrorOr<TenantId?> TenantOf(ConsumeContext<TEvent> context, Guid messageId)
+    private FailureOr<TenantId?> TenantOf(ConsumeContext<TEvent> context, Guid messageId)
     {
         if (tenant is not null)
         {
@@ -106,10 +106,10 @@ internal sealed class MassTransitEventConsumer<TEvent>(
         }
 
         var tenantId = TenantId.Create(header);
-        return tenantId.IsError ? HeaderInvalid(messageId, _tenantHeader, "a valid tenant id") : tenantId.Value;
+        return tenantId.IsFailure ? HeaderInvalid(messageId, _tenantHeader, "a valid tenant id") : tenantId.Value;
     }
 
-    private ErrorOr<MessageFlags> FlagsOf(ConsumeContext<TEvent> context, Guid messageId) =>
+    private FailureOr<MessageFlags> FlagsOf(ConsumeContext<TEvent> context, Guid messageId) =>
         HeaderOf(context, _testHeader) switch
         {
             null => MessageFlags.None,
@@ -121,13 +121,13 @@ internal sealed class MassTransitEventConsumer<TEvent>(
     private static string? HeaderOf(ConsumeContext context, string name) =>
         context.Headers.TryGetHeader(name, out var value) ? value?.ToString() ?? "" : null;
 
-    private Error HeaderInvalid(Guid messageId, string header, string rule)
+    private Failure HeaderInvalid(Guid messageId, string header, string rule)
     {
         _logger.HeaderInvalid(messageId, _eventType, header);
-        return new Error(Errors.ValidationFailed, $"The header {header} of the MassTransit message {messageId} must hold {rule}. It holds another value.");
+        return new Failure(FailureTypes.ValidationFailed, $"The header {header} of the MassTransit message {messageId} must hold {rule}. It holds another value.");
     }
 
-    private static InvalidOperationException Failure(Error error, Guid? messageId)
+    private static InvalidOperationException Failure(Failure error, Guid? messageId)
     {
         var exception = new InvalidOperationException(
             $"MsgHatch could not take the MassTransit message {messageId?.ToString() ?? "with no message id"} of the event type {_eventType}, because of the error {error.Type.Name} ({error.Type.Code}).",

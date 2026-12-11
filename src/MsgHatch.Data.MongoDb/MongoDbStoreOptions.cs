@@ -33,7 +33,7 @@ public sealed class MongoDbStoreOptions
 
     /// <summary>
     /// The time that the server waits for the majority of the replica set to confirm a write (<c>wtimeout</c>), from 1
-    /// second to 10 minutes. A write that the majority does not confirm in this time gives <c>Errors.Unavailable</c>, and a
+    /// second to 10 minutes. A write that the majority does not confirm in this time gives <c>FailureTypes.Unavailable</c>, and a
     /// claim gives its documents back (D536, D537).
     /// </summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The source-generated validator checks this rule with its own copy of the attribute, with no reflection.")]

@@ -21,14 +21,14 @@ internal sealed class BrokerChannelSettingsValidator : IChannelSettingsValidator
     public ChannelId Channel => BrokerChannel.Id;
 
     /// <inheritdoc/>
-    public Error? Validate(ChannelSettings settings, ChannelFeatures features) => settings switch
+    public Failure? Validate(ChannelSettings settings, ChannelFeatures features) => settings switch
     {
         BrokerChannelSettings { Headers: { } headers } => HeadersError(headers),
         BrokerChannelSettings => null,
         _ => Failed($"The settings of a broker route must be {nameof(BrokerChannelSettings)}. They are {settings.GetType().Name}."),
     };
 
-    private static Error? HeadersError(IReadOnlyDictionary<string, string> headers)
+    private static Failure? HeadersError(IReadOnlyDictionary<string, string> headers)
     {
         if (headers.Count > _maxHeaders)
         {
@@ -46,7 +46,7 @@ internal sealed class BrokerChannelSettingsValidator : IChannelSettingsValidator
         return null;
     }
 
-    private static Error? NameError(string name) => name switch
+    private static Failure? NameError(string name) => name switch
     {
         _ when string.IsNullOrWhiteSpace(name) => Failed("A header name of a broker route must not be empty or white space."),
         { Length: > _maxNameLength } => Failed(
@@ -56,7 +56,7 @@ internal sealed class BrokerChannelSettingsValidator : IChannelSettingsValidator
         _ => null,
     };
 
-    private static Error? ValueError(string name, string? value) => value switch
+    private static Failure? ValueError(string name, string? value) => value switch
     {
         null => Failed($"The header {name} of a broker route must have a value. Its value is null."),
         { Length: > _maxValueLength } => Failed(
@@ -64,5 +64,5 @@ internal sealed class BrokerChannelSettingsValidator : IChannelSettingsValidator
         _ => null,
     };
 
-    private static Error Failed(string description) => new(Errors.ValidationFailed, description);
+    private static Failure Failed(string description) => new(FailureTypes.ValidationFailed, description);
 }

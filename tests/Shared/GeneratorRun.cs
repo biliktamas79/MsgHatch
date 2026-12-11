@@ -17,7 +17,7 @@ internal sealed record GeneratorRun(
     private static readonly MetadataReference[] _references =
     [
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Concat([typeof(PlaceholderPayloadAttribute).Assembly.Location, typeof(TemplateEndpointJson).Assembly.Location, typeof(Api.Contracts.ErrorTypeBody).Assembly.Location])
+            .Concat([typeof(PlaceholderPayloadAttribute).Assembly.Location, typeof(TemplateEndpointJson).Assembly.Location, typeof(Api.Contracts.FailureTypeBody).Assembly.Location])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(static path => MetadataReference.CreateFromFile(path)),
     ];

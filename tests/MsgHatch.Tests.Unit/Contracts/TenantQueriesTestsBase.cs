@@ -76,7 +76,7 @@ public abstract class TenantQueriesTestsBase<T>
         var page = await host.Service(TenantKey.None).GetTenantsAsync(query, Ct);
 
         // Assert
-        Assert.Equal((limit, valid ? null : Errors.ValidationFailed, valid ? 1 : 0), (limit, page.IsError ? page.Error!.Type : null, store.ReceivedCalls().Count()));
+        Assert.Equal((limit, valid ? null : FailureTypes.ValidationFailed, valid ? 1 : 0), (limit, page.IsFailure ? page.Failure!.Type : null, store.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public abstract class TenantQueriesTestsBase<T>
         var page = await host.Service(TenantKey.None).GetTenantsAsync(query, Ct);
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed, 0), (page.Error?.Type, store.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.ValidationFailed, 0), (page.Failure?.Type, store.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -104,21 +104,21 @@ public abstract class TenantQueriesTestsBase<T>
         var page = await host.Service(TenantKey.None).GetTenantsAsync(new TenantQuery(), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound.Code, page.Error?.Type.Code);
+        Assert.Equal(FailureTypes.NotFound.Code, page.Failure?.Type.Code);
     }
 
     [Fact]
     public async Task GetTenantsAsync_ErrorOfTheStore_GivesThatErrorType()
     {
         // Arrange
-        var store = TenantTestHost.AStore(new Error(Errors.Unavailable, "The store is not available."));
+        var store = TenantTestHost.AStore(new Failure(FailureTypes.Unavailable, "The store is not available."));
         await using var host = await StartAsync(services => TenantTestHost.AddTenantsOn(services, store));
 
         // Act
         var page = await host.Service(TenantKey.None).GetTenantsAsync(new TenantQuery(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable.Code, page.Error?.Type.Code);
+        Assert.Equal(FailureTypes.Unavailable.Code, page.Failure?.Type.Code);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public abstract class TenantQueriesTestsBase<T>
         var stored = await host.Service(TenantKey.None).GetTenantAsync(new TenantId("North"), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound.Code, stored.Error?.Type.Code);
+        Assert.Equal(FailureTypes.NotFound.Code, stored.Failure?.Type.Code);
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public abstract class TenantQueriesTestsBase<T>
         var stored = await host.Service(TenantKey.None).GetTenantAsync(tenant, Ct);
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed, 0), (stored.Error?.Type, store.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.ValidationFailed, 0), (stored.Failure?.Type, store.ReceivedCalls().Count()));
     }
 
     /// <summary>Starts a host of the implementation, whose server has the services of a test.</summary>

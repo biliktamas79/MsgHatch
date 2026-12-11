@@ -8,8 +8,8 @@ public sealed class FixedReceiptBrokerClient : IBrokerClient
 {
     public static readonly PublishReceipt Receipt = new("fixed-1");
 
-    public ValueTask<ErrorOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct) =>
-        ValueTask.FromResult<ErrorOr<PublishReceipt>>(Receipt);
+    public ValueTask<FailureOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct) =>
+        ValueTask.FromResult<FailureOr<PublishReceipt>>(Receipt);
 
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 }

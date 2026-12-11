@@ -68,13 +68,13 @@ public sealed class ReadmeUnitTests
 
     private sealed class ShopRecipients : IRecipientDirectory
     {
-        public ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Select(static user => TestSubscriptions.AUser(user.Value, company: "100"))]));
+        public ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Select(static user => TestSubscriptions.AUser(user.Value, company: "100"))]));
 
-        public ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForValue([]));
+        public ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<IReadOnlyList<UserProfile>>.ForValue([]));
 
-        public ValueTask<ErrorOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<CompanyProfile?>.ForValue(null));
+        public ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<CompanyProfile?>.ForValue(null));
     }
 }

@@ -111,8 +111,8 @@ public sealed partial class MongoDbInboxStoreUnitTests
         // Assert
         var release = Assert.Single(_database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)));
         Assert.Equal(
-            ((ErrorType?)Errors.Unavailable, GiveBackFilter(kept: []), _giveBackUpdate),
-            (result.Error?.Type, DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)release[0]!).ToJson(), DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)release[1]!).ToJson()));
+            ((FailureType?)FailureTypes.Unavailable, GiveBackFilter(kept: []), _giveBackUpdate),
+            (result.Failure?.Type, DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)release[0]!).ToJson(), DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)release[1]!).ToJson()));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var result = await store.ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)Errors.Unavailable, 1), (result.Error?.Type, _database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)).Count));
+        Assert.Equal(((FailureType?)FailureTypes.Unavailable, 1), (result.Failure?.Type, _database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)).Count));
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var result = await store.ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, Ct);
 
         // Assert
-        Assert.Same(first, result.Error?.Exception);
+        Assert.Same(first, result.Failure?.Exception);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var result = await Store().ClaimDueAsync(maxCount: 2, TestMessages.CreatedAtUtc, _lease, cancel.Token);
 
         // Assert
-        Assert.Equal(((ErrorType?)Errors.OperationCancelled, 0), (result.Error?.Type, _database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)).Count));
+        Assert.Equal(((FailureType?)FailureTypes.OperationCancelled, 0), (result.Failure?.Type, _database.CallsOf(_inbox, nameof(IMongoCollection<>.UpdateManyAsync)).Count));
     }
 
     [Fact]

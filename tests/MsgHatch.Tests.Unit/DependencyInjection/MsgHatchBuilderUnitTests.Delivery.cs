@@ -17,7 +17,7 @@ public sealed partial class MsgHatchBuilderUnitTests
     {
         // Arrange
         var queries = Substitute.For<IDeliveryQueries>();
-        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
+        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
         var keys = new List<TenantKey>();
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseDeliveryQueries((_, key) =>
@@ -45,7 +45,7 @@ public sealed partial class MsgHatchBuilderUnitTests
     {
         // Arrange
         var commands = Substitute.For<IDeliveryCommands>();
-        commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+        commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseDeliveryCommands((_, _) => commands);
         await using var provider = services.Build();
@@ -56,7 +56,7 @@ public sealed partial class MsgHatchBuilderUnitTests
 
         // Assert
         Assert.Equal(
-            ((Error?)null, 1),
+            ((Failure?)null, 1),
             (error, provider.LogRecords().Count(static record => record.Id.Id == 1802)));
         _ = commands.Received(1).ResumeChannelAsync(TestChannel.Id, Ct);
     }

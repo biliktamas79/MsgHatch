@@ -51,14 +51,14 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
 
     public MessageTypeDescriptor? FindMessageType(MessageType type) => _snapshot.FindMessageType(type);
 
-    public ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) => _store.GetEntriesAsync(ct);
+    public ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) => _store.GetEntriesAsync(ct);
 
-    public async ValueTask<ErrorOr<ChannelEntry>> SaveChannelAsync(ChannelEntry entry, CancellationToken ct)
+    public async ValueTask<FailureOr<ChannelEntry>> SaveChannelAsync(ChannelEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (_code.FindChannel(entry.Channel) is null)
         {
-            return new Error(Errors.NotFound, $"The channel {entry.Channel.Name} is not registered.");
+            return new Failure(FailureTypes.NotFound, $"The channel {entry.Channel.Name} is not registered.");
         }
 
         if (RegistryEntryRules.Check(entry) is { } invalid)
@@ -77,12 +77,12 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
         return saved;
     }
 
-    public async ValueTask<ErrorOr<MessageTypeEntry>> SaveMessageTypeAsync(MessageTypeEntry entry, CancellationToken ct)
+    public async ValueTask<FailureOr<MessageTypeEntry>> SaveMessageTypeAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (_code.FindMessageType(entry.Type) is not { } registered)
         {
-            return new Error(Errors.NotFound, $"The message type {entry.Type.Name} is not registered.");
+            return new Failure(FailureTypes.NotFound, $"The message type {entry.Type.Name} is not registered.");
         }
 
         if ((RegistryEntryRules.Check(entry) ?? CheckChannelsOf(registered, entry.DisabledChannels)) is { } invalid)
@@ -106,7 +106,7 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
         return saved;
     }
 
-    public async ValueTask<Error?> ResetChannelAsync(ChannelId channel, CancellationToken ct)
+    public async ValueTask<Failure?> ResetChannelAsync(ChannelId channel, CancellationToken ct)
     {
         var error = await _store.DeleteChannelEntryAsync(channel, ct);
         if (error is null)
@@ -117,7 +117,7 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
         return error;
     }
 
-    public async ValueTask<Error?> ResetMessageTypeAsync(MessageType type, CancellationToken ct)
+    public async ValueTask<Failure?> ResetMessageTypeAsync(MessageType type, CancellationToken ct)
     {
         var error = await _store.DeleteMessageTypeEntryAsync(type, ct);
         if (error is null)
@@ -145,9 +145,9 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
         {
             var ownWritesAtStart = Volatile.Read(ref _ownWrites);
             var read = await Boundary.RunAsync(() => _store.GetEntriesAsync(CancellationToken.None), CancellationToken.None);
-            if (read.IsError)
+            if (read.IsFailure)
             {
-                _logger.RefreshFailed(read.Error.Type.Code, read.Error.Type.Name, read.Error.Message);
+                _logger.RefreshFailed(read.Failure.Type.Code, read.Failure.Type.Name, read.Failure.Message);
                 return;
             }
 
@@ -181,10 +181,10 @@ internal sealed class StoredRegistry : IMessageRegistry, IRegistryWriter, IDispo
     }
 
     /// <summary>The rule of an entry that needs the registry: each disabled channel is a channel of the message type (D285).</summary>
-    private static Error? CheckChannelsOf(MessageTypeDescriptor registered, IReadOnlyList<ChannelId> disabledChannels) =>
+    private static Failure? CheckChannelsOf(MessageTypeDescriptor registered, IReadOnlyList<ChannelId> disabledChannels) =>
         disabledChannels.Any(channel => !registered.Channels.Contains(channel))
-            ? new Error(
-                Errors.ValidationFailed,
+            ? new Failure(
+                FailureTypes.ValidationFailed,
                 $"DisabledChannels must have only the channels of the message type {registered.Type.Name} (D285): {NamesOf(registered.Channels)}. It also has {NamesOf(disabledChannels.Where(channel => !registered.Channels.Contains(channel)))}.")
             : null;
 

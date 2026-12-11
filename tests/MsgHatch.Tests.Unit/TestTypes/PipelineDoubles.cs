@@ -91,7 +91,7 @@ public sealed class PipelineDoubles
     {
         var router = Substitute.For<IMessageRouter<TEvent>>();
         router.RouteAsync(default!, default)
-            .ReturnsForAnyArgs(_ => ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue(routes())));
+            .ReturnsForAnyArgs(_ => ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue(routes())));
         return router;
     }
 
@@ -101,8 +101,8 @@ public sealed class PipelineDoubles
     {
         var composer = Substitute.For<IEnvelopeComposer<TEvent, TEnvelope>>();
         composer.ComposeAsync(default!, default, default)
-            .ReturnsForAnyArgs(call => ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TEnvelope>>>.ForValue(
-                [.. call.ArgAt<ReadOnlyMemory<MessageRoute>>(1).ToArray().Select(route => ErrorOr<TEnvelope>.ForValue(envelopeOf(route)))])));
+            .ReturnsForAnyArgs(call => ValueTask.FromResult(FailureOr<IReadOnlyList<FailureOr<TEnvelope>>>.ForValue(
+                [.. call.ArgAt<ReadOnlyMemory<MessageRoute>>(1).ToArray().Select(route => FailureOr<TEnvelope>.ForValue(envelopeOf(route)))])));
         return composer;
     }
 
@@ -113,7 +113,7 @@ public sealed class PipelineDoubles
             .ReturnsForAnyArgs(call =>
             {
                 Accepted.Add(call.ArgAt<ReceivedMessage>(0));
-                return ValueTask.FromResult<Error?>(null);
+                return ValueTask.FromResult<Failure?>(null);
             });
         return inbox;
     }
@@ -125,7 +125,7 @@ public sealed class PipelineDoubles
             .ReturnsForAnyArgs(call =>
             {
                 Stored.AddRange(call.ArgAt<IReadOnlyList<OutgoingMessage>?>(0) ?? []);
-                return ValueTask.FromResult<Error?>(null);
+                return ValueTask.FromResult<Failure?>(null);
             });
         return store;
     }

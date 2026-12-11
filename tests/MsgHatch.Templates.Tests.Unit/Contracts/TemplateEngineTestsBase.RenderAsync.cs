@@ -13,7 +13,7 @@ public abstract partial class TemplateEngineTestsBase<TEngine>
 
         // Act
         var template = await Engine.PrepareAsync(ARequest(), Ct);
-        var code = template.IsError
+        var code = template.IsFailure
             ? CodeOf(template)
             : CodeOf(await template.Value.RenderAsync(APayload(), CultureInfo.GetCultureInfo("en"), Ct));
 

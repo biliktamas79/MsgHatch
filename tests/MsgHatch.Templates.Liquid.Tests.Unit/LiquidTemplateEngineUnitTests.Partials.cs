@@ -189,7 +189,7 @@ public sealed partial class LiquidTemplateEngineUnitTests
         var rendered = await testData.LineEngine.RenderAsync(lookup, draft, LineOrderEmail.AnOrder("Ann"), Ct);
 
         // Assert
-        Assert.Equal(Errors.TemplateInvalid, rendered.Error?.Type);
+        Assert.Equal(FailureTypes.TemplateInvalid, rendered.Failure?.Type);
     }
 
     [Theory]
@@ -429,7 +429,7 @@ public sealed partial class LiquidTemplateEngineUnitTests
         // Arrange
         var store = AStoreWith(new() { [new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html)] = "<p>{% render 'frame' %}</p>" });
         store.FindAsync(Arg.Is<TemplateLookup>(static lookup => lookup.Type == TemplatePartials.Type), Arg.Any<CancellationToken>())
-            .Returns(ValueTask.FromResult(ErrorOr<TemplateSource?>.ForError(new Error(Errors.Unavailable))));
+            .Returns(ValueTask.FromResult(FailureOr<TemplateSource?>.ForFailure(new Failure(FailureTypes.Unavailable))));
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.DefaultLanguage = "en")
             .UseTemplateStore(_ => store)
@@ -451,7 +451,7 @@ public sealed partial class LiquidTemplateEngineUnitTests
         // Arrange
         var store = AStoreWith(new() { [new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html)] = "<p>{% render 'frame' %}</p>" });
         store.FindAsync(Arg.Is<TemplateLookup>(static lookup => lookup.Type == TemplatePartials.Type), Arg.Any<CancellationToken>())
-            .Returns<ValueTask<ErrorOr<TemplateSource?>>>(static _ => throw new IOException("The read of the store failed."));
+            .Returns<ValueTask<FailureOr<TemplateSource?>>>(static _ => throw new IOException("The read of the store failed."));
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.DefaultLanguage = "en")
             .UseTemplateStore(_ => store)
@@ -470,7 +470,7 @@ public sealed partial class LiquidTemplateEngineUnitTests
     private static ITemplateStore AStoreWith(Dictionary<TemplateLookup, string> texts)
     {
         var store = Substitute.For<ITemplateStore>();
-        store.FindAsync(default, default).ReturnsForAnyArgs(call => ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(
+        store.FindAsync(default, default).ReturnsForAnyArgs(call => ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(
             texts.TryGetValue(call.ArgAt<TemplateLookup>(0), out var text) ? new TemplateSource(new TemplateKey(Guid.NewGuid().ToString(), 0), text) : null)));
         return store;
     }

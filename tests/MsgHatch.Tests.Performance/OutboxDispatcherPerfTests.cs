@@ -74,14 +74,14 @@ public class OutboxDispatcherPerfTests : IDisposable
     }
 
     [Benchmark(OperationsPerInvoke = _batchSize)]
-    public async Task<ErrorOr<DispatchSummary>> DispatchPendingAsync_OneBatch() => await _dispatcher.DispatchPendingAsync(_batchSize, default);
+    public async Task<FailureOr<DispatchSummary>> DispatchPendingAsync_OneBatch() => await _dispatcher.DispatchPendingAsync(_batchSize, default);
 
     [Benchmark(OperationsPerInvoke = _batchSize)]
-    public async Task<ErrorOr<DispatchSummary>> DispatchPendingAsync_OneBatchWithAYieldingTransport() =>
+    public async Task<FailureOr<DispatchSummary>> DispatchPendingAsync_OneBatchWithAYieldingTransport() =>
         await _yieldingDispatcher.DispatchPendingAsync(_batchSize, default);
 
     [Benchmark(OperationsPerInvoke = _batchSize)]
-    public async Task<ErrorOr<DispatchSummary>> DispatchPendingAsync_OneBatchWithATraceContextAndAScopeProvider() =>
+    public async Task<FailureOr<DispatchSummary>> DispatchPendingAsync_OneBatchWithATraceContextAndAScopeProvider() =>
         await _tracedDispatcher.DispatchPendingAsync(_batchSize, default);
 
     [Benchmark(OperationsPerInvoke = _batchSize)]

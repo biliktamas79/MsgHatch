@@ -36,9 +36,9 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
     public async Task<IReadOnlyList<TrafficScope>> GetScopes()
     {
         var scopes = await queries.GetScopesAsync(Context.ConnectionAborted);
-        if (scopes.IsError)
+        if (scopes.IsFailure)
         {
-            throw ErrorOf(scopes.Error);
+            throw ErrorOf(scopes.Failure);
         }
 
         if (options.Value.CanWatch is not { } canWatch)
@@ -87,27 +87,27 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
 
         if (options.Value.CanWatch is not { } canWatch || !await canWatch(Context.User ?? _anonymous, tenant, company, ct))
         {
-            throw ErrorOf(new Error(Errors.Rejected));
+            throw ErrorOf(new Failure(FailureTypes.Rejected));
         }
 
         var watches = (WatchCount)Context.Items[_watchesKey]!;
         if (Interlocked.Increment(ref watches.Value) > MaxWatchesOfAConnection)
         {
             Interlocked.Decrement(ref watches.Value);
-            throw ErrorOf(new Error(Errors.Rejected));
+            throw ErrorOf(new Failure(FailureTypes.Rejected));
         }
 
         try
         {
             await foreach (var item in queries.WatchAsync(tenant, company, ct))
             {
-                if (!item.IsError)
+                if (!item.IsFailure)
                 {
                     yield return item.Value;
                 }
-                else if (!item.Error.Type.IsTransient)
+                else if (!item.Failure.Type.IsTransient)
                 {
-                    throw ErrorOf(item.Error);
+                    throw ErrorOf(item.Failure);
                 }
             }
         }
@@ -117,7 +117,7 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
         }
     }
 
-    private static HubException ErrorOf(Error error) => new(error.Type.Name);
+    private static HubException ErrorOf(Failure error) => new(error.Type.Name);
 
     /// <summary>The watches of one connection.</summary>
     private sealed class WatchCount

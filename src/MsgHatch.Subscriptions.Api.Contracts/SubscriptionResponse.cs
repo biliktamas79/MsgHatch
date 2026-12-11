@@ -50,12 +50,12 @@ public sealed record SubscriptionResponse(
     }
 
     /// <summary>
-    /// Gives the subscription of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/>, and the
+    /// Gives the subscription of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/>, and the
     /// settings of a channel with no registered settings type give <see cref="JsonChannelSettings"/> (D228, D229).
     /// </summary>
     /// <param name="registry">The content type registry, which gives the settings type of the channel.</param>
     /// <returns>The subscription, or an error.</returns>
-    public ErrorOr<Subscription> ToSubscription(IContentTypeRegistry registry)
+    public FailureOr<Subscription> ToSubscription(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var owner = WireValues.OwnerOf(Level, CompanyId, UserId);
@@ -63,20 +63,20 @@ public sealed record SubscriptionResponse(
         var kind = WireValues.EnumOf(Kind, "kind");
         var channel = WireValues.OptionalChannelOf(Channel);
         var recipients = Recipients is null ? WireValues.Invalid($"Subscription {Id} must have the field recipients. It is null.") : Recipients.ToRecipients();
-        var error = owner.Error ?? type.Error ?? kind.Error ?? channel.Error ?? recipients.Error;
+        var error = owner.Failure ?? type.Failure ?? kind.Failure ?? channel.Failure ?? recipients.Failure;
         if (error is not null)
         {
             return error;
         }
 
         var settings = SettingsOf(registry, channel.Value);
-        return settings.IsError
-            ? settings.Error
+        return settings.IsFailure
+            ? settings.Failure
             : new Subscription(
                 Id, Revision, owner.Value, type.Value, Kind, channel.Value, settings.Value, recipients.Value, Mandatory, CreatedAtUtc, LastModifiedAtUtc);
     }
 
-    private ErrorOr<ChannelSettings?> SettingsOf(IContentTypeRegistry registry, Domain.Identity.ChannelId? channel)
+    private FailureOr<ChannelSettings?> SettingsOf(IContentTypeRegistry registry, Domain.Identity.ChannelId? channel)
     {
         if (Settings is not { } json)
         {
@@ -89,6 +89,6 @@ public sealed record SubscriptionResponse(
         }
 
         var settings = SettingsJson.ReadFromTheWire(registry, settingsType: null, id, json);
-        return settings.IsError ? settings.Error : settings.Value;
+        return settings.IsFailure ? settings.Failure : settings.Value;
     }
 }

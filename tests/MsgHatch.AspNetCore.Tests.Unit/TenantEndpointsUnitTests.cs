@@ -197,6 +197,6 @@ public sealed partial class TenantEndpointsUnitTests : IAsyncLifetime
     private static async Task<int?> ErrorCodeOf(HttpResponseMessage response)
     {
         using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
-        return problem.RootElement.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.ErrorTypeBody)?.Code : null;
+        return problem.RootElement.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.FailureTypeBody)?.Code : null;
     }
 }

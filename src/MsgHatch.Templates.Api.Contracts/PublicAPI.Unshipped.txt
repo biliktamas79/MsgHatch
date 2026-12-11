@@ -24,7 +24,7 @@ MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.MessageType.init -> void
 MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Part.get -> string!
 MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Part.init -> void
 MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.TemplateEntryResponse(string! MessageType, string! Language, string? CompanyId, string! Part, MsgHatch.Templates.TemplatePartKind Kind, long Version, string? VersionText = null) -> void
-MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.ToEntry() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateEntry!>
+MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.ToEntry() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>
 MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Version.get -> long
 MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.Version.init -> void
 MsgHatch.Templates.Api.Contracts.TemplateEntryResponse.VersionText.get -> string?
@@ -40,7 +40,7 @@ MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Line.init -> void
 MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Message.get -> string!
 MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.Message.init -> void
 MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.TemplateIssueResponse(string! Message, int? Line, int? Column) -> void
-MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.ToIssue() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateIssue!>
+MsgHatch.Templates.Api.Contracts.TemplateIssueResponse.ToIssue() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateIssue!>
 MsgHatch.Templates.Api.Contracts.TemplatePartResponse
 MsgHatch.Templates.Api.Contracts.TemplatePartResponse.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplatePartResponse!
 MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Deconstruct(out string! MessageType, out string! Part, out MsgHatch.Templates.TemplatePartKind Kind, out System.Collections.Generic.IReadOnlyList<string!>! Engines, out bool HasSample) -> void
@@ -56,7 +56,7 @@ MsgHatch.Templates.Api.Contracts.TemplatePartResponse.MessageType.init -> void
 MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Part.get -> string!
 MsgHatch.Templates.Api.Contracts.TemplatePartResponse.Part.init -> void
 MsgHatch.Templates.Api.Contracts.TemplatePartResponse.TemplatePartResponse(string! MessageType, string! Part, MsgHatch.Templates.TemplatePartKind Kind, System.Collections.Generic.IReadOnlyList<string!>! Engines, bool HasSample) -> void
-MsgHatch.Templates.Api.Contracts.TemplatePartResponse.ToPartInfo() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.Management.TemplatePartInfo!>
+MsgHatch.Templates.Api.Contracts.TemplatePartResponse.ToPartInfo() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.Management.TemplatePartInfo!>
 MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest
 MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest!
 MsgHatch.Templates.Api.Contracts.TemplatePreviewRequest.Deconstruct(out string! Text) -> void
@@ -73,7 +73,7 @@ MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Registration.init -> vo
 MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.TemplatePreviewResponse(string! Registration, string! Text) -> void
 MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Text.get -> string!
 MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.Text.init -> void
-MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.ToPreview() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.Management.TemplatePreview!>
+MsgHatch.Templates.Api.Contracts.TemplatePreviewResponse.ToPreview() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.Management.TemplatePreview!>
 MsgHatch.Templates.Api.Contracts.TemplateResponse
 MsgHatch.Templates.Api.Contracts.TemplateResponse.<Clone>$() -> MsgHatch.Templates.Api.Contracts.TemplateResponse!
 MsgHatch.Templates.Api.Contracts.TemplateResponse.CompanyId.get -> string?
@@ -91,8 +91,8 @@ MsgHatch.Templates.Api.Contracts.TemplateResponse.Part.init -> void
 MsgHatch.Templates.Api.Contracts.TemplateResponse.TemplateResponse(string! MessageType, string! Language, string? CompanyId, string! Part, MsgHatch.Templates.TemplatePartKind Kind, long Version, string! Text, string? VersionText = null) -> void
 MsgHatch.Templates.Api.Contracts.TemplateResponse.Text.get -> string!
 MsgHatch.Templates.Api.Contracts.TemplateResponse.Text.init -> void
-MsgHatch.Templates.Api.Contracts.TemplateResponse.ToLookup() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateLookup>
-MsgHatch.Templates.Api.Contracts.TemplateResponse.ToSource() -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateSource!>
+MsgHatch.Templates.Api.Contracts.TemplateResponse.ToLookup() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateLookup>
+MsgHatch.Templates.Api.Contracts.TemplateResponse.ToSource() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource!>
 MsgHatch.Templates.Api.Contracts.TemplateResponse.Version.get -> long
 MsgHatch.Templates.Api.Contracts.TemplateResponse.Version.init -> void
 MsgHatch.Templates.Api.Contracts.TemplateResponse.VersionText.get -> string?

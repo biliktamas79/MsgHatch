@@ -108,7 +108,7 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
         var stored = await Store.GetAsync(Scenario.S11.Id, Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, stored.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, stored.Failure?.Type.Code));
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class EntityFrameworkSubscriptionStoreUnitTests(EntityFrameworkAcm
         var error = await call.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal((Errors.OperationCancelled, 1), (error?.Type, failures.Saves));
+        Assert.Equal((FailureTypes.OperationCancelled, 1), (error?.Type, failures.Saves));
     }
 
     [Fact]

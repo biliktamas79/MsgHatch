@@ -36,7 +36,7 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
     {
         // Arrange
         var store = new EntityFrameworkInboxStore(
-            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorType: Errors.Rejected))),
+            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorType: FailureTypes.Rejected))),
             new MsgHatchJson(TestContentTypes.ARegistry()));
         _database.RefuseInserts("Inbox");
 
@@ -44,7 +44,7 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Rejected, error?.Type);
+        Assert.Equal(FailureTypes.Rejected, error?.Type);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
     {
         // Arrange
         var store = new EntityFrameworkInboxStore(
-            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorType: Errors.Rejected, errorCode: ""))),
+            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorType: FailureTypes.Rejected, errorCode: ""))),
             new MsgHatchJson(TestContentTypes.ARegistry()));
         _database.RefuseInserts("Inbox", "marker-7f3a");
 
@@ -92,7 +92,7 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal((Errors.Rejected, "DbUpdateException"), (error?.Type, error?.Message));
+        Assert.Equal((FailureTypes.Rejected, "DbUpdateException"), (error?.Type, error?.Message));
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, "TestDbException (40001)"), (error?.Type, error?.Message));
+        Assert.Equal((FailureTypes.Unavailable, "TestDbException (40001)"), (error?.Type, error?.Message));
     }
 
     [Fact]

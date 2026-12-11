@@ -19,7 +19,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var wroteAgain = await Store.SetChannelDownAsync(second, Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, true, (Error?)null, false), (wrote.Error, wrote.Value, wroteAgain.Error, wroteAgain.Value));
+        Assert.Equal(((Failure?)null, true, (Failure?)null, false), (wrote.Failure, wrote.Value, wroteAgain.Failure, wroteAgain.Value));
         Assert.Equal([first], (await Store.GetDownChannelsAsync(Ct)).Value);
     }
 

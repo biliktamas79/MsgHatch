@@ -35,7 +35,7 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
     private readonly string _connectionString = options?.Value.ConnectionString ?? throw new ArgumentNullException(nameof(options));
 
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(users);
         var ids = users.Select(static user => user.TryAs<int>(out var id) ? id : (int?)null).OfType<int>();
@@ -43,15 +43,15 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
     }
 
     /// <inheritdoc/>
-    public async ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
-        company.TryAs<int>(out var id) ? await ReadUsersAsync("CompanyId = $company", id, ct) : ErrorOr<IReadOnlyList<UserProfile>>.ForValue([]);
+    public async ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
+        company.TryAs<int>(out var id) ? await ReadUsersAsync("CompanyId = $company", id, ct) : FailureOr<IReadOnlyList<UserProfile>>.ForValue([]);
 
     /// <inheritdoc/>
-    public async ValueTask<ErrorOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct)
+    public async ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct)
     {
         if (!company.TryAs<int>(out var id))
         {
-            return ErrorOr<CompanyProfile?>.ForValue(null);
+            return FailureOr<CompanyProfile?>.ForValue(null);
         }
 
         return await RunAsync<CompanyProfile?>(async connection =>
@@ -69,7 +69,7 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
     /// <param name="company">The company.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or the error of the database.</returns>
-    public ValueTask<Error?> SaveCompanyAsync(ExampleCompany company, CancellationToken ct)
+    public ValueTask<Failure?> SaveCompanyAsync(ExampleCompany company, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(company);
         return WriteAsync(
@@ -86,7 +86,7 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
     /// <param name="user">The user.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or the error of the database.</returns>
-    public ValueTask<Error?> SaveUserAsync(ExampleUser user, CancellationToken ct)
+    public ValueTask<Failure?> SaveUserAsync(ExampleUser user, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(user);
         return WriteAsync(
@@ -103,14 +103,14 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
     /// <summary>Tells whether the directory of this tenant has a user.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>True when a user exists, or the error of the database.</returns>
-    public ValueTask<ErrorOr<bool>> HasUsersAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> HasUsersAsync(CancellationToken ct) =>
         RunAsync(async connection =>
         {
             await using var command = Command(connection, "SELECT EXISTS (SELECT 1 FROM Users WHERE TenantId = $tenant)");
             return Convert.ToInt64(await command.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) == 1;
         }, ct);
 
-    private ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> ReadUsersAsync(string filter, int? company, CancellationToken ct) =>
+    private ValueTask<FailureOr<IReadOnlyList<UserProfile>>> ReadUsersAsync(string filter, int? company, CancellationToken ct) =>
         RunAsync<IReadOnlyList<UserProfile>>(async connection =>
         {
             await using var command = Command(connection, $"SELECT {_userColumns} FROM Users WHERE TenantId = $tenant AND {filter} ORDER BY Id");
@@ -131,7 +131,7 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
             return users;
         }, ct);
 
-    private async ValueTask<Error?> WriteAsync(string sql, Action<SqliteCommand> bind, CancellationToken ct)
+    private async ValueTask<Failure?> WriteAsync(string sql, Action<SqliteCommand> bind, CancellationToken ct)
     {
         var result = await RunAsync(async connection =>
         {
@@ -139,10 +139,10 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
             bind(command);
             return await command.ExecuteNonQueryAsync(ct);
         }, ct);
-        return result.Error;
+        return result.Failure;
     }
 
-    private async ValueTask<ErrorOr<T>> RunAsync<T>(Func<SqliteConnection, Task<T>> work, CancellationToken ct)
+    private async ValueTask<FailureOr<T>> RunAsync<T>(Func<SqliteConnection, Task<T>> work, CancellationToken ct)
     {
         try
         {
@@ -153,11 +153,11 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new Error(Errors.OperationCancelled);
+            return new Failure(FailureTypes.OperationCancelled);
         }
         catch (SqliteException exception)
         {
-            return new Error(Errors.Unavailable, $"SQLite error {exception.SqliteErrorCode}", exception);
+            return new Failure(FailureTypes.Unavailable, $"SQLite error {exception.SqliteErrorCode}", exception);
         }
     }
 

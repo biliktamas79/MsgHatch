@@ -5,12 +5,12 @@
 @* The channels of the registry, with their features, their enabled flag, the number of their message types (D272), their state with its history (D279), the channel check (D283), the edit page (D287), the pending messages with Pause and Resume (D297), and the up time of 1 day, 1 week, and 30 days from the state rows. *@
 
 <AdminListPage Title="Channels">
-<div data-delivery-error><ErrorAlert Error="_deliveryError" /></div>
-<div data-action-error><ErrorAlert Error="_actionError" /></div>
-<div data-history-error><ErrorAlert Error="_historyError" /></div>
+<div data-delivery-error><FailureAlert Failure="_deliveryError" /></div>
+<div data-action-error><FailureAlert Failure="_actionError" /></div>
+<div data-history-error><FailureAlert Failure="_historyError" /></div>
 @if (_check is { } check)
 {
-    <div class="alert @(check.IsError ? "alert-danger" : RegistryTexts.CheckClassOf(check.Value)) py-2" role="status" data-check-result>@(check.IsError ? AdminErrors.TextOf(check.Error) : RegistryTexts.CheckTextOf(check.Value))</div>
+    <div class="alert @(check.IsFailure ? "alert-danger" : RegistryTexts.CheckClassOf(check.Value)) py-2" role="status" data-check-result>@(check.IsFailure ? AdminErrors.TextOf(check.Failure) : RegistryTexts.CheckTextOf(check.Value))</div>
 }
 <AdminList TItem="RegistryChannel" Items="_channels" EmptyText="There are no channels.">
     <Head>
@@ -70,20 +70,20 @@
 
 @code {
     private readonly CancellationTokenSource _life = new();
-    private ErrorOr<IReadOnlyList<RegistryChannel>>? _channels;
+    private FailureOr<IReadOnlyList<RegistryChannel>>? _channels;
     private Dictionary<ChannelId, int> _messageTypeCounts = [];
     private static readonly (string Key, string Label, TimeSpan Window)[] _upTimeWindows =
         [("day", "1 day", TimeSpan.FromDays(1)), ("week", "1 week", TimeSpan.FromDays(7)), ("month", "30 days", ChannelState.HistoryWindow)];
 
     private Dictionary<ChannelId, ChannelStatus> _statuses = [];
     private Dictionary<ChannelId, IReadOnlyList<ChannelState>> _histories = [];
-    private Error? _historyError;
-    private Error? _deliveryError;
-    private Error? _actionError;
+    private Failure? _historyError;
+    private Failure? _deliveryError;
+    private Failure? _actionError;
     private RegistryChannel? _pauseChannel;
     private bool _resuming;
     private RegistryChannel? _historyChannel;
-    private ErrorOr<ChannelCheck>? _check;
+    private FailureOr<ChannelCheck>? _check;
     private bool _checking;
     private DateTime _nowUtc;
 
@@ -127,13 +127,13 @@
     private async Task ReadHistoriesAsync(IReadOnlyList<RegistryChannel> channels)
     {
         var histories = new Dictionary<ChannelId, IReadOnlyList<ChannelState>>();
-        Error? error = null;
+        Failure? error = null;
         foreach (var channel in channels.DistinctBy(static channel => channel.Id))
         {
             var history = await Queries.GetChannelHistoryAsync(channel.Id, _life.Token);
-            if (history.IsError)
+            if (history.IsFailure)
             {
-                error ??= history.Error;
+                error ??= history.Failure;
                 continue;
             }
 
@@ -147,13 +147,13 @@
     {
         _nowUtc = Time.GetUtcNow().UtcDateTime;
         var statuses = await DeliveryQueries.GetChannelsAsync(_life.Token);
-        _deliveryError = statuses.IsError ? statuses.Error : null;
-        _statuses = statuses.IsError ? [] : statuses.Value.DistinctBy(static status => status.Descriptor.Id).ToDictionary(static status => status.Descriptor.Id);
+        _deliveryError = statuses.IsFailure ? statuses.Failure : null;
+        _statuses = statuses.IsFailure ? [] : statuses.Value.DistinctBy(static status => status.Descriptor.Id).ToDictionary(static status => status.Descriptor.Id);
         var channels = await Queries.GetChannelsAsync(_life.Token);
-        var types = channels.IsError ? channels.Error : await Queries.GetMessageTypesAsync(_life.Token);
-        if (types.IsError)
+        var types = channels.IsFailure ? channels.Failure : await Queries.GetMessageTypesAsync(_life.Token);
+        if (types.IsFailure)
         {
-            _channels = types.Error;
+            _channels = types.Failure;
             return;
         }
 

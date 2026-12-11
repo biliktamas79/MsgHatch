@@ -60,7 +60,7 @@ public sealed class RegistryQueriesLoggingWrapperUnitTests
     {
         // Arrange
         var writer = Substitute.For<IRegistryWriter>();
-        writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForError(new Error(Errors.Unavailable))));
+        writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<RegistryEntries>.ForFailure(new Failure(FailureTypes.Unavailable))));
         await using var provider = AProvider(services => services.AddSingleton(writer));
         await using var scope = provider.CreateAsyncScope();
         var queries = scope.ServiceProvider.GetRequiredKeyedService<IRegistryQueries>(TenantKey.None);
@@ -107,7 +107,7 @@ public sealed class RegistryQueriesLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            (2914, Errors.NotFound.Code.ToString(CultureInfo.InvariantCulture), unknown),
+            (2914, FailureTypes.NotFound.Code.ToString(CultureInfo.InvariantCulture), unknown),
             (record.Id.Id, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Channel")));
     }
 

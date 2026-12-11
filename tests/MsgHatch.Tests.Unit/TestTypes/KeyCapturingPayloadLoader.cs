@@ -11,7 +11,7 @@ public sealed class KeyCapturingPayloadLoader(TenantKey key) : IPayloadLoader<Te
 {
     public TenantKey Key { get; } = key;
 
-    public ValueTask<ErrorOr<IReadOnlyList<TestEnvelope>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<TestEnvelope>>> LoadAsync(
         ReceivedMessage<TestEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TestEnvelope>>.ForValue([]));
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TestEnvelope>>.ForValue([]));
 }

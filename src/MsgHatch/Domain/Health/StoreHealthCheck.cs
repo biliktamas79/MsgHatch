@@ -42,10 +42,10 @@ internal sealed class StoreHealthCheck(
     private static long WholeSeconds(TimeSpan age) => (long)age.TotalSeconds;
 
     /// <summary>The first error of the last claims of the loops of the store, at each age, and the newest successful claim within <c>TrafficWindow</c>.</summary>
-    private (ErrorType? ClaimError, DateTime? AnsweredAtUtc) LastClaims()
+    private (FailureType? ClaimError, DateTime? AnsweredAtUtc) LastClaims()
     {
         var nowUtc = time.GetUtcNowDateTime();
-        ErrorType? claimError = null;
+        FailureType? claimError = null;
         DateTime? answeredAtUtc = null;
         foreach (var loop in loops.All)
         {
@@ -55,8 +55,8 @@ internal sealed class StoreHealthCheck(
             }
 
             var claim = loop.LastClaim;
-            claimError ??= claim.Error;
-            if (claim is { Error: null, AtUtc: { } atUtc } && nowUtc - atUtc < options.TrafficWindow && (answeredAtUtc is null || atUtc > answeredAtUtc))
+            claimError ??= claim.Failure;
+            if (claim is { Failure: null, AtUtc: { } atUtc } && nowUtc - atUtc < options.TrafficWindow && (answeredAtUtc is null || atUtc > answeredAtUtc))
             {
                 answeredAtUtc = atUtc;
             }
@@ -65,7 +65,7 @@ internal sealed class StoreHealthCheck(
         return (claimError, answeredAtUtc);
     }
 
-    private HealthCheckResult ResultOf(Kept<StorageCheck> storages, ErrorType? claimError, HealthStatus failureStatus)
+    private HealthCheckResult ResultOf(Kept<StorageCheck> storages, FailureType? claimError, HealthStatus failureStatus)
     {
         if (storages.StoreError is { } storeError)
         {

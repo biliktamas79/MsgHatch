@@ -9,20 +9,20 @@ namespace MsgHatch.Domain.Caching;
 /// reads the cache first, and on a miss reads the store and sets the list. A lookup of one tenant searches the cached list.
 /// A tenant that the list does not have makes a lookup in the store, and a found tenant removes the list, so the next read
 /// loads the new tenant. A save and a delete go to the store and then remove the list, also after an error, because a
-/// <see cref="Errors.Conflict"/> shows that the cached list is old.
+/// <see cref="FailureTypes.Conflict"/> shows that the cached list is old.
 /// </summary>
 internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inner, TenantCache cache) : ITenantRegistryStore
 {
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct)
     {
         if (await cache.TryGetAsync(ct) is { } cached)
         {
-            return ErrorOr<IReadOnlyList<TenantEntry>>.ForValue(cached);
+            return FailureOr<IReadOnlyList<TenantEntry>>.ForValue(cached);
         }
 
         var generation = cache.Generation;
         var stored = await inner.GetTenantsAsync(ct);
-        if (!stored.IsError)
+        if (!stored.IsFailure)
         {
             await cache.SetAsync(stored.Value, generation, ct);
         }
@@ -30,12 +30,12 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
         return stored;
     }
 
-    public async ValueTask<ErrorOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<FailureOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct)
     {
         var tenants = await GetTenantsAsync(ct);
-        if (tenants.IsError)
+        if (tenants.IsFailure)
         {
-            return tenants.Error!;
+            return tenants.Failure!;
         }
 
         if (InOrdinalOrder(tenants.Value, tenant) is { } cached)
@@ -45,12 +45,12 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
         }
 
         var stored = await inner.GetTenantAsync(tenant, ct);
-        if (!stored.IsError)
+        if (!stored.IsFailure)
         {
             cache.LookedUp(tenant, stored.Value is null ? "unknown" : "stored");
         }
 
-        if (!stored.IsError && stored.Value is not null)
+        if (!stored.IsFailure && stored.Value is not null)
         {
             await cache.ChangedAsync(tenant, ct);
         }
@@ -58,7 +58,7 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
         return stored;
     }
 
-    public async ValueTask<Error?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
+    public async ValueTask<Failure?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         try
         {
@@ -70,7 +70,7 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
         }
     }
 
-    public async ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct)
     {
         try
         {

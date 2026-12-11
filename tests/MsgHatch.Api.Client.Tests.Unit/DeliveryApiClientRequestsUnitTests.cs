@@ -161,22 +161,22 @@ public sealed class DeliveryApiClientRequestsUnitTests
         // Act
         var error = row switch
         {
-            "traffic created from at created to" => (await queries.GetTrafficAsync(new TrafficQuery(_time, _time), Ct)).Error,
-            "inbox limit 0" => (await queries.GetReceivedMessagesAsync(new InboxQuery(Limit: 0), Ct)).Error,
-            "outbox ids 1001" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(Ids: DeliveryTestServices.Ids(1001)), Ct)).Error,
-            "inbox retry with no filter" => (await commands.RetryReceivedAsync(new InboxQuery(IncludeTest: true), Ct)).Error,
-            "outbox cancel with no filter" => (await commands.CancelOutgoingAsync(new OutboxQuery(Limit: 10), Ct)).Error,
+            "traffic created from at created to" => (await queries.GetTrafficAsync(new TrafficQuery(_time, _time), Ct)).Failure,
+            "inbox limit 0" => (await queries.GetReceivedMessagesAsync(new InboxQuery(Limit: 0), Ct)).Failure,
+            "outbox ids 1001" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(Ids: DeliveryTestServices.Ids(1001)), Ct)).Failure,
+            "inbox retry with no filter" => (await commands.RetryReceivedAsync(new InboxQuery(IncludeTest: true), Ct)).Failure,
+            "outbox cancel with no filter" => (await commands.CancelOutgoingAsync(new OutboxQuery(Limit: 10), Ct)).Failure,
             "pause note 501" => await commands.PauseChannelAsync(TestChannel.Id, new string('n', 501), Ct),
             "pause of a tenant" => await tenant.PauseChannelAsync(TestChannel.Id, note: null, Ct),
             "resume of a tenant" => await tenant.ResumeChannelAsync(TestChannel.Id, Ct),
-            "delete test data of a tenant" => (await tenant.DeleteTestDataAsync(Ct)).Error,
-            "purge max count 0" => (await commands.PurgeAsync(_time, 0, Ct)).Error,
-            "purge max count 10001" => (await commands.PurgeAsync(_time, 10_001, Ct)).Error, // D484: the limit is 10,000
-            _ => (await tenant.PurgeAsync(_time, 10, Ct)).Error,
+            "delete test data of a tenant" => (await tenant.DeleteTestDataAsync(Ct)).Failure,
+            "purge max count 0" => (await commands.PurgeAsync(_time, 0, Ct)).Failure,
+            "purge max count 10001" => (await commands.PurgeAsync(_time, 10_001, Ct)).Failure, // D484: the limit is 10,000
+            _ => (await tenant.PurgeAsync(_time, 10, Ct)).Failure,
         };
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed.Code, 0), (row, error?.Type.Code, handler.Uris.Count));
+        Assert.Equal((row, FailureTypes.ValidationFailed.Code, 0), (row, error?.Type.Code, handler.Uris.Count));
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
         var resume = await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().ResumeChannelAsync(TestChannel.Id, Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, exception, Errors.Unavailable), (channels.Error?.Type, channels.Error?.Exception, resume?.Type));
+        Assert.Equal((FailureTypes.Unavailable, exception, FailureTypes.Unavailable), (channels.Failure?.Type, channels.Failure?.Exception, resume?.Type));
     }
 
     [Theory]
@@ -208,7 +208,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
         var purge = await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().PurgeAsync(_time, 10, Ct);
 
         // Assert
-        Assert.Equal((Errors.Rejected, Errors.Rejected), (content.Error?.Type, purge.Error?.Type));
+        Assert.Equal((FailureTypes.Rejected, FailureTypes.Rejected), (content.Failure?.Type, purge.Failure?.Type));
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
         var content = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingContentAsync(_id, Ct);
 
         // Assert
-        Assert.Equal((json, Errors.SerializationFailed), (json, content.Error?.Type));
+        Assert.Equal((json, FailureTypes.SerializationFailed), (json, content.Failure?.Type));
     }
 
     [Theory]
@@ -255,7 +255,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
         var page = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, page.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, page.Failure?.Type));
     }
 
     private static ServiceProvider AProvider(StubHandler handler) =>

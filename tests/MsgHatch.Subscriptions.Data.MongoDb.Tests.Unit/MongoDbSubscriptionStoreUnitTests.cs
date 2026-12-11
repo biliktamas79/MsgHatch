@@ -84,7 +84,7 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
         var subscription = await Store().GetAsync(_id, Ct);
 
         // Assert
-        Assert.Equal((row, (ErrorType?)Errors.SerializationFailed), (row, subscription.Error?.Type));
+        Assert.Equal((row, (FailureType?)FailureTypes.SerializationFailed), (row, subscription.Failure?.Type));
     }
 
     [Theory]
@@ -113,7 +113,7 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
         var subscription = await Store().GetAsync(_id, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, subscription.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, subscription.Failure?.Type);
     }
 
     [Theory]

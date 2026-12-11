@@ -61,7 +61,7 @@ public sealed partial class InboxProcessorUnitTests
         MessageRoute[] routes = [ARoute("u1"), ARoute("u2"), ARoute("u3")];
         var composer = Substitute.For<IEnvelopeComposer<TestEvent, TestEnvelope>>();
         composer.ComposeAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(
-            ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue([new TestEnvelope("first"), new Error(Errors.Unavailable), new TestEnvelope("third")])));
+            FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>.ForValue([new TestEnvelope("first"), new Failure(FailureTypes.Unavailable), new TestEnvelope("third")])));
         var services = TestHost.CreateServices(_time);
         services.AddMsgHatch(static o => o.EnableLogging = false)
             .AddTestChannel()

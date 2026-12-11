@@ -12,9 +12,9 @@ namespace MsgHatch.Channels.Email.Resend;
 
 /// <summary>
 /// The Resend implementation of <see cref="IEmailClient"/>, on the REST API of Resend. It converts each error response
-/// and each exception into an <see cref="Error"/>, and does not throw (section 4.12). An error message names only the
+/// and each exception into a <see cref="Failure"/>, and does not throw (section 4.12). An error message names only the
 /// HTTP status and the error name of Resend, because the message of a Resend error can contain an address. An error
-/// response has the wait of its header <c>retry-after</c> in seconds as <see cref="Error.RetryAfter"/>, or no wait
+/// response has the wait of its header <c>retry-after</c> in seconds as <see cref="Failure.RetryAfter"/>, or no wait
 /// when the header is missing or is not a count of seconds (D306).
 /// </summary>
 /// <param name="httpClients">The factory of the HTTP client <see cref="HttpClientName"/>.</param>
@@ -51,7 +51,7 @@ public sealed class ResendEmailClient(
     private readonly ILogger _logger = logger ?? NullLogger<ResendEmailClient>.Instance;
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         try
@@ -77,11 +77,11 @@ public sealed class ResendEmailClient(
     /// <summary>
     /// Reads the domains of the account. Resend answers a key that can only send with 401 <c>restricted_api_key</c>,
     /// which proves that the key is valid and that the API answers. An error of the API key gives
-    /// <see cref="Errors.Unauthenticated"/> (D448).
+    /// <see cref="FailureTypes.Unauthenticated"/> (D448).
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null when Resend accepts emails of the key, else the error.</returns>
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         try
         {
@@ -141,21 +141,21 @@ public sealed class ResendEmailClient(
         status == HttpStatusCode.Unauthorized
         || (status == HttpStatusCode.Forbidden && name is "restricted_api_key" or "suspended_api_key");
 
-    private Error SendErrorOf(HttpStatusCode status, string? name) => status switch
+    private Failure SendErrorOf(HttpStatusCode status, string? name) => status switch
     {
-        HttpStatusCode.TooManyRequests => ResendError(Errors.RateLimited, status, name),
-        >= HttpStatusCode.InternalServerError => ResendError(Errors.Unavailable, status, name),
+        HttpStatusCode.TooManyRequests => ResendError(FailureTypes.RateLimited, status, name),
+        >= HttpStatusCode.InternalServerError => ResendError(FailureTypes.Unavailable, status, name),
         _ when IsAnErrorOfTheApiKey(status, name) => ApiKeyErrorOf(status, name),
-        HttpStatusCode.Conflict when name == "concurrent_idempotent_requests" => ResendError(Errors.Unavailable, status, name),
-        _ => ResendError(Errors.Rejected, status, name),
+        HttpStatusCode.Conflict when name == "concurrent_idempotent_requests" => ResendError(FailureTypes.Unavailable, status, name),
+        _ => ResendError(FailureTypes.Rejected, status, name),
     };
 
-    private static Error HealthErrorOf(HttpStatusCode status, string? name) => status switch
+    private static Failure HealthErrorOf(HttpStatusCode status, string? name) => status switch
     {
-        HttpStatusCode.TooManyRequests => ResendError(Errors.RateLimited, status, name),
+        HttpStatusCode.TooManyRequests => ResendError(FailureTypes.RateLimited, status, name),
         _ when IsAnErrorOfTheApiKey(status, name) || IsAKeyThatTheDomainsRequestRefuses(status, name) =>
-            ResendError(Errors.Unauthenticated, status, name),
-        _ => ResendError(Errors.Unavailable, status, name),
+            ResendError(FailureTypes.Unauthenticated, status, name),
+        _ => ResendError(FailureTypes.Unavailable, status, name),
     };
 
     /// <summary>
@@ -165,20 +165,20 @@ public sealed class ResendEmailClient(
     private static bool IsAKeyThatTheDomainsRequestRefuses(HttpStatusCode status, string? name) =>
         status == HttpStatusCode.BadRequest && name == "validation_error";
 
-    private Error ApiKeyErrorOf(HttpStatusCode status, string? name)
+    private Failure ApiKeyErrorOf(HttpStatusCode status, string? name)
     {
         _logger.ApiKeyCannotSend((int)status, name);
-        return ResendError(Errors.Unauthenticated, status, name);
+        return ResendError(FailureTypes.Unauthenticated, status, name);
     }
 
-    private static Error ResendError(ErrorType type, HttpStatusCode status, string? name) =>
+    private static Failure ResendError(FailureType type, HttpStatusCode status, string? name) =>
         new(type, $"Resend: HTTP {(int)status} {name}".TrimEnd());
 
-    private Error ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    private Failure ErrorOf(Exception exception, CancellationToken ct) => exception switch
     {
-        OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
-        _ when _classifiers.Classify(exception) is { } type => new Error(type, $"Resend: {exception.GetType().Name}", exception),
-        HttpRequestException => new Error(Errors.Unavailable, $"Resend: {nameof(HttpRequestException)}", exception),
-        _ => new Error(Errors.Exception, $"Resend: {exception.GetType().Name}", exception),
+        OperationCanceledException when ct.IsCancellationRequested => new Failure(FailureTypes.OperationCancelled),
+        _ when _classifiers.Classify(exception) is { } type => new Failure(type, $"Resend: {exception.GetType().Name}", exception),
+        HttpRequestException => new Failure(FailureTypes.Unavailable, $"Resend: {nameof(HttpRequestException)}", exception),
+        _ => new Failure(FailureTypes.Exception, $"Resend: {exception.GetType().Name}", exception),
     };
 }

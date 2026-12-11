@@ -64,6 +64,6 @@ public sealed class ChannelIdUnitTests
         var channel = ChannelId.Create(name);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, channel.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, channel.Failure?.Type);
     }
 }

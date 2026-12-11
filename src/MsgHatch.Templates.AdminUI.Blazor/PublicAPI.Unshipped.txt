@@ -52,7 +52,7 @@ MsgHatch.Templates.AdminUI.Blazor.TemplateDeleteDetails.VersionText.set -> void
 MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase
 MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Changed.get -> bool
 MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Changed.set -> void
-MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.CheckAsync(string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
+MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.CheckAsync(string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
 MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Disabled.get -> bool
 MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Disabled.set -> void
 MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.Issues.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!

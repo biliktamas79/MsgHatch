@@ -22,33 +22,33 @@ namespace MsgHatch.Subscriptions.Api.Client.Tests.Unit;
 /// </summary>
 public sealed class SubscriptionApiClientRequestsUnitTests
 {
-    private static readonly Dictionary<string, Func<IServiceProvider, Task<Error?>>> _brokenRules = new()
+    private static readonly Dictionary<string, Func<IServiceProvider, Task<Failure?>>> _brokenRules = new()
     {
         ["a company owner with no company"] = static async services =>
-            (await Commands(services).CreateAsync(Draft(SubscriptionOwner.ForCompany(default), "A", EmailChannel.Id, new EmailChannelSettings()), Ct)).Error,
+            (await Commands(services).CreateAsync(Draft(SubscriptionOwner.ForCompany(default), "A", EmailChannel.Id, new EmailChannelSettings()), Ct)).Failure,
         ["an opt-out with settings"] = static async services =>
-            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), SubscriptionKind.OptOut), Ct)).Error,
+            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), SubscriptionKind.OptOut), Ct)).Failure,
         ["a mandatory opt-out"] = static async services =>
-            (await Commands(services).CreateAsync(Draft(SubscriptionOwner.Default, "A", EmailChannel.Id, null, SubscriptionKind.OptOut, mandatory: true), Ct)).Error,
+            (await Commands(services).CreateAsync(Draft(SubscriptionOwner.Default, "A", EmailChannel.Id, null, SubscriptionKind.OptOut, mandatory: true), Ct)).Failure,
         ["a channel subscription with no settings"] = static async services =>
-            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, null), Ct)).Error,
+            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, null), Ct)).Failure,
         ["a user subscription for the company"] = static async services =>
-            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), recipients: SubscriptionRecipients.Company), Ct)).Error,
+            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), recipients: SubscriptionRecipients.Company), Ct)).Failure,
         ["a mandatory user subscription"] = static async services =>
-            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), mandatory: true), Ct)).Error,
+            (await Commands(services).CreateAsync(Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), mandatory: true), Ct)).Failure,
         ["101 named users"] = static async services =>
             (await Commands(services).CreateAsync(
-                Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsers([.. Enumerable.Range(1, 101).Select(static n => $"n{n}")])), Ct)).Error,
+                Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsers([.. Enumerable.Range(1, 101).Select(static n => $"n{n}")])), Ct)).Failure,
         ["an update with a duplicate named user"] = static async services =>
             (await Commands(services).UpdateAsync(
-                Guid.NewGuid(), 1, Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsers("2", "2")), Ct)).Error,
+                Guid.NewGuid(), 1, Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsers("2", "2")), Ct)).Failure,
         ["a verification with an empty language"] = static async services =>
-            (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(new RoutingVerificationRequest([new UserId("1")], [""]), Ct)).Error,
+            (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(new RoutingVerificationRequest([new UserId("1")], [""]), Ct)).Failure,
         ["a verification with 101 test users"] = static async services =>
             (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(
-                new RoutingVerificationRequest([.. Enumerable.Range(1, 101).Select(static n => new UserId($"u{n}"))], ["en"]), Ct)).Error,
+                new RoutingVerificationRequest([.. Enumerable.Range(1, 101).Select(static n => new UserId($"u{n}"))], ["en"]), Ct)).Failure,
         ["a page limit of 501"] = static async services =>
-            (await services.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(Limit: 501), Ct)).Error,
+            (await services.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(Limit: 501), Ct)).Failure,
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -82,7 +82,7 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         var error = await _brokenRules[row](scope.ServiceProvider);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed, 0), (row, error?.Type, handler.Uris.Count));
+        Assert.Equal((row, FailureTypes.ValidationFailed, 0), (row, error?.Type, handler.Uris.Count));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         var channels = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetChannelsAsync(Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode, "/subscriptions/channels"), (row, channels.Error?.Type.Code, Assert.Single(handler.Uris).PathAndQuery));
+        Assert.Equal((row, (int?)expectedCode, "/subscriptions/channels"), (row, channels.Failure?.Type.Code, Assert.Single(handler.Uris).PathAndQuery));
     }
 
     [Theory]
@@ -152,7 +152,7 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         var channels = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetChannelsAsync(Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, channels.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, channels.Failure?.Type));
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         var serverRead = await host.Server.GetRequiredService<ISubscriptionQueries>().GetSubscriptionAsync(stored.Value.Id, Ct);
         Assert.Equal(
             (typeof(ChannelSettings), 3, null, 2, (ChannelSettings)new PagerSettings(Priority: 3)),
-            (channel.SettingsType, json.Json.GetProperty("priority").GetInt32(), updated.Error, serverRead.Value.Revision, serverRead.Value.Settings));
+            (channel.SettingsType, json.Json.GetProperty("priority").GetInt32(), updated.Failure, serverRead.Value.Revision, serverRead.Value.Settings));
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         var subscription = await host.Service(TenantKey.None).GetSubscriptionAsync(Scenario.S6.Id, Ct);
 
         // Assert
-        Assert.Equal(Errors.Exception, subscription.Error?.Type);
+        Assert.Equal(FailureTypes.Exception, subscription.Failure?.Type);
     }
 
     [Fact]

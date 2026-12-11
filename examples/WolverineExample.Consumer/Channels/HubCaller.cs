@@ -18,6 +18,6 @@ public sealed record HubCaller(TenantId Tenant, UserId User)
     {
         var tenant = TenantId.Create(principal?.FindFirstValue(TenantClaim));
         var user = UserId.Create(principal?.FindFirstValue(ClaimTypes.NameIdentifier));
-        return tenant.IsError || user.IsError ? null : new HubCaller(tenant.Value, user.Value);
+        return tenant.IsFailure || user.IsFailure ? null : new HubCaller(tenant.Value, user.Value);
     }
 }

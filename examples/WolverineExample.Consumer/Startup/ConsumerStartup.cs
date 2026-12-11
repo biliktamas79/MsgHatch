@@ -40,13 +40,13 @@ public static class ConsumerStartup
 
         foreach (var draft in ConsumerScenario.Subscriptions)
         {
-            ThrowIfFailed((await commands.CreateAsync(draft, ct)).Error);
+            ThrowIfFailed((await commands.CreateAsync(draft, ct)).Failure);
         }
     }
 
-    private static bool Succeeded(ErrorOr<bool> result) => result.IsError ? throw Failed(result.Error) : result.Value;
+    private static bool Succeeded(FailureOr<bool> result) => result.IsFailure ? throw Failed(result.Failure) : result.Value;
 
-    private static void ThrowIfFailed(Error? error)
+    private static void ThrowIfFailed(Failure? error)
     {
         if (error is not null)
         {
@@ -54,6 +54,6 @@ public static class ConsumerStartup
         }
     }
 
-    private static InvalidOperationException Failed(Error error) =>
+    private static InvalidOperationException Failed(Failure error) =>
         new($"The seed of the consumer failed with {error.Type.Name}: {error.Message}");
 }

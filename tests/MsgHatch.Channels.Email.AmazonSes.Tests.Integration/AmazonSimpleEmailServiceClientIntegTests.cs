@@ -33,7 +33,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.NotEmpty(result.Value.ProviderMessageId!);
     }
 
@@ -48,7 +48,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.NotEmpty(result.Value.ProviderMessageId!);
     }
 
@@ -65,7 +65,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.NotEmpty(result.Value.ProviderMessageId!);
     }
 
@@ -80,7 +80,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Equal(Errors.Rejected, result.Error?.Type);
+        Assert.Equal(FailureTypes.Rejected, result.Failure?.Type);
     }
 
     [Fact(Skip = SesAccount.NotConfigured, SkipUnless = nameof(SesAccount.IsConfigured), SkipType = typeof(SesAccount))]
@@ -107,7 +107,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, result.Failure?.Type);
     }
 
     [Fact(Skip = SesAccount.NotConfigured, SkipUnless = nameof(SesAccount.IsConfigured), SkipType = typeof(SesAccount))]
@@ -120,7 +120,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         var error = await provider.GetRequiredService<IEmailClient>().CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, error?.Type);
     }
 
     /// <summary>The recipient with a label after <c>+</c>, which the mailbox simulator and most inboxes accept as the same mailbox.</summary>

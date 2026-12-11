@@ -73,7 +73,7 @@ public abstract partial class RegistrySettingsStoreTestsBase<TStore>
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(revision: 1, displayName: "Other"), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, error?.Type);
+        Assert.Equal(FailureTypes.Conflict, error?.Type);
         Assert.Equal(stored, Assert.Single((await EntriesAsync()).Channels));
     }
 

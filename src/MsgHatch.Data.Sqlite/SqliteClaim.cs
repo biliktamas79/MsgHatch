@@ -25,7 +25,7 @@ internal static class SqliteClaim
 {
     public static ClaimResult<T> Run<T>(
         SqliteConnection connection, ClaimStatements statements, string? channel, int maxCount, DateTime nowUtc,
-        DateTime leaseUntilUtc, Func<byte[], ErrorOr<T>> read)
+        DateTime leaseUntilUtc, Func<byte[], FailureOr<T>> read)
     {
         var now = SqliteValues.Time(nowUtc);
         var earliest = NextDue(connection, statements.NextDue, channel, transaction: null);
@@ -41,9 +41,9 @@ internal static class SqliteClaim
         foreach (var sequence in due)
         {
             var message = read(Encoding.UTF8.GetBytes(documents[sequence]));
-            if (message.IsError)
+            if (message.IsFailure)
             {
-                SetAside(connection, transaction, statements.Fail, sequence, message.Error!);
+                SetAside(connection, transaction, statements.Fail, sequence, message.Failure!);
                 continue;
             }
 
@@ -97,7 +97,7 @@ internal static class SqliteClaim
         return documents;
     }
 
-    private static void SetAside(SqliteConnection connection, SqliteTransaction transaction, string sql, long sequence, Error error)
+    private static void SetAside(SqliteConnection connection, SqliteTransaction transaction, string sql, long sequence, Failure error)
     {
         if (error.Type.IsTransient)
         {

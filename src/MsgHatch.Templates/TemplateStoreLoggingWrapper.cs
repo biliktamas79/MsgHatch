@@ -14,7 +14,7 @@ internal sealed class TemplateStoreLoggingWrapper(
     : ITemplateStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
+    public async ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.FindAsync(lookup, ct);
@@ -24,14 +24,14 @@ internal sealed class TemplateStoreLoggingWrapper(
 
     public string RenderVersion(long version) => inner.RenderVersion(version);
 
-    private void LogFind(TemplateLookup lookup, ErrorOr<TemplateSource?> result, double elapsedMs)
+    private void LogFind(TemplateLookup lookup, FailureOr<TemplateSource?> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.FindFailed(
-                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+                level, lookup.Type.Name, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {

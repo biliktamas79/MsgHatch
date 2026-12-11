@@ -16,7 +16,7 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         var stored = await Store.GetAsync(Scenario.S6.Id, Ct);
 
         // Assert
-        Assert.Equal((null, null), (stored.Error, stored.Value));
+        Assert.Equal((null, null), (stored.Failure, stored.Value));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         var error = await StoreOf(T2).DeleteAsync(Scenario.S6.Id, Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, Scenario.S6), (error, (await Store.GetAsync(Scenario.S6.Id, Ct)).Value));
+        Assert.Equal(((Failure?)null, Scenario.S6), (error, (await Store.GetAsync(Scenario.S6.Id, Ct)).Value));
     }
 
     [Fact]
@@ -55,6 +55,6 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         var stored = await Store.GetAsync(Scenario.LabelId(44), Ct);
 
         // Assert
-        Assert.Equal((null, null), (stored.Error, stored.Value));
+        Assert.Equal((null, null), (stored.Failure, stored.Value));
     }
 }

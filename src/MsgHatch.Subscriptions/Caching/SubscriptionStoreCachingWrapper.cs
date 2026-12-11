@@ -27,7 +27,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
     private readonly long[] _generations = new long[_generationCount];
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
@@ -49,14 +49,14 @@ internal sealed class SubscriptionStoreCachingWrapper(
         return missing is null ? found : await ReadMissingOwnersAsync(type, missing, found, ct);
     }
 
-    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => inner.QueryAsync(query, ct);
+    public ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => inner.QueryAsync(query, ct);
 
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) => inner.CountAsync(query, ct);
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) => inner.CountAsync(query, ct);
 
-    public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => inner.GetAsync(id, ct);
+    public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => inner.GetAsync(id, ct);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct)
+    public async ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct)
     {
         var error = await inner.AddAsync(subscription, ct);
         if (error is null)
@@ -68,7 +68,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
+    public async ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
     {
         var error = await inner.UpdateAsync(subscription, expectedRevision, ct);
         if (error is null)
@@ -80,12 +80,12 @@ internal sealed class SubscriptionStoreCachingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct)
     {
         var stored = await inner.GetAsync(id, ct);
-        if (stored.IsError)
+        if (stored.IsFailure)
         {
-            return stored.Error;
+            return stored.Failure;
         }
 
         var error = await inner.DeleteAsync(id, ct);
@@ -105,12 +105,12 @@ internal sealed class SubscriptionStoreCachingWrapper(
         MessageType type, SubscriptionOwner owner, List<Subscription> found, List<SubscriptionOwner>? missing, CancellationToken ct)
     {
         var cached = await backend.TryGetAsync(keys.Key(type, owner), ct);
-        if (cached.IsError)
+        if (cached.IsFailure)
         {
-            LogBackendFailure(nameof(backend.TryGetAsync), type, owner, cached.Error);
+            LogBackendFailure(nameof(backend.TryGetAsync), type, owner, cached.Failure);
         }
 
-        if (cached.IsError || cached.Value is null)
+        if (cached.IsFailure || cached.Value is null)
         {
             (missing ??= []).Add(owner);
         }
@@ -122,16 +122,16 @@ internal sealed class SubscriptionStoreCachingWrapper(
         return missing;
     }
 
-    private async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> ReadMissingOwnersAsync(
+    private async ValueTask<FailureOr<IReadOnlyList<Subscription>>> ReadMissingOwnersAsync(
         MessageType type, List<SubscriptionOwner> missing, List<Subscription> found, CancellationToken ct)
     {
         CompanyId[] companies = [.. missing.Where(static owner => owner.Company is not null).Select(static owner => owner.Company!.Value)];
         UserId[] users = [.. missing.Where(static owner => owner.User is not null).Select(static owner => owner.User!.Value)];
         long[] generations = [.. missing.Select(GenerationOf)];
         var stored = await inner.FindForDeliveryAsync(type, companies, users, ct);
-        if (stored.IsError)
+        if (stored.IsFailure)
         {
-            return stored.Error;
+            return stored.Failure;
         }
 
         var byOwner = stored.Value.ToLookup(static subscription => subscription.Owner);
@@ -182,7 +182,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         }
     }
 
-    private void LogBackendFailure(string operation, MessageType? type, SubscriptionOwner owner, Error error) =>
+    private void LogBackendFailure(string operation, MessageType? type, SubscriptionOwner owner, Failure error) =>
         logger.BackendFailed(
             operation, type?.Name, owner.Company?.Value, owner.User?.Value, key.Tenant?.Value, error.Type.Code, error.Type.Name,
             error.Message);

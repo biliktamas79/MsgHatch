@@ -81,7 +81,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
         var states = await Queries.GetMessageTypesAsync(query, Ct);
 
         // Assert
-        Assert.Equal(404, states.Error?.Type.Code);
+        Assert.Equal(404, states.Failure?.Type.Code);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
         var page = await Queries.GetSubscriptionsAsync(query, Ct);
 
         // Assert
-        Assert.Equal((example, 400), (example, page.Error?.Type.Code));
+        Assert.Equal((example, 400), (example, page.Failure?.Type.Code));
     }
 
     [Theory]
@@ -191,7 +191,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
         var subscription = await Queries.GetSubscriptionAsync(id, Ct);
 
         // Assert
-        Assert.Equal(404, subscription.Error?.Type.Code);
+        Assert.Equal(404, subscription.Failure?.Type.Code);
     }
 
     [Fact]

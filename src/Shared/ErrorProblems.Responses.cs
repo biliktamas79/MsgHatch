@@ -13,15 +13,15 @@ internal static partial class ErrorProblems
     /// Gives the error of a failed response: the type of <paramref name="errorType"/>, or for a body with no
     /// <c>errorType</c>, the type of the status, and <paramref name="detail"/> as the message.
     /// </summary>
-    public static Error ErrorOf(int statusCode, ErrorTypeBody? errorType, string? detail) =>
-        new(errorType?.ToErrorType() ?? TypeOfAResponseFromTheHost(statusCode), detail);
+    public static Failure ErrorOf(int statusCode, FailureTypeBody? errorType, string? detail) =>
+        new(errorType?.ToFailureType() ?? TypeOfAResponseFromTheHost(statusCode), detail);
 
     /// <summary>A body with no <c>errorType</c> comes from the host, a proxy, or the framework, so a 404 of a wrong route is no <c>NotFound</c>.</summary>
-    private static ErrorType TypeOfAResponseFromTheHost(int statusCode) => statusCode switch
+    private static FailureType TypeOfAResponseFromTheHost(int statusCode) => statusCode switch
     {
-        401 or 403 => Errors.Rejected,
-        429 => Errors.RateLimited,
-        408 or 502 or 503 or 504 => Errors.Unavailable,
-        _ => Errors.Exception,
+        401 or 403 => FailureTypes.Rejected,
+        429 => FailureTypes.RateLimited,
+        408 or 502 or 503 or 504 => FailureTypes.Unavailable,
+        _ => FailureTypes.Exception,
     };
 }

@@ -139,7 +139,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         // Assert
         var delivery = (await StoredAsync(message)).Delivery;
         Assert.Equal(
-            (Errors.Conflict, DeliveryStatus.Pending, 0, second.Delivery.LeaseUntilUtc),
+            (FailureTypes.Conflict, DeliveryStatus.Pending, 0, second.Delivery.LeaseUntilUtc),
             (error?.Type, delivery.Status, delivery.TryCount, delivery.LeaseUntilUtc));
     }
 
@@ -158,7 +158,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         // Assert
         var delivery = (await StoredAsync(message)).Delivery;
         Assert.Equal(
-            (Errors.Conflict, DeliveryStatus.Pending, 0, second.Delivery.LeaseUntilUtc, (string?)null),
+            (FailureTypes.Conflict, DeliveryStatus.Pending, 0, second.Delivery.LeaseUntilUtc, (string?)null),
             (error?.Type, delivery.Status, delivery.TryCount, delivery.LeaseUntilUtc, delivery.LastError));
     }
 
@@ -178,7 +178,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         // Assert
         var delivery = (await StoredAsync(message)).Delivery;
         Assert.Equal(
-            ((ErrorType?)null, Errors.Conflict, DeliveryStatus.Done, 1),
+            ((FailureType?)null, FailureTypes.Conflict, DeliveryStatus.Done, 1),
             (completed?.Type, error?.Type, delivery.Status, delivery.TryCount));
     }
 
@@ -189,6 +189,6 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var error = await Store.CompleteAsync(AMessage(T1), Now, Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound, error?.Type);
+        Assert.Equal(FailureTypes.NotFound, error?.Type);
     }
 }

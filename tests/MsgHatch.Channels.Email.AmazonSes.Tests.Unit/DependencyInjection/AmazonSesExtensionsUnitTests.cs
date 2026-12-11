@@ -91,7 +91,7 @@ public sealed class AmazonSesExtensionsUnitTests : IDisposable
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         await ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
     }
 

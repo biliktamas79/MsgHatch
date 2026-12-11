@@ -24,7 +24,7 @@ public abstract partial class TemplateStoreTestsBase<TStore>
         var result = await Store.FindAsync(ALookup(language: "de"), Ct);
 
         // Assert
-        Assert.Equal((false, (TemplateSource?)null), (result.IsError, result.Value));
+        Assert.Equal((false, (TemplateSource?)null), (result.IsFailure, result.Value));
     }
 
     [Theory]

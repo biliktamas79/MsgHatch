@@ -14,12 +14,12 @@ namespace SignalRDemo.Notices;
 public sealed class DemoRouter : IMessageRouter<DemoNotice>
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<DemoNotice> message, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<DemoNotice> message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         var route = new MessageRoute(
             message.Event.Target, SignalRChannel.Id, new SignalRChannelSettings(), "en", Address: null, TemplateScope: null, Trace: null);
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([route]));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([route]));
     }
 }
 #endregion

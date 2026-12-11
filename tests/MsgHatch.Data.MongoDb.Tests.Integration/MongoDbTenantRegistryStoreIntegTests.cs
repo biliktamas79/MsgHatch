@@ -44,7 +44,7 @@ public sealed class MongoDbTenantRegistryStoreIntegTests(MongoDbFixture server)
         var tenants = await Store.GetTenantsAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, tenants.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, tenants.Failure?.Type);
     }
 
     [Fact]

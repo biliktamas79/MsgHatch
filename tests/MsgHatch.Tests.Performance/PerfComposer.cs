@@ -13,10 +13,10 @@ namespace MsgHatch.Tests.Performance;
 public sealed class PerfComposer : IEnvelopeComposer<PerfEvent, PerfEnvelope>
 {
     private static readonly PerfEnvelope _envelope = new("Your order is on its way.");
-    private static readonly ConcurrentDictionary<int, ValueTask<ErrorOr<IReadOnlyList<ErrorOr<PerfEnvelope>>>>> _envelopes = new();
+    private static readonly ConcurrentDictionary<int, ValueTask<FailureOr<IReadOnlyList<FailureOr<PerfEnvelope>>>>> _envelopes = new();
 
-    public ValueTask<ErrorOr<IReadOnlyList<ErrorOr<PerfEnvelope>>>> ComposeAsync(
+    public ValueTask<FailureOr<IReadOnlyList<FailureOr<PerfEnvelope>>>> ComposeAsync(
         ReceivedMessage<PerfEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct) =>
-        _envelopes.GetOrAdd(routes.Length, static count => ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<PerfEnvelope>>>.ForValue(
-            [.. Enumerable.Repeat(ErrorOr<PerfEnvelope>.ForValue(_envelope), count)])));
+        _envelopes.GetOrAdd(routes.Length, static count => ValueTask.FromResult(FailureOr<IReadOnlyList<FailureOr<PerfEnvelope>>>.ForValue(
+            [.. Enumerable.Repeat(FailureOr<PerfEnvelope>.ForValue(_envelope), count)])));
 }

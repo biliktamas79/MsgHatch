@@ -20,7 +20,7 @@ public sealed partial class DeliveryEndpointsUnitTests
         const int pending = 2;
         const int pendingTest = 1;
         var pause = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, _time, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);
-        _host.Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue(
+        _host.Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue(
             [new ChannelStatus(TestChannel.Descriptor, pause, pending, pendingTest, _time)])));
 
         // Act
@@ -47,7 +47,7 @@ public sealed partial class DeliveryEndpointsUnitTests
         var report = new TrafficReport(
             [new MessageCount(type, null, DeliveryStatus.Failed, Test: true, failedCount, null)],
             [new MessageCount(type, TestChannel.Id, DeliveryStatus.Pending, Test: false, pendingCount, _time)]);
-        _host.Queries.GetTrafficAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TrafficReport>.ForValue(report)));
+        _host.Queries.GetTrafficAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TrafficReport>.ForValue(report)));
 
         // Act
         var text = await _host.Client.GetStringAsync(new Uri("/delivery/traffic", UriKind.Relative), Ct);
@@ -67,7 +67,7 @@ public sealed partial class DeliveryEndpointsUnitTests
         // Arrange
         const string eventText = "event text";
         var message = TestMessages.AReceivedMessage(new TestEvent(eventText), DeliveryHost.T2, flags: MessageFlags.Test);
-        _host.T2Queries.GetReceivedMessagesAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessagePage<ReceivedMessageSummary>>.ForValue(
+        _host.T2Queries.GetReceivedMessagesAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(
             new MessagePage<ReceivedMessageSummary>([ReceivedMessageSummary.Of(message)], Next: null))));
 
         // Act
@@ -89,7 +89,7 @@ public sealed partial class DeliveryEndpointsUnitTests
         // Arrange
         var message = TestMessages.AnOutgoingMessage(id: _id);
         _host.Queries.GetOutgoingMessageAsync(_id, Ct).ReturnsForAnyArgs(ValueTask.FromResult(
-            ErrorOr<OutgoingMessageDetail>.ForValue(new OutgoingMessageDetail(OutgoingMessageSummary.Of(message), Trace: null, []))));
+            FailureOr<OutgoingMessageDetail>.ForValue(new OutgoingMessageDetail(OutgoingMessageSummary.Of(message), Trace: null, []))));
 
         // Act
         var text = await _host.Client.GetStringAsync(new Uri($"/delivery/outbox/{_id}", UriKind.Relative), Ct);

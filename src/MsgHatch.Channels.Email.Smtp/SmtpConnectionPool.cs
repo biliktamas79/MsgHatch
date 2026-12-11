@@ -23,8 +23,8 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
     private readonly ConcurrentStack<(SmtpClient Connection, long GivenBackAt)> _idle = new();
     private int _disposed;
 
-    public async Task<ErrorOr<TResult>> UseAsync<TResult>(
-        Func<CancellationToken, Task<ErrorOr<SmtpClient>>> open, Func<SmtpClient, CancellationToken, Task<TResult>> use, CancellationToken ct)
+    public async Task<FailureOr<TResult>> UseAsync<TResult>(
+        Func<CancellationToken, Task<FailureOr<SmtpClient>>> open, Func<SmtpClient, CancellationToken, Task<TResult>> use, CancellationToken ct)
     {
         await _slots.WaitAsync(ct);
         try
@@ -41,9 +41,9 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
             }
 
             var opened = await open(ct);
-            if (opened.IsError)
+            if (opened.IsFailure)
             {
-                return opened.Error!;
+                return opened.Failure!;
             }
 
             return await UseAndGiveBackAsync(opened.Value, use, ct);

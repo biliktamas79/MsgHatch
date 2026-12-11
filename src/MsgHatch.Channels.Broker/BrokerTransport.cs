@@ -14,7 +14,7 @@ namespace MsgHatch.Channels.Broker;
 /// library wins over a header of the envelope with the same name. It also gives the content type of the message, and the
 /// JSON type information of the run-time type of the payload from the JSON options of the envelope in the content type
 /// registry (D299). A message with no entry, or a payload type that the options do not know, gives
-/// <see cref="Errors.ValidationFailed"/> with no publish.
+/// <see cref="FailureTypes.ValidationFailed"/> with no publish.
 /// </summary>
 /// <param name="client">The broker client.</param>
 /// <param name="registry">The content type registry, which gives the JSON options of each envelope (D299).</param>
@@ -24,7 +24,7 @@ internal sealed class BrokerTransport(IBrokerClient client, IContentTypeRegistry
     public ChannelId Channel => BrokerChannel.Id;
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
+    public ValueTask<FailureOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Content is not IBrokerEnvelope envelope)
@@ -45,7 +45,7 @@ internal sealed class BrokerTransport(IBrokerClient client, IContentTypeRegistry
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => client.CheckHealthAsync(ct);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => client.CheckHealthAsync(ct);
 
     private JsonTypeInfo? PayloadJsonOf(OutgoingMessage message, object payload) =>
         registry.TryFind(message.ContentType, message.ContentVersion, out var entry)
@@ -53,8 +53,8 @@ internal sealed class BrokerTransport(IBrokerClient client, IContentTypeRegistry
             ? payloadJson
             : null;
 
-    private static ValueTask<ErrorOr<PublishReceipt>> Invalid(string message) =>
-        ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.ValidationFailed, message));
+    private static ValueTask<FailureOr<PublishReceipt>> Invalid(string message) =>
+        ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.ValidationFailed, message));
 
     private static Dictionary<string, string> HeadersOf(OutgoingMessage message, IBrokerEnvelope envelope, string? redirectTo)
     {

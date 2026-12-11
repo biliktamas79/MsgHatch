@@ -15,5 +15,5 @@ public interface IMessageRouter<TEvent>
     /// <param name="message">The received message with the event.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The routes. An empty list sends nothing, and is not an error. An error fails the event.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct);
 }

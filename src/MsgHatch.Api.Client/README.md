@@ -33,7 +33,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
     .UseTrafficApiClient(o => o.AccessTokenProvider = tokens.GetTokenAsync);
 ```
 
-The client sends the token of `AccessTokenProvider` in the header `Authorization` of each connection. `GetScopesAsync` uses a connection for one call, and each watch has its own connection. When the connection of a watch ends, the watch gives `Errors.Unavailable` one time, connects again after 1, 2, and 5 seconds and then each 10 seconds, and starts a new watch. It skips each second that it gave before, so the kept seconds of the server fill the gap. A refused watch gives `Errors.Rejected`, and a 401 or a 403 of the connection gives `Rejected` too. The parameter `configureConnection` changes the other options of each connection, for example a header or the transports. The client works with Native AOT, because it reads the hub with the JSON of `MsgHatch.Api.Contracts`.
+The client sends the token of `AccessTokenProvider` in the header `Authorization` of each connection. `GetScopesAsync` uses a connection for one call, and each watch has its own connection. When the connection of a watch ends, the watch gives `FailureTypes.Unavailable` one time, connects again after 1, 2, and 5 seconds and then each 10 seconds, and starts a new watch. It skips each second that it gave before, so the kept seconds of the server fill the gap. A refused watch gives `FailureTypes.Rejected`, and a 401 or a 403 of the connection gives `Rejected` too. The parameter `configureConnection` changes the other options of each connection, for example a header or the transports. The client works with Native AOT, because it reads the hub with the JSON of `MsgHatch.Api.Contracts`.
 
 The client is a service of the host, so all its connections use one identity: the token of `AccessTokenProvider`. So the live traffic page of an admin host shows each tenant and company that this token can watch, also to a user whose own role can watch less, for example a `TenantAdmin` of one tenant (D339). Give the traffic pages only to the users that may see each scope of the token, or give the host a token with only the scopes of its users (I-3).
 
@@ -44,21 +44,21 @@ The client is a service of the host, so all its connections use one identity: th
 |---|---|---|---|
 | `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/registry` | Required. The prefix of `MapMsgHatchRegistry` on the host. |
-| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
+| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `FailureTypes.Unavailable`. |
 
 [//]: # (options: TenantApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/tenants` | Required. The prefix of `MapMsgHatchTenants` on the host. |
-| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
+| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `FailureTypes.Unavailable`. |
 
 [//]: # (options: DeliveryApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/delivery` | Required. The prefix of `MapMsgHatchDelivery`, `MapMsgHatchDeliveryContent`, and `MapMsgHatchDeliveryGlobal` on the host. |
-| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
+| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `FailureTypes.Unavailable`. |
 
 [//]: # (options: TrafficApiClientOptions)
 | Option | Type | Default | Rule |

@@ -100,7 +100,7 @@ public sealed class MessageTypeEditPageUnitTests : RegistryPageContext
     {
         // Arrange
         Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Ok(MessageTypes), Ok<IReadOnlyList<RegistryMessageType>>([_storedRequests]));
-        Commands.SaveMessageTypeAsync(Arg.Any<MessageTypeEntry>(), Arg.Any<CancellationToken>()).Returns(Fail<MessageTypeEntry>(Errors.Conflict));
+        Commands.SaveMessageTypeAsync(Arg.Any<MessageTypeEntry>(), Arg.Any<CancellationToken>()).Returns(Fail<MessageTypeEntry>(FailureTypes.Conflict));
         var cut = RenderPage("Requests");
         cut.Find("[data-send-on=Email]").Change(false);
 
@@ -121,7 +121,7 @@ public sealed class MessageTypeEditPageUnitTests : RegistryPageContext
         // Arrange
         const string errorText = "DisabledChannels has only the channels of the message type Requests.";
         Commands.SaveMessageTypeAsync(Arg.Any<MessageTypeEntry>(), Arg.Any<CancellationToken>()).Returns(
-            ValueTask.FromResult(ErrorOr<MessageTypeEntry>.ForError(new Error(Errors.ValidationFailed, errorText))));
+            ValueTask.FromResult(FailureOr<MessageTypeEntry>.ForFailure(new Failure(FailureTypes.ValidationFailed, errorText))));
         var cut = RenderPage("Requests");
         cut.Find("[data-send-on=Email]").Change(false);
 
@@ -189,7 +189,7 @@ public sealed class MessageTypeEditPageUnitTests : RegistryPageContext
     {
         // Arrange
         Queries.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<RegistryMessageType>>([_storedRequests]), Ok(MessageTypes));
-        Commands.ResetMessageTypeAsync(Arg.Any<MessageType>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.ResetMessageTypeAsync(Arg.Any<MessageType>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = RenderPage("Requests");
         cut.Find("[data-action=reset]").Click();
 

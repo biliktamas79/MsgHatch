@@ -6,12 +6,12 @@ namespace MsgHatch.Templates.Placeholders;
 /// <summary>
 /// Parses the text of one template part (section 4.10). A placeholder is <c>{{PropertyName}}</c>. A <c>}}</c> outside a
 /// placeholder is literal text. An unclosed <c>{{</c> and a name that the placeholder writer does not know (D5) give
-/// <see cref="Errors.TemplateInvalid"/>. A generated writer knows only the property names, so a name with other
+/// <see cref="FailureTypes.TemplateInvalid"/>. A generated writer knows only the property names, so a name with other
 /// characters than letters, digits, and <c>_</c> is unknown.
 /// </summary>
 internal static class TemplateParser
 {
-    public static ErrorOr<ParsedTemplate> Parse<TPayload>(TemplateSource source, TemplatePartKind kind, IPlaceholderWriter<TPayload> writer)
+    public static FailureOr<ParsedTemplate> Parse<TPayload>(TemplateSource source, TemplatePartKind kind, IPlaceholderWriter<TPayload> writer)
     {
         var text = source.Text;
         var segments = new List<ParsedTemplate.Segment>();
@@ -50,5 +50,5 @@ internal static class TemplateParser
         return new ParsedTemplate(kind, [.. segments]);
     }
 
-    private static Error Invalid(string message) => new(Errors.TemplateInvalid, message);
+    private static Failure Invalid(string message) => new(FailureTypes.TemplateInvalid, message);
 }

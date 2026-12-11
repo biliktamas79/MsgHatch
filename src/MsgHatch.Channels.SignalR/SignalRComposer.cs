@@ -18,28 +18,28 @@ internal sealed class SignalRComposer<TEvent, TPayload>(IPayloadLoader<TEvent, T
     where TPayload : class
 {
     /// <inheritdoc/>
-    public async ValueTask<ErrorOr<IReadOnlyList<ErrorOr<SignalREnvelope<TPayload>>>>> ComposeAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<FailureOr<SignalREnvelope<TPayload>>>>> ComposeAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         var payloads = await loader.LoadAsync(message, routes, ct);
-        if (payloads.IsError)
+        if (payloads.IsFailure)
         {
-            return payloads.Error;
+            return payloads.Failure;
         }
 
         if (payloads.Value.Count != routes.Length)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The payload loader must give one payload for each route. It gave {payloads.Value.Count} payloads for {routes.Length} routes.");
         }
 
-        return ErrorOr<IReadOnlyList<ErrorOr<SignalREnvelope<TPayload>>>>.ForValue([.. payloads.Value.Select(EnvelopeOf)]);
+        return FailureOr<IReadOnlyList<FailureOr<SignalREnvelope<TPayload>>>>.ForValue([.. payloads.Value.Select(EnvelopeOf)]);
     }
 
-    private static ErrorOr<SignalREnvelope<TPayload>> EnvelopeOf(TPayload? payload) =>
+    private static FailureOr<SignalREnvelope<TPayload>> EnvelopeOf(TPayload? payload) =>
         payload is null
-            ? new Error(Errors.ValidationFailed, "The payload loader must give a payload for each route. It gave null for a route.")
+            ? new Failure(FailureTypes.ValidationFailed, "The payload loader must give a payload for each route. It gave null for a route.")
             : new SignalREnvelope<TPayload>(payload);
 }

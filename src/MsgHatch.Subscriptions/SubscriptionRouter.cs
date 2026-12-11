@@ -43,16 +43,16 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
         _logger = logger ?? NullLogger<SubscriptionRouter<TEvent>>.Instance;
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct)
     {
         var resolution = await ResolveAsync(
             message.Event, message.Type, new MessageContext(message.Delivery.Id, message.Tenant, message.Flags), ct);
-        return resolution.IsError ? resolution.Error : ErrorOr<IReadOnlyList<MessageRoute>>.ForValue(resolution.Value.Deliveries);
+        return resolution.IsFailure ? resolution.Failure : FailureOr<IReadOnlyList<MessageRoute>>.ForValue(resolution.Value.Deliveries);
     }
 
     /// <summary>The routing procedure with the opt-out decisions, which the routing verifier needs for its rows (section 4.18).</summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    internal async ValueTask<ErrorOr<SubscriptionResolution>> ResolveAsync(
+    internal async ValueTask<FailureOr<SubscriptionResolution>> ResolveAsync(
         TEvent domainEvent, MessageType type, MessageContext context, CancellationToken ct)
     {
         var channels = MessageChannels.Of(_registry, type);
@@ -66,9 +66,9 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
 
         var companies = profiles.Companies(scope);
         var subscriptions = await _store.FindForDeliveryAsync(type, companies, profiles.ScopeUsers, ct);
-        if (subscriptions.IsError)
+        if (subscriptions.IsFailure)
         {
-            return subscriptions.Error;
+            return subscriptions.Failure;
         }
 
         error = await LoadFixedProfilesAsync(scope, companies, subscriptions.Value, channels, profiles, ct);
@@ -83,7 +83,7 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
         return resolution;
     }
 
-    private async ValueTask<Error?> LoadScopeAsync(
+    private async ValueTask<Failure?> LoadScopeAsync(
         NotificationScope scope, List<ChannelDescriptor> channels, LoadedProfiles profiles, CancellationToken ct)
     {
         if (scope.Company is not { } company)
@@ -103,7 +103,7 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
         return error;
     }
 
-    private async ValueTask<Error?> LoadFixedProfilesAsync(
+    private async ValueTask<Failure?> LoadFixedProfilesAsync(
         NotificationScope scope, List<CompanyId> companies, IReadOnlyList<Subscription> subscriptions, List<ChannelDescriptor> channels,
         LoadedProfiles profiles, CancellationToken ct)
     {
@@ -236,12 +236,12 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
             return companies;
         }
 
-        public async ValueTask<Error?> AddUsersAsync(ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> load)
+        public async ValueTask<Failure?> AddUsersAsync(ValueTask<FailureOr<IReadOnlyList<UserProfile>>> load)
         {
             var users = await load;
-            if (users.IsError)
+            if (users.IsFailure)
             {
-                return users.Error;
+                return users.Failure;
             }
 
             foreach (var user in users.Value)
@@ -252,12 +252,12 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
             return null;
         }
 
-        public async ValueTask<Error?> AddCompanyAsync(ValueTask<ErrorOr<CompanyProfile?>> load)
+        public async ValueTask<Failure?> AddCompanyAsync(ValueTask<FailureOr<CompanyProfile?>> load)
         {
             var company = await load;
-            if (company.IsError)
+            if (company.IsFailure)
             {
-                return company.Error;
+                return company.Failure;
             }
 
             if (company.Value is not null)

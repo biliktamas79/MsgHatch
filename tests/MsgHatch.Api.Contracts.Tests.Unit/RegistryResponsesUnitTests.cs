@@ -69,7 +69,7 @@ public sealed class RegistryResponsesUnitTests
         var mapped = body.ToChannel();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, mapped.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, mapped.Failure?.Type.Code));
     }
 
     [Theory]
@@ -80,7 +80,7 @@ public sealed class RegistryResponsesUnitTests
         var mapped = body.ToMessageType();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, mapped.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, mapped.Failure?.Type.Code));
     }
 
     [Theory]
@@ -107,7 +107,7 @@ public sealed class RegistryResponsesUnitTests
         var mapped = body.ToChannel();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, mapped.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, mapped.Failure?.Type.Code);
     }
 
     [Theory]
@@ -169,7 +169,7 @@ public sealed class RegistryResponsesUnitTests
         var mapped = body.ToState();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, mapped.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, mapped.Failure?.Type.Code);
     }
 
     [Theory]
@@ -201,7 +201,7 @@ public sealed class RegistryResponsesUnitTests
         var mapped = body.ToCheck();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, mapped.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, mapped.Failure?.Type.Code);
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class RegistryResponsesUnitTests
         var mapped = body.ToEntry();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, mapped.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, mapped.Failure?.Type.Code));
     }
 
     public static TheoryData<string, MessageTypeEntryResponse> InvalidMessageTypeEntryRows => new()
@@ -263,7 +263,7 @@ public sealed class RegistryResponsesUnitTests
         var mapped = body.ToEntry();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, mapped.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, mapped.Failure?.Type.Code));
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public sealed class RegistryResponsesUnitTests
         var mappedType = type.ToMessageType();
 
         // Assert
-        Assert.Equal((Errors.SerializationFailed.Code, Errors.SerializationFailed.Code), (mappedChannel.Error?.Type.Code, mappedType.Error?.Type.Code));
+        Assert.Equal((FailureTypes.SerializationFailed.Code, FailureTypes.SerializationFailed.Code), (mappedChannel.Failure?.Type.Code, mappedType.Failure?.Type.Code));
     }
 
     private static string TextOf(MessageTypeEntry entry) =>

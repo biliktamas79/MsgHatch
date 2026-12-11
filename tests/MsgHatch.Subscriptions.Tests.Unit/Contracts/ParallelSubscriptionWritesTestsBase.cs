@@ -7,7 +7,7 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Contracts;
 /// <summary>
 /// The parallel writes of the EF Core subscription store (D385, D523): the serializable transaction of a write ends one of
 /// two parallel writes with a database error, and the store tries it again, so a correct request never gives
-/// <see cref="Errors.Unavailable"/>. The class is not a contract of <see cref="ISubscriptionStore"/>, because another store
+/// <see cref="FailureTypes.Unavailable"/>. The class is not a contract of <see cref="ISubscriptionStore"/>, because another store
 /// has no such transaction. It has one subclass on SQLite and one on each server of the provider packages. Each test resets
 /// the data before and after it.
 /// </summary>
@@ -83,7 +83,7 @@ public abstract class ParallelSubscriptionWritesTestsBase<TStore> : IAsyncLifeti
     /// calls complete in the calling thread. An exception of a call ends the test. A hang ends it after
     /// <see cref="TestHost.HangGuard"/>.
     /// </summary>
-    protected async Task<Error?[]> AddInParallelAsync(IReadOnlyList<Subscription> subscriptions)
+    protected async Task<Failure?[]> AddInParallelAsync(IReadOnlyList<Subscription> subscriptions)
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(Ct, hang.Token);

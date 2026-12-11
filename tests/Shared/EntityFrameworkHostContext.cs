@@ -69,7 +69,7 @@ internal sealed class TestOrder
 /// <param name="hostContexts">Makes a new context of the host.</param>
 internal sealed class HostSavingInboxStore(EntityFrameworkInboxStore store, TenantKey key, Func<DbContext> hostContexts) : IInboxStore
 {
-    public async ValueTask<Error?> AddAsync(ReceivedMessage message, CancellationToken ct)
+    public async ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         await using var host = hostContexts();
@@ -94,31 +94,31 @@ internal sealed class HostSavingInboxStore(EntityFrameworkInboxStore store, Tena
         }
     }
 
-    public async ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct)
     {
         await using var host = hostContexts();
         return await store.For(key, host).QueryAsync(query, ct);
     }
 
-    public async ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct)
+    public async ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct)
     {
         await using var host = hostContexts();
         return await store.For(key, host).GetAsync(id, ct);
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
         await using var host = hostContexts();
         return await store.For(key, host).CountAsync(query, ct);
     }
 
-    public async ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
     {
         await using var host = hostContexts();
         return await store.For(key, host).RetryAsync(ids, nowUtc, addedTries, ct);
     }
 
-    public async ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
     {
         await using var host = hostContexts();
         return await store.For(key, host).CancelAsync(ids, nowUtc, ct);

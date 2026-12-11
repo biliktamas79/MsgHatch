@@ -26,7 +26,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     {
         // Arrange
         var source = ASource("Order shipped");
-        var inner = AStore(ErrorOr<TemplateSource?>.ForValue(source));
+        var inner = AStore(FailureOr<TemplateSource?>.ForValue(source));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -41,7 +41,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var inner = AStore(error);
         await using var provider = BuildWithSharedStore(inner);
 
@@ -49,7 +49,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
         var result = await provider.GetRequiredService<ITemplateStore>().FindAsync(_lookup, Ct);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         await inner.Received(1).FindAsync(_lookup, Ct);
     }
 
@@ -57,7 +57,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable));
+        var inner = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -73,7 +73,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.SerializationFailed));
+        var inner = AStore(new Failure(FailureTypes.SerializationFailed));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -89,7 +89,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_CancelledError_LogsInformationWithItsEventId()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.OperationCancelled));
+        var inner = AStore(new Failure(FailureTypes.OperationCancelled));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -106,7 +106,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     {
         // Arrange
         var source = ASource("Order shipped");
-        var inner = AStore(ErrorOr<TemplateSource?>.ForValue(source));
+        var inner = AStore(FailureOr<TemplateSource?>.ForValue(source));
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.AddSingleton<TimeProvider>(TestHost.NewFakeTime());
@@ -125,7 +125,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_TenantTemplateStoreOfAKey_LogsTheTenantOfTheKeyAndTheCompanyOfTheScope_D37()
     {
         // Arrange
-        var inner = AStore(ErrorOr<TemplateSource?>.ForValue(null));
+        var inner = AStore(FailureOr<TemplateSource?>.ForValue(null));
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseTenantTemplateStore((_, _) => inner);
         await using var provider = services.Build();
@@ -143,7 +143,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_TemplateWithAnAddressInItsText_NoLogRecordContainsTheText()
     {
         // Arrange
-        var inner = AStore(ErrorOr<TemplateSource?>.ForValue(ASource($"Order for {_address}")));
+        var inner = AStore(FailureOr<TemplateSource?>.ForValue(ASource($"Order for {_address}")));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -159,7 +159,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task UseTemplateStore_EnableLoggingFalse_RegistersNoLoggingWrapper()
     {
         // Arrange
-        var inner = AStore(ErrorOr<TemplateSource?>.ForValue(null));
+        var inner = AStore(FailureOr<TemplateSource?>.ForValue(null));
         await using var provider = BuildWithSharedStore(inner, enableLogging: false);
 
         // Act
@@ -175,7 +175,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
         // Arrange
         const long version = 7;
         const string versionText = "Version seven";
-        var inner = AStore(ErrorOr<TemplateSource?>.ForValue(null));
+        var inner = AStore(FailureOr<TemplateSource?>.ForValue(null));
         inner.RenderVersion(version).Returns(versionText);
         await using var provider = BuildWithSharedStore(inner);
 
@@ -200,7 +200,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_StoreErrorWithAnException_LogsTheException()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable, "IOException (0x80070020)", new IOException("The text of the provider."));
+        var expected = new Failure(FailureTypes.Unavailable, "IOException (0x80070020)", new IOException("The text of the provider."));
         var inner = AStore(expected);
         await using var provider = BuildWithSharedStore(inner);
 
@@ -219,7 +219,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     public async Task FindAsync_StoreErrorWithNoException_LogsNoException()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable, "IOException (0x80070020)"));
+        var inner = AStore(new Failure(FailureTypes.Unavailable, "IOException (0x80070020)"));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -234,7 +234,7 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
     private static TemplateSource ASource(string subject) =>
         PlaceholderTemplateTestData.ASource(subject);
 
-    private static ITemplateStore AStore(ErrorOr<TemplateSource?> result)
+    private static ITemplateStore AStore(FailureOr<TemplateSource?> result)
     {
         var store = Substitute.For<ITemplateStore>();
         store.FindAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(result));

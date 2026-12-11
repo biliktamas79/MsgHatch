@@ -13,7 +13,7 @@ public interface ISubscriptionCacheBackend
     /// <param name="key">The key.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The subscriptions, null, or an error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct);
 
     /// <summary>Keeps the subscriptions of a key, also an empty list, with tags and an expiration.</summary>
     /// <param name="key">The key.</param>
@@ -22,7 +22,7 @@ public interface ISubscriptionCacheBackend
     /// <param name="expiration">The time that the cache keeps the entry.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error.</returns>
-    ValueTask<Error?> SetAsync(
+    ValueTask<Failure?> SetAsync(
         string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags, TimeSpan expiration,
         CancellationToken ct);
 
@@ -30,5 +30,5 @@ public interface ISubscriptionCacheBackend
     /// <param name="tag">The tag.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error.</returns>
-    ValueTask<Error?> RemoveByTagAsync(string tag, CancellationToken ct);
+    ValueTask<Failure?> RemoveByTagAsync(string tag, CancellationToken ct);
 }

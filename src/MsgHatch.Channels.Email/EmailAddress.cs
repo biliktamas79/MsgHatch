@@ -29,10 +29,10 @@ public sealed record EmailAddress(string Address, string? Name = null)
 
     /// <summary>Checks a text from outside, for example from the configuration or a directory (D355, D389).</summary>
     /// <param name="text">The address only, or <c>Name &lt;address&gt;</c>.</param>
-    /// <returns>The address, or <see cref="Errors.ValidationFailed"/> with the broken rule, but never the text.</returns>
-    public static ErrorOr<EmailAddress> Create(string? text) =>
+    /// <returns>The address, or <see cref="FailureTypes.ValidationFailed"/> with the broken rule, but never the text.</returns>
+    public static FailureOr<EmailAddress> Create(string? text) =>
         EmailAddresses.ProblemOf(text, out var address, out var name) is { } problem
-            ? new Error(Errors.ValidationFailed, $"The email address {problem}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"The email address {problem}.")
             : new EmailAddress(address, name);
 
     /// <summary>Gives the address only, or <c>Name &lt;address&gt;</c>.</summary>
@@ -52,7 +52,7 @@ public sealed class EmailAddressJsonConverter : JsonConverter<EmailAddress>
             reader.TokenType == JsonTokenType.String
                 ? reader.GetString()
                 : throw new JsonException($"An email address must be a JSON string. Its JSON token is {reader.TokenType}."));
-        return address.IsError ? throw new JsonException(address.Error.Message) : address.Value;
+        return address.IsFailure ? throw new JsonException(address.Failure.Message) : address.Value;
     }
 
     /// <inheritdoc />

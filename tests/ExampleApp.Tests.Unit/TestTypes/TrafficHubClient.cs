@@ -50,7 +50,7 @@ public sealed class TrafficHubClient : IAsyncDisposable
     /// Watches a scope, and gives the first second that matches, or the error type of the hub, at most for the hang guard
     /// of the tests.
     /// </summary>
-    public async Task<(TrafficSecond? Second, string? ErrorType)> FirstSecondAsync(
+    public async Task<(TrafficSecond? Second, string? FailureType)> FirstSecondAsync(
         string? tenant, string? company, Func<TrafficSecond, bool> matches, CancellationToken ct)
     {
         using var hang = new CancellationTokenSource(TestHost.HangGuard, TimeProvider.System);

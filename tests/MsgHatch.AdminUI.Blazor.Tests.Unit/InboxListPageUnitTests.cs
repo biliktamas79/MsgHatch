@@ -65,7 +65,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<ReceivedMessageSummary>>(Errors.Unavailable));
+        DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<ReceivedMessageSummary>>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<InboxListPage>();
@@ -79,7 +79,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
     public void Render_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<ReceivedMessageSummary>>(Errors.Rejected));
+        DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<ReceivedMessageSummary>>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<InboxListPage>();

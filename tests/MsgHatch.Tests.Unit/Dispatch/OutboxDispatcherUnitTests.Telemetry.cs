@@ -81,7 +81,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         var message = AMessage();
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
-        var transport = TestTransports.For(TestChannel.Id, new Error(Errors.RateLimited, $"Too many for {_address}"));
+        var transport = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.RateLimited, $"Too many for {_address}"));
         await using var provider = _doubles.Build(transports: transport);
         var spans = new ConcurrentQueue<Activity>();
         using var listener = SequentialTelemetry.ListenTo([MsgHatchTelemetry.SourceName], spans);
@@ -133,8 +133,8 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(first, second));
         var transport = TestTransports.For(TestChannel.Id);
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new Error(Errors.RateLimited)),
-            ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1")));
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new Failure(FailureTypes.RateLimited)),
+            ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1")));
         await using var provider = _doubles.Build(static o => o.MaxDegreeOfParallelism = 1, transports: transport);
         using var tries = new MetricCollector<long>(provider.GetRequiredService<IMeterFactory>(), MsgHatchTelemetry.MeterName, "msghatch.publish.tries");
 
@@ -161,7 +161,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         var message = AMessage();
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
-        var transport = TestTransports.For(TestChannel.Id, new Error(Errors.Rejected));
+        var transport = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Rejected));
         await using var provider = _doubles.Build(transports: transport);
         using var failed = new MetricCollector<long>(provider.GetRequiredService<IMeterFactory>(), MsgHatchTelemetry.MeterName, "msghatch.messages.failed");
 
@@ -207,7 +207,7 @@ public sealed partial class OutboxDispatcherUnitTests
         transport.SendAsync(default!, default, Ct).ReturnsForAnyArgs(_ =>
         {
             _doubles.Time.Advance(TimeSpan.FromSeconds(2));
-            return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-1"));
+            return ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1"));
         });
         await using var provider = _doubles.Build(transports: transport);
         using var duration = new MetricCollector<double>(provider.GetRequiredService<IMeterFactory>(), MsgHatchTelemetry.MeterName, "msghatch.send.duration");
@@ -242,8 +242,8 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
         var transport = outcome switch
         {
-            PublishOutcome.TransientError => TestTransports.For(TestChannel.Id, new Error(Errors.RateLimited)),
-            PublishOutcome.PermanentError => TestTransports.For(TestChannel.Id, new Error(Errors.Rejected)),
+            PublishOutcome.TransientError => TestTransports.For(TestChannel.Id, new Failure(FailureTypes.RateLimited)),
+            PublishOutcome.PermanentError => TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Rejected)),
             _ => TestTransports.For(TestChannel.Id),
         };
         await using var provider = _doubles.Build(transports: transport);

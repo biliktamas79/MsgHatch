@@ -58,7 +58,7 @@ Each address of an email is an `EmailAddress` of `MsgHatch.Channels.Email`, with
 
 ## Errors
 
-The client returns an `Error` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<AmazonSimpleEmailServiceClient, TClassifier>()` adds. Then the built-in mapping applies:
+The client returns a `Failure` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<AmazonSimpleEmailServiceClient, TClassifier>()` adds. Then the built-in mapping applies:
 
 | Failure | Error | Log event |
 |---|---|---|

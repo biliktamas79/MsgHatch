@@ -35,14 +35,14 @@ internal sealed class VerificationRun(
     /// Adds a failed row for the error of one variation (D160, D161). Gives back an error of a read of the store (D495) or a
     /// cancellation, which ends the verification.
     /// </summary>
-    public Error? Fail(Variation variation, Error error)
+    public Failure? Fail(Variation variation, Failure error)
     {
         if (Store.ReadError is { } storeError)
         {
             return storeError;
         }
 
-        if (error.Type == Errors.OperationCancelled)
+        if (error.Type == FailureTypes.OperationCancelled)
         {
             return error;
         }
@@ -72,8 +72,8 @@ internal sealed class VerificationRun(
             Use(trace.Applied, trace.Skipped);
             _checks.Add(new RoutingCheck(
                 variation.Type, variation.TestCase, trace.Applied.Owner, result.Route.Target, result.Route.Channel, result.Route.Language,
-                result.Message is null ? RoutingCheckOutcome.Failed : RoutingCheckOutcome.Passed, result.Error?.Type.Code,
-                result.Error?.Type.Name, trace));
+                result.Message is null ? RoutingCheckOutcome.Failed : RoutingCheckOutcome.Passed, result.Failure?.Type.Code,
+                result.Failure?.Type.Name, trace));
         }
     }
 

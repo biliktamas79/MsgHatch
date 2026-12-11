@@ -169,8 +169,8 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         var read = await Store.GetAsync(Scenario.S6.Id, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
-        Assert.Matches(SentenceOf($"subscriptions/no-tenant/^b/user/1/{Scenario.S6.Id:D}.json", "JsonException"), read.Error?.Message);
+        Assert.Equal(FailureTypes.SerializationFailed, read.Failure?.Type);
+        Assert.Matches(SentenceOf($"subscriptions/no-tenant/^b/user/1/{Scenario.S6.Id:D}.json", "JsonException"), read.Failure?.Message);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         var error = await Store.AddAsync(secondOfTheOwner, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Matches(SentenceOf($"subscriptions/no-tenant/^b/user/1/{Scenario.S6.Id:D}.json", "JsonException"), error?.Message);
     }
 
@@ -238,7 +238,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         var stored = await Store.GetAsync(Scenario.S6.Id, Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, stored.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, stored.Failure?.Type.Code));
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         var found = await Store.FindForDeliveryAsync(Scenario.S6.Type, [], [new UserId("1")], Ct);
 
         // Assert
-        Assert.Equal(426, found.Error?.Type.Code);
+        Assert.Equal(426, found.Failure?.Type.Code);
     }
 
     private string[] SubscriptionFiles() => Directory.GetFiles(Store.RootPath, "*.json", SearchOption.AllDirectories);

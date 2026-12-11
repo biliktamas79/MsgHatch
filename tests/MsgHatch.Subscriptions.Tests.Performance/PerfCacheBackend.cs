@@ -10,21 +10,21 @@ namespace MsgHatch.Subscriptions.Tests.Performance;
 /// </summary>
 public sealed class PerfCacheBackend : ISubscriptionCacheBackend
 {
-    private readonly ConcurrentDictionary<string, ValueTask<ErrorOr<IReadOnlyList<Subscription>?>>> _entries = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ValueTask<FailureOr<IReadOnlyList<Subscription>?>>> _entries = new(StringComparer.Ordinal);
 
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct) =>
-        _entries.TryGetValue(key, out var hit) ? hit : ValueTask.FromResult(ErrorOr<IReadOnlyList<Subscription>?>.ForValue(null));
+    public ValueTask<FailureOr<IReadOnlyList<Subscription>?>> TryGetAsync(string key, CancellationToken ct) =>
+        _entries.TryGetValue(key, out var hit) ? hit : ValueTask.FromResult(FailureOr<IReadOnlyList<Subscription>?>.ForValue(null));
 
-    public ValueTask<Error?> SetAsync(
+    public ValueTask<Failure?> SetAsync(
         string key, IReadOnlyList<Subscription> subscriptions, IReadOnlyList<string> tags, TimeSpan expiration, CancellationToken ct)
     {
-        _entries[key] = ValueTask.FromResult(ErrorOr<IReadOnlyList<Subscription>?>.ForValue(subscriptions));
-        return ValueTask.FromResult<Error?>(null);
+        _entries[key] = ValueTask.FromResult(FailureOr<IReadOnlyList<Subscription>?>.ForValue(subscriptions));
+        return ValueTask.FromResult<Failure?>(null);
     }
 
-    public ValueTask<Error?> RemoveByTagAsync(string tag, CancellationToken ct)
+    public ValueTask<Failure?> RemoveByTagAsync(string tag, CancellationToken ct)
     {
         _entries.Clear();
-        return ValueTask.FromResult<Error?>(null);
+        return ValueTask.FromResult<Failure?>(null);
     }
 }

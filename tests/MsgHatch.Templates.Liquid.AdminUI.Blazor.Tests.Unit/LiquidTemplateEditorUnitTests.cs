@@ -215,7 +215,7 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
         // Arrange
         const string newText = "ab";
         _queries.CheckTemplateAsync(default, default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForError(new Error(Errors.Unavailable))));
+            ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForFailure(new Failure(FailureTypes.Unavailable))));
         var cut = RenderEditor("a");
 
         // Act
@@ -279,7 +279,7 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
     {
         // Arrange
         _queries.CheckTemplateAsync(default, default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForError(new Error(Errors.Unavailable))));
+            ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForFailure(new Failure(FailureTypes.Unavailable))));
         const string text = "Hi";
         var cut = RenderEditor(text);
 
@@ -299,7 +299,7 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
     }
 
     private void GivenCheck(IReadOnlyList<TemplateIssue> issues) =>
-        _queries.CheckTemplateAsync(default, default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue(issues)));
+        _queries.CheckTemplateAsync(default, default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue(issues)));
 
     [Fact]
     public void Render_Changed_MarksTheTextAreaWithAYellowBorder()

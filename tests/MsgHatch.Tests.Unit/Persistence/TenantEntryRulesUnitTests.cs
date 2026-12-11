@@ -36,7 +36,7 @@ public sealed class TenantEntryRulesUnitTests
         var error = TenantEntryRules.Check(entry);
 
         // Assert
-        Assert.Equal((row, valid ? null : Errors.ValidationFailed), (row, error?.Type));
+        Assert.Equal((row, valid ? null : FailureTypes.ValidationFailed), (row, error?.Type));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class TenantEntryRulesUnitTests
         var error = TenantEntryRules.Check(entry);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class TenantEntryRulesUnitTests
         var error = TenantEntryRules.Check(tenant);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
     }
 
     [Theory]
@@ -81,7 +81,7 @@ public sealed class TenantEntryRulesUnitTests
         var error = TenantEntryRules.Check(query);
 
         // Assert
-        Assert.Equal((limit, valid ? null : Errors.ValidationFailed), (limit, error?.Type));
+        Assert.Equal((limit, valid ? null : FailureTypes.ValidationFailed), (limit, error?.Type));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class TenantEntryRulesUnitTests
         var error = TenantEntryRules.Check(query);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
     }
 
     [Fact]

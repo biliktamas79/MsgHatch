@@ -18,9 +18,9 @@ public static class RoutingVerificationRules
     /// type (D385).
     /// </summary>
     /// <param name="request">The request.</param>
-    /// <returns>Null, or <see cref="Errors.ValidationFailed"/>.</returns>
+    /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/>.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
-    public static Error? Check(RoutingVerificationRequest request)
+    public static Failure? Check(RoutingVerificationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         return request.TestUsers is null ? Invalid("A verification must have a list of test users. TestUsers is null.")
@@ -41,5 +41,5 @@ public static class RoutingVerificationRules
     private static int PositionOfFirst<T>(IReadOnlyList<T> items, Func<T, bool> breaksTheRule) =>
         items.Index().Where(item => breaksTheRule(item.Item)).Select(static item => item.Index + 1).FirstOrDefault();
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

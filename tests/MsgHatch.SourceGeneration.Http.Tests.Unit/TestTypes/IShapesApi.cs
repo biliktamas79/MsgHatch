@@ -10,19 +10,19 @@ namespace MsgHatch.SourceGeneration.Http.Tests.Unit.TestTypes;
 internal interface IShapesApi
 {
     [HttpCall("GET", "/items/{name}/{id:guid}/{count}/{flag}/{kind}")]
-    Task<ErrorOr<TemplateEntryResponse>> GetAsync(
+    Task<FailureOr<TemplateEntryResponse>> GetAsync(
         string name, Guid id, int count, bool flag, TemplatePartKind kind,
         string? text, Guid? key, long? number, bool? enabled, TemplatePartKind? part, decimal amount, CancellationToken ct);
 
     [HttpCall("PUT", "/items")]
-    Task<ErrorOr<TemplateEntryResponse>> SaveAsync([HttpBody] TemplateSaveRequest body, CancellationToken ct);
+    Task<FailureOr<TemplateEntryResponse>> SaveAsync([HttpBody] TemplateSaveRequest body, CancellationToken ct);
 
     [HttpCall("DELETE", "")]
-    Task<Error?> DeleteAsync(string? tenantId);
+    Task<Failure?> DeleteAsync(string? tenantId);
 
     [HttpCall("POST", "/items/{id:guid}/touch")]
-    Task<Error?> TouchAsync(Guid id, CancellationToken ct);
+    Task<Failure?> TouchAsync(Guid id, CancellationToken ct);
 
     [HttpCall("GET", "/lists")]
-    Task<Error?> ListAsync(IReadOnlyList<Guid>? ids, IReadOnlyList<string> names, DateTime? from, CancellationToken ct);
+    Task<Failure?> ListAsync(IReadOnlyList<Guid>? ids, IReadOnlyList<string> names, DateTime? from, CancellationToken ct);
 }

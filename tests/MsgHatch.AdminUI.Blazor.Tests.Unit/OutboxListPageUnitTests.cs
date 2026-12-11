@@ -99,7 +99,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        DeliveryQueries.GetOutgoingMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<OutgoingMessageSummary>>(Errors.Unavailable));
+        DeliveryQueries.GetOutgoingMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<OutgoingMessageSummary>>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<OutboxListPage>();
@@ -113,7 +113,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     public void Render_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        DeliveryQueries.GetOutgoingMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<OutgoingMessageSummary>>(Errors.Rejected));
+        DeliveryQueries.GetOutgoingMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<OutgoingMessageSummary>>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<OutboxListPage>();
@@ -335,15 +335,15 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     public async Task ChangeStatus_WhileAnEarlierQueryRuns_ShowsOnlyTheAnswerOfTheLastQuery()
     {
         // Arrange
-        var earlier = new TaskCompletionSource<ErrorOr<MessagePage<OutgoingMessageSummary>>>();
+        var earlier = new TaskCompletionSource<FailureOr<MessagePage<OutgoingMessageSummary>>>();
         DeliveryQueries.GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>())
-            .Returns(new ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>>(earlier.Task));
+            .Returns(new ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>>(earlier.Task));
         DeliveryQueries.GetOutgoingMessagesAsync(_failed, Arg.Any<CancellationToken>()).Returns(Ok(new MessagePage<OutgoingMessageSummary>([Outgoing(2)], null)));
         var cut = Render<OutboxListPage>();
 
         // Act
         cut.Find("#msghatch-outbox-status").Change("Failed");
-        await cut.InvokeAsync(() => earlier.SetResult(ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(new([Outgoing(1)], null))));
+        await cut.InvokeAsync(() => earlier.SetResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForValue(new([Outgoing(1)], null))));
 
         // Assert
         Assert.Equal([$"msghatch/outbox/{IdOf(2)}"], cut.FindAll("[data-action=view]").Select(static link => link.GetAttribute("href")));
@@ -520,7 +520,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     public void ConfirmRetryFiltered_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        DeliveryCommands.RetryOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<DeliveryActionResult>(Errors.Rejected));
+        DeliveryCommands.RetryOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<DeliveryActionResult>(FailureTypes.Rejected));
         var cut = Render<OutboxListPage>();
         cut.Find("#msghatch-outbox-status").Change("Failed");
 

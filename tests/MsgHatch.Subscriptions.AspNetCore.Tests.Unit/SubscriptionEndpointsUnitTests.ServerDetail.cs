@@ -12,7 +12,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     private const string _marker = "marker-7f3a";
 
     public static TheoryData<int> EachErrorTypeRows =>
-        [.. typeof(Errors).GetFields(BindingFlags.Public | BindingFlags.Static).Select(static member => member.GetValue(null)).OfType<ErrorType>()
+        [.. typeof(FailureTypes).GetFields(BindingFlags.Public | BindingFlags.Static).Select(static member => member.GetValue(null)).OfType<FailureType>()
             .Select(static type => type.Code)];
 
     [Theory]
@@ -24,7 +24,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(new Error(Errors.Find(errorCode)!, _marker)));
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(new Failure(FailureTypes.Find(errorCode)!, _marker)));
 
         // Act
         var response = await host.GetAsync($"/subscriptions/{_anId}");
@@ -41,7 +41,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(new Error(Errors.OperationCancelled, _marker)));
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(new Failure(FailureTypes.OperationCancelled, _marker)));
 
         // Act
         var problem = await EndpointHost.ProblemWithErrorTypeOf(await host.GetAsync($"/subscriptions/{_anId}"));
@@ -55,7 +55,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        var error = new Error(Errors.ValidationFailed, _marker, new PathTooLongException(_marker)); // a store error of status 400 with its exception
+        var error = new Failure(FailureTypes.ValidationFailed, _marker, new PathTooLongException(_marker)); // a store error of status 400 with its exception
         host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(error));
 
         // Act
@@ -74,7 +74,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(new Error(Errors.Find(errorCode)!, _marker)));
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ErrorOf(new Failure(FailureTypes.Find(errorCode)!, _marker)));
 
         // Act
         var problem = await EndpointHost.ProblemWithErrorTypeOf(await host.GetAsync($"/subscriptions/{_anId}"));
@@ -83,5 +83,5 @@ public sealed partial class SubscriptionEndpointsUnitTests
         Assert.Equal((errorCode, problem.Status >= 500 ? _serverErrorDetail : _marker), (errorCode, problem.Detail));
     }
 
-    private static ValueTask<ErrorOr<Subscription>> ErrorOf(Error error) => ValueTask.FromResult(ErrorOr<Subscription>.ForError(error));
+    private static ValueTask<FailureOr<Subscription>> ErrorOf(Failure error) => ValueTask.FromResult(FailureOr<Subscription>.ForFailure(error));
 }

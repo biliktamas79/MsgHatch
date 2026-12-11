@@ -16,14 +16,14 @@ public interface ITemplateCommands
     /// <param name="expectedVersion">The version that the caller read, or 0 for a new template.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// The entry with the new version, <see cref="Errors.ValidationFailed"/>, <see cref="Errors.NotFound"/>,
-    /// <see cref="Errors.TemplateInvalid"/>, <see cref="Errors.Conflict"/>, or the error of the store.
+    /// The entry with the new version, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/>,
+    /// <see cref="FailureTypes.TemplateInvalid"/>, <see cref="FailureTypes.Conflict"/>, or the error of the store.
     /// </returns>
-    ValueTask<ErrorOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct);
+    ValueTask<FailureOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct);
 
     /// <summary>Deletes one template. A missing template is not an error.</summary>
     /// <param name="lookup">The message type, the language, the template scope, the part, and its kind.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null, <see cref="Errors.ValidationFailed"/>, <see cref="Errors.NotFound"/> for no store, or the error of the store.</returns>
-    ValueTask<Error?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct);
+    /// <returns>Null, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/> for no store, or the error of the store.</returns>
+    ValueTask<Failure?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct);
 }

@@ -108,7 +108,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailableAndNoList()
     {
         // Arrange
-        DeliveryQueries.GetTrafficAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<TrafficReport>(Errors.Unavailable));
+        DeliveryQueries.GetTrafficAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<TrafficReport>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<TrafficPage>();
@@ -123,7 +123,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     {
         // Arrange
         DeliveryQueries.GetTrafficAsync(default!, Arg.Any<CancellationToken>())
-            .ReturnsForAnyArgs(new ValueTask<ErrorOr<TrafficReport>>(new TaskCompletionSource<ErrorOr<TrafficReport>>().Task));
+            .ReturnsForAnyArgs(new ValueTask<FailureOr<TrafficReport>>(new TaskCompletionSource<FailureOr<TrafficReport>>().Task));
 
         // Act
         var cut = Render<TrafficPage>();
@@ -199,7 +199,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     public void ConfirmDeleteTestData_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        DeliveryCommands.DeleteTestDataAsync(Arg.Any<CancellationToken>()).Returns(Fail<DeletedMessages>(Errors.Rejected));
+        DeliveryCommands.DeleteTestDataAsync(Arg.Any<CancellationToken>()).Returns(Fail<DeletedMessages>(FailureTypes.Rejected));
         var cut = Render<TrafficPage>();
         cut.Find("[data-action=delete-test-data]").Click();
 
@@ -284,7 +284,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     {
         // Arrange
         DeliveryCommands.PurgeAsync(default, default, Arg.Any<CancellationToken>())
-            .ReturnsForAnyArgs(new ValueTask<ErrorOr<DeletedMessages>>(new TaskCompletionSource<ErrorOr<DeletedMessages>>().Task));
+            .ReturnsForAnyArgs(new ValueTask<FailureOr<DeletedMessages>>(new TaskCompletionSource<FailureOr<DeletedMessages>>().Task));
         var cut = Render<TrafficPage>();
         cut.Find("[data-action=purge]").Click();
         cut.Find("[data-action=confirm-purge]").Click();
@@ -335,7 +335,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     public void ConfirmPurge_Rejected_ShowsTheTextOfRejectedInTheDialog()
     {
         // Arrange
-        DeliveryCommands.PurgeAsync(default, default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<DeletedMessages>(Errors.Rejected));
+        DeliveryCommands.PurgeAsync(default, default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<DeletedMessages>(FailureTypes.Rejected));
         var cut = Render<TrafficPage>();
         cut.Find("[data-action=purge]").Click();
 

@@ -53,7 +53,7 @@ public sealed class MongoDbDispatchSignalUnitTests
         await host.DisposeAsync();
 
         // Assert
-        Assert.Equal(Errors.Unavailable, (await wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct))?.Type);
+        Assert.Equal(FailureTypes.Unavailable, (await wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct))?.Type);
     }
 
     [Fact]

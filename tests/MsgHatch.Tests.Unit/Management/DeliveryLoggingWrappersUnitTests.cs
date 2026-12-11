@@ -76,7 +76,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
 
         // Assert
         var record = Assert.Single(ManagementRecords());
-        Assert.Equal((call, (Error?)null, level, eventId), (call, error, record.Level, record.Id.Id));
+        Assert.Equal((call, (Failure?)null, level, eventId), (call, error, record.Level, record.Id.Id));
     }
 
     [Fact]
@@ -96,16 +96,16 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     public async Task Read_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         _services.Outbox.QueryAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessagePage<OutgoingMessageSummary>>.ForError(expected)));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForFailure(expected)));
 
         // Act
         var page = await Queries().GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
 
         // Assert
         var record = Assert.Single(ManagementRecords());
-        Assert.Equal((expected, LogLevel.Warning, 1801), (page.Error, record.Level, record.Id.Id));
+        Assert.Equal((expected, LogLevel.Warning, 1801), (page.Failure, record.Level, record.Id.Id));
     }
 
     [Theory]
@@ -115,8 +115,8 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     {
         // Act
         _ = kind == "query"
-            ? (await Queries().GetOutgoingMessagesAsync(new OutboxQuery(Limit: 0), Ct)).Error
-            : (await Commands().RetryOutgoingAsync(new OutboxQuery(), Ct)).Error;
+            ? (await Queries().GetOutgoingMessagesAsync(new OutboxQuery(Limit: 0), Ct)).Failure
+            : (await Commands().RetryOutgoingAsync(new OutboxQuery(), Ct)).Failure;
 
         // Assert
         var record = Assert.Single(ManagementRecords());
@@ -164,7 +164,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     {
         // Arrange
         _services.Outbox.QueryAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessagePage<OutgoingMessageSummary>>.ForError(new Error(Errors.Unavailable))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForFailure(new Failure(FailureTypes.Unavailable))));
         var query = new OutboxQuery(Ids: [Guid.NewGuid()]);
 
         // Act
@@ -181,7 +181,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         // Arrange
         ConfigureSuccess();
         _services.OutboxDispatch.SetChannelDownAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(new Error(Errors.Unavailable))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForFailure(new Failure(FailureTypes.Unavailable))));
 
         // Act
         await Commands().PauseChannelAsync(TestChannel.Id, note: null, Ct);
@@ -218,7 +218,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     {
         // Arrange
         _services.Inbox.QueryAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessagePage<ReceivedMessageSummary>>.ForError(new Error(Errors.Unavailable))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<ReceivedMessageSummary>>.ForFailure(new Failure(FailureTypes.Unavailable))));
         var query = new InboxQuery(Type: new MessageType("TestEvent"));
 
         // Act
@@ -269,7 +269,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         // Arrange
         var message = TestMessages.AnOutgoingMessage(new TestEnvelope(_address), flags: MessageFlags.Test);
         _services.Outbox.GetAsync(default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<OutgoingMessageHistory?>.ForValue(new OutgoingMessageHistory(message, []))));
+            ValueTask.FromResult(FailureOr<OutgoingMessageHistory?>.ForValue(new OutgoingMessageHistory(message, []))));
 
         // Act
         var content = await Queries().GetOutgoingContentAsync(message.Delivery.Id, Ct);
@@ -324,51 +324,51 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     private void ConfigureSuccess()
     {
         var one = Changed(1);
-        var changed = ValueTask.FromResult(ErrorOr<bool>.ForValue(true));
+        var changed = ValueTask.FromResult(FailureOr<bool>.ForValue(true));
         var message = TestMessages.AnOutgoingMessage();
-        _services.OutboxDispatch.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([])));
-        _services.OutboxDispatch.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageCount>>.ForValue([])));
+        _services.OutboxDispatch.GetDownChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDown>>.ForValue([])));
+        _services.OutboxDispatch.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue([])));
         _services.OutboxDispatch.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(changed);
         _services.OutboxDispatch.SetChannelUpAsync(default, default, default, Ct).ReturnsForAnyArgs(changed);
         _services.OutboxDispatch.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(one);
         _services.OutboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(one);
         _services.InboxDispatch.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(one);
         _services.InboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(one);
-        _services.Inbox.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageCount>>.ForValue([])));
-        _services.Outbox.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageCount>>.ForValue([])));
+        _services.Inbox.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue([])));
+        _services.Outbox.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue([])));
         _services.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, AReceivedSummary()));
         _services.Outbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, ASummary()));
         _services.Inbox.GetAsync(default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<ReceivedMessage?>.ForValue(TestMessages.AReceivedMessage(new TestEvent("text")))));
+            ValueTask.FromResult(FailureOr<ReceivedMessage?>.ForValue(TestMessages.AReceivedMessage(new TestEvent("text")))));
         _services.Outbox.GetAsync(default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<OutgoingMessageHistory?>.ForValue(new OutgoingMessageHistory(message, []))));
+            ValueTask.FromResult(FailureOr<OutgoingMessageHistory?>.ForValue(new OutgoingMessageHistory(message, []))));
         _services.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(one);
         _services.Inbox.CancelAsync(default!, default, Ct).ReturnsForAnyArgs(one);
         _services.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(one);
         _services.Outbox.CancelAsync(default!, default, Ct).ReturnsForAnyArgs(one);
     }
 
-    private async Task<Error?> CallAsync(string call)
+    private async Task<Failure?> CallAsync(string call)
     {
         var (queries, commands) = (Queries(), Commands());
         var id = Guid.NewGuid();
         return call switch
         {
-            nameof(IDeliveryQueries.GetChannelsAsync) => (await queries.GetChannelsAsync(Ct)).Error,
-            nameof(IDeliveryQueries.GetTrafficAsync) => (await queries.GetTrafficAsync(new TrafficQuery(), Ct)).Error,
-            nameof(IDeliveryQueries.GetReceivedMessagesAsync) => (await queries.GetReceivedMessagesAsync(new InboxQuery(), Ct)).Error,
-            nameof(IDeliveryQueries.GetOutgoingMessagesAsync) => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(), Ct)).Error,
-            nameof(IDeliveryQueries.GetOutgoingMessageAsync) => (await queries.GetOutgoingMessageAsync(id, Ct)).Error,
-            nameof(IDeliveryQueries.GetReceivedContentAsync) => (await queries.GetReceivedContentAsync(id, Ct)).Error,
-            nameof(IDeliveryQueries.GetOutgoingContentAsync) => (await queries.GetOutgoingContentAsync(id, Ct)).Error,
+            nameof(IDeliveryQueries.GetChannelsAsync) => (await queries.GetChannelsAsync(Ct)).Failure,
+            nameof(IDeliveryQueries.GetTrafficAsync) => (await queries.GetTrafficAsync(new TrafficQuery(), Ct)).Failure,
+            nameof(IDeliveryQueries.GetReceivedMessagesAsync) => (await queries.GetReceivedMessagesAsync(new InboxQuery(), Ct)).Failure,
+            nameof(IDeliveryQueries.GetOutgoingMessagesAsync) => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(), Ct)).Failure,
+            nameof(IDeliveryQueries.GetOutgoingMessageAsync) => (await queries.GetOutgoingMessageAsync(id, Ct)).Failure,
+            nameof(IDeliveryQueries.GetReceivedContentAsync) => (await queries.GetReceivedContentAsync(id, Ct)).Failure,
+            nameof(IDeliveryQueries.GetOutgoingContentAsync) => (await queries.GetOutgoingContentAsync(id, Ct)).Failure,
             nameof(IDeliveryCommands.PauseChannelAsync) => await commands.PauseChannelAsync(TestChannel.Id, note: null, Ct),
             nameof(IDeliveryCommands.ResumeChannelAsync) => await commands.ResumeChannelAsync(TestChannel.Id, Ct),
-            nameof(IDeliveryCommands.RetryReceivedAsync) => (await commands.RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct)).Error,
-            nameof(IDeliveryCommands.CancelReceivedAsync) => (await commands.CancelReceivedAsync(new InboxQuery(Status: DeliveryStatus.Pending), Ct)).Error,
-            nameof(IDeliveryCommands.RetryOutgoingAsync) => (await commands.RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct)).Error,
-            nameof(IDeliveryCommands.CancelOutgoingAsync) => (await commands.CancelOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Pending), Ct)).Error,
-            nameof(IDeliveryCommands.DeleteTestDataAsync) => (await commands.DeleteTestDataAsync(Ct)).Error,
-            nameof(IDeliveryCommands.PurgeAsync) => (await commands.PurgeAsync(Now, 10, Ct)).Error,
+            nameof(IDeliveryCommands.RetryReceivedAsync) => (await commands.RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct)).Failure,
+            nameof(IDeliveryCommands.CancelReceivedAsync) => (await commands.CancelReceivedAsync(new InboxQuery(Status: DeliveryStatus.Pending), Ct)).Failure,
+            nameof(IDeliveryCommands.RetryOutgoingAsync) => (await commands.RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct)).Failure,
+            nameof(IDeliveryCommands.CancelOutgoingAsync) => (await commands.CancelOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Pending), Ct)).Failure,
+            nameof(IDeliveryCommands.DeleteTestDataAsync) => (await commands.DeleteTestDataAsync(Ct)).Failure,
+            nameof(IDeliveryCommands.PurgeAsync) => (await commands.PurgeAsync(Now, 10, Ct)).Failure,
             _ => throw new ArgumentOutOfRangeException(nameof(call), call, "No delivery call has this name."),
         };
     }

@@ -39,13 +39,13 @@ public static class TenantTestHost
     }
 
     /// <summary>A store with no tenant, or that gives the error for each call.</summary>
-    public static ITenantRegistryStore AStore(Error? error = null)
+    public static ITenantRegistryStore AStore(Failure? error = null)
     {
         var store = Substitute.For<ITenantRegistryStore>();
         store.GetTenantsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<IReadOnlyList<TenantEntry>>.ForValue([]) : ErrorOr<IReadOnlyList<TenantEntry>>.ForError(error)));
+            error is null ? FailureOr<IReadOnlyList<TenantEntry>>.ForValue([]) : FailureOr<IReadOnlyList<TenantEntry>>.ForFailure(error)));
         store.GetTenantAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<TenantEntry?>.ForValue(null) : ErrorOr<TenantEntry?>.ForError(error)));
+            error is null ? FailureOr<TenantEntry?>.ForValue(null) : FailureOr<TenantEntry?>.ForFailure(error)));
         store.SaveTenantAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         store.DeleteTenantAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;

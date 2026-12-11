@@ -13,13 +13,13 @@ namespace ExampleApp.PasswordResets;
 public sealed class PasswordResetRouter : IMessageRouter<PasswordReset>
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<PasswordReset> message, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<PasswordReset> message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         var reset = message.Event;
         var route = new MessageRoute(
             new DeliveryTarget(DeliveryTargetKind.User, UserId.From(reset.UserId).Value), EmailChannel.Id, new EmailChannelSettings(),
             reset.Language, reset.Email, TemplateScope: null, Trace: null);
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([route]));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([route]));
     }
 }

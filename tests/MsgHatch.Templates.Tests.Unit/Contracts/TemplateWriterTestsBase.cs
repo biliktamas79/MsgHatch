@@ -74,7 +74,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
 
         // Assert
         var source = await Store.FindAsync(ALookup(), Ct);
-        Assert.Equal((409, storedText), (result.Error?.Type.Code, source.Value?.Text));
+        Assert.Equal((409, storedText), (result.Failure?.Type.Code, source.Value?.Text));
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
 
         // Assert
         var source = await Store.FindAsync(ALookup(), Ct);
-        Assert.Equal((409, storedText), (result.Error?.Type.Code, source.Value?.Text));
+        Assert.Equal((409, storedText), (result.Failure?.Type.Code, source.Value?.Text));
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
 
         // Assert
         var source = await Store.FindAsync(ALookup(), Ct);
-        Assert.Equal((409, null), (result.Error?.Type.Code, source.Value?.Text));
+        Assert.Equal((409, null), (result.Failure?.Type.Code, source.Value?.Text));
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
         var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(save => Task.Run(() => Store.SaveAsync(ALookup(), $"Text {save}", 0, Ct).AsTask(), Ct)));
 
         // Assert
-        Assert.Equal((1, 9), (results.Count(static result => !result.IsError), results.Count(static result => result.Error?.Type.Code == 409)));
+        Assert.Equal((1, 9), (results.Count(static result => !result.IsFailure), results.Count(static result => result.Failure?.Type.Code == 409)));
     }
 
     [Fact]

@@ -46,7 +46,7 @@ public sealed class TenantTestStores
     public HashSet<TenantId> Unlisted { get; } = [];
 
     /// <summary>An error that the tenant source gives in place of the tenants.</summary>
-    public Error? TenantsError { get; set; }
+    public Failure? TenantsError { get; set; }
 
     public Dictionary<TenantKey, IInboxDispatchStore> InboxDispatchStores { get; } = [];
 
@@ -128,6 +128,6 @@ public sealed class TenantTestStores
 /// <summary>The tenant source of <see cref="TenantTestStores"/>.</summary>
 public sealed class TestTenantSource(TenantTestStores stores) : ITenantSource
 {
-    public ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) =>
-        ValueTask.FromResult(stores.TenantsError is { } error ? error : ErrorOr<IReadOnlyList<TenantId>>.ForValue(stores.Tenants));
+    public ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) =>
+        ValueTask.FromResult(stores.TenantsError is { } error ? error : FailureOr<IReadOnlyList<TenantId>>.ForValue(stores.Tenants));
 }

@@ -26,7 +26,7 @@ internal interface IChannelRegistration<TEvent> : IEnvelopeUpgrade
     /// each route, or is empty when the position of each route is its index. It gives the error of the composer for all
     /// routes, or null.
     /// </summary>
-    ValueTask<Error?> ComposeAsync(
+    ValueTask<Failure?> ComposeAsync(
         IServiceProvider services, TenantKey key, ReceivedMessage<TEvent> received, ReadOnlyMemory<MessageRoute> routes,
-        ReadOnlyMemory<int> positions, ErrorOr<OutgoingMessage>[] outcomes, OutgoingDefaults defaults, CancellationToken ct);
+        ReadOnlyMemory<int> positions, FailureOr<OutgoingMessage>[] outcomes, OutgoingDefaults defaults, CancellationToken ct);
 }

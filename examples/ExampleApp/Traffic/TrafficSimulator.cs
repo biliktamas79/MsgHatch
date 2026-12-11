@@ -83,9 +83,9 @@ public sealed class TrafficSimulator(
             var key = TenantKey.For(new TenantId(tenant));
             var directory = ActivatorUtilities.CreateInstance<ExampleRecipientDirectory>(scope.ServiceProvider, key);
             var hasUsers = await directory.HasUsersAsync(ct);
-            if (hasUsers.IsError)
+            if (hasUsers.IsFailure)
             {
-                throw new InvalidOperationException($"The simulator could not read the users of {tenant}: {hasUsers.Error.Type.Name}");
+                throw new InvalidOperationException($"The simulator could not read the users of {tenant}: {hasUsers.Failure.Type.Name}");
             }
 
             if (!hasUsers.Value)
@@ -149,13 +149,13 @@ public sealed class TrafficSimulator(
         var context = new MessageContext(Guid.NewGuid(), new TenantId(tenant), flags);
         await using var scope = scopes.CreateAsyncScope();
         var accepted = await AcceptAsync(scope.ServiceProvider.GetRequiredService<INotificationService>(), type, context, ct);
-        if (accepted.IsError)
+        if (accepted.IsFailure)
         {
-            logger.SimulatedEventFailed(tenant, type, accepted.Error.Type.Name);
+            logger.SimulatedEventFailed(tenant, type, accepted.Failure.Type.Name);
         }
     }
 
-    private ValueTask<ErrorOr<Guid>> AcceptAsync(INotificationService service, string type, MessageContext context, CancellationToken ct)
+    private ValueTask<FailureOr<Guid>> AcceptAsync(INotificationService service, string type, MessageContext context, CancellationToken ct)
     {
         var text = $"Simulated traffic {Interlocked.Increment(ref _sent)}";
         var (users, company) = ScopeOfANotice();

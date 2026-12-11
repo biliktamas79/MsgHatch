@@ -107,14 +107,14 @@ public abstract class RoutingVerifierTestsBase<T>
     {
         // Arrange
         var directory = ScenarioDoubles.AScenarioDirectory();
-        directory.GetCompanyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<CompanyProfile?>.ForError(new Error(Errors.Unavailable))));
+        directory.GetCompanyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<CompanyProfile?>.ForFailure(new Failure(FailureTypes.Unavailable))));
         await using var host = await AHostAsync(directory: directory);
 
         // Act
         var report = await VerifyAsync(host, ["1"], "B");
 
         // Assert
-        var unavailable = $"Failed {Errors.Unavailable.Code} Unavailable";
+        var unavailable = $"Failed {FailureTypes.Unavailable.Code} Unavailable";
         Assert.Equal(
             [
                 $"B / basic / none / none / none / en / {unavailable}", $"B / basic / none / none / none / hu / {unavailable}",
@@ -130,7 +130,7 @@ public abstract class RoutingVerifierTestsBase<T>
         // Arrange
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<Subscription>>.ForError(new Error(Errors.Unavailable))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<Subscription>>.ForFailure(new Failure(FailureTypes.Unavailable))));
         await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
             _ => store, static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
 
@@ -138,7 +138,7 @@ public abstract class RoutingVerifierTestsBase<T>
         var report = await VerifyAsync(host, ["1"], "B");
 
         // Assert
-        Assert.Equal((Errors.Unavailable.Code, 1), (report.Error?.Type.Code, CallsOf(store, nameof(ISubscriptionStore.FindForDeliveryAsync))));
+        Assert.Equal((FailureTypes.Unavailable.Code, 1), (report.Failure?.Type.Code, CallsOf(store, nameof(ISubscriptionStore.FindForDeliveryAsync))));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public abstract class RoutingVerifierTestsBase<T>
 
         // Assert
         Assert.Equal(
-            [$"A / basic / none / none / none / en / Failed {Errors.Unavailable.Code} Unavailable", "A / none / Default / none / Email / none / Skipped"],
+            [$"A / basic / none / none / none / en / Failed {FailureTypes.Unavailable.Code} Unavailable", "A / none / Default / none / Email / none / Skipped"],
             Rows(report.Value));
     }
 
@@ -164,14 +164,14 @@ public abstract class RoutingVerifierTestsBase<T>
         // Arrange
         var directory = ScenarioDoubles.AScenarioDirectory();
         directory.GetCompanyAsync(default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<CompanyProfile?>.ForError(new Error(Errors.OperationCancelled))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<CompanyProfile?>.ForFailure(new Failure(FailureTypes.OperationCancelled))));
         await using var host = await AHostAsync(directory: directory);
 
         // Act
         var report = await VerifyAsync(host, ["1"], "B");
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled.Code, report.Error?.Type.Code);
+        Assert.Equal(FailureTypes.OperationCancelled.Code, report.Failure?.Type.Code);
     }
 
     [Fact]
@@ -180,14 +180,14 @@ public abstract class RoutingVerifierTestsBase<T>
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
         directory.GetUsersAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForError(new Error(Errors.Unavailable))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<UserProfile>>.ForFailure(new Failure(FailureTypes.Unavailable))));
         await using var host = await AHostAsync(directory: directory);
 
         // Act
         var report = await VerifyAsync(host, ["1"], "A");
 
         // Assert
-        Assert.Equal(Errors.Unavailable.Code, report.Error?.Type.Code);
+        Assert.Equal(FailureTypes.Unavailable.Code, report.Failure?.Type.Code);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public abstract class RoutingVerifierTestsBase<T>
         Assert.Equal(
             [
                 "A / company / Default / u:1 / Email / hu / Passed", "A / company / Default / u:2 / Email / hu / Passed",
-                $"A / company / Default / u:5 / Email / hu / Failed {Errors.ValidationFailed.Code} ValidationFailed",
+                $"A / company / Default / u:5 / Email / hu / Failed {FailureTypes.ValidationFailed.Code} ValidationFailed",
             ],
             Rows(report.Value));
     }
@@ -248,7 +248,7 @@ public abstract class RoutingVerifierTestsBase<T>
         // Assert
         Assert.Equal(
             (users, refused, refused),
-            (users, report.Error?.Type == Errors.ValidationFailed, store.ReceivedCalls().Count() + directory.ReceivedCalls().Count() == 0));
+            (users, report.Failure?.Type == FailureTypes.ValidationFailed, store.ReceivedCalls().Count() + directory.ReceivedCalls().Count() == 0));
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public abstract class RoutingVerifierTestsBase<T>
         var report = await host.Service(TenantKey.None).VerifyAsync(request, Ct);
 
         // Assert
-        Assert.Equal((400, 0), (report.Error?.Type.Code, store.ReceivedCalls().Count()));
+        Assert.Equal((400, 0), (report.Failure?.Type.Code, store.ReceivedCalls().Count()));
     }
 
     [Theory]
@@ -303,7 +303,7 @@ public abstract class RoutingVerifierTestsBase<T>
         var report = await host.Service(TenantKey.None).VerifyAsync(request, Ct);
 
         // Assert
-        Assert.Equal((RoutingVerificationRules.Check(request), 0), (report.Error, store.ReceivedCalls().Count()));
+        Assert.Equal((RoutingVerificationRules.Check(request), 0), (report.Failure, store.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -350,7 +350,7 @@ public abstract class RoutingVerifierTestsBase<T>
             .AddMessage("A", 1, SubscriptionTestJson.Default.EventA, m =>
                 testCaseAndPayload(m.WithScope(static e => ScenarioEvents.ScopeOf(e.Users, e.Company)))));
 
-    private static async Task<ErrorOr<RoutingVerificationReport>> VerifyAsync(
+    private static async Task<FailureOr<RoutingVerificationReport>> VerifyAsync(
         IManagementTestHost<T> host, string[] testUsers, string? type, string[]? languages = null)
     {
         var request = new RoutingVerificationRequest(

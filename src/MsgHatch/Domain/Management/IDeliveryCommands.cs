@@ -9,8 +9,8 @@ namespace MsgHatch.Domain.Management;
 /// members change the tenant stores of its key. Its channel members, <see cref="DeleteTestDataAsync"/>, and
 /// <see cref="PurgeAsync"/> act on all tenants, because a channel is global (D106). So only the commands of
 /// <see cref="TenantKey.None"/> pause and resume a channel, delete the test data, and purge. A member returns an
-/// <see cref="Error"/> for a failure, and does not throw: <see cref="Errors.ValidationFailed"/> for a request that breaks
-/// <see cref="DeliveryRules"/>, and <see cref="Errors.NotFound"/> for an unknown channel. A caller must not await one returned
+/// <see cref="Failure"/> for a failure, and does not throw: <see cref="FailureTypes.ValidationFailed"/> for a request that breaks
+/// <see cref="DeliveryRules"/>, and <see cref="FailureTypes.NotFound"/> for an unknown channel. A caller must not await one returned
 /// <see cref="ValueTask{TResult}"/> two times.
 /// </summary>
 public interface IDeliveryCommands
@@ -23,7 +23,7 @@ public interface IDeliveryCommands
     /// <param name="note">The text of the person, at most 500 characters, or null.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null for a success, else the error.</returns>
-    ValueTask<Error?> PauseChannelAsync(ChannelId channel, string? note, CancellationToken ct);
+    ValueTask<Failure?> PauseChannelAsync(ChannelId channel, string? note, CancellationToken ct);
 
     /// <summary>
     /// Ends the down state of a channel for each reason, and notifies the topic of the channel, so that the publishers
@@ -32,7 +32,7 @@ public interface IDeliveryCommands
     /// <param name="channel">The channel.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null for a success, else the error.</returns>
-    ValueTask<Error?> ResumeChannelAsync(ChannelId channel, CancellationToken ct);
+    ValueTask<Failure?> ResumeChannelAsync(ChannelId channel, CancellationToken ct);
 
     /// <summary>
     /// Retries the received messages of the tenant that match the query (D111). The query needs at least one filter.
@@ -42,7 +42,7 @@ public interface IDeliveryCommands
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
-    ValueTask<ErrorOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct);
+    ValueTask<FailureOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct);
 
     /// <summary>
     /// Cancels the received messages of the tenant that match the query (D110). The query needs at least one filter.
@@ -52,7 +52,7 @@ public interface IDeliveryCommands
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
-    ValueTask<ErrorOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct);
+    ValueTask<FailureOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct);
 
     /// <summary>
     /// Retries the outgoing messages of the tenant that match the query (D111). The query needs at least one filter.
@@ -62,7 +62,7 @@ public interface IDeliveryCommands
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
-    ValueTask<ErrorOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct);
+    ValueTask<FailureOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct);
 
     /// <summary>
     /// Cancels the outgoing messages of the tenant that match the query (D110). The query needs at least one filter.
@@ -72,7 +72,7 @@ public interface IDeliveryCommands
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the matched and the changed messages, or the error.</returns>
-    ValueTask<ErrorOr<DeliveryActionResult>> CancelOutgoingAsync(OutboxQuery query, CancellationToken ct);
+    ValueTask<FailureOr<DeliveryActionResult>> CancelOutgoingAsync(OutboxQuery query, CancellationToken ct);
 
     /// <summary>
     /// Deletes each message with <see cref="MessageFlags.Test"/> of all tenants from the inbox and the outbox (section 4.18).
@@ -80,7 +80,7 @@ public interface IDeliveryCommands
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the deleted messages, or the error.</returns>
-    ValueTask<ErrorOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct);
+    ValueTask<FailureOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct);
 
     /// <summary>
     /// Deletes up to <paramref name="maxCount"/> finished messages of all tenants from the inbox, and up to
@@ -91,5 +91,5 @@ public interface IDeliveryCommands
     /// <param name="maxCount">The maximum number of messages of each store, 1 to 10,000.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The numbers of the deleted messages, or the error.</returns>
-    ValueTask<ErrorOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);
+    ValueTask<FailureOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);
 }

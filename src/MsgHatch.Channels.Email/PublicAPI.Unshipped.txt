@@ -59,8 +59,8 @@ MsgHatch.Channels.Email.EmailSenderOptions.ReplyTo.get -> string?
 MsgHatch.Channels.Email.EmailSenderOptions.ReplyTo.set -> void
 MsgHatch.Channels.Email.EmailSenderOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
 MsgHatch.Channels.Email.IEmailClient
-MsgHatch.Channels.Email.IEmailClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Channels.Email.IEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Email.IEmailClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Channels.Email.IEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
 override MsgHatch.Channels.Email.EmailAddress.Equals(object? obj) -> bool
 override MsgHatch.Channels.Email.EmailAddress.GetHashCode() -> int
 override MsgHatch.Channels.Email.EmailAddress.ToString() -> string!
@@ -79,7 +79,7 @@ static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.AsEmail<TEven
 static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.UseEmailClient(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Channels.Email.IEmailClient!>! factory) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.UseEmailClient<TClient>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 static MsgHatch.Channels.Email.DependencyInjection.EmailExtensions.WithEmailHealthCheck(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Domain.Health.ChannelCheckOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
-static MsgHatch.Channels.Email.EmailAddress.Create(string? text) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Channels.Email.EmailAddress!>
+static MsgHatch.Channels.Email.EmailAddress.Create(string? text) -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Channels.Email.EmailAddress!>
 static MsgHatch.Channels.Email.EmailAddress.operator !=(MsgHatch.Channels.Email.EmailAddress? left, MsgHatch.Channels.Email.EmailAddress? right) -> bool
 static MsgHatch.Channels.Email.EmailAddress.operator ==(MsgHatch.Channels.Email.EmailAddress? left, MsgHatch.Channels.Email.EmailAddress? right) -> bool
 static MsgHatch.Channels.Email.EmailChannelSettings.operator !=(MsgHatch.Channels.Email.EmailChannelSettings? left, MsgHatch.Channels.Email.EmailChannelSettings? right) -> bool

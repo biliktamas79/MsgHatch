@@ -7,7 +7,7 @@
         <p data-question>A paused channel sends no message until a resume. Its messages wait in the outbox.</p>
         <label class="form-label" for="msghatch-pause-note">Note</label>
         <textarea id="msghatch-pause-note" class="form-control" rows="3" @bind="_note" @bind:event="oninput"></textarea>
-        <ErrorAlert Error="_error" Class="mt-2 mb-0" />
+        <FailureAlert Failure="_error" Class="mt-2 mb-0" />
     </ChildContent>
     <Start>
         <button type="button" class="btn btn-outline-secondary" data-action="back" @onclick="() => OnClose.InvokeAsync()">Back</button>
@@ -20,7 +20,7 @@
 @code {
     private readonly CancellationTokenSource _life = new();
     private string _note = string.Empty;
-    private Error? _error;
+    private Failure? _error;
     private bool _pausing;
     private ChannelId? _shown;
 

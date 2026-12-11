@@ -16,7 +16,7 @@ internal sealed class PayloadLoaderLoggingWrapper<TEvent, TPayload>(
     : IPayloadLoader<TEvent, TPayload>
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<TPayload>>> LoadAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<TPayload>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -25,14 +25,14 @@ internal sealed class PayloadLoaderLoggingWrapper<TEvent, TPayload>(
         return result;
     }
 
-    private void LogLoad(ReceivedMessage<TEvent> message, int routeCount, ErrorOr<IReadOnlyList<TPayload>> result, double elapsedMs)
+    private void LogLoad(ReceivedMessage<TEvent> message, int routeCount, FailureOr<IReadOnlyList<TPayload>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.LoadFailed(
                 level, message.Type.Name, routeCount, message.Delivery.Id, key.Tenant?.Value, message.Flags,
-                elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {

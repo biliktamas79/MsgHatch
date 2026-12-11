@@ -56,7 +56,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var created = await commands.CreateAsync(draft, Ct);
 
         // Assert
-        Assert.Equal((row, 400, 12), (row, created.Error?.Type.Code, await StoredCountAsync()));
+        Assert.Equal((row, 400, 12), (row, created.Failure?.Type.Code, await StoredCountAsync()));
     }
 
     [Theory]
@@ -71,7 +71,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
             .CreateAsync(Draft(User("1"), "P", ManagerHost.Pager, settings), Ct);
 
         // Assert
-        Assert.Equal((row, expected), (row, created.Error?.Type.Code));
+        Assert.Equal((row, expected), (row, created.Failure?.Type.Code));
     }
 
     [Theory]
@@ -88,7 +88,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
             .CreateAsync(Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: named), Ct);
 
         // Assert
-        Assert.Equal((count, expected), (count, created.Error?.Type.Code));
+        Assert.Equal((count, expected), (count, created.Failure?.Type.Code));
     }
 
     [Theory]
@@ -103,7 +103,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var updated = await Commands.UpdateAsync(id, 1, draft, Ct);
 
         // Assert
-        Assert.Equal((row, 400, stored), (row, updated.Error?.Type.Code, (await Store.GetAsync(id, Ct)).Value));
+        Assert.Equal((row, 400, stored), (row, updated.Failure?.Type.Code, (await Store.GetAsync(id, Ct)).Value));
     }
 
     [Theory]
@@ -117,7 +117,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var created = await commands.CreateAsync(draft, Ct);
 
         // Assert
-        Assert.Equal((row, 409, 12), (row, created.Error?.Type.Code, await StoredCountAsync()));
+        Assert.Equal((row, 409, 12), (row, created.Failure?.Type.Code, await StoredCountAsync()));
     }
 
     [Theory]
@@ -125,16 +125,16 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
     public async Task CreateAsync_ErrorOfTheDirectory_GivesThatError(string row, SubscriptionDraft draft)
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var directory = Substitute.For<IRecipientDirectory>();
-        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<UserProfile>>.ForError(error));
+        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(FailureOr<IReadOnlyList<UserProfile>>.ForFailure(error));
         await using var host = await StartAsync(ManagerHost.Services(Time, directory));
 
         // Act
         var created = await host.Service(TenantKey.None).CreateAsync(draft, Ct);
 
         // Assert
-        Assert.Equal((row, error.Type.Code), (row, created.Error?.Type.Code));
+        Assert.Equal((row, error.Type.Code), (row, created.Failure?.Type.Code));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var created = await Commands.CreateAsync(Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings("hu")), Ct);
 
         // Assert
-        Assert.Equal(409, created.Error?.Type.Code);
+        Assert.Equal(409, created.Failure?.Type.Code);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var created = await Commands.CreateAsync(draft, Ct);
 
         // Assert
-        Assert.Equal(400, created.Error?.Type.Code);
+        Assert.Equal(400, created.Failure?.Type.Code);
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var updated = await Commands.UpdateAsync(Scenario.S6.Id, 1, draft, Ct);
 
         // Assert
-        Assert.Equal(409, updated.Error?.Type.Code);
+        Assert.Equal(409, updated.Failure?.Type.Code);
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var updated = await Commands.UpdateAsync(Scenario.LabelId(51), 1, draft, Ct);
 
         // Assert
-        Assert.Equal(404, updated.Error?.Type.Code);
+        Assert.Equal(404, updated.Failure?.Type.Code);
     }
 
     [Fact]
@@ -324,7 +324,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var second = await Commands.CreateAsync(AddressesOfAcme(), Ct);
 
         // Assert
-        Assert.Equal((409, 13), (second.Error?.Type.Code, await StoredCountAsync()));
+        Assert.Equal((409, 13), (second.Failure?.Type.Code, await StoredCountAsync()));
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var created = await Commands.CreateAsync(draft, Ct);
 
         // Assert
-        Assert.Equal((row, true, rule, 12), (row, rule is not null, created.Error, await StoredCountAsync()));
+        Assert.Equal((row, true, rule, 12), (row, rule is not null, created.Failure, await StoredCountAsync()));
     }
 
     [Fact]
@@ -364,7 +364,7 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         var updated = await Commands.UpdateAsync(Scenario.LabelId(53), 1, draft, Ct);
 
         // Assert
-        Assert.Equal(SubscriptionDraftRules.Check(draft), updated.Error);
+        Assert.Equal(SubscriptionDraftRules.Check(draft), updated.Failure);
     }
 
     [Fact]

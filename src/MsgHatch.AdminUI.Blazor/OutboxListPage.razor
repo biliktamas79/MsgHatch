@@ -142,22 +142,22 @@
         return RendererInfo.IsInteractive ? _list.LoadAsync() : Task.CompletedTask;
     }
 
-    private async Task<ErrorOr<MessagePage<OutgoingMessageSummary>>> ReadAsync(MessageCursor? after)
+    private async Task<FailureOr<MessagePage<OutgoingMessageSummary>>> ReadAsync(MessageCursor? after)
     {
         var query = _filters.ToOutboxQuery(_limit, after);
-        return query.IsError ? query.Error : await Queries.GetOutgoingMessagesAsync(query.Value, _life.Token);
+        return query.IsFailure ? query.Failure : await Queries.GetOutgoingMessagesAsync(query.Value, _life.Token);
     }
 
-    private async Task<ErrorOr<DeliveryActionResult>> RetryAsync()
+    private async Task<FailureOr<DeliveryActionResult>> RetryAsync()
     {
         var query = _filters.ToOutboxQuery(_limit, after: null);
-        return query.IsError ? query.Error : await Commands.RetryOutgoingAsync(query.Value, _life.Token);
+        return query.IsFailure ? query.Failure : await Commands.RetryOutgoingAsync(query.Value, _life.Token);
     }
 
-    private async Task<ErrorOr<DeliveryActionResult>> CancelAsync()
+    private async Task<FailureOr<DeliveryActionResult>> CancelAsync()
     {
         var query = _filters.ToOutboxQuery(_limit, after: null);
-        return query.IsError ? query.Error : await Commands.CancelOutgoingAsync(query.Value, _life.Token);
+        return query.IsFailure ? query.Failure : await Commands.CancelOutgoingAsync(query.Value, _life.Token);
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>

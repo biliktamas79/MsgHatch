@@ -3,13 +3,13 @@ using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.AdminUI.Blazor.Tests.Unit;
 
-public sealed class ErrorAlertUnitTests : BunitContext
+public sealed class FailureAlertUnitTests : BunitContext
 {
     [Fact]
     public void Render_NoError_ShowsNothing()
     {
         // Act
-        var cut = Render<ErrorAlert>();
+        var cut = Render<FailureAlert>();
 
         // Assert
         Assert.Empty(cut.FindAll(".alert"));
@@ -19,7 +19,7 @@ public sealed class ErrorAlertUnitTests : BunitContext
     public void Render_Unavailable_ShowsTheTextOfUnavailableAndTheCode()
     {
         // Act
-        var cut = Render<ErrorAlert>(p => p.Add(x => x.Error, new Error(Errors.Unavailable, "Connection refused.")));
+        var cut = Render<FailureAlert>(p => p.Add(x => x.Failure, new Failure(FailureTypes.Unavailable, "Connection refused.")));
 
         // Assert
         var alert = cut.Find(".alert-danger");
@@ -31,7 +31,7 @@ public sealed class ErrorAlertUnitTests : BunitContext
     public void Render_Class_AddsTheClassesToTheAlert()
     {
         // Act
-        var cut = Render<ErrorAlert>(p => p.Add(x => x.Error, new Error(Errors.Unavailable)).Add(x => x.Class, "mb-0 py-1"));
+        var cut = Render<FailureAlert>(p => p.Add(x => x.Failure, new Failure(FailureTypes.Unavailable)).Add(x => x.Class, "mb-0 py-1"));
 
         // Assert
         Assert.Equal("alert alert-danger mb-0 py-1", cut.Find("[role=alert]").ClassName);
@@ -44,7 +44,7 @@ public sealed class ErrorAlertUnitTests : BunitContext
         const string text = "A duplicate.";
 
         // Act
-        var cut = Render<ErrorAlert>(p => p.Add(x => x.Error, new Error(Errors.Conflict, text)).Add(x => x.Text, text));
+        var cut = Render<FailureAlert>(p => p.Add(x => x.Failure, new Failure(FailureTypes.Conflict, text)).Add(x => x.Text, text));
 
         // Assert
         var alert = cut.Find(".alert-danger");

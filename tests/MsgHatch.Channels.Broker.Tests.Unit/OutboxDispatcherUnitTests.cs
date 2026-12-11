@@ -26,7 +26,7 @@ public sealed class OutboxDispatcherUnitTests
     {
         // Arrange
         var client = Substitute.For<IBrokerClient>();
-        client.PublishAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt(null)));
+        client.PublishAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt(null)));
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseInMemoryStores().UseBrokerClient(_ => client)
             .AddMessage("TestEvent", 1, TestJsonContext.Default.TestEvent, static m => m

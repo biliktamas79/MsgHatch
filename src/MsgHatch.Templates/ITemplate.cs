@@ -21,5 +21,5 @@ public interface ITemplate<TPayload>
     /// <param name="culture">The culture of the language of the route, for the formats.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The output string, or the error.</returns>
-    ValueTask<ErrorOr<string>> RenderAsync(TPayload payload, CultureInfo culture, CancellationToken ct);
+    ValueTask<FailureOr<string>> RenderAsync(TPayload payload, CultureInfo culture, CancellationToken ct);
 }

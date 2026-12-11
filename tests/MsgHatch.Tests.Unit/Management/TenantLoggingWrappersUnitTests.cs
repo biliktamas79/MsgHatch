@@ -33,7 +33,7 @@ public sealed class TenantLoggingWrappersUnitTests
     public async Task Member_SuccessOrTransientError_LogsItsEventWithTheTenantOfTheKeyAndNoDisplayName(string member, bool success, int eventId, LogLevel level)
     {
         // Arrange
-        var error = success ? null : new Error(Errors.Unavailable, "The store is not available.");
+        var error = success ? null : new Failure(FailureTypes.Unavailable, "The store is not available.");
         await using var provider = BuildWith(AQueries(error), ACommands(error));
         await using var scope = provider.CreateAsyncScope();
 
@@ -70,28 +70,28 @@ public sealed class TenantLoggingWrappersUnitTests
         var commands = services.GetRequiredKeyedService<ITenantCommands>(TenantTestHost.T1);
         _ = member switch
         {
-            nameof(ITenantQueries.GetTenantsAsync) => (await queries.GetTenantsAsync(new TenantQuery(), Ct)).IsError,
-            nameof(ITenantQueries.GetTenantAsync) => (await queries.GetTenantAsync(_entry.Tenant, Ct)).IsError,
-            nameof(ITenantCommands.SaveTenantAsync) => (await commands.SaveTenantAsync(_entry, Ct)).IsError,
+            nameof(ITenantQueries.GetTenantsAsync) => (await queries.GetTenantsAsync(new TenantQuery(), Ct)).IsFailure,
+            nameof(ITenantQueries.GetTenantAsync) => (await queries.GetTenantAsync(_entry.Tenant, Ct)).IsFailure,
+            nameof(ITenantCommands.SaveTenantAsync) => (await commands.SaveTenantAsync(_entry, Ct)).IsFailure,
             _ => await commands.DeleteTenantAsync(_entry.Tenant, Ct) is not null,
         };
     }
 
-    private static ITenantQueries AQueries(Error? error)
+    private static ITenantQueries AQueries(Failure? error)
     {
         var queries = Substitute.For<ITenantQueries>();
         queries.GetTenantsAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<TenantPage>.ForValue(new TenantPage([_entry], Next: null)) : ErrorOr<TenantPage>.ForError(error)));
+            error is null ? FailureOr<TenantPage>.ForValue(new TenantPage([_entry], Next: null)) : FailureOr<TenantPage>.ForFailure(error)));
         queries.GetTenantAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<TenantEntry>.ForValue(_entry) : ErrorOr<TenantEntry>.ForError(error)));
+            error is null ? FailureOr<TenantEntry>.ForValue(_entry) : FailureOr<TenantEntry>.ForFailure(error)));
         return queries;
     }
 
-    private static ITenantCommands ACommands(Error? error)
+    private static ITenantCommands ACommands(Failure? error)
     {
         var commands = Substitute.For<ITenantCommands>();
         commands.SaveTenantAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<TenantEntry>.ForValue(_entry with { Revision = 3 }) : ErrorOr<TenantEntry>.ForError(error)));
+            error is null ? FailureOr<TenantEntry>.ForValue(_entry with { Revision = 3 }) : FailureOr<TenantEntry>.ForFailure(error)));
         commands.DeleteTenantAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return commands;
     }

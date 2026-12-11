@@ -39,7 +39,7 @@ public sealed class PerfSettingsValidator : IChannelSettingsValidator
 {
     public ChannelId Channel => PerfChannel.Id;
 
-    public Domain.Failures.Error? Validate(ChannelSettings settings, ChannelFeatures features) => null;
+    public Domain.Failures.Failure? Validate(ChannelSettings settings, ChannelFeatures features) => null;
 }
 
 [JsonSerializable(typeof(PerfSettings))]

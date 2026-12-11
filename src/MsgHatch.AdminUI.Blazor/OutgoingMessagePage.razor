@@ -10,7 +10,7 @@
     <ChildContent>
         @if (_loadError is not null)
         {
-            <ErrorAlert Error="_loadError" />
+            <FailureAlert Failure="_loadError" />
         }
         else if (_detail is not { } detail)
         {
@@ -114,8 +114,8 @@
 @code {
     private readonly CancellationTokenSource _life = new();
     private OutgoingMessageDetail? _detail;
-    private Error? _loadError;
-    private ErrorOr<DeliveryActionResult>? _result;
+    private Failure? _loadError;
+    private FailureOr<DeliveryActionResult>? _result;
     private bool _busy;
 
     /// <summary>The id of the outgoing message, from the address.</summary>
@@ -139,11 +139,11 @@
     {
         (_detail, _loadError) = (null, null);
         var detail = await Queries.GetOutgoingMessageAsync(Id, _life.Token);
-        _detail = detail.IsError ? null : detail.Value;
-        _loadError = detail.IsError ? detail.Error : null;
+        _detail = detail.IsFailure ? null : detail.Value;
+        _loadError = detail.IsFailure ? detail.Failure : null;
     }
 
-    private Task<ErrorOr<MessageContent>> LoadContentAsync() => Queries.GetOutgoingContentAsync(Id, _life.Token).AsTask();
+    private Task<FailureOr<MessageContent>> LoadContentAsync() => Queries.GetOutgoingContentAsync(Id, _life.Token).AsTask();
 
     private Task RetryAsync() => RunAsync(() => Commands.RetryOutgoingAsync(OneMessage, _life.Token));
 
@@ -153,7 +153,7 @@
     /// Runs a retry or a cancel with both buttons disabled, and shows its result. A second click before the page shows the
     /// disabled buttons makes no second call (I-13).
     /// </summary>
-    private async Task RunAsync(Func<ValueTask<ErrorOr<DeliveryActionResult>>> action)
+    private async Task RunAsync(Func<ValueTask<FailureOr<DeliveryActionResult>>> action)
     {
         if (_busy)
         {

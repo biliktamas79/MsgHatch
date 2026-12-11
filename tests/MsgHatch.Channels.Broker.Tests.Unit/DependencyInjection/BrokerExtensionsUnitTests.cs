@@ -87,7 +87,7 @@ public sealed class BrokerExtensionsUnitTests
     {
         // Arrange
         var client = Substitute.For<IBrokerClient>();
-        client.PublishAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt(null)));
+        client.PublishAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt(null)));
         var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:TestDelivery:Broker:Mode"] = "Deliver" });
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Publisher).UseInMemoryStores().UseBrokerClient(_ => client)
             .AddContentTypeOfBrokerMessages();

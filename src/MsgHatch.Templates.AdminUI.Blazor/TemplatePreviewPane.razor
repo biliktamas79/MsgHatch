@@ -7,7 +7,7 @@
     }
     else if (_error is not null)
     {
-        <ErrorAlert Error="_error" />
+        <FailureAlert Failure="_error" />
     }
     else if (_previews is null)
     {
@@ -46,7 +46,7 @@
     private CancellationTokenSource? _pending;
     private (TemplateLookup Lookup, string Text)? _requested;
     private IReadOnlyList<TemplatePreview>? _previews;
-    private Error? _error;
+    private Failure? _error;
     private string? _registration;
 
     /// <summary>The message type, the language, the template scope, the part, and the kind of the text.</summary>
@@ -95,7 +95,7 @@
             var previews = await Services.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None).PreviewTemplateAsync(Lookup, Text, pending.Token);
             if (!pending.IsCancellationRequested)
             {
-                (_previews, _error) = previews.IsError ? (null, previews.Error) : (previews.Value, (Error?)null);
+                (_previews, _error) = previews.IsFailure ? (null, previews.Failure) : (previews.Value, (Failure?)null);
             }
         }
         catch (OperationCanceledException)

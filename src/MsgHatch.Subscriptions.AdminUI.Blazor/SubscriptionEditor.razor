@@ -18,7 +18,7 @@
     <ChildContent>
         @if (_loadError is not null)
         {
-            <ErrorAlert Error="_loadError" />
+            <FailureAlert Failure="_loadError" />
         }
         else if (_form is not { } form)
         {
@@ -139,7 +139,7 @@
                 }
             </Start>
             <Middle>
-                <ErrorAlert Error="_formError" Text="@CreateConflictText(_formError)" Class="mb-0 py-1 px-2" />
+                <FailureAlert Failure="_formError" Text="@CreateConflictText(_formError)" Class="mb-0 py-1 px-2" />
                 @if (_loadError is null && _form is { } form && _stored is not null && form.ChangesFrom(_stored) is { Count: > 0 } changes)
                 {
                     <p class="text-warning mb-0" data-state="pending">Changes that are not saved: @string.Join(", ", changes).</p>
@@ -172,8 +172,8 @@
     private IReadOnlyList<ChannelDescriptor> _channels = [];
     private IReadOnlyList<string> _types = [];
     private Dictionary<string, IReadOnlyList<ChannelId>> _typeChannels = [];
-    private Error? _loadError;
-    private Error? _formError;
+    private Failure? _loadError;
+    private Failure? _formError;
     private bool _busy;
     private bool _saved;
     private bool _confirmDelete;
@@ -212,7 +212,7 @@
 
         var channels = await Queries.GetChannelsAsync(_life.Token);
         var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
-        _loadError = channels.Error ?? types.Error;
+        _loadError = channels.Failure ?? types.Failure;
         if (_loadError is not null)
         {
             return;
@@ -225,12 +225,12 @@
         _form ??= NewForm();
     }
 
-    private async Task<Error?> LoadAsync(Guid id)
+    private async Task<Failure?> LoadAsync(Guid id)
     {
         var subscription = await Queries.GetSubscriptionAsync(id, _life.Token);
-        if (subscription.IsError)
+        if (subscription.IsFailure)
         {
-            return subscription.Error;
+            return subscription.Failure;
         }
 
         Show(subscription.Value);
@@ -261,9 +261,9 @@
 
         (_saved, _formError) = (false, null);
         var draft = form.ToDraft(_channels, Registry);
-        if (draft.IsError)
+        if (draft.IsFailure)
         {
-            _formError = draft.Error;
+            _formError = draft.Failure;
             return;
         }
 
@@ -282,9 +282,9 @@
                 return;
             }
 
-            if (created.IsError)
+            if (created.IsFailure)
             {
-                _formError = created.Error;
+                _formError = created.Failure;
                 return;
             }
 
@@ -305,9 +305,9 @@
     private async Task UpdateAsync(Guid id, SubscriptionDraft draft)
     {
         var updated = await Commands.UpdateAsync(id, _revision, draft, _life.Token);
-        if (updated.IsError)
+        if (updated.IsFailure)
         {
-            _formError = updated.Error.Type == Errors.Conflict ? await LoadAsync(id) ?? updated.Error : updated.Error;
+            _formError = updated.Failure.Type == FailureTypes.Conflict ? await LoadAsync(id) ?? updated.Failure : updated.Failure;
             return;
         }
 
@@ -338,11 +338,11 @@
         _form is { } form && _stored is { } stored && !Equals(field(form), field(stored)) ? "border-warning" : null;
 
     /// <summary>
-    /// Gives the message of a <see cref="Errors.Conflict"/> of a create, for example that the owner already has a subscription
+    /// Gives the message of a <see cref="FailureTypes.Conflict"/> of a create, for example that the owner already has a subscription
     /// for the message type, the channel, and the recipient kind. A create loads no stored version, so the fixed text of
     /// <see cref="AdminErrors.ConflictText"/> does not apply.
     /// </summary>
-    private string? CreateConflictText(Error? error) => Id is null && error?.Type == Errors.Conflict ? error.Message : null;
+    private string? CreateConflictText(Failure? error) => Id is null && error?.Type == FailureTypes.Conflict ? error.Message : null;
 
     private IEnumerable<string> TypeOptions(SubscriptionForm form) =>
         form.MessageType.Length == 0 || _types.Contains(form.MessageType) ? _types : [form.MessageType, .. _types];

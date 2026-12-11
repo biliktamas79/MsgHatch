@@ -13,12 +13,12 @@ public interface IRoutingVerifier
     /// <summary>
     /// Runs the verification. A failed check is a row of the report, not an error. The first error of a read of the store
     /// (D495), an error of the directory read of the test users, or a cancellation gives the error. A request with more
-    /// than 1,000 variations of a test case, a test user, and a language gives <see cref="Errors.ValidationFailed"/> before
+    /// than 1,000 variations of a test case, a test user, and a language gives <see cref="FailureTypes.ValidationFailed"/> before
     /// a read (D489). Each variation reads the store with the scope of its test event, as the routing of a real event does,
     /// and the report has a skipped row only for a subscription that a read gave and that no variation used.
     /// </summary>
     /// <param name="request">The test users, the languages, and the optional message type.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The report, or an error.</returns>
-    ValueTask<ErrorOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct);
+    ValueTask<FailureOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct);
 }

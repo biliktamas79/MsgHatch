@@ -50,18 +50,18 @@ public abstract partial class SubscriptionStoreTestsBase<TStore> : IAsyncLifetim
 
     protected TStore StoreOf(TenantKey key) => _storeOf(key);
 
-    protected static string Labels(ErrorOr<IReadOnlyList<Subscription>> subscriptions) =>
+    protected static string Labels(FailureOr<IReadOnlyList<Subscription>> subscriptions) =>
         string.Join(", ", subscriptions.Value.Select(static subscription => Scenario.Label(subscription.Id)).Order(StringComparer.Ordinal));
 
-    protected static string Labels(ErrorOr<SubscriptionPage> page) => Labels(ErrorOr<IReadOnlyList<Subscription>>.ForValue(page.Value.Items));
+    protected static string Labels(FailureOr<SubscriptionPage> page) => Labels(FailureOr<IReadOnlyList<Subscription>>.ForValue(page.Value.Items));
 
     /// <summary>Gives a page in the form <c>[#6 #7 #8] next #8</c>, with the items in the order of the page.</summary>
-    protected static string PageOf(ErrorOr<SubscriptionPage> page, Func<Guid, string> label) =>
+    protected static string PageOf(FailureOr<SubscriptionPage> page, Func<Guid, string> label) =>
         $"[{string.Join(' ', page.Value.Items.Select(subscription => label(subscription.Id)))}] next {(page.Value.Next is { } next ? label(next) : "none")}";
 
     /// <summary>Gives the counts in the form <c>B Company 2, D User 1</c>, in the ordinal order of the text.</summary>
-    protected static string CountsOf(ErrorOr<IReadOnlyList<SubscriptionCount>> counts) =>
+    protected static string CountsOf(FailureOr<IReadOnlyList<SubscriptionCount>> counts) =>
         string.Join(", ", counts.Value.Select(static count => $"{count.Type.Name} {count.Level} {count.Count}").Order(StringComparer.Ordinal));
 
-    protected static int? CodeOf(Error? error) => error?.Type.Code;
+    protected static int? CodeOf(Failure? error) => error?.Type.Code;
 }

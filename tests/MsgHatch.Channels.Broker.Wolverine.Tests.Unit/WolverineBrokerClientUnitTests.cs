@@ -73,7 +73,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await Client.PublishAsync(publish, Ct);
 
         // Assert
-        Assert.Equal((row, expectedCode, exception), (row, result.Error?.Type.Code, result.Error?.Exception));
+        Assert.Equal((row, expectedCode, exception), (row, result.Failure?.Type.Code, result.Failure?.Exception));
         await AssertSentOnceAsync(publish);
     }
 
@@ -88,7 +88,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await Client.PublishAsync(publish, Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound, result.Error?.Type);
+        Assert.Equal(FailureTypes.NotFound, result.Failure?.Type);
         await AssertSentOnceAsync(publish);
     }
 
@@ -122,7 +122,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await Client.PublishAsync(publish, stop.Token).AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         await AssertSentOnceAsync(publish);
     }
 
@@ -138,7 +138,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await client.PublishAsync(publish, Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         await AssertSentOnceAsync(publish);
     }
 
@@ -154,7 +154,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await client.PublishAsync(APublish(), stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         await _bus.DidNotReceiveWithAnyArgs().SendAsync<object>(default!, default);
     }
 
@@ -255,7 +255,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await wolverine.Client.PublishAsync(APublish(payload: new OtherPayload(1)), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound, result.Error?.Type);
+        Assert.Equal(FailureTypes.NotFound, result.Failure?.Type);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await wolverine.Client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Rejected, result.Error?.Type);
+        Assert.Equal(FailureTypes.Rejected, result.Failure?.Type);
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await wolverine.Client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal((null, 0), (result.Error, wolverine.Transport.Sent.Count));
+        Assert.Equal((null, 0), (result.Failure, wolverine.Transport.Sent.Count));
     }
 
     [Theory]
@@ -296,7 +296,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
         var result = await wolverine.Client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal((row, expectedCode), (row, result.Error?.Type.Code));
+        Assert.Equal((row, expectedCode), (row, result.Failure?.Type.Code));
     }
 
     private ValueTask AssertSentOnceAsync(BrokerPublish publish) =>

@@ -58,7 +58,7 @@ public sealed class TrafficSimulatorOptions : IValidatableObject
             yield return new ValidationResult("Each weight is 0 or more, and at least one weight is more than 0.", [nameof(Weights)]);
         }
 
-        if (Tenants.Any(static tenant => TenantId.Create(tenant).IsError) || Tenants.Distinct(StringComparer.Ordinal).Count() != Tenants.Count)
+        if (Tenants.Any(static tenant => TenantId.Create(tenant).IsFailure) || Tenants.Distinct(StringComparer.Ordinal).Count() != Tenants.Count)
         {
             yield return new ValidationResult("Each tenant is a valid tenant id, and no tenant is in the list two times.", [nameof(Tenants)]);
         }

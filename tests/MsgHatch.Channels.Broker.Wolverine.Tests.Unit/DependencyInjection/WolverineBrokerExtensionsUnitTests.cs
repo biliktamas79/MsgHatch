@@ -48,7 +48,7 @@ public sealed class WolverineBrokerExtensionsUnitTests
         var result = await provider.GetRequiredService<ITransport>().SendAsync(BrokerMessages.AnOutgoingMessage(), redirectTo: null, Ct);
 
         // Assert
-        Assert.IsType<WolverineHasNotStartedException>(result.Error?.Exception);
+        Assert.IsType<WolverineHasNotStartedException>(result.Failure?.Exception);
         runtime.Received(1).AssertHasStarted();
     }
 
@@ -115,7 +115,7 @@ public sealed class WolverineBrokerExtensionsUnitTests
         var result = await provider.GetRequiredService<ITransport>().SendAsync(BrokerMessages.AnOutgoingMessage(), redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         runtime.Received(1).AssertHasStarted();
     }
 

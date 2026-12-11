@@ -64,7 +64,7 @@ public sealed partial class RegistryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            ($"{HttpStatusCode.NotFound}", (string?)Errors.NotFound.Name, command?.Message, (int?)Errors.NotFound.Code),
+            ($"{HttpStatusCode.NotFound}", (string?)FailureTypes.NotFound.Name, command?.Message, (int?)FailureTypes.NotFound.Code),
             (problem.Status, problem.Title, problem.Detail, problem.ErrorCode));
     }
 }

@@ -24,7 +24,7 @@ internal sealed class ParsedTemplateCache<TPayload>(int maxEntries)
 
     private readonly ConcurrentDictionary<(TemplateKey Key, TemplatePartKind Kind), PlaceholderTemplate<TPayload>> _templates = new();
 
-    public static ErrorOr<PlaceholderTemplate<TPayload>> GetOrParse(TemplateMatch match, int maxEntries) =>
+    public static FailureOr<PlaceholderTemplate<TPayload>> GetOrParse(TemplateMatch match, int maxEntries) =>
         match.Store is { } store ? CacheOf(store, maxEntries).GetOrParseOfTheStore(match) : Parse(match);
 
     private static ParsedTemplateCache<TPayload> CacheOf(ITemplateStore store, int maxEntries) =>
@@ -33,14 +33,14 @@ internal sealed class ParsedTemplateCache<TPayload>(int maxEntries)
     private static ParsedTemplateCache<TPayload> NewCacheOf(ITemplateStore store, int maxEntries) =>
         _caches.GetValue(store, _ => new ParsedTemplateCache<TPayload>(maxEntries));
 
-    private static ErrorOr<PlaceholderTemplate<TPayload>> Parse(TemplateMatch match)
+    private static FailureOr<PlaceholderTemplate<TPayload>> Parse(TemplateMatch match)
     {
         var (source, lookup) = match;
         var parsed = TemplateParser.Parse(source, lookup.Kind, TPayload.Writer);
-        return parsed.IsError ? parsed.Error : new PlaceholderTemplate<TPayload>(parsed.Value, lookup);
+        return parsed.IsFailure ? parsed.Failure : new PlaceholderTemplate<TPayload>(parsed.Value, lookup);
     }
 
-    private ErrorOr<PlaceholderTemplate<TPayload>> GetOrParseOfTheStore(TemplateMatch match)
+    private FailureOr<PlaceholderTemplate<TPayload>> GetOrParseOfTheStore(TemplateMatch match)
     {
         var key = (match.Source.Key, match.Lookup.Kind);
         if (_templates.TryGetValue(key, out var cached))
@@ -49,7 +49,7 @@ internal sealed class ParsedTemplateCache<TPayload>(int maxEntries)
         }
 
         var parsed = Parse(match);
-        return parsed.IsError ? parsed.Error : Add(key, parsed.Value);
+        return parsed.IsFailure ? parsed.Failure : Add(key, parsed.Value);
     }
 
     // ponytail: a clear at about MaxEntries with no lock, an eviction of the oldest entry if a store has more parsed templates in use

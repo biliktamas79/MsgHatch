@@ -10,8 +10,8 @@ namespace MsgHatch.Data.MongoDb;
 /// The registry settings on MongoDB (section 4.20): one document of <c>MsgHatchChannelEntry</c> for each channel entry,
 /// and one document of <c>MsgHatchMessageTypeEntry</c> for each message type entry, with the name as <c>_id</c> and
 /// <c>disabledChannels</c> as an array of names. A new entry is an insert, and a name that is already stored gives
-/// <see cref="Errors.Conflict"/>. A change is an update with the expected revision, and no matched document gives
-/// <see cref="Errors.Conflict"/>.
+/// <see cref="FailureTypes.Conflict"/>. A change is an update with the expected revision, and no matched document gives
+/// <see cref="FailureTypes.Conflict"/>.
 /// </summary>
 public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
 {
@@ -39,7 +39,7 @@ public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
         _channels.RunAsync<RegistryEntries>(
             async () =>
             {
@@ -52,7 +52,7 @@ public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
             ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return SaveAsync(
@@ -71,7 +71,7 @@ public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return SaveAsync(
@@ -91,16 +91,16 @@ public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) => DeleteAsync(_channels.Documents, channel.Name, ct);
+    public ValueTask<Failure?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) => DeleteAsync(_channels.Documents, channel.Name, ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) => DeleteAsync(_messageTypes, type.Name, ct);
+    public ValueTask<Failure?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) => DeleteAsync(_messageTypes, type.Name, ct);
 
     /// <summary>
-    /// Writes an entry: the revision 1 is an insert, and a stored name gives <see cref="Errors.Conflict"/>, so of two
+    /// Writes an entry: the revision 1 is an insert, and a stored name gives <see cref="FailureTypes.Conflict"/>, so of two
     /// writers only one creates the entry. Another revision replaces the entry with the revision before it.
     /// </summary>
-    private ValueTask<Error?> SaveAsync(IMongoCollection<BsonDocument> documents, int revision, BsonDocument entry, CancellationToken ct) =>
+    private ValueTask<Failure?> SaveAsync(IMongoCollection<BsonDocument> documents, int revision, BsonDocument entry, CancellationToken ct) =>
         _channels.RunAsync(
             async () =>
             {
@@ -123,17 +123,17 @@ public sealed class MongoDbRegistrySettingsStore : IRegistrySettingsStore
             },
             ct);
 
-    private ValueTask<Error?> DeleteAsync(IMongoCollection<BsonDocument> documents, string name, CancellationToken ct) =>
+    private ValueTask<Failure?> DeleteAsync(IMongoCollection<BsonDocument> documents, string name, CancellationToken ct) =>
         _channels.RunAsync(
             async () =>
             {
                 await documents.DeleteOneAsync(_filter.Eq(_id, name), ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
-    private static Error StoredRevisionIsNotThePrevious() =>
-        new(Errors.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
+    private static Failure StoredRevisionIsNotThePrevious() =>
+        new(FailureTypes.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
 
     /// <exception cref="ArgumentException">The document has an invalid channel name.</exception>
     /// <exception cref="InvalidCastException">A field has another BSON type.</exception>

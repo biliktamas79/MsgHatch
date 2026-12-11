@@ -2,9 +2,9 @@
 MsgHatch.Caching.Hybrid.DependencyInjection.HybridTenantCacheExtensions
 MsgHatch.Caching.Hybrid.HybridCacheTenantBackend
 MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.HybridCacheTenantBackend(Microsoft.Extensions.Caching.Hybrid.HybridCache! cache) -> void
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.RemoveAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.SetTenantListAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! tenants, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.TryGetTenantListAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>?>>
+MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.RemoveAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.SetTenantListAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! tenants, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.TryGetTenantListAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>?>>
 MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry
 MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.<Clone>$() -> MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry!
 MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! Tenants) -> void

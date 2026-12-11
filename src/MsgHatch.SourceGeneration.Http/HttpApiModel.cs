@@ -38,8 +38,8 @@ internal static class HttpApiModel
         "The parameter '{0}' of '{1}' must be a string, a Guid, a number, a bool, an enum, or a DateTime, or for a query value an IReadOnlyList of these. A route value must not be nullable, and a CancellationToken must be the last parameter. Its type is '{2}'.");
 
     public static readonly DiagnosticDescriptor UnsupportedReturn = Error(
-        "MSGHATCH009", "A method must return Task<ErrorOr<TResponse>> or Task<Error?>",
-        "The method '{0}' must return Task<ErrorOr<TResponse>> or Task<Error?>. It returns '{1}'.");
+        "MSGHATCH009", "A method must return Task<FailureOr<TResponse>> or Task<Failure?>",
+        "The method '{0}' must return Task<FailureOr<TResponse>> or Task<Failure?>. It returns '{1}'.");
 
     public static readonly DiagnosticDescriptor NotInTheJsonContext = Error(
         "MSGHATCH010", "A body or response type must be in the JSON context",
@@ -109,12 +109,12 @@ internal static class HttpApiModel
             && task.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks"
                 ? task.TypeArguments[0] as INamedTypeSymbol
                 : null;
-        if (result is { Name: "ErrorOr", Arity: 1 } && result.ContainingNamespace.ToDisplayString() == _failures)
+        if (result is { Name: "FailureOr", Arity: 1 } && result.ContainingNamespace.ToDisplayString() == _failures)
         {
             return JsonPropertyOf(json, result.TypeArguments[0], method.Locations[0], method.Name, diagnostics);
         }
 
-        if (result is not { Name: "Error", Arity: 0, NullableAnnotation: not NullableAnnotation.NotAnnotated }
+        if (result is not { Name: "Failure", Arity: 0, NullableAnnotation: not NullableAnnotation.NotAnnotated }
             || result.ContainingNamespace.ToDisplayString() != _failures)
         {
             diagnostics.Add(EquatableDiagnostic.Of(UnsupportedReturn, method.Locations[0], method.Name, method.ReturnType.ToDisplayString()));
@@ -219,7 +219,7 @@ internal static class HttpApiModel
 /// <summary>One literal part or one route value of a route.</summary>
 internal sealed record RoutePart(string Text, bool IsValue);
 
-/// <summary>One method of an HTTP API with its HTTP method, its route, and the JSON property of its response, or null for <c>Error?</c>.</summary>
+/// <summary>One method of an HTTP API with its HTTP method, its route, and the JSON property of its response, or null for <c>Failure?</c>.</summary>
 internal sealed record HttpCall(IMethodSymbol Method, string HttpMethod, List<RoutePart> Route, string? ResponseProperty)
 {
     public static bool IsBody(IParameterSymbol parameter) =>

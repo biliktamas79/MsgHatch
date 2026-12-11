@@ -52,7 +52,7 @@ services.AddMsgHatch()
 
 ## Errors
 
-The client returns an `Error` for each failure, and does not throw. A content type with no topic in `Topics` and no `DefaultTopicArn` gives `NotFound`, and more than 10 headers, or a header name or value that SNS does not accept, give `ValidationFailed`, with no call. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<AmazonSnsBrokerClient, TClassifier>()` adds. Then the built-in mapping applies:
+The client returns a `Failure` for each failure, and does not throw. A content type with no topic in `Topics` and no `DefaultTopicArn` gives `NotFound`, and more than 10 headers, or a header name or value that SNS does not accept, give `ValidationFailed`, with no call. A cancelled token gives `OperationCancelled`. Then the classifiers of the host decide, which `AddExceptionClassifier<AmazonSnsBrokerClient, TClassifier>()` adds. Then the built-in mapping applies:
 
 | Failure | Error | Log event |
 |---|---|---|

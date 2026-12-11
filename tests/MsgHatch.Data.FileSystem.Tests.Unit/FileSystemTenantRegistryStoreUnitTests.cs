@@ -68,7 +68,7 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var error = await Store.SaveTenantAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed, false), (error?.Type, Directory.Exists(Path.Combine(Store.RootPath, "registry", "tenants"))));
+        Assert.Equal((FailureTypes.ValidationFailed, false), (error?.Type, Directory.Exists(Path.Combine(Store.RootPath, "registry", "tenants"))));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var error = await Store.SaveTenantAsync(entry, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
         Assert.IsType<PathTooLongException>(error?.Exception);
         Assert.Matches(
             @"^A file or folder name of the file store must have at most 255 characters, the limit of NTFS, ext4, and APFS, and the operating system also has a limit for the whole path\. Use a shorter id or a shorter root folder \(D385\)\. PathTooLongException \(0x[0-9A-F]{8}\)$",
@@ -98,8 +98,8 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var entry = await Store.GetTenantAsync(North, Ct);
 
         // Assert
-        var exception = Assert.IsType<InvalidDataException>(entry.Error?.Exception);
-        Assert.Equal(exception.Message, entry.Error?.Message);
+        var exception = Assert.IsType<InvalidDataException>(entry.Failure?.Exception);
+        Assert.Equal(exception.Message, entry.Failure?.Message);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var entry = await Store.GetTenantAsync(North, Ct);
 
         // Assert
-        var message = Assert.IsType<string>(entry.Error?.Message);
+        var message = Assert.IsType<string>(entry.Failure?.Message);
         Assert.Contains("registry/tenants/north.json", message, StringComparison.Ordinal);
         Assert.DoesNotContain(Store.RootPath, message, StringComparison.OrdinalIgnoreCase);
     }
@@ -127,8 +127,8 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var entry = await Store.GetTenantAsync(North, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, entry.Error?.Type);
-        Assert.Matches(SentenceOf("registry/tenants/north.json", "JsonReaderException"), entry.Error?.Message);
+        Assert.Equal(FailureTypes.SerializationFailed, entry.Failure?.Type);
+        Assert.Matches(SentenceOf("registry/tenants/north.json", "JsonReaderException"), entry.Failure?.Message);
     }
 
     [Fact]
@@ -143,8 +143,8 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var entry = await Store.GetTenantAsync(North, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, entry.Error?.Type);
-        Assert.Matches(@"^The file store cannot read the JSON of the file registry/tenants/north\.json\. .*\. JsonException$", entry.Error?.Message);
+        Assert.Equal(FailureTypes.SerializationFailed, entry.Failure?.Type);
+        Assert.Matches(@"^The file store cannot read the JSON of the file registry/tenants/north\.json\. .*\. JsonException$", entry.Failure?.Message);
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var entry = await Store.GetTenantAsync(North, Ct);
 
         // Assert
-        Assert.Equal(Errors.UnsupportedVersion, entry.Error?.Type);
+        Assert.Equal(FailureTypes.UnsupportedVersion, entry.Failure?.Type);
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var tenants = await Store.GetTenantsAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, tenants.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, tenants.Failure?.Type);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         var error = await Store.SaveTenantAsync(ATenantEntry(revision: 2, displayName: "New"), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, stored), (error?.Type, await StoredAsync(North)));
+        Assert.Equal((FailureTypes.Unavailable, stored), (error?.Type, await StoredAsync(North)));
     }
 
     /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>

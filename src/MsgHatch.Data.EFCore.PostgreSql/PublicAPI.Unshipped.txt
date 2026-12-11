@@ -3,7 +3,7 @@ MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.EntityFrameworkPostgreSqlSto
 MsgHatch.Data.EFCore.PostgreSql.DependencyInjection.PostgreSqlDispatchSignalExtensions
 MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect
 MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.ClaimStatement(MsgHatch.Data.EFCore.Providers.ClaimStatementNames! names) -> string?
-MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.ErrorTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.ErrorType?
+MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.FailureTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.FailureType?
 MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.JsonColumnType.get -> string?
 MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.ProviderName.get -> string!
 MsgHatch.Data.EFCore.PostgreSql.PostgreSqlStoreDialect.TextCollation.get -> string?

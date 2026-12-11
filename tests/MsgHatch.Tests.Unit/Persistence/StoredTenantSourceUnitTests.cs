@@ -72,30 +72,30 @@ public sealed class StoredTenantSourceUnitTests
     public async Task GetTenantsAsync_ErrorOfTheStore_GivesThatError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
-        _store.GetTenantsAsync(Ct).Returns(ErrorOr<IReadOnlyList<TenantEntry>>.ForError(expected));
+        var expected = new Failure(FailureTypes.Unavailable);
+        _store.GetTenantsAsync(Ct).Returns(FailureOr<IReadOnlyList<TenantEntry>>.ForFailure(expected));
         await using var provider = Build();
 
         // Act
         var tenants = await provider.GetRequiredService<ITenantSource>().GetTenantsAsync(Ct);
 
         // Assert
-        Assert.Same(expected, tenants.Error);
+        Assert.Same(expected, tenants.Failure);
     }
 
     [Fact]
     public async Task ContainsAsync_ErrorOfTheLookup_GivesThatError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
-        _store.GetTenantAsync(_west, Ct).Returns(ErrorOr<TenantEntry?>.ForError(expected));
+        var expected = new Failure(FailureTypes.Unavailable);
+        _store.GetTenantAsync(_west, Ct).Returns(FailureOr<TenantEntry?>.ForFailure(expected));
         await using var provider = Build();
 
         // Act
         var known = await provider.GetRequiredService<ITenantSource>().ContainsAsync(_west, Ct);
 
         // Assert
-        Assert.Same(expected, known.Error);
+        Assert.Same(expected, known.Failure);
     }
 
     private static TenantEntry AnEntry(TenantId tenant) => new(tenant, DisplayName: null, Description: null, 1, TestHost.Start.UtcDateTime);
@@ -104,8 +104,8 @@ public sealed class StoredTenantSourceUnitTests
     {
         TenantEntry[] entries = [.. tenants.Select(AnEntry)];
         var store = Substitute.For<ITenantRegistryStore>();
-        store.GetTenantsAsync(default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>>.ForValue(entries));
-        store.GetTenantAsync(default, default).ReturnsForAnyArgs(ErrorOr<TenantEntry?>.ForValue(null));
+        store.GetTenantsAsync(default).ReturnsForAnyArgs(FailureOr<IReadOnlyList<TenantEntry>>.ForValue(entries));
+        store.GetTenantAsync(default, default).ReturnsForAnyArgs(FailureOr<TenantEntry?>.ForValue(null));
         return store;
     }
 

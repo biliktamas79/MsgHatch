@@ -21,7 +21,7 @@ public sealed class SignalRComposerUnitTests
     public async Task ComposeAsync_Routes_CallsTheLoaderOneTimeWithAllRoutesInTheirOrder()
     {
         // Arrange
-        LoaderGives(static routes => ErrorOr<IReadOnlyList<TestPayload>>.ForValue([.. routes.Select(static route => new TestPayload(route.Target.Id))]));
+        LoaderGives(static routes => FailureOr<IReadOnlyList<TestPayload>>.ForValue([.. routes.Select(static route => new TestPayload(route.Target.Id))]));
         MessageRoute[] routes = [SignalRRoutes.AUserRoute("u1"), SignalRRoutes.ACompanyRoute("c1"), SignalRRoutes.AUserRoute("u2")];
 
         // Act
@@ -36,7 +36,7 @@ public sealed class SignalRComposerUnitTests
     {
         // Arrange
         TestPayload[] payloads = [new("first"), new("second")];
-        LoaderGives(_ => ErrorOr<IReadOnlyList<TestPayload>>.ForValue(payloads));
+        LoaderGives(_ => FailureOr<IReadOnlyList<TestPayload>>.ForValue(payloads));
         MessageRoute[] routes = [SignalRRoutes.AUserRoute(), SignalRRoutes.ACompanyRoute()];
 
         // Act
@@ -51,7 +51,7 @@ public sealed class SignalRComposerUnitTests
     public async Task ComposeAsync_LoaderError_ReturnsTheErrorOfTheLoaderAsTheOuterError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         LoaderGives(_ => error);
         var route = SignalRRoutes.AUserRoute();
 
@@ -59,7 +59,7 @@ public sealed class SignalRComposerUnitTests
         var result = await ComposeAsync(route);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         await _loader.Received(1).LoadAsync(_message, RoutesAre([route]), Ct);
     }
 
@@ -67,14 +67,14 @@ public sealed class SignalRComposerUnitTests
     public async Task ComposeAsync_LoaderGivesFewerPayloadsThanRoutes_ReturnsValidationFailedAsTheOuterError()
     {
         // Arrange
-        LoaderGives(static _ => ErrorOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("only one")]));
+        LoaderGives(static _ => FailureOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("only one")]));
         MessageRoute[] routes = [SignalRRoutes.AUserRoute("u1"), SignalRRoutes.AUserRoute("u2")];
 
         // Act
         var result = await ComposeAsync(routes);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         await _loader.Received(1).LoadAsync(_message, RoutesAre(routes), Ct);
     }
 
@@ -82,7 +82,7 @@ public sealed class SignalRComposerUnitTests
     public async Task ComposeAsync_NullPayloadForOneRoute_FailsOnlyThatRouteWithValidationFailed()
     {
         // Arrange
-        LoaderGives(static _ => ErrorOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("u1"), null!]));
+        LoaderGives(static _ => FailureOr<IReadOnlyList<TestPayload>>.ForValue([new TestPayload("u1"), null!]));
         MessageRoute[] routes = [SignalRRoutes.AUserRoute("u1"), SignalRRoutes.AUserRoute("u2")];
 
         // Act
@@ -90,18 +90,18 @@ public sealed class SignalRComposerUnitTests
 
         // Assert
         Assert.Equal(
-            [((ErrorType?)null, "u1"), (Errors.ValidationFailed, null)],
-            result.Value.Select(static envelope => (envelope.Error?.Type, envelope.IsSuccess ? envelope.Value.Payload.Text : null)));
+            [((FailureType?)null, "u1"), (FailureTypes.ValidationFailed, null)],
+            result.Value.Select(static envelope => (envelope.Failure?.Type, envelope.IsSuccess ? envelope.Value.Payload.Text : null)));
         await _loader.Received(1).LoadAsync(_message, RoutesAre(routes), Ct);
     }
 
     private static ReadOnlyMemory<MessageRoute> RoutesAre(MessageRoute[] routes) =>
         Arg.Is<ReadOnlyMemory<MessageRoute>>(given => given.ToArray().SequenceEqual(routes));
 
-    private void LoaderGives(Func<MessageRoute[], ErrorOr<IReadOnlyList<TestPayload>>> result) =>
+    private void LoaderGives(Func<MessageRoute[], FailureOr<IReadOnlyList<TestPayload>>> result) =>
         _loader.LoadAsync(default!, default, default).ReturnsForAnyArgs(call =>
             ValueTask.FromResult(result(call.ArgAt<ReadOnlyMemory<MessageRoute>>(1).ToArray())));
 
-    private ValueTask<ErrorOr<IReadOnlyList<ErrorOr<SignalREnvelope<TestPayload>>>>> ComposeAsync(params MessageRoute[] routes) =>
+    private ValueTask<FailureOr<IReadOnlyList<FailureOr<SignalREnvelope<TestPayload>>>>> ComposeAsync(params MessageRoute[] routes) =>
         SignalRHost.ComposeAsync(_loader, _message, routes, Ct);
 }

@@ -14,7 +14,7 @@
     <ChildContent>
         @if (_loadError is not null)
         {
-            <ErrorAlert Error="_loadError" />
+            <FailureAlert Failure="_loadError" />
         }
         else if (_lookup is not { } lookup || _source is null)
         {
@@ -52,7 +52,7 @@
     private TemplateLookup? _lookup;
     private TemplateSource? _source;
     private bool _hasSample;
-    private Error? _loadError;
+    private Failure? _loadError;
 
     /// <summary>The name of the message type, from the address.</summary>
     [Parameter]
@@ -81,9 +81,9 @@
     {
         (_lookup, _source, _loadError) = (null, null, null);
         var lookup = TemplateRouteValues.LookupOf(TypeName, Language, CompanyId, Part, KindName);
-        if (lookup.IsError)
+        if (lookup.IsFailure)
         {
-            _loadError = lookup.Error;
+            _loadError = lookup.Failure;
             return;
         }
 
@@ -93,10 +93,10 @@
         }
 
         var parts = await Queries.GetTemplatePartsAsync(lookup.Value.Type, _life.Token);
-        var source = parts.IsError ? parts.Error : await Queries.GetTemplateAsync(lookup.Value, _life.Token);
-        if (source.IsError)
+        var source = parts.IsFailure ? parts.Failure : await Queries.GetTemplateAsync(lookup.Value, _life.Token);
+        if (source.IsFailure)
         {
-            _loadError = source.Error;
+            _loadError = source.Failure;
             return;
         }
 

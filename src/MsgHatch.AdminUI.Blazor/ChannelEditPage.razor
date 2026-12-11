@@ -18,7 +18,7 @@
     <ChildContent>
         @if (_loadError is not null)
         {
-            <ErrorAlert Error="_loadError" />
+            <FailureAlert Failure="_loadError" />
         }
         else if (_channel is not { } channel)
         {
@@ -36,7 +36,7 @@
         <AdminActions>
             <Start><a class="btn btn-outline-secondary" data-action="back" href="@RegistryAdminRoutes.Channels.TrimStart('/')">Back to the channels</a></Start>
             <Middle>
-                <ErrorAlert Error="_formError" Class="mb-0 py-1 px-2" />
+                <FailureAlert Failure="_formError" Class="mb-0 py-1 px-2" />
                 @if (_channel is { } channel && PendingChanges(channel) is { Count: > 0 } changes)
                 {
                     <p class="text-warning mb-0" data-state="pending">Changes that are not saved: @string.Join(", ", changes).</p>
@@ -86,8 +86,8 @@
     private bool _busy;
     private bool _saved;
     private bool _confirmReset;
-    private Error? _loadError;
-    private Error? _formError;
+    private Failure? _loadError;
+    private Failure? _formError;
 
     /// <summary>The id of the channel, from the address.</summary>
     [Parameter]
@@ -112,16 +112,16 @@
     {
         _loadError = null;
         var channels = await Queries.GetChannelsAsync(_life.Token);
-        if (channels.IsError)
+        if (channels.IsFailure)
         {
-            (_channel, _loadError) = (null, channels.Error);
+            (_channel, _loadError) = (null, channels.Failure);
             return;
         }
 
         _channel = channels.Value.FirstOrDefault(channel => string.Equals(channel.Id.Name, ChannelName, StringComparison.Ordinal));
         if (_channel is null)
         {
-            _loadError = new Error(Errors.NotFound, $"The channel {ChannelName} is not registered.");
+            _loadError = new Failure(FailureTypes.NotFound, $"The channel {ChannelName} is not registered.");
             return;
         }
 
@@ -135,8 +135,8 @@
         var entry = new ChannelEntry(
             channel.Id, RegistryTexts.StoredValueOf(_displayName), RegistryTexts.StoredValueOf(_description), _enabled, channel.Revision, default);
         var saved = await Commands.SaveChannelAsync(entry, _life.Token);
-        _formError = saved.Error;
-        if (saved.IsSuccess || saved.Error?.Type == Errors.Conflict)
+        _formError = saved.Failure;
+        if (saved.IsSuccess || saved.Failure?.Type == FailureTypes.Conflict)
         {
             await ReadAsync();
         }

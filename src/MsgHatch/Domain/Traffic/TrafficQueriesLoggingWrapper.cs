@@ -19,14 +19,14 @@ internal sealed class TrafficQueriesLoggingWrapper(
             inner, key, Loggers.For<TrafficQueriesLoggingWrapper>(tenantServices), tenantServices.GetRequiredService<TimeProvider>());
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<TrafficScope>>> GetScopesAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TrafficScope>>> GetScopesAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetScopesAsync(ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            LogFailed(nameof(GetScopesAsync), key.Tenant?.Value, company: null, result.Error, elapsedMs);
+            LogFailed(nameof(GetScopesAsync), key.Tenant?.Value, company: null, result.Failure, elapsedMs);
         }
         else
         {
@@ -36,7 +36,7 @@ internal sealed class TrafficQueriesLoggingWrapper(
         return result;
     }
 
-    public async IAsyncEnumerable<ErrorOr<TrafficSecond>> WatchAsync(
+    public async IAsyncEnumerable<FailureOr<TrafficSecond>> WatchAsync(
         string? tenant, string? company, [EnumeratorCancellation] CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -46,9 +46,9 @@ internal sealed class TrafficQueriesLoggingWrapper(
         {
             await foreach (var item in inner.WatchAsync(tenant, company, ct))
             {
-                if (item.IsError)
+                if (item.IsFailure)
                 {
-                    LogFailed(nameof(WatchAsync), tenant, company, item.Error, time.GetElapsedTime(started).TotalMilliseconds);
+                    LogFailed(nameof(WatchAsync), tenant, company, item.Failure, time.GetElapsedTime(started).TotalMilliseconds);
                 }
                 else
                 {
@@ -65,9 +65,9 @@ internal sealed class TrafficQueriesLoggingWrapper(
         }
     }
 
-    private void LogFailed(string operation, string? tenant, string? company, Error error, double elapsedMs)
+    private void LogFailed(string operation, string? tenant, string? company, Failure error, double elapsedMs)
     {
-        var level = ErrorLogLevels.For(error);
+        var level = FailureLogLevels.For(error);
         logger.OperationFailed(level, operation, tenant, company, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
     }
 }

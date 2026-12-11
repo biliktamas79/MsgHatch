@@ -30,6 +30,6 @@ internal interface IDispatchLoopState
 
 /// <summary>The last claim of a dispatch loop (D434, D436).</summary>
 /// <param name="AtUtc">The time of the last claim, or null before the first claim.</param>
-/// <param name="Error">The error type of the last claim, <see cref="Errors.Exception"/> for an exception of a round, or null after a claim with no error.</param>
+/// <param name="Failure">The error type of the last claim, <see cref="FailureTypes.Exception"/> for an exception of a round, or null after a claim with no error.</param>
 /// <param name="Down">The down state of the channel that the outbox loop of a channel keeps from its last claim, or null.</param>
-internal readonly record struct LastClaim(DateTime? AtUtc, ErrorType? Error, ChannelDown? Down);
+internal readonly record struct LastClaim(DateTime? AtUtc, FailureType? Failure, ChannelDown? Down);

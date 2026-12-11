@@ -3,9 +3,9 @@
 {
     <button type="button" class="btn btn-sm btn-outline-secondary" data-action="show-content" disabled="@_loading" @onclick="ShowAsync">Show content</button>
 }
-else if (content.IsError)
+else if (content.IsFailure)
 {
-    <ErrorAlert Error="content.Error" />
+    <FailureAlert Failure="content.Failure" />
 }
 else
 {
@@ -13,12 +13,12 @@ else
 }
 
 @code {
-    private ErrorOr<MessageContent>? _content;
+    private FailureOr<MessageContent>? _content;
     private bool _loading;
 
     /// <summary>Reads the content of the message.</summary>
     [Parameter, EditorRequired]
-    public Func<Task<ErrorOr<MessageContent>>> Load { get; set; } = null!;
+    public Func<Task<FailureOr<MessageContent>>> Load { get; set; } = null!;
 
     private async Task ShowAsync()
     {

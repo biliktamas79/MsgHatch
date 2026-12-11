@@ -36,11 +36,11 @@
 <ChildContent>
     @if (_deleted is { } deleted)
     {
-        <div class="alert @(deleted.IsError ? "alert-danger" : "alert-success") py-2" role="status" data-deleted-result>@(deleted.IsError ? AdminErrors.TextOf(deleted.Error) : DeliveryTexts.DeletedOf(deleted.Value))</div>
+        <div class="alert @(deleted.IsFailure ? "alert-danger" : "alert-success") py-2" role="status" data-deleted-result>@(deleted.IsFailure ? AdminErrors.TextOf(deleted.Failure) : DeliveryTexts.DeletedOf(deleted.Value))</div>
     }
-    @if (_report is { IsError: true } failed)
+    @if (_report is { IsFailure: true } failed)
     {
-        <ErrorAlert Error="failed.Error" />
+        <FailureAlert Failure="failed.Failure" />
     }
     else
     {
@@ -88,7 +88,7 @@
         <input id="msghatch-purge-before" type="datetime-local" step="1" class="form-control mb-2" @bind="_purgeBefore" />
         <label class="form-label" for="msghatch-purge-max">Maximum count of each store</label>
         <input id="msghatch-purge-max" type="number" min="1" max="10000" class="form-control" @bind="_purgeMaxCount" />
-        <ErrorAlert Error="_purgeError" Class="mt-2 mb-0" />
+        <FailureAlert Failure="_purgeError" Class="mt-2 mb-0" />
     </ChildContent>
     <Start>
         <button type="button" class="btn btn-outline-secondary" data-action="back" @onclick="() => _purgeOpen = false">Back</button>
@@ -102,13 +102,13 @@
     private readonly CancellationTokenSource _life = new();
     private const int _defaultMaxCount = 1000;
     private readonly DeliveryFilters _filters = new();
-    private ErrorOr<TrafficReport>? _report;
-    private ErrorOr<DeletedMessages>? _deleted;
+    private FailureOr<TrafficReport>? _report;
+    private FailureOr<DeletedMessages>? _deleted;
     private bool _deleteOpen;
     private bool _purgeOpen;
     private DateTime? _purgeBefore;
     private int _purgeMaxCount = _defaultMaxCount;
-    private Error? _purgeError;
+    private Failure? _purgeError;
     private bool _purging;
 
     private IDeliveryQueries Queries => Services.GetRequiredKeyedService<IDeliveryQueries>(TenantKey.None);
@@ -118,21 +118,21 @@
     /// <inheritdoc />
     protected override Task OnInitializedAsync() => RendererInfo.IsInteractive ? ReadAsync() : Task.CompletedTask;
 
-    private ErrorOr<IReadOnlyList<MessageCount>>? RowsOf(Func<TrafficReport, IReadOnlyList<MessageCount>> rows)
+    private FailureOr<IReadOnlyList<MessageCount>>? RowsOf(Func<TrafficReport, IReadOnlyList<MessageCount>> rows)
     {
-        if (_report is not { IsError: false } report)
+        if (_report is not { IsFailure: false } report)
         {
             return null;
         }
 
-        return ErrorOr<IReadOnlyList<MessageCount>>.ForValue(rows(report.Value));
+        return FailureOr<IReadOnlyList<MessageCount>>.ForValue(rows(report.Value));
     }
 
     private async Task ReadAsync()
     {
         _report = null;
         var query = _filters.ToTrafficQuery();
-        _report = query.IsError ? query.Error : await Queries.GetTrafficAsync(query.Value, _life.Token);
+        _report = query.IsFailure ? query.Failure : await Queries.GetTrafficAsync(query.Value, _life.Token);
     }
 
     private string InboxOf(MessageCount row) =>
@@ -162,7 +162,7 @@
             return;
         }
 
-        _purgeError = _purgeBefore is null ? new Error(Errors.ValidationFailed, "The purge must have a finish time. Set the field Finished before (UTC).") : DeliveryRules.CheckPurge(TenantKey.None, _purgeBefore.Value, _purgeMaxCount);
+        _purgeError = _purgeBefore is null ? new Failure(FailureTypes.ValidationFailed, "The purge must have a finish time. Set the field Finished before (UTC).") : DeliveryRules.CheckPurge(TenantKey.None, _purgeBefore.Value, _purgeMaxCount);
         if (_purgeError is not null)
         {
             return;
@@ -171,9 +171,9 @@
         _purging = true;
         var deleted = await Commands.PurgeAsync(DateTime.SpecifyKind(_purgeBefore!.Value, DateTimeKind.Utc), _purgeMaxCount, _life.Token);
         _purging = false;
-        if (deleted.IsError)
+        if (deleted.IsFailure)
         {
-            _purgeError = deleted.Error;
+            _purgeError = deleted.Failure;
             return;
         }
 

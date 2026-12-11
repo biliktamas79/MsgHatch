@@ -21,7 +21,7 @@ public sealed class WolverineBrokerClientTestDriver : IBrokerClientTestDriver
         return new PublishReceipt(ProviderMessageId: null);
     }
 
-    public void Fails(ErrorType type) =>
+    public void Fails(FailureType type) =>
         Bus.SendAsync<object>(default!, default).ReturnsForAnyArgs(ValueTask.FromException(ExceptionOf(type)));
 
     public void WaitsUntilCancelled() =>
@@ -34,8 +34,8 @@ public sealed class WolverineBrokerClientTestDriver : IBrokerClientTestDriver
         return (arguments[0]!, options.Headers, options.TenantId);
     }
 
-    private static Exception ExceptionOf(ErrorType type) =>
-        type == Errors.Rejected ? new JsonException()
-        : type == Errors.Unavailable ? new IOException()
+    private static Exception ExceptionOf(FailureType type) =>
+        type == FailureTypes.Rejected ? new JsonException()
+        : type == FailureTypes.Unavailable ? new IOException()
         : throw new ArgumentOutOfRangeException(nameof(type), type, "The driver fails only with Rejected or Unavailable.");
 }

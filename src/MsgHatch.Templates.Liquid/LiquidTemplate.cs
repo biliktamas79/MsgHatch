@@ -30,7 +30,7 @@ internal sealed class LiquidTemplate<TPayload>(
 
     public TemplateLookup Lookup => lookup;
 
-    public async ValueTask<ErrorOr<string>> RenderAsync(TPayload payload, CultureInfo culture, CancellationToken ct)
+    public async ValueTask<FailureOr<string>> RenderAsync(TPayload payload, CultureInfo culture, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(payload);
         var context = new TemplateContext(payload, options)
@@ -46,7 +46,7 @@ internal sealed class LiquidTemplate<TPayload>(
         }
         catch (Exception exception) when (IsTemplateError(exception))
         {
-            return LiquidPartials.StoreErrorOf(context) ?? new Error(Errors.TemplateInvalid, TextOf(exception));
+            return LiquidPartials.StoreErrorOf(context) ?? new Failure(FailureTypes.TemplateInvalid, TextOf(exception));
         }
     }
 

@@ -27,12 +27,12 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
+    public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         _dispatch.ClaimAsync(_inboxLane, maxCount, nowUtc, (store, count) => store.ClaimDueAsync(count, nowUtc, lease, ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
+    public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         return _dispatch.StoreOf(TenantKey.For(message.Tenant)).CompleteAsync(message, triedAtUtc, ct);
@@ -40,7 +40,7 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
 
     /// <inheritdoc />
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> FailAsync(
+    public async ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -55,20 +55,20 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         _dispatch.ReleaseAsync(messages, static message => message.Tenant, (store, own) => store.ReleaseAsync(own, nowUtc, ct));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         _dispatch.DeleteAsync(int.MaxValue, (store, _) => store.DeleteTestDataAsync(ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         _dispatch.DeleteAsync(maxCount, (store, left) => store.PurgeAsync(finishedBeforeUtc, left, ct), ct);
 
     /// <inheritdoc />
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => (await CheckEachStorageAsync(ct)).FirstError;
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => (await CheckEachStorageAsync(ct)).FirstError;
 
     /// <summary>Checks the store of each storage, for the store check of the health checks (D441).</summary>
     internal ValueTask<StorageCheck> CheckEachStorageAsync(CancellationToken ct) =>
@@ -83,7 +83,7 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
     private sealed class NewMessagesTeller(IInboxStore inner, TenantKey key, TenantDispatch<IInboxDispatchStore> dispatch) : IInboxStore
     {
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-        public async ValueTask<Error?> AddAsync(ReceivedMessage message, CancellationToken ct)
+        public async ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct)
         {
             var error = await inner.AddAsync(message, ct);
             if (error is null)
@@ -95,10 +95,10 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
         }
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-        public async ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
+        public async ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct)
         {
             var retried = await inner.RetryAsync(ids, nowUtc, addedTries, ct);
-            if (!retried.IsError)
+            if (!retried.IsFailure)
             {
                 dispatch.ForgetNextDue(key);
             }
@@ -106,15 +106,15 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
             return retried;
         }
 
-        public ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
             inner.QueryAsync(query, ct);
 
-        public ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) => inner.GetAsync(id, ct);
+        public ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) => inner.GetAsync(id, ct);
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
             inner.CountAsync(query, ct);
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
             inner.CancelAsync(ids, nowUtc, ct);
     }
 }

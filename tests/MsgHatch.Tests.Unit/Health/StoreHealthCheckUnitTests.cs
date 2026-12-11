@@ -60,7 +60,7 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_StoreError_GivesTheFailureStatusWithTheErrorNameAndTheCounts_D431()
     {
         // Arrange
-        StoreCheckGives(new Error(Errors.Unavailable));
+        StoreCheckGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
 
         // Act
@@ -90,7 +90,7 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_FailureStatusDegradedAndAStoreError_GivesDegraded()
     {
         // Arrange
-        StoreCheckGives(new Error(Errors.Unavailable));
+        StoreCheckGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck(static o => o.FailureStatus = HealthStatus.Degraded));
 
         // Act
@@ -139,7 +139,7 @@ public sealed class StoreHealthCheckUnitTests
     {
         // Arrange
         StoreCheckGives(null);
-        _doubles.ClaimsGive(TestChannel.Id, new Error(Errors.Unavailable));
+        _doubles.ClaimsGive(TestChannel.Id, new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck(), transports: TestTransports.For(TestChannel.Id));
         await AClaimOfTheLoopAsync(provider);
 
@@ -155,8 +155,8 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_FailedLastClaimAndAStoreError_GivesTheFailureStatusWithTheStoreError()
     {
         // Arrange
-        StoreCheckGives(new Error(Errors.Unavailable));
-        _doubles.ClaimsGive(TestChannel.Id, new Error(Errors.RateLimited));
+        StoreCheckGives(new Failure(FailureTypes.Unavailable));
+        _doubles.ClaimsGive(TestChannel.Id, new Failure(FailureTypes.RateLimited));
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck(), transports: TestTransports.For(TestChannel.Id));
         await AClaimOfTheLoopAsync(provider);
 
@@ -189,7 +189,7 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_SecondRunAfterAStoreError_GivesTheKeptErrorWithNoStoreCall_D434()
     {
         // Arrange
-        StoreCheckGives(new Error(Errors.Unavailable));
+        StoreCheckGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
         await provider.CheckAsync(_outbox, Ct);
 
@@ -205,7 +205,7 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_TwoRunsDuringARefresh_MakeOneStoreCall_D434()
     {
         // Arrange
-        var answer = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<Failure?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = StoreCheckWaitsFor(answer);
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
         var first = provider.CheckAsync(_outbox, Ct);
@@ -225,7 +225,7 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_CancelOfARunDuringTheRefresh_GivesTheResultToTheNextRun_D434()
     {
         // Arrange
-        var answer = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<Failure?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = StoreCheckWaitsFor(answer);
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
@@ -247,7 +247,7 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_StoreThatDoesNotAnswerWithinTheTimeout_GivesUnhealthyWithNoData_D431()
     {
         // Arrange
-        _ = StoreCheckWaitsFor(new TaskCompletionSource<Error?>());
+        _ = StoreCheckWaitsFor(new TaskCompletionSource<Failure?>());
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck(static o => o.Timeout = TimeSpan.FromMilliseconds(1)));
 
         // Act
@@ -263,7 +263,7 @@ public sealed class StoreHealthCheckUnitTests
     {
         // Arrange
         var inbox = Substitute.For<IInboxDispatchStore>();
-        inbox.CheckHealthAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        inbox.CheckHealthAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         await using var provider = _doubles.Build(
             more: builder => builder
                 .UseInboxStore(static (_, _) => Substitute.For<IInboxStore>())
@@ -303,7 +303,7 @@ public sealed class StoreHealthCheckUnitTests
         var stores = new TenantTestStores(more: static builder => builder.WithOutboxStoreHealthCheck());
         await using var provider = stores.Provider;
         stores.Listed.UnionWith([_t1.Tenant!.Value, _t2.Tenant!.Value]);
-        stores.OutboxDispatchStores[_t1] = AStoreWhoseCheckGives(new Error(Errors.Unavailable));
+        stores.OutboxDispatchStores[_t1] = AStoreWhoseCheckGives(new Failure(FailureTypes.Unavailable));
 
         // Act
         var entry = await provider.CheckAsync(_outbox, Ct);
@@ -320,7 +320,7 @@ public sealed class StoreHealthCheckUnitTests
         var stores = new TenantTestStores(more: static builder => builder.WithOutboxStoreHealthCheck());
         await using var provider = stores.Provider;
         stores.Listed.UnionWith([_t1.Tenant!.Value, _t2.Tenant!.Value]);
-        stores.OutboxDispatchStores[TenantKey.None] = AStoreWhoseCheckGives(new Error(Errors.Unavailable));
+        stores.OutboxDispatchStores[TenantKey.None] = AStoreWhoseCheckGives(new Failure(FailureTypes.Unavailable));
 
         // Act
         var entry = await provider.CheckAsync(_outbox, Ct);
@@ -336,7 +336,7 @@ public sealed class StoreHealthCheckUnitTests
         // Arrange
         var stores = new TenantTestStores(more: static builder => builder.WithInboxStoreHealthCheck());
         await using var provider = stores.Provider;
-        stores.TenantsError = new Error(Errors.RateLimited);
+        stores.TenantsError = new Failure(FailureTypes.RateLimited);
 
         // Act
         var entry = await provider.CheckAsync(_inbox, Ct);
@@ -346,22 +346,22 @@ public sealed class StoreHealthCheckUnitTests
         Assert.Equal(new Dictionary<string, object> { ["storages"] = 1, ["failedStorages"] = 0, ["error"] = "RateLimited" }, DataOf(entry));
     }
 
-    private void StoreCheckGives(Error? error) =>
+    private void StoreCheckGives(Failure? error) =>
         _doubles.Store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
 
     /// <summary>Makes the store check wait for <paramref name="answer"/> or for the cancel of its token, and gives the start of the first store check.</summary>
-    private Task StoreCheckWaitsFor(TaskCompletionSource<Error?> answer)
+    private Task StoreCheckWaitsFor(TaskCompletionSource<Failure?> answer)
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _doubles.Store.CheckHealthAsync(default).ReturnsForAnyArgs(call =>
         {
             started.TrySetResult();
-            return new ValueTask<Error?>(answer.Task.WaitAsync(call.Arg<CancellationToken>()));
+            return new ValueTask<Failure?>(answer.Task.WaitAsync(call.Arg<CancellationToken>()));
         });
         return started.Task;
     }
 
-    private static IOutboxDispatchStore AStoreWhoseCheckGives(Error? error)
+    private static IOutboxDispatchStore AStoreWhoseCheckGives(Failure? error)
     {
         var store = Substitute.For<IOutboxDispatchStore>();
         store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));

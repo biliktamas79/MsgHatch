@@ -33,23 +33,23 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
+    public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct)
     {
         if (maxCount < 1)
         {
-            return ValueTask.FromResult<ErrorOr<ClaimResult<ReceivedMessage>>>(
-                new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
+            return ValueTask.FromResult<FailureOr<ClaimResult<ReceivedMessage>>>(
+                new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
         }
 
         lock (_lock)
         {
-            return ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(Claim(maxCount, nowUtc, nowUtc + lease)));
+            return ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(Claim(maxCount, nowUtc, nowUtc + lease)));
         }
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
+    public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(Update(message, delivery => delivery with
         {
             Status = DeliveryStatus.Done,
@@ -59,7 +59,7 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
         }));
 
     /// <inheritdoc />
-    public ValueTask<Error?> FailAsync(
+    public ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(Update(message, delivery => delivery with
         {
@@ -72,7 +72,7 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
         }));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         lock (_lock)
@@ -88,31 +88,31 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
                 }
             }
 
-            return ValueTask.FromResult(ErrorOr<int>.ForValue(released));
+            return ValueTask.FromResult(FailureOr<int>.ForValue(released));
         }
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct)
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         lock (_lock)
         {
             var deleted = _messages.RemoveAll(static message => message.Flags.HasFlag(MessageFlags.Test));
             _keys.IntersectWith(_messages.Select(static message => KeyOf(message)));
-            return ValueTask.FromResult(ErrorOr<int>.ForValue(deleted));
+            return ValueTask.FromResult(FailureOr<int>.ForValue(deleted));
         }
     }
 
     /// <inheritdoc />
     /// <remarks>The in-memory store always answers (D441).</remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         if (maxCount < 1)
         {
-            return ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
+            return ValueTask.FromResult<FailureOr<int>>(new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}."));
         }
 
         lock (_lock)
@@ -127,7 +127,7 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
             ];
             _messages.RemoveAll(message => purged.Contains(KeyOf(message)));
             _keys.ExceptWith(purged);
-            return ValueTask.FromResult(ErrorOr<int>.ForValue(purged.Count));
+            return ValueTask.FromResult(FailureOr<int>.ForValue(purged.Count));
         }
     }
 
@@ -212,7 +212,7 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
         return new ClaimResult<ReceivedMessage>([.. due.Select(position => _messages[position])], nextDueAtUtc);
     }
 
-    private Error? Update(ReceivedMessage message, Func<DeliveryState, DeliveryState> change)
+    private Failure? Update(ReceivedMessage message, Func<DeliveryState, DeliveryState> change)
     {
         ArgumentNullException.ThrowIfNull(message);
         lock (_lock)
@@ -220,13 +220,13 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
             var position = _messages.FindIndex(stored => KeyOf(stored) == KeyOf(message));
             if (position < 0)
             {
-                return new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id:D}.");
+                return new Failure(FailureTypes.NotFound, $"The inbox has no received message with the id {message.Delivery.Id:D}.");
             }
 
             if (_messages[position].Delivery.LeaseUntilUtc != message.Delivery.LeaseUntilUtc)
             {
-                return new Error(
-                    Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id:D} ended, and another claim has the message.");
+                return new Failure(
+                    FailureTypes.Conflict, $"The lease of the claim of the received message {message.Delivery.Id:D} ended, and another claim has the message.");
             }
 
             _messages[position] =_messages[position] with { Delivery = change(_messages[position].Delivery) };
@@ -234,13 +234,13 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
         }
     }
 
-    private Error? Add(TenantKey key, ReceivedMessage message)
+    private Failure? Add(TenantKey key, ReceivedMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The tenant of the message {message.Delivery.Id:D} must be the tenant of the key of the store, {key.Tenant?.Value ?? "none"}. It is {message.Tenant?.Value ?? "none"}.");
         }
 
@@ -259,22 +259,22 @@ public sealed class InMemoryInboxStore : IInboxDispatchStore
 
     private sealed class TenantStore(InMemoryInboxStore store, TenantKey key) : IInboxStore
     {
-        public ValueTask<Error?> AddAsync(ReceivedMessage message, CancellationToken ct) =>
+        public ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct) =>
             ValueTask.FromResult(store.Add(key, message));
 
-        public ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query)));
+        public ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query)));
 
-        public ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<ReceivedMessage?>.ForValue(store.Get(key, id)));
+        public ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<ReceivedMessage?>.ForValue(store.Get(key, id)));
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(key, query)));
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(key, query)));
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<int>.ForValue(store.Change(key, ids, delivery => delivery.RetriedAt(nowUtc, addedTries))));
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<int>.ForValue(store.Change(key, ids, delivery => delivery.RetriedAt(nowUtc, addedTries))));
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<int>.ForValue(store.Change(key, ids, delivery => delivery.CancelledAt(nowUtc))));
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<int>.ForValue(store.Change(key, ids, delivery => delivery.CancelledAt(nowUtc))));
     }
 }

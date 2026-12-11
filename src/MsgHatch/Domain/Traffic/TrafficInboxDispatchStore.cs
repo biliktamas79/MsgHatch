@@ -13,11 +13,11 @@ namespace MsgHatch.Domain.Traffic;
 /// </summary>
 internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, TrafficCounter counter) : IInboxDispatchStore
 {
-    public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
+    public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         inner.ClaimDueAsync(maxCount, nowUtc, lease, ct);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
+    public async ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
     {
         var error = await inner.CompleteAsync(message, triedAtUtc, ct);
         if (error is null)
@@ -30,7 +30,7 @@ internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, Traff
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     [SuppressMessage("Naming", "CA1716", Justification = "Section 4.6 of the design fixes the parameter name error.")]
-    public async ValueTask<Error?> FailAsync(
+    public async ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         var failed = await inner.FailAsync(message, error, triedAtUtc, nextTryAtUtc, ct);
@@ -42,13 +42,13 @@ internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, Traff
         return failed;
     }
 
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         inner.ReleaseAsync(messages, nowUtc, ct);
 
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
 
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
 
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
 }

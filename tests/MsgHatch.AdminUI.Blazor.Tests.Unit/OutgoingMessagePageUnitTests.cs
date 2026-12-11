@@ -173,7 +173,7 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     {
         // Arrange
         GivenMessage(Detail());
-        DeliveryQueries.GetOutgoingContentAsync(_id, Arg.Any<CancellationToken>()).Returns(Fail<MessageContent>(Errors.Rejected));
+        DeliveryQueries.GetOutgoingContentAsync(_id, Arg.Any<CancellationToken>()).Returns(Fail<MessageContent>(FailureTypes.Rejected));
         var cut = RenderPage();
 
         // Act
@@ -229,7 +229,7 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     {
         // Arrange
         GivenMessage(Detail());
-        var running = new ValueTask<ErrorOr<DeliveryActionResult>>(new TaskCompletionSource<ErrorOr<DeliveryActionResult>>().Task);
+        var running = new ValueTask<FailureOr<DeliveryActionResult>>(new TaskCompletionSource<FailureOr<DeliveryActionResult>>().Task);
         DeliveryCommands.RetryOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         DeliveryCommands.CancelOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         var cut = RenderPage();
@@ -268,7 +268,7 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     {
         // Arrange
         GivenMessage(Detail());
-        DeliveryCommands.CancelOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<DeliveryActionResult>(Errors.Rejected));
+        DeliveryCommands.CancelOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<DeliveryActionResult>(FailureTypes.Rejected));
         var cut = RenderPage();
 
         // Act
@@ -284,14 +284,14 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     public void Render_NotFound_ShowsTheErrorAndTheLinkBackWithNoAction()
     {
         // Arrange
-        DeliveryQueries.GetOutgoingMessageAsync(_id, Arg.Any<CancellationToken>()).Returns(Fail<OutgoingMessageDetail>(Errors.NotFound));
+        DeliveryQueries.GetOutgoingMessageAsync(_id, Arg.Any<CancellationToken>()).Returns(Fail<OutgoingMessageDetail>(FailureTypes.NotFound));
 
         // Act
         var cut = RenderPage();
 
         // Assert
         Assert.Equal(
-            (Errors.NotFound.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), "msghatch/outbox", 0, 0),
+            (FailureTypes.NotFound.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), "msghatch/outbox", 0, 0),
             (cut.Find(".alert-danger").GetAttribute("data-error-code"), cut.Find("[data-action=back]").GetAttribute("href"),
                 cut.FindAll("[data-action=retry]").Count, cut.FindAll("[data-action=cancel]").Count));
     }

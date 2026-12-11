@@ -58,7 +58,7 @@ public sealed class RoutingVerificationPageUnitTests : SubscriptionPageContext
     public void ClickRun_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Verifier.VerifyAsync(Arg.Any<RoutingVerificationRequest>(), Arg.Any<CancellationToken>()).Returns(Fail<RoutingVerificationReport>(Errors.Unavailable));
+        Verifier.VerifyAsync(Arg.Any<RoutingVerificationRequest>(), Arg.Any<CancellationToken>()).Returns(Fail<RoutingVerificationReport>(FailureTypes.Unavailable));
         var cut = Render<RoutingVerificationPage>();
 
         // Act

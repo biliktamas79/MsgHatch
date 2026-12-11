@@ -94,7 +94,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<SubscriptionPage>(Errors.Unavailable));
+        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<SubscriptionPage>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<SubscriptionListPage>();
@@ -108,7 +108,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     public void Render_Rejected_ShowsTheTextOfRejected()
     {
         // Arrange
-        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<SubscriptionPage>(Errors.Rejected));
+        Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<SubscriptionPage>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<SubscriptionListPage>();
@@ -236,10 +236,10 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     public async Task Change_LevelWhileAnEarlierQueryRuns_ShowsOnlyTheAnswerOfTheLastQuery()
     {
         // Arrange
-        var earlier = new TaskCompletionSource<ErrorOr<SubscriptionPage>>();
+        var earlier = new TaskCompletionSource<FailureOr<SubscriptionPage>>();
         GivenSubscriptions();
         Queries.GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>())
-            .Returns(new ValueTask<ErrorOr<SubscriptionPage>>(earlier.Task));
+            .Returns(new ValueTask<FailureOr<SubscriptionPage>>(earlier.Task));
         Queries.GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.User), Arg.Any<CancellationToken>())
             .Returns(Ok(new SubscriptionPage([Subscription(channel: Pager)], Next: null)));
         var cut = Render<SubscriptionListPage>();
@@ -247,7 +247,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         // Act
         cut.Find("#msghatch-subscription-level").Change("Company");
         cut.Find("#msghatch-subscription-level").Change("User");
-        await cut.InvokeAsync(() => earlier.SetResult(ErrorOr<SubscriptionPage>.ForValue(new SubscriptionPage([Subscription()], Next: null))));
+        await cut.InvokeAsync(() => earlier.SetResult(FailureOr<SubscriptionPage>.ForValue(new SubscriptionPage([Subscription()], Next: null))));
 
         // Assert
         Assert.Equal(["Pager"], cut.FindAll("tr[data-row]").Select(static row => row.Children[3].TextContent));
@@ -389,7 +389,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         GivenSubscriptions();
         const string duplicate = "The owner already has a subscription for the message type, the channel, and the recipient kind.";
         Commands.CreateAsync(Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()).Returns(
-            ValueTask.FromResult(ErrorOr<Subscription>.ForError(new Error(Errors.Conflict, duplicate))));
+            ValueTask.FromResult(FailureOr<Subscription>.ForFailure(new Failure(FailureTypes.Conflict, duplicate))));
         var cut = Render<SubscriptionListPage>();
         cut.Find("[data-action=new]").Click();
         cut.Find("#msghatch-edit-kind").Change("OptOut");
@@ -441,7 +441,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     {
         // Arrange
         GivenSubscriptions();
-        Commands.CreateAsync(Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()).Returns(Fail<Subscription>(Errors.Rejected));
+        Commands.CreateAsync(Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()).Returns(Fail<Subscription>(FailureTypes.Rejected));
         var cut = Render<SubscriptionListPage>();
         cut.Find("[data-action=new]").Click();
         cut.Find("#msghatch-edit-settings").Change("""{"number":"1"}""");
@@ -513,7 +513,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     {
         // Arrange
         GivenSubscriptions(Subscription());
-        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = Render<SubscriptionListPage>();
         cut.Find("tr[data-row] [data-action=delete]").Click();
 
@@ -547,7 +547,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     {
         // Arrange
         GivenSubscriptions(Subscription());
-        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(new Error(Errors.Rejected)));
+        Commands.DeleteAsync(Id, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Rejected)));
         var cut = Render<SubscriptionListPage>();
         cut.Find("tr[data-row] [data-action=delete]").Click();
 
@@ -650,7 +650,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         // Arrange
         GivenSubscriptions();
         var create = CallUntilTheClose.Of(
-            Commands.CreateAsync(Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()), ErrorOr<Subscription>.ForValue(Subscription()));
+            Commands.CreateAsync(Arg.Any<SubscriptionDraft>(), Arg.Any<CancellationToken>()), FailureOr<Subscription>.ForValue(Subscription()));
         var cut = Render<SubscriptionListPage>();
         cut.Find("[data-action=new]").Click();
         cut.Find("#msghatch-edit-settings").Change("""{"number":"1"}""");

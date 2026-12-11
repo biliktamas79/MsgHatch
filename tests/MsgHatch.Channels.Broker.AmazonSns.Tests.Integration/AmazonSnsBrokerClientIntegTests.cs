@@ -70,7 +70,7 @@ public sealed class AmazonSnsBrokerClientIntegTests
         var result = await provider.GetRequiredService<IBrokerClient>().PublishAsync(APublish(Guid.NewGuid().ToString()), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, result.Failure?.Type);
     }
 
     [Fact(Skip = SnsAccount.NotConfigured, SkipUnless = nameof(SnsAccount.IsConfigured), SkipType = typeof(SnsAccount))]
@@ -83,7 +83,7 @@ public sealed class AmazonSnsBrokerClientIntegTests
         var error = await provider.GetRequiredService<IBrokerClient>().CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, error?.Type);
     }
 
     private static ServiceProvider HostWith(string topicArn, AWSCredentials? credentials = null)

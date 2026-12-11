@@ -63,10 +63,10 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
+    public async ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _contexts.RunAsync(
                 context => MessageQueries.ClaimAsync(
                     context, context.Inbox, context.Inbox, channel: null, new ClaimArguments(maxCount, nowUtc, nowUtc + lease),
@@ -74,7 +74,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
+    public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         return Update(message, set => set
@@ -85,7 +85,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> FailAsync(
+    public ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -100,20 +100,20 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         return messages.Count == 0 ? 0 : await _contexts.RunAsync<int>(async context => await ReleaseEachAsync(context, messages, nowUtc, ct), ct);
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _contexts.RunAsync<int>(async context => await MessageQueries.PurgeAsync(context.Inbox, finishedBeforeUtc, maxCount, ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         _contexts.RunAsync<int>(async context => await MessageQueries.DeleteTestDataAsync(context.Inbox, ct), ct);
 
     /// <inheritdoc />
@@ -121,12 +121,12 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     /// It opens a connection, and reads the table <c>Inbox</c> with a query that gives no row (D441). The query selects a
     /// column, because EF Core sends no SQL for an <c>Any</c> with a filter that is always false.
     /// </remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) =>
         _contexts.RunAsync(
             async context =>
             {
                 _ = await context.Inbox.AsNoTracking().Where(static _ => false).Select(static row => row.Sequence).ToListAsync(ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
@@ -155,7 +155,7 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
         return released;
     }
 
-    private ValueTask<Error?> Update(
+    private ValueTask<Failure?> Update(
         ReceivedMessage message, Action<Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder<InboxRow>> setters, CancellationToken ct)
     {
         var tenant = MessageQueries.Tenant(message.Tenant);
@@ -171,24 +171,24 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 }
 
                 return await stored.AnyAsync(ct)
-                    ? new Error(Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.")
-                    : new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
+                    ? new Failure(FailureTypes.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.")
+                    : new Failure(FailureTypes.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
             },
             ct);
     }
 
-    private async ValueTask<Error?> AddAsync(TenantKey key, ReceivedMessage message, DbContext? hostContext, CancellationToken ct)
+    private async ValueTask<Failure?> AddAsync(TenantKey key, ReceivedMessage message, DbContext? hostContext, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(Errors.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
+            return new Failure(FailureTypes.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
         }
 
         var document = _json.Serialize(message);
-        if (document.IsError)
+        if (document.IsFailure)
         {
-            return document.Error;
+            return document.Failure;
         }
 
         if (hostContext is not null)
@@ -202,12 +202,12 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 var row = MessageRows.Received(message, document.Value);
                 await RowWrites.TryAddAsync(
                     context, row, () => context.Inbox.AnyAsync(stored => stored.TenantId == row.TenantId && stored.Id == row.Id, ct), ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
     }
 
-    private async ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(TenantKey key, InboxQuery query, CancellationToken ct)
+    private async ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(TenantKey key, InboxQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return await _contexts.RunAsync<MessagePage<ReceivedMessageSummary>>(
@@ -233,19 +233,19 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
             ct);
     }
 
-    private ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(TenantKey key, Guid id, CancellationToken ct)
+    private ValueTask<FailureOr<ReceivedMessage?>> GetAsync(TenantKey key, Guid id, CancellationToken ct)
     {
         var tenant = MessageQueries.Tenant(key.Tenant);
         var text = MessageQueries.Id(id);
         return _contexts.RunAsync<ReceivedMessage?>(
             async context =>
                 await context.Inbox.AsNoTracking().FirstOrDefaultAsync(row => row.TenantId == tenant && row.Id == text, ct) is { } row
-                    ? _json.DeserializeReceived(MessageDocuments.Received(row)).ThenIfSuccess(static message => ErrorOr<ReceivedMessage?>.ForValue(message))
-                    : ErrorOr<ReceivedMessage?>.ForValue(null),
+                    ? _json.DeserializeReceived(MessageDocuments.Received(row)).ThenIfSuccess(static message => FailureOr<ReceivedMessage?>.ForValue(message))
+                    : FailureOr<ReceivedMessage?>.ForValue(null),
             ct);
     }
 
-    private ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TenantKey key, TrafficQuery query, CancellationToken ct)
+    private ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TenantKey key, TrafficQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var tenant = MessageQueries.Tenant(key.Tenant);
@@ -272,12 +272,12 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                 IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount(
                     new MessageType(group.ContentType), Channel: null, Enum.Parse<DeliveryStatus>(group.Status), group.Test, group.Count,
                     group.OldestDueAtUtc))];
-                return ErrorOr<IReadOnlyList<MessageCount>>.ForValue(counts);
+                return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
     }
 
-    private ValueTask<ErrorOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+    private ValueTask<FailureOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
         _contexts.RunAsync<int>(
             async context => await MessageQueries.Cancellable(context.Inbox, key, ids, nowUtc).ExecuteUpdateAsync(
                 static set => set
@@ -288,13 +288,13 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
 
     /// <summary>
     /// Adds the inbox row to the change tracker of the context of the host, when it tracks no row of the key yet. It runs no
-    /// detection of the changes of the host, and gives <see cref="Errors.NotFound"/> for a model with no inbox (E-16 of D385).
+    /// detection of the changes of the host, and gives <see cref="FailureTypes.NotFound"/> for a model with no inbox (E-16 of D385).
     /// </summary>
-    private static Error? Stage(DbContext hostContext, InboxRow row)
+    private static Failure? Stage(DbContext hostContext, InboxRow row)
     {
         if (hostContext.Model.FindEntityType(typeof(InboxRow)) is null)
         {
-            return new Error(Errors.NotFound, $"The model of {hostContext.GetType().Name} must have the inbox. Call modelBuilder.MapMsgHatchInbox(this) in its OnModelCreating.");
+            return new Failure(FailureTypes.NotFound, $"The model of {hostContext.GetType().Name} must have the inbox. Call modelBuilder.MapMsgHatchInbox(this) in its OnModelCreating.");
         }
 
         var tracker = hostContext.ChangeTracker;
@@ -321,20 +321,20 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
 
     private sealed class TenantStore(EntityFrameworkInboxStore store, TenantKey key, DbContext? hostContext) : IInboxStore
     {
-        public ValueTask<Error?> AddAsync(ReceivedMessage message, CancellationToken ct) => store.AddAsync(key, message, hostContext, ct);
+        public ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct) => store.AddAsync(key, message, hostContext, ct);
 
-        public ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
             store.QueryAsync(key, query, ct);
 
-        public ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
+        public ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
             store.CountAsync(key, query, ct);
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
             store._contexts.RunAsync<int>(async context => await MessageQueries.RetryAsync(context.Inbox, key, ids, nowUtc, addedTries, ct), ct);
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
             store.CancelAsync(key, ids, nowUtc, ct);
     }
 }

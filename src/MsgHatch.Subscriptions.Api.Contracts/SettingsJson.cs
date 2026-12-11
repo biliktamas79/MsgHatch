@@ -16,49 +16,49 @@ public static class SettingsJson
 
     /// <summary>
     /// Reads the settings of a request on the server. A channel with no registered settings type, and JSON that the
-    /// settings type cannot read, give <see cref="Errors.ValidationFailed"/>.
+    /// settings type cannot read, give <see cref="FailureTypes.ValidationFailed"/>.
     /// </summary>
     /// <param name="registry">The content type registry.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="json">The JSON of the settings.</param>
     /// <returns>The settings, or an error.</returns>
-    public static ErrorOr<ChannelSettings> Read(IContentTypeRegistry registry, ChannelId channel, JsonElement json)
+    public static FailureOr<ChannelSettings> Read(IContentTypeRegistry registry, ChannelId channel, JsonElement json)
     {
         ArgumentNullException.ThrowIfNull(registry);
         if (NewestSettingsEntry(registry, channel) is not { } newest)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The channel {channel.Name} has no registered settings type {_settingsPrefix}{channel.Name}, so its settings cannot be read. Register the channel in this host.");
         }
 
         var settings = Deserialize(newest, json);
-        return settings.IsError ? new Error(Errors.ValidationFailed, settings.Error.Message) : settings;
+        return settings.IsFailure ? new Failure(FailureTypes.ValidationFailed, settings.Failure.Message) : settings;
     }
 
     /// <summary>
     /// Reads the settings of a request on the server with the newest settings type of a content type, for example
     /// <c>Settings:Email</c>, so that the settings of the type of another channel reach the check of the manager (D247). A
     /// content type that is not a registered settings type, and JSON that the settings type cannot read, give
-    /// <see cref="Errors.ValidationFailed"/>.
+    /// <see cref="FailureTypes.ValidationFailed"/>.
     /// </summary>
     /// <param name="registry">The content type registry.</param>
     /// <param name="settingsType">The content type of the settings.</param>
     /// <param name="json">The JSON of the settings.</param>
     /// <returns>The settings, or an error.</returns>
-    public static ErrorOr<ChannelSettings> Read(IContentTypeRegistry registry, string settingsType, JsonElement json)
+    public static FailureOr<ChannelSettings> Read(IContentTypeRegistry registry, string settingsType, JsonElement json)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(settingsType);
         if (NewestSettingsEntry(registry, settingsType) is not { } newest)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The settings type must be a registered content type that starts with {_settingsPrefix}, for example {_settingsPrefix}Email. The registry has no settings type {settingsType}.");
         }
 
         var settings = Deserialize(newest, json);
-        return settings.IsError ? new Error(Errors.ValidationFailed, settings.Error.Message) : settings;
+        return settings.IsFailure ? new Failure(FailureTypes.ValidationFailed, settings.Failure.Message) : settings;
     }
 
     /// <summary>
@@ -87,9 +87,9 @@ public static class SettingsJson
     /// <summary>
     /// Reads the settings of a body from the wire with the settings type of the body when the registry has it (D247), or else
     /// with the newest settings type of the channel: <see cref="JsonChannelSettings"/> for a channel with no registered
-    /// settings type, and <see cref="Errors.SerializationFailed"/> for JSON that the settings type cannot read.
+    /// settings type, and <see cref="FailureTypes.SerializationFailed"/> for JSON that the settings type cannot read.
     /// </summary>
-    internal static ErrorOr<ChannelSettings> ReadFromTheWire(IContentTypeRegistry registry, string? settingsType, ChannelId channel, JsonElement json) =>
+    internal static FailureOr<ChannelSettings> ReadFromTheWire(IContentTypeRegistry registry, string? settingsType, ChannelId channel, JsonElement json) =>
         ((settingsType is null ? null : NewestSettingsEntry(registry, settingsType)) ?? NewestSettingsEntry(registry, channel)) is { } newest
             ? Deserialize(newest, json)
             : new JsonChannelSettings(json.Clone());
@@ -114,7 +114,7 @@ public static class SettingsJson
             ? registry.Entries.Where(entry => entry.ContentType == contentType).MaxBy(static entry => entry.Version)
             : null;
 
-    private static ErrorOr<ChannelSettings> Deserialize(ContentTypeEntry entry, JsonElement json)
+    private static FailureOr<ChannelSettings> Deserialize(ContentTypeEntry entry, JsonElement json)
     {
         try
         {

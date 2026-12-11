@@ -49,7 +49,7 @@ public sealed class ChannelAndMessageTypeResponseUnitTests(ScenarioRegistry scen
         var descriptor = response.ToChannelDescriptor(scenario.Registry);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, descriptor.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, descriptor.Failure?.Type.Code);
     }
 
     [Fact]
@@ -79,6 +79,6 @@ public sealed class ChannelAndMessageTypeResponseUnitTests(ScenarioRegistry scen
         var state = response.ToMessageTypeState(scenario.Registry);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, state.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, state.Failure?.Type.Code);
     }
 }

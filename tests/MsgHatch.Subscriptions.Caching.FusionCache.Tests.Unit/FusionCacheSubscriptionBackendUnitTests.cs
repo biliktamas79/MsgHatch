@@ -72,7 +72,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
         await ReceivedOneCallAsync(cache, nameof(ISubscriptionCacheBackend.TryGetAsync), Ct);
     }
 
@@ -88,7 +88,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var error = await backend.SetAsync(_key, TwoSubscriptions, _tags, TimeSpan.FromMinutes(1), Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, (int?)2), (error, (await backend.TryGetAsync(_key, Ct)).Value?.Count));
+        Assert.Equal(((Failure?)null, (int?)2), (error, (await backend.TryGetAsync(_key, Ct)).Value?.Count));
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var read = await reader.TryGetAsync(_key, Ct);
 
         // Assert
-        Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (read.IsError, read.Value));
+        Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (read.IsFailure, read.Value));
     }
 
     [Fact]
@@ -174,9 +174,9 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         return caches;
     }
 
-    private static async Task<Error?> CallAsync(FusionCacheSubscriptionBackend backend, string operation, CancellationToken ct) => operation switch
+    private static async Task<Failure?> CallAsync(FusionCacheSubscriptionBackend backend, string operation, CancellationToken ct) => operation switch
     {
-        nameof(ISubscriptionCacheBackend.TryGetAsync) => (await backend.TryGetAsync(_key, ct)).Error,
+        nameof(ISubscriptionCacheBackend.TryGetAsync) => (await backend.TryGetAsync(_key, ct)).Failure,
         nameof(ISubscriptionCacheBackend.SetAsync) => await backend.SetAsync(_key, [], _tags, TimeSpan.FromMinutes(1), ct),
         _ => await backend.RemoveByTagAsync(_tag, ct),
     };

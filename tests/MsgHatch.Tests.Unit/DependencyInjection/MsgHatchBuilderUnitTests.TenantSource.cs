@@ -226,7 +226,7 @@ public sealed partial class MsgHatchBuilderUnitTests
     {
         // Arrange
         var source = ATenantSourceOfT1();
-        source.ContainsAsync(_t1.Tenant!.Value, Arg.Any<CancellationToken>()).Returns(ErrorOr<bool>.ForValue(true));
+        source.ContainsAsync(_t1.Tenant!.Value, Arg.Any<CancellationToken>()).Returns(FailureOr<bool>.ForValue(true));
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseInMemoryStores().UseTenantSource(_ => source);
         await using var provider = services.Build();

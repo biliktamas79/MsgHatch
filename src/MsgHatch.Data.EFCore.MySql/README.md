@@ -79,7 +79,7 @@ Each JSON column is `longtext`, the text type of the provider. The MySQL type `j
 
 ## Errors
 
-The dialect gives `Errors.Rejected` for a missing permission or a failed login (the error numbers `1044`, `1045`, `1142`, and `1143`), and `Errors.ValidationFailed` for a missing table or column and for a value that is too long (`1146`, `1054`, and `1406`). So the dispatcher does not retry these errors. Each other database failure stays `Errors.Unavailable`. A classifier of the host comes before the dialect, for example a classifier that rejects a write to a server with the option `read_only`:
+The dialect gives `FailureTypes.Rejected` for a missing permission or a failed login (the error numbers `1044`, `1045`, `1142`, and `1143`), and `FailureTypes.ValidationFailed` for a missing table or column and for a value that is too long (`1146`, `1054`, and `1406`). So the dispatcher does not retry these errors. Each other database failure stays `FailureTypes.Unavailable`. A classifier of the host comes before the dialect, for example a classifier that rejects a write to a server with the option `read_only`:
 
 [//]: # (snippet: classifier)
 ```csharp
@@ -92,8 +92,8 @@ services.AddMsgHatch()
 ```csharp
 public sealed class MySqlReadOnlyClassifier : IExceptionClassifier<MsgHatchDbContext>
 {
-    public ErrorType? Classify(Exception exception) =>
-        exception.GetBaseException() is MySqlException { ErrorCode: MySqlErrorCode.OptionPreventsStatement } ? Errors.Rejected : null;
+    public FailureType? Classify(Exception exception) =>
+        exception.GetBaseException() is MySqlException { ErrorCode: MySqlErrorCode.OptionPreventsStatement } ? FailureTypes.Rejected : null;
 }
 ```
 

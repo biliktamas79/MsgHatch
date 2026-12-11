@@ -41,7 +41,7 @@ public static class ExampleProcess
         var commands = scope.ServiceProvider.GetRequiredService<ITenantCommands>();
         foreach (var tenant in tenants)
         {
-            Assert.Null((await commands.SaveTenantAsync(new TenantEntry(new TenantId(tenant), tenant, "A tenant of the test.", 0, default), Ct)).Error);
+            Assert.Null((await commands.SaveTenantAsync(new TenantEntry(new TenantId(tenant), tenant, "A tenant of the test.", 0, default), Ct)).Failure);
         }
     }
 
@@ -51,14 +51,14 @@ public static class ExampleProcess
     public static ISubscriptionCommands CommandsOf(IServiceProvider provider, TenantKey key) =>
         provider.GetRequiredKeyedService<ISubscriptionCommands>(key);
 
-    public static async Task<ErrorOr<NotificationResult>> ProcessAsync<TEvent>(this IServiceProvider provider, TEvent domainEvent, TenantId? tenant = null)
+    public static async Task<FailureOr<NotificationResult>> ProcessAsync<TEvent>(this IServiceProvider provider, TEvent domainEvent, TenantId? tenant = null)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>()
             .ProcessAsync(domainEvent, new MessageContext(Guid.NewGuid(), tenant), Ct);
     }
 
-    public static async Task<ErrorOr<Guid>> AcceptAsync<TEvent>(this IServiceProvider provider, TEvent domainEvent, TenantId? tenant = null)
+    public static async Task<FailureOr<Guid>> AcceptAsync<TEvent>(this IServiceProvider provider, TEvent domainEvent, TenantId? tenant = null)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>().AcceptAsync(domainEvent, new MessageContext(Guid.NewGuid(), tenant), Ct);

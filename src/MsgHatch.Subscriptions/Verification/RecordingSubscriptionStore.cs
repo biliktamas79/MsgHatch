@@ -18,15 +18,15 @@ internal sealed class RecordingSubscriptionStore(ISubscriptionStore store) : ISu
     public IReadOnlyList<Subscription> Kept => _kept;
 
     /// <summary>The first error that a read gave, or null.</summary>
-    public Error? ReadError { get; private set; }
+    public Failure? ReadError { get; private set; }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         var found = await store.FindForDeliveryAsync(type, companies, users, ct);
-        if (found.IsError)
+        if (found.IsFailure)
         {
-            ReadError ??= found.Error;
+            ReadError ??= found.Failure;
             return found;
         }
 
@@ -41,17 +41,17 @@ internal sealed class RecordingSubscriptionStore(ISubscriptionStore store) : ISu
         return found;
     }
 
-    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => throw NotRouting();
+    public ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) => throw NotRouting();
 
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) => throw NotRouting();
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) => throw NotRouting();
 
-    public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => throw NotRouting();
+    public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => throw NotRouting();
 
-    public ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct) => throw NotRouting();
+    public ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct) => throw NotRouting();
 
-    public ValueTask<Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct) => throw NotRouting();
+    public ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct) => throw NotRouting();
 
-    public ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct) => throw NotRouting();
+    public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct) => throw NotRouting();
 
     private static NotSupportedException NotRouting() =>
         new("The store of a routing verification serves only FindForDeliveryAsync, because the routing procedure calls only this member.");

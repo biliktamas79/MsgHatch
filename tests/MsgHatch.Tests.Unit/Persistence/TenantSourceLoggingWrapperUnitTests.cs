@@ -20,7 +20,7 @@ public sealed class TenantSourceLoggingWrapperUnitTests
     public async Task GetTenantsAsync_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = ASourceOf(expected);
         await using var provider = BuildWith(inner);
 
@@ -29,7 +29,7 @@ public sealed class TenantSourceLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((expected, LogLevel.Warning, 1501), (result.Error, record.Level, record.Id.Id));
+        Assert.Equal((expected, LogLevel.Warning, 1501), (result.Failure, record.Level, record.Id.Id));
         _ = inner.Received(1).GetTenantsAsync(Ct);
     }
 
@@ -37,7 +37,7 @@ public sealed class TenantSourceLoggingWrapperUnitTests
     public async Task GetTenantsAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = ASourceOf(new Error(Errors.SerializationFailed));
+        var inner = ASourceOf(new Failure(FailureTypes.SerializationFailed));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -53,7 +53,7 @@ public sealed class TenantSourceLoggingWrapperUnitTests
     public async Task GetTenantsAsync_Cancelled_LogsAnInformationRecordWithItsEventId()
     {
         // Arrange
-        var inner = ASourceOf(new Error(Errors.OperationCancelled));
+        var inner = ASourceOf(new Failure(FailureTypes.OperationCancelled));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -89,7 +89,7 @@ public sealed class TenantSourceLoggingWrapperUnitTests
         // Arrange
         var tenant = new TenantId("t1");
         var inner = Substitute.For<ITenantSource>();
-        inner.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        inner.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -108,9 +108,9 @@ public sealed class TenantSourceLoggingWrapperUnitTests
     public async Task ContainsAsync_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventIdAndTheTenantId_D370()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<ITenantSource>();
-        inner.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(expected)));
+        inner.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForFailure(expected)));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -118,7 +118,7 @@ public sealed class TenantSourceLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal((expected, LogLevel.Warning, 1504, "t1"), (result.Error, record.Level, record.Id.Id, record.GetStructuredStateValue("TenantId")));
+        Assert.Equal((expected, LogLevel.Warning, 1504, "t1"), (result.Failure, record.Level, record.Id.Id, record.GetStructuredStateValue("TenantId")));
         await inner.Received(1).ContainsAsync(new TenantId("t1"), Ct);
     }
 
@@ -138,16 +138,16 @@ public sealed class TenantSourceLoggingWrapperUnitTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static ITenantSource ASourceOf(ErrorOr<IReadOnlyList<TenantId>> result)
+    private static ITenantSource ASourceOf(FailureOr<IReadOnlyList<TenantId>> result)
     {
         var source = Substitute.For<ITenantSource>();
         source.GetTenantsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return source;
     }
 
-    private static ITenantSource ASourceOf(Error error) => ASourceOf(ErrorOr<IReadOnlyList<TenantId>>.ForError(error));
+    private static ITenantSource ASourceOf(Failure error) => ASourceOf(FailureOr<IReadOnlyList<TenantId>>.ForFailure(error));
 
-    private static ITenantSource ASourceOf(IReadOnlyList<TenantId> tenants) => ASourceOf(ErrorOr<IReadOnlyList<TenantId>>.ForValue(tenants));
+    private static ITenantSource ASourceOf(IReadOnlyList<TenantId> tenants) => ASourceOf(FailureOr<IReadOnlyList<TenantId>>.ForValue(tenants));
 
     private static ServiceProvider BuildWith(ITenantSource inner, bool enableLogging = true)
     {

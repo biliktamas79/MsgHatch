@@ -12,11 +12,11 @@ internal static class ProbeFile
 {
     private static readonly byte[] _content = "probe"u8.ToArray();
 
-    public static Error? Check(string rootPath, string storeFolder) => FileFailures.Run(() =>
+    public static Failure? Check(string rootPath, string storeFolder) => FileFailures.Run(() =>
     {
         if (!Directory.Exists(rootPath))
         {
-            return new Error(Errors.Unavailable, $"The root folder of the file store must exist. The folder {rootPath} does not exist. Create it, or correct RootPath of FileStoreOptions.");
+            return new Failure(FailureTypes.Unavailable, $"The root folder of the file store must exist. The folder {rootPath} does not exist. Create it, or correct RootPath of FileStoreOptions.");
         }
 
         Directory.CreateDirectory(storeFolder);

@@ -59,7 +59,7 @@ public sealed class MsgHatchJsonUnitTests
         var tries = MsgHatchJson.DeserializeTries(Guid.NewGuid(), "[{\"tryNumber\":"u8);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, tries.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, tries.Failure?.Type);
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeOutgoing(json);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, read.Failure?.Type);
     }
 
     [Theory]
@@ -296,7 +296,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeOutgoing(json);
 
         // Assert
-        Assert.Equal(Errors.UnsupportedVersion, read.Error?.Type);
+        Assert.Equal(FailureTypes.UnsupportedVersion, read.Failure?.Type);
     }
 
     [Theory]
@@ -329,7 +329,7 @@ public sealed class MsgHatchJsonUnitTests
         var tries = MsgHatchJson.DeserializeTries(Guid.NewGuid(), json);
 
         // Assert
-        Assert.Equal(Errors.UnsupportedVersion, tries.Error?.Type);
+        Assert.Equal(FailureTypes.UnsupportedVersion, tries.Failure?.Type);
     }
 
     [Theory]
@@ -343,7 +343,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeOutgoing(json);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, read.Failure?.Type);
     }
 
     [Fact]
@@ -356,7 +356,7 @@ public sealed class MsgHatchJsonUnitTests
         var result = _json.Serialize(message);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -369,7 +369,7 @@ public sealed class MsgHatchJsonUnitTests
         var result = _json.Serialize(message);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -385,7 +385,7 @@ public sealed class MsgHatchJsonUnitTests
         var result = json.Serialize(message);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public sealed class MsgHatchJsonUnitTests
         var result = json.Serialize(message);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -415,7 +415,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = json.DeserializeReceived(utf8Json);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, read.Failure?.Type);
     }
 
     [Fact]
@@ -428,7 +428,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeReceived(json);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, read.Failure?.Type);
     }
 
     [Fact]
@@ -443,10 +443,10 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeReceived(json);
 
         // Assert
-        var message = Assert.IsType<string>(read.Error?.Message);
+        var message = Assert.IsType<string>(read.Failure?.Message);
         Assert.Equal(
-            (Errors.SerializationFailed, true, false),
-            (read.Error?.Type, Regex.IsMatch(message, @"^JsonReaderException \(line 0, byte \d+\)$"), message.Contains(marker, StringComparison.Ordinal)));
+            (FailureTypes.SerializationFailed, true, false),
+            (read.Failure?.Type, Regex.IsMatch(message, @"^JsonReaderException \(line 0, byte \d+\)$"), message.Contains(marker, StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -460,7 +460,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeReceived(json);
 
         // Assert
-        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message));
+        Assert.Equal((FailureTypes.SerializationFailed, "JsonException"), (read.Failure?.Type, read.Failure?.Message));
     }
 
     [Fact]
@@ -474,7 +474,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeReceived(json);
 
         // Assert
-        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message));
+        Assert.Equal((FailureTypes.SerializationFailed, "JsonException"), (read.Failure?.Type, read.Failure?.Message));
     }
 
     [Fact]
@@ -488,7 +488,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeOutgoing(json);
 
         // Assert
-        Assert.Equal((Errors.SerializationFailed, "JsonException"), (read.Error?.Type, read.Error?.Message));
+        Assert.Equal((FailureTypes.SerializationFailed, "JsonException"), (read.Failure?.Type, read.Failure?.Message));
     }
 
     [Fact]
@@ -501,7 +501,7 @@ public sealed class MsgHatchJsonUnitTests
         var result = _json.Serialize(message);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -530,7 +530,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeReceived(json);
 
         // Assert
-        Assert.Equal(Errors.UnsupportedVersion, read.Error?.Type);
+        Assert.Equal(FailureTypes.UnsupportedVersion, read.Failure?.Type);
     }
 
     [Theory]
@@ -544,7 +544,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeOutgoing(json);
 
         // Assert
-        Assert.Equal(Errors.UnsupportedVersion, read.Error?.Type);
+        Assert.Equal(FailureTypes.UnsupportedVersion, read.Failure?.Type);
     }
 
     [Fact]
@@ -557,7 +557,7 @@ public sealed class MsgHatchJsonUnitTests
         var read = _json.DeserializeOutgoing(json);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, read.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, read.Failure?.Type);
     }
 
     [Fact]

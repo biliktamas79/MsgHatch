@@ -66,7 +66,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var error = await TenantStore(key).AddAsync([AMessage(key)], Ct);
 
         // Assert
-        Assert.Equal((row, (ErrorType?)null, 1), (row, error?.Type, StoreFolders.MessageFiles(Store.RootPath, "outbox").Count()));
+        Assert.Equal((row, (FailureType?)null, 1), (row, error?.Type, StoreFolders.MessageFiles(Store.RootPath, "outbox").Count()));
     }
 
     [Theory]
@@ -80,7 +80,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var error = await TenantStore(key).AddAsync([AMessage(key)], Ct);
 
         // Assert
-        Assert.Equal((row, (ErrorType?)Errors.ValidationFailed, 0), (row, error?.Type, FilesUnder(Store.RootPath)));
+        Assert.Equal((row, (FailureType?)FailureTypes.ValidationFailed, 0), (row, error?.Type, FilesUnder(Store.RootPath)));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)null, 0), (error?.Type, Directory.EnumerateFiles(Store.RootPath, "*", SearchOption.AllDirectories).Count()));
+        Assert.Equal(((FailureType?)null, 0), (error?.Type, Directory.EnumerateFiles(Store.RootPath, "*", SearchOption.AllDirectories).Count()));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            ((ErrorType?)null, $"{message.Delivery.Id}", 0L, 0),
+            ((FailureType?)null, $"{message.Delivery.Id}", 0L, 0),
             (error?.Type, await StoredIdsAsync(), MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.tmp")));
     }
 
@@ -171,7 +171,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            ((ErrorType?)null, $"{message.Delivery.Id}", 0L, 0),
+            ((FailureType?)null, $"{message.Delivery.Id}", 0L, 0),
             (error?.Type, await StoredIdsAsync(), MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.stale")));
     }
 
@@ -188,7 +188,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         var kept = Assert.Single(await TestData.GetStoredAsync(Ct));
-        Assert.Equal(((ErrorType?)null, stored.Delivery.NextTryAtUtc, 0L), (error?.Type, kept.Delivery.NextTryAtUtc, MarkerLengthOf(stored)));
+        Assert.Equal(((FailureType?)null, stored.Delivery.NextTryAtUtc, 0L), (error?.Type, kept.Delivery.NextTryAtUtc, MarkerLengthOf(stored)));
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var error = await TenantStore(T1).AddAsync([message], Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)null, 0L, 0), (error?.Type, MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.tmp")));
+        Assert.Equal(((FailureType?)null, 0L, 0), (error?.Type, MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.tmp")));
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            ((ErrorType?)null, string.Empty, 0L, 0),
+            ((FailureType?)null, string.Empty, 0L, 0),
             (error?.Type, await StoredIdsAsync(), MarkerLengthOf(message), FilesUnder(Store.RootPath, "*.tmp")));
     }
 
@@ -233,7 +233,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            (row, (ErrorType?)null, true, false, $"{message.Delivery.Id}"),
+            (row, (FailureType?)null, true, false, $"{message.Delivery.Id}"),
             (row, error?.Type, File.Exists(stopped.Temporary), File.Exists(stopped.Message), await StoredIdsAsync()));
     }
 
@@ -251,7 +251,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            (row, (ErrorType?)null, true, false, $"{message.Delivery.Id}"),
+            (row, (FailureType?)null, true, false, $"{message.Delivery.Id}"),
             (row, error?.Type, File.Exists(stopped.Temporary), File.Exists(stopped.Message), await StoredIdsAsync()));
     }
 
@@ -268,7 +268,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
 
         // Assert
         Assert.Equal(
-            ((ErrorType?)Errors.Unavailable, string.Empty, StoppedAdds.GoneAdd, 0),
+            ((FailureType?)FailureTypes.Unavailable, string.Empty, StoppedAdds.GoneAdd, 0),
             (error?.Type, await StoredIdsAsync(), File.ReadAllText(MarkerOf(message)), FilesUnder(Store.RootPath, "*.tmp")));
     }
 
@@ -369,7 +369,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -383,8 +383,8 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
-        Assert.Matches(SentenceOf("outbox/^test/states/0000000001.json", "JsonReaderException"), result.Error?.Message);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
+        Assert.Matches(SentenceOf("outbox/^test/states/0000000001.json", "JsonReaderException"), result.Failure?.Message);
     }
 
     /// <summary>The whole message of a file with invalid JSON (D498, D499): the path inside the store, the fix, and the type and the position.</summary>
@@ -462,7 +462,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
@@ -508,7 +508,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var added = await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)null, true), (added.Error?.Type, added.Value));
+        Assert.Equal(((FailureType?)null, true), (added.Failure?.Type, added.Value));
     }
 
     [Fact]
@@ -522,7 +522,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var history = await Store.For(TenantKey.None).GetAsync(id, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, history.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, history.Failure?.Type);
     }
 
     [Fact]
@@ -537,7 +537,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var history = await Store.For(TenantKey.None).GetAsync(id, Ct);
 
         // Assert
-        Assert.Matches(SentenceOf($"outbox/^test/failed/{fileName}", "JsonReaderException"), history.Error?.Message);
+        Assert.Matches(SentenceOf($"outbox/^test/failed/{fileName}", "JsonReaderException"), history.Failure?.Message);
     }
 
     [Fact]
@@ -552,8 +552,8 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var history = await Store.For(TenantKey.None).GetAsync(id, Ct);
 
         // Assert
-        var message = Assert.IsType<string>(history.Error?.Message);
-        Assert.Equal(Errors.UnsupportedVersion, history.Error?.Type);
+        var message = Assert.IsType<string>(history.Failure?.Message);
+        Assert.Equal(FailureTypes.UnsupportedVersion, history.Failure?.Type);
         Assert.Contains($"outbox/^test/failed/{fileName}", message, StringComparison.Ordinal);
         Assert.DoesNotContain(Store.RootPath, message, StringComparison.OrdinalIgnoreCase);
     }
@@ -658,7 +658,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var rows = await Store.GetChannelStatesAsync(DateTime.MinValue, Ct);
 
         // Assert
-        Assert.Equal(Errors.UnsupportedVersion, rows.Error?.Type);
+        Assert.Equal(FailureTypes.UnsupportedVersion, rows.Failure?.Type);
     }
 
     [Fact]
@@ -690,7 +690,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         var rows = await Store.GetChannelStatesAsync(DateTime.MinValue, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, rows.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, rows.Failure?.Type);
     }
 
     [Fact]
@@ -756,11 +756,11 @@ public sealed class FileSystemOutboxStoreUnitTests()
     private string MarkerOf(OutgoingMessage message) =>
         Path.Combine(Store.RootPath, "outbox", "ids", "tenants", "t1", message.Delivery.Id.ToString("D"));
 
-    private async Task<Error?[]> AddFrom8CallersOfTwoStoreInstancesAsync(OutgoingMessage message)
+    private async Task<Failure?[]> AddFrom8CallersOfTwoStoreInstancesAsync(OutgoingMessage message)
     {
         IOutboxStore[] stores = [TenantStore(T1), new FileSystemOutboxStore(Store.RootPath, new MsgHatchJson(TestContentTypes.ARegistry())).For(T1)];
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<Error?>[] adds =
+        Task<Failure?>[] adds =
         [
             .. Enumerable.Range(0, 8).Select(caller => Task.Run(
                 async () =>

@@ -17,9 +17,9 @@ public static class ScenarioDoubles
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
-            ErrorOr<IReadOnlyList<Subscription>>.ForValue(ForDelivery(
+            FailureOr<IReadOnlyList<Subscription>>.ForValue(ForDelivery(
                 subscriptions, call.ArgAt<MessageType>(0), call.ArgAt<IReadOnlyList<CompanyId>>(1), call.ArgAt<IReadOnlyList<UserId>>(2)))));
-        store.QueryAsync(default!, default).ReturnsForAnyArgs(call => ValueTask.FromResult(ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(
+        store.QueryAsync(default!, default).ReturnsForAnyArgs(call => ValueTask.FromResult(FailureOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(
             call.ArgAt<SubscriptionQuery>(0).Type is { } type ? Scenario.SubscriptionsOf(type.Name, subscriptions) : subscriptions,
             call.ArgAt<SubscriptionQuery>(0)))));
         return store;
@@ -29,11 +29,11 @@ public static class ScenarioDoubles
     {
         var directory = Substitute.For<IRecipientDirectory>();
         directory.GetUsersAsync(default!, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
-            ErrorOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Where(user => call.ArgAt<IReadOnlyList<UserId>>(0).Contains(user.Id))])));
+            FailureOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Where(user => call.ArgAt<IReadOnlyList<UserId>>(0).Contains(user.Id))])));
         directory.GetCompanyUsersAsync(default, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
-            ErrorOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Where(user => user.Company == call.ArgAt<CompanyId>(0))])));
+            FailureOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Where(user => user.Company == call.ArgAt<CompanyId>(0))])));
         directory.GetCompanyAsync(default, default).ReturnsForAnyArgs(call => ValueTask.FromResult(
-            ErrorOr<CompanyProfile?>.ForValue(companies.FirstOrDefault(company => company.Id == call.ArgAt<CompanyId>(0)))));
+            FailureOr<CompanyProfile?>.ForValue(companies.FirstOrDefault(company => company.Id == call.ArgAt<CompanyId>(0)))));
         return directory;
     }
 

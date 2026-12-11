@@ -16,16 +16,16 @@ public sealed partial class MsgHatchConsumerUnitTests
 {
     public static TheoryData<int> ErrorCodeRows => new()
     {
-        { Errors.ValidationFailed.Code },
-        { Errors.Unavailable.Code },
-        { Errors.Unauthenticated.Code },
-        { Errors.Exception.Code },
+        { FailureTypes.ValidationFailed.Code },
+        { FailureTypes.Unavailable.Code },
+        { FailureTypes.Unauthenticated.Code },
+        { FailureTypes.Exception.Code },
     };
 
     public static TheoryData<int, int> RetryFilterRows => new()
     {
-        { Errors.Unavailable.Code, 3 },
-        { Errors.ValidationFailed.Code, 1 },
+        { FailureTypes.Unavailable.Code, 3 },
+        { FailureTypes.ValidationFailed.Code, 1 },
     };
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed partial class MsgHatchConsumerUnitTests
     {
         // Arrange
         var notifications = Substitute.For<INotificationService>();
-        notifications.Processes<OrderPlaced>(new NotificationResult(1, 1, [new Error(Errors.Unavailable)]));
+        notifications.Processes<OrderPlaced>(new NotificationResult(1, 1, [new Failure(FailureTypes.Unavailable)]));
         await using var provider = OrdersHost(notifications, static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
         var harness = await StartedHarness(provider);
 
@@ -52,7 +52,7 @@ public sealed partial class MsgHatchConsumerUnitTests
     {
         // Arrange
         var notifications = Substitute.For<INotificationService>();
-        notifications.Processes<OrderPlaced>(new Error(Errors.Find(errorCode)!));
+        notifications.Processes<OrderPlaced>(new Failure(FailureTypes.Find(errorCode)!));
         await using var provider = OrdersHost(notifications, static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
         var harness = await StartedHarness(provider);
         var messageId = NewId.NextGuid();
@@ -71,7 +71,7 @@ public sealed partial class MsgHatchConsumerUnitTests
     {
         // Arrange
         var notifications = Substitute.For<INotificationService>();
-        notifications.Processes<OrderPlaced>(new Error(Errors.Exception, Exception: new TimeoutException()));
+        notifications.Processes<OrderPlaced>(new Failure(FailureTypes.Exception, Exception: new TimeoutException()));
         await using var provider = OrdersHost(notifications, static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
         var harness = await StartedHarness(provider);
 
@@ -88,7 +88,7 @@ public sealed partial class MsgHatchConsumerUnitTests
     {
         // Arrange
         var notifications = Substitute.For<INotificationService>();
-        notifications.Processes<OrderPlaced>(new Error(Errors.Unavailable));
+        notifications.Processes<OrderPlaced>(new Failure(FailureTypes.Unavailable));
         await using var provider = OrdersHost(notifications, static (context, e) =>
         {
             e.UseMessageRetry(static r => r.Immediate(2));
@@ -112,7 +112,7 @@ public sealed partial class MsgHatchConsumerUnitTests
     {
         // Arrange
         var notifications = Substitute.For<INotificationService>();
-        notifications.Processes<OrderPlaced>(new Error(Errors.Find(errorCode)!));
+        notifications.Processes<OrderPlaced>(new Failure(FailureTypes.Find(errorCode)!));
         await using var provider = OrdersHost(notifications, static (context, e) =>
         {
             #region readme:retry
@@ -164,7 +164,7 @@ public sealed partial class MsgHatchConsumerUnitTests
             Arg.Any<OrderPlaced>(), Arg.Any<MessageContext>(), Arg.Is<CancellationToken>(static t => t.IsCancellationRequested));
     }
 
-    private static async ValueTask<ErrorOr<NotificationResult>> CancelledAfterTheToken(TaskCompletionSource started, CancellationToken ct)
+    private static async ValueTask<FailureOr<NotificationResult>> CancelledAfterTheToken(TaskCompletionSource started, CancellationToken ct)
     {
         var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using (ct.Register(() => cancelled.TrySetResult()))
@@ -173,7 +173,7 @@ public sealed partial class MsgHatchConsumerUnitTests
             await cancelled.Task;
         }
 
-        return new Error(Errors.OperationCancelled);
+        return new Failure(FailureTypes.OperationCancelled);
     }
 
     private static async Task<Fault<OrderPlaced>> FirstFault(ITestHarness harness)

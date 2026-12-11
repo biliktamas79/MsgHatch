@@ -5,45 +5,45 @@ const MsgHatch.Templates.TemplateCacheOptions.SectionKey = "TemplateCache" -> st
 MsgHatch.Templates.DependencyInjection.TemplateExtensions
 MsgHatch.Templates.EmbeddedResourceTemplateStore
 MsgHatch.Templates.EmbeddedResourceTemplateStore.EmbeddedResourceTemplateStore(System.Reflection.Assembly! assembly, string! prefix) -> void
-MsgHatch.Templates.EmbeddedResourceTemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateSource?>>
+MsgHatch.Templates.EmbeddedResourceTemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource?>>
 MsgHatch.Templates.EmbeddedResourceTemplateStore.RenderVersion(long version) -> string!
 MsgHatch.Templates.FileSystemTemplateStore
-MsgHatch.Templates.FileSystemTemplateStore.DeleteAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Templates.FileSystemTemplateStore.DeleteAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Templates.FileSystemTemplateStore.FileSystemTemplateStore(string! rootPath) -> void
-MsgHatch.Templates.FileSystemTemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateSource?>>
-MsgHatch.Templates.FileSystemTemplateStore.ListAsync(MsgHatch.Templates.TemplateQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateEntry!>!>>
+MsgHatch.Templates.FileSystemTemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource?>>
+MsgHatch.Templates.FileSystemTemplateStore.ListAsync(MsgHatch.Templates.TemplateQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateEntry!>!>>
 MsgHatch.Templates.FileSystemTemplateStore.RenderVersion(long version) -> string!
-MsgHatch.Templates.FileSystemTemplateStore.SaveAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateEntry!>>
+MsgHatch.Templates.FileSystemTemplateStore.SaveAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>>
 MsgHatch.Templates.FileTemplateOptions
 MsgHatch.Templates.FileTemplateOptions.FileTemplateOptions() -> void
 MsgHatch.Templates.FileTemplateOptions.RootPath.get -> string!
 MsgHatch.Templates.FileTemplateOptions.RootPath.set -> void
 MsgHatch.Templates.ITemplate<TPayload>
 MsgHatch.Templates.ITemplate<TPayload>.Lookup.get -> MsgHatch.Templates.TemplateLookup
-MsgHatch.Templates.ITemplate<TPayload>.RenderAsync(TPayload payload, System.Globalization.CultureInfo! culture, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<string!>>
+MsgHatch.Templates.ITemplate<TPayload>.RenderAsync(TPayload payload, System.Globalization.CultureInfo! culture, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Templates.ITemplateEngine<TPayload>
-MsgHatch.Templates.ITemplateEngine<TPayload>.CheckAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
-MsgHatch.Templates.ITemplateEngine<TPayload>.PrepareAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.ITemplate<TPayload>!>>
-MsgHatch.Templates.ITemplateEngine<TPayload>.RenderAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, TPayload payload, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<string!>>
+MsgHatch.Templates.ITemplateEngine<TPayload>.CheckAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
+MsgHatch.Templates.ITemplateEngine<TPayload>.PrepareAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.ITemplate<TPayload>!>>
+MsgHatch.Templates.ITemplateEngine<TPayload>.RenderAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, TPayload payload, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Templates.ITemplateEngineFactory
 MsgHatch.Templates.ITemplateEngineFactory.Create<TPayload>(System.IServiceProvider! tenantServices, MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Templates.ITemplateEngine<TPayload>!
 MsgHatch.Templates.ITemplateEngineFactory.Name.get -> string!
 MsgHatch.Templates.ITemplateStore
-MsgHatch.Templates.ITemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateSource?>>
+MsgHatch.Templates.ITemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource?>>
 MsgHatch.Templates.ITemplateStore.RenderVersion(long version) -> string!
 MsgHatch.Templates.ITemplateWriter
-MsgHatch.Templates.ITemplateWriter.DeleteAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Templates.ITemplateWriter.ListAsync(MsgHatch.Templates.TemplateQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateEntry!>!>>
-MsgHatch.Templates.ITemplateWriter.SaveAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateEntry!>>
+MsgHatch.Templates.ITemplateWriter.DeleteAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Templates.ITemplateWriter.ListAsync(MsgHatch.Templates.TemplateQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateEntry!>!>>
+MsgHatch.Templates.ITemplateWriter.SaveAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>>
 MsgHatch.Templates.Management.ITemplateCommands
-MsgHatch.Templates.Management.ITemplateCommands.DeleteTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Templates.Management.ITemplateCommands.SaveTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateEntry!>>
+MsgHatch.Templates.Management.ITemplateCommands.DeleteTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Templates.Management.ITemplateCommands.SaveTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>>
 MsgHatch.Templates.Management.ITemplateQueries
-MsgHatch.Templates.Management.ITemplateQueries.CheckTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
-MsgHatch.Templates.Management.ITemplateQueries.GetTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateSource!>>
-MsgHatch.Templates.Management.ITemplateQueries.GetTemplatePartsAsync(MsgHatch.Domain.Identity.MessageType? type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Management.TemplatePartInfo!>!>>
-MsgHatch.Templates.Management.ITemplateQueries.GetTemplatesAsync(MsgHatch.Templates.TemplateQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateEntry!>!>>
-MsgHatch.Templates.Management.ITemplateQueries.PreviewTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Management.TemplatePreview!>!>>
+MsgHatch.Templates.Management.ITemplateQueries.CheckTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
+MsgHatch.Templates.Management.ITemplateQueries.GetTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource!>>
+MsgHatch.Templates.Management.ITemplateQueries.GetTemplatePartsAsync(MsgHatch.Domain.Identity.MessageType? type, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Management.TemplatePartInfo!>!>>
+MsgHatch.Templates.Management.ITemplateQueries.GetTemplatesAsync(MsgHatch.Templates.TemplateQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateEntry!>!>>
+MsgHatch.Templates.Management.ITemplateQueries.PreviewTemplateAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.Management.TemplatePreview!>!>>
 MsgHatch.Templates.Management.TemplateLookupRules
 MsgHatch.Templates.Management.TemplatePartInfo
 MsgHatch.Templates.Management.TemplatePartInfo.<Clone>$() -> MsgHatch.Templates.Management.TemplatePartInfo!
@@ -75,11 +75,11 @@ MsgHatch.Templates.Placeholders.IPlaceholderWriter<TPayload>.TryWrite(in TPayloa
 MsgHatch.Templates.Placeholders.PlaceholderPayloadAttribute
 MsgHatch.Templates.Placeholders.PlaceholderPayloadAttribute.PlaceholderPayloadAttribute() -> void
 MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>
-MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.CheckAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
+MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.CheckAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateIssue!>!>>
 MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.PlaceholderTemplateEngine(MsgHatch.Templates.ITemplateStore? tenantStore, MsgHatch.Templates.ITemplateStore? sharedStore, Microsoft.Extensions.Options.IOptions<MsgHatch.Domain.DependencyInjection.MsgHatchOptions!>! options, Microsoft.Extensions.Options.IOptions<MsgHatch.Templates.TemplateCacheOptions!>! cacheOptions) -> void
 MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.PlaceholderTemplateEngine(MsgHatch.Templates.TemplateSelector! selector, Microsoft.Extensions.Options.IOptions<MsgHatch.Templates.TemplateCacheOptions!>! cacheOptions) -> void
-MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.PrepareAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.ITemplate<TPayload>!>>
-MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.RenderAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, TPayload payload, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<string!>>
+MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.PrepareAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.ITemplate<TPayload>!>>
+MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.RenderAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, TPayload payload, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Templates.Placeholders.PlaceholderTemplates
 MsgHatch.Templates.ScopeFolders
 MsgHatch.Templates.TemplateCacheOptions
@@ -183,7 +183,7 @@ MsgHatch.Templates.TemplateRequest.TemplateRequest(MsgHatch.Domain.Identity.Mess
 MsgHatch.Templates.TemplateRequest.Type.get -> MsgHatch.Domain.Identity.MessageType
 MsgHatch.Templates.TemplateRequest.Type.init -> void
 MsgHatch.Templates.TemplateSelector
-MsgHatch.Templates.TemplateSelector.FindAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Templates.TemplateMatch>>
+MsgHatch.Templates.TemplateSelector.FindAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateMatch>>
 MsgHatch.Templates.TemplateSelector.TemplateSelector(MsgHatch.Templates.ITemplateStore? tenantStore, MsgHatch.Templates.ITemplateStore? sharedStore, string! defaultLanguage) -> void
 MsgHatch.Templates.TemplateSource
 MsgHatch.Templates.TemplateSource.<Clone>$() -> MsgHatch.Templates.TemplateSource!
@@ -231,9 +231,9 @@ static MsgHatch.Templates.DependencyInjection.TemplateExtensions.UseTenantFileTe
 static MsgHatch.Templates.DependencyInjection.TemplateExtensions.UseTenantTemplateStore(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Templates.ITemplateStore!>! factory) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 static MsgHatch.Templates.DependencyInjection.TemplateExtensions.UseTenantTemplateStore<TStore>(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 static MsgHatch.Templates.DependencyInjection.TemplateExtensions.WithTemplateSample<TEvent, TPayload>(this MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>! payload, TPayload sample) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!
-static MsgHatch.Templates.Management.TemplateLookupRules.Check(MsgHatch.Templates.TemplateLookup lookup) -> MsgHatch.Domain.Failures.Error?
-static MsgHatch.Templates.Management.TemplateLookupRules.Check(MsgHatch.Templates.TemplateQuery! query) -> MsgHatch.Domain.Failures.Error?
-static MsgHatch.Templates.Management.TemplateLookupRules.CheckText(string! text) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Templates.Management.TemplateLookupRules.Check(MsgHatch.Templates.TemplateLookup lookup) -> MsgHatch.Domain.Failures.Failure?
+static MsgHatch.Templates.Management.TemplateLookupRules.Check(MsgHatch.Templates.TemplateQuery! query) -> MsgHatch.Domain.Failures.Failure?
+static MsgHatch.Templates.Management.TemplateLookupRules.CheckText(string! text) -> MsgHatch.Domain.Failures.Failure?
 static MsgHatch.Templates.Management.TemplatePartInfo.operator !=(MsgHatch.Templates.Management.TemplatePartInfo? left, MsgHatch.Templates.Management.TemplatePartInfo? right) -> bool
 static MsgHatch.Templates.Management.TemplatePartInfo.operator ==(MsgHatch.Templates.Management.TemplatePartInfo? left, MsgHatch.Templates.Management.TemplatePartInfo? right) -> bool
 static MsgHatch.Templates.Management.TemplatePreview.operator !=(MsgHatch.Templates.Management.TemplatePreview? left, MsgHatch.Templates.Management.TemplatePreview? right) -> bool

@@ -159,7 +159,7 @@ public sealed class EntityFrameworkMySqlStoreExtensionsIntegTests(MySqlFixture s
         var error = await store.For(TenantKey.None).AddAsync([message], Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
     }
 
     [Theory]

@@ -8,7 +8,7 @@ namespace MsgHatch.Data.Sqlite;
 /// <summary>
 /// The schema of a SQLite store (section 4.5, D55, D56). The first connection to a database in the process sets the WAL
 /// journal, reads the highest version of the version table of the schema, and then runs the create script of the schema,
-/// one time for each connection string. A version that is newer than the code gives <see cref="Errors.UnsupportedVersion"/>
+/// one time for each connection string. A version that is newer than the code gives <see cref="FailureTypes.UnsupportedVersion"/>
 /// through <see cref="SqliteFailures"/>, and the next connection reads the version again (D376). A version that is older
 /// gets the upgrade script of each version between, in one transaction (D515). <see cref="Core"/> is the schema of the
 /// inbox and the outbox, with the table and column names of the C# properties and the schema version 2. A store with

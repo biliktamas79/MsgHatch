@@ -61,7 +61,7 @@ public sealed partial class NotificationServiceUnitTests
         var stopped = await ProcessAsync(provider, context, stop.Token);
 
         // Assert: the event fails, so the inbox or the broker gives it again, and no message of the first channel is stored
-        Assert.Equal(Errors.OperationCancelled, stopped.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, stopped.Failure?.Type);
         Assert.Empty(outbox.GetMessages());
         _ = secondComposer.Received(1).ComposeAsync(ReceivedMessageOf(context), RoutesTo("u2"), stop.Token);
 

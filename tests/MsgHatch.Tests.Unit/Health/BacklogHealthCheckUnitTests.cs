@@ -106,7 +106,7 @@ public sealed class BacklogHealthCheckUnitTests
     public async Task CheckHealthAsync_EachCountFailed_GivesDegradedWithTheStateUnknown_D431()
     {
         // Arrange
-        CountsGiveInTurn(static _ => CountError(Errors.Unavailable));
+        CountsGiveInTurn(static _ => CountError(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxBacklogHealthCheck());
 
         // Act
@@ -156,7 +156,7 @@ public sealed class BacklogHealthCheckUnitTests
     {
         // Arrange
         CountsGiveInTurn(
-            static _ => Answered(APendingRow(_type, TestChannel.Id, count: 3, dueSecondsAgo: 1200)), static _ => CountError(Errors.Unavailable));
+            static _ => Answered(APendingRow(_type, TestChannel.Id, count: 3, dueSecondsAgo: 1200)), static _ => CountError(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithOutboxBacklogHealthCheck());
         await provider.CheckAsync(_name, Ct);
         _doubles.Time.Advance(TimeSpan.FromMinutes(1));
@@ -181,19 +181,19 @@ public sealed class BacklogHealthCheckUnitTests
 
     /// <summary>Makes the counts give the results in turn, and the last result for each later count.</summary>
     private void CountsGiveInTurn(
-        Func<CallInfo, ValueTask<ErrorOr<IReadOnlyList<MessageCount>>>> first, params Func<CallInfo, ValueTask<ErrorOr<IReadOnlyList<MessageCount>>>>[] then) =>
+        Func<CallInfo, ValueTask<FailureOr<IReadOnlyList<MessageCount>>>> first, params Func<CallInfo, ValueTask<FailureOr<IReadOnlyList<MessageCount>>>>[] then) =>
         _doubles.Store.CountAsync(default!, default).ReturnsForAnyArgs(first, then);
 
-    private static ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> Answered(params MessageCount[] rows) =>
-        ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageCount>>>(rows);
+    private static ValueTask<FailureOr<IReadOnlyList<MessageCount>>> Answered(params MessageCount[] rows) =>
+        ValueTask.FromResult<FailureOr<IReadOnlyList<MessageCount>>>(rows);
 
-    private static ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountError(ErrorType type) =>
-        ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageCount>>>(new Error(type));
+    private static ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountError(FailureType type) =>
+        ValueTask.FromResult<FailureOr<IReadOnlyList<MessageCount>>>(new Failure(type));
 
-    private static ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> NeverAnswered(TaskCompletionSource started)
+    private static ValueTask<FailureOr<IReadOnlyList<MessageCount>>> NeverAnswered(TaskCompletionSource started)
     {
         started.TrySetResult();
-        return new ValueTask<ErrorOr<IReadOnlyList<MessageCount>>>(new TaskCompletionSource<ErrorOr<IReadOnlyList<MessageCount>>>().Task);
+        return new ValueTask<FailureOr<IReadOnlyList<MessageCount>>>(new TaskCompletionSource<FailureOr<IReadOnlyList<MessageCount>>>().Task);
     }
 
     private static MessageCount APendingRow(MessageType type, ChannelId? channel, int count, int dueSecondsAgo, bool test = false) =>

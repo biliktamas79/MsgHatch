@@ -18,10 +18,10 @@ internal sealed class HttpSubscriptionQueries(SubscriptionApi api, TenantKey key
 {
     private string? Tenant => key.Tenant?.Value;
 
-    public async ValueTask<ErrorOr<IReadOnlyList<ChannelDescriptor>>> GetChannelsAsync(CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<ChannelDescriptor>>> GetChannelsAsync(CancellationToken ct) =>
         ApiResults.All(await api.GetChannelsAsync(Tenant, ct).ConfigureAwait(false), channel => channel.ToChannelDescriptor(registry));
 
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageTypeState>>> GetMessageTypesAsync(MessageTypeQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageTypeState>>> GetMessageTypesAsync(MessageTypeQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ApiResults.All(
@@ -29,7 +29,7 @@ internal sealed class HttpSubscriptionQueries(SubscriptionApi api, TenantKey key
             state => state.ToMessageTypeState(registry));
     }
 
-    public async ValueTask<ErrorOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct) =>
+    public async ValueTask<FailureOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct) =>
         SubscriptionQueryRules.Check(query) is { } invalid
             ? invalid
             : ApiResults.One(
@@ -37,7 +37,7 @@ internal sealed class HttpSubscriptionQueries(SubscriptionApi api, TenantKey key
                     query.Type?.Name, query.Company?.Value, query.User?.Value, query.Level, query.Limit, query.After, Tenant, ct).ConfigureAwait(false),
                 page => page.ToPage(registry));
 
-    public async ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ApiResults.All(
@@ -45,6 +45,6 @@ internal sealed class HttpSubscriptionQueries(SubscriptionApi api, TenantKey key
             static count => count.ToCount());
     }
 
-    public async ValueTask<ErrorOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct) =>
+    public async ValueTask<FailureOr<Subscription>> GetSubscriptionAsync(Guid id, CancellationToken ct) =>
         ApiResults.One(await api.GetSubscriptionAsync(id, Tenant, ct).ConfigureAwait(false), subscription => subscription.ToSubscription(registry));
 }

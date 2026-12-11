@@ -42,7 +42,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task PublishAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Rejected);
+        var expected = new Failure(FailureTypes.Rejected);
         var (inner, publish) = (AClient(expected), APublish());
         await using var provider = BuildWith(inner);
 
@@ -50,7 +50,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
         var result = await provider.GetRequiredService<IBrokerClient>().PublishAsync(publish, Ct);
 
         // Assert
-        Assert.Same(expected, result.Error);
+        Assert.Same(expected, result.Failure);
         await inner.Received(1).PublishAsync(publish, Ct);
     }
 
@@ -58,7 +58,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task PublishAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var (inner, publish) = (AClient(new Error(Errors.Unavailable)), APublish());
+        var (inner, publish) = (AClient(new Failure(FailureTypes.Unavailable)), APublish());
         await using var provider = BuildWith(inner);
 
         // Act
@@ -74,7 +74,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task PublishAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var (inner, publish) = (AClient(new Error(Errors.Rejected)), APublish());
+        var (inner, publish) = (AClient(new Failure(FailureTypes.Rejected)), APublish());
         await using var provider = BuildWith(inner);
 
         // Act
@@ -90,7 +90,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task PublishAsync_CancelledError_LogsInformationWithItsEventId()
     {
         // Arrange
-        var (inner, publish) = (AClient(new Error(Errors.OperationCancelled)), APublish());
+        var (inner, publish) = (AClient(new Failure(FailureTypes.OperationCancelled)), APublish());
         await using var provider = BuildWith(inner);
 
         // Act
@@ -140,7 +140,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task PublishAsync_ErrorOfATenant_LogsTheTenant_D37()
     {
         // Arrange
-        var (inner, publish) = (AClient(new Error(Errors.Unavailable)), APublish() with { Tenant = new TenantId("t1") });
+        var (inner, publish) = (AClient(new Failure(FailureTypes.Unavailable)), APublish() with { Tenant = new TenantId("t1") });
         await using var provider = BuildWith(inner);
 
         // Act
@@ -158,7 +158,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task PublishAsync_PayloadAndHeaderValues_NoLogRecordContainsThem(bool rejected)
     {
         // Arrange
-        ErrorOr<PublishReceipt> result = rejected ? new Error(Errors.Rejected) : new PublishReceipt("broker-1");
+        FailureOr<PublishReceipt> result = rejected ? new Failure(FailureTypes.Rejected) : new PublishReceipt("broker-1");
         var (inner, publish) = (AClient(result), APublish());
         await using var provider = BuildWith(inner);
 
@@ -175,7 +175,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AHealthCheck(expected);
         await using var provider = BuildWith(inner);
 
@@ -191,7 +191,7 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     public async Task CheckHealthAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AHealthCheck(new Error(Errors.Unavailable));
+        var inner = AHealthCheck(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -238,14 +238,14 @@ public sealed class BrokerClientLoggingWrapperUnitTests
             Guid.NewGuid(), Tenant: null, BrokerMessages.ContentType, new TestPayload(_payloadText), BrokerTestJsonContext.Default.TestPayload,
             new Dictionary<string, string> { ["x-copy-to"] = _headerValue });
 
-    private static IBrokerClient AClient(ErrorOr<PublishReceipt> result)
+    private static IBrokerClient AClient(FailureOr<PublishReceipt> result)
     {
         var client = Substitute.For<IBrokerClient>();
         client.PublishAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return client;
     }
 
-    private static IBrokerClient AHealthCheck(Error? error)
+    private static IBrokerClient AHealthCheck(Failure? error)
     {
         var client = Substitute.For<IBrokerClient>();
         client.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));

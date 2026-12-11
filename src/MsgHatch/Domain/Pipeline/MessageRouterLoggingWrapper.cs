@@ -14,7 +14,7 @@ internal sealed class MessageRouterLoggingWrapper<TEvent>(
     : IMessageRouter<TEvent>
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.RouteAsync(message, ct);
@@ -22,14 +22,14 @@ internal sealed class MessageRouterLoggingWrapper<TEvent>(
         return result;
     }
 
-    private void LogRoute(ReceivedMessage<TEvent> message, ErrorOr<IReadOnlyList<MessageRoute>> result, double elapsedMs)
+    private void LogRoute(ReceivedMessage<TEvent> message, FailureOr<IReadOnlyList<MessageRoute>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.RouteFailed(
                 level, message.Type.Name, message.Delivery.Id, key.Tenant?.Value, message.Flags, elapsedMs,
-                result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {

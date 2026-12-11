@@ -52,7 +52,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 2700);
         Assert.Equal(
-            ((Exception?)null, Errors.Exception.Code.ToString(CultureInfo.InvariantCulture), (Exception?)thrown),
+            ((Exception?)null, FailureTypes.Exception.Code.ToString(CultureInfo.InvariantCulture), (Exception?)thrown),
             (exception, record.GetStructuredStateValue("ErrorCode"), record.Exception));
     }
 
@@ -299,7 +299,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
     public async Task SaveChangesAsync_NotifyError_SavesTheRowAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        _signal.NotifyAsync(DispatchTopic.Inbox, Ct).Returns(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        _signal.NotifyAsync(DispatchTopic.Inbox, Ct).Returns(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = await BuildWithHostContextAsync(signal: _signal);
         await using var scope = provider.CreateAsyncScope();
         await StageAsync(scope);

@@ -12,5 +12,5 @@ public interface IExceptionClassifier<TClient>
     /// <summary>Gives the error type of an exception. A non-transient type stops the retries of the message.</summary>
     /// <param name="exception">The exception of the library.</param>
     /// <returns>The error type, or null when this classifier does not know the exception.</returns>
-    ErrorType? Classify(Exception exception);
+    FailureType? Classify(Exception exception);
 }

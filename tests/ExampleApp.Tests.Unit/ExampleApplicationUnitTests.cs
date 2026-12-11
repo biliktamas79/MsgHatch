@@ -80,7 +80,7 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
             SubscriptionOwner.Default, new MessageType("D"), SubscriptionKind.Channel, BrokerChannel.Id, new BrokerChannelSettings());
         await using (var scope = example.App.Services.CreateAsyncScope())
         {
-            Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(broker, Ct)).IsError);
+            Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(broker, Ct)).IsFailure);
         }
 
         await ExampleStartup.RunAsync(example.App.Services, Ct);
@@ -126,7 +126,7 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
         var optOutOfA = new SubscriptionDraft(SubscriptionOwner.ForUser(new UserId("1")), new MessageType("A"), SubscriptionKind.OptOut, Channel: null, Settings: null);
         await using (var scope = example.App.Services.CreateAsyncScope())
         {
-            Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, north).CreateAsync(optOutOfA, Ct)).IsError);
+            Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, north).CreateAsync(optOutOfA, Ct)).IsFailure);
         }
 
         await example.App.StartAsync(Ct);
@@ -392,7 +392,7 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
         var commands = scope.ServiceProvider.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None);
         foreach (var channel in new[] { EmailChannel.Id, SignalRChannel.Id, BrokerChannel.Id })
         {
-            Assert.False((await commands.CheckChannelAsync(channel, Ct)).IsError);
+            Assert.False((await commands.CheckChannelAsync(channel, Ct)).IsFailure);
         }
     }
 

@@ -459,7 +459,7 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
     {
         // Arrange
         var client = Substitute.For<IEmailClient>();
-        client.SendAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("ses-1")));
+        client.SendAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("ses-1")));
         var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:TestDelivery:Email:Mode"] = "Deliver" });
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Publisher).UseInMemoryStores().UseEmailClient(_ => client);
         await using var provider = services.Build();
@@ -509,7 +509,7 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
             .SaveTemplateAsync(lookup, "Order of {{Name}}", 0, Ct);
 
         // Assert
-        Assert.Equal(expectedCode, result.Error?.Type.Code);
+        Assert.Equal(expectedCode, result.Failure?.Type.Code);
     }
 
     [Theory]

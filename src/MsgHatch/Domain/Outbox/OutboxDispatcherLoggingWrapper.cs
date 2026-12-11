@@ -20,7 +20,7 @@ internal sealed class OutboxDispatcherLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<DispatchSummary>> DispatchPendingAsync(int batchSize, CancellationToken ct)
+    public async ValueTask<FailureOr<DispatchSummary>> DispatchPendingAsync(int batchSize, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.DispatchPendingAsync(batchSize, ct);
@@ -28,12 +28,12 @@ internal sealed class OutboxDispatcherLoggingWrapper(
         return result;
     }
 
-    private void LogDispatchPending(ErrorOr<DispatchSummary> result, double elapsedMs)
+    private void LogDispatchPending(FailureOr<DispatchSummary> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.DispatchPendingFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.DispatchPendingFailed(level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {

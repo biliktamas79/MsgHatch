@@ -430,9 +430,9 @@ public sealed class StartupValidatorUnitTests
 
     private sealed class RouterWithAMissingService(IComparer<Guid> missing) : IMessageRouter<TestEvent>
     {
-        public ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(
+        public ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(
             ReceivedMessage<TestEvent> message, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]));
+            ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]));
 
         public IComparer<Guid> Missing { get; } = missing;
     }

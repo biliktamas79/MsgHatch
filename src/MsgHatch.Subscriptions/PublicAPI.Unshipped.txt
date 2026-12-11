@@ -1,12 +1,12 @@
 #nullable enable
 const MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.SectionKey = "SubscriptionCache" -> string!
 MsgHatch.Subscriptions.Caching.ISubscriptionCache
-MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAllAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAsync(MsgHatch.Subscriptions.SubscriptionOwner owner, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAllAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCache.InvalidateAsync(MsgHatch.Subscriptions.SubscriptionOwner owner, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend
-MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.RemoveByTagAsync(string! tag, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.SetAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! subscriptions, System.Collections.Generic.IReadOnlyList<string!>! tags, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.TryGetAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>?>>
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.RemoveByTagAsync(string! tag, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.SetAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>! subscriptions, System.Collections.Generic.IReadOnlyList<string!>! tags, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.Caching.ISubscriptionCacheBackend.TryGetAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>?>>
 MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions
 MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.Expiration.get -> System.TimeSpan
 MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.Expiration.set -> void
@@ -15,8 +15,8 @@ MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.KeyPrefix.set -> void
 MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions.SubscriptionCacheOptions() -> void
 MsgHatch.Subscriptions.ChannelSettingsJson
 MsgHatch.Subscriptions.ChannelSettingsJson.ChannelSettingsJson(MsgHatch.Domain.Persistence.IContentTypeRegistry! registry) -> void
-MsgHatch.Subscriptions.ChannelSettingsJson.Deserialize(string! contentType, int version, string! json) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Routing.ChannelSettings!>
-MsgHatch.Subscriptions.ChannelSettingsJson.Serialize(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Routing.ChannelSettings! settings) -> MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SerializedSettings!>
+MsgHatch.Subscriptions.ChannelSettingsJson.Deserialize(string! contentType, int version, string! json) -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Routing.ChannelSettings!>
+MsgHatch.Subscriptions.ChannelSettingsJson.Serialize(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Routing.ChannelSettings! settings) -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.SerializedSettings!>
 MsgHatch.Subscriptions.CompanyProfile
 MsgHatch.Subscriptions.CompanyProfile.<Clone>$() -> MsgHatch.Subscriptions.CompanyProfile!
 MsgHatch.Subscriptions.CompanyProfile.Addresses.get -> System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>!
@@ -30,36 +30,36 @@ MsgHatch.Subscriptions.CompanyProfile.Id.get -> MsgHatch.Domain.Identity.Company
 MsgHatch.Subscriptions.CompanyProfile.Id.init -> void
 MsgHatch.Subscriptions.DependencyInjection.SubscriptionExtensions
 MsgHatch.Subscriptions.InMemorySubscriptionStore
-MsgHatch.Subscriptions.InMemorySubscriptionStore.AddAsync(MsgHatch.Subscriptions.Subscription! subscription, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.InMemorySubscriptionStore.CountAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
-MsgHatch.Subscriptions.InMemorySubscriptionStore.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.InMemorySubscriptionStore.FindForDeliveryAsync(MsgHatch.Domain.Identity.MessageType type, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.CompanyId>! companies, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!>>
-MsgHatch.Subscriptions.InMemorySubscriptionStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription?>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.AddAsync(MsgHatch.Subscriptions.Subscription! subscription, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.CountAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.FindForDeliveryAsync(MsgHatch.Domain.Identity.MessageType type, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.CompanyId>! companies, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.Subscription?>>
 MsgHatch.Subscriptions.InMemorySubscriptionStore.InMemorySubscriptionStore() -> void
-MsgHatch.Subscriptions.InMemorySubscriptionStore.QueryAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionPage!>>
-MsgHatch.Subscriptions.InMemorySubscriptionStore.UpdateAsync(MsgHatch.Subscriptions.Subscription! subscription, int expectedRevision, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.QueryAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.SubscriptionPage!>>
+MsgHatch.Subscriptions.InMemorySubscriptionStore.UpdateAsync(MsgHatch.Subscriptions.Subscription! subscription, int expectedRevision, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Subscriptions.IRecipientDirectory
-MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.CompanyProfile?>>
-MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyUsersAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
-MsgHatch.Subscriptions.IRecipientDirectory.GetUsersAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
+MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.CompanyProfile?>>
+MsgHatch.Subscriptions.IRecipientDirectory.GetCompanyUsersAsync(MsgHatch.Domain.Identity.CompanyId company, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
+MsgHatch.Subscriptions.IRecipientDirectory.GetUsersAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.UserProfile!>!>>
 MsgHatch.Subscriptions.ISubscriptionStore
-MsgHatch.Subscriptions.ISubscriptionStore.AddAsync(MsgHatch.Subscriptions.Subscription! subscription, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.ISubscriptionStore.CountAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
-MsgHatch.Subscriptions.ISubscriptionStore.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.ISubscriptionStore.FindForDeliveryAsync(MsgHatch.Domain.Identity.MessageType type, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.CompanyId>! companies, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!>>
-MsgHatch.Subscriptions.ISubscriptionStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription?>>
-MsgHatch.Subscriptions.ISubscriptionStore.QueryAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionPage!>>
-MsgHatch.Subscriptions.ISubscriptionStore.UpdateAsync(MsgHatch.Subscriptions.Subscription! subscription, int expectedRevision, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
+MsgHatch.Subscriptions.ISubscriptionStore.AddAsync(MsgHatch.Subscriptions.Subscription! subscription, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.ISubscriptionStore.CountAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
+MsgHatch.Subscriptions.ISubscriptionStore.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.ISubscriptionStore.FindForDeliveryAsync(MsgHatch.Domain.Identity.MessageType type, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.CompanyId>! companies, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! users, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>!>>
+MsgHatch.Subscriptions.ISubscriptionStore.GetAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.Subscription?>>
+MsgHatch.Subscriptions.ISubscriptionStore.QueryAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.SubscriptionPage!>>
+MsgHatch.Subscriptions.ISubscriptionStore.UpdateAsync(MsgHatch.Subscriptions.Subscription! subscription, int expectedRevision, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Subscriptions.Management.ISubscriptionCommands
-MsgHatch.Subscriptions.Management.ISubscriptionCommands.CreateAsync(MsgHatch.Subscriptions.SubscriptionDraft! draft, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription!>>
-MsgHatch.Subscriptions.Management.ISubscriptionCommands.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Subscriptions.Management.ISubscriptionCommands.UpdateAsync(System.Guid id, int expectedRevision, MsgHatch.Subscriptions.SubscriptionDraft! draft, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription!>>
+MsgHatch.Subscriptions.Management.ISubscriptionCommands.CreateAsync(MsgHatch.Subscriptions.SubscriptionDraft! draft, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.Subscription!>>
+MsgHatch.Subscriptions.Management.ISubscriptionCommands.DeleteAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Subscriptions.Management.ISubscriptionCommands.UpdateAsync(System.Guid id, int expectedRevision, MsgHatch.Subscriptions.SubscriptionDraft! draft, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.Subscription!>>
 MsgHatch.Subscriptions.Management.ISubscriptionQueries
-MsgHatch.Subscriptions.Management.ISubscriptionQueries.CountSubscriptionsAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
-MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelDescriptor!>!>>
-MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetMessageTypesAsync(MsgHatch.Subscriptions.Management.MessageTypeQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Management.MessageTypeState!>!>>
-MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetSubscriptionAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Subscription!>>
-MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetSubscriptionsAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.SubscriptionPage!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.CountSubscriptionsAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.SubscriptionCount!>!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.ChannelDescriptor!>!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetMessageTypesAsync(MsgHatch.Subscriptions.Management.MessageTypeQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Management.MessageTypeState!>!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetSubscriptionAsync(System.Guid id, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.Subscription!>>
+MsgHatch.Subscriptions.Management.ISubscriptionQueries.GetSubscriptionsAsync(MsgHatch.Subscriptions.SubscriptionQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.SubscriptionPage!>>
 MsgHatch.Subscriptions.Management.MessageTypeQuery
 MsgHatch.Subscriptions.Management.MessageTypeQuery.<Clone>$() -> MsgHatch.Subscriptions.Management.MessageTypeQuery!
 MsgHatch.Subscriptions.Management.MessageTypeQuery.Company.get -> MsgHatch.Domain.Identity.CompanyId?
@@ -304,7 +304,7 @@ MsgHatch.Subscriptions.UserProfile.UiLanguage.get -> string?
 MsgHatch.Subscriptions.UserProfile.UiLanguage.init -> void
 MsgHatch.Subscriptions.UserProfile.UserProfile(MsgHatch.Domain.Identity.UserId Id, MsgHatch.Domain.Identity.CompanyId? Company, string? UiLanguage, System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
 MsgHatch.Subscriptions.Verification.IRoutingVerifier
-MsgHatch.Subscriptions.Verification.IRoutingVerifier.VerifyAsync(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Subscriptions.Verification.RoutingVerificationReport!>>
+MsgHatch.Subscriptions.Verification.IRoutingVerifier.VerifyAsync(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.Verification.RoutingVerificationReport!>>
 MsgHatch.Subscriptions.Verification.RoutingCheck
 MsgHatch.Subscriptions.Verification.RoutingCheck.<Clone>$() -> MsgHatch.Subscriptions.Verification.RoutingCheck!
 MsgHatch.Subscriptions.Verification.RoutingCheck.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
@@ -429,8 +429,8 @@ static MsgHatch.Subscriptions.Management.MessageTypeQuery.operator !=(MsgHatch.S
 static MsgHatch.Subscriptions.Management.MessageTypeQuery.operator ==(MsgHatch.Subscriptions.Management.MessageTypeQuery? left, MsgHatch.Subscriptions.Management.MessageTypeQuery? right) -> bool
 static MsgHatch.Subscriptions.Management.MessageTypeState.operator !=(MsgHatch.Subscriptions.Management.MessageTypeState? left, MsgHatch.Subscriptions.Management.MessageTypeState? right) -> bool
 static MsgHatch.Subscriptions.Management.MessageTypeState.operator ==(MsgHatch.Subscriptions.Management.MessageTypeState? left, MsgHatch.Subscriptions.Management.MessageTypeState? right) -> bool
-static MsgHatch.Subscriptions.Management.SubscriptionDraftRules.Check(MsgHatch.Subscriptions.SubscriptionDraft! draft) -> MsgHatch.Domain.Failures.Error?
-static MsgHatch.Subscriptions.Management.SubscriptionQueryRules.Check(MsgHatch.Subscriptions.SubscriptionQuery! query) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Subscriptions.Management.SubscriptionDraftRules.Check(MsgHatch.Subscriptions.SubscriptionDraft! draft) -> MsgHatch.Domain.Failures.Failure?
+static MsgHatch.Subscriptions.Management.SubscriptionQueryRules.Check(MsgHatch.Subscriptions.SubscriptionQuery! query) -> MsgHatch.Domain.Failures.Failure?
 static MsgHatch.Subscriptions.NotificationScope.ForCompany(MsgHatch.Domain.Identity.CompanyId company) -> MsgHatch.Subscriptions.NotificationScope
 static MsgHatch.Subscriptions.NotificationScope.ForUsers(System.Collections.Generic.IReadOnlyList<string!>! users) -> MsgHatch.Subscriptions.NotificationScope
 static MsgHatch.Subscriptions.NotificationScope.ForUsers(System.ReadOnlyMemory<MsgHatch.Domain.Identity.UserId> users) -> MsgHatch.Subscriptions.NotificationScope
@@ -478,7 +478,7 @@ static MsgHatch.Subscriptions.Verification.RoutingVerificationReport.operator !=
 static MsgHatch.Subscriptions.Verification.RoutingVerificationReport.operator ==(MsgHatch.Subscriptions.Verification.RoutingVerificationReport? left, MsgHatch.Subscriptions.Verification.RoutingVerificationReport? right) -> bool
 static MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.operator !=(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? left, MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? right) -> bool
 static MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.operator ==(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? left, MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? right) -> bool
-static MsgHatch.Subscriptions.Verification.RoutingVerificationRules.Check(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request) -> MsgHatch.Domain.Failures.Error?
+static MsgHatch.Subscriptions.Verification.RoutingVerificationRules.Check(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request) -> MsgHatch.Domain.Failures.Failure?
 ~override MsgHatch.Subscriptions.Resolution.OptOutDecision.Equals(object obj) -> bool
 ~override MsgHatch.Subscriptions.Resolution.OptOutDecision.ToString() -> string
 ~override MsgHatch.Subscriptions.Resolution.SkippedSubscription.Equals(object obj) -> bool

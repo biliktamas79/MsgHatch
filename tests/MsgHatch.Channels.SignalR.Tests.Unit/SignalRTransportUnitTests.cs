@@ -151,7 +151,7 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
         var result = await Transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         Assert.Empty(_hub.Clients.ReceivedCalls());
     }
 
@@ -166,7 +166,7 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
         var result = await Transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed), (row, result.Error?.Type));
+        Assert.Equal((row, FailureTypes.ValidationFailed), (row, result.Failure?.Type));
         Assert.Empty(_hub.Proxy.ReceivedCalls());
     }
 
@@ -182,7 +182,7 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
         var result = await Transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal((row, expectedCode, exception), (row, result.Error?.Type.Code, result.Error?.Exception));
+        Assert.Equal((row, expectedCode, exception), (row, result.Failure?.Type.Code, result.Failure?.Exception));
         await _hub.Proxy.Received(1).SendCoreAsync("TestEvent", Arg.Is<object?[]>(arguments => arguments.Length == 1 && ReferenceEquals(arguments[0], message.Envelope.Payload)), Ct);
     }
 
@@ -198,7 +198,7 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
         var result = await transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
         await _hub.Proxy.Received(1).SendCoreAsync("TestEvent", Arg.Is<object?[]>(arguments => arguments.Length == 1 && ReferenceEquals(arguments[0], message.Envelope.Payload)), Ct);
     }
 
@@ -216,7 +216,7 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
         var result = await transport.SendAsync(message, redirectTo: null, stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         await _hub.Proxy.Received(1).SendCoreAsync("TestEvent", Arg.Is<object?[]>(arguments => arguments.Length == 1 && ReferenceEquals(arguments[0], message.Envelope.Payload)), stop.Token);
     }
 

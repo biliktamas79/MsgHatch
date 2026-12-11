@@ -42,31 +42,31 @@ public sealed class MsgHatchJson
 
     /// <summary>Writes a received message.</summary>
     /// <param name="message">The message.</param>
-    /// <returns>The UTF-8 JSON, or <see cref="Errors.SerializationFailed"/> for an unregistered type.</returns>
-    public ErrorOr<byte[]> Serialize(ReceivedMessage message)
+    /// <returns>The UTF-8 JSON, or <see cref="FailureTypes.SerializationFailed"/> for an unregistered type.</returns>
+    public FailureOr<byte[]> Serialize(ReceivedMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         var entry = FindFor(message.Type.Name, message.ContentVersion, message.GetType());
-        return entry.IsError
-            ? entry.Error
+        return entry.IsFailure
+            ? entry.Failure
             : Write((message, entry.Value), static (writer, state) => WriteReceived(writer, state.message, state.Value));
     }
 
     /// <summary>Writes an outgoing message with its route trace.</summary>
     /// <param name="message">The message.</param>
-    /// <returns>The UTF-8 JSON, or <see cref="Errors.SerializationFailed"/> for an unregistered type.</returns>
-    public ErrorOr<byte[]> Serialize(OutgoingMessage message)
+    /// <returns>The UTF-8 JSON, or <see cref="FailureTypes.SerializationFailed"/> for an unregistered type.</returns>
+    public FailureOr<byte[]> Serialize(OutgoingMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         var entry = FindFor(message.ContentType, message.ContentVersion, message.GetType());
-        if (entry.IsError)
+        if (entry.IsFailure)
         {
-            return entry.Error;
+            return entry.Failure;
         }
 
         var traceEntry = TraceEntryOf(message.Trace);
-        return traceEntry.IsError
-            ? traceEntry.Error
+        return traceEntry.IsFailure
+            ? traceEntry.Failure
             : Write(
                 (message, entry.Value, traceEntry.Value),
                 static (writer, state) => WriteOutgoing(writer, state.message, state.Item2, state.Item3));
@@ -77,21 +77,21 @@ public sealed class MsgHatchJson
     /// <c>$type</c>. The delivery queries give it as the trace of an outgoing message (D290).
     /// </summary>
     /// <param name="trace">The route trace.</param>
-    /// <returns>The JSON text, or <see cref="Errors.SerializationFailed"/> for an unregistered trace type.</returns>
-    internal ErrorOr<string> SerializeTrace(RouteTrace trace)
+    /// <returns>The JSON text, or <see cref="FailureTypes.SerializationFailed"/> for an unregistered trace type.</returns>
+    internal FailureOr<string> SerializeTrace(RouteTrace trace)
     {
         var entry = TraceEntryOf(trace);
-        return entry.IsError ? entry.Error : JsonSerializer.Serialize(trace, entry.Value!.ContentJsonTypeInfo);
+        return entry.IsFailure ? entry.Failure : JsonSerializer.Serialize(trace, entry.Value!.ContentJsonTypeInfo);
     }
 
     /// <summary>Reads a received message as its registered closed type.</summary>
     /// <param name="utf8Json">The UTF-8 JSON.</param>
     /// <returns>
     /// The message. A version that is newer than the code, an unknown content type, or an unknown enum value gives
-    /// <see cref="Errors.UnsupportedVersion"/>, so an older instance leaves the message to a newer one (A-8). Invalid JSON
-    /// gives <see cref="Errors.SerializationFailed"/>.
+    /// <see cref="FailureTypes.UnsupportedVersion"/>, so an older instance leaves the message to a newer one (A-8). Invalid JSON
+    /// gives <see cref="FailureTypes.SerializationFailed"/>.
     /// </returns>
-    public ErrorOr<ReceivedMessage> DeserializeReceived(ReadOnlySpan<byte> utf8Json)
+    public FailureOr<ReceivedMessage> DeserializeReceived(ReadOnlySpan<byte> utf8Json)
     {
         try
         {
@@ -109,10 +109,10 @@ public sealed class MsgHatchJson
     /// <param name="utf8Json">The UTF-8 JSON.</param>
     /// <returns>
     /// The message. A version that is newer than the code, an unknown content type, or an unknown enum value gives
-    /// <see cref="Errors.UnsupportedVersion"/>, so an older instance leaves the message to a newer one (A-8). A trace
-    /// discriminator with no version, or invalid JSON, gives <see cref="Errors.SerializationFailed"/>.
+    /// <see cref="FailureTypes.UnsupportedVersion"/>, so an older instance leaves the message to a newer one (A-8). A trace
+    /// discriminator with no version, or invalid JSON, gives <see cref="FailureTypes.SerializationFailed"/>.
     /// </returns>
-    public ErrorOr<OutgoingMessage> DeserializeOutgoing(ReadOnlySpan<byte> utf8Json)
+    public FailureOr<OutgoingMessage> DeserializeOutgoing(ReadOnlySpan<byte> utf8Json)
     {
         try
         {
@@ -135,16 +135,16 @@ public sealed class MsgHatchJson
     /// <param name="outgoingMessageId">The id of the outgoing message.</param>
     /// <param name="utf8Json">The UTF-8 JSON of the array.</param>
     /// <returns>
-    /// The tries in the order of the array, <see cref="Errors.UnsupportedVersion"/> for an unknown outcome, or
-    /// <see cref="Errors.SerializationFailed"/> for invalid JSON.
+    /// The tries in the order of the array, <see cref="FailureTypes.UnsupportedVersion"/> for an unknown outcome, or
+    /// <see cref="FailureTypes.SerializationFailed"/> for invalid JSON.
     /// </returns>
-    public static ErrorOr<IReadOnlyList<PublishTry>> DeserializeTries(Guid outgoingMessageId, ReadOnlySpan<byte> utf8Json)
+    public static FailureOr<IReadOnlyList<PublishTry>> DeserializeTries(Guid outgoingMessageId, ReadOnlySpan<byte> utf8Json)
     {
         try
         {
             var reader = new Utf8JsonReader(utf8Json);
             using var document = JsonDocument.ParseValue(ref reader);
-            return ErrorOr<IReadOnlyList<PublishTry>>.ForValue(
+            return FailureOr<IReadOnlyList<PublishTry>>.ForValue(
                 [.. document.RootElement.EnumerateArray().Select(publishTry => ReadTry(outgoingMessageId, publishTry))]);
         }
         catch (Exception exception) when (IsReadOrWriteFailure(exception))
@@ -168,49 +168,49 @@ public sealed class MsgHatchJson
             ProviderResponse = publishTry.TryGetProperty("providerResponse", out var providerResponse) ? providerResponse.GetString() : null,
         };
 
-    private ErrorOr<ReceivedMessage> ReadReceived(JsonElement root)
+    private FailureOr<ReceivedMessage> ReadReceived(JsonElement root)
     {
         var schemaVersion = ReadSchemaVersion(root);
-        if (schemaVersion.IsError)
+        if (schemaVersion.IsFailure)
         {
-            return schemaVersion.Error;
+            return schemaVersion.Failure;
         }
 
         var type = new MessageType(root.GetProperty("type").GetString()!);
         var contentVersion = root.GetProperty("contentVersion").GetInt32();
-        var entry = Find(type.Name, contentVersion, Errors.UnsupportedVersion);
-        if (entry.IsError)
+        var entry = Find(type.Name, contentVersion, FailureTypes.UnsupportedVersion);
+        if (entry.IsFailure)
         {
-            return entry.Error;
+            return entry.Failure;
         }
 
         var header = new ReceivedHeader(
             schemaVersion.Value, ReadDelivery(root.GetProperty("delivery")), ReadTenant(root.GetProperty("tenant")), type,
             contentVersion, ReadFlags(root.GetProperty("flags")), root.GetProperty("traceParent").GetString());
         var content = ReadContent(root.GetProperty("event"), entry.Value);
-        return ErrorOr<ReceivedMessage>.ForValue(ReceivedShapeOf(entry.Value).Create(header, content));
+        return FailureOr<ReceivedMessage>.ForValue(ReceivedShapeOf(entry.Value).Create(header, content));
     }
 
-    private ErrorOr<OutgoingMessage> ReadOutgoing(JsonElement root)
+    private FailureOr<OutgoingMessage> ReadOutgoing(JsonElement root)
     {
         var schemaVersion = ReadSchemaVersion(root);
-        if (schemaVersion.IsError)
+        if (schemaVersion.IsFailure)
         {
-            return schemaVersion.Error;
+            return schemaVersion.Failure;
         }
 
         var contentType = root.GetProperty("contentType").GetString()!;
         var contentVersion = root.GetProperty("contentVersion").GetInt32();
-        var entry = Find(contentType, contentVersion, Errors.UnsupportedVersion);
-        if (entry.IsError)
+        var entry = Find(contentType, contentVersion, FailureTypes.UnsupportedVersion);
+        if (entry.IsFailure)
         {
-            return entry.Error;
+            return entry.Failure;
         }
 
         var trace = ReadTrace(root.GetProperty("trace"));
-        if (trace.IsError)
+        if (trace.IsFailure)
         {
-            return trace.Error;
+            return trace.Failure;
         }
 
         var header = new OutgoingHeader(
@@ -219,14 +219,14 @@ public sealed class MsgHatchJson
             new ChannelId(root.GetProperty("channel").GetString()!), ReadTarget(root.GetProperty("target")), contentType,
             contentVersion, ReadFlags(root.GetProperty("flags")), root.GetProperty("traceParent").GetString(), trace.Value);
         var content = ReadContent(root.GetProperty("envelope"), entry.Value);
-        return ErrorOr<OutgoingMessage>.ForValue(OutgoingShapeOf(entry.Value).Create(header, content));
+        return FailureOr<OutgoingMessage>.ForValue(OutgoingShapeOf(entry.Value).Create(header, content));
     }
 
-    private ErrorOr<RouteTrace?> ReadTrace(JsonElement element)
+    private FailureOr<RouteTrace?> ReadTrace(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Null)
         {
-            return ErrorOr<RouteTrace?>.ForValue(null);
+            return FailureOr<RouteTrace?>.ForValue(null);
         }
 
         var discriminator = element.GetProperty("$type").GetString() ?? string.Empty;
@@ -237,10 +237,10 @@ public sealed class MsgHatchJson
             return UnknownTraceDiscriminator(discriminator);
         }
 
-        var entry = Find(discriminator[..separator], version, Errors.UnsupportedVersion);
-        if (entry.IsError)
+        var entry = Find(discriminator[..separator], version, FailureTypes.UnsupportedVersion);
+        if (entry.IsFailure)
         {
-            return entry.Error;
+            return entry.Failure;
         }
 
         return ReadParsedPart(element, entry.Value) is RouteTrace trace
@@ -250,10 +250,10 @@ public sealed class MsgHatchJson
 
     /// <summary>
     /// Finds the entry of a content type and its version. An unregistered content type gives <paramref name="unregistered"/>:
-    /// <see cref="Errors.UnsupportedVersion"/> for a read, because a newer version of the code can write it (A-8), and
-    /// <see cref="Errors.SerializationFailed"/> for a write.
+    /// <see cref="FailureTypes.UnsupportedVersion"/> for a read, because a newer version of the code can write it (A-8), and
+    /// <see cref="FailureTypes.SerializationFailed"/> for a write.
     /// </summary>
-    private ErrorOr<ContentTypeEntry> Find(string contentType, int version, ErrorType unregistered)
+    private FailureOr<ContentTypeEntry> Find(string contentType, int version, FailureType unregistered)
     {
         if (_registry.TryFind(contentType, version, out var entry))
         {
@@ -262,17 +262,17 @@ public sealed class MsgHatchJson
 
         if (!_newestVersions.TryGetValue(contentType, out var newest))
         {
-            return new Error(
+            return new Failure(
                 unregistered,
                 $"The content type {contentType}@{version} is not registered. Register it with {RegisterMethodOf(contentType)}.");
         }
 
         return version > newest
-            ? new Error(
-                Errors.UnsupportedVersion,
+            ? new Failure(
+                FailureTypes.UnsupportedVersion,
                 $"The version {version} of the content type {contentType} is newer than the newest version {newest} that this code registers. Update this host to code that registers version {version}.")
-            : new Error(
-                Errors.SerializationFailed,
+            : new Failure(
+                FailureTypes.SerializationFailed,
                 $"The version {version} of the content type {contentType} is not registered. This code registers versions up to {newest}. Register version {version} with {UpgradeMethodOf(contentType)}.");
     }
 
@@ -283,42 +283,42 @@ public sealed class MsgHatchJson
 
     private static bool IsTraceType(string contentType) => contentType.StartsWith("Trace:", StringComparison.Ordinal);
 
-    private ErrorOr<ContentTypeEntry> FindFor(string contentType, int version, Type messageType)
+    private FailureOr<ContentTypeEntry> FindFor(string contentType, int version, Type messageType)
     {
-        var entry = Find(contentType, version, Errors.SerializationFailed);
+        var entry = Find(contentType, version, FailureTypes.SerializationFailed);
         return entry.IsSuccess && entry.Value.ClrType != messageType
-            ? new Error(
-                Errors.SerializationFailed,
+            ? new Failure(
+                FailureTypes.SerializationFailed,
                 $"The content type {contentType}@{version} must be registered for the type {messageType.Name}. It is registered for the type {entry.Value.ClrType.Name}.")
             : entry;
     }
 
-    private ErrorOr<ContentTypeEntry?> TraceEntryOf(RouteTrace? trace)
+    private FailureOr<ContentTypeEntry?> TraceEntryOf(RouteTrace? trace)
     {
         if (trace is null)
         {
-            return ErrorOr<ContentTypeEntry?>.ForValue(null);
+            return FailureOr<ContentTypeEntry?>.ForValue(null);
         }
 
         return _traceEntries.TryGetValue(trace.GetType(), out var entry)
             ? entry
-            : new Error(Errors.SerializationFailed, $"The route trace type {trace.GetType().Name} is not registered. Register it with AddTraceType.");
+            : new Failure(FailureTypes.SerializationFailed, $"The route trace type {trace.GetType().Name} is not registered. Register it with AddTraceType.");
     }
 
-    private static ErrorOr<int> ReadSchemaVersion(JsonElement root)
+    private static FailureOr<int> ReadSchemaVersion(JsonElement root)
     {
         var version = root.GetProperty("schemaVersion").GetInt32();
         return version switch
         {
-            > _currentSchemaVersion => new Error(
-                Errors.UnsupportedVersion,
+            > _currentSchemaVersion => new Failure(
+                FailureTypes.UnsupportedVersion,
                 $"The schema version {version} is newer than the schema version {_currentSchemaVersion} of this code. Update this host to a newer version of MsgHatch."),
-            < 1 => new Error(Errors.SerializationFailed, $"schemaVersion must be 1 or more. It is {version}."),
+            < 1 => new Failure(FailureTypes.SerializationFailed, $"schemaVersion must be 1 or more. It is {version}."),
             _ => version,
         };
     }
 
-    private static ErrorOr<byte[]> Write<TState>(TState state, Action<Utf8JsonWriter, TState> write)
+    private static FailureOr<byte[]> Write<TState>(TState state, Action<Utf8JsonWriter, TState> write)
     {
         try
         {
@@ -464,7 +464,7 @@ public sealed class MsgHatchJson
 
     /// <summary>
     /// Reads the name of an enum value. A name that this code does not know throws <see cref="InvalidDataException"/>, which
-    /// gives <see cref="Errors.UnsupportedVersion"/>, because a newer version of MsgHatch can write it (A-8).
+    /// gives <see cref="FailureTypes.UnsupportedVersion"/>, because a newer version of MsgHatch can write it (A-8).
     /// </summary>
     private static T ValueOf<T>(string name)
         where T : struct, Enum =>
@@ -501,14 +501,14 @@ public sealed class MsgHatchJson
     /// (D498). It also gives the position for an error of the parse of the stored bytes, and not for an error of the read of
     /// a parsed part (D529). Each other type keeps its message.
     /// </summary>
-    private static Error SerializationFailed(Exception exception) =>
+    private static Failure SerializationFailed(Exception exception) =>
         new(
-            exception is InvalidDataException ? Errors.UnsupportedVersion : Errors.SerializationFailed,
+            exception is InvalidDataException ? FailureTypes.UnsupportedVersion : FailureTypes.SerializationFailed,
             exception is JsonException json ? StoreErrorTexts.OfJson(json) : exception.Message,
             exception);
 
-    private static Error UnknownTraceDiscriminator(string discriminator) =>
-        new(Errors.SerializationFailed, $"The route trace discriminator '{discriminator}' is not registered. Register its trace type with AddTraceType.");
+    private static Failure UnknownTraceDiscriminator(string discriminator) =>
+        new(FailureTypes.SerializationFailed, $"The route trace discriminator '{discriminator}' is not registered. Register its trace type with AddTraceType.");
 
     private static ReceivedShape ReceivedShapeOf(ContentTypeEntry entry) =>
         entry.Shape as ReceivedShape

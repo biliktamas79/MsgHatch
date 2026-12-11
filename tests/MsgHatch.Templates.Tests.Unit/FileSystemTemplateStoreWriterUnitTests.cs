@@ -90,7 +90,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         const string scope = "open";
         const string firstText = "First";
         var first = await Store.SaveAsync(ALookup(scope: scope), firstText, 0, Ct);
-        ErrorOr<TemplateEntry> result;
+        FailureOr<TemplateEntry> result;
 
         // Act
         using (new FileStream(PathOf(scope), FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -102,7 +102,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         var source = await Store.FindAsync(ALookup(scope: scope), Ct);
         Assert.Equal(
             (503, firstText, 1),
-            (result.Error?.Type.Code, source.Value?.Text, Directory.EnumerateFiles(Path.Combine(folder.Root, scope)).Count()));
+            (result.Failure?.Type.Code, source.Value?.Text, Directory.EnumerateFiles(Path.Combine(folder.Root, scope)).Count()));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         var result = await Store.SaveAsync(ALookup(scope: string.Empty), "Text", 0, Ct);
 
         // Assert
-        Assert.Equal((400, false), (result.Error?.Type.Code, File.Exists(PathOf())));
+        Assert.Equal((400, false), (result.Failure?.Type.Code, File.Exists(PathOf())));
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows blocks a delete of a file that a reader holds open.");
         const string scope = "held";
         await Store.SaveAsync(ALookup(scope: scope), "First", 0, Ct);
-        Error? error;
+        Failure? error;
 
         // Act
         using (new FileStream(PathOf(scope), FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -154,7 +154,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         var result = await Store.FindAsync(ALookup(scope: string.Empty), Ct);
 
         // Assert
-        Assert.Equal((false, null), (result.IsError, result.Value));
+        Assert.Equal((false, null), (result.IsFailure, result.Value));
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         var entries = await Store.ListAsync(new TemplateQuery(Scope: "unlisted"), Ct);
 
         // Assert
-        Assert.Equal(503, entries.Error?.Type.Code);
+        Assert.Equal(503, entries.Failure?.Type.Code);
     }
 
     private string PathOf(string? folderName = null) =>

@@ -76,7 +76,7 @@ public abstract partial class TenantRegistryStoreTestsBase<TStore>
         var error = await Store.SaveTenantAsync(other, Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, error?.Type);
+        Assert.Equal(FailureTypes.Conflict, error?.Type);
         Assert.Equal(stored, await StoredAsync(North));
     }
 
@@ -109,7 +109,7 @@ public abstract partial class TenantRegistryStoreTestsBase<TStore>
         var error = await Store.SaveTenantAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((row, (Error?)null, entry, entry), (row, error, await StoredAsync(tenant), Assert.Single(await AllAsync())));
+        Assert.Equal((row, (Failure?)null, entry, entry), (row, error, await StoredAsync(tenant), Assert.Single(await AllAsync())));
     }
 
     [Theory]

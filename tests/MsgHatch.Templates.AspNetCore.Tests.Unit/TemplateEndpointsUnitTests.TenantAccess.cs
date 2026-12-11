@@ -41,8 +41,8 @@ public sealed partial class TemplateEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0, 0),
-            (response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, host.T2Manager.ReceivedCalls().Count(), host.Manager.ReceivedCalls().Count()));
+            (HttpStatusCode.Forbidden, (int?)FailureTypes.Rejected.Code, 0, 0),
+            (response.StatusCode, (await ProblemOf(response)).FailureType?.Code, host.T2Manager.ReceivedCalls().Count(), host.Manager.ReceivedCalls().Count()));
     }
 
     [Theory]
@@ -57,8 +57,8 @@ public sealed partial class TemplateEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (row, HttpStatusCode.Forbidden, (int?)Errors.Rejected.Code, 0),
-            (row, response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
+            (row, HttpStatusCode.Forbidden, (int?)FailureTypes.Rejected.Code, 0),
+            (row, response.StatusCode, (await ProblemOf(response)).FailureType?.Code, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
     }
 
     [Theory]
@@ -115,29 +115,29 @@ public sealed partial class TemplateEndpointsUnitTests
         // Arrange
         await using var host = await TemplateEndpointHost.StartAsync(
             TemplateEndpointHost.AllowEachTenant,
-            static services => services.AddSingleton(ASourceThatFails(new Error(Errors.Unavailable, "The tenant database is down."))));
+            static services => services.AddSingleton(ASourceThatFails(new Failure(FailureTypes.Unavailable, "The tenant database is down."))));
 
         // Act
         var response = await host.Client.SendAsync(RequestOf("GET", "/templates?tenantId=t2", null), Ct);
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.ServiceUnavailable, (int?)Errors.Unavailable.Code, 0),
-            (response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, host.T2Manager.ReceivedCalls().Count()));
+            (HttpStatusCode.ServiceUnavailable, (int?)FailureTypes.Unavailable.Code, 0),
+            (response.StatusCode, (await ProblemOf(response)).FailureType?.Code, host.T2Manager.ReceivedCalls().Count()));
     }
 
     private static ITenantSource ASourceWithOnly(TenantId tenant)
     {
         var source = Substitute.For<ITenantSource>();
-        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
-        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(false)));
+        source.ContainsAsync(tenant, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
         return source;
     }
 
-    private static ITenantSource ASourceThatFails(Error error)
+    private static ITenantSource ASourceThatFails(Failure error)
     {
         var source = Substitute.For<ITenantSource>();
-        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(error)));
+        source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForFailure(error)));
         return source;
     }
 
@@ -157,8 +157,8 @@ public sealed partial class TemplateEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
-            (response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0, 0),
+            (response.StatusCode, (await ProblemOf(response)).FailureType?.Code, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public sealed partial class TemplateEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
-            (response.StatusCode, (await ProblemOf(response)).ErrorType?.Code, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0, 0),
+            (response.StatusCode, (await ProblemOf(response)).FailureType?.Code, asked, host.T2Manager.ReceivedCalls().Count() + host.Manager.ReceivedCalls().Count()));
     }
 }

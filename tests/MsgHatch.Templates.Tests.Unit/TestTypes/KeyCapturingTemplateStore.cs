@@ -9,6 +9,6 @@ public sealed class KeyCapturingTemplateStore(TenantKey key) : ITemplateStore
 {
     public TenantKey Key { get; } = key;
 
-    public ValueTask<ErrorOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(null));
+    public ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(null));
 }

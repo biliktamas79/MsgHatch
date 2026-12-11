@@ -23,7 +23,7 @@ public sealed partial class ChannelHealthCheckUnitTests
         // Arrange
         DownChannelsGive();
         MarksChangeTheStoredState();
-        var transport = ATransportWhoseCheckGives(new Error(Errors.Unavailable));
+        var transport = ATransportWhoseCheckGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: transport);
         await provider.CheckAsync(_name, Ct);
 
@@ -80,7 +80,7 @@ public sealed partial class ChannelHealthCheckUnitTests
     {
         // Arrange
         DownChannelsGive();
-        var answer = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<Failure?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var transport = ATransportWhoseCheckWaitsFor(answer, started);
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: transport);
@@ -101,7 +101,7 @@ public sealed partial class ChannelHealthCheckUnitTests
         // Arrange
         DownChannelsGive();
         MarksChangeTheStoredState();
-        var transport = ATransportWhoseCheckGives(new Error(Errors.Unavailable));
+        var transport = ATransportWhoseCheckGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: transport);
         await provider.CheckAsync(_name, Ct);
         await provider.CheckUntilAsync(_name, static entry => entry.Data["state"] is "Errors", Ct);
@@ -120,7 +120,7 @@ public sealed partial class ChannelHealthCheckUnitTests
         // Arrange
         DownChannelsGive();
         MarksChangeTheStoredState();
-        var transport = ATransportWhoseCheckGives(new Error(Errors.Unavailable), (Error?)null);
+        var transport = ATransportWhoseCheckGives(new Failure(FailureTypes.Unavailable), (Failure?)null);
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: transport);
         await provider.CheckAsync(_name, Ct);
         await provider.CheckUntilAsync(_name, static entry => entry.Data["state"] is "Errors", Ct);
@@ -232,7 +232,7 @@ public sealed partial class ChannelHealthCheckUnitTests
         // Arrange
         DownChannelsGive(DownForErrors(TestChannel.Id));
         ChannelChecksStart();
-        var transport = ATransportWhoseCheckGives(new Error(Errors.Unavailable));
+        var transport = ATransportWhoseCheckGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: transport);
         _doubles.Time.Advance(TimeSpan.FromMinutes(1));
         await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
@@ -300,12 +300,12 @@ public sealed partial class ChannelHealthCheckUnitTests
         _doubles.Store.SetChannelDownAsync(default!, default).ReturnsForAnyArgs(call =>
         {
             DownChannelsGive(call.Arg<ChannelDown>());
-            return ValueTask.FromResult(ErrorOr<bool>.ForValue(true));
+            return ValueTask.FromResult(FailureOr<bool>.ForValue(true));
         });
         _doubles.Store.SetChannelUpAsync(default, default, default, default).ReturnsForAnyArgs(_ =>
         {
             DownChannelsGive();
-            return ValueTask.FromResult(ErrorOr<bool>.ForValue(true));
+            return ValueTask.FromResult(FailureOr<bool>.ForValue(true));
         });
     }
 
@@ -332,17 +332,17 @@ public sealed partial class ChannelHealthCheckUnitTests
             call =>
             {
                 firstCall.TrySetResult(call.Arg<CancellationToken>());
-                return new ValueTask<Error?>(WaitForTheTokenAsync(call.Arg<CancellationToken>()));
+                return new ValueTask<Failure?>(WaitForTheTokenAsync(call.Arg<CancellationToken>()));
             },
             call =>
             {
                 secondCall.TrySetResult();
-                return new ValueTask<Error?>(WaitForTheTokenAsync(call.Arg<CancellationToken>()));
+                return new ValueTask<Failure?>(WaitForTheTokenAsync(call.Arg<CancellationToken>()));
             });
         return transport;
     }
 
-    private static async Task<Error?> WaitForTheTokenAsync(CancellationToken ct)
+    private static async Task<Failure?> WaitForTheTokenAsync(CancellationToken ct)
     {
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct);
         return null;
@@ -353,8 +353,8 @@ public sealed partial class ChannelHealthCheckUnitTests
     {
         var transport = TestTransports.For(TestChannel.Id);
         transport.CheckHealthAsync(default).ReturnsForAnyArgs(
-            static ValueTask<Error?> (_) => throw new InvalidOperationException("defective provider"),
-            ValueTask<Error?> (_) =>
+            static ValueTask<Failure?> (_) => throw new InvalidOperationException("defective provider"),
+            ValueTask<Failure?> (_) =>
             {
                 secondCall.TrySetResult();
                 throw new InvalidOperationException("defective provider");
@@ -363,7 +363,7 @@ public sealed partial class ChannelHealthCheckUnitTests
     }
 
     private void ChannelChecksStart() =>
-        _doubles.Store.TryStartChannelCheckAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        _doubles.Store.TryStartChannelCheckAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
 
     private static ITransport ATransportWhoseSendThrows()
     {
@@ -373,20 +373,20 @@ public sealed partial class ChannelHealthCheckUnitTests
     }
 
     /// <summary>A transport whose checks give the results in turn, and the last result for each later check.</summary>
-    private static ITransport ATransportWhoseCheckGives(Error? health, params Error?[] then)
+    private static ITransport ATransportWhoseCheckGives(Failure? health, params Failure?[] then)
     {
         var transport = TestTransports.For(TestChannel.Id);
         transport.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(health), [.. then.Select(static next => ValueTask.FromResult(next))]);
         return transport;
     }
 
-    private static ITransport ATransportWhoseCheckWaitsFor(TaskCompletionSource<Error?> answer, TaskCompletionSource started)
+    private static ITransport ATransportWhoseCheckWaitsFor(TaskCompletionSource<Failure?> answer, TaskCompletionSource started)
     {
         var transport = TestTransports.For(TestChannel.Id);
         transport.CheckHealthAsync(default).ReturnsForAnyArgs(_ =>
         {
             started.TrySetResult();
-            return new ValueTask<Error?>(answer.Task);
+            return new ValueTask<Failure?>(answer.Task);
         });
         return transport;
     }

@@ -22,20 +22,20 @@ public static class DemoPublisher
         PublishRequest request, IOptions<DemoDataOptions> data, INotificationService notifications, CancellationToken ct)
     {
         var target = TargetOf(data.Value, request);
-        if (target.IsError)
+        if (target.IsFailure)
         {
-            return DemoProblems.Of(target.Error);
+            return DemoProblems.Of(target.Failure);
         }
 
         var id = Guid.NewGuid();
         var (tenant, deliveryTarget) = target.Value;
         var result = await notifications.ProcessAsync(new DemoNotice(deliveryTarget, request.Text ?? string.Empty), new MessageContext(id, tenant), ct);
-        return result.IsError
-            ? DemoProblems.Of(result.Error)
+        return result.IsFailure
+            ? DemoProblems.Of(result.Failure)
             : Results.Ok(new PublishResponse(id, ExpectedPanes.Of(tenant.Value, deliveryTarget, request.Panes ?? [])));
     }
 
-    private static ErrorOr<(TenantId Tenant, DeliveryTarget Target)> TargetOf(DemoDataOptions data, PublishRequest request)
+    private static FailureOr<(TenantId Tenant, DeliveryTarget Target)> TargetOf(DemoDataOptions data, PublishRequest request)
     {
         var tenant = data.FindTenant(request.Tenant);
         var known = request.Level switch
@@ -47,7 +47,7 @@ public static class DemoPublisher
         };
         return known
             ? (new TenantId(tenant!.Id), new DeliveryTarget(request.Level, request.TargetId ?? string.Empty))
-            : new Error(Errors.NotFound, "The tenant has no such target.");
+            : new Failure(FailureTypes.NotFound, "The tenant has no such target.");
     }
 }
 

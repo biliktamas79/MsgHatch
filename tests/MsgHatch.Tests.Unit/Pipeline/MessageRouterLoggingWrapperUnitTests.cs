@@ -23,7 +23,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     {
         // Arrange
         IReadOnlyList<MessageRoute> routes = [TestRoutes.ARoute("u1"), TestRoutes.ARoute("u2")];
-        var inner = ARouter(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue(routes));
+        var inner = ARouter(FailureOr<IReadOnlyList<MessageRoute>>.ForValue(routes));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -40,7 +40,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     public async Task RouteAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var inner = ARouter(error);
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
@@ -50,7 +50,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
         var result = await RouteAsync(scope.ServiceProvider, message);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         _ = inner.Received(1).RouteAsync(message, Ct);
     }
 
@@ -58,7 +58,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     public async Task RouteAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = ARouter(new Error(Errors.Unavailable));
+        var inner = ARouter(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -76,7 +76,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     public async Task RouteAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = ARouter(new Error(Errors.ValidationFailed));
+        var inner = ARouter(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -94,7 +94,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     public async Task RouteAsync_TenantServiceOfAKey_LogsTheTenantOfTheKey()
     {
         // Arrange
-        var inner = ARouter(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]));
+        var inner = ARouter(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -112,7 +112,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     public async Task RouteAsync_TestMessage_NoLogRecordContainsTheChannelAddress()
     {
         // Arrange
-        var inner = ARouter(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([TestRoutes.ARoute(address: _address)]));
+        var inner = ARouter(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([TestRoutes.ARoute(address: _address)]));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -130,7 +130,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     public async Task WithRouter_EnableLoggingFalse_RegistersNoLoggingWrapper()
     {
         // Arrange
-        var inner = ARouter(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]));
+        var inner = ARouter(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]));
         await using var provider = BuildWith(inner, enableLogging: false);
         await using var scope = provider.CreateAsyncScope();
 
@@ -141,7 +141,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
         Assert.Same(inner, router);
     }
 
-    private static IMessageRouter<TestEvent> ARouter(ErrorOr<IReadOnlyList<MessageRoute>> result)
+    private static IMessageRouter<TestEvent> ARouter(FailureOr<IReadOnlyList<MessageRoute>> result)
     {
         var router = Substitute.For<IMessageRouter<TestEvent>>();
         router.RouteAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
@@ -151,7 +151,7 @@ public sealed class MessageRouterLoggingWrapperUnitTests
     private static ReceivedMessage<TestEvent> AMessage() =>
         TestMessages.AReceivedMessage(new TestEvent(_address), _t1.Tenant, flags: MessageFlags.Test);
 
-    private static ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(IServiceProvider scope, ReceivedMessage<TestEvent> message) =>
+    private static ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(IServiceProvider scope, ReceivedMessage<TestEvent> message) =>
         scope.GetRequiredKeyedService<IMessageRouter<TestEvent>>(_t1).RouteAsync(message, Ct);
 
     private static ServiceProvider BuildWith(IMessageRouter<TestEvent> inner, bool enableLogging = true)

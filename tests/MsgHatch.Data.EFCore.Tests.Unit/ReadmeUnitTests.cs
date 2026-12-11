@@ -62,7 +62,7 @@ public sealed class ReadmeUnitTests
         // Assert
         var classifier = Assert.Single(provider.GetServices<IExceptionClassifier<MsgHatchDbContext>>());
         Assert.Equal(
-            (Errors.Rejected, (ErrorType?)null),
+            (FailureTypes.Rejected, (FailureType?)null),
             (classifier.Classify(new DbUpdateException("update", new SqliteException("read-only", 8))), classifier.Classify(new SqliteException("busy", 5))));
     }
 

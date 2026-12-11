@@ -98,7 +98,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         var error = await TenantStore(T1).AddAsync(batch, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -305,7 +305,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
@@ -381,7 +381,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         var page = await TenantStore(T1).QueryAsync(query, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, page.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, page.Failure?.Type);
     }
 
     private Task<List<BsonDocument>> DocumentsAsync() => Database.DocumentsAsync(MongoDbOutboxStore.CollectionName, Ct);

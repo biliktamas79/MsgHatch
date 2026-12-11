@@ -9,7 +9,7 @@ namespace MsgHatch.Data.FileSystem;
 /// <summary>
 /// The JSON of a state row file and of a registry entry file with the version of its format (D376): the object of the
 /// row or the entry with the first property <c>schemaVersion</c>. A file with no version is version 1. A newer version
-/// gives <see cref="MsgHatch.Domain.Failures.Errors.UnsupportedVersion"/> through <see cref="FileFailures"/>, so an older
+/// gives <see cref="MsgHatch.Domain.Failures.FailureTypes.UnsupportedVersion"/> through <see cref="FileFailures"/>, so an older
 /// instance never writes its format over a newer file.
 /// </summary>
 internal static class VersionedFile

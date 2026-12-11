@@ -27,7 +27,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     public async Task CompleteAsync_InnerError_ReturnsTheSameError(bool enableLogging)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<IInboxDispatchStore>();
         var message = TrafficMessages.AReceivedMessage();
         inner.CompleteAsync(message, _now, Ct).Returns(expected);
@@ -47,7 +47,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     public async Task FailAsync_InnerError_ReturnsTheSameError(bool enableLogging)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<IInboxDispatchStore>();
         var message = TrafficMessages.AReceivedMessage();
         inner.FailAsync(message, "boom", _now, _now, Ct).Returns(expected);
@@ -123,7 +123,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     public async Task CheckHealthAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<IInboxDispatchStore>();
         inner.CheckHealthAsync(Ct).Returns(expected);
         await using var provider = BuildWith(inner, enableLogging: false);

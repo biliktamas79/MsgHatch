@@ -197,7 +197,7 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
 
         // Assert
         Assert.Equal([["1"]], terminated);
-        Assert.Equal(Errors.Unavailable, (await CompletedAsync(waiting))?.Type);
+        Assert.Equal(FailureTypes.Unavailable, (await CompletedAsync(waiting))?.Type);
         _time.Advance(_pauseBeforeTheNextListen);
         await ListensAsync(Signal);
         Assert.Equal(
@@ -280,7 +280,7 @@ public sealed class PostgreSqlDispatchSignalIntegTests : DispatchSignalTestsBase
         return TimeProvider.System.GetElapsedTime(start);
     }
 
-    private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
+    private static Task<Failure?> CompletedAsync(ValueTask<Failure?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
     /// <summary>

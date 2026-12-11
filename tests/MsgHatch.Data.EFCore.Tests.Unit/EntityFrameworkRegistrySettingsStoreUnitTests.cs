@@ -42,7 +42,7 @@ public sealed class EntityFrameworkRegistrySettingsStoreUnitTests : RegistrySett
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, entries.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, entries.Failure?.Type));
     }
 
     [Fact]
@@ -55,8 +55,8 @@ public sealed class EntityFrameworkRegistrySettingsStoreUnitTests : RegistrySett
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        var exception = Assert.IsAssignableFrom<JsonException>(entries.Error?.Exception);
-        var message = Assert.IsType<string>(entries.Error?.Message);
+        var exception = Assert.IsAssignableFrom<JsonException>(entries.Failure?.Exception);
+        var message = Assert.IsType<string>(entries.Failure?.Message);
         Assert.Equal(
             (true, false),
             (Regex.IsMatch(message, $@"^{exception.GetType().Name} \(line 0, byte \d+\)$"), message.Contains("marker-7f3a", StringComparison.Ordinal)));
@@ -67,14 +67,14 @@ public sealed class EntityFrameworkRegistrySettingsStoreUnitTests : RegistrySett
     {
         // Arrange
         var store = new EntityFrameworkRegistrySettingsStore(
-            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorType: Errors.Rejected))));
+            _database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(new SqliteTestDialect(errorType: FailureTypes.Rejected))));
         _database.Execute("INSERT INTO ChannelEntry VALUES ('not a name!', NULL, NULL, 1, 1, '2030-01-01 00:00:00')");
 
         // Act
         var entries = await store.GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, entries.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, entries.Failure?.Type);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class EntityFrameworkRegistrySettingsStoreUnitTests : RegistrySett
         var error = await store.SaveChannelEntryAsync(AChannelEntry(), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 1), (error?.Type, missingDatabase.Opens));
+        Assert.Equal((FailureTypes.Unavailable, 1), (error?.Type, missingDatabase.Opens));
     }
 
     [Fact]
@@ -101,6 +101,6 @@ public sealed class EntityFrameworkRegistrySettingsStoreUnitTests : RegistrySett
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 }

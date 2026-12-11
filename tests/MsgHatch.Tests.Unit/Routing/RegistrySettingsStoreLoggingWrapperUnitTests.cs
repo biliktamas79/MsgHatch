@@ -35,7 +35,7 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
     public async Task Member_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AStoreOf(expected);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IRegistrySettingsStore>();
@@ -54,7 +54,7 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
     public async Task Member_PermanentError_LogsAnErrorWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.Conflict));
+        var inner = AStoreOf(new Failure(FailureTypes.Conflict));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IRegistrySettingsStore>();
 
@@ -72,7 +72,7 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
     public async Task Member_Cancelled_LogsAnInformationRecordWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.OperationCancelled));
+        var inner = AStoreOf(new Failure(FailureTypes.OperationCancelled));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IRegistrySettingsStore>();
 
@@ -99,7 +99,7 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(((Error?)null, LogLevel.Debug, eventId), (error, record.Level, record.Id.Id));
+        Assert.Equal(((Failure?)null, LogLevel.Debug, eventId), (error, record.Level, record.Id.Id));
         AssertOneInnerCallWithTheArgumentsOfCallAsync(inner, member);
     }
 
@@ -109,7 +109,7 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
         // Arrange
         var entries = new RegistryEntries([AChannelEntry(), AChannelEntry() with { Channel = new ChannelId("SignalR") }], [AMessageTypeEntry()]);
         var inner = AStoreOf(error: null);
-        inner.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(entries)));
+        inner.GetEntriesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(entries)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IRegistrySettingsStore>();
 
@@ -179,7 +179,7 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+        var expected = new Failure(FailureTypes.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
         var inner = AStoreOf(expected);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IRegistrySettingsStore>();
@@ -200,7 +200,7 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)"));
+        var inner = AStoreOf(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IRegistrySettingsStore>();
 
@@ -225,9 +225,9 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
     private static MessageTypeEntry AMessageTypeEntry() =>
         new(new MessageType("A"), _displayName, _description, Enabled: true, [new ChannelId("Email")], Revision: 1, TestHost.Start.UtcDateTime);
 
-    private static async Task<Error?> CallAsync(IRegistrySettingsStore store, string member) => member switch
+    private static async Task<Failure?> CallAsync(IRegistrySettingsStore store, string member) => member switch
     {
-        nameof(IRegistrySettingsStore.GetEntriesAsync) => (await store.GetEntriesAsync(Ct)).Error,
+        nameof(IRegistrySettingsStore.GetEntriesAsync) => (await store.GetEntriesAsync(Ct)).Failure,
         nameof(IRegistrySettingsStore.SaveChannelEntryAsync) => await store.SaveChannelEntryAsync(AChannelEntry(), Ct),
         nameof(IRegistrySettingsStore.SaveMessageTypeEntryAsync) => await store.SaveMessageTypeEntryAsync(AMessageTypeEntry(), Ct),
         nameof(IRegistrySettingsStore.DeleteChannelEntryAsync) => await store.DeleteChannelEntryAsync(new ChannelId("Email"), Ct),
@@ -257,12 +257,12 @@ public sealed class RegistrySettingsStoreLoggingWrapperUnitTests
         }
     }
 
-    private static IRegistrySettingsStore AStoreOf(Error? error)
+    private static IRegistrySettingsStore AStoreOf(Failure? error)
     {
         var store = Substitute.For<IRegistrySettingsStore>();
         store.GetEntriesAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<RegistryEntries>.ForValue(new RegistryEntries([], []))
-            : ErrorOr<RegistryEntries>.ForError(error)));
+            ? FailureOr<RegistryEntries>.ForValue(new RegistryEntries([], []))
+            : FailureOr<RegistryEntries>.ForFailure(error)));
         store.SaveChannelEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         store.SaveMessageTypeEntryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         store.DeleteChannelEntryAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(error));

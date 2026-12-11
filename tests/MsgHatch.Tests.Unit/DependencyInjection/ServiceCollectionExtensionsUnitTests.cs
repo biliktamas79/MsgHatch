@@ -295,8 +295,8 @@ public sealed class ServiceCollectionExtensionsUnitTests
 
     private sealed class OtherDispatchSignal : IDispatchSignal
     {
-        public ValueTask<Error?> NotifyAsync(DispatchTopic topic, CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+        public ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 
-        public ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+        public ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
     }
 }

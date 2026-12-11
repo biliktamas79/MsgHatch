@@ -87,7 +87,7 @@ public sealed class ExampleSetupUnitTests : IDisposable
         await using var scope = provider.CreateAsyncScope();
         var optOut = new SubscriptionDraft(
             SubscriptionOwner.ForUser(UserId.From(2)), new MessageType("E"), SubscriptionKind.OptOut, Channel: null, Settings: null);
-        Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(optOut, Ct)).IsError);
+        Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(optOut, Ct)).IsFailure);
 
         // Act
         var after = await provider.ProcessAsync(new EventE([2], null, "e"));
@@ -105,7 +105,7 @@ public sealed class ExampleSetupUnitTests : IDisposable
         await using var scope = provider.CreateAsyncScope();
         var subscription = new SubscriptionDraft(SubscriptionOwner.ForCompany(CompanyId.From(ExampleScenario.Acme)), new MessageType("A"),
             SubscriptionKind.Channel, SignalRChannel.Id, new SignalRChannelSettings());
-        Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(subscription, Ct)).IsError);
+        Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(subscription, Ct)).IsFailure);
 
         // Act
         await provider.ProcessAsync(new EventA(null, ExampleScenario.Acme, "a"));
@@ -305,7 +305,7 @@ public sealed class ExampleSetupUnitTests : IDisposable
         await provider.SaveTenantsAsync(tenant.Value);
         await using var scope = provider.CreateAsyncScope();
         Assert.Null(await ExampleProcess.DirectoryOf(scope.ServiceProvider, key).SaveUserAsync(new ExampleUser(1, CompanyId: null, "en", email), Ct));
-        Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, key).CreateAsync(ExampleScenario.Subscriptions[0], Ct)).IsError);
+        Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, key).CreateAsync(ExampleScenario.Subscriptions[0], Ct)).IsFailure);
     }
 
     private static string BoundsOf(List<Metric> metrics, string name)

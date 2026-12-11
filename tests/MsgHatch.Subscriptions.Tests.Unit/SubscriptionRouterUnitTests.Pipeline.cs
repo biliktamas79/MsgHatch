@@ -131,7 +131,7 @@ public sealed partial class SubscriptionRouterUnitTests
 
     private static string ResultText(NotificationResult result) =>
         $"{result.Stored} stored, {result.Failed} failed"
-        + (result.Errors.Count == 0 ? "" : $": {string.Join(",", result.Errors.Select(static error => error.Type.Code))}");
+        + (result.Failures.Count == 0 ? "" : $": {string.Join(",", result.Failures.Select(static error => error.Type.Code))}");
 
     private static string OutboxText(IServiceProvider provider) =>
         string.Join("; ", provider.GetRequiredService<InMemoryOutboxStore>().GetMessages().Select(Describe).Order(StringComparer.Ordinal));

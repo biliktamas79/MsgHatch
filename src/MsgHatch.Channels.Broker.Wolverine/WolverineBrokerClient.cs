@@ -11,9 +11,9 @@ namespace MsgHatch.Channels.Broker.Wolverine;
 /// <summary>
 /// The broker client of Wolverine (D134). It sends the payload with <see cref="IMessageBus.SendAsync{T}"/>, which
 /// routes by the run-time type of the payload, with the headers and the tenant id in <see cref="DeliveryOptions"/>.
-/// A payload type with no Wolverine route gives the permanent <see cref="Errors.NotFound"/>, because
+/// A payload type with no Wolverine route gives the permanent <see cref="FailureTypes.NotFound"/>, because
 /// <see cref="IMessageBus.PublishAsync{T}"/> would drop the message with no error. An exception that a retry cannot fix
-/// gives the permanent <see cref="Errors.Rejected"/>: a message that the transport refuses, a message that is too large,
+/// gives the permanent <see cref="FailureTypes.Rejected"/>: a message that the transport refuses, a message that is too large,
 /// and a serialization failure. So the outbox does not retry them.
 /// Wolverine gives no message id, so the receipt has no provider id. Wolverine writes the id of
 /// <see cref="System.Diagnostics.Activity.Current"/>, the <c>send</c> span of MsgHatch, into its header <c>parent-id</c>.
@@ -32,7 +32,7 @@ public sealed class WolverineBrokerClient(
     private readonly IExceptionClassifier<WolverineBrokerClient>[] _classifiers = [.. classifiers ?? []];
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct)
     {
         try
         {
@@ -49,7 +49,7 @@ public sealed class WolverineBrokerClient(
     /// <summary>Returns null, because Wolverine has no general health check of a transport (section 4.9).</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null.</returns>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 
     private static DeliveryOptions OptionsOf(BrokerPublish publish)
     {
@@ -62,16 +62,16 @@ public sealed class WolverineBrokerClient(
         return options;
     }
 
-    private Error ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    private Failure ErrorOf(Exception exception, CancellationToken ct) => exception switch
     {
-        OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
+        OperationCanceledException when ct.IsCancellationRequested => new Failure(FailureTypes.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => WolverineError(type, exception),
-        IndeterminateRoutesException => WolverineError(Errors.NotFound, exception),
+        IndeterminateRoutesException => WolverineError(FailureTypes.NotFound, exception),
         SendRejectedException or MessageTooLargeException or WolverineSerializationException or JsonException or NotSupportedException =>
-            WolverineError(Errors.Rejected, exception),
-        _ => WolverineError(Errors.Unavailable, exception),
+            WolverineError(FailureTypes.Rejected, exception),
+        _ => WolverineError(FailureTypes.Unavailable, exception),
     };
 
-    private static Error WolverineError(ErrorType type, Exception exception) =>
+    private static Failure WolverineError(FailureType type, Exception exception) =>
         new(type, $"Wolverine: {exception.GetType().Name}", exception);
 }

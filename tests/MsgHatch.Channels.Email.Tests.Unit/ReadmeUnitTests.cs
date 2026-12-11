@@ -100,9 +100,9 @@ public sealed class ReadmeUnitTests
 
     private sealed class SmtpEmailClient : IEmailClient
     {
-        public ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<PublishReceipt>.ForValue(new PublishReceipt(messageId.ToString("N"))));
+        public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<PublishReceipt>.ForValue(new PublishReceipt(messageId.ToString("N"))));
 
-        public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+        public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
     }
 }

@@ -59,7 +59,7 @@ public sealed class ReadmeUnitTests
             [new TemplateLookup(new MessageType("TestEvent"), "en", Scope: null, "body", TemplatePartKind.Html)] = ReadmeCheck.ReadSnippetFile("body.liquid"),
             [new TemplateLookup(TemplatePartials.Type, "en", Scope: null, "layout", TemplatePartKind.Html)] = ReadmeCheck.ReadSnippetFile("layout.liquid"),
         };
-        store.FindAsync(Arg.Any<TemplateLookup>(), Arg.Any<CancellationToken>()).Returns(call => ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(
+        store.FindAsync(Arg.Any<TemplateLookup>(), Arg.Any<CancellationToken>()).Returns(call => ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(
             texts.TryGetValue(call.ArgAt<TemplateLookup>(0), out var text) ? new TemplateSource(new TemplateKey(Guid.NewGuid().ToString(), 0), text) : null)));
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.DefaultLanguage = "en").UseTemplateStore(_ => store)

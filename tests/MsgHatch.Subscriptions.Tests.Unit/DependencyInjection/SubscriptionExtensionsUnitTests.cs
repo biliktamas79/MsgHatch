@@ -153,13 +153,13 @@ public sealed partial class SubscriptionExtensionsUnitTests
     {
         public TenantKey Key { get; } = key;
 
-        public ValueTask<Domain.Failures.ErrorOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.FailureOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.ErrorOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.ErrorOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 
@@ -167,23 +167,23 @@ public sealed partial class SubscriptionExtensionsUnitTests
     {
         public TenantKey Key { get; } = key;
 
-        public ValueTask<Domain.Failures.ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+        public ValueTask<Domain.Failures.FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
             MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<Domain.Failures.FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.Error?> AddAsync(Subscription subscription, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<Domain.Failures.Failure?> AddAsync(Subscription subscription, CancellationToken ct) => throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct) =>
+        public ValueTask<Domain.Failures.Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public ValueTask<Domain.Failures.Error?> DeleteAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<Domain.Failures.Failure?> DeleteAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
     }
 }

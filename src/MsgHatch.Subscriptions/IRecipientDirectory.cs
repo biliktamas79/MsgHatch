@@ -14,17 +14,17 @@ public interface IRecipientDirectory
     /// <param name="users">The users.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The profiles, or an error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct);
 
     /// <summary>Gives the profiles of the users of a company. An unknown company gives an empty list.</summary>
     /// <param name="company">The company.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The profiles, or an error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct);
 
     /// <summary>Gives the profile of a company, or null for an unknown company.</summary>
     /// <param name="company">The company.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The profile, null, or an error.</returns>
-    ValueTask<ErrorOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct);
+    ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct);
 }

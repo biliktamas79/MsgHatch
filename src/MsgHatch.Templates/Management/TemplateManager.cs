@@ -29,7 +29,7 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
             tenantServices);
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var invalid = TemplateLookupRules.Check(query);
@@ -39,16 +39,16 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         }
 
         var writer = Writer();
-        if (writer.IsError)
+        if (writer.IsFailure)
         {
-            return writer.Error;
+            return writer.Failure;
         }
 
         var entries = await writer.Value.ListAsync(query, ct);
-        return entries.IsError ? entries : ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue([.. entries.Value.Select(WithVersionText)]);
+        return entries.IsFailure ? entries : FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([.. entries.Value.Select(WithVersionText)]);
     }
 
-    public async ValueTask<ErrorOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct)
+    public async ValueTask<FailureOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct)
     {
         var invalid = LookupError(lookup);
         if (invalid is not null)
@@ -62,17 +62,17 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         }
 
         var source = await store.FindAsync(lookup, ct);
-        if (source.IsError)
+        if (source.IsFailure)
         {
-            return source.Error;
+            return source.Failure;
         }
 
         return source.Value is { } found
             ? found with { VersionText = store.RenderVersion(found.Key.Version) }
-            : new Error(Errors.NotFound, $"No {lookup.Kind} {lookup.Part} template of {lookup.Type.Name} in the language {lookup.Language} exists in this store.");
+            : new Failure(FailureTypes.NotFound, $"No {lookup.Kind} {lookup.Part} template of {lookup.Type.Name} in the language {lookup.Language} exists in this store.");
     }
 
-    public ValueTask<ErrorOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct)
     {
         IReadOnlyList<TemplatePartInfo> parts =
         [
@@ -86,17 +86,17 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
                     [.. group.Select(static declared => declared.EngineName).Distinct(StringComparer.Ordinal)],
                     group.Any(declared => setup.SampleOf(declared.Type, declared.PayloadType) is not null))),
         ];
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePartInfo>>.ForValue(parts));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePartInfo>>.ForValue(parts));
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         var invalid = TemplateLookupRules.Check(lookup) ?? TemplateLookupRules.CheckText(text) ?? LanguageError(lookup.Language);
         return invalid is not null ? invalid : await IssuesOfAsync(lookup, text, ct);
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplatePreview>>> PreviewTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TemplatePreview>>> PreviewTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         var invalid = TemplateLookupRules.Check(lookup) ?? TemplateLookupRules.CheckText(text) ?? LanguageError(lookup.Language);
@@ -106,9 +106,9 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         }
 
         var readers = RegistrationsThatRead(lookup);
-        if (readers.IsError)
+        if (readers.IsFailure)
         {
-            return readers.Error;
+            return readers.Failure;
         }
 
         List<TemplatePreview> previews = [];
@@ -120,9 +120,9 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
             }
 
             var rendered = await reader.Render(tenantServices, lookup, text, sample, ct);
-            if (rendered.IsError)
+            if (rendered.IsFailure)
             {
-                return rendered.Error;
+                return rendered.Failure;
             }
 
             previews.Add(new TemplatePreview(reader.Registration, rendered.Value));
@@ -131,7 +131,7 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         return previews;
     }
 
-    public async ValueTask<ErrorOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
+    public async ValueTask<FailureOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         var invalid = TemplateLookupRules.Check(lookup) ?? TemplateLookupRules.CheckText(text) ?? LanguageError(lookup.Language);
@@ -141,18 +141,18 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         }
 
         var writer = Writer();
-        if (writer.IsError)
+        if (writer.IsFailure)
         {
-            return writer.Error;
+            return writer.Failure;
         }
 
         var issues = await IssuesOfAsync(lookup, text, ct);
-        return issues.IsError ? issues.Error
-            : issues.Value.Count > 0 ? new Error(Errors.TemplateInvalid, issues.Value[0].Message)
+        return issues.IsFailure ? issues.Failure
+            : issues.Value.Count > 0 ? new Failure(FailureTypes.TemplateInvalid, issues.Value[0].Message)
             : WithVersionText(await writer.Value.SaveAsync(lookup, text, expectedVersion, ct));
     }
 
-    public async ValueTask<Error?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct)
     {
         var invalid = LookupError(lookup);
         if (invalid is not null)
@@ -161,24 +161,24 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         }
 
         var writer = Writer();
-        return writer.IsError ? writer.Error : await writer.Value.DeleteAsync(lookup, ct);
+        return writer.IsFailure ? writer.Failure : await writer.Value.DeleteAsync(lookup, ct);
     }
 
-    private async ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> IssuesOfAsync(TemplateLookup lookup, string text, CancellationToken ct)
+    private async ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> IssuesOfAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
         var readers = lookup.Type == TemplatePartials.Type ? RegistrationsThatReadPartials() : RegistrationsThatRead(lookup);
-        if (readers.IsError)
+        if (readers.IsFailure)
         {
-            return readers.Error;
+            return readers.Failure;
         }
 
         List<TemplateIssue> issues = [];
         foreach (var reader in readers.Value.DistinctBy(static selection => selection.PayloadType))
         {
             var checkedText = await reader.Check(tenantServices, lookup, text, ct);
-            if (checkedText.IsError)
+            if (checkedText.IsFailure)
             {
-                return checkedText.Error;
+                return checkedText.Failure;
             }
 
             issues.AddRange(checkedText.Value);
@@ -189,20 +189,20 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
 
     private TemplateEntry WithVersionText(TemplateEntry entry) => entry with { VersionText = store?.RenderVersion(entry.Version) };
 
-    private ErrorOr<TemplateEntry> WithVersionText(ErrorOr<TemplateEntry> saved) => saved.IsError ? saved : WithVersionText(saved.Value);
+    private FailureOr<TemplateEntry> WithVersionText(FailureOr<TemplateEntry> saved) => saved.IsFailure ? saved : WithVersionText(saved.Value);
 
-    private ErrorOr<ITemplateWriter> Writer() =>
+    private FailureOr<ITemplateWriter> Writer() =>
         store is null ? NoStore()
-        : store is ITemplateWriter writer ? ErrorOr<ITemplateWriter>.ForValue(writer)
+        : store is ITemplateWriter writer ? FailureOr<ITemplateWriter>.ForValue(writer)
         : Invalid(
             "The template store of this tenant must implement ITemplateWriter to list, save, or delete templates. It is read-only, for example an embedded template store. Select a store that writes, for example with UseFileTemplates or UseTenantFileTemplates.");
 
-    private ErrorOr<EngineSelection[]> RegistrationsThatRead(TemplateLookup lookup)
+    private FailureOr<EngineSelection[]> RegistrationsThatRead(TemplateLookup lookup)
     {
         EngineSelection[] registrations = [.. setup.EngineSelections.Where(selection => selection.Type == lookup.Type)];
         if (registrations.Length == 0)
         {
-            return new Error(Errors.NotFound, $"No registration renders the templates of the message type {lookup.Type.Name}.");
+            return new Failure(FailureTypes.NotFound, $"No registration renders the templates of the message type {lookup.Type.Name}.");
         }
 
         EngineSelection[] readers = [.. registrations.Where(selection => selection.Parts.Contains(new TemplatePart(lookup.Part, lookup.Kind)))];
@@ -213,17 +213,17 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
     /// Gives the first registration of the Liquid engine, the one engine with partials (D365). Its check of a text is the
     /// same for each payload type, because a check has no payload.
     /// </summary>
-    private ErrorOr<EngineSelection[]> RegistrationsThatReadPartials()
+    private FailureOr<EngineSelection[]> RegistrationsThatReadPartials()
     {
         EngineSelection[] readers = [.. setup.EngineSelections.Where(static selection => selection.EngineName == _partialsEngineName).Take(1)];
         return readers.Length > 0
             ? readers
-            : new Error(Errors.NotFound, $"No registration renders the {TemplatePartials.Type.Name}, because no registration uses the Liquid engine.");
+            : new Failure(FailureTypes.NotFound, $"No registration renders the {TemplatePartials.Type.Name}, because no registration uses the Liquid engine.");
     }
 
-    private static Error? LookupError(TemplateLookup lookup) => TemplateLookupRules.Check(lookup) ?? LanguageError(lookup.Language);
+    private static Failure? LookupError(TemplateLookup lookup) => TemplateLookupRules.Check(lookup) ?? LanguageError(lookup.Language);
 
-    private static Error? LanguageError(string? language) =>
+    private static Failure? LanguageError(string? language) =>
         language is { Length: > 0 } && CultureNameOf(language) == language
             ? null
             : Invalid($"The language must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
@@ -240,9 +240,9 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         }
     }
 
-    private static Error NoStore() => new(
-        Errors.NotFound,
+    private static Failure NoStore() => new(
+        FailureTypes.NotFound,
         "No template store is registered for this tenant. The key with no tenant uses the store of UseTemplateStore, UseEmbeddedTemplates, or UseFileTemplates, and a tenant uses the store of UseTenantTemplateStore or UseTenantFileTemplates.");
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

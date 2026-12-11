@@ -22,15 +22,15 @@ public sealed class SignalRTransportTestDriver : ITransportTestDriver
         return new PublishReceipt(ProviderMessageId: null);
     }
 
-    public void Fails(ErrorType type) =>
+    public void Fails(FailureType type) =>
         Hub.Proxy.SendCoreAsync(default!, default!, default).ReturnsForAnyArgs(Task.FromException(ExceptionOf(type)));
 
     public void WaitsUntilCancelled() =>
         Hub.Proxy.SendCoreAsync(default!, default!, default)
             .ReturnsForAnyArgs(static call => Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, call.ArgAt<CancellationToken>(2)));
 
-    private static Exception ExceptionOf(ErrorType type) =>
-        type == Errors.Rejected ? new JsonException()
-        : type == Errors.Unavailable ? new IOException()
+    private static Exception ExceptionOf(FailureType type) =>
+        type == FailureTypes.Rejected ? new JsonException()
+        : type == FailureTypes.Unavailable ? new IOException()
         : throw new ArgumentOutOfRangeException(nameof(type), type, "The driver fails only with Rejected or Unavailable.");
 }

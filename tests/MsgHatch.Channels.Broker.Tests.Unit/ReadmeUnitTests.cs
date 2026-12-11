@@ -37,9 +37,9 @@ public sealed class ReadmeUnitTests
 
     private sealed class KafkaBrokerClient : IBrokerClient
     {
-        public ValueTask<ErrorOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<PublishReceipt>.ForValue(new PublishReceipt(ProviderMessageId: null)));
+        public ValueTask<FailureOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<PublishReceipt>.ForValue(new PublishReceipt(ProviderMessageId: null)));
 
-        public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+        public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
     }
 }

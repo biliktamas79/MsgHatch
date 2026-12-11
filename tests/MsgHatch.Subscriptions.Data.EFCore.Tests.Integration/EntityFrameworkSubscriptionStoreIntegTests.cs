@@ -76,6 +76,6 @@ public sealed class EntityFrameworkSubscriptionStoreIntegTests(SqlServerFixture 
         var found = await Store.FindForDeliveryAsync(Scenario.S6.Type, [], [new UserId("1")], Ct);
 
         // Assert
-        Assert.Equal(426, found.Error?.Type.Code);
+        Assert.Equal(426, found.Failure?.Type.Code);
     }
 }

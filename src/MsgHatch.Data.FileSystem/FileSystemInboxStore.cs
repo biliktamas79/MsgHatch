@@ -46,14 +46,14 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     public IInboxStore For(TenantKey key) => new TenantStore(this, key);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
+    public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : FileFailures.Run(() => _files.WhileNoClaimRuns(() => Claim(maxCount, nowUtc, nowUtc + lease))));
 
     /// <inheritdoc />
-    public ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
+    public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(Update(message, delivery => delivery with
         {
             Status = DeliveryStatus.Done,
@@ -63,7 +63,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         }));
 
     /// <inheritdoc />
-    public ValueTask<Error?> FailAsync(
+    public ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct) =>
         ValueTask.FromResult(Update(message, delivery => delivery with
         {
@@ -81,27 +81,27 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     /// the code cannot read, or that another process holds open, counts as not released, and the release goes on with the next
     /// message, as a claim does (D-10).
     /// </remarks>
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         return ValueTask.FromResult(messages.Count == 0
             ? 0
-            : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
+            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => ErrorOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+        ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => ErrorOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
 
     /// <inheritdoc />
     /// <remarks>It checks that the root folder exists, and creates, reads, and deletes a probe file in the folder of the store (D441).</remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult(ProbeFile.Check(RootPath, _root));
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult(ProbeFile.Check(RootPath, _root));
 
     private int Purge(DateTime finishedBeforeUtc, int maxCount)
     {
@@ -129,10 +129,10 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
             static message => message.Delivery, ReceivedMessageSummary.Of, query.After, query.Limit);
     }
 
-    private ErrorOr<ReceivedMessage?> Get(TenantKey key, Guid id) =>
+    private FailureOr<ReceivedMessage?> Get(TenantKey key, Guid id) =>
         PathOf(key, id) is { } path
-            ? _json.DeserializeReceived(File.ReadAllBytes(path)).InFile(RootPath, path).ThenIfSuccess(static message => ErrorOr<ReceivedMessage?>.ForValue(message))
-            : ErrorOr<ReceivedMessage?>.ForValue(null);
+            ? _json.DeserializeReceived(File.ReadAllBytes(path)).InFile(RootPath, path).ThenIfSuccess(static message => FailureOr<ReceivedMessage?>.ForValue(message))
+            : FailureOr<ReceivedMessage?>.ForValue(null);
 
     private IReadOnlyList<MessageCount> Count(TenantKey key, TrafficQuery query)
     {
@@ -179,7 +179,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     private IEnumerable<(string Path, ReceivedMessage Message)> ReadEach(string root, IEnumerable<DeliveryStatus> statuses) =>
         MessageFiles.ReadEach(MessageFiles.FilesOf(root, statuses), content => _json.DeserializeReceived(content));
 
-    private ErrorOr<ClaimResult<ReceivedMessage>> Claim(int maxCount, DateTime nowUtc, DateTime leaseUntilUtc)
+    private FailureOr<ClaimResult<ReceivedMessage>> Claim(int maxCount, DateTime nowUtc, DateTime leaseUntilUtc)
     {
         var claimed = new List<ReceivedMessage>();
         foreach (var path in _files.ClaimDue(_folders, maxCount, nowUtc, leaseUntilUtc))
@@ -203,11 +203,11 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         try
         {
             var leased = _json.DeserializeReceived(File.ReadAllBytes(path))
-                .ThenIfSuccess(message => ErrorOr<ReceivedMessage>.ForValue(Leased(message, leaseUntilUtc)));
+                .ThenIfSuccess(message => FailureOr<ReceivedMessage>.ForValue(Leased(message, leaseUntilUtc)));
             var content = leased.ThenIfSuccess(_json.Serialize);
-            if (content.IsError)
+            if (content.IsFailure)
             {
-                SetAside(path, content.Error!);
+                SetAside(path, content.Failure!);
                 return null;
             }
 
@@ -244,7 +244,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         try
         {
             var stored = _json.DeserializeReceived(File.ReadAllBytes(path));
-            if (stored.IsError || stored.Value.Delivery.ReleasedAt(message.Delivery.LeaseUntilUtc, nowUtc) is not { } delivery
+            if (stored.IsFailure || stored.Value.Delivery.ReleasedAt(message.Delivery.LeaseUntilUtc, nowUtc) is not { } delivery
                 || _json.Serialize(stored.Value with { Delivery = delivery }) is not { IsSuccess: true } content)
             {
                 return false;
@@ -259,7 +259,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         }
     }
 
-    private Error? Update(ReceivedMessage message, Func<DeliveryState, DeliveryState> change)
+    private Failure? Update(ReceivedMessage message, Func<DeliveryState, DeliveryState> change)
     {
         ArgumentNullException.ThrowIfNull(message);
         return FileFailures.Run(() => _files.WhileNoClaimRuns(() =>
@@ -267,21 +267,21 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
             var path = MessageFiles.Find(RootOf(message.Flags), MessageFiles.KeyOf(message.Delivery.Id, message.Tenant));
             if (path is null)
             {
-                return new Error(Errors.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
+                return new Failure(FailureTypes.NotFound, $"The inbox has no received message with the id {message.Delivery.Id}.");
             }
 
             var stored = _json.DeserializeReceived(File.ReadAllBytes(path)).InFile(RootPath, path);
             if (stored.IsSuccess && stored.Value.Delivery.LeaseUntilUtc != message.Delivery.LeaseUntilUtc)
             {
-                return new Error(Errors.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.");
+                return new Failure(FailureTypes.Conflict, $"The lease of the claim of the received message {message.Delivery.Id} ended, and another claim has the message now.");
             }
 
             var changed = stored
-                .ThenIfSuccess(value => ErrorOr<ReceivedMessage>.ForValue(value with { Delivery = change(value.Delivery) }));
+                .ThenIfSuccess(value => FailureOr<ReceivedMessage>.ForValue(value with { Delivery = change(value.Delivery) }));
             var content = changed.ThenIfSuccess(_json.Serialize);
-            if (content.IsError)
+            if (content.IsFailure)
             {
-                return content.Error;
+                return content.Failure;
             }
 
             MessageFiles.Replace(path, changed.Value.Delivery, content.Value);
@@ -289,18 +289,18 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
         }));
     }
 
-    private Error? Add(TenantKey key, ReceivedMessage message)
+    private Failure? Add(TenantKey key, ReceivedMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Tenant != key.Tenant)
         {
-            return new Error(Errors.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
+            return new Failure(FailureTypes.ValidationFailed, $"The tenant of the received message {message.Delivery.Id} must be the tenant of the store key. Add the message through the store of its tenant.");
         }
 
         var content = _json.Serialize(message);
-        if (content.IsError)
+        if (content.IsFailure)
         {
-            return content.Error;
+            return content.Failure;
         }
 
         var root = RootOf(message.Flags);
@@ -328,7 +328,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
     /// Keeps a file that the code cannot read out of the claims: a newer version stays claimed, so a newer instance
     /// reads it after the lease (section 4.13), and a permanent error moves it to <c>failed</c>.
     /// </summary>
-    private static void SetAside(string path, Error error)
+    private static void SetAside(string path, Failure error)
     {
         if (!error.Type.IsTransient)
         {
@@ -338,23 +338,23 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore
 
     private sealed class TenantStore(FileSystemInboxStore store, TenantKey key) : IInboxStore
     {
-        public ValueTask<Error?> AddAsync(ReceivedMessage message, CancellationToken ct) =>
+        public ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct) =>
             ValueTask.FromResult(store.Add(key, message));
 
-        public ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => ErrorOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query))));
+        public ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
+            ValueTask.FromResult(FileFailures.Run(() => FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query))));
 
-        public ValueTask<ErrorOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) =>
+        public ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) =>
             ValueTask.FromResult(FileFailures.Run(() => store.Get(key, id)));
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => ErrorOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(key, query))));
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+            ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(key, query))));
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => ErrorOr<int>.ForValue(
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(
                 store.Change(key, ids, delivery => delivery.RetriedAt(nowUtc, addedTries)))));
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => ErrorOr<int>.ForValue(store.Change(key, ids, delivery => delivery.CancelledAt(nowUtc)))));
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(store.Change(key, ids, delivery => delivery.CancelledAt(nowUtc)))));
     }
 }

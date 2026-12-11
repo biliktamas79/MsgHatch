@@ -11,7 +11,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     private const string _marker = "marker-7f3a";
 
     public static TheoryData<int> EachErrorTypeRows =>
-        [.. typeof(Errors).GetFields(BindingFlags.Public | BindingFlags.Static).Select(static member => member.GetValue(null)).OfType<ErrorType>()
+        [.. typeof(FailureTypes).GetFields(BindingFlags.Public | BindingFlags.Static).Select(static member => member.GetValue(null)).OfType<FailureType>()
             .Select(static type => type.Code)];
 
     [Theory]
@@ -22,7 +22,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task Resume_CredentialOrStateError_GivesTheFixedDetailAndNoMarker_D488(int errorCode)
     {
         // Arrange
-        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Find(errorCode)!, _marker)));
+        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Find(errorCode)!, _marker)));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", "{}"), Ct);
@@ -36,7 +36,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task Resume_OperationCancelled_Gives499WithTheMessage_D483()
     {
         // Arrange
-        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.OperationCancelled, _marker)));
+        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.OperationCancelled, _marker)));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", "{}"), Ct);
@@ -49,8 +49,8 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task Resume_StoreErrorWithAnExceptionAndAStatusBelow500_GivesTheFixedDetail()
     {
         // Arrange
-        var error = new Error(Errors.ValidationFailed, _marker, new PathTooLongException(_marker)); // a store error of status 400 with its exception
-        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        var error = new Failure(FailureTypes.ValidationFailed, _marker, new PathTooLongException(_marker)); // a store error of status 400 with its exception
+        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", "{}"), Ct);
@@ -65,7 +65,7 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task Resume_ErrorOfEachType_GivesTheFixedDetailOnlyForAStatusOf500OrMore_D488(int errorCode)
     {
         // Arrange
-        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Find(errorCode)!, _marker)));
+        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Find(errorCode)!, _marker)));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("POST", "/delivery/channels/Test/resume", "{}"), Ct);

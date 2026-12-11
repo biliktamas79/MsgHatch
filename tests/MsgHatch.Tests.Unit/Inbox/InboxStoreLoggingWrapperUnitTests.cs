@@ -23,7 +23,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task AddAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AStore(expected);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
@@ -41,7 +41,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task AddAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable));
+        var inner = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         var message = AMessage();
@@ -59,7 +59,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task AddAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.ValidationFailed));
+        var inner = AStore(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         var message = AMessage();
@@ -87,7 +87,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(((Error?)null, LogLevel.Debug, 1200, "t1"), (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
+        Assert.Equal(((Failure?)null, LogLevel.Debug, 1200, "t1"), (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
         _ = inner.Received(1).AddAsync(message, Ct);
     }
 
@@ -133,7 +133,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task ManagementMember_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId(string member)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AManagedStore(expected);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
@@ -153,7 +153,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task ManagementMember_PermanentError_LogsAnErrorWithItsEventId(string member)
     {
         // Arrange
-        var inner = AManagedStore(new Error(Errors.ValidationFailed));
+        var inner = AManagedStore(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         Guid[] ids = [Guid.NewGuid()];
@@ -182,7 +182,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(((Error?)null, LogLevel.Debug, 1214, "t1"), (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
+        Assert.Equal(((Failure?)null, LogLevel.Debug, 1214, "t1"), (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Tenant")));
         AssertForwardedOnce(inner, member, ids);
     }
 
@@ -210,7 +210,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task GetAsync_Error_LogsTheIdOfTheMessage_D37()
     {
         // Arrange
-        var inner = AManagedStore(new Error(Errors.Unavailable));
+        var inner = AManagedStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         var id = Guid.NewGuid();
@@ -249,7 +249,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     {
         // Arrange
         var inner = AManagedStore(error: null);
-        inner.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(4)));
+        inner.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(4)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         Guid[] ids = [Guid.NewGuid()];
@@ -268,7 +268,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
         // Arrange
         var expected = (ReceivedMessage)AMessage();
         var inner = AManagedStore(error: null);
-        inner.GetAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<ReceivedMessage?>.ForValue(expected)));
+        inner.GetAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<ReceivedMessage?>.ForValue(expected)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         var id = Guid.NewGuid();
@@ -306,7 +306,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task AddAsync_StoreErrorWithNoException_LogsNoException()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        var inner = AStore(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         var message = AMessage();
@@ -347,7 +347,7 @@ public sealed class InboxStoreLoggingWrapperUnitTests
     public async Task ManagementMember_StoreErrorWithNoException_LogsNoException(string member)
     {
         // Arrange
-        var inner = AManagedStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        var inner = AManagedStore(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IInboxStore>(_t1);
         Guid[] ids = [Guid.NewGuid()];
@@ -361,16 +361,16 @@ public sealed class InboxStoreLoggingWrapperUnitTests
         AssertForwardedOnce(inner, member, ids);
     }
 
-    private static Error AStoreErrorWithAnException() =>
-        new(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+    private static Failure AStoreErrorWithAnException() =>
+        new(FailureTypes.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
 
-    private static async Task<Error?> CallAsync(IInboxStore store, string member, Guid[] ids) => member switch
+    private static async Task<Failure?> CallAsync(IInboxStore store, string member, Guid[] ids) => member switch
     {
-        nameof(IInboxStore.QueryAsync) => (await store.QueryAsync(new InboxQuery(), Ct)).Error,
-        nameof(IInboxStore.GetAsync) => (await store.GetAsync(ids[0], Ct)).Error,
-        nameof(IInboxStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Error,
-        nameof(IInboxStore.RetryAsync) => (await store.RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct)).Error,
-        _ => (await store.CancelAsync(ids, TestMessages.CreatedAtUtc, Ct)).Error,
+        nameof(IInboxStore.QueryAsync) => (await store.QueryAsync(new InboxQuery(), Ct)).Failure,
+        nameof(IInboxStore.GetAsync) => (await store.GetAsync(ids[0], Ct)).Failure,
+        nameof(IInboxStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Failure,
+        nameof(IInboxStore.RetryAsync) => (await store.RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct)).Failure,
+        _ => (await store.CancelAsync(ids, TestMessages.CreatedAtUtc, Ct)).Failure,
     };
 
     /// <summary>Asserts that the wrapper called the member of <see cref="CallAsync"/> on the inner store one time with the same arguments, and no other member.</summary>
@@ -397,24 +397,24 @@ public sealed class InboxStoreLoggingWrapperUnitTests
         }
     }
 
-    private static IInboxStore AManagedStore(Error? error)
+    private static IInboxStore AManagedStore(Failure? error)
     {
         var store = Substitute.For<IInboxStore>();
         store.QueryAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<MessagePage<ReceivedMessageSummary>>.ForValue(new MessagePage<ReceivedMessageSummary>([], Next: null))
-            : ErrorOr<MessagePage<ReceivedMessageSummary>>.ForError(error)));
+            ? FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(new MessagePage<ReceivedMessageSummary>([], Next: null))
+            : FailureOr<MessagePage<ReceivedMessageSummary>>.ForFailure(error)));
         store.GetAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<ReceivedMessage?>.ForValue(null) : ErrorOr<ReceivedMessage?>.ForError(error)));
+            error is null ? FailureOr<ReceivedMessage?>.ForValue(null) : FailureOr<ReceivedMessage?>.ForFailure(error)));
         store.CountAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<IReadOnlyList<MessageCount>>.ForValue([])
-            : ErrorOr<IReadOnlyList<MessageCount>>.ForError(error)));
-        var changed = ValueTask.FromResult(error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error));
+            ? FailureOr<IReadOnlyList<MessageCount>>.ForValue([])
+            : FailureOr<IReadOnlyList<MessageCount>>.ForFailure(error)));
+        var changed = ValueTask.FromResult(error is null ? FailureOr<int>.ForValue(0) : FailureOr<int>.ForFailure(error));
         store.RetryAsync(default!, default, default, default).ReturnsForAnyArgs(changed);
         store.CancelAsync(default!, default, default).ReturnsForAnyArgs(changed);
         return store;
     }
 
-    private static IInboxStore AStore(Error? error)
+    private static IInboxStore AStore(Failure? error)
     {
         var store = Substitute.For<IInboxStore>();
         store.AddAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error));

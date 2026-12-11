@@ -8,7 +8,7 @@ namespace MsgHatch.Domain.Outbox;
 
 /// <summary>
 /// The dispatch store of the outbox (D127): one service for all tenants. It claims the due messages, records the
-/// tries, and keeps the down state of each channel (D106). A store returns an <see cref="Error"/> for a failure, and
+/// tries, and keeps the down state of each channel (D106). A store returns a <see cref="Failure"/> for a failure, and
 /// does not throw. A store never reads the clock. A caller must not await one returned
 /// <see cref="ValueTask{TResult}"/> two times.
 /// </summary>
@@ -23,12 +23,12 @@ public interface IOutboxDispatchStore
     /// does not add 1 gives its messages no claim limit (D514).
     /// </summary>
     /// <param name="channel">The channel.</param>
-    /// <param name="maxCount">The maximum number of messages. A value less than 1 gives <see cref="Errors.ValidationFailed"/>.</param>
+    /// <param name="maxCount">The maximum number of messages. A value less than 1 gives <see cref="FailureTypes.ValidationFailed"/>.</param>
     /// <param name="nowUtc">The current time.</param>
     /// <param name="lease">The duration of the lease.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The claimed messages as their closed types, with their tenants, or the error.</returns>
-    ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
+    ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct);
 
     /// <summary>
@@ -41,7 +41,7 @@ public interface IOutboxDispatchStore
     /// <param name="nextTryAtUtc">The next try time of a transient error, or null.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null for a success, else the error.</returns>
-    ValueTask<Error?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct);
+    ValueTask<Failure?> RecordTryAsync(OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct);
 
     /// <summary>
     /// Releases each given message that its claim still has, and whose send did not start (D457, D516): when the stored
@@ -56,7 +56,7 @@ public interface IOutboxDispatchStore
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The number of the released messages, or the error.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="messages"/> is null.</exception>
-    ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct);
+    ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct);
 
     /// <summary>
     /// Deletes each stored message with <see cref="MessageFlags.Test"/> of all tenants, with its publish tries.
@@ -64,7 +64,7 @@ public interface IOutboxDispatchStore
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The number of deleted messages, or the error.</returns>
-    ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct);
+    ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct);
 
     /// <summary>
     /// Counts the messages of all tenants that match the query, for the state of the channels (section 4.19): one row
@@ -73,7 +73,7 @@ public interface IOutboxDispatchStore
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The rows, or the error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct);
 
     /// <summary>
     /// Deletes up to <paramref name="maxCount"/> finished messages of all tenants (D128), with their publish tries. A finished message has the
@@ -83,15 +83,15 @@ public interface IOutboxDispatchStore
     /// when it comes again.
     /// </summary>
     /// <param name="finishedBeforeUtc">The time before which a message must finish.</param>
-    /// <param name="maxCount">The maximum number of messages. A value less than 1 gives <see cref="Errors.ValidationFailed"/>.</param>
+    /// <param name="maxCount">The maximum number of messages. A value less than 1 gives <see cref="FailureTypes.ValidationFailed"/>.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The number of deleted messages, or the error.</returns>
-    ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);
+    ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);
 
     /// <summary>Gives the down state of each channel whose latest state row is down (D106, D277).</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The down states, or the error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct);
 
     /// <summary>
     /// Marks a channel down: it adds the row of <see cref="ChannelState.AfterDown"/> when the state changes (D277). With the
@@ -103,7 +103,7 @@ public interface IOutboxDispatchStore
     /// <param name="down">The down state.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>True when it added a row, false for no change, or the error.</returns>
-    ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct);
+    ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct);
 
     /// <summary>
     /// Marks a channel up: it adds the row of <see cref="ChannelState.AfterUp"/> when the channel is down (D277). With a
@@ -114,7 +114,7 @@ public interface IOutboxDispatchStore
     /// <param name="upAtUtc">The up time, the start of the new row.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>True when it added a row, false for no change, or the error.</returns>
-    ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct);
+    ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct);
 
     /// <summary>
     /// Gives the state rows of all channels with <see cref="ChannelState.SinceUtc"/> at or after <paramref name="fromUtc"/>,
@@ -125,7 +125,7 @@ public interface IOutboxDispatchStore
     /// <param name="fromUtc">The earliest start of a row, besides the row that was current at that time.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The rows, or the error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct);
 
     /// <summary>
     /// Moves the next check time of the latest state row to <paramref name="nextCheckAtUtc"/>, only when the channel is down
@@ -138,7 +138,7 @@ public interface IOutboxDispatchStore
     /// <param name="nextCheckAtUtc">The time of the check after this one.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>True when this caller runs the health check, or the error.</returns>
-    ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
+    ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct);
 
     /// <summary>
@@ -148,5 +148,5 @@ public interface IOutboxDispatchStore
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null when the store answers, else the error.</returns>
-    ValueTask<Error?> CheckHealthAsync(CancellationToken ct);
+    ValueTask<Failure?> CheckHealthAsync(CancellationToken ct);
 }

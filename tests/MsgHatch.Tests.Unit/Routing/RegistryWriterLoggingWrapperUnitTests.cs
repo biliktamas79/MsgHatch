@@ -41,7 +41,7 @@ public sealed class RegistryWriterLoggingWrapperUnitTests
     public async Task Member_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         await using var provider = Build(AStoreThatFails(expected));
 
         // Act
@@ -57,7 +57,7 @@ public sealed class RegistryWriterLoggingWrapperUnitTests
     public async Task Member_PermanentError_LogsAnErrorWithItsEventId(string member, int eventId)
     {
         // Arrange
-        await using var provider = Build(AStoreThatFails(new Error(Errors.Conflict)));
+        await using var provider = Build(AStoreThatFails(new Failure(FailureTypes.Conflict)));
 
         // Act
         await CallAsync(provider.GetRequiredService<IRegistryWriter>(), member);
@@ -72,7 +72,7 @@ public sealed class RegistryWriterLoggingWrapperUnitTests
     public async Task Member_Cancelled_LogsAnInformationRecordWithItsEventId(string member, int eventId)
     {
         // Arrange
-        await using var provider = Build(AStoreThatFails(new Error(Errors.OperationCancelled)));
+        await using var provider = Build(AStoreThatFails(new Failure(FailureTypes.OperationCancelled)));
 
         // Act
         await CallAsync(provider.GetRequiredService<IRegistryWriter>(), member);
@@ -94,7 +94,7 @@ public sealed class RegistryWriterLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(WriterRecords(provider));
-        Assert.Equal(((Error?)null, level, eventId), (error, record.Level, record.Id.Id));
+        Assert.Equal(((Failure?)null, level, eventId), (error, record.Level, record.Id.Id));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class RegistryWriterLoggingWrapperUnitTests
     public async Task SaveMessageTypeAsync_Conflict_LogsTheExpectedRevisionAndNoText()
     {
         // Arrange
-        await using var provider = Build(AStoreThatFails(new Error(Errors.Conflict)));
+        await using var provider = Build(AStoreThatFails(new Failure(FailureTypes.Conflict)));
 
         // Act
         await provider.GetRequiredService<IRegistryWriter>().SaveMessageTypeAsync(ATextMessageTypeEntry() with { Revision = 4 }, Ct);
@@ -149,11 +149,11 @@ public sealed class RegistryWriterLoggingWrapperUnitTests
     private static FakeLogRecord[] WriterRecords(IServiceProvider provider) =>
         [.. provider.LogRecords().Where(static record => record.Id.Id is >= 2904 and <= 2907)];
 
-    private static async Task<Error?> CallAsync(IRegistryWriter writer, string member) => member switch
+    private static async Task<Failure?> CallAsync(IRegistryWriter writer, string member) => member switch
     {
-        nameof(IRegistryWriter.GetEntriesAsync) => (await writer.GetEntriesAsync(Ct)).Error,
-        nameof(IRegistryWriter.SaveChannelAsync) => (await writer.SaveChannelAsync(ATextChannelEntry(), Ct)).Error,
-        nameof(IRegistryWriter.SaveMessageTypeAsync) => (await writer.SaveMessageTypeAsync(ATextMessageTypeEntry(), Ct)).Error,
+        nameof(IRegistryWriter.GetEntriesAsync) => (await writer.GetEntriesAsync(Ct)).Failure,
+        nameof(IRegistryWriter.SaveChannelAsync) => (await writer.SaveChannelAsync(ATextChannelEntry(), Ct)).Failure,
+        nameof(IRegistryWriter.SaveMessageTypeAsync) => (await writer.SaveMessageTypeAsync(ATextMessageTypeEntry(), Ct)).Failure,
         nameof(IRegistryWriter.ResetChannelAsync) => await writer.ResetChannelAsync(TestChannel.Id, Ct),
         _ => await writer.ResetMessageTypeAsync(TestEventType, Ct),
     };

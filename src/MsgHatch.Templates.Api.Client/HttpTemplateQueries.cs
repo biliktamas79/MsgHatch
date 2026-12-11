@@ -16,22 +16,22 @@ internal sealed class HttpTemplateQueries(TemplateApi api, TenantKey key) : ITem
 {
     private string? Tenant => key.Tenant?.Value;
 
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct) =>
         TemplateLookupRules.Check(query) is { } invalid
             ? invalid
             : ApiResults.All(await api.GetTemplatesAsync(query.Type?.Name, query.Scope, Tenant, ct).ConfigureAwait(false), static entry => entry.ToEntry());
 
-    public async ValueTask<ErrorOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct) =>
+    public async ValueTask<FailureOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct) =>
         TemplateLookupRules.Check(lookup) is { } invalid
             ? invalid
             : ApiResults.One(
                 await api.GetTemplateAsync(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, lookup.Scope, Tenant, ct).ConfigureAwait(false),
                 static template => template.ToSource());
 
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct) =>
         ApiResults.All(await api.GetTemplatePartsAsync(type?.Name, Tenant, ct).ConfigureAwait(false), static part => part.ToPartInfo());
 
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         return (TemplateLookupRules.Check(lookup) ?? TemplateLookupRules.CheckText(text)) is { } invalid
@@ -42,7 +42,7 @@ internal sealed class HttpTemplateQueries(TemplateApi api, TenantKey key) : ITem
                 static issue => issue.ToIssue());
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplatePreview>>> PreviewTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TemplatePreview>>> PreviewTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         return (TemplateLookupRules.Check(lookup) ?? TemplateLookupRules.CheckText(text)) is { } invalid

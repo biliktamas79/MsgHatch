@@ -113,7 +113,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         // Assert
         var expectedValue = BsonDocument.Parse(expected)["v"];
         var inserted = Assert.Single(Assert.Single(_database.InsertsOf(_inbox)))["event"]["raw"];
-        Assert.Equal((row, (Error?)null, expectedValue.BsonType, expectedValue), (row, error, inserted.BsonType, inserted));
+        Assert.Equal((row, (Failure?)null, expectedValue.BsonType, expectedValue), (row, error, inserted.BsonType, inserted));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var error = await NumbersStore().For(_t1).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(_database.InsertsOf(_inbox));
     }
 
@@ -143,7 +143,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var error = await NumbersStore().For(_t1).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.DoesNotContain(number, Assert.IsType<string>(error?.Message), StringComparison.Ordinal);
     }
 
@@ -175,7 +175,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var result = await store.For(_t1).GetAsync(message.Delivery.Id, Ct);
 
         // Assert
-        Assert.Equal((row, (ErrorType?)Errors.SerializationFailed), (row, result.Error?.Type));
+        Assert.Equal((row, (FailureType?)FailureTypes.SerializationFailed), (row, result.Failure?.Type));
     }
 
     [Theory]
@@ -250,7 +250,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var error = await Store().CompleteAsync(AMessage(), TestMessages.CreatedAtUtc, Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)Errors.Unavailable, "MongoWriteConcernException (64)"), (error?.Type, error?.Message));
+        Assert.Equal(((FailureType?)FailureTypes.Unavailable, "MongoWriteConcernException (64)"), (error?.Type, error?.Message));
     }
 
     [Theory]
@@ -275,7 +275,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var error = await Store().For(_t1).AddAsync(AMessage(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var error = await Store().For(_t1).AddAsync(AMessage(), cancel.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, error?.Type);
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var error = await Store().For(_t1).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
         Assert.Empty(_database.InsertsOf(_inbox));
     }
 
@@ -346,7 +346,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var result = await Store().ClaimDueAsync(1, TestMessages.CreatedAtUtc, TimeSpan.FromMinutes(1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
@@ -361,7 +361,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
         var result = await store.ClaimDueAsync(1, TestMessages.CreatedAtUtc, TimeSpan.FromMinutes(1), Ct);
 
         // Assert
-        Assert.Equal((false, 2), (result.IsError, IndexCreations().Count));
+        Assert.Equal((false, 2), (result.IsFailure, IndexCreations().Count));
     }
 
     private MongoDbInboxStore Store() => new(_database.Database, DoubledDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));

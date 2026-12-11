@@ -57,7 +57,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var error = await readOnly.For(T1).AddAsync([AMessage(T1)], Ct);
 
         // Assert
-        Assert.Equal(Errors.Rejected, error?.Type);
+        Assert.Equal(FailureTypes.Rejected, error?.Type);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var error = await store.For(T1).AddAsync([AMessage(T1)], Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var error = await TenantStore(T1).AddAsync([AMessage(T1)], cancelled.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -310,7 +310,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var error = await add;
 
         // Assert
-        Assert.Equal((true, (Error?)null), (waited, error));
+        Assert.Equal((true, (Failure?)null), (waited, error));
         Assert.Equal(message.Delivery.Id, (await StoredAsync(message.Delivery.Id)).Delivery.Id);
     }
 
@@ -324,7 +324,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var adds = await AddsBehindAWriteLockOf30MsAsync(runs: 5);
 
         // Assert
-        Assert.Equal([null, null, null, null, null], adds.Select(static add => add.Error));
+        Assert.Equal([null, null, null, null, null], adds.Select(static add => add.Failure));
         Assert.InRange(
             adds.Min(static add => add.BehindTheLock) - adds.Min(static add => add.WithNoLock), TimeSpan.Zero, TimeSpan.FromMilliseconds(120));
     }
@@ -423,7 +423,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -438,7 +438,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
@@ -463,7 +463,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         var error = await TenantStore(T1).AddAsync(batch, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -478,9 +478,9 @@ public sealed class SqliteOutboxStoreUnitTests()
     /// machine makes an add longer. So the shortest add behind the lock, less the shortest add with no lock, shows the wait
     /// of SQLite. The other connection commits with no flush (<see cref="TestDatabases.HoldWrite"/>).
     /// </summary>
-    private async Task<IReadOnlyList<(Error? Error, TimeSpan WithNoLock, TimeSpan BehindTheLock)>> AddsBehindAWriteLockOf30MsAsync(int runs)
+    private async Task<IReadOnlyList<(Failure? Failure, TimeSpan WithNoLock, TimeSpan BehindTheLock)>> AddsBehindAWriteLockOf30MsAsync(int runs)
     {
-        List<(Error?, TimeSpan, TimeSpan)> adds = [];
+        List<(Failure?, TimeSpan, TimeSpan)> adds = [];
         for (var run = 0; run < runs; run++)
         {
             var withNoLock = await TimedAddAsync(started: null);
@@ -491,14 +491,14 @@ public sealed class SqliteOutboxStoreUnitTests()
             await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, Ct);
             firstWriter.Commit();
             var behindTheLock = await add;
-            adds.Add((withNoLock.Error ?? behindTheLock.Error, withNoLock.Elapsed, behindTheLock.Elapsed));
+            adds.Add((withNoLock.Failure ?? behindTheLock.Failure, withNoLock.Elapsed, behindTheLock.Elapsed));
         }
 
         return adds;
     }
 
     /// <summary>Adds one message, and gives the result and the time of the add from its start, which it signals to <paramref name="started"/>.</summary>
-    private async Task<(Error? Error, TimeSpan Elapsed)> TimedAddAsync(TaskCompletionSource? started)
+    private async Task<(Failure? Failure, TimeSpan Elapsed)> TimedAddAsync(TaskCompletionSource? started)
     {
         var message = AMessage(T1);
         var start = TimeProvider.System.GetTimestamp();
@@ -565,7 +565,7 @@ public sealed class SqliteOutboxStoreUnitTests()
         // Assert
         var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
         var columns = (TestDatabases.ColumnCount(version1, "MsgHatchInbox", "ClaimCount"), TestDatabases.ColumnCount(version1, "MsgHatchOutbox", "ClaimCount"));
-        Assert.Equal((round, (Error?)null, (Error?)null, ("1", "1")), (round, claims[0].Error, claims[1].Error, columns));
+        Assert.Equal((round, (Failure?)null, (Failure?)null, ("1", "1")), (round, claims[0].Failure, claims[1].Failure, columns));
         Assert.Equal([["1"], ["2"]], versions);
     }
 }

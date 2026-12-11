@@ -61,7 +61,7 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
     public async Task MsgHatchConsumer_PermanentError_MovesTheMessageToTheErrorQueueWithTheExceptionTypeHeader()
     {
         // Arrange
-        var router = RouterFailing(Errors.ValidationFailed);
+        var router = RouterFailing(FailureTypes.ValidationFailed);
         await _bus.StartAsync(router, static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context), Ct);
         var messageId = NewId.NextGuid();
 
@@ -80,7 +80,7 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
     public async Task MsgHatchConsumer_TransientErrorWithTheRetryFilterOfTheReadme_RunsThreeTimesAndMovesTheMessage()
     {
         // Arrange
-        var router = RouterFailing(Errors.Unavailable);
+        var router = RouterFailing(FailureTypes.Unavailable);
         await _bus.StartAsync(router, static (context, e) =>
         {
             e.UseMessageRetry(r =>
@@ -128,11 +128,11 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
             .Select(static m => (((TestEnvelope)m.Content).Text, m.SourceMessageId))
             .Order()];
 
-    private static IMessageRouter<OrderPlaced> RouterFailing(ErrorType type)
+    private static IMessageRouter<OrderPlaced> RouterFailing(FailureType type)
     {
         var router = Substitute.For<IMessageRouter<OrderPlaced>>();
         router.RouteAsync(default!, default)
-            .ReturnsForAnyArgs(_ => ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(new Error(type)));
+            .ReturnsForAnyArgs(_ => ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(new Failure(type)));
         return router;
     }
 
@@ -143,7 +143,7 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
         return router;
     }
 
-    private static async ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> CancelledAfterTheToken(TaskCompletionSource started, CancellationToken ct)
+    private static async ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> CancelledAfterTheToken(TaskCompletionSource started, CancellationToken ct)
     {
         var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using (ct.Register(() => cancelled.TrySetResult()))
@@ -152,6 +152,6 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
             await cancelled.Task;
         }
 
-        return new Error(Errors.OperationCancelled);
+        return new Failure(FailureTypes.OperationCancelled);
     }
 }

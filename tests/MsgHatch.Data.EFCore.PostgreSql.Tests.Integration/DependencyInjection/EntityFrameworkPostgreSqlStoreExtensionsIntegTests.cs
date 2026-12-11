@@ -130,7 +130,7 @@ public sealed class EntityFrameworkPostgreSqlStoreExtensionsIntegTests(PostgreSq
         var error = await store.For(TenantKey.None).AddAsync([message], Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
     }
 
     [Theory]

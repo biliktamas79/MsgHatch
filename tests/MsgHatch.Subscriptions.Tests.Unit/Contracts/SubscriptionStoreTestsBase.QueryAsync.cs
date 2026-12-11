@@ -54,7 +54,7 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
     public async Task QueryAsync_IdsWhoseTextOrderDiffersFromTheirByteOrder_GivesThePagesInTheOrderOfTheText_S16()
     {
         // Arrange
-        Error?[] added =
+        Failure?[] added =
         [
             await Store.AddAsync(Scenario.S6 with { Id = new Guid("01000000-0000-0000-0000-000000000000") }, Ct),
             await Store.AddAsync(Scenario.S6 with { Id = new Guid("00000001-0000-0000-0000-000000000000"), Owner = SubscriptionOwner.ForUser(new UserId("2")) }, Ct),

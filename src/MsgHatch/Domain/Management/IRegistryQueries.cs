@@ -18,7 +18,7 @@ public interface IRegistryQueries
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The channels in the order of the registry, or the error of the registry writer or of the store.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<RegistryChannel>>> GetChannelsAsync(CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<RegistryChannel>>> GetChannelsAsync(CancellationToken ct);
 
     /// <summary>
     /// Gives the state rows of one channel in the window of <see cref="ChannelState.HistoryWindow"/>, and the row that was
@@ -27,11 +27,11 @@ public interface IRegistryQueries
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The rows, <see cref="Errors.NotFound"/> for a channel that is not registered, or the error of the store.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelHistoryAsync(ChannelId channel, CancellationToken ct);
+    /// <returns>The rows, <see cref="FailureTypes.NotFound"/> for a channel that is not registered, or the error of the store.</returns>
+    ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelHistoryAsync(ChannelId channel, CancellationToken ct);
 
     /// <summary>Gives each registered message type, with the revision of its stored entry, or 0 for no entry.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The message types in the order of the registry, or the error of the registry writer.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<RegistryMessageType>>> GetMessageTypesAsync(CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<RegistryMessageType>>> GetMessageTypesAsync(CancellationToken ct);
 }

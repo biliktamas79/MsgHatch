@@ -317,7 +317,7 @@ internal sealed class MessageFiles
     /// version (D167). It also skips a file that a claim renamed or holds open after the list of the folder (D-9).
     /// </summary>
     // ponytail: a query reads each file, use a database store for a large outbox
-    public static IEnumerable<(string Path, T Message)> ReadEach<T>(IEnumerable<string> paths, Func<byte[], ErrorOr<T>> read) =>
+    public static IEnumerable<(string Path, T Message)> ReadEach<T>(IEnumerable<string> paths, Func<byte[], FailureOr<T>> read) =>
         from path in paths
         let content = ContentOrNull(path)
         where content is not null

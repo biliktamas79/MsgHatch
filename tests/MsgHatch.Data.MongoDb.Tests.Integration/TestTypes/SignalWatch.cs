@@ -17,7 +17,7 @@ public static class SignalWatch
 
     public static readonly TimeSpan OneTry = TimeSpan.FromMilliseconds(200);
 
-    public static async Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
+    public static async Task<Failure?> CompletedAsync(ValueTask<Failure?> wait) =>
         await wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System);
 
     /// <summary>A document of the outbox with a channel and a unique message id, as the unique index of the outbox store needs.</summary>

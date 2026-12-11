@@ -31,19 +31,19 @@ internal sealed class NotificationPipeline(
     private readonly InboxTraceMode _inboxTrace = telemetry.Value.InboxTrace;
 
     /// <summary>The outcome of a checked route until the composer of its channel writes the outgoing message or the error.</summary>
-    private static readonly Error _waitsForItsComposer = new(Errors.Uninitialized, "The route passed the check, and waits for the composer of its channel.");
+    private static readonly Failure _waitsForItsComposer = new(FailureTypes.Uninitialized, "The route passed the check, and waits for the composer of its channel.");
 
     private ILogger? _logger;
 
     /// <summary>The logger, which the pipeline resolves at its first record, so a scope with no record makes no lookup.</summary>
     private ILogger Logger => _logger ??= Loggers.For<NotificationPipeline>(services);
 
-    public async ValueTask<ErrorOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct)
+    public async ValueTask<FailureOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
         var found = FindRegistration<TEvent>(context);
-        if (found.IsError)
+        if (found.IsFailure)
         {
-            return found.Error;
+            return found.Failure;
         }
 
         if (await CheckTenantAsync(found.Value.Type, context, ct) is { } unknownTenant)
@@ -54,7 +54,7 @@ internal sealed class NotificationPipeline(
         var inbox = services.GetKeyedService<IInboxStore>(TenantKeyBoxes.Of(TenantKey.For(context.Tenant)));
         if (inbox is null)
         {
-            return new Error(Errors.NotFound, "No setup method selects an IInboxStore. Call UseInMemoryStores, UseSqliteStores, or another store setup method.");
+            return new Failure(FailureTypes.NotFound, "No setup method selects an IInboxStore. Call UseInMemoryStores, UseSqliteStores, or another store setup method.");
         }
 
         metrics.RecordReceived(found.Value.Type, context.Flags);
@@ -70,13 +70,13 @@ internal sealed class NotificationPipeline(
         return context.MessageId;
     }
 
-    public async ValueTask<ErrorOr<NotificationResult>> ProcessAsync<TEvent>(
+    public async ValueTask<FailureOr<NotificationResult>> ProcessAsync<TEvent>(
         TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
         var found = FindRegistration<TEvent>(context);
-        if (found.IsError)
+        if (found.IsFailure)
         {
-            return found.Error;
+            return found.Failure;
         }
 
         if (await CheckTenantAsync(found.Value.Type, context, ct) is { } unknownTenant)
@@ -99,7 +99,7 @@ internal sealed class NotificationPipeline(
     /// trace with a link to the trace context of the message (D132), and in the parent mode, on the first try, a child of
     /// that context (D452).
     /// </summary>
-    public async ValueTask<ErrorOr<NotificationResult>> ProcessReceivedAsync<TEvent>(
+    public async ValueTask<FailureOr<NotificationResult>> ProcessReceivedAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -107,11 +107,11 @@ internal sealed class NotificationPipeline(
         return await MeasureAsync(registration, received, time.GetUtcNowDateTime(), started, span, ct);
     }
 
-    private async ValueTask<ErrorOr<NotificationResult>> MeasureAsync<TEvent>(
+    private async ValueTask<FailureOr<NotificationResult>> MeasureAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, DateTime nowUtc, long started, ProcessSpan span,
         CancellationToken ct)
     {
-        ErrorOr<NotificationResult> result = default;
+        FailureOr<NotificationResult> result = default;
         try
         {
             result = await ProcessInSpanAsync(registration, received, nowUtc, span.TraceParent, ct);
@@ -119,18 +119,18 @@ internal sealed class NotificationPipeline(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            result = new Error(Errors.OperationCancelled);
+            result = new Failure(FailureTypes.OperationCancelled);
             throw;
         }
         catch (Exception)
         {
-            result = new Error(Errors.Exception);
+            result = new Failure(FailureTypes.Exception);
             throw;
         }
         finally
         {
             span.Finish(result);
-            metrics.RecordProcessed(registration.Type, received.Flags, result.Error, time.GetElapsedTime(started));
+            metrics.RecordProcessed(registration.Type, received.Flags, result.Failure, time.GetElapsedTime(started));
         }
     }
 
@@ -138,7 +138,7 @@ internal sealed class NotificationPipeline(
     /// Runs the steps 2 to 6 with the registry settings (D118): a disabled message type stores nothing and calls no
     /// router, and a route on a disabled channel is skipped. A preview ignores the settings (D169).
     /// </summary>
-    private async ValueTask<ErrorOr<NotificationResult>> ProcessInSpanAsync<TEvent>(
+    private async ValueTask<FailureOr<NotificationResult>> ProcessInSpanAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, DateTime nowUtc, string? outgoingTraceParent,
         CancellationToken ct)
     {
@@ -153,14 +153,14 @@ internal sealed class NotificationPipeline(
 
         var composed = await RouteAndComposeAsync(
             registration, received, nowUtc, givenRoutes: null, outgoingTraceParent, skipDisabledChannels: true, descriptor, ct);
-        if (composed.IsError)
+        if (composed.IsFailure)
         {
-            return composed.Error;
+            return composed.Failure;
         }
 
         RecordFailedRoutes(received, composed.Value.Routes, composed.Value.Outcomes);
         var stored = await StoreAsync(registration, received, composed.Value.Key, composed.Value.Outcomes, composed.Value.Skipped, ct);
-        return stored.IsError ? stored
+        return stored.IsFailure ? stored
             : composed.Value.OuterError is { } outerError ? outerError
             : FirstTransientError(composed.Value.Outcomes) is { } transient ? transient
             : stored;
@@ -197,14 +197,14 @@ internal sealed class NotificationPipeline(
     private bool IsOnADisabledChannel(MessageTypeDescriptor? type, MessageRoute route) =>
         registry.FindChannel(route.Channel) is { Enabled: false } || type?.DisabledChannels?.Contains(route.Channel) == true;
 
-    private void RecordFailedRoutes(ReceivedMessage received, IReadOnlyList<MessageRoute> routes, ErrorOr<OutgoingMessage>[] outcomes)
+    private void RecordFailedRoutes(ReceivedMessage received, IReadOnlyList<MessageRoute> routes, FailureOr<OutgoingMessage>[] outcomes)
     {
         for (var position = 0; position < outcomes.Length; position++)
         {
             var outcome = outcomes[position];
-            if (outcome.IsError && !PassedTheCheck(outcome))
+            if (outcome.IsFailure && !PassedTheCheck(outcome))
             {
-                var (route, error) = (routes[position], outcome.Error!);
+                var (route, error) = (routes[position], outcome.Failure!);
                 var target = TargetLogIds.Of(route.Target);
                 metrics.RecordRouteFailed(received.Type, route.Channel, error);
                 Logger.RouteOfAChannelFailed(
@@ -215,17 +215,17 @@ internal sealed class NotificationPipeline(
     }
 
     /// <summary>
-    /// The first transient error of a route, for example <see cref="Errors.Unavailable"/> of a template store. It fails the
+    /// The first transient error of a route, for example <see cref="FailureTypes.Unavailable"/> of a template store. It fails the
     /// event after the store of the routes that succeeded, so the inbox tries the event again, and the next try adds only the
     /// routes that failed before (D505).
     /// </summary>
-    private static Error? FirstTransientError(ErrorOr<OutgoingMessage>[] outcomes)
+    private static Failure? FirstTransientError(FailureOr<OutgoingMessage>[] outcomes)
     {
         foreach (var outcome in outcomes)
         {
-            if (outcome.IsError && outcome.Error!.Type.IsTransient)
+            if (outcome.IsFailure && outcome.Failure!.Type.IsTransient)
             {
-                return outcome.Error;
+                return outcome.Failure;
             }
         }
 
@@ -240,69 +240,69 @@ internal sealed class NotificationPipeline(
         }
     }
 
-    public async ValueTask<ErrorOr<IReadOnlyList<RouteResult>>> PreviewAsync<TEvent>(
+    public async ValueTask<FailureOr<IReadOnlyList<RouteResult>>> PreviewAsync<TEvent>(
         TEvent domainEvent, MessageContext context, IReadOnlyList<MessageRoute>? routes, CancellationToken ct)
     {
         var found = FindRegistration<TEvent>(context);
-        if (found.IsError)
+        if (found.IsFailure)
         {
-            return found.Error;
+            return found.Failure;
         }
 
         var nowUtc = time.GetUtcNowDateTime();
         var received = found.Value.Receive(domainEvent, AsTestMessage(context), nowUtc, _oneProcessingInMemory, traceParent: null);
         var composed = await RouteAndComposeAsync(
             found.Value, received, nowUtc, routes, outgoingTraceParent: null, skipDisabledChannels: false, descriptor: null, ct);
-        return composed.IsError ? composed.Error
+        return composed.IsFailure ? composed.Failure
             : composed.Value.OuterError is { } outerError ? outerError
-            : ErrorOr<IReadOnlyList<RouteResult>>.ForValue(ToRouteResults(composed.Value.Routes, composed.Value.Outcomes));
+            : FailureOr<IReadOnlyList<RouteResult>>.ForValue(ToRouteResults(composed.Value.Routes, composed.Value.Outcomes));
     }
 
     /// <summary>
     /// Finds the registration of the event type of an entry point. A context with the message id <see cref="Guid.Empty"/> or the
-    /// tenant <c>default(TenantId)</c> gives <see cref="Errors.ValidationFailed"/> first (D385).
+    /// tenant <c>default(TenantId)</c> gives <see cref="FailureTypes.ValidationFailed"/> first (D385).
     /// </summary>
-    private ErrorOr<MessageRegistration<TEvent>> FindRegistration<TEvent>(MessageContext context) =>
-        context.MessageId == Guid.Empty ? new Error(Errors.ValidationFailed, "MessageId of the MessageContext must not be Guid.Empty (D385).")
+    private FailureOr<MessageRegistration<TEvent>> FindRegistration<TEvent>(MessageContext context) =>
+        context.MessageId == Guid.Empty ? new Failure(FailureTypes.ValidationFailed, "MessageId of the MessageContext must not be Guid.Empty (D385).")
         : context.Tenant is { Value: null }
-            ? new Error(Errors.ValidationFailed, "Tenant of the MessageContext must not be default(TenantId) (D385). Give null for no tenant.")
+            ? new Failure(FailureTypes.ValidationFailed, "Tenant of the MessageContext must not be default(TenantId) (D385). Give null for no tenant.")
         : services.GetService<MessageRegistration<TEvent>>() is { } registration
             ? registration
-            : new Error(Errors.NotFound, $"The event type {typeof(TEvent).Name} is not registered. Register it with AddMessage.");
+            : new Failure(FailureTypes.NotFound, $"The event type {typeof(TEvent).Name} is not registered. Register it with AddMessage.");
 
     /// <summary>
     /// Checks the tenant of an event against the tenant source of the host (D479, D492). An event with no tenant and a host
     /// with no <see cref="ITenantSource"/> get no check, so they allocate nothing here.
     /// </summary>
-    private ValueTask<Error?> CheckTenantAsync(MessageType type, MessageContext context, CancellationToken ct) =>
+    private ValueTask<Failure?> CheckTenantAsync(MessageType type, MessageContext context, CancellationToken ct) =>
         context.Tenant is { } tenant && services.GetService<ITenantSource>() is { } source
             ? CheckTenantAsync(type, context, tenant, source, ct)
-            : ValueTask.FromResult<Error?>(null);
+            : ValueTask.FromResult<Failure?>(null);
 
     /// <summary>
     /// Goes on only with <see cref="UnknownTenantHandling.Store"/>: an unknown tenant then logs the event 1014, and an error of
     /// the source goes on, because the logging wrapper of the source logs it. Each other value refuses an unknown tenant with
-    /// <see cref="Errors.NotFound"/>, and ends the call at an error of the source, so the event path fails closed.
+    /// <see cref="FailureTypes.NotFound"/>, and ends the call at an error of the source, so the event path fails closed.
     /// </summary>
-    private async ValueTask<Error?> CheckTenantAsync(MessageType type, MessageContext context, TenantId tenant, ITenantSource source, CancellationToken ct)
+    private async ValueTask<Failure?> CheckTenantAsync(MessageType type, MessageContext context, TenantId tenant, ITenantSource source, CancellationToken ct)
     {
         var known = await source.ContainsAsync(tenant, ct);
         var stores = inboxOptions.Get(OptionNames.Inbox).UnknownTenant == UnknownTenantHandling.Store;
-        if (known.IsError || known.Value)
+        if (known.IsFailure || known.Value)
         {
-            return known.IsError && !stores ? known.Error : null;
+            return known.IsFailure && !stores ? known.Failure : null;
         }
 
         if (!stores)
         {
-            return new Error(Errors.NotFound, $"The tenant source of the host has no tenant {tenant.Value}.");
+            return new Failure(FailureTypes.NotFound, $"The tenant source of the host has no tenant {tenant.Value}.");
         }
 
         Logger.UnknownTenantStored(context.MessageId, type.Name, tenant.Value, context.Flags);
         return null;
     }
 
-    private async ValueTask<ErrorOr<ComposedEvent>> RouteAndComposeAsync<TEvent>(
+    private async ValueTask<FailureOr<ComposedEvent>> RouteAndComposeAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, DateTime nowUtc,
         IReadOnlyList<MessageRoute>? givenRoutes, string? outgoingTraceParent, bool skipDisabledChannels, MessageTypeDescriptor? descriptor,
         CancellationToken ct)
@@ -310,36 +310,36 @@ internal sealed class NotificationPipeline(
         var key = TenantKey.For(received.Tenant);
         var routes = givenRoutes is null
             ? await RouteAsync(registration, received, key, ct)
-            : ErrorOr<IReadOnlyList<MessageRoute>>.ForValue(givenRoutes);
-        if (routes.IsError)
+            : FailureOr<IReadOnlyList<MessageRoute>>.ForValue(givenRoutes);
+        if (routes.IsFailure)
         {
-            return routes.Error;
+            return routes.Failure;
         }
 
         var selected = skipDisabledChannels ? EnabledRoutes(descriptor, received, routes.Value) : routes.Value;
         var composed = await ComposeAsync(
             registration, received, selected, key, new OutgoingDefaults(nowUtc, outgoingTraceParent, retryOptions), ct);
-        return composed.IsError
-            ? composed.Error
+        return composed.IsFailure
+            ? composed.Failure
             : new ComposedEvent(key, selected, composed.Value.Outcomes, routes.Value.Count - selected.Count, composed.Value.OuterError);
     }
 
     private static MessageContext AsTestMessage(MessageContext context) => context with { Flags = context.Flags | MessageFlags.Test };
 
-    private static RouteResult[] ToRouteResults(IReadOnlyList<MessageRoute> routes, ErrorOr<OutgoingMessage>[] outcomes) =>
+    private static RouteResult[] ToRouteResults(IReadOnlyList<MessageRoute> routes, FailureOr<OutgoingMessage>[] outcomes) =>
         [.. routes.Select((route, position) =>
         {
             var outcome = outcomes[position];
-            return new RouteResult(route, outcome.IsSuccess ? outcome.Value : null, outcome.Error);
+            return new RouteResult(route, outcome.IsSuccess ? outcome.Value : null, outcome.Failure);
         })];
 
-    private ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync<TEvent>(
+    private ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, TenantKey key, CancellationToken ct)
     {
         var router = services.GetKeyedService<IMessageRouter<TEvent>>(TenantKeyBoxes.Of(key));
         return router is null
-            ? ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(
-                new Error(Errors.NotFound, $"The message type {registration.Type.Name} has no router. Select one with WithRouter or UseRouter."))
+            ? ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(
+                new Failure(FailureTypes.NotFound, $"The message type {registration.Type.Name} has no router. Select one with WithRouter or UseRouter."))
             : router.RouteAsync(received, ct);
     }
 
@@ -349,11 +349,11 @@ internal sealed class NotificationPipeline(
     /// of the other channels: the call gives their outcomes with that error, and the routes of a channel with an outer error
     /// keep <see cref="_waitsForItsComposer"/> (D513).
     /// </summary>
-    private async ValueTask<ErrorOr<ComposedRoutes>> ComposeAsync<TEvent>(
+    private async ValueTask<FailureOr<ComposedRoutes>> ComposeAsync<TEvent>(
         MessageRegistration<TEvent> registration, ReceivedMessage<TEvent> received, IReadOnlyList<MessageRoute> routes,
         TenantKey key, OutgoingDefaults defaults, CancellationToken ct)
     {
-        var outcomes = new ErrorOr<OutgoingMessage>[routes.Count];
+        var outcomes = new FailureOr<OutgoingMessage>[routes.Count];
         var channels = Check(registration, routes, outcomes);
         if (channels.HasOneChannelFor(routes.Count) && routes is MessageRoute[] routesOfTheRouter)
         {
@@ -369,7 +369,7 @@ internal sealed class NotificationPipeline(
 
         var (grouped, positions) = GroupByChannel(routes, outcomes, channels);
         var start = 0;
-        Error? firstOuterError = null;
+        Failure? firstOuterError = null;
         for (var index = 0; index < channels.Count; index++)
         {
             var (channel, count) = channels[index];
@@ -392,16 +392,16 @@ internal sealed class NotificationPipeline(
     /// <see cref="_waitsForItsComposer"/>. One route needs no set of the targets.
     /// </summary>
     private EventChannels<TEvent> Check<TEvent>(
-        MessageRegistration<TEvent> registration, IReadOnlyList<MessageRoute> routes, ErrorOr<OutgoingMessage>[] outcomes)
+        MessageRegistration<TEvent> registration, IReadOnlyList<MessageRoute> routes, FailureOr<OutgoingMessage>[] outcomes)
     {
         var channels = new EventChannels<TEvent>();
         var targetsOnChannels = routes.Count > 1 ? new HashSet<(DeliveryTarget, ChannelId)>(routes.Count) : null;
         for (var position = 0; position < routes.Count; position++)
         {
             var channel = CheckRoute(registration, routes[position], targetsOnChannels);
-            if (channel.IsError)
+            if (channel.IsFailure)
             {
-                outcomes[position] = channel.Error;
+                outcomes[position] = channel.Failure;
             }
             else
             {
@@ -418,7 +418,7 @@ internal sealed class NotificationPipeline(
     /// the position of each of these routes in the outcomes.
     /// </summary>
     private static (MessageRoute[] Routes, int[] Positions) GroupByChannel<TEvent>(
-        IReadOnlyList<MessageRoute> routes, ErrorOr<OutgoingMessage>[] outcomes, EventChannels<TEvent> channels)
+        IReadOnlyList<MessageRoute> routes, FailureOr<OutgoingMessage>[] outcomes, EventChannels<TEvent> channels)
     {
         var grouped = new MessageRoute[channels.RouteCount];
         var positions = new int[grouped.Length];
@@ -440,22 +440,22 @@ internal sealed class NotificationPipeline(
         return (grouped, positions);
     }
 
-    private static bool PassedTheCheck(ErrorOr<OutgoingMessage> outcome) => ReferenceEquals(outcome.Error, _waitsForItsComposer);
+    private static bool PassedTheCheck(FailureOr<OutgoingMessage> outcome) => ReferenceEquals(outcome.Failure, _waitsForItsComposer);
 
-    private ErrorOr<IChannelRegistration<TEvent>> CheckRoute<TEvent>(
+    private FailureOr<IChannelRegistration<TEvent>> CheckRoute<TEvent>(
         MessageRegistration<TEvent> registration, MessageRoute route, HashSet<(DeliveryTarget, ChannelId)>? targetsOnChannels)
     {
         var descriptor = registry.FindChannel(route.Channel);
         var channel = registration.FindChannel(route.Channel);
         if (descriptor is null || channel is null)
         {
-            return new Error(Errors.NotFound, $"The message type {registration.Type.Name} has no registration on the channel {route.Channel.Name}.");
+            return new Failure(FailureTypes.NotFound, $"The message type {registration.Type.Name} has no registration on the channel {route.Channel.Name}.");
         }
 
         if (route.Settings?.GetType() != descriptor.SettingsType)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The settings of a route on the channel {route.Channel.Name} must be of the type {descriptor.SettingsType.Name}. They are {route.Settings?.GetType().Name ?? "null"}.");
         }
 
@@ -465,13 +465,13 @@ internal sealed class NotificationPipeline(
         }
 
         return targetsOnChannels is null || targetsOnChannels.Add((route.Target, route.Channel))
-            ? ErrorOr<IChannelRegistration<TEvent>>.ForValue(channel)
-            : new Error(
-                Errors.Conflict,
+            ? FailureOr<IChannelRegistration<TEvent>>.ForValue(channel)
+            : new Failure(
+                FailureTypes.Conflict,
                 $"A target must have at most one route on each channel. The router gave a second route for a target of the kind {route.Target.Kind} on the channel {route.Channel.Name}.");
     }
 
-    private static Error? CheckTarget(DeliveryTarget target, ChannelId channel) => target.Kind switch
+    private static Failure? CheckTarget(DeliveryTarget target, ChannelId channel) => target.Kind switch
     {
         DeliveryTargetKind.User or DeliveryTargetKind.Company => target.Id switch
         {
@@ -483,20 +483,20 @@ internal sealed class NotificationPipeline(
         _ => UnknownTargetKind(target.Kind, channel),
     };
 
-    private static Error UnknownTargetKind(DeliveryTargetKind kind, ChannelId channel) => new(
-        Errors.ValidationFailed,
+    private static Failure UnknownTargetKind(DeliveryTargetKind kind, ChannelId channel) => new(
+        FailureTypes.ValidationFailed,
         $"The kind of a route target must be User, Company, Tenant, or Addresses. The router gave the value {((int)kind).ToString(CultureInfo.InvariantCulture)} on the channel {channel.Name}.");
 
-    private static Error NullTargetId(DeliveryTargetKind kind, ChannelId channel) => new(
-        Errors.ValidationFailed,
+    private static Failure NullTargetId(DeliveryTargetKind kind, ChannelId channel) => new(
+        FailureTypes.ValidationFailed,
         $"The id of a route target must not be null. The router gave a target of the kind {kind} with a null id on the channel {channel.Name}.");
 
-    private static Error EmptyTargetId(DeliveryTargetKind kind, ChannelId channel) => new(
-        Errors.ValidationFailed,
+    private static Failure EmptyTargetId(DeliveryTargetKind kind, ChannelId channel) => new(
+        FailureTypes.ValidationFailed,
         $"The id of a route target of the kind {kind} must not be empty. The router gave an empty id on the channel {channel.Name}.");
 
-    private async ValueTask<ErrorOr<NotificationResult>> StoreAsync<TEvent>(
-        MessageRegistration<TEvent> registration, ReceivedMessage received, TenantKey key, ErrorOr<OutgoingMessage>[] outcomes, int skipped,
+    private async ValueTask<FailureOr<NotificationResult>> StoreAsync<TEvent>(
+        MessageRegistration<TEvent> registration, ReceivedMessage received, TenantKey key, FailureOr<OutgoingMessage>[] outcomes, int skipped,
         CancellationToken ct)
     {
         var (messages, errors) = SplitByOutcome(outcomes);
@@ -516,22 +516,22 @@ internal sealed class NotificationPipeline(
     }
 
     /// <summary>Gives the outgoing messages and the errors of the outcomes, in the order of the routes, each in an array of its exact size.</summary>
-    private static (OutgoingMessage[] Messages, Error[] Errors) SplitByOutcome(ErrorOr<OutgoingMessage>[] outcomes)
+    private static (OutgoingMessage[] Messages, Failure[] FailureTypes) SplitByOutcome(FailureOr<OutgoingMessage>[] outcomes)
     {
         var failed = 0;
         foreach (var outcome in outcomes)
         {
-            failed += outcome.IsError ? 1 : 0;
+            failed += outcome.IsFailure ? 1 : 0;
         }
 
         OutgoingMessage[] messages = failed == outcomes.Length ? [] : new OutgoingMessage[outcomes.Length - failed];
-        Error[] errors = failed == 0 ? [] : new Error[failed];
+        Failure[] errors = failed == 0 ? [] : new Failure[failed];
         var (nextMessage, nextError) = (0, 0);
         foreach (var outcome in outcomes)
         {
-            if (outcome.IsError)
+            if (outcome.IsFailure)
             {
-                errors[nextError++] = outcome.Error!;
+                errors[nextError++] = outcome.Failure!;
             }
             else
             {
@@ -567,14 +567,14 @@ internal sealed class NotificationPipeline(
     /// </summary>
     private async ValueTask NotifyAsync(DispatchTopic topic, ReceivedMessage received, CancellationToken ct)
     {
-        Error? error;
+        Failure? error;
         try
         {
             error = await signal.NotifyAsync(topic, ct);
         }
         catch (Exception exception)
         {
-            error = Boundary.ErrorOf(exception);
+            error = Boundary.FailureOf(exception);
         }
 
         if (error is not null)
@@ -586,8 +586,8 @@ internal sealed class NotificationPipeline(
     }
 
     /// <summary>The outcomes of the routes, and the first outer error of a composer of an event with more than one channel (D513).</summary>
-    private readonly record struct ComposedRoutes(ErrorOr<OutgoingMessage>[] Outcomes, Error? OuterError);
+    private readonly record struct ComposedRoutes(FailureOr<OutgoingMessage>[] Outcomes, Failure? OuterError);
 
     private readonly record struct ComposedEvent(
-        TenantKey Key, IReadOnlyList<MessageRoute> Routes, ErrorOr<OutgoingMessage>[] Outcomes, int Skipped, Error? OuterError);
+        TenantKey Key, IReadOnlyList<MessageRoute> Routes, FailureOr<OutgoingMessage>[] Outcomes, int Skipped, Failure? OuterError);
 }

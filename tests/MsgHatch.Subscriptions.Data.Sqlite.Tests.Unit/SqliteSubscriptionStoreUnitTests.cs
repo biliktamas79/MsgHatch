@@ -43,7 +43,7 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
         var error = await Store.AddAsync(Scenario.S1, cancelled.Token);
 
         // Assert
-        Assert.Equal((Errors.OperationCancelled, (Subscription?)null), (error?.Type, (await Store.GetAsync(Scenario.S1.Id, Ct)).Value));
+        Assert.Equal((FailureTypes.OperationCancelled, (Subscription?)null), (error?.Type, (await Store.GetAsync(Scenario.S1.Id, Ct)).Value));
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
 
         // Assert
         Assert.Equal(
-            ((Error?)null, "2", "1", Scenario.S6),
+            ((Failure?)null, "2", "1", Scenario.S6),
             (error,
                 Assert.Single(Assert.Single(TestDatabases.Rows(Store.ConnectionString, "SELECT Version FROM MsgHatchSchema"))),
                 Assert.Single(Assert.Single(TestDatabases.Rows(Store.ConnectionString, "SELECT Version FROM MsgHatchSubscriptionSchema"))),
@@ -153,7 +153,7 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
         var stored = await Store.GetAsync(Scenario.S11.Id, Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, stored.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, stored.Failure?.Type.Code));
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class SqliteSubscriptionStoreUnitTests(SqliteAcmeAndGlobexScenario
         var found = await Store.FindForDeliveryAsync(Scenario.S6.Type, [], [new UserId("1")], Ct);
 
         // Assert
-        Assert.Equal(426, found.Error?.Type.Code);
+        Assert.Equal(426, found.Failure?.Type.Code);
     }
 
     [Fact]

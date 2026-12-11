@@ -23,11 +23,11 @@ public readonly record struct TenantId
 
     /// <summary>Checks a string from outside, for example from an HTTP request.</summary>
     /// <param name="value">The text of the id.</param>
-    /// <returns>The id, or <see cref="Errors.ValidationFailed"/> for an invalid text.</returns>
-    public static ErrorOr<TenantId> Create(string? value) =>
+    /// <returns>The id, or <see cref="FailureTypes.ValidationFailed"/> for an invalid text.</returns>
+    public static FailureOr<TenantId> Create(string? value) =>
         StringIds.IsValid(value)
             ? new TenantId(value)
-            : new Error(Errors.ValidationFailed, StringIds.RuleBrokenBy("A tenant id", value));
+            : new Failure(FailureTypes.ValidationFailed, StringIds.RuleBrokenBy("A tenant id", value));
 
     /// <summary>Maps an id of the consumer, for example an <see cref="int"/> or a <see cref="Guid"/>, with the invariant culture.</summary>
     /// <typeparam name="T">The type of the id of the consumer.</typeparam>

@@ -20,7 +20,7 @@ public sealed partial class DeleteDialog;
 public sealed partial class DeliveryBulkActions;
 public sealed partial class DeliveryResultAlert;
 public sealed partial class DeliveryStatusBadge;
-public sealed partial class ErrorAlert;
+public sealed partial class FailureAlert;
 public sealed partial class InboxListPage;
 public sealed partial class LiveTrafficPage;
 public sealed partial class MessageContentPanel;

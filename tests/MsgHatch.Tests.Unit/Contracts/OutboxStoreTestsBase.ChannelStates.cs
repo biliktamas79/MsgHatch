@@ -254,7 +254,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
             Task.Run(() => Store.SetChannelDownAsync(down, Ct).AsTask(), Ct));
 
         // Assert
-        Assert.Equal((1, 0, "1"), (added.Count(static result => result.Value), added.Count(static result => result.IsError), await VersionsAsync()));
+        Assert.Equal((1, 0, "1"), (added.Count(static result => result.Value), added.Count(static result => result.IsFailure), await VersionsAsync()));
     }
 
     [Fact]
@@ -267,27 +267,27 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var outcomes = await RunPauseAndErrorsRoundsAsync(rounds);
 
         // Assert
-        Assert.Equal(Enumerable.Repeat((PauseKept: true, Errors: 0), rounds), outcomes);
+        Assert.Equal(Enumerable.Repeat((PauseKept: true, FailureTypes: 0), rounds), outcomes);
     }
 
-    private async Task<List<(bool PauseKept, int Errors)>> RunPauseAndErrorsRoundsAsync(int rounds)
+    private async Task<List<(bool PauseKept, int FailureTypes)>> RunPauseAndErrorsRoundsAsync(int rounds)
     {
         using var start = new Barrier(2);
-        var outcomes = new List<(bool PauseKept, int Errors)>();
+        var outcomes = new List<(bool PauseKept, int FailureTypes)>();
         for (var round = 0; round < rounds; round++)
         {
             var added = await Task.WhenAll(
                 SetChannelDownWith(start, ADown(ChannelDownReason.Operator)),
                 SetChannelDownWith(start, ADown(ChannelDownReason.Errors)));
             var down = (await Store.GetDownChannelsAsync(Ct)).Value;
-            outcomes.Add((down is [{ Reason: ChannelDownReason.Operator }], added.Count(static result => result.IsError)));
+            outcomes.Add((down is [{ Reason: ChannelDownReason.Operator }], added.Count(static result => result.IsFailure)));
             await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
         }
 
         return outcomes;
     }
 
-    private Task<ErrorOr<bool>> SetChannelDownWith(Barrier start, ChannelDown down) =>
+    private Task<FailureOr<bool>> SetChannelDownWith(Barrier start, ChannelDown down) =>
         Task.Run(
             () =>
             {
@@ -309,7 +309,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
             Task.Run(() => Store.SetChannelUpAsync(TestChannel.Id, reason: null, upAtUtc, Ct).AsTask(), Ct));
 
         // Assert
-        Assert.Equal((1, 0, "2,1"), (added.Count(static result => result.Value), added.Count(static result => result.IsError), await VersionsAsync()));
+        Assert.Equal((1, 0, "2,1"), (added.Count(static result => result.Value), added.Count(static result => result.IsFailure), await VersionsAsync()));
     }
 
     private async Task<IReadOnlyList<ChannelState>> RowsAsync() => (await Store.GetChannelStatesAsync(DateTime.MinValue, Ct)).Value;

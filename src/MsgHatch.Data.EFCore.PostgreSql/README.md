@@ -61,9 +61,9 @@ services.AddMsgHatch()
 
 The signal uses the connection string of the store contexts, also with the inbox in the transaction of the host. It needs no other server and no table:
 
-- `NotifyAsync` wakes the loops of the own process at once. In the background, it runs `SELECT pg_notify('msghatch_dispatch', @payload)` on a pooled connection, with the payload `{sender}:{topic}`. Many notifications before one write become one notification for each topic. While the last write failed, `NotifyAsync` returns `Errors.Unavailable`.
+- `NotifyAsync` wakes the loops of the own process at once. In the background, it runs `SELECT pg_notify('msghatch_dispatch', @payload)` on a pooled connection, with the payload `{sender}:{topic}`. Many notifications before one write become one notification for each topic. While the last write failed, `NotifyAsync` returns `FailureTypes.Unavailable`.
 - At the first `WaitAsync`, one connection of the signal runs `LISTEN msghatch_dispatch`. Each notification of another signal instance wakes the loops of its topic: `inbox`, or `outbox:{Channel}` with a valid channel name. The signal skips its own notifications and each other payload.
-- When the listening connection fails or ends, `WaitAsync` returns `Errors.Unavailable`, so the loops wait for their due times and their poll. The signal listens again after a pause of 5 seconds. It logs the Warning 3300 one time for each outage, and the Information 3301 when it listens again.
+- When the listening connection fails or ends, `WaitAsync` returns `FailureTypes.Unavailable`, so the loops wait for their due times and their poll. The signal listens again after a pause of 5 seconds. It logs the Warning 3300 one time for each outage, and the Information 3301 when it listens again.
 - PostgreSQL gives a notification only to the listeners of the same database. Two systems in one database wake each other, which costs one empty claim.
 - `DisposeAsync` stops the listen at once, and writes the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once (D467). `Dispose` stops both at once.
 
@@ -83,7 +83,7 @@ The dialect gives each JSON column the type `json`, which checks each write and 
 
 ## Errors
 
-The dialect gives `Errors.Rejected` for a missing permission or a failed login (the states `42501`, `28000`, and `28P01`), and `Errors.ValidationFailed` for a missing table or column and for a value that is too long (`42P01`, `42703`, and `22001`). So the dispatcher does not retry these errors. Each other database failure stays `Errors.Unavailable`. A classifier of the host comes before the dialect, for example a classifier that rejects a write to a read-only database:
+The dialect gives `FailureTypes.Rejected` for a missing permission or a failed login (the states `42501`, `28000`, and `28P01`), and `FailureTypes.ValidationFailed` for a missing table or column and for a value that is too long (`42P01`, `42703`, and `22001`). So the dispatcher does not retry these errors. Each other database failure stays `FailureTypes.Unavailable`. A classifier of the host comes before the dialect, for example a classifier that rejects a write to a read-only database:
 
 [//]: # (snippet: classifier)
 ```csharp
@@ -96,8 +96,8 @@ services.AddMsgHatch()
 ```csharp
 public sealed class PostgreSqlReadOnlyClassifier : IExceptionClassifier<MsgHatchDbContext>
 {
-    public ErrorType? Classify(Exception exception) =>
-        exception.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.ReadOnlySqlTransaction } ? Errors.Rejected : null;
+    public FailureType? Classify(Exception exception) =>
+        exception.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.ReadOnlySqlTransaction } ? FailureTypes.Rejected : null;
 }
 ```
 

@@ -103,7 +103,7 @@ public sealed class MongoDbSubscriptionStoreIntegTests(MongoDbFixture server, Mo
         var stored = await Store.GetAsync(Scenario.S11.Id, Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode), (row, stored.Error?.Type.Code));
+        Assert.Equal((row, (int?)expectedCode), (row, stored.Failure?.Type.Code));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class MongoDbSubscriptionStoreIntegTests(MongoDbFixture server, Mo
         var found = await Store.FindForDeliveryAsync(Scenario.S6.Type, [], [new UserId("1")], Ct);
 
         // Assert
-        Assert.Equal(426, found.Error?.Type.Code);
+        Assert.Equal(426, found.Failure?.Type.Code);
     }
 
     [Fact]

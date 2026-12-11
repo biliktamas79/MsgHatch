@@ -6,12 +6,12 @@ namespace MsgHatch.Templates.AdminUI.Blazor;
 
 internal static class TemplateRouteValues
 {
-    public static ErrorOr<TemplateLookup> LookupOf(string typeName, string language, string? companyId, string part, string kindName)
+    public static FailureOr<TemplateLookup> LookupOf(string typeName, string language, string? companyId, string part, string kindName)
     {
         var type = MessageType.Create(typeName);
-        if (type.IsError)
+        if (type.IsFailure)
         {
-            return type.Error;
+            return type.Failure;
         }
 
         if (KindOf(kindName) is not { } kind)
@@ -30,5 +30,5 @@ internal static class TemplateRouteValues
         _ => null,
     };
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

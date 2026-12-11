@@ -48,10 +48,10 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     public IOutboxStore For(TenantKey key) => new TenantStore(this, key);
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
+    public async ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _contexts.RunAsync(
                 async context =>
                 {
@@ -67,7 +67,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                 ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> RecordTryAsync(
+    public ValueTask<Failure?> RecordTryAsync(
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -86,25 +86,25 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                     }
                 }
 
-                return new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id}.");
+                return new Failure(FailureTypes.NotFound, $"The outbox has no outgoing message with the id {message.Delivery.Id}.");
             },
             ct);
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => Count(tenant: null, query, ct);
+    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => Count(tenant: null, query, ct);
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         return messages.Count == 0 ? 0 : await _contexts.RunAsync<int>(async context => await ReleaseEachAsync(context, messages, nowUtc, ct), ct);
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _contexts.RunAsync<int>(async context => await MessageQueries.PurgeAsync(context.Outbox, finishedBeforeUtc, maxCount, ct), ct);
 
     /// <summary>Runs one update for each claim: the messages with the same lease end (D462).</summary>
@@ -132,11 +132,11 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         _contexts.RunAsync<int>(async context => await MessageQueries.DeleteTestDataAsync(context.Outbox, ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
         _contexts.RunAsync<IReadOnlyList<ChannelDown>>(
             async context =>
             {
@@ -145,12 +145,12 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                         && row.Version == context.ChannelStates.Where(other => other.Channel == row.Channel).Max(static other => other.Version))
                     .ToListAsync(ct);
                 IReadOnlyList<ChannelDown> downs = [.. rows.Select(static row => StateOf(row).ToDown()!)];
-                return ErrorOr<IReadOnlyList<ChannelDown>>.ForValue(downs);
+                return FailureOr<IReadOnlyList<ChannelDown>>.ForValue(downs);
             },
             ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
+    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(down);
         return _contexts.RunAsync(
@@ -161,7 +161,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
         _contexts.RunAsync<IReadOnlyList<ChannelState>>(
             async context =>
             {
@@ -171,12 +171,12 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                     .OrderByDescending(static row => row.SinceUtc).ThenBy(static row => row.Channel).ThenByDescending(static row => row.Version)
                     .ToListAsync(ct);
                 IReadOnlyList<ChannelState> states = [.. rows.Select(StateOf)];
-                return ErrorOr<IReadOnlyList<ChannelState>>.ForValue(states);
+                return FailureOr<IReadOnlyList<ChannelState>>.ForValue(states);
             },
             ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         _contexts.RunAsync(
             async context => await ChannelState.ChangeAsync(
                 async token => await LatestStateAsync(context, channel, token), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc),
@@ -184,7 +184,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
+    public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         _contexts.RunAsync<bool>(
             async context => await LatestStateAsync(context, channel, ct) is { } latest && await context.ChannelStates
@@ -198,12 +198,12 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     /// It opens a connection, and reads the table <c>Outbox</c> with a query that gives no row (D441). The query selects a
     /// column, because EF Core sends no SQL for an <c>Any</c> with a filter that is always false.
     /// </remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) =>
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) =>
         _contexts.RunAsync(
             async context =>
             {
                 _ = await context.Outbox.AsNoTracking().Where(static _ => false).Select(static row => row.Sequence).ToListAsync(ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
@@ -260,21 +260,21 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             row.PreviousDurationMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null,
             row.Reason is { } reason ? Enum.Parse<ChannelDownReason>(reason) : null, row.NextCheckAtUtc, row.ErrorCode, row.ErrorName, row.Note);
 
-    private async ValueTask<Error?> AddAsync(TenantKey key, IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
+    private async ValueTask<Failure?> AddAsync(TenantKey key, IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         if (messages.Any(message => message.Tenant != key.Tenant))
         {
-            return new Error(Errors.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
+            return new Failure(FailureTypes.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
         }
 
         var documents = new List<(OutgoingMessage Message, byte[] Document)>(messages.Count);
         foreach (var message in messages)
         {
             var document = _json.Serialize(message);
-            if (document.IsError)
+            if (document.IsFailure)
             {
-                return document.Error;
+                return document.Failure;
             }
 
             documents.Add((message, document.Value));
@@ -285,7 +285,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             {
                 await AddWithNoStoredIdAsync(
                     context, [.. documents.Select(static item => MessageRows.Outgoing(item.Message, item.Document)).DistinctBy(static row => row.Id)], ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
     }
@@ -345,7 +345,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
         return [.. rows.Where(row => !stored.Contains(row.Id))];
     }
 
-    private async ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(TenantKey key, OutboxQuery query, CancellationToken ct)
+    private async ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(TenantKey key, OutboxQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return await _contexts.RunAsync<MessagePage<OutgoingMessageSummary>>(
@@ -390,7 +390,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             ct);
     }
 
-    private ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(TenantKey key, Guid id, CancellationToken ct)
+    private ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(TenantKey key, Guid id, CancellationToken ct)
     {
         var tenant = MessageQueries.Tenant(key.Tenant);
         var text = MessageQueries.Id(id);
@@ -399,12 +399,12 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
             {
                 if (await context.Outbox.AsNoTracking().FirstOrDefaultAsync(row => row.TenantId == tenant && row.Id == text, ct) is not { } row)
                 {
-                    return ErrorOr<OutgoingMessageHistory?>.ForValue(null);
+                    return FailureOr<OutgoingMessageHistory?>.ForValue(null);
                 }
 
                 var message = _json.DeserializeOutgoing(MessageDocuments.Outgoing(row));
                 var tries = MsgHatchJson.DeserializeTries(id, Encoding.UTF8.GetBytes(row.Tries));
-                return message.Error ?? tries.Error ?? (ErrorOr<OutgoingMessageHistory?>)new OutgoingMessageHistory(message.Value, tries.Value);
+                return message.Failure ?? tries.Failure ?? (FailureOr<OutgoingMessageHistory?>)new OutgoingMessageHistory(message.Value, tries.Value);
             },
             ct);
     }
@@ -412,7 +412,7 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     /// <param name="tenant">The key of a tenant store, or null for all tenants.</param>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancel token.</param>
-    private ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> Count(TenantKey? tenant, TrafficQuery query, CancellationToken ct)
+    private ValueTask<FailureOr<IReadOnlyList<MessageCount>>> Count(TenantKey? tenant, TrafficQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var tenantId = tenant is { } key ? MessageQueries.Tenant(key.Tenant) : null;
@@ -441,12 +441,12 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                 IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount(
                     new MessageType(group.MessageType), new ChannelId(group.Channel), Enum.Parse<DeliveryStatus>(group.Status), group.Test,
                     group.Count, group.OldestDueAtUtc))];
-                return ErrorOr<IReadOnlyList<MessageCount>>.ForValue(counts);
+                return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
     }
 
-    private ValueTask<ErrorOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+    private ValueTask<FailureOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(ids);
         return _contexts.RunAsync<int>(
@@ -501,19 +501,19 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
 
     private sealed class TenantStore(EntityFrameworkOutboxStore store, TenantKey key) : IOutboxStore
     {
-        public ValueTask<Error?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) => store.AddAsync(key, messages, ct);
+        public ValueTask<Failure?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) => store.AddAsync(key, messages, ct);
 
-        public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
             store.QueryAsync(key, query, ct);
 
-        public ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
+        public ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => store.Count(key, query, ct);
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => store.Count(key, query, ct);
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
             store._contexts.RunAsync<int>(async context => await MessageQueries.RetryAsync(context.Outbox, key, ids, nowUtc, addedTries, ct), ct);
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
             store.CancelAsync(key, ids, nowUtc, ct);
     }
 }

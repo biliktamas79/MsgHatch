@@ -74,7 +74,7 @@ public static class ManagerHost
         var validator = Substitute.For<IChannelSettingsValidator>();
         validator.Channel.Returns(Pager);
         validator.Validate(default!, default).ReturnsForAnyArgs(static call =>
-            call.ArgAt<ChannelSettings>(0) is PagerSettings { Priority: < 0 } ? new Error(Errors.ValidationFailed) : null);
+            call.ArgAt<ChannelSettings>(0) is PagerSettings { Priority: < 0 } ? new Failure(FailureTypes.ValidationFailed) : null);
         builder
             .AddChannelType(new ChannelDescriptor<PagerSettings>(Pager, "Pager", ChannelFeatures.None), 1, json.PagerSettings, validator)
             .AddMessage("P", 1, json.PagerEvent, m => m

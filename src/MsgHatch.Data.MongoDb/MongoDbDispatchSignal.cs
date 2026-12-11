@@ -14,7 +14,7 @@ namespace MsgHatch.Data.MongoDb;
 /// change stream on the database sees each insert into the inbox and the outbox, and notifies its topic on a local
 /// <see cref="InProcessDispatchSignal"/>: <see cref="DispatchTopic.Inbox"/> for the inbox, and the topic of the channel
 /// of an outgoing message. The watch opens at the first <see cref="WaitAsync"/>. While it does not work,
-/// <see cref="WaitAsync"/> returns <see cref="Errors.Unavailable"/>, so the loop uses its fallback wait (section 4.9),
+/// <see cref="WaitAsync"/> returns <see cref="FailureTypes.Unavailable"/>, so the loop uses its fallback wait (section 4.9),
 /// and the signal opens the watch again after a pause. The signal keeps no resume token, because a missed change costs
 /// at most one poll. A change stream needs a replica set or a sharded cluster.
 /// <para>
@@ -27,7 +27,7 @@ namespace MsgHatch.Data.MongoDb;
 /// <see cref="DisposeAsync"/> stops the watch at once, lets the inserts of the topics that wait run for at most 2 seconds,
 /// then stops them, and returns when both ended (D467). A container that disposes synchronously calls
 /// <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the dispose, or that starts after it,
-/// returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
+/// returns <see cref="FailureTypes.Unavailable"/>, as a wait of the RabbitMQ signal does.
 /// </para>
 /// </summary>
 internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
@@ -58,7 +58,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     private readonly ConcurrentDictionary<DispatchTopic, bool> _topicsToInsert = new();
     private readonly Channel<bool> _insertWaits =
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
-    private Error? _lastInsertError;
+    private Failure? _lastInsertError;
     private readonly Task _inserting;
     private CancellationTokenSource _watchWorks = new();
     private int _watchStarted;
@@ -86,8 +86,8 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     /// </summary>
     /// <param name="topic">The topic.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null, or <see cref="Errors.Unavailable"/> while the last insert of a notification failed.</returns>
-    public async ValueTask<Error?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
+    /// <returns>Null, or <see cref="FailureTypes.Unavailable"/> while the last insert of a notification failed.</returns>
+    public async ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
     {
         await _local.NotifyAsync(topic, ct);
         _topicsToInsert[topic] = true;
@@ -96,12 +96,12 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct)
+    public async ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct)
     {
         StartTheWatchOnce();
         using var wake = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token, Volatile.Read(ref _watchWorks).Token);
         var error = await _local.WaitAsync(topic, wake.Token);
-        return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
+        return error is null || ct.IsCancellationRequested ? error : new Failure(FailureTypes.Unavailable);
     }
 
     /// <summary>Stops the watch and the inserts at once. A topic that waits for its insert is lost.</summary>
@@ -192,7 +192,7 @@ internal sealed class MongoDbDispatchSignal : IDispatchSignal, IDisposable, IAsy
     private BsonDocument NotificationOf(DispatchTopic topic) =>
         new() { { _topic, topic.Name }, { _sender, _id }, { _createdAtUtc, _time.GetUtcNow().UtcDateTime } };
 
-    private async ValueTask<Error?> InsertAsync(BsonDocument[] notifications)
+    private async ValueTask<Failure?> InsertAsync(BsonDocument[] notifications)
     {
         await _signals.Documents.InsertManyAsync(notifications, cancellationToken: _insertStop.Token);
         return null;

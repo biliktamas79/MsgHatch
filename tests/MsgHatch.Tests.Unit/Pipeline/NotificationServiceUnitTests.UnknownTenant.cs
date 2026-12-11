@@ -9,7 +9,7 @@ namespace MsgHatch.Tests.Unit.Pipeline;
 
 /// <summary>
 /// The check of the tenant of an event against the tenant source of the host (D479, D480, D492): with
-/// <see cref="UnknownTenantHandling.Refuse"/>, an unknown tenant gives <see cref="Errors.NotFound"/> before a keyed
+/// <see cref="UnknownTenantHandling.Refuse"/>, an unknown tenant gives <see cref="FailureTypes.NotFound"/> before a keyed
 /// resolve, and with <see cref="UnknownTenantHandling.Store"/>, the event goes on with the Warning event 1014.
 /// </summary>
 public sealed partial class NotificationServiceUnitTests
@@ -26,7 +26,7 @@ public sealed partial class NotificationServiceUnitTests
     public async Task AcceptAsync_UnknownTenantAndRefuse_GivesNotFoundAndResolvesNoKeyedService()
     {
         // Arrange
-        var source = ATenantSource(ErrorOr<bool>.ForValue(false));
+        var source = ATenantSource(FailureOr<bool>.ForValue(false));
         await using var provider = _doubles.Build(_time, more: b => b
             .UseTenantSource(_ => source)
             .ConfigureInboxDispatch(static o => o.UnknownTenant = UnknownTenantHandling.Refuse));
@@ -35,14 +35,14 @@ public sealed partial class NotificationServiceUnitTests
         var result = await AcceptAsync(provider, new TestEvent("text"), AContext(_tenant));
 
         // Assert
-        Assert.Equal((Errors.NotFound, 0), (result.Error?.Type, _doubles.CreatedKeys.Count));
+        Assert.Equal((FailureTypes.NotFound, 0), (result.Failure?.Type, _doubles.CreatedKeys.Count));
     }
 
     [Fact]
     public async Task ProcessAsync_UnknownTenantAndRefuse_GivesNotFoundAndResolvesNoKeyedService()
     {
         // Arrange
-        var source = ATenantSource(ErrorOr<bool>.ForValue(false));
+        var source = ATenantSource(FailureOr<bool>.ForValue(false));
         await using var provider = _doubles.Build(_time, more: b => b
             .UseTenantSource(_ => source)
             .ConfigureInboxDispatch(static o => o.UnknownTenant = UnknownTenantHandling.Refuse));
@@ -51,14 +51,14 @@ public sealed partial class NotificationServiceUnitTests
         var result = await ProcessAsync(provider, AContext(_tenant));
 
         // Assert
-        Assert.Equal((Errors.NotFound, 0), (result.Error?.Type, _doubles.CreatedKeys.Count));
+        Assert.Equal((FailureTypes.NotFound, 0), (result.Failure?.Type, _doubles.CreatedKeys.Count));
     }
 
     [Fact]
     public async Task AcceptAsync_UnknownTenantAndStore_StoresTheMessageAndLogs1014WithTheTenantId()
     {
         // Arrange
-        var source = ATenantSource(ErrorOr<bool>.ForValue(false));
+        var source = ATenantSource(FailureOr<bool>.ForValue(false));
         await using var provider = _doubles.Build(_time, more: b => b
             .UseTenantSource(_ => source)
             .ConfigureInboxDispatch(static o => o.UnknownTenant = UnknownTenantHandling.Store));
@@ -80,7 +80,7 @@ public sealed partial class NotificationServiceUnitTests
         UnknownTenantHandling handling, int? expectedCode, int expectedAccepted)
     {
         // Arrange
-        var source = ATenantSource(new Error(Errors.Unavailable));
+        var source = ATenantSource(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(_time, more: b => b
             .UseTenantSource(_ => source)
             .ConfigureInboxDispatch(o => o.UnknownTenant = handling));
@@ -91,14 +91,14 @@ public sealed partial class NotificationServiceUnitTests
         // Assert
         Assert.Equal(
             (handling, expectedCode, expectedAccepted, 0),
-            (handling, result.Error?.Type.Code, _doubles.Accepted.Count, provider.LogRecords().Count(static r => r.Id.Id == _unknownTenantStoredId)));
+            (handling, result.Failure?.Type.Code, _doubles.Accepted.Count, provider.LogRecords().Count(static r => r.Id.Id == _unknownTenantStoredId)));
     }
 
     [Fact]
     public async Task AcceptAsync_TenantThatTheSourceKnows_StoresTheMessageAndLogsNo1014()
     {
         // Arrange
-        var source = ATenantSource(ErrorOr<bool>.ForValue(true));
+        var source = ATenantSource(FailureOr<bool>.ForValue(true));
         await using var provider = _doubles.Build(_time, more: b => b.UseTenantSource(_ => source));
 
         // Act
@@ -114,7 +114,7 @@ public sealed partial class NotificationServiceUnitTests
     public async Task AcceptAsync_EventWithNoTenant_CallsNoContainsAsync()
     {
         // Arrange
-        var source = ATenantSource(ErrorOr<bool>.ForValue(false));
+        var source = ATenantSource(FailureOr<bool>.ForValue(false));
         await using var provider = _doubles.Build(_time, more: b => b.UseTenantSource(_ => source));
 
         // Act
@@ -138,7 +138,7 @@ public sealed partial class NotificationServiceUnitTests
         Assert.Equal((true, 1), (result.IsSuccess, _doubles.Accepted.Count));
     }
 
-    private static ITenantSource ATenantSource(ErrorOr<bool> contains)
+    private static ITenantSource ATenantSource(FailureOr<bool> contains)
     {
         var source = Substitute.For<ITenantSource>();
         source.ContainsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(contains));

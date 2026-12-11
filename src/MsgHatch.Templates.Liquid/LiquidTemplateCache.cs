@@ -38,23 +38,23 @@ internal sealed partial class LiquidTemplateCache
 
     private int Number { get; }
 
-    public static ErrorOr<IFluidTemplate> GetOrParse(TemplateMatch match, int maxEntries) =>
+    public static FailureOr<IFluidTemplate> GetOrParse(TemplateMatch match, int maxEntries) =>
         match.Store is { } store ? Of(store, maxEntries).GetOrParseOfTheStore(match.Source) : Parse(match.Source);
 
     /// <summary>The number of the instance of the store of a match, or 0 for a match with no store (D491).</summary>
     public static int NumberOf(TemplateMatch match, int maxEntries) => match.Store is { } store ? Of(store, maxEntries).Number : 0;
 
     /// <summary>Parses a text with no cache entry, for the check before a write (D219).</summary>
-    public static ErrorOr<IFluidTemplate> Parse(TemplateSource source) =>
+    public static FailureOr<IFluidTemplate> Parse(TemplateSource source) =>
         LiquidTag().IsMatch(source.Text)
-            ? new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} must not have a liquid tag, because the engine refuses each liquid tag.")
+            ? new Failure(FailureTypes.TemplateInvalid, $"The template {source.Key.Id} must not have a liquid tag, because the engine refuses each liquid tag.")
             : !_parser.TryParse(source.Text, out var template, out var error)
-                ? new Error(Errors.TemplateInvalid, $"The template {source.Key.Id} must be valid Liquid. The parse error of Fluid is: {error}")
+                ? new Failure(FailureTypes.TemplateInvalid, $"The template {source.Key.Id} must be valid Liquid. The parse error of Fluid is: {error}")
                 : IncludeTags.AreIn(template)
-                    ? new Error(
-                        Errors.TemplateInvalid,
+                    ? new Failure(
+                        FailureTypes.TemplateInvalid,
                         $"The template {source.Key.Id} must not have an include tag, because the engine reads a partial only with render. Use a render tag in its place.")
-                    : ErrorOr<IFluidTemplate>.ForValue(template);
+                    : FailureOr<IFluidTemplate>.ForValue(template);
 
     private static LiquidTemplateCache Of(ITemplateStore store, int maxEntries) =>
         _caches.TryGetValue(store, out var cache) ? cache : NewOf(store, maxEntries);
@@ -62,15 +62,15 @@ internal sealed partial class LiquidTemplateCache
     private static LiquidTemplateCache NewOf(ITemplateStore store, int maxEntries) =>
         _caches.GetValue(store, _ => new LiquidTemplateCache(maxEntries));
 
-    private ErrorOr<IFluidTemplate> GetOrParseOfTheStore(TemplateSource source)
+    private FailureOr<IFluidTemplate> GetOrParseOfTheStore(TemplateSource source)
     {
         if (_templates.TryGetValue(source.Key, out var cached))
         {
-            return ErrorOr<IFluidTemplate>.ForValue(cached);
+            return FailureOr<IFluidTemplate>.ForValue(cached);
         }
 
         var parsed = Parse(source);
-        return parsed.IsError ? parsed : ErrorOr<IFluidTemplate>.ForValue(Add(source.Key, parsed.Value));
+        return parsed.IsFailure ? parsed : FailureOr<IFluidTemplate>.ForValue(Add(source.Key, parsed.Value));
     }
 
     // ponytail: a clear at about MaxEntries with no lock, an eviction of the oldest entry if a store has more parsed templates in use

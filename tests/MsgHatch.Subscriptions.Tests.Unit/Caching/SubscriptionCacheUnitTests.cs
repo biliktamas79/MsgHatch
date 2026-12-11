@@ -35,7 +35,7 @@ public sealed class SubscriptionCacheUnitTests
         var error = await provider.GetRequiredKeyedService<ISubscriptionCache>(_t1).InvalidateAsync(OwnerOf(company, user), Ct);
 
         // Assert
-        Assert.Equal((row, (Error?)null, expectedTag), (row, error, RemovedTags(backend)));
+        Assert.Equal((row, (Failure?)null, expectedTag), (row, error, RemovedTags(backend)));
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class SubscriptionCacheUnitTests
     public async Task InvalidateAllAsync_BackendError_ReturnsTheSameError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var backend = ABackendThatFailsToRemove(error);
         await using var provider = BuildWith(backend);
 
@@ -74,7 +74,7 @@ public sealed class SubscriptionCacheUnitTests
         : user is not null ? SubscriptionOwner.ForUser(new UserId(user))
         : SubscriptionOwner.Default;
 
-    private static ISubscriptionCacheBackend ABackendThatFailsToRemove(Error error)
+    private static ISubscriptionCacheBackend ABackendThatFailsToRemove(Failure error)
     {
         var backend = Substitute.For<ISubscriptionCacheBackend>();
         backend.RemoveByTagAsync(default!, default).ReturnsForAnyArgs(error);

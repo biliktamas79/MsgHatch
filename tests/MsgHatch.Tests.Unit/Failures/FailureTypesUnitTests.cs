@@ -2,13 +2,13 @@ using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Tests.Unit.Failures;
 
-public sealed class ErrorsUnitTests
+public sealed class FailureTypesUnitTests
 {
     [Fact]
     public void Fields_EachField_HasTheCodeNameAndTransientFlagOfTheDesign()
     {
         // Arrange
-        ErrorType[] expected =
+        FailureType[] expected =
         [
             new(400, "ValidationFailed", false),
             new(401, "Unauthenticated", true),
@@ -29,24 +29,24 @@ public sealed class ErrorsUnitTests
         ];
 
         // Act
-        ErrorType[] actual =
+        FailureType[] actual =
         [
-            Errors.ValidationFailed,
-            Errors.Unauthenticated,
-            Errors.Rejected,
-            Errors.NotFound,
-            Errors.Conflict,
-            Errors.Expired,
-            Errors.SerializationFailed,
-            Errors.TemplateInvalid,
-            Errors.CredentialsUnavailable,
-            Errors.UnsupportedVersion,
-            Errors.RateLimited,
-            Errors.OperationCancelled,
-            Errors.Uninitialized,
-            Errors.Exception,
-            Errors.Unavailable,
-            Errors.TooManyClaims,
+            FailureTypes.ValidationFailed,
+            FailureTypes.Unauthenticated,
+            FailureTypes.Rejected,
+            FailureTypes.NotFound,
+            FailureTypes.Conflict,
+            FailureTypes.Expired,
+            FailureTypes.SerializationFailed,
+            FailureTypes.TemplateInvalid,
+            FailureTypes.CredentialsUnavailable,
+            FailureTypes.UnsupportedVersion,
+            FailureTypes.RateLimited,
+            FailureTypes.OperationCancelled,
+            FailureTypes.Uninitialized,
+            FailureTypes.Exception,
+            FailureTypes.Unavailable,
+            FailureTypes.TooManyClaims,
         ];
 
         // Assert
@@ -57,10 +57,10 @@ public sealed class ErrorsUnitTests
     public void Find_CodeOfEachField_GivesTheSameInstance()
     {
         // Arrange
-        ErrorType[] fields = [.. typeof(Errors).GetFields().Select(static field => (ErrorType)field.GetValue(null)!)];
+        FailureType[] fields = [.. typeof(FailureTypes).GetFields().Select(static field => (FailureType)field.GetValue(null)!)];
 
         // Act
-        ErrorType?[] found = [.. fields.Select(static type => Errors.Find(type.Code))];
+        FailureType?[] found = [.. fields.Select(static type => FailureTypes.Find(type.Code))];
 
         // Assert
         Assert.Equal((16, true), (fields.Length, fields.Zip(found).All(static pair => ReferenceEquals(pair.First, pair.Second))));
@@ -73,11 +73,11 @@ public sealed class ErrorsUnitTests
     public void Find_UnknownCode_GivesNull(int code)
     {
         // Act
-        var type = Errors.Find(code);
+        var type = FailureTypes.Find(code);
 
         // Assert
         Assert.Null(type);
     }
 
-    private static (int Code, string Name, bool IsTransient) Describe(ErrorType type) => (type.Code, type.Name, type.IsTransient);
+    private static (int Code, string Name, bool IsTransient) Describe(FailureType type) => (type.Code, type.Name, type.IsTransient);
 }

@@ -36,7 +36,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var error = await store.CompleteAsync(claimed, Now, Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)null, DeliveryStatus.Done), (error?.Type, (await StoredAsync(claimed)).Delivery.Status));
+        Assert.Equal(((FailureType?)null, DeliveryStatus.Done), (error?.Type, (await StoredAsync(claimed)).Delivery.Status));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var result = await Store.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), cancelled.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var error = await TenantStore(T1).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -165,7 +165,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var error = await NumbersStore().For(T1).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(await DocumentsAsync());
     }
 
@@ -288,7 +288,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         var page = await TenantStore(T1).QueryAsync(query, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, page.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, page.Failure?.Type);
     }
 
     private Task<List<BsonDocument>> DocumentsAsync() => Database.DocumentsAsync(MongoDbInboxStore.CollectionName, Ct);

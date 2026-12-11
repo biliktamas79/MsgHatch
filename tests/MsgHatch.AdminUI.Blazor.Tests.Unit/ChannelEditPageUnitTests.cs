@@ -104,7 +104,7 @@ public sealed class ChannelEditPageUnitTests : RegistryPageContext
         // Arrange
         const string typedName = "My name";
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok(Channels), Ok<IReadOnlyList<RegistryChannel>>([_storedEmail]));
-        Commands.SaveChannelAsync(Arg.Any<ChannelEntry>(), Arg.Any<CancellationToken>()).Returns(Fail<ChannelEntry>(Errors.Conflict));
+        Commands.SaveChannelAsync(Arg.Any<ChannelEntry>(), Arg.Any<CancellationToken>()).Returns(Fail<ChannelEntry>(FailureTypes.Conflict));
         var cut = RenderPage("Email");
         cut.Find("[data-field=display-name]").Change(typedName);
 
@@ -126,7 +126,7 @@ public sealed class ChannelEditPageUnitTests : RegistryPageContext
         const string errorText = "DisplayName has at most 200 characters.";
         const string typedName = "My name";
         Commands.SaveChannelAsync(Arg.Any<ChannelEntry>(), Arg.Any<CancellationToken>()).Returns(
-            ValueTask.FromResult(ErrorOr<ChannelEntry>.ForError(new Error(Errors.ValidationFailed, errorText))));
+            ValueTask.FromResult(FailureOr<ChannelEntry>.ForFailure(new Failure(FailureTypes.ValidationFailed, errorText))));
         var cut = RenderPage("Email");
         cut.Find("[data-field=display-name]").Change(typedName);
 
@@ -193,7 +193,7 @@ public sealed class ChannelEditPageUnitTests : RegistryPageContext
     {
         // Arrange
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<RegistryChannel>>([_storedEmail]), Ok(Channels));
-        Commands.ResetChannelAsync(Arg.Any<ChannelId>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Error?>(null));
+        Commands.ResetChannelAsync(Arg.Any<ChannelId>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         var cut = RenderPage("Email");
         cut.Find("[data-action=reset]").Click();
 

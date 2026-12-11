@@ -68,7 +68,7 @@ public sealed class HybridSubscriptionCacheExtensionsUnitTests
         var error = await provider.GetRequiredKeyedService<ISubscriptionCache>(_t1).InvalidateAllAsync(Ct);
 
         // Assert
-        Assert.Equal((true, (Error?)null), (backend is HybridCacheSubscriptionBackend, error));
+        Assert.Equal((true, (Failure?)null), (backend is HybridCacheSubscriptionBackend, error));
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class HybridSubscriptionCacheExtensionsUnitTests
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default)
-            .ReturnsForAnyArgs(ErrorOr<IReadOnlyList<Subscription>>.ForValue([TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut)]));
+            .ReturnsForAnyArgs(FailureOr<IReadOnlyList<Subscription>>.ForValue([TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")), kind: SubscriptionKind.OptOut)]));
         return store;
     }
 }

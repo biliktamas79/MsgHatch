@@ -40,7 +40,7 @@ public sealed partial class InboxProcessorUnitTests
     public async Task ProcessPendingAsync_StoredContextAndAFailedRoute_GivesTheEvent1013TheLinkedTraceId_D454()
     {
         // Arrange
-        _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(
+        _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(
             new[] { ARoute("u1", address: _address), ARoute("u2", channel: new ChannelId("Unknown")) })); // no registration on the channel
         await using var provider = Build();
         await AddAsync(provider, AMessage() with { TraceParent = _messageTraceParent });
@@ -119,6 +119,6 @@ public sealed partial class InboxProcessorUnitTests
         _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(_ =>
         {
             logger.Log(LogLevel.Information, _routerEvent, "Routed", null, static (state, _) => state);
-            return ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(new[] { ARoute("u1", address: _address) });
+            return ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(new[] { ARoute("u1", address: _address) });
         });
 }

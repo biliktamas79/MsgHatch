@@ -66,7 +66,7 @@ public abstract partial class OutboxStoreTestsBase<TStore> : IAsyncLifetime
         return message;
     }
 
-    protected Task<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimAsync(int maxCount = 10, ChannelId? channel = null) =>
+    protected Task<FailureOr<ClaimResult<OutgoingMessage>>> ClaimAsync(int maxCount = 10, ChannelId? channel = null) =>
         Store.ClaimDueAsync(channel ?? TestChannel.Id, maxCount, Now, TimeSpan.FromSeconds(30), Ct).AsTask();
 
     protected async Task<OutgoingMessage> StoredAsync(Guid id) =>

@@ -19,7 +19,7 @@ namespace MsgHatch.Tests.Unit.Dispatch;
 /// </summary>
 public sealed partial class OutboxDispatcherUnitTests
 {
-    private static readonly Error _storeIsDown = new(Errors.Unavailable);
+    private static readonly Failure _storeIsDown = new(FailureTypes.Unavailable);
 
     [Theory]
     [InlineData(5, 0)]
@@ -74,7 +74,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessageWithClaims(6, 0)));
-        _doubles.Store.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(_storeIsDown));
+        _doubles.Store.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(_storeIsDown));
         await using var provider = _doubles.Build(transports: TestTransports.For(TestChannel.Id));
 
         // Act
@@ -242,7 +242,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var delivery = Assert.Single(inMemory.GetMessages()).Delivery;
         Assert.Equal(
             ((DeliveryStatus.Failed, 6, 1), false, (DeliveryStatus.Pending, 1, 1)),
-            ((ended.Status, ended.ClaimCount, ended.TryCount), retried.IsError, (delivery.Status, delivery.ClaimCount, delivery.TryCount)));
+            ((ended.Status, ended.ClaimCount, ended.TryCount), retried.IsFailure, (delivery.Status, delivery.ClaimCount, delivery.TryCount)));
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         OutgoingMessage[] messages = [AMessage(), AMessage(), AMessage()];
         _doubles.ClaimsGive(TestChannel.Id, Claim(messages));
-        var transport = TestTransports.For(TestChannel.Id, new Error(Errors.Unavailable));
+        var transport = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(
             static o => (o.EnablePolling, o.MaxDegreeOfParallelism) = (false, 1),
             static b => b.ConfigureChannelDown(TestChannel.Id, static o => o.ErrorThreshold = 1), transport);
@@ -281,9 +281,9 @@ public sealed partial class OutboxDispatcherUnitTests
             call.ArgAt<ChannelId>(0), call.ArgAt<int>(1), call.ArgAt<DateTime>(2), call.ArgAt<TimeSpan>(3), call.ArgAt<CancellationToken>(4)));
         store.RecordTryAsync(default!, default!, default, default).ReturnsForAnyArgs(call =>
             call.ArgAt<PublishTry>(1).Outcome == PublishOutcome.Succeeded
-                ? ValueTask.FromResult<Error?>(_storeIsDown)
+                ? ValueTask.FromResult<Failure?>(_storeIsDown)
                 : inMemory.RecordTryAsync(call.ArgAt<OutgoingMessage>(0), call.ArgAt<PublishTry>(1), call.ArgAt<DateTime?>(2), call.ArgAt<CancellationToken>(3)));
-        store.GetDownChannelsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([])));
+        store.GetDownChannelsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDown>>.ForValue([])));
         return store;
     }
 
@@ -306,7 +306,7 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     /// <summary>One batch of a new host on the same store, as after a stop of the process, and then the end of its lease.</summary>
-    private async Task<ErrorOr<DispatchSummary>> DispatchWithANewHostAsync(IOutboxDispatchStore store, InMemoryOutboxStore inMemory, ITransport transport)
+    private async Task<FailureOr<DispatchSummary>> DispatchWithANewHostAsync(IOutboxDispatchStore store, InMemoryOutboxStore inMemory, ITransport transport)
     {
         await using var provider = BuildOn(store, inMemory, transport);
         var summary = await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);

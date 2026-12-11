@@ -81,7 +81,7 @@ public sealed class DeliveryResponsesUnitTests
         var mapped = body.ToStatus();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, mapped.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, mapped.Failure?.Type));
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class DeliveryResponsesUnitTests
         var mapped = body.ToReport();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, mapped.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, mapped.Failure?.Type));
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class DeliveryResponsesUnitTests
         var mapped = body.ToSummary();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, mapped.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, mapped.Failure?.Type));
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class DeliveryResponsesUnitTests
         var mapped = body.ToSummary();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, mapped.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, mapped.Failure?.Type));
     }
 
     [Theory]
@@ -205,7 +205,7 @@ public sealed class DeliveryResponsesUnitTests
         var mapped = body.ToDetail();
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, mapped.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, mapped.Failure?.Type));
     }
 
     private static ChannelStatusResponse AChannelResponse() =>

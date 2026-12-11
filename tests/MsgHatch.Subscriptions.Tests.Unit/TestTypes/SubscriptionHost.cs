@@ -85,7 +85,7 @@ public static class SubscriptionHost
         this MessageBuilder<TEvent> message, string testEventTypes, string type, Func<string[], TEvent> create) =>
         testEventTypes.Contains(type, StringComparison.Ordinal) ? message.WithTestEvent("basic", user => create([user.Value])) : message;
 
-    public static async Task<ErrorOr<NotificationResult>> ProcessAsync<TEvent>(
+    public static async Task<FailureOr<NotificationResult>> ProcessAsync<TEvent>(
         this IServiceProvider provider, TEvent domainEvent, TenantId? tenant = null, Guid? messageId = null)
     {
         await using var scope = provider.CreateAsyncScope();

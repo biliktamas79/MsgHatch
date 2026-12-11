@@ -35,26 +35,26 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
     public async Task SendAsync_ProviderGivesATransientError_ReturnsTheErrorAsAValue()
     {
         // Arrange
-        Driver.Fails(Errors.Unavailable);
+        Driver.Fails(FailureTypes.Unavailable);
 
         // Act
         var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
     public async Task SendAsync_ProviderGivesAPermanentError_ReturnsTheErrorAsAValue()
     {
         // Arrange
-        Driver.Fails(Errors.Rejected);
+        Driver.Fails(FailureTypes.Rejected);
 
         // Act
         var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Rejected, result.Error?.Type);
+        Assert.Equal(FailureTypes.Rejected, result.Failure?.Type);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
         var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
     }
 
     [Fact]
@@ -95,6 +95,6 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
         var error = await Client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 }

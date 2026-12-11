@@ -186,7 +186,7 @@ public abstract class RegistryQueriesTestsBase<T>
         // Arrange
         var writer = Substitute.For<IRegistryWriter>();
         writer.GetEntriesAsync(Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<RegistryEntries>.ForError(new Error(Errors.Unavailable, "The registry settings store is not available."))));
+            ValueTask.FromResult(FailureOr<RegistryEntries>.ForFailure(new Failure(FailureTypes.Unavailable, "The registry settings store is not available."))));
         await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton(writer));
 
         // Act
@@ -194,7 +194,7 @@ public abstract class RegistryQueriesTestsBase<T>
         var types = await host.Service(TenantKey.None).GetMessageTypesAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable.Code, Errors.Unavailable.Code), (channels.Error?.Type.Code, types.Error?.Type.Code));
+        Assert.Equal((FailureTypes.Unavailable.Code, FailureTypes.Unavailable.Code), (channels.Failure?.Type.Code, types.Failure?.Type.Code));
     }
 
     [Fact]
@@ -317,7 +317,7 @@ public abstract class RegistryQueriesTestsBase<T>
         var history = await host.Service(TenantKey.None).GetChannelHistoryAsync(new ChannelId("Unknown"), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound.Code, history.Error?.Type.Code);
+        Assert.Equal(FailureTypes.NotFound.Code, history.Failure?.Type.Code);
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public abstract class RegistryQueriesTestsBase<T>
         // Arrange
         var store = Substitute.For<IOutboxDispatchStore>();
         store.GetChannelStatesAsync(default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelState>>.ForError(new Error(Errors.Unavailable, "The outbox store is not available."))));
+            ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelState>>.ForFailure(new Failure(FailureTypes.Unavailable, "The outbox store is not available."))));
         await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton(store));
 
         // Act
@@ -334,7 +334,7 @@ public abstract class RegistryQueriesTestsBase<T>
         var history = await host.Service(TenantKey.None).GetChannelHistoryAsync(TestChannel.Id, Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable.Code, Errors.Unavailable.Code), (channels.Error?.Type.Code, history.Error?.Type.Code));
+        Assert.Equal((FailureTypes.Unavailable.Code, FailureTypes.Unavailable.Code), (channels.Failure?.Type.Code, history.Failure?.Type.Code));
     }
 
     /// <summary>Starts a host of the implementation, whose server has the services of a test.</summary>

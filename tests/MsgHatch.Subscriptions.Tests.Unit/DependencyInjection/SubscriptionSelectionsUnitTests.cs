@@ -186,13 +186,13 @@ public sealed class SubscriptionSelectionsUnitTests
                 _ => ReferenceEquals(Verifier, services.GetRequiredService<IRoutingVerifier>()),
             };
 
-        public static async Task<Error?> CallAsync(IServiceProvider services, string name) =>
+        public static async Task<Failure?> CallAsync(IServiceProvider services, string name) =>
             name switch
             {
-                _queries => (await services.GetRequiredService<ISubscriptionQueries>().GetChannelsAsync(Ct)).Error,
+                _queries => (await services.GetRequiredService<ISubscriptionQueries>().GetChannelsAsync(Ct)).Failure,
                 _commands => await services.GetRequiredService<ISubscriptionCommands>().DeleteAsync(Guid.Empty, Ct),
                 _ => (await services.GetRequiredService<IRoutingVerifier>()
-                    .VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en"], new MessageType("A")), Ct)).Error,
+                    .VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en"], new MessageType("A")), Ct)).Failure,
             };
     }
 }

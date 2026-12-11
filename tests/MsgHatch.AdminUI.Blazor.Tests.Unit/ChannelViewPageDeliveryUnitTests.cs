@@ -31,7 +31,7 @@ public sealed class ChannelViewPageDeliveryUnitTests : RegistryPageContext
     public void Render_DeliveryRejected_ShowsTheErrorAndTheFieldsOfTheRegistry()
     {
         // Arrange
-        DeliveryQueries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelStatus>>(Errors.Rejected));
+        DeliveryQueries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelStatus>>(FailureTypes.Rejected));
 
         // Act
         var cut = RenderPage("Email");
@@ -95,7 +95,7 @@ public sealed class ChannelViewPageDeliveryUnitTests : RegistryPageContext
     {
         // Arrange
         GivenEmailDown();
-        DeliveryCommands.ResumeChannelAsync(default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Rejected)));
+        DeliveryCommands.ResumeChannelAsync(default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Rejected)));
         var cut = RenderPage("Email");
 
         // Act

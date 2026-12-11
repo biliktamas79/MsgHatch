@@ -51,8 +51,8 @@ internal static class MessageQueries
     /// <param name="claim">The values of the claim.</param>
     /// <param name="read">Reads the message of a claimed row.</param>
     /// <param name="ct">The cancel token.</param>
-    public static async ValueTask<ErrorOr<ClaimResult<T>>> ClaimAsync<TRow, T>(
-        DbContext context, DbSet<TRow> table, IQueryable<TRow> rows, string? channel, ClaimArguments claim, Func<TRow, ErrorOr<T>> read,
+    public static async ValueTask<FailureOr<ClaimResult<T>>> ClaimAsync<TRow, T>(
+        DbContext context, DbSet<TRow> table, IQueryable<TRow> rows, string? channel, ClaimArguments claim, Func<TRow, FailureOr<T>> read,
         CancellationToken ct)
         where TRow : MessageRow
     {
@@ -61,9 +61,9 @@ internal static class MessageQueries
         foreach (var row in claimed.OrderBy(static row => row.ClaimedDueAtUtc).ThenBy(static row => row.Sequence))
         {
             var message = read(row);
-            if (message.IsError)
+            if (message.IsFailure)
             {
-                await SetAsideAsync(rows, row.Sequence, message.Error!, ct);
+                await SetAsideAsync(rows, row.Sequence, message.Failure!, ct);
                 continue;
             }
 
@@ -226,7 +226,7 @@ internal static class MessageQueries
         return deleted;
     }
 
-    private static async Task SetAsideAsync<TRow>(IQueryable<TRow> rows, long sequence, Error error, CancellationToken ct)
+    private static async Task SetAsideAsync<TRow>(IQueryable<TRow> rows, long sequence, Failure error, CancellationToken ct)
         where TRow : MessageRow
     {
         if (error.Type.IsTransient)

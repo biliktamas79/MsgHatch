@@ -18,7 +18,7 @@ internal static class EmailAddresses
 {
     private const int _maxRecipients = 50;
 
-    public static Error? Check(
+    public static Failure? Check(
         IReadOnlyList<EmailAddress>? to, IReadOnlyList<EmailAddress>? cc, IReadOnlyList<EmailAddress>? bcc, IReadOnlyList<EmailAddress>? replyTo)
     {
         var (toCount, ccCount, bccCount) = (to?.Count ?? 0, cc?.Count ?? 0, bcc?.Count ?? 0);
@@ -35,7 +35,7 @@ internal static class EmailAddresses
     }
 
     /// <summary>Reads the address of a route, which is address 1 of To (D351).</summary>
-    public static ErrorOr<EmailAddress> RouteAddressOf(string text) =>
+    public static FailureOr<EmailAddress> RouteAddressOf(string text) =>
         ProblemOf(text, out var address, out var name) is { } problem
             ? Invalid($"{new Position("To", 0).Subject} {problem}.")
             : new EmailAddress(address, name);
@@ -71,7 +71,7 @@ internal static class EmailAddresses
             : null;
     }
 
-    private static Error? RecipientsError(string list, IReadOnlyList<EmailAddress>? addresses, Dictionary<string, Position> firstPositions)
+    private static Failure? RecipientsError(string list, IReadOnlyList<EmailAddress>? addresses, Dictionary<string, Position> firstPositions)
     {
         for (var index = 0; index < (addresses?.Count ?? 0); index++)
         {
@@ -91,7 +91,7 @@ internal static class EmailAddresses
         return null;
     }
 
-    private static Error? EmptyError(string list, IReadOnlyList<EmailAddress>? addresses)
+    private static Failure? EmptyError(string list, IReadOnlyList<EmailAddress>? addresses)
     {
         for (var index = 0; index < (addresses?.Count ?? 0); index++)
         {
@@ -109,7 +109,7 @@ internal static class EmailAddresses
 
     private static bool IsQuoted(ReadOnlySpan<char> name) => name is ['"', .., '"'];
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 
     /// <summary>The list and the position of an address, which an error names in place of the address.</summary>
     private readonly record struct Position(string List, int Index)

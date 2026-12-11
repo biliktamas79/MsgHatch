@@ -130,7 +130,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     {
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
-        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(new Error(Errors.Unavailable));
+        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(directory);
 
         // Act
@@ -147,7 +147,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
         // Arrange
         var directory = Substitute.For<IRecipientDirectory>();
         directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(
-            new Error(Errors.Unavailable), ErrorOr<IReadOnlyList<UserProfile>>.ForValue([TestSubscriptions.AUser("1")]));
+            new Failure(FailureTypes.Unavailable), FailureOr<IReadOnlyList<UserProfile>>.ForValue([TestSubscriptions.AUser("1")]));
         await using var provider = BuildWith(directory);
         var resolver = provider.GetRequiredService<ITrafficScopeResolver>();
         await resolver.CompanyOfAsync(_north, _user, Ct);
@@ -195,7 +195,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     private static IRecipientDirectory ADirectory()
     {
         var directory = Substitute.For<IRecipientDirectory>();
-        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(call => ErrorOr<IReadOnlyList<UserProfile>>.ForValue(
+        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(call => FailureOr<IReadOnlyList<UserProfile>>.ForValue(
             [.. call.Arg<IReadOnlyList<UserId>>().Select(static user => user.Value switch
             {
                 "1" => TestSubscriptions.AUser("1", company: "100"),
@@ -209,7 +209,7 @@ public sealed class DirectoryTrafficScopeResolverUnitTests
     private static IRecipientDirectory ADirectoryOfEachUser()
     {
         var directory = Substitute.For<IRecipientDirectory>();
-        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(call => ErrorOr<IReadOnlyList<UserProfile>>.ForValue(
+        directory.GetUsersAsync(default!, Ct).ReturnsForAnyArgs(call => FailureOr<IReadOnlyList<UserProfile>>.ForValue(
             [.. call.Arg<IReadOnlyList<UserId>>().Select(static user => TestSubscriptions.AUser(user.Value, company: "100"))]));
         return directory;
     }

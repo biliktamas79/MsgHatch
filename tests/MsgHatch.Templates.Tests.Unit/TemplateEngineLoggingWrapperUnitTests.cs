@@ -29,7 +29,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     {
         // Arrange
         var template = Substitute.For<ITemplate<OrderEmail>>();
-        var inner = AnEngine(ErrorOr<ITemplate<OrderEmail>>.ForValue(template));
+        var inner = AnEngine(FailureOr<ITemplate<OrderEmail>>.ForValue(template));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -45,7 +45,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var error = new Error(Errors.NotFound);
+        var error = new Failure(FailureTypes.NotFound);
         var inner = AnEngine(error);
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
@@ -54,7 +54,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
         var result = await PrepareAsync(scope.ServiceProvider);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         await inner.Received(1).PrepareAsync(_request, Ct);
     }
 
@@ -62,7 +62,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AnEngine(new Error(Errors.Unavailable));
+        var inner = AnEngine(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -79,7 +79,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = AnEngine(new Error(Errors.NotFound));
+        var inner = AnEngine(new Failure(FailureTypes.NotFound));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -96,7 +96,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_NotFoundOfAnOptionalPart_LogsDebugWithItsEventId()
     {
         // Arrange
-        var inner = AnEngine(new Error(Errors.NotFound));
+        var inner = AnEngine(new Failure(FailureTypes.NotFound));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -113,7 +113,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_TransientErrorOfAnOptionalPart_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AnEngine(new Error(Errors.Unavailable));
+        var inner = AnEngine(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -130,7 +130,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_CancelledError_LogsInformationWithItsEventId()
     {
         // Arrange
-        var inner = AnEngine(new Error(Errors.OperationCancelled));
+        var inner = AnEngine(new Failure(FailureTypes.OperationCancelled));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -147,7 +147,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_ErrorOfTheEngineWithNoTenant_LogsNoTenantAndTheCompanyOfTheScope_D37()
     {
         // Arrange
-        var inner = AnEngine(new Error(Errors.NotFound));
+        var inner = AnEngine(new Failure(FailureTypes.NotFound));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -164,7 +164,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task PrepareAsync_TenantServiceOfAKey_LogsTheTenantOfTheKeyAndTheCompanyOfTheScope_D37()
     {
         // Arrange
-        var inner = AnEngine(ErrorOr<ITemplate<OrderEmail>>.ForValue(Substitute.For<ITemplate<OrderEmail>>()));
+        var inner = AnEngine(FailureOr<ITemplate<OrderEmail>>.ForValue(Substitute.For<ITemplate<OrderEmail>>()));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -183,8 +183,8 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
         // Arrange
         var template = Substitute.For<ITemplate<OrderEmail>>();
         template.RenderAsync(default!, default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<string>.ForValue(_subject)));
-        var inner = AnEngine(ErrorOr<ITemplate<OrderEmail>>.ForValue(template));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<string>.ForValue(_subject)));
+        var inner = AnEngine(FailureOr<ITemplate<OrderEmail>>.ForValue(template));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var prepared = await PrepareAsync(scope.ServiceProvider);
@@ -203,7 +203,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task AddTemplateEngine_EnableLoggingFalse_RegistersNoLoggingWrapper()
     {
         // Arrange
-        var inner = AnEngine(new Error(Errors.NotFound));
+        var inner = AnEngine(new Failure(FailureTypes.NotFound));
         await using var provider = BuildWith(inner, enableLogging: false);
         await using var scope = provider.CreateAsyncScope();
 
@@ -218,7 +218,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task CheckAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var error = new Error(Errors.TemplateInvalid);
+        var error = new Failure(FailureTypes.TemplateInvalid);
         var inner = ACheckingEngine(error);
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
@@ -227,7 +227,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
         var result = await CheckAsync(scope.ServiceProvider);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         await inner.Received(1).CheckAsync(_lookup, _subject, Ct);
     }
 
@@ -235,10 +235,10 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     {
         { "passed", LogLevel.Debug, 2008 },
         { "issues", LogLevel.Information, 2016 },
-        { nameof(Errors.TemplateInvalid), LogLevel.Information, 2009 },
-        { nameof(Errors.Unavailable), LogLevel.Warning, 2009 },
-        { nameof(Errors.Exception), LogLevel.Warning, 2009 },
-        { nameof(Errors.ValidationFailed), LogLevel.Error, 2009 },
+        { nameof(FailureTypes.TemplateInvalid), LogLevel.Information, 2009 },
+        { nameof(FailureTypes.Unavailable), LogLevel.Warning, 2009 },
+        { nameof(FailureTypes.Exception), LogLevel.Warning, 2009 },
+        { nameof(FailureTypes.ValidationFailed), LogLevel.Error, 2009 },
     };
 
     [Theory]
@@ -246,14 +246,14 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task CheckAsync_Result_LogsItsLevelAndEventIdWithTheTenantAndTheCompany_D37(string result, LogLevel expectedLevel, int expectedEventId)
     {
         // Arrange
-        ErrorOr<IReadOnlyList<TemplateIssue>> checkResult = result switch
+        FailureOr<IReadOnlyList<TemplateIssue>> checkResult = result switch
         {
-            nameof(Errors.TemplateInvalid) => new Error(Errors.TemplateInvalid),
-            nameof(Errors.Unavailable) => new Error(Errors.Unavailable),
-            nameof(Errors.Exception) => new Error(Errors.Exception),
-            nameof(Errors.ValidationFailed) => new Error(Errors.ValidationFailed),
-            "issues" => ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue([new TemplateIssue("An issue.", 1, 2)]),
-            _ => ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue([]),
+            nameof(FailureTypes.TemplateInvalid) => new Failure(FailureTypes.TemplateInvalid),
+            nameof(FailureTypes.Unavailable) => new Failure(FailureTypes.Unavailable),
+            nameof(FailureTypes.Exception) => new Failure(FailureTypes.Exception),
+            nameof(FailureTypes.ValidationFailed) => new Failure(FailureTypes.ValidationFailed),
+            "issues" => FailureOr<IReadOnlyList<TemplateIssue>>.ForValue([new TemplateIssue("An issue.", 1, 2)]),
+            _ => FailureOr<IReadOnlyList<TemplateIssue>>.ForValue([]),
         };
         var inner = ACheckingEngine(checkResult);
         await using var provider = BuildWith(inner);
@@ -274,7 +274,7 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task CheckAsync_TextOfATemplate_NoLogRecordContainsTheText()
     {
         // Arrange
-        var inner = ACheckingEngine(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue([new TemplateIssue(_subject, 1, 1)]));
+        var inner = ACheckingEngine(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue([new TemplateIssue(_subject, 1, 1)]));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
 
@@ -306,9 +306,9 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public static TheoryData<string, LogLevel, int> RenderLogRows => new()
     {
         { "rendered", LogLevel.Debug, 2031 },
-        { nameof(Errors.TemplateInvalid), LogLevel.Information, 2032 },
-        { nameof(Errors.Unavailable), LogLevel.Warning, 2032 },
-        { nameof(Errors.ValidationFailed), LogLevel.Error, 2032 },
+        { nameof(FailureTypes.TemplateInvalid), LogLevel.Information, 2032 },
+        { nameof(FailureTypes.Unavailable), LogLevel.Warning, 2032 },
+        { nameof(FailureTypes.ValidationFailed), LogLevel.Error, 2032 },
     };
 
     [Theory]
@@ -316,11 +316,11 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
     public async Task RenderAsync_Result_LogsItsLevelAndEventIdWithTheTenantAndTheCompany_D37(string result, LogLevel expectedLevel, int expectedEventId)
     {
         // Arrange
-        ErrorOr<string> rendered = result switch
+        FailureOr<string> rendered = result switch
         {
-            nameof(Errors.TemplateInvalid) => new Error(Errors.TemplateInvalid),
-            nameof(Errors.Unavailable) => new Error(Errors.Unavailable),
-            nameof(Errors.ValidationFailed) => new Error(Errors.ValidationFailed),
+            nameof(FailureTypes.TemplateInvalid) => new Failure(FailureTypes.TemplateInvalid),
+            nameof(FailureTypes.Unavailable) => new Failure(FailureTypes.Unavailable),
+            nameof(FailureTypes.ValidationFailed) => new Failure(FailureTypes.ValidationFailed),
             _ => "Rendered",
         };
         var inner = ARenderingEngine(rendered);
@@ -358,34 +358,34 @@ public sealed class TemplateEngineLoggingWrapperUnitTests
         await inner.Received(1).RenderAsync(_lookup, _subject, _payload, Ct);
     }
 
-    private static ITemplateEngine<OrderEmail> ARenderingEngine(ErrorOr<string> result)
+    private static ITemplateEngine<OrderEmail> ARenderingEngine(FailureOr<string> result)
     {
         var engine = Substitute.For<ITemplateEngine<OrderEmail>>();
         engine.RenderAsync(default, default!, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return engine;
     }
 
-    private static ValueTask<ErrorOr<string>> RenderAsync(IServiceProvider scope) =>
+    private static ValueTask<FailureOr<string>> RenderAsync(IServiceProvider scope) =>
         scope.GetRequiredKeyedService<ITemplateEngine<OrderEmail>>(_t1).RenderAsync(_lookup, _subject, _payload, Ct);
 
-    private static ITemplateEngine<OrderEmail> ACheckingEngine(ErrorOr<IReadOnlyList<TemplateIssue>> result)
+    private static ITemplateEngine<OrderEmail> ACheckingEngine(FailureOr<IReadOnlyList<TemplateIssue>> result)
     {
         var engine = Substitute.For<ITemplateEngine<OrderEmail>>();
         engine.CheckAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return engine;
     }
 
-    private static ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(IServiceProvider scope) =>
+    private static ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckAsync(IServiceProvider scope) =>
         scope.GetRequiredKeyedService<ITemplateEngine<OrderEmail>>(_t1).CheckAsync(_lookup, _subject, Ct);
 
-    private static ITemplateEngine<OrderEmail> AnEngine(ErrorOr<ITemplate<OrderEmail>> result)
+    private static ITemplateEngine<OrderEmail> AnEngine(FailureOr<ITemplate<OrderEmail>> result)
     {
         var engine = Substitute.For<ITemplateEngine<OrderEmail>>();
         engine.PrepareAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return engine;
     }
 
-    private static ValueTask<ErrorOr<ITemplate<OrderEmail>>> PrepareAsync(IServiceProvider scope, bool optional = false) =>
+    private static ValueTask<FailureOr<ITemplate<OrderEmail>>> PrepareAsync(IServiceProvider scope, bool optional = false) =>
         scope.GetRequiredKeyedService<ITemplateEngine<OrderEmail>>(_t1).PrepareAsync(_request with { Optional = optional }, Ct);
 
     private static ServiceProvider BuildWith(ITemplateEngine<OrderEmail> inner, bool enableLogging = true)

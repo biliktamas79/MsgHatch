@@ -68,7 +68,7 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
     public void Render_SubscriptionsUnavailable_ShowsTheErrorOfTheColumnAboveTheList()
     {
         // Arrange
-        Queries.CountSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<SubscriptionCount>>(Errors.Unavailable));
+        Queries.CountSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<SubscriptionCount>>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<MessageTypeListPage>();
@@ -87,7 +87,7 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
         GivenCounts();
         _registry.GetMessageTypesAsync(Arg.Any<CancellationToken>()).Returns(
             Ok<IReadOnlyList<RegistryMessageType>>([new RegistryMessageType(Requests, null, null, [Fax], Enabled: true, [], Revision: 0)]),
-            Fail<IReadOnlyList<RegistryMessageType>>(Errors.Rejected));
+            Fail<IReadOnlyList<RegistryMessageType>>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<MessageTypeListPage>();

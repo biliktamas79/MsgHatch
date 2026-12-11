@@ -38,7 +38,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var result = await Store.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), cancelled.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var error = await TenantStore(T1).AddAsync(message, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -170,7 +170,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 1), (error?.Type, missingDatabase.Opens));
+        Assert.Equal((FailureTypes.Unavailable, 1), (error?.Type, missingDatabase.Opens));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, "TestDbException (08006)", (Exception)failure), (error?.Type, error?.Message, error?.Exception));
+        Assert.Equal((FailureTypes.Unavailable, "TestDbException (08006)", (Exception)failure), (error?.Type, error?.Message, error?.Exception));
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var error = await store.For(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, "TimeoutException", (Exception)failure), (error?.Type, error?.Message, error?.Exception));
+        Assert.Equal((FailureTypes.Unavailable, "TimeoutException", (Exception)failure), (error?.Type, error?.Message, error?.Exception));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -245,7 +245,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
         var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]

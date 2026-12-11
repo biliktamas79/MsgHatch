@@ -13,7 +13,7 @@ public abstract partial class SubscriptionCacheBackendTestsBase<TBackend>
         var result = await Backend.TryGetAsync(key, Ct);
 
         // Assert
-        Assert.False(result.IsError);
+        Assert.False(result.IsFailure);
         Assert.Equal(TwoSubscriptions, result.Value);
     }
 
@@ -28,7 +28,7 @@ public abstract partial class SubscriptionCacheBackendTestsBase<TBackend>
         var result = await Backend.TryGetAsync(key, Ct);
 
         // Assert
-        Assert.Equal((false, 0), (result.IsError, result.Value?.Count));
+        Assert.Equal((false, 0), (result.IsFailure, result.Value?.Count));
     }
 
     [Theory]

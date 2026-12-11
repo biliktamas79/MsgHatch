@@ -37,13 +37,13 @@ public sealed record ChannelStatusResponse(
 
     /// <summary>
     /// Gives the state of the body. The body has no settings type, so the descriptor has the settings type
-    /// <see cref="ChannelSettings"/>. An id that is not valid, or no name, gives <see cref="Errors.SerializationFailed"/> (D228).
+    /// <see cref="ChannelSettings"/>. An id that is not valid, or no name, gives <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The state, or an error.</returns>
-    public ErrorOr<ChannelStatus> ToStatus()
+    public FailureOr<ChannelStatus> ToStatus()
     {
         var id = WireValues.ChannelOf(Id);
-        return id.IsError ? id.Error
+        return id.IsFailure ? id.Failure
             : Name is null ? WireValues.Invalid($"The channel {Id} of the response must have a name, not null.")
             : new ChannelStatus(
                 new ChannelDescriptor<ChannelSettings>(id.Value, Name, Features, Description, Enabled), Down?.ToDown(id.Value), Pending,
@@ -68,15 +68,15 @@ public sealed record MessageCountResponse(string Type, string? Channel, Delivery
 
     /// <summary>
     /// Gives the count of the body. A name that is not valid, or a status that is not known, gives
-    /// <see cref="Errors.SerializationFailed"/> (D228, D385).
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228, D385).
     /// </summary>
     /// <returns>The count, or an error.</returns>
-    public ErrorOr<MessageCount> ToCount()
+    public FailureOr<MessageCount> ToCount()
     {
         var type = WireValues.MessageTypeOf(Type);
-        var channel = Channel is null ? ErrorOr<ChannelId?>.ForValue(null) : WireValues.ChannelOf(Channel).ThenIfSuccess(static id => ErrorOr<ChannelId?>.ForValue(id));
-        var status = Enum.IsDefined(Status) ? (Error?)null : WireValues.Invalid($"The status of a message count must be a known DeliveryStatus. It is {Status}.");
-        return (type.Error ?? channel.Error ?? status) is { } invalid
+        var channel = Channel is null ? FailureOr<ChannelId?>.ForValue(null) : WireValues.ChannelOf(Channel).ThenIfSuccess(static id => FailureOr<ChannelId?>.ForValue(id));
+        var status = Enum.IsDefined(Status) ? (Failure?)null : WireValues.Invalid($"The status of a message count must be a known DeliveryStatus. It is {Status}.");
+        return (type.Failure ?? channel.Failure ?? status) is { } invalid
             ? invalid
             : new MessageCount(type.Value, channel.Value, Status, Test, Count, OldestDueAtUtc);
     }
@@ -100,17 +100,17 @@ public sealed partial record TrafficReportResponse([property: SequenceEquality] 
 
     /// <summary>
     /// Gives the report of the body. No list, a null row, or a row that is not valid gives
-    /// <see cref="Errors.SerializationFailed"/> (D228).
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The report, or an error.</returns>
-    public ErrorOr<TrafficReport> ToReport()
+    public FailureOr<TrafficReport> ToReport()
     {
         var inbox = CountsOf(Inbox);
         var outbox = CountsOf(Outbox);
-        return (inbox.Error ?? outbox.Error) is { } invalid ? invalid : new TrafficReport(inbox.Value, outbox.Value);
+        return (inbox.Failure ?? outbox.Failure) is { } invalid ? invalid : new TrafficReport(inbox.Value, outbox.Value);
     }
 
-    private static ErrorOr<IReadOnlyList<MessageCount>> CountsOf(IReadOnlyList<MessageCountResponse>? rows)
+    private static FailureOr<IReadOnlyList<MessageCount>> CountsOf(IReadOnlyList<MessageCountResponse>? rows)
     {
         if (rows is null)
         {
@@ -121,9 +121,9 @@ public sealed partial record TrafficReportResponse([property: SequenceEquality] 
         for (var index = 0; index < counts.Length; index++)
         {
             var count = rows[index]?.ToCount() ?? WireValues.Invalid($"A traffic report must have no null count. The count at the index {index} is null.");
-            if (count.IsError)
+            if (count.IsFailure)
             {
-                return count.Error;
+                return count.Failure;
             }
 
             counts[index] = count.Value;
@@ -151,13 +151,13 @@ public sealed record ReceivedMessageSummaryResponse(DeliveryState Delivery, stri
         return new ReceivedMessageSummaryResponse(summary.Delivery, summary.Tenant?.Value, summary.Type.Name, summary.ContentVersion, summary.Flags);
     }
 
-    /// <summary>Gives the summary of the body. A tenant or a name that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the summary of the body. A tenant or a name that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The summary, or an error.</returns>
-    public ErrorOr<ReceivedMessageSummary> ToSummary()
+    public FailureOr<ReceivedMessageSummary> ToSummary()
     {
         var tenant = WireValues.TenantOf(Tenant);
         var type = WireValues.MessageTypeOf(Type);
-        return (tenant.Error ?? type.Error) is { } invalid
+        return (tenant.Failure ?? type.Failure) is { } invalid
             ? invalid
             : new ReceivedMessageSummary(Delivery, tenant.Value, type.Value, ContentVersion, Flags);
     }
@@ -191,15 +191,15 @@ public sealed record OutgoingMessageSummaryResponse(
 
     /// <summary>
     /// Gives the summary of the body. A tenant or a name that is not valid, a target with no id, or no content type gives
-    /// <see cref="Errors.SerializationFailed"/> (D228).
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The summary, or an error.</returns>
-    public ErrorOr<OutgoingMessageSummary> ToSummary()
+    public FailureOr<OutgoingMessageSummary> ToSummary()
     {
         var tenant = WireValues.TenantOf(Tenant);
         var type = WireValues.MessageTypeOf(Type);
         var channel = WireValues.ChannelOf(Channel);
-        return (tenant.Error ?? type.Error ?? channel.Error) is { } invalid ? invalid
+        return (tenant.Failure ?? type.Failure ?? channel.Failure) is { } invalid ? invalid
             : Target.Id is null ? WireValues.Invalid($"The target of the outgoing message {Delivery.Id} must have an id. It is null.")
             : ContentType is null ? WireValues.Invalid($"The outgoing message {Delivery.Id} of the response must have a content type. It is null.")
             : new OutgoingMessageSummary(Delivery, SourceMessageId, tenant.Value, type.Value, channel.Value, Target, ContentType, ContentVersion, Flags);
@@ -233,13 +233,13 @@ public sealed partial record OutgoingMessageDetailResponse(OutgoingMessageSummar
 
     /// <summary>
     /// Gives the detail of the body, with the trace as its JSON text. No summary, a summary that is not valid, no list of tries,
-    /// or a null try gives <see cref="Errors.SerializationFailed"/> (D228).
+    /// or a null try gives <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <returns>The detail, or an error.</returns>
-    public ErrorOr<OutgoingMessageDetail> ToDetail()
+    public FailureOr<OutgoingMessageDetail> ToDetail()
     {
         var summary = Summary?.ToSummary() ?? WireValues.Invalid("The detail of an outgoing message must have a summary, not null.");
-        return summary.IsError ? summary.Error
+        return summary.IsFailure ? summary.Failure
             : Tries is null || Tries.Contains(null!) ? WireValues.Invalid("The detail of an outgoing message must have a list of tries with no null try.")
             : new OutgoingMessageDetail(summary.Value, Trace?.GetRawText(), Tries);
     }

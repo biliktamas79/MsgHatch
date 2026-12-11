@@ -119,7 +119,7 @@ public sealed class NamedPipeDispatchSignalUnitTests : DispatchSignalTestsBase<I
         await other.NotifyAsync(_topic, Ct);
 
         // Assert
-        Assert.Equal((true, (Error?)null), (earlyCompletedAtOnce, earlyError));
+        Assert.Equal((true, (Failure?)null), (earlyCompletedAtOnce, earlyError));
         Assert.Null(await CompletedAsync(wait));
     }
 
@@ -149,7 +149,7 @@ public sealed class NamedPipeDispatchSignalUnitTests : DispatchSignalTestsBase<I
         var host = _hosts.NewHost();
         var signal = host.GetRequiredService<IDispatchSignal>();
         var hold = _hosts.HoldPipeName(_topic);
-        Error?[] whileHeld = [await signal.WaitAsync(_topic, Ct), await signal.WaitAsync(_topic, Ct)];
+        Failure?[] whileHeld = [await signal.WaitAsync(_topic, Ct), await signal.WaitAsync(_topic, Ct)];
         hold.Dispose();
         var wait = signal.WaitAsync(_topic, Ct);
 
@@ -157,7 +157,7 @@ public sealed class NamedPipeDispatchSignalUnitTests : DispatchSignalTestsBase<I
         await _hosts.NewSignal().NotifyAsync(_topic, Ct);
 
         // Assert
-        Assert.Equal([Errors.Unavailable, Errors.Unavailable], whileHeld.Select(static error => error?.Type));
+        Assert.Equal([FailureTypes.Unavailable, FailureTypes.Unavailable], whileHeld.Select(static error => error?.Type));
         Assert.Null(await CompletedAsync(wait));
         var warning = Assert.Single(host.LogRecords(), static record => record.Id.Id == 3100);
         Assert.True(warning.ContainsText(_topic.Name));
@@ -232,6 +232,6 @@ public sealed class NamedPipeDispatchSignalUnitTests : DispatchSignalTestsBase<I
         }
     }
 
-    private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
+    private static Task<Failure?> CompletedAsync(ValueTask<Failure?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 }

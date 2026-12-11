@@ -128,7 +128,7 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         // Arrange
         var inner = AWritableStore();
         ((ITemplateWriter)inner).SaveAsync(default, default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<TemplateEntry>>(new Error(Errors.Conflict)));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<TemplateEntry>>(new Failure(FailureTypes.Conflict)));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -161,9 +161,9 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     public async Task DeleteAsync_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var inner = AWritableStore();
-        ((ITemplateWriter)inner).DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        ((ITemplateWriter)inner).DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -201,7 +201,7 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         // Arrange
         var inner = AWritableStore();
         ((ITemplateWriter)inner).ListAsync(default!, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<TemplateEntry>>>(new Error(Errors.Unavailable)));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<TemplateEntry>>>(new Failure(FailureTypes.Unavailable)));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -261,7 +261,7 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithAnException_LogsTheException(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable, "IOException (0x80070020)", new IOException("The text of the provider."));
+        var expected = new Failure(FailureTypes.Unavailable, "IOException (0x80070020)", new IOException("The text of the provider."));
         var inner = AWritableStoreOf(expected);
         await using var provider = BuildWithSharedStore(inner);
 
@@ -281,7 +281,7 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
     {
         // Arrange
-        var inner = AWritableStoreOf(new Error(Errors.Unavailable, "IOException (0x80070020)"));
+        var inner = AWritableStoreOf(new Failure(FailureTypes.Unavailable, "IOException (0x80070020)"));
         await using var provider = BuildWithSharedStore(inner);
 
         // Act
@@ -295,9 +295,9 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
 
     private static async Task CallAsync(ITemplateWriter writer, string member) => _ = member switch
     {
-        nameof(ITemplateWriter.SaveAsync) => (await writer.SaveAsync(_lookup, _text, 0, Ct)).Error,
+        nameof(ITemplateWriter.SaveAsync) => (await writer.SaveAsync(_lookup, _text, 0, Ct)).Failure,
         nameof(ITemplateWriter.DeleteAsync) => await writer.DeleteAsync(_lookup, Ct),
-        _ => (await writer.ListAsync(_query, Ct)).Error,
+        _ => (await writer.ListAsync(_query, Ct)).Failure,
     };
 
     private static async Task AssertForwardedOnceAsync(ITemplateWriter inner, string member)
@@ -316,13 +316,13 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         }
     }
 
-    private static ITemplateStore AWritableStoreOf(Error error)
+    private static ITemplateStore AWritableStoreOf(Failure error)
     {
         var store = AWritableStore();
         var writer = (ITemplateWriter)store;
-        writer.SaveAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<TemplateEntry>>(error));
-        writer.DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        writer.ListAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<TemplateEntry>>>(error));
+        writer.SaveAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<TemplateEntry>>(error));
+        writer.DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        writer.ListAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<TemplateEntry>>>(error));
         return store;
     }
 
@@ -330,10 +330,10 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     {
         var store = Substitute.For<ITemplateStore, ITemplateWriter>();
         var writer = (ITemplateWriter)store;
-        writer.SaveAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateEntry>.ForValue(_entry)));
-        writer.DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+        writer.SaveAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateEntry>.ForValue(_entry)));
+        writer.DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         writer.ListAsync(default!, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue([_entry, _entry])));
+            ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([_entry, _entry])));
         return store;
     }
 

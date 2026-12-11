@@ -46,7 +46,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var error = await TenantStore(T1).AddAsync(batch, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
         Assert.Empty(await TestData.GetStoredAsync(Ct));
     }
 
@@ -143,7 +143,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var error = await Store.RecordTryAsync(message, publishTry, nextTryAtUtc: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, error?.Type);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, result.Failure?.Type);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, missingDatabase.Opens));
+        Assert.Equal((FailureTypes.Unavailable, 1), (result.Failure?.Type, missingDatabase.Opens));
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), cancel.Token);
 
         // Assert
-        Assert.Equal((Errors.OperationCancelled, 1), (result.Error?.Type, cancelledOpen.Opens));
+        Assert.Equal((FailureTypes.OperationCancelled, 1), (result.Failure?.Type, cancelledOpen.Opens));
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var result = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, poolTimeout.Opens));
+        Assert.Equal((FailureTypes.Unavailable, 1), (result.Failure?.Type, poolTimeout.Opens));
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]

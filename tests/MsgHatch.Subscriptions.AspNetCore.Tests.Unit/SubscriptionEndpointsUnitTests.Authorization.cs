@@ -62,7 +62,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         var (management, verifier) = (Substitute.For<ISubscriptionManagement>(), Substitute.For<IRoutingVerifier>());
-        management.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDescriptor>>.ForValue([])));
+        management.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDescriptor>>.ForValue([])));
         await using var host = await RouteGroupHost.StartAsync(
             static routes => routes.MapMsgHatchSubscriptions().AllowAnonymous(), services => AddSubscriptions(services, management, verifier));
 
@@ -78,7 +78,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         var (management, verifier) = (Substitute.For<ISubscriptionManagement>(), Substitute.For<IRoutingVerifier>());
-        management.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDescriptor>>.ForValue([])));
+        management.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDescriptor>>.ForValue([])));
         await using var host = await RouteGroupHost.StartAsync(
             static routes => routes.MapMsgHatchMySubscriptions(SignedInUserOne).AllowAnonymous(), services => AddSubscriptions(services, management, verifier));
 

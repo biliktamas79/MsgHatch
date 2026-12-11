@@ -24,15 +24,15 @@ public sealed record ChannelResponse(string Id, string Name, ChannelFeatures Fea
     /// <summary>
     /// Gives the channel descriptor of the body, with the settings type of the newest entry <c>Settings:{channel}</c> of the
     /// registry of the host, or <see cref="ChannelSettings"/> when the host registers none (D229). A value that is not valid
-    /// gives <see cref="Errors.SerializationFailed"/>.
+    /// gives <see cref="FailureTypes.SerializationFailed"/>.
     /// </summary>
     /// <param name="registry">The content type registry, which gives the settings type of the channel.</param>
     /// <returns>The channel descriptor, or an error.</returns>
-    public ErrorOr<ChannelDescriptor> ToChannelDescriptor(IContentTypeRegistry registry)
+    public FailureOr<ChannelDescriptor> ToChannelDescriptor(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var id = WireValues.ChannelOf(Id);
-        return id.IsError ? id.Error
+        return id.IsFailure ? id.Failure
             : Name is null ? WireValues.Invalid($"The channel {id.Value.Name} must have the field name. It is null.")
             : new WireChannelDescriptor(id.Value, Name, Features, Description, Enabled, SettingsJson.SettingsTypeOf(registry, id.Value));
     }

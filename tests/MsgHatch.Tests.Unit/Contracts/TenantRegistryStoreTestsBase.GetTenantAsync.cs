@@ -14,7 +14,7 @@ public abstract partial class TenantRegistryStoreTestsBase<TStore>
         var entry = await Store.GetTenantAsync(South, Ct);
 
         // Assert
-        Assert.Equal((false, (object?)null), (entry.IsError, entry.Value));
+        Assert.Equal((false, (object?)null), (entry.IsFailure, entry.Value));
     }
 
     [Fact]

@@ -182,7 +182,7 @@ public sealed partial class MsgHatchBuilder
         return this;
     }
 
-    private static Func<CancellationToken, ValueTask<StorageCheck>> CheckOneStorage(Func<CancellationToken, ValueTask<Error?>> check) =>
+    private static Func<CancellationToken, ValueTask<StorageCheck>> CheckOneStorage(Func<CancellationToken, ValueTask<Failure?>> check) =>
         async ct => StorageCheck.OfOne(await check(ct));
 
     /// <summary>

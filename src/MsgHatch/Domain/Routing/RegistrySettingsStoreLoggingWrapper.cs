@@ -13,15 +13,15 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
     IRegistrySettingsStore inner, ILogger<RegistrySettingsStoreLoggingWrapper> logger, TimeProvider time) : IRegistrySettingsStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetEntriesAsync(ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.StoreReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.StoreReadFailed(level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -32,7 +32,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
+    public async ValueTask<Failure?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.SaveChannelEntryAsync(entry, ct);
@@ -41,7 +41,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
+    public async ValueTask<Failure?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.SaveMessageTypeEntryAsync(entry, ct);
@@ -50,7 +50,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.DeleteChannelEntryAsync(channel, ct);
@@ -59,7 +59,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.DeleteMessageTypeEntryAsync(type, ct);
@@ -67,7 +67,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
         return error;
     }
 
-    private void LogChange(string operation, string entry, int? revision, Error? error, long started)
+    private void LogChange(string operation, string entry, int? revision, Failure? error, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
@@ -76,7 +76,7 @@ internal sealed class RegistrySettingsStoreLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.StoreChangeFailed(level, operation, entry, revision, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }

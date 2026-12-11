@@ -62,7 +62,7 @@ public sealed class DomainEventReceiver(IServiceScopeFactory scopes, ILogger<Dom
         var tenant = TenantOf(domainEvent.TenantId);
         await using var scope = scopes.CreateAsyncScope();
         var companies = await ConsumerDirectory.For(scope.ServiceProvider, TenantKey.For(tenant)).GetCompanyIdsAsync(ct);
-        foreach (var company in companies.IsError ? throw Failed(companies.Error) : companies.Value)
+        foreach (var company in companies.IsFailure ? throw Failed(companies.Failure) : companies.Value)
         {
             var context = new MessageContext(CompanyMessageId(envelope.Id, company), tenant);
             await AcceptAsync(scope.ServiceProvider, new CompanyMaintenance(company, domainEvent), context, ct);
@@ -81,9 +81,9 @@ public sealed class DomainEventReceiver(IServiceScopeFactory scopes, ILogger<Dom
     private async Task AcceptAsync<TEvent>(IServiceProvider services, TEvent domainEvent, MessageContext context, CancellationToken ct)
     {
         var accepted = await services.GetRequiredService<INotificationService>().AcceptAsync(domainEvent, context, ct);
-        if (accepted.IsError)
+        if (accepted.IsFailure)
         {
-            throw Failed(accepted.Error);
+            throw Failed(accepted.Failure);
         }
 
         logger.EventAccepted(typeof(TEvent).Name, context.MessageId, context.Tenant?.Value);
@@ -101,9 +101,9 @@ public sealed class DomainEventReceiver(IServiceScopeFactory scopes, ILogger<Dom
     private static TenantId TenantOf(string tenant)
     {
         var id = TenantId.Create(tenant);
-        return id.IsError ? throw Failed(id.Error) : id.Value;
+        return id.IsFailure ? throw Failed(id.Failure) : id.Value;
     }
 
-    private static InvalidOperationException Failed(Error error) =>
+    private static InvalidOperationException Failed(Failure error) =>
         new($"The consumer could not accept the event: {error.Type.Name}: {error.Message}");
 }

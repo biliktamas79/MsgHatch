@@ -183,7 +183,7 @@ public sealed partial class TrafficMonitorUnitTests
         var first = await watch.NextAsync();
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, first?.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, first?.Failure?.Type);
         Assert.Null(await watch.NextAsync());
     }
 

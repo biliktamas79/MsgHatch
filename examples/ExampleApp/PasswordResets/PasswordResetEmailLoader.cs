@@ -9,11 +9,11 @@ namespace ExampleApp.PasswordResets;
 public sealed class PasswordResetEmailLoader : IPayloadLoader<PasswordReset, PasswordResetEmail>
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<PasswordResetEmail>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<PasswordResetEmail>>> LoadAsync(
         ReceivedMessage<PasswordReset> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         var payload = new PasswordResetEmail($"https://app.example/reset?message={message.Delivery.Id}");
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<PasswordResetEmail>>.ForValue([.. Enumerable.Repeat(payload, routes.Length)]));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<PasswordResetEmail>>.ForValue([.. Enumerable.Repeat(payload, routes.Length)]));
     }
 }

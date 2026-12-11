@@ -31,7 +31,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var history = await TenantStore(T1).GetAsync(Guid.NewGuid(), Ct);
 
         // Assert
-        Assert.Equal((false, null), (history.IsError, history.Value));
+        Assert.Equal((false, null), (history.IsFailure, history.Value));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var history = await TenantStore(T1).GetAsync(message.Delivery.Id, Ct);
 
         // Assert
-        Assert.Equal((false, null), (history.IsError, history.Value));
+        Assert.Equal((false, null), (history.IsFailure, history.Value));
     }
 
     [Fact]

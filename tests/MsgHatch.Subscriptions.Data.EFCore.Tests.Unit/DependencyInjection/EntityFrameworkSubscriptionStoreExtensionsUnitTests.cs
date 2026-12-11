@@ -217,7 +217,7 @@ public sealed class EntityFrameworkSubscriptionStoreExtensionsUnitTests : IDispo
         var result = await store.FindForDeliveryAsync(Scenario.S6.Type, [], [], Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
     }
 
     [Theory]

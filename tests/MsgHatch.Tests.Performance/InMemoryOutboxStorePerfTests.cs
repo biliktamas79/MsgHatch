@@ -40,7 +40,7 @@ public class InMemoryOutboxStorePerfTests
     }
 
     [Benchmark]
-    public ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync_OneMessage() =>
+    public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync_OneMessage() =>
         _store.ClaimDueAsync(PerfChannel.Id, 1, _nowUtc, TimeSpan.Zero, default);
 
     private static OutgoingMessage<PerfEnvelope> MessageOf(int user, DeliveryStatus status) =>

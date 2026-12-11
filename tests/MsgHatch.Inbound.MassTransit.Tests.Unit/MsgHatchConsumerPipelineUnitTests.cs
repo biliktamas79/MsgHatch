@@ -45,7 +45,7 @@ public sealed class MsgHatchConsumerPipelineUnitTests
     {
         // Arrange
         var source = Substitute.For<ITenantSource>();
-        source.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
+        source.ContainsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(false)));
         var services = TestHost.CreateServices();
         services.AddOrderPipeline(MassTransitInboundMode.Process, InboundTestHost.TwoRoutes()).UseTenantSource(_ => source);
         services.AddTestBus(static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));
@@ -67,7 +67,7 @@ public sealed class MsgHatchConsumerPipelineUnitTests
         // Arrange
         var composer = Substitute.For<IEnvelopeComposer<OrderPlaced, TestEnvelope>>();
         composer.ComposeAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(
-            ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue([new TestEnvelope("a1"), new Error(Errors.Unavailable)])));
+            FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>.ForValue([new TestEnvelope("a1"), new Failure(FailureTypes.Unavailable)])));
         var services = TestHost.CreateServices();
         services.AddOrderPipeline(MassTransitInboundMode.Process, InboundTestHost.TwoRoutes(), composer);
         services.AddTestBus(static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context));

@@ -14,7 +14,7 @@ namespace MsgHatch.Subscriptions.Data.MongoDb;
 /// <see cref="ChannelSettingsJson"/> (D149, D184). The store of one tenant key reads and writes only the documents of its
 /// tenant. A unique index on the tenant, the message type, the owner, the channel, and the recipient kind stops a
 /// duplicate, and a missing value is null, which the index treats as one value. A second subscription with the same key,
-/// or with a stored id, gives <see cref="Errors.Conflict"/>. A create or an update checks the rules 2.4.2 and 2.4.3 of the
+/// or with a stored id, gives <see cref="FailureTypes.Conflict"/>. A create or an update checks the rules 2.4.2 and 2.4.3 of the
 /// subscription domain in a transaction with the guard document of the owner and the message type, so the store needs a
 /// replica set or a sharded cluster (C-5 of D385).
 /// </summary>
@@ -48,8 +48,8 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
 
     private static readonly UpdateDefinition<BsonDocument> _countAWrite = Builders<BsonDocument>.Update.Inc("writes", 1);
 
-    private static readonly Error _standaloneServer = new(
-        Errors.Unavailable,
+    private static readonly Failure _standaloneServer = new(
+        FailureTypes.Unavailable,
         "The MongoDB subscription store must run on a replica set or a sharded cluster, because it writes each subscription in a transaction (C-5 of D385). "
         + "The server of the connection is a standalone server. Start it as a replica set, for example a replica set with one member, and use a connection string with replicaSet.");
 
@@ -87,7 +87,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    public ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
@@ -101,16 +101,16 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var filter = query.After is { } after ? FilterOf(query) & _filter.Gt(_id, after.ToString("D")) : FilterOf(query);
         var page = await ReadAllAsync(filter, ct, _byId, query.Limit);
-        return page.ThenIfSuccess(subscriptions => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(subscriptions, query)));
+        return page.ThenIfSuccess(subscriptions => FailureOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(subscriptions, query)));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return _storage.RunAsync<IReadOnlyList<SubscriptionCount>>(
@@ -124,7 +124,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                         { "count", new BsonDocument("$sum", 1) },
                     })
                     .ToListAsync(ct);
-                return ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue([
+                return FailureOr<IReadOnlyList<SubscriptionCount>>.ForValue([
                     .. groups.Select(static group => new SubscriptionCount(
                         new MessageType(group[_id][_type].AsString), Enum.Parse<SubscriptionLevel>(group[_id][_level].AsString), group["count"].AsInt32)),
                 ]);
@@ -133,21 +133,21 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) =>
+    public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) =>
         _storage.RunAsync<Subscription?>(
             async () =>
                 await _storage.Documents.Find(OfTenant(_filter.Eq(_id, id.ToString("D")))).FirstOrDefaultAsync(ct) is { } document
-                    ? Read(document).ThenIfSuccess(static subscription => ErrorOr<Subscription?>.ForValue(subscription))
-                    : ErrorOr<Subscription?>.ForValue(null),
+                    ? Read(document).ThenIfSuccess(static subscription => FailureOr<Subscription?>.ForValue(subscription))
+                    : FailureOr<Subscription?>.ForValue(null),
             ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct)
+    public ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         var document = DocumentOf(subscription);
-        return document.IsError
-            ? ValueTask.FromResult<Error?>(document.Error)
+        return document.IsFailure
+            ? ValueTask.FromResult<Failure?>(document.Failure)
             : _storage.RunAsync(
                 () => WriteInATransactionAsync(
                     document.Value,
@@ -168,29 +168,29 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
+    public ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         var document = DocumentOf(subscription);
-        return document.IsError ? ValueTask.FromResult<Error?>(document.Error) : ReplaceAsync(document.Value, expectedRevision, ct);
+        return document.IsFailure ? ValueTask.FromResult<Failure?>(document.Failure) : ReplaceAsync(document.Value, expectedRevision, ct);
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct) =>
         _storage.RunAsync(
             async () =>
             {
                 await _storage.Documents.DeleteOneAsync(OfTenant(_filter.Eq(_id, id.ToString("D"))), ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
     /// <summary>
     /// Replaces the document of the tenant with the id and the expected revision. No matched document gives
-    /// <see cref="Errors.Conflict"/> for a stored id, and <see cref="Errors.NotFound"/> else. A change into the key of
-    /// another document gives <see cref="Errors.Conflict"/>.
+    /// <see cref="FailureTypes.Conflict"/> for a stored id, and <see cref="FailureTypes.NotFound"/> else. A change into the key of
+    /// another document gives <see cref="FailureTypes.Conflict"/>.
     /// </summary>
-    private ValueTask<Error?> ReplaceAsync(BsonDocument document, int expectedRevision, CancellationToken ct) =>
+    private ValueTask<Failure?> ReplaceAsync(BsonDocument document, int expectedRevision, CancellationToken ct) =>
         _storage.RunAsync(
             () => WriteInATransactionAsync(
                 document,
@@ -203,8 +203,8 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                             session, OfTenant(id & _filter.Eq(_revision, expectedRevision)), document, cancellationToken: token);
                         return replaced.MatchedCount > 0 ? null
                             : await _storage.Documents.CountDocumentsAsync(session, OfTenant(id), cancellationToken: token) > 0
-                                ? new Error(Errors.Conflict, $"The stored revision of subscription {document[_id].AsString} is not the expected {expectedRevision}. Read the subscription again.")
-                                : new Error(Errors.NotFound, $"The store has no subscription with the id {document[_id].AsString}.");
+                                ? new Failure(FailureTypes.Conflict, $"The stored revision of subscription {document[_id].AsString} is not the expected {expectedRevision}. Read the subscription again.")
+                                : new Failure(FailureTypes.NotFound, $"The store has no subscription with the id {document[_id].AsString}.");
                     }
                     catch (MongoException exception) when (MongoDbStorage.IsDuplicateKey(exception))
                     {
@@ -223,8 +223,8 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     /// write timeout in its own options (D536). The driver tries a commit with an unknown result again for up to 120 seconds,
     /// and each try waits at most the write timeout.
     /// </summary>
-    private async ValueTask<Error?> WriteInATransactionAsync(
-        BsonDocument document, Func<IClientSessionHandle, CancellationToken, Task<Error?>> write, CancellationToken ct)
+    private async ValueTask<Failure?> WriteInATransactionAsync(
+        BsonDocument document, Func<IClientSessionHandle, CancellationToken, Task<Failure?>> write, CancellationToken ct)
     {
         if (await StandaloneServerErrorAsync(ct) is { } standalone)
         {
@@ -255,7 +255,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     /// <c>serviceId</c> behind a load balancer. The store asks one time after a reply with transactions, and again after a
     /// reply with none, so a server that becomes a replica set needs no restart of the host.
     /// </summary>
-    private async ValueTask<Error?> StandaloneServerErrorAsync(CancellationToken ct)
+    private async ValueTask<Failure?> StandaloneServerErrorAsync(CancellationToken ct)
     {
         if (_isTransactionServer)
         {
@@ -316,7 +316,7 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
 
     private FilterDefinition<BsonDocument> OfTenant(FilterDefinition<BsonDocument> filter) => _filter.Eq(_tenant, _tenantId) & filter;
 
-    private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> ReadAllAsync(
+    private ValueTask<FailureOr<IReadOnlyList<Subscription>>> ReadAllAsync(
         FilterDefinition<BsonDocument> filter, CancellationToken ct, SortDefinition<BsonDocument>? sort = null, int? limit = null) =>
         _storage.RunAsync<IReadOnlyList<Subscription>>(
             async () =>
@@ -326,9 +326,9 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
                 foreach (var document in documents)
                 {
                     var subscription = Read(document);
-                    if (subscription.IsError)
+                    if (subscription.IsFailure)
                     {
-                        return subscription.Error!;
+                        return subscription.Failure!;
                     }
 
                     subscriptions.Add(subscription.Value);
@@ -338,21 +338,21 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
             },
             ct);
 
-    private ErrorOr<BsonDocument> DocumentOf(Subscription subscription)
+    private FailureOr<BsonDocument> DocumentOf(Subscription subscription)
     {
         SerializedSettings? settings = null;
         if (subscription.Settings is { } value)
         {
             var serialized = _settingsJson.Serialize(subscription.Channel.GetValueOrDefault(), value);
-            if (serialized.IsError)
+            if (serialized.IsFailure)
             {
-                return serialized.Error!;
+                return serialized.Failure!;
             }
 
             settings = serialized.Value;
         }
 
-        return MongoDbStorage.Read(() => ErrorOr<BsonDocument>.ForValue(new BsonDocument
+        return MongoDbStorage.Read(() => FailureOr<BsonDocument>.ForValue(new BsonDocument
         {
             { _id, subscription.Id.ToString("D") },
             { _revision, subscription.Revision },
@@ -381,16 +381,16 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
     /// <summary>Reads a stored document. Each caller runs it inside the boundary of the storage, which turns an invalid value into an error.</summary>
     /// <exception cref="InvalidCastException">A field has another BSON type.</exception>
     /// <exception cref="ArgumentException">A field has an invalid name, id, or enum value.</exception>
-    private ErrorOr<Subscription> Read(BsonDocument document)
+    private FailureOr<Subscription> Read(BsonDocument document)
     {
         ChannelSettings? settings = null;
         if (!document[_settings].IsBsonNull)
         {
             var read = _settingsJson.Deserialize(
                 document["settingsType"].AsString, document["settingsVersion"].AsInt32, BsonDocuments.ToJsonText(document[_settings]));
-            if (read.IsError)
+            if (read.IsFailure)
             {
-                return read.Error!;
+                return read.Failure!;
             }
 
             settings = read.Value;
@@ -430,11 +430,11 @@ public sealed class MongoDbSubscriptionStore : ISubscriptionStore
         _ => SubscriptionRecipients.ScopeUsers,
     };
 
-    private static Error ConflictWithTheOwner(BsonDocument document) =>
-        new(Errors.Conflict, $"The change of subscription {document[_id].AsString} conflicts with a stored subscription of the owner for the message type {document[_type].AsString} (rules 2.4.2 and 2.4.3).");
+    private static Failure ConflictWithTheOwner(BsonDocument document) =>
+        new(FailureTypes.Conflict, $"The change of subscription {document[_id].AsString} conflicts with a stored subscription of the owner for the message type {document[_type].AsString} (rules 2.4.2 and 2.4.3).");
 
-    private static Error SameIdOrOwnerTypeChannelAndRecipients(BsonDocument document) =>
+    private static Failure SameIdOrOwnerTypeChannelAndRecipients(BsonDocument document) =>
         new(
-            Errors.Conflict,
+            FailureTypes.Conflict,
             $"The store already has a subscription with the id {document[_id].AsString}, or the owner already has a subscription for the message type {document[_type].AsString} with the same channel and the recipients {document[_recipients].AsString} (rule 2.4.1).");
 }

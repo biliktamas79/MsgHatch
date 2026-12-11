@@ -59,7 +59,7 @@ public sealed class ChannelStateUnitTests
         var changed = ChannelState.Change(() => ++reads > 0 ? null : null, latest => ChannelState.AfterDown(latest, _down), static _ => false);
 
         // Assert
-        Assert.Equal((Errors.Conflict, ChannelState.ChangeTries), (changed.Error?.Type, reads));
+        Assert.Equal((FailureTypes.Conflict, ChannelState.ChangeTries), (changed.Failure?.Type, reads));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class ChannelStateUnitTests
             latest => ChannelState.AfterDown(latest, _down), static (_, _) => ValueTask.FromResult(false), Ct);
 
         // Assert
-        Assert.Equal((Errors.Conflict, ChannelState.ChangeTries), (changed.Error?.Type, reads));
+        Assert.Equal((FailureTypes.Conflict, ChannelState.ChangeTries), (changed.Failure?.Type, reads));
     }
 
     [Fact]

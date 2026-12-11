@@ -127,13 +127,13 @@ public sealed class DeliveryTestServices
 
     public static ReceivedMessageSummary AReceivedSummary() => ReceivedMessageSummary.Of(TestMessages.AReceivedMessage(new TestEvent("text")));
 
-    public static ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> Page(MessageCursor? next, params OutgoingMessageSummary[] items) =>
-        ValueTask.FromResult(ErrorOr<MessagePage<OutgoingMessageSummary>>.ForValue(new MessagePage<OutgoingMessageSummary>(items, next)));
+    public static ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> Page(MessageCursor? next, params OutgoingMessageSummary[] items) =>
+        ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForValue(new MessagePage<OutgoingMessageSummary>(items, next)));
 
-    public static ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> Page(MessageCursor? next, params ReceivedMessageSummary[] items) =>
-        ValueTask.FromResult(ErrorOr<MessagePage<ReceivedMessageSummary>>.ForValue(new MessagePage<ReceivedMessageSummary>(items, next)));
+    public static ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> Page(MessageCursor? next, params ReceivedMessageSummary[] items) =>
+        ValueTask.FromResult(FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(new MessagePage<ReceivedMessageSummary>(items, next)));
 
-    public static ValueTask<ErrorOr<int>> Changed(int count) => ValueTask.FromResult(ErrorOr<int>.ForValue(count));
+    public static ValueTask<FailureOr<int>> Changed(int count) => ValueTask.FromResult(FailureOr<int>.ForValue(count));
 
     public static Guid[] Ids(int count) => [.. Enumerable.Range(0, count).Select(static _ => Guid.NewGuid())];
 

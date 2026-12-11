@@ -59,7 +59,7 @@ public sealed partial class InboxProcessorUnitTests
         // Arrange
         var signal = AnInboxSignalThatDoesNotWork();
         var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
-        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(0)));
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(0)));
         var releaseStarted = SignalsTheRelease(store);
         await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store).UseDispatchSignal(_ => signal)));
         var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted.Task);
@@ -80,7 +80,7 @@ public sealed partial class InboxProcessorUnitTests
     {
         // Arrange
         var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
-        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<int>>(new Error(Errors.Unavailable)));
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<int>>(new Failure(FailureTypes.Unavailable)));
         var releaseStarted = SignalsTheRelease(store);
         await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store)));
         var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted.Task);
@@ -91,7 +91,7 @@ public sealed partial class InboxProcessorUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1407);
         Assert.Equal(
-            ((Exception?)null, LogLevel.Warning, Errors.Unavailable.Code.ToString(CultureInfo.InvariantCulture), "2"),
+            ((Exception?)null, LogLevel.Warning, FailureTypes.Unavailable.Code.ToString(CultureInfo.InvariantCulture), "2"),
             (exception, record.Level, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Count")));
     }
 
@@ -151,7 +151,7 @@ public sealed partial class InboxProcessorUnitTests
         // Assert
         var summary = await processing.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
         DateTime?[] leases = [null, null, _leaseEndOfTheClaim];
-        Assert.Equal(Errors.OperationCancelled, summary.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, summary.Failure?.Type);
         Assert.Equal(leases, messages.Select(m => Stored(provider, m).Delivery.LeaseUntilUtc).Order());
     }
 
@@ -185,7 +185,7 @@ public sealed partial class InboxProcessorUnitTests
         var signal = AnInboxSignalThatDoesNotWork();
         signal.NotifyAsync(default, Ct).ThrowsAsyncForAnyArgs(new InvalidOperationException("signal"));
         var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
-        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(2)));
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(2)));
         var releaseStarted = SignalsTheRelease(store);
         await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store).UseDispatchSignal(_ => signal)));
         var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted.Task);
@@ -214,7 +214,7 @@ public sealed partial class InboxProcessorUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1408);
         Assert.Equal(
-            (LogLevel.Warning, DispatchTopic.Inbox.Name, Errors.Exception.Code.ToString(CultureInfo.InvariantCulture), (Exception?)thrown),
+            (LogLevel.Warning, DispatchTopic.Inbox.Name, FailureTypes.Exception.Code.ToString(CultureInfo.InvariantCulture), (Exception?)thrown),
             (record.Level, record.GetStructuredStateValue("Topic"), record.GetStructuredStateValue("ErrorCode"), record.Exception));
     }
 
@@ -223,7 +223,7 @@ public sealed partial class InboxProcessorUnitTests
     {
         // Arrange
         var signal = AnInboxSignalThatDoesNotWork();
-        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = BuildWithAReleaseOfTwo(signal, out var releaseStarted);
         var running = await RunUntilTheFirstRouteAsync(provider, releaseStarted);
 
@@ -233,7 +233,7 @@ public sealed partial class InboxProcessorUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1408);
         Assert.Equal(
-            (LogLevel.Warning, Errors.Unavailable.Code.ToString(CultureInfo.InvariantCulture)),
+            (LogLevel.Warning, FailureTypes.Unavailable.Code.ToString(CultureInfo.InvariantCulture)),
             (record.Level, record.GetStructuredStateValue("ErrorCode")));
         Assert.Equal(
             "The dispatch loop of inbox released claimed messages that did not start, but the notify of the topic failed: 503 Unavailable (null). The loops of other processes claim them at their next poll",
@@ -248,7 +248,7 @@ public sealed partial class InboxProcessorUnitTests
         // Arrange
         var message = AMessage() with { Delivery = TestMessages.ADeliveryState() with { LeaseUntilUtc = _time.UtcNow.AddSeconds(leaseSeconds) } };
         var store = AStoreThatClaimsOnce(message);
-        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(1)));
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(1)));
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
 
         // Act
@@ -304,7 +304,7 @@ public sealed partial class InboxProcessorUnitTests
         // Assert
         var summary = await processing.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
         ReceivedMessage[] notStarted = [messages[1], messages[2]];
-        Assert.Equal(Errors.OperationCancelled, summary.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, summary.Failure?.Type);
         _ = store.Received(1).ReleaseAsync(
             Arg.Is<IReadOnlyList<ReceivedMessage>>(m => m.SequenceEqual(notStarted)), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
@@ -338,13 +338,13 @@ public sealed partial class InboxProcessorUnitTests
     private void RouterEndsAfter(TaskCompletionSource routeStarted, Task routeEnds) =>
         _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(call => EndAfterAsync(routeStarted, routeEnds, call.ArgAt<CancellationToken>(1)));
 
-    private static async ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> EndAfterAsync(
+    private static async ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> EndAfterAsync(
         TaskCompletionSource routeStarted, Task routeEnds, CancellationToken ct)
     {
         routeStarted.TrySetResult();
         await routeEnds.WaitAsync(TestHost.HangGuard, TimeProvider.System, CancellationToken.None);
         ct.ThrowIfCancellationRequested();
-        return ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]);
+        return FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]);
     }
 
     private static TaskCompletionSource SignalsTheRelease(IInboxDispatchStore store)
@@ -364,26 +364,26 @@ public sealed partial class InboxProcessorUnitTests
     private void RouterNeverCompletes(TaskCompletionSource routeStarted) =>
         _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(call => WaitUntilCancelledAsync(routeStarted, call.ArgAt<CancellationToken>(1)));
 
-    private static async ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> WaitUntilCancelledAsync(TaskCompletionSource routeStarted, CancellationToken ct)
+    private static async ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> WaitUntilCancelledAsync(TaskCompletionSource routeStarted, CancellationToken ct)
     {
         routeStarted.TrySetResult();
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct);
-        return ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]);
+        return FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]);
     }
 
     private static IInboxDispatchStore AStoreThatClaimsOnce(params ReceivedMessage[] messages)
     {
         var store = Substitute.For<IInboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>(messages, null))),
-            ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([], null))));
+            ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>(messages, null))),
+            ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([], null))));
         return store;
     }
 
     private ServiceProvider BuildWithAReleaseOfTwo(IDispatchSignal signal, out Task releaseStarted)
     {
         var store = AStoreThatClaimsOnce(AMessage(), AMessage(), AMessage());
-        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(2)));
+        store.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(2)));
         releaseStarted = SignalsTheRelease(store).Task;
         return Build(OneWorker(b => b.UseInboxDispatchStore(_ => store).UseDispatchSignal(_ => signal)));
     }
@@ -391,7 +391,7 @@ public sealed partial class InboxProcessorUnitTests
     private static IDispatchSignal AnInboxSignalThatDoesNotWork()
     {
         var signal = Substitute.For<IDispatchSignal>();
-        signal.WaitAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.WaitAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         return signal;
     }
 }

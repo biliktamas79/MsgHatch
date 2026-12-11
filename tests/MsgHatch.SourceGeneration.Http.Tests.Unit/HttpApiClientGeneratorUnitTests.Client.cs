@@ -19,20 +19,20 @@ public sealed partial class HttpApiClientGeneratorUnitTests
 
     private static readonly Guid _otherId = new("5f1e2d3c-4b5a-4c6d-8e7f-9a0b1c2d3e4f");
 
-    private static readonly ErrorType _consumerType = new(470, "Custom", IsTransient: true);
+    private static readonly FailureType _consumerType = new(470, "Custom", IsTransient: true);
 
-    public static TheoryData<string, HttpStatusCode, string?, Error> ErrorRows => new()
+    public static TheoryData<string, HttpStatusCode, string?, Failure> ErrorRows => new()
     {
-        { "a body with errorType", HttpStatusCode.NotFound, Problem(404, "NotFound", "No template."), new Error(Errors.NotFound, "No template.") },
-        { "an error type of the consumer", (HttpStatusCode)470, Problem(470, "Custom", "Custom."), new Error(_consumerType, "Custom.") },
-        { "a 401 with a default problem body", HttpStatusCode.Unauthorized, """{"title":"Unauthorized","status":401}""", new Error(Errors.Rejected) },
-        { "a 403 with a default problem body", HttpStatusCode.Forbidden, """{"title":"Forbidden","status":403}""", new Error(Errors.Rejected) },
-        { "a 404 with a default problem body", HttpStatusCode.NotFound, """{"title":"Not Found","status":404,"detail":"No route."}""", new Error(Errors.Exception, "No route.") },
-        { "a 429 with no body", HttpStatusCode.TooManyRequests, null, new Error(Errors.RateLimited) },
-        { "a 503 with no body", HttpStatusCode.ServiceUnavailable, null, new Error(Errors.Unavailable) },
-        { "a 400 with a text body", HttpStatusCode.BadRequest, "Bad request", new Error(Errors.Exception) },
-        { "a 409 with a JSON array", HttpStatusCode.Conflict, "[]", new Error(Errors.Exception) },
-        { "an errorType that does not parse", HttpStatusCode.Conflict, """{"detail":"Old.","errorType":{"code":"409"}}""", new Error(Errors.Exception, "Old.") },
+        { "a body with errorType", HttpStatusCode.NotFound, Problem(404, "NotFound", "No template."), new Failure(FailureTypes.NotFound, "No template.") },
+        { "an error type of the consumer", (HttpStatusCode)470, Problem(470, "Custom", "Custom."), new Failure(_consumerType, "Custom.") },
+        { "a 401 with a default problem body", HttpStatusCode.Unauthorized, """{"title":"Unauthorized","status":401}""", new Failure(FailureTypes.Rejected) },
+        { "a 403 with a default problem body", HttpStatusCode.Forbidden, """{"title":"Forbidden","status":403}""", new Failure(FailureTypes.Rejected) },
+        { "a 404 with a default problem body", HttpStatusCode.NotFound, """{"title":"Not Found","status":404,"detail":"No route."}""", new Failure(FailureTypes.Exception, "No route.") },
+        { "a 429 with no body", HttpStatusCode.TooManyRequests, null, new Failure(FailureTypes.RateLimited) },
+        { "a 503 with no body", HttpStatusCode.ServiceUnavailable, null, new Failure(FailureTypes.Unavailable) },
+        { "a 400 with a text body", HttpStatusCode.BadRequest, "Bad request", new Failure(FailureTypes.Exception) },
+        { "a 409 with a JSON array", HttpStatusCode.Conflict, "[]", new Failure(FailureTypes.Exception) },
+        { "an errorType that does not parse", HttpStatusCode.Conflict, """{"detail":"Old.","errorType":{"code":"409"}}""", new Failure(FailureTypes.Exception, "Old.") },
     };
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public async Task SaveAndDeleteAsync_FailedResponse_GiveTheErrorOfErrorProblems(string row, HttpStatusCode status, string? body, Error expected)
+    public async Task SaveAndDeleteAsync_FailedResponse_GiveTheErrorOfErrorProblems(string row, HttpStatusCode status, string? body, Failure expected)
     {
         // Arrange
         var (api, _) = AnApi(_ => body is null ? new HttpResponseMessage(status) : Json(status, body));
@@ -166,7 +166,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var delete = await api.DeleteAsync(tenantId: null);
 
         // Assert
-        Assert.Equal((row, expected, expected), (row, save.Error, delete));
+        Assert.Equal((row, expected, expected), (row, save.Failure, delete));
     }
 
     [Theory]
@@ -182,7 +182,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var save = await api.SaveAsync(new TemplateSaveRequest("Order", 0), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, save.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, save.Failure?.Type));
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var delete = await api.DeleteAsync(tenantId: null);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, exception, Errors.Unavailable), (save.Error?.Type, save.Error?.Exception, delete?.Type));
+        Assert.Equal((FailureTypes.Unavailable, exception, FailureTypes.Unavailable), (save.Failure?.Type, save.Failure?.Exception, delete?.Type));
     }
 
     [Theory]
@@ -212,7 +212,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var save = await api.SaveAsync(new TemplateSaveRequest("Order", 0), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.Unavailable), (row, save.Error?.Type));
+        Assert.Equal((row, FailureTypes.Unavailable), (row, save.Failure?.Type));
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var delete = await api.DeleteAsync(tenantId: null);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, delete?.Type);
+        Assert.Equal(FailureTypes.Unavailable, delete?.Type);
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var save = await api.SaveAsync(new TemplateSaveRequest("Order", 0), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, save.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, save.Failure?.Type);
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var save = await api.SaveAsync(new TemplateSaveRequest("Order", 0), cancellation.Token);
 
         // Assert
-        Assert.Equal(new Error(Errors.OperationCancelled), save.Error);
+        Assert.Equal(new Failure(FailureTypes.OperationCancelled), save.Failure);
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         var error = await call;
 
         // Assert
-        Assert.Equal((Errors.NotFound, 0), (error?.Type, context.Posts));
+        Assert.Equal((FailureTypes.NotFound, 0), (error?.Type, context.Posts));
     }
 
     [Fact]

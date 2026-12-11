@@ -39,34 +39,34 @@ internal static class RegistryRoutes
     private static async Task<IResult> GetChannelsAsync(HttpContext context)
     {
         var channels = await Queries(context).GetChannelsAsync(context.RequestAborted);
-        return channels.IsError ? Problem(channels.Error) : TypedResults.Json<IReadOnlyList<RegistryChannelResponse>>(
+        return channels.IsFailure ? Problem(channels.Failure) : TypedResults.Json<IReadOnlyList<RegistryChannelResponse>>(
             [.. channels.Value.Select(RegistryChannelResponse.From)], _json.IReadOnlyListRegistryChannelResponse);
     }
 
     private static async Task<IResult> GetChannelHistoryAsync(HttpContext context, string channel)
     {
         var id = ChannelOf(channel);
-        if (id.IsError)
+        if (id.IsFailure)
         {
-            return Problem(id.Error!);
+            return Problem(id.Failure!);
         }
 
         var history = await Queries(context).GetChannelHistoryAsync(id.Value, context.RequestAborted);
-        return history.IsError ? Problem(history.Error) : TypedResults.Json<IReadOnlyList<ChannelStateResponse>>(
+        return history.IsFailure ? Problem(history.Failure) : TypedResults.Json<IReadOnlyList<ChannelStateResponse>>(
             [.. history.Value.Select(ChannelStateResponse.From)], _json.IReadOnlyListChannelStateResponse);
     }
 
     private static async Task<IResult> CheckChannelAsync(HttpContext context, string channel)
     {
         var id = ChannelOf(channel);
-        return id.IsError ? Problem(id.Error!) : Json(
+        return id.IsFailure ? Problem(id.Failure!) : Json(
             await Commands(context).CheckChannelAsync(id.Value, context.RequestAborted), ChannelCheckResponse.From, _json.ChannelCheckResponse);
     }
 
     private static async Task<IResult> GetMessageTypesAsync(HttpContext context)
     {
         var types = await Queries(context).GetMessageTypesAsync(context.RequestAborted);
-        return types.IsError ? Problem(types.Error) : TypedResults.Json<IReadOnlyList<RegistryMessageTypeResponse>>(
+        return types.IsFailure ? Problem(types.Failure) : TypedResults.Json<IReadOnlyList<RegistryMessageTypeResponse>>(
             [.. types.Value.Select(RegistryMessageTypeResponse.From)], _json.IReadOnlyListRegistryMessageTypeResponse);
     }
 
@@ -74,7 +74,7 @@ internal static class RegistryRoutes
         DeliveryRoutes.WithBodyAsync(context, _json.ChannelEntryRequest, async body =>
         {
             var id = ChannelOf(channel);
-            return id.IsError ? Problem(id.Error!) : Json(
+            return id.IsFailure ? Problem(id.Failure!) : Json(
                 await Commands(context).SaveChannelAsync(
                     new ChannelEntry(id.Value, body.DisplayName, body.Description, body.Enabled, body.Revision, default), context.RequestAborted),
                 ChannelEntryResponse.From, _json.ChannelEntryResponse);
@@ -85,7 +85,7 @@ internal static class RegistryRoutes
         {
             var id = MessageTypeOf(type);
             var disabled = ChannelsOf(body.DisabledChannels ?? []);
-            var invalid = id.Error ?? disabled.Error;
+            var invalid = id.Failure ?? disabled.Failure;
             return invalid is not null ? Problem(invalid) : Json(
                 await Commands(context).SaveMessageTypeAsync(
                     new MessageTypeEntry(id.Value, body.DisplayName, body.Description, body.Enabled, disabled.Value, body.Revision, default),
@@ -96,28 +96,28 @@ internal static class RegistryRoutes
     private static async Task<IResult> ResetChannelAsync(HttpContext context, string channel)
     {
         var id = ChannelOf(channel);
-        return id.IsError ? Problem(id.Error!) : NoContent(await Commands(context).ResetChannelAsync(id.Value, context.RequestAborted));
+        return id.IsFailure ? Problem(id.Failure!) : NoContent(await Commands(context).ResetChannelAsync(id.Value, context.RequestAborted));
     }
 
     private static async Task<IResult> ResetMessageTypeAsync(HttpContext context, string type)
     {
         var id = MessageTypeOf(type);
-        return id.IsError ? Problem(id.Error!) : NoContent(await Commands(context).ResetMessageTypeAsync(id.Value, context.RequestAborted));
+        return id.IsFailure ? Problem(id.Failure!) : NoContent(await Commands(context).ResetMessageTypeAsync(id.Value, context.RequestAborted));
     }
 
     private static IRegistryQueries Queries(HttpContext context) => context.RequestServices.GetRequiredKeyedService<IRegistryQueries>(TenantKey.None);
 
     private static IRegistryCommands Commands(HttpContext context) => context.RequestServices.GetRequiredKeyedService<IRegistryCommands>(TenantKey.None);
 
-    private static ErrorOr<IReadOnlyList<ChannelId>> ChannelsOf(IReadOnlyList<string> names)
+    private static FailureOr<IReadOnlyList<ChannelId>> ChannelsOf(IReadOnlyList<string> names)
     {
         var channels = new ChannelId[names.Count];
         for (var position = 0; position < names.Count; position++)
         {
             var channel = ChannelOf(names[position]);
-            if (channel.IsError)
+            if (channel.IsFailure)
             {
-                return channel.Error!;
+                return channel.Failure!;
             }
 
             channels[position] = channel.Value;
@@ -126,8 +126,8 @@ internal static class RegistryRoutes
         return channels;
     }
 
-    private static IResult Json<T, TResponse>(ErrorOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
-        result.IsError ? Problem(result.Error!) : TypedResults.Json(toResponse(result.Value), typeInfo);
+    private static IResult Json<T, TResponse>(FailureOr<T> result, Func<T, TResponse> toResponse, JsonTypeInfo<TResponse> typeInfo) =>
+        result.IsFailure ? Problem(result.Failure!) : TypedResults.Json(toResponse(result.Value), typeInfo);
 
-    private static IResult NoContent(Error? error) => error is null ? TypedResults.NoContent() : Problem(error);
+    private static IResult NoContent(Failure? error) => error is null ? TypedResults.NoContent() : Problem(error);
 }

@@ -24,7 +24,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     {
         // Arrange
         IReadOnlyList<TestEnvelope> payloads = [new TestEnvelope("first"), new TestEnvelope("second")];
-        var inner = ALoader(ErrorOr<IReadOnlyList<TestEnvelope>>.ForValue(payloads));
+        var inner = ALoader(FailureOr<IReadOnlyList<TestEnvelope>>.ForValue(payloads));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -42,7 +42,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     public async Task LoadAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var inner = ALoader(error);
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
@@ -53,7 +53,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
         var result = await LoadAsync(scope.ServiceProvider, message, routes);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         _ = inner.Received(1).LoadAsync(message, routes, Ct);
     }
 
@@ -61,7 +61,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     public async Task LoadAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = ALoader(new Error(Errors.Unavailable));
+        var inner = ALoader(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -80,7 +80,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     public async Task LoadAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = ALoader(new Error(Errors.ValidationFailed));
+        var inner = ALoader(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -99,7 +99,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     public async Task LoadAsync_TenantServiceOfAKey_LogsTheTenantOfTheKey()
     {
         // Arrange
-        var inner = ALoader(ErrorOr<IReadOnlyList<TestEnvelope>>.ForValue([]));
+        var inner = ALoader(FailureOr<IReadOnlyList<TestEnvelope>>.ForValue([]));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -118,7 +118,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     public async Task LoadAsync_TestMessage_NoLogRecordContainsTheChannelAddress()
     {
         // Arrange
-        var inner = ALoader(ErrorOr<IReadOnlyList<TestEnvelope>>.ForValue([new TestEnvelope(_address)]));
+        var inner = ALoader(FailureOr<IReadOnlyList<TestEnvelope>>.ForValue([new TestEnvelope(_address)]));
         await using var provider = BuildWith(inner);
         await using var scope = provider.CreateAsyncScope();
         var message = AMessage();
@@ -137,7 +137,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     public async Task UsePayloadLoader_EnableLoggingFalse_RegistersNoLoggingWrapper()
     {
         // Arrange
-        var inner = ALoader(ErrorOr<IReadOnlyList<TestEnvelope>>.ForValue([]));
+        var inner = ALoader(FailureOr<IReadOnlyList<TestEnvelope>>.ForValue([]));
         await using var provider = BuildWith(inner, enableLogging: false);
         await using var scope = provider.CreateAsyncScope();
 
@@ -148,7 +148,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
         Assert.Same(inner, loader);
     }
 
-    private static IPayloadLoader<TestEvent, TestEnvelope> ALoader(ErrorOr<IReadOnlyList<TestEnvelope>> result)
+    private static IPayloadLoader<TestEvent, TestEnvelope> ALoader(FailureOr<IReadOnlyList<TestEnvelope>> result)
     {
         var loader = Substitute.For<IPayloadLoader<TestEvent, TestEnvelope>>();
         loader.LoadAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
@@ -158,7 +158,7 @@ public sealed class PayloadLoaderLoggingWrapperUnitTests
     private static ReceivedMessage<TestEvent> AMessage() =>
         TestMessages.AReceivedMessage(new TestEvent(_address), _t1.Tenant, flags: MessageFlags.Test);
 
-    private static ValueTask<ErrorOr<IReadOnlyList<TestEnvelope>>> LoadAsync(
+    private static ValueTask<FailureOr<IReadOnlyList<TestEnvelope>>> LoadAsync(
         IServiceProvider scope, ReceivedMessage<TestEvent> message, MessageRoute[] routes) =>
         scope.GetRequiredKeyedService<IPayloadLoader<TestEvent, TestEnvelope>>(_t1).LoadAsync(message, routes, Ct);
 

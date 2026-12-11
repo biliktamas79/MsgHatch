@@ -68,9 +68,9 @@ public class NotificationServicePerfTests
     }
 
     [Benchmark]
-    public ErrorOr<NotificationResult> ProcessAsync() => _notifications.ProcessAsync(_event, _context, default).GetAwaiter().GetResult();
+    public FailureOr<NotificationResult> ProcessAsync() => _notifications.ProcessAsync(_event, _context, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<NotificationResult> ProcessAsync_TenantWithATenantSource() =>
+    public FailureOr<NotificationResult> ProcessAsync_TenantWithATenantSource() =>
         _tenantNotifications.ProcessAsync(_event, _tenantContext, default).GetAwaiter().GetResult();
 }

@@ -55,8 +55,8 @@ public sealed class TemplateSelector
     /// <summary>Finds the template of one request.</summary>
     /// <param name="request">The message type, the language, the template scope, and the part.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The first template of the fallback with its lookup, the error of a store, or <see cref="Errors.NotFound"/>.</returns>
-    public async ValueTask<ErrorOr<TemplateMatch>> FindAsync(TemplateRequest request, CancellationToken ct)
+    /// <returns>The first template of the fallback with its lookup, the error of a store, or <see cref="FailureTypes.NotFound"/>.</returns>
+    public async ValueTask<FailureOr<TemplateMatch>> FindAsync(TemplateRequest request, CancellationToken ct)
     {
         var match = await FindInLanguageAsync(request, request.Language, ct);
         if (IsMissing(match) && !request.Optional && !IsDefaultLanguage(request.Language))
@@ -64,54 +64,54 @@ public sealed class TemplateSelector
             match = await FindInLanguageAsync(request, _defaultLanguage, ct);
         }
 
-        if (match.IsError)
+        if (match.IsFailure)
         {
-            return match.Error;
+            return match.Failure;
         }
 
         return match.Value is { } found
             ? found
-            : new Error(Errors.NotFound, $"No {request.Part} template of {request.Type.Name} exists in the language {LanguagesOf(request)}.");
+            : new Failure(FailureTypes.NotFound, $"No {request.Part} template of {request.Type.Name} exists in the language {LanguagesOf(request)}.");
     }
 
-    private async ValueTask<ErrorOr<TemplateMatch?>> FindInLanguageAsync(TemplateRequest request, string language, CancellationToken ct)
+    private async ValueTask<FailureOr<TemplateMatch?>> FindInLanguageAsync(TemplateRequest request, string language, CancellationToken ct)
     {
         var match = await FindInStoreAsync(_tenantStore, request, language, ct);
         return IsMissing(match) ? await FindInStoreAsync(_sharedStore, request, language, ct) : match;
     }
 
-    private static async ValueTask<ErrorOr<TemplateMatch?>> FindInStoreAsync(
+    private static async ValueTask<FailureOr<TemplateMatch?>> FindInStoreAsync(
         ITemplateStore? store, TemplateRequest request, string language, CancellationToken ct)
     {
         if (store is null)
         {
-            return ErrorOr<TemplateMatch?>.ForValue(null);
+            return FailureOr<TemplateMatch?>.ForValue(null);
         }
 
         var scoped = request.Scope is null
-            ? ErrorOr<TemplateMatch?>.ForValue(null)
+            ? FailureOr<TemplateMatch?>.ForValue(null)
             : await FindExactAsync(store, new TemplateLookup(request.Type, language, request.Scope, request.Part, request.Kind), ct);
         return IsMissing(scoped) && FallsBackToNoScope(request)
             ? await FindExactAsync(store, new TemplateLookup(request.Type, language, Scope: null, request.Part, request.Kind), ct)
             : scoped;
     }
 
-    private static async ValueTask<ErrorOr<TemplateMatch?>> FindExactAsync(ITemplateStore store, TemplateLookup lookup, CancellationToken ct)
+    private static async ValueTask<FailureOr<TemplateMatch?>> FindExactAsync(ITemplateStore store, TemplateLookup lookup, CancellationToken ct)
     {
         var source = await store.FindAsync(lookup, ct);
-        if (source.IsError)
+        if (source.IsFailure)
         {
-            return source.Error;
+            return source.Failure;
         }
 
         return source.Value is { } found
-            ? ErrorOr<TemplateMatch?>.ForValue(new TemplateMatch(found, lookup) { Store = store })
-            : ErrorOr<TemplateMatch?>.ForValue(null);
+            ? FailureOr<TemplateMatch?>.ForValue(new TemplateMatch(found, lookup) { Store = store })
+            : FailureOr<TemplateMatch?>.ForValue(null);
     }
 
     private static bool FallsBackToNoScope(TemplateRequest request) => request.Scope is null || !request.Optional;
 
-    private static bool IsMissing(ErrorOr<TemplateMatch?> match) => match.IsSuccess && match.Value is null;
+    private static bool IsMissing(FailureOr<TemplateMatch?> match) => match.IsSuccess && match.Value is null;
 
     private bool IsDefaultLanguage(string language) => string.Equals(language, _defaultLanguage, StringComparison.Ordinal);
 

@@ -15,9 +15,9 @@ public static class SubscriptionDraftRules
 
     /// <summary>Checks a draft with the rules that need no state.</summary>
     /// <param name="draft">The draft.</param>
-    /// <returns>Null, or <see cref="Errors.ValidationFailed"/> with the message of the first rule that the draft breaks.</returns>
+    /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/> with the message of the first rule that the draft breaks.</returns>
     /// <exception cref="ArgumentNullException">The draft is null.</exception>
-    public static Error? Check(SubscriptionDraft draft)
+    public static Failure? Check(SubscriptionDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var recipients = draft.Recipients ?? SubscriptionRecipients.ScopeUsers;
@@ -48,13 +48,13 @@ public static class SubscriptionDraftRules
         _ => owner is { User.Value: not null, Company: null },
     };
 
-    private static Error? OptOutError(SubscriptionDraft draft, SubscriptionRecipients recipients) =>
+    private static Failure? OptOutError(SubscriptionDraft draft, SubscriptionRecipients recipients) =>
         draft.Settings is not null ? Invalid($"An opt-out must have no settings. It has settings of the type {draft.Settings.GetType().Name}.")
         : recipients.Kind != RecipientKind.ScopeUsers || draft.Mandatory
             ? Invalid($"An opt-out must have the recipients ScopeUsers and must not be mandatory. It has the recipients {recipients.Kind}, and Mandatory is {draft.Mandatory}.")
         : null;
 
-    private static Error? RecipientsError(SubscriptionDraft draft, SubscriptionRecipients recipients) =>
+    private static Failure? RecipientsError(SubscriptionDraft draft, SubscriptionRecipients recipients) =>
         draft.Owner.Level == SubscriptionLevel.User && recipients.Kind != RecipientKind.ScopeUsers
             ? Invalid($"A user subscription must have the recipients ScopeUsers. It has {recipients.Kind}.")
         : draft.Mandatory && (draft.Owner.Level == SubscriptionLevel.User || recipients.Kind != RecipientKind.ScopeUsers)
@@ -73,5 +73,5 @@ public static class SubscriptionDraftRules
     private static bool HasOneToHundredDifferentUsers(IReadOnlyList<UserId> users) =>
         users.Count is > 0 and <= _maxNamedUsers && users.Distinct().Count() == users.Count;
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

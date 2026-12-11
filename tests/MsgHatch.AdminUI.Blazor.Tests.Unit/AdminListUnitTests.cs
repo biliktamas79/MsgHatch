@@ -20,7 +20,7 @@ public sealed class AdminListUnitTests : BunitContext
     public void Render_Rejected_ShowsTheTextOfRejected()
     {
         // Act
-        var cut = RenderList(new Error(Errors.Rejected));
+        var cut = RenderList(new Failure(FailureTypes.Rejected));
 
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find(".alert-danger").TextContent);
@@ -140,10 +140,10 @@ public sealed class AdminListUnitTests : BunitContext
             (cut.Find("[data-state=empty]") is not null, cut.Find("[data-list-pager]").QuerySelector("[data-server-pager]") is not null));
     }
 
-    private static ErrorOr<IReadOnlyList<string>> Items(int count) =>
-        ErrorOr<IReadOnlyList<string>>.ForValue([.. Enumerable.Range(0, count).Select(static index => $"item{index}")]);
+    private static FailureOr<IReadOnlyList<string>> Items(int count) =>
+        FailureOr<IReadOnlyList<string>>.ForValue([.. Enumerable.Range(0, count).Select(static index => $"item{index}")]);
 
-    private IRenderedComponent<AdminList<string>> RenderList(ErrorOr<IReadOnlyList<string>>? items, string? emptyText = null, string? pager = null) =>
+    private IRenderedComponent<AdminList<string>> RenderList(FailureOr<IReadOnlyList<string>>? items, string? emptyText = null, string? pager = null) =>
         Render<AdminList<string>>(p =>
         {
             p.Add(x => x.Items, items)

@@ -18,7 +18,7 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 /// <param name="hasSchemas">Whether the database of the dialect has schemas (D326).</param>
 /// <param name="errorCode">The code of each database exception for the text of a store error, or null for its SQLSTATE (D490).</param>
 public sealed class SqliteTestDialect(
-    string providerName = SqliteTestDialect.SqliteProvider, string? textCollation = null, bool hasClaimStatement = true, ErrorType? errorType = null,
+    string providerName = SqliteTestDialect.SqliteProvider, string? textCollation = null, bool hasClaimStatement = true, FailureType? errorType = null,
     string? jsonColumnType = null, bool hasSchemas = true, string? errorCode = null)
     : IEntityFrameworkStoreDialect
 {
@@ -36,7 +36,7 @@ public sealed class SqliteTestDialect(
 
     public int ClaimStatements => _claimStatements;
 
-    public ErrorType? ErrorTypeOf(DbException exception) => errorType;
+    public FailureType? FailureTypeOf(DbException exception) => errorType;
 
     public string? ErrorCodeOf(DbException exception) => errorCode ?? exception.SqlState;
 

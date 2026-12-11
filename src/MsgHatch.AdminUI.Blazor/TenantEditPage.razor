@@ -20,7 +20,7 @@
     <ChildContent>
         @if (_loadError is not null)
         {
-            <ErrorAlert Error="_loadError" />
+            <FailureAlert Failure="_loadError" />
         }
         else if (!IsNew && _tenant is null)
         {
@@ -51,7 +51,7 @@
         <AdminActions>
             <Start><a class="btn btn-outline-secondary" data-action="back" href="@TenantAdminRoutes.Tenants.TrimStart('/')">Back to the tenants</a></Start>
             <Middle>
-                <ErrorAlert Error="_formError" Class="mb-0 py-1 px-2" />
+                <FailureAlert Failure="_formError" Class="mb-0 py-1 px-2" />
                 @if (_saved && _loadError is null)
                 {
                     <div class="alert alert-success mb-0 py-1 px-2" role="status" data-state="saved">The tenant is saved.</div>
@@ -91,8 +91,8 @@
     private bool _busy;
     private bool _saved;
     private bool _confirmDelete;
-    private Error? _loadError;
-    private Error? _formError;
+    private Failure? _loadError;
+    private Failure? _formError;
 
     /// <summary>The id of the tenant, from the address, or empty for a new tenant.</summary>
     [Parameter]
@@ -119,10 +119,10 @@
     private async Task ReadAsync()
     {
         var id = TenantId.Create(TenantName);
-        var tenant = id.IsError ? id.Error! : await Queries.GetTenantAsync(id.Value, _life.Token);
-        if (tenant.IsError)
+        var tenant = id.IsFailure ? id.Failure! : await Queries.GetTenantAsync(id.Value, _life.Token);
+        if (tenant.IsFailure)
         {
-            (_tenant, _loadError) = (null, tenant.Error);
+            (_tenant, _loadError) = (null, tenant.Failure);
             return;
         }
 
@@ -137,16 +137,16 @@
     private async Task SaveAsync()
     {
         var id = _tenant is { } stored ? stored.Tenant : TenantId.Create(_id);
-        if (id.IsError)
+        if (id.IsFailure)
         {
-            _formError = id.Error;
+            _formError = id.Failure;
             return;
         }
 
         (_busy, _saved, _formError) = (true, false, null);
         var entry = new TenantEntry(id.Value, StoredValueOf(_displayName), StoredValueOf(_description), _tenant?.Revision ?? 0, default);
         var saved = await Commands.SaveTenantAsync(entry, _life.Token);
-        _formError = saved.Error;
+        _formError = saved.Failure;
         if (saved.IsSuccess && IsNew)
         {
             (_tenant, _id, _displayName, _description, _busy) = (saved.Value, string.Empty, string.Empty, string.Empty, false);
@@ -154,7 +154,7 @@
             return;
         }
 
-        if (saved.IsSuccess || (saved.Error?.Type == Errors.Conflict && !IsNew))
+        if (saved.IsSuccess || (saved.Failure?.Type == FailureTypes.Conflict && !IsNew))
         {
             await ReadAsync();
         }

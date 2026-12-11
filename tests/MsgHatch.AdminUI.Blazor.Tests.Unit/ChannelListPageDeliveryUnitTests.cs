@@ -34,7 +34,7 @@ public sealed class ChannelListPageDeliveryUnitTests : RegistryPageContext
     public void Render_DeliveryUnavailable_ShowsTheErrorAboveTheListAndTheRegistryColumns()
     {
         // Arrange
-        DeliveryQueries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelStatus>>(Errors.Unavailable));
+        DeliveryQueries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelStatus>>(FailureTypes.Unavailable));
 
         // Act
         var cut = Render<ChannelListPage>();
@@ -140,7 +140,7 @@ public sealed class ChannelListPageDeliveryUnitTests : RegistryPageContext
     public void ConfirmPause_Rejected_ShowsTheTextOfRejectedInTheDialog()
     {
         // Arrange
-        DeliveryCommands.PauseChannelAsync(default, default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Rejected)));
+        DeliveryCommands.PauseChannelAsync(default, default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Rejected)));
         var cut = Render<ChannelListPage>();
         cut.Find("[data-action=pause]").Click();
 
@@ -193,7 +193,7 @@ public sealed class ChannelListPageDeliveryUnitTests : RegistryPageContext
     {
         // Arrange
         GivenSmsDown();
-        DeliveryCommands.ResumeChannelAsync(default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Rejected)));
+        DeliveryCommands.ResumeChannelAsync(default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Rejected)));
         var cut = Render<ChannelListPage>();
 
         // Act
@@ -208,7 +208,7 @@ public sealed class ChannelListPageDeliveryUnitTests : RegistryPageContext
     public async Task ConfirmPause_PageClosesBeforeAPauseThatSucceedsEnds_ReadsTheChannelsNoSecondTime_D384()
     {
         // Arrange
-        var pause = CallUntilTheClose.Of(DeliveryCommands.PauseChannelAsync(Email, null, Arg.Any<CancellationToken>()), (Error?)null);
+        var pause = CallUntilTheClose.Of(DeliveryCommands.PauseChannelAsync(Email, null, Arg.Any<CancellationToken>()), (Failure?)null);
         var cut = Render<ChannelListPage>();
         cut.Find("[data-action=pause]").Click();
         var pausing = cut.Find("[data-action=confirm-pause]").ClickAsync(new MouseEventArgs());

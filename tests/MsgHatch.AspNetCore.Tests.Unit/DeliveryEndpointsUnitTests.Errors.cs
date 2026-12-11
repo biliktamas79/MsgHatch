@@ -59,7 +59,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0, 0),
             (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count(), _host.T2Calls.Count()));
     }
 
@@ -80,12 +80,12 @@ public sealed partial class DeliveryEndpointsUnitTests
         { 503, HttpStatusCode.ServiceUnavailable },
     };
 
-    public static TheoryData<string, Error> ServerErrorRows => new()
+    public static TheoryData<string, Failure> ServerErrorRows => new()
     {
-        { "Unavailable", new Error(Errors.Unavailable, _storeText) },
-        { "Exception", new Error(Errors.Exception, _storeText) },
-        { "Conflict with an exception", new Error(Errors.Conflict, _storeText, new IOException(_storeText)) },
-        { "SerializationFailed with no exception", new Error(Errors.SerializationFailed, _storeText) },
+        { "Unavailable", new Failure(FailureTypes.Unavailable, _storeText) },
+        { "Exception", new Failure(FailureTypes.Exception, _storeText) },
+        { "Conflict with an exception", new Failure(FailureTypes.Conflict, _storeText, new IOException(_storeText)) },
+        { "SerializationFailed with no exception", new Failure(FailureTypes.SerializationFailed, _storeText) },
     };
 
     [Theory]
@@ -93,11 +93,11 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task Routes_QueryOrCommandError_GiveTheStatusOfErrorProblemsWithTheTitleAndTheErrorType(int errorCode, HttpStatusCode expected)
     {
         // Arrange
-        var error = new Error(Errors.Find(errorCode)!, "The store failed.");
-        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<OutgoingMessageDetail>.ForError(error)));
-        _host.Queries.GetOutgoingContentAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageContent>.ForError(error)));
-        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        _host.Commands.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<DeletedMessages>.ForError(error)));
+        var error = new Failure(FailureTypes.Find(errorCode)!, "The store failed.");
+        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<OutgoingMessageDetail>.ForFailure(error)));
+        _host.Queries.GetOutgoingContentAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessageContent>.ForFailure(error)));
+        _host.Commands.ResumeChannelAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        _host.Commands.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeletedMessages>.ForFailure(error)));
         (string, string?, int?) problem = ($"{expected}", error.Type.Name, error.Type.Code);
 
         // Act
@@ -116,10 +116,10 @@ public sealed partial class DeliveryEndpointsUnitTests
 
     [Theory]
     [MemberData(nameof(ServerErrorRows))]
-    public async Task GetOutgoingMessage_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Error error)
+    public async Task GetOutgoingMessage_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Failure error)
     {
         // Arrange
-        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<OutgoingMessageDetail>.ForError(error)));
+        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<OutgoingMessageDetail>.ForFailure(error)));
 
         // Act
         var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}", body: null), Ct));
@@ -133,21 +133,21 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task GetOutgoingMessage_NotFoundWithNoException_GivesItsMessageAsTheDetail_D367()
     {
         // Arrange
-        var error = new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {_id}.");
-        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<OutgoingMessageDetail>.ForError(error)));
+        var error = new Failure(FailureTypes.NotFound, $"The outbox has no outgoing message with the id {_id}.");
+        _host.Queries.GetOutgoingMessageAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<OutgoingMessageDetail>.ForFailure(error)));
 
         // Act
         var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", $"/delivery/outbox/{_id}", body: null), Ct));
 
         // Assert
-        Assert.Equal((error.Message, (int?)Errors.NotFound.Code), (problem.Detail, problem.ErrorCode));
+        Assert.Equal((error.Message, (int?)FailureTypes.NotFound.Code), (problem.Detail, problem.ErrorCode));
     }
 
     [Fact]
     public async Task DeleteTestData_Commands_CallsTheCommandsOfNoTenantAndGivesBothCounts()
     {
         // Arrange
-        _host.Commands.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<DeletedMessages>.ForValue(new DeletedMessages(2, 5))));
+        _host.Commands.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeletedMessages>.ForValue(new DeletedMessages(2, 5))));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("DELETE", "/delivery/test-data", body: null), Ct);
@@ -178,7 +178,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
     }
 
@@ -239,7 +239,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
     }
 
@@ -254,7 +254,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
     }
 
@@ -266,7 +266,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
     }
 
@@ -281,7 +281,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.BadRequest, (int?)Errors.ValidationFailed.Code, 0),
+            (HttpStatusCode.BadRequest, (int?)FailureTypes.ValidationFailed.Code, 0),
             (response.StatusCode, await ErrorCodeOf(response), _host.Calls.Count()));
     }
 
@@ -319,9 +319,9 @@ public sealed partial class DeliveryEndpointsUnitTests
     public async Task Group_PolicyOfTheOtherGroup_DoesNotApply(string role, string path, HttpStatusCode expected, int expectedCalls)
     {
         // Arrange
-        _host.Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
+        _host.Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([])));
         _host.Queries.GetOutgoingContentAsync(default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageContent>.ForValue(new MessageContent(Guid.Empty, "{}"))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessageContent>.ForValue(new MessageContent(Guid.Empty, "{}"))));
         using var client = _host.ClientWithRoles(role);
 
         // Act

@@ -74,7 +74,7 @@ public sealed partial class TrafficMonitorUnitTests
     {
         // Arrange
         var outbox = Substitute.For<IOutboxDispatchStore>();
-        outbox.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(new Error(Errors.Unavailable));
+        outbox.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(new Failure(FailureTypes.Unavailable));
         await using var host = Start(outbox: outbox);
         await using var watch = host.Watch("north");
         await host.RecordTryAsync(AnOutgoingMessage());
@@ -137,9 +137,9 @@ public sealed partial class TrafficMonitorUnitTests
         var publishTry = ATry(message);
         var outbox = host.Outbox;
         await outbox.RecordTryAsync(message, publishTry, null, Ct);
-        inner.Error = _storeError;
+        inner.Failure = _storeError;
         var callsWithNoCount = await AllocatedBytesOfCallsAsync(() => outbox.RecordTryAsync(message, publishTry, null, Ct));
-        inner.Error = null;
+        inner.Failure = null;
 
         // Act
         var callsWithACount = await AllocatedBytesOfCallsAsync(() => outbox.RecordTryAsync(message, publishTry, null, Ct));
@@ -159,9 +159,9 @@ public sealed partial class TrafficMonitorUnitTests
         var message = AReceivedMessage();
         var inbox = host.Inbox;
         await inbox.CompleteAsync(message, TestHost.Start.UtcDateTime, Ct);
-        inner.Error = _storeError;
+        inner.Failure = _storeError;
         var callsWithNoCount = await AllocatedBytesOfCallsAsync(() => inbox.CompleteAsync(message, TestHost.Start.UtcDateTime, Ct));
-        inner.Error = null;
+        inner.Failure = null;
 
         // Act
         var callsWithACount = await AllocatedBytesOfCallsAsync(() => inbox.CompleteAsync(message, TestHost.Start.UtcDateTime, Ct));
@@ -171,7 +171,7 @@ public sealed partial class TrafficMonitorUnitTests
         Assert.Equal(_counts + 1, Assert.Single((await host.AdvanceAsync(watch, 2))[1].Received).Processed);
     }
 
-    private static readonly Error _storeError = new(Errors.Unavailable);
+    private static readonly Failure _storeError = new(FailureTypes.Unavailable);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -182,7 +182,7 @@ public sealed partial class TrafficMonitorUnitTests
     /// count allocates nothing, because the smallest object has 24 bytes. The JIT and the line counter of the coverage tool
     /// can allocate some bytes one time.
     /// </summary>
-    private static async Task<long> AllocatedBytesOfCallsAsync(Func<ValueTask<Error?>> call)
+    private static async Task<long> AllocatedBytesOfCallsAsync(Func<ValueTask<Failure?>> call)
     {
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var index = 0; index < _counts; index++)

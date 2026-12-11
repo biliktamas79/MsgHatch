@@ -13,5 +13,5 @@ public interface IChannelSettingsValidator
     /// <param name="settings">The settings.</param>
     /// <param name="features">The features of the channel.</param>
     /// <returns>Null for valid settings, else the error.</returns>
-    Error? Validate(ChannelSettings settings, ChannelFeatures features);
+    Failure? Validate(ChannelSettings settings, ChannelFeatures features);
 }

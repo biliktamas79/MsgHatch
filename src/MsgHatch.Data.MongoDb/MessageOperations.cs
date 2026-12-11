@@ -150,9 +150,9 @@ internal static class MessageOperations
     /// transient error keeps it leased for a newer instance (section 4.13), and a permanent error fails it. A claim that
     /// ends with an exception other than a cancel gives its documents back (D537).
     /// </summary>
-    public static async ValueTask<ErrorOr<ClaimResult<T>>> ClaimAsync<T>(
+    public static async ValueTask<FailureOr<ClaimResult<T>>> ClaimAsync<T>(
         IMongoCollection<BsonDocument> documents, FilterDefinition<BsonDocument> scope, int maxCount, DateTime nowUtc, TimeSpan lease,
-        ProjectionDefinition<BsonDocument, BsonDocument>? projection, Func<BsonDocument, ErrorOr<T>> read, CancellationToken ct)
+        ProjectionDefinition<BsonDocument, BsonDocument>? projection, Func<BsonDocument, FailureOr<T>> read, CancellationToken ct)
     {
         var leaseEnd = BsonDocuments.Time(nowUtc + lease);
         var due = _filter.And(scope, _filter.Eq(Status, Pending), _filter.Lte(NextTryAtTicks, nowUtc.Ticks));
@@ -167,10 +167,10 @@ internal static class MessageOperations
             {
                 claimed++;
                 var message = MongoDbStorage.Read(() => read(document));
-                if (message.IsError)
+                if (message.IsFailure)
                 {
-                    await SetAsideAsync(documents, document[Id], message.Error!, ct);
-                    if (message.Error!.Type.IsTransient)
+                    await SetAsideAsync(documents, document[Id], message.Failure!, ct);
+                    if (message.Failure!.Type.IsTransient)
                     {
                         keptForANewerInstance.Add(document[Id]);
                     }
@@ -278,15 +278,15 @@ internal static class MessageOperations
 
     /// <summary>
     /// Reads one page newest first: the time of the add descending, then the id descending (D112). The page reads no content.
-    /// A limit below 1 gives <see cref="Errors.ValidationFailed"/>, because MongoDB reads each document for the limit 0 (F-6, D385).
+    /// A limit below 1 gives <see cref="FailureTypes.ValidationFailed"/>, because MongoDB reads each document for the limit 0 (F-6, D385).
     /// </summary>
-    public static async Task<ErrorOr<MessagePage<T>>> PageAsync<T>(
+    public static async Task<FailureOr<MessagePage<T>>> PageAsync<T>(
         IMongoCollection<BsonDocument> documents, FilterDefinition<BsonDocument> filter, int limit, string[] content,
         Func<BsonDocument, T> summary, Func<T, DeliveryState> delivery, CancellationToken ct)
     {
         if (limit < 1)
         {
-            return new Error(Errors.ValidationFailed, $"The limit of a page must be 1 or more. It is {limit}.");
+            return new Failure(FailureTypes.ValidationFailed, $"The limit of a page must be 1 or more. It is {limit}.");
         }
 
         var page = await documents.Find(filter)
@@ -456,7 +456,7 @@ internal static class MessageOperations
     /// <summary>A value that a pipeline stage takes as it is, also a text that starts with <c>$</c>.</summary>
     public static BsonDocument Literal(BsonValue value) => new("$literal", value);
 
-    private static async Task SetAsideAsync(IMongoCollection<BsonDocument> documents, BsonValue id, Error error, CancellationToken ct)
+    private static async Task SetAsideAsync(IMongoCollection<BsonDocument> documents, BsonValue id, Failure error, CancellationToken ct)
     {
         if (error.Type.IsTransient)
         {

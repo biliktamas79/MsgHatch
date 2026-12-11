@@ -23,7 +23,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
             inner, key, Loggers.For<DeliveryCommandsLoggingWrapper>(tenantServices), tenantServices.GetRequiredService<TimeProvider>());
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> PauseChannelAsync(ChannelId channel, string? note, CancellationToken ct)
+    public async ValueTask<Failure?> PauseChannelAsync(ChannelId channel, string? note, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.PauseChannelAsync(channel, note, ct);
@@ -32,7 +32,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> ResumeChannelAsync(ChannelId channel, CancellationToken ct)
+    public async ValueTask<Failure?> ResumeChannelAsync(ChannelId channel, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.ResumeChannelAsync(channel, ct);
@@ -41,7 +41,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.RetryReceivedAsync(query, ct);
@@ -50,7 +50,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.CancelReceivedAsync(query, ct);
@@ -59,7 +59,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.RetryOutgoingAsync(query, ct);
@@ -68,7 +68,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<DeliveryActionResult>> CancelOutgoingAsync(OutboxQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<DeliveryActionResult>> CancelOutgoingAsync(OutboxQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.CancelOutgoingAsync(query, ct);
@@ -77,7 +77,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.DeleteTestDataAsync(ct);
@@ -86,7 +86,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
+    public async ValueTask<FailureOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
@@ -94,7 +94,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         return result;
     }
 
-    private void LogChannelChange(string operation, ChannelId channel, Error? error, long started)
+    private void LogChannelChange(string operation, ChannelId channel, Failure? error, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (error is null)
@@ -107,21 +107,21 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         }
     }
 
-    private void LogMessagesChange(string operation, InboxQuery query, ErrorOr<DeliveryActionResult> result, long started) =>
+    private void LogMessagesChange(string operation, InboxQuery query, FailureOr<DeliveryActionResult> result, long started) =>
         LogMessagesChange(operation, MessageLogIds.Of(query), result, started, WritesTheChange(result) ? FiltersOf(query) : null);
 
-    private void LogMessagesChange(string operation, OutboxQuery query, ErrorOr<DeliveryActionResult> result, long started) =>
+    private void LogMessagesChange(string operation, OutboxQuery query, FailureOr<DeliveryActionResult> result, long started) =>
         LogMessagesChange(operation, MessageLogIds.Of(query), result, started, WritesTheChange(result) ? FiltersOf(query) : null);
 
-    private bool WritesTheChange(ErrorOr<DeliveryActionResult> result) => !result.IsError && logger.IsEnabled(LogLevel.Information);
+    private bool WritesTheChange(FailureOr<DeliveryActionResult> result) => !result.IsFailure && logger.IsEnabled(LogLevel.Information);
 
     private void LogMessagesChange(
-        string operation, MessageLogIds ids, ErrorOr<DeliveryActionResult> result, long started, string? filters)
+        string operation, MessageLogIds ids, FailureOr<DeliveryActionResult> result, long started, string? filters)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            LogFailure(operation, ids, result.Error!, elapsedMs);
+            LogFailure(operation, ids, result.Failure!, elapsedMs);
         }
         else if (filters is not null)
         {
@@ -131,12 +131,12 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         }
     }
 
-    private void LogDelete(string operation, ErrorOr<DeletedMessages> result, long started)
+    private void LogDelete(string operation, FailureOr<DeletedMessages> result, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            LogFailure(operation, default, result.Error!, elapsedMs);
+            LogFailure(operation, default, result.Failure!, elapsedMs);
         }
         else
         {
@@ -145,9 +145,9 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         }
     }
 
-    private void LogFailure(string operation, MessageLogIds ids, Error error, double elapsedMs)
+    private void LogFailure(string operation, MessageLogIds ids, Failure error, double elapsedMs)
     {
-        var level = ErrorLogLevels.For(error);
+        var level = FailureLogLevels.For(error);
         logger.OperationFailed(
             level, operation, key.Tenant?.Value, ids.OutgoingMessageId, ids.MessageId, ids.MessageType, ids.Channel, ids.UserId,
             ids.CompanyId, elapsedMs, error.Type.Code, error.Type.Name, error.Message);

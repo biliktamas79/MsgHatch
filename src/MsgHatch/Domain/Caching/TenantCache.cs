@@ -25,9 +25,9 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
     public async ValueTask<IReadOnlyList<TenantEntry>?> TryGetAsync(CancellationToken ct)
     {
         var cached = await backend.TryGetTenantListAsync(Key, ct);
-        if (cached.IsError)
+        if (cached.IsFailure)
         {
-            LogFailure(nameof(backend.TryGetTenantListAsync), cached.Error, tenant: null);
+            LogFailure(nameof(backend.TryGetTenantListAsync), cached.Failure, tenant: null);
             return null;
         }
 
@@ -57,18 +57,18 @@ internal sealed class TenantCache(ITenantCacheBackend backend, IOptions<TenantCa
     /// <summary>Counts a change of a tenant and removes the list, with no error for the caller.</summary>
     public async ValueTask ChangedAsync(TenantId tenant, CancellationToken ct) => LogFailure(nameof(backend.RemoveAsync), await InvalidateAsync(ct), tenant);
 
-    public ValueTask<Error?> InvalidateAsync(CancellationToken ct)
+    public ValueTask<Failure?> InvalidateAsync(CancellationToken ct)
     {
         Interlocked.Increment(ref _generation);
         return backend.RemoveAsync(Key, ct);
     }
 
-    public ValueTask<Error?> InvalidateAsync(TenantId tenant, CancellationToken ct) => InvalidateAsync(ct);
+    public ValueTask<Failure?> InvalidateAsync(TenantId tenant, CancellationToken ct) => InvalidateAsync(ct);
 
     /// <summary>Logs the result of a lookup of one tenant: <c>cached</c>, <c>stored</c>, or <c>unknown</c>.</summary>
     public void LookedUp(TenantId tenant, string result) => logger.TenantCacheLookup(tenant.Value, result);
 
-    private void LogFailure(string operation, Error? error, TenantId? tenant)
+    private void LogFailure(string operation, Failure? error, TenantId? tenant)
     {
         if (error is not null)
         {

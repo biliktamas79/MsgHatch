@@ -49,7 +49,7 @@ The example has no `ApiKey`, because the key comes from a secret store, for exam
 
 ## Errors
 
-The client returns an `Error` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. The mapping of a send:
+The client returns a `Failure` for each failure, and does not throw. A cancelled token gives `OperationCancelled`. The mapping of a send:
 
 | Failure | Error | Log event |
 |---|---|---|

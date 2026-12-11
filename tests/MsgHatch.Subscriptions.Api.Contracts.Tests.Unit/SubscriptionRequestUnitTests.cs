@@ -100,7 +100,7 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
         var draft = request.ToDraft(scenario.Registry);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, draft.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, draft.Failure?.Type.Code));
     }
 
     [Fact]
@@ -110,6 +110,6 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
         var recipients = new SubscriptionRecipientsBody((RecipientKind)9).ToRecipients();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, recipients.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, recipients.Failure?.Type.Code);
     }
 }

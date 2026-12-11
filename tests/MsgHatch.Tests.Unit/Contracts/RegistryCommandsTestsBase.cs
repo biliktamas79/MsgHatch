@@ -23,7 +23,7 @@ namespace MsgHatch.Tests.Unit.Contracts;
 public abstract class RegistryCommandsTestsBase<T>
     where T : class, IRegistryCommands
 {
-    private static readonly Error _unavailable = new(Errors.Unavailable, "The provider is not available.");
+    private static readonly Failure _unavailable = new(FailureTypes.Unavailable, "The provider is not available.");
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
 
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -51,7 +51,7 @@ public abstract class RegistryCommandsTestsBase<T>
         var check = await host.Service(TenantKey.None).CheckChannelAsync(TestChannel.Id, Ct);
 
         // Assert
-        Assert.Equal((Errors.Exception, ""), (check.Error?.Type, await RowsAsync(host)));
+        Assert.Equal((FailureTypes.Exception, ""), (check.Failure?.Type, await RowsAsync(host)));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public abstract class RegistryCommandsTestsBase<T>
         var check = await host.Service(TenantKey.None).CheckChannelAsync(new ChannelId("Unknown"), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound.Code, check.Error?.Type.Code);
+        Assert.Equal(FailureTypes.NotFound.Code, check.Failure?.Type.Code);
     }
 
     [Fact]
@@ -140,20 +140,20 @@ public abstract class RegistryCommandsTestsBase<T>
         var check = await host.Service(TenantKey.None).CheckChannelAsync(TestChannel.SecondId, Ct);
 
         // Assert
-        Assert.Equal((Errors.NotFound.Code, ""), (check.Error?.Type.Code, await RowsAsync(host)));
+        Assert.Equal((FailureTypes.NotFound.Code, ""), (check.Failure?.Type.Code, await RowsAsync(host)));
     }
 
     [Fact]
     public async Task CheckChannelAsync_CancelledCheck_GivesOperationCancelledAndAddsNoRow()
     {
         // Arrange
-        await using var host = await StartWithACheckAsync(new Error(Errors.OperationCancelled, "The check was cancelled."));
+        await using var host = await StartWithACheckAsync(new Failure(FailureTypes.OperationCancelled, "The check was cancelled."));
 
         // Act
         var check = await host.Service(TenantKey.None).CheckChannelAsync(TestChannel.Id, Ct);
 
         // Assert
-        Assert.Equal((Errors.OperationCancelled.Code, ""), (check.Error?.Type.Code, await RowsAsync(host)));
+        Assert.Equal((FailureTypes.OperationCancelled.Code, ""), (check.Failure?.Type.Code, await RowsAsync(host)));
     }
 
     [Theory]
@@ -163,16 +163,16 @@ public abstract class RegistryCommandsTestsBase<T>
     {
         // Arrange
         var store = Substitute.For<IOutboxDispatchStore>();
-        var storeError = ValueTask.FromResult(ErrorOr<bool>.ForError(new Error(Errors.Unavailable, "The outbox store is not available.")));
+        var storeError = ValueTask.FromResult(FailureOr<bool>.ForFailure(new Failure(FailureTypes.Unavailable, "The outbox store is not available.")));
         store.SetChannelUpAsync(default, default, default, Ct).ReturnsForAnyArgs(storeError);
         store.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(storeError);
-        await using var host = await StartWithACheckAsync(healthy ? null : new Error(Errors.RateLimited, "Too many checks."), services => services.AddSingleton(store));
+        await using var host = await StartWithACheckAsync(healthy ? null : new Failure(FailureTypes.RateLimited, "Too many checks."), services => services.AddSingleton(store));
 
         // Act
         var check = await host.Service(TenantKey.None).CheckChannelAsync(TestChannel.Id, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable.Code, check.Error?.Type.Code);
+        Assert.Equal(FailureTypes.Unavailable.Code, check.Failure?.Type.Code);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public abstract class RegistryCommandsTestsBase<T>
         var saved = await host.Service(TenantKey.None).SaveChannelAsync(RegistryTestHost.AChannelEntry(displayName: "Second name"), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict.Code, saved.Error?.Type.Code);
+        Assert.Equal(FailureTypes.Conflict.Code, saved.Failure?.Type.Code);
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public abstract class RegistryCommandsTestsBase<T>
         var type = await host.Service(TenantKey.None).SaveMessageTypeAsync(RegistryTestHost.AMessageTypeEntry(type: new MessageType("Unknown")), Ct);
 
         // Assert
-        Assert.Equal((Errors.NotFound.Code, Errors.NotFound.Code), (channel.Error?.Type.Code, type.Error?.Type.Code));
+        Assert.Equal((FailureTypes.NotFound.Code, FailureTypes.NotFound.Code), (channel.Failure?.Type.Code, type.Failure?.Type.Code));
     }
 
     [Fact]
@@ -293,20 +293,20 @@ public abstract class RegistryCommandsTestsBase<T>
             RegistryTestHost.AMessageTypeEntry(disabledChannels: [TestChannel.SecondId]), Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed.Code, saved.Error?.Type.Code);
+        Assert.Equal(FailureTypes.ValidationFailed.Code, saved.Failure?.Type.Code);
     }
 
     [Fact]
     public async Task CheckChannelAsync_ServiceOfATenant_GivesValidationFailedAndAddsNoRow_D385()
     {
         // Arrange
-        await using var host = await StartWithACheckAsync(error: new Error(Errors.Unavailable));
+        await using var host = await StartWithACheckAsync(error: new Failure(FailureTypes.Unavailable));
 
         // Act
         var check = await host.Service(_t1).CheckChannelAsync(TestChannel.Id, Ct); // a channel is global (D106)
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed.Code, ""), (check.Error?.Type.Code, await RowsAsync(host)));
+        Assert.Equal((FailureTypes.ValidationFailed.Code, ""), (check.Failure?.Type.Code, await RowsAsync(host)));
     }
 
     [Theory]
@@ -321,7 +321,7 @@ public abstract class RegistryCommandsTestsBase<T>
         var error = await RegistryTestHost.RunEntryCommandAsync(host.Service(_t1), command, Ct); // the registry is global (D106)
 
         // Assert
-        Assert.Equal((Errors.ValidationFailed.Code, 0), (error?.Type.Code, writer.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.ValidationFailed.Code, 0), (error?.Type.Code, writer.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -338,8 +338,8 @@ public abstract class RegistryCommandsTestsBase<T>
 
         // Assert
         Assert.Equal(
-            (Errors.ValidationFailed.Code, Errors.ValidationFailed.Code, 0),
-            (channel.Error?.Type.Code, type.Error?.Type.Code, writer.ReceivedCalls().Count()));
+            (FailureTypes.ValidationFailed.Code, FailureTypes.ValidationFailed.Code, 0),
+            (channel.Failure?.Type.Code, type.Failure?.Type.Code, writer.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -358,7 +358,7 @@ public abstract class RegistryCommandsTestsBase<T>
         var channel = (await Queries(host).GetChannelsAsync(Ct)).Value[0];
         var type = (await Queries(host).GetMessageTypesAsync(Ct)).Value[0];
         Assert.Equal(
-            ((Error?)null, (Error?)null, "Test channel", (string?)null, true, 0, (ChannelEntry?)null),
+            ((Failure?)null, (Failure?)null, "Test channel", (string?)null, true, 0, (ChannelEntry?)null),
             (channelError, typeError, channel.Name, channel.Description, channel.Enabled, channel.Revision, channel.Entry));
         Assert.Equal(
             ((string?)null, (string?)null, true, 0, (MessageTypeEntry?)null),
@@ -377,7 +377,7 @@ public abstract class RegistryCommandsTestsBase<T>
         var error = await RegistryTestHost.RunEntryCommandAsync(host.Service(TenantKey.None), command, Ct);
 
         // Assert
-        Assert.Equal((Errors.NotFound.Code, inProcess?.Message), (error?.Type.Code, error?.Message));
+        Assert.Equal((FailureTypes.NotFound.Code, inProcess?.Message), (error?.Type.Code, error?.Message));
     }
 
     [Theory]
@@ -385,14 +385,14 @@ public abstract class RegistryCommandsTestsBase<T>
     public async Task EntryCommand_WriterError_GivesTheErrorOfTheWriter(string command)
     {
         // Arrange
-        var writer = AWriterThatFails(new Error(Errors.Unavailable, "The registry settings store is not available."));
+        var writer = AWriterThatFails(new Failure(FailureTypes.Unavailable, "The registry settings store is not available."));
         await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton(writer));
 
         // Act
         var error = await RegistryTestHost.RunEntryCommandAsync(host.Service(TenantKey.None), command, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable.Code, error?.Type.Code);
+        Assert.Equal(FailureTypes.Unavailable.Code, error?.Type.Code);
     }
 
     /// <summary>Starts a host of the implementation, whose server has the services of a test.</summary>
@@ -404,7 +404,7 @@ public abstract class RegistryCommandsTestsBase<T>
 
     /// <summary>Starts a host whose transport of the channel Test gives the error, or no error, for each health check.</summary>
     private ValueTask<IRegistryQueriesTestHost<T>> StartWithACheckAsync(
-        Error? error, Action<IServiceCollection>? addServices = null, Exception? thrown = null) =>
+        Failure? error, Action<IServiceCollection>? addServices = null, Exception? thrown = null) =>
         StartAsync(services =>
         {
             var transport = Substitute.For<ITransport>();
@@ -422,20 +422,20 @@ public abstract class RegistryCommandsTestsBase<T>
 
     private static string NamesOf(IReadOnlyList<ChannelId> channels) => string.Join(',', channels.Select(static channel => channel.Name));
 
-    private static IRegistryWriter AWriterThatFails(Error error)
+    private static IRegistryWriter AWriterThatFails(Failure error)
     {
         var writer = Substitute.For<IRegistryWriter>();
-        writer.SaveChannelAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<ChannelEntry>.ForError(error)));
-        writer.SaveMessageTypeAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessageTypeEntry>.ForError(error)));
-        writer.ResetChannelAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        writer.ResetMessageTypeAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        writer.SaveChannelAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<ChannelEntry>.ForFailure(error)));
+        writer.SaveMessageTypeAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessageTypeEntry>.ForFailure(error)));
+        writer.ResetChannelAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        writer.ResetMessageTypeAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         return writer;
     }
 
     private static IDispatchSignal ASignal()
     {
         var signal = Substitute.For<IDispatchSignal>();
-        signal.NotifyAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+        signal.NotifyAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         return signal;
     }
 

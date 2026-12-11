@@ -67,13 +67,13 @@ public sealed class TrafficMonitorHost : IAsyncDisposable
 
     public static DateTime SecondUtc(long secondsAfterStart) => DateTime.UnixEpoch.AddSeconds(StartSecond + secondsAfterStart);
 
-    public async Task<Error?> RecordTryAsync(OutgoingMessage message, PublishOutcome outcome = PublishOutcome.Succeeded) =>
+    public async Task<Failure?> RecordTryAsync(OutgoingMessage message, PublishOutcome outcome = PublishOutcome.Succeeded) =>
         await Outbox.RecordTryAsync(message, TrafficMessages.ATry(message, outcome), nextTryAtUtc: null, Ct);
 
-    public async Task<Error?> CompleteAsync(ReceivedMessage message) =>
+    public async Task<Failure?> CompleteAsync(ReceivedMessage message) =>
         await Inbox.CompleteAsync(message, Time.GetUtcNow().UtcDateTime, Ct);
 
-    public async Task<Error?> FailAsync(ReceivedMessage message) =>
+    public async Task<Failure?> FailAsync(ReceivedMessage message) =>
         await Inbox.FailAsync(message, "boom", Time.GetUtcNow().UtcDateTime, nextTryAtUtc: null, Ct);
 
     public TrafficWatch Watch(string? tenant, string? company = null) => new(Queries, tenant, company);
@@ -115,7 +115,7 @@ public sealed class TrafficWatch : IAsyncDisposable
 {
     private readonly CancellationTokenSource _hang;
     private readonly CancellationTokenSource _cancel;
-    private readonly IAsyncEnumerator<ErrorOr<TrafficSecond>> _items;
+    private readonly IAsyncEnumerator<FailureOr<TrafficSecond>> _items;
     private Task<bool>? _pending;
 
     public TrafficWatch(ITrafficQueries queries, string? tenant, string? company)
@@ -126,14 +126,14 @@ public sealed class TrafficWatch : IAsyncDisposable
     }
 
     /// <summary>Gives the next item, or null at the end of the stream.</summary>
-    public async Task<ErrorOr<TrafficSecond>?> NextAsync()
+    public async Task<FailureOr<TrafficSecond>?> NextAsync()
     {
         _pending = _items.MoveNextAsync().AsTask();
-        return await _pending ? (ErrorOr<TrafficSecond>?)_items.Current : null;
+        return await _pending ? (FailureOr<TrafficSecond>?)_items.Current : null;
     }
 
     public async Task<TrafficSecond> NextSecondAsync() =>
-        await NextAsync() is { IsError: false } item ? item.Value : throw new InvalidOperationException("The watch ended, or gave an error.");
+        await NextAsync() is { IsFailure: false } item ? item.Value : throw new InvalidOperationException("The watch ended, or gave an error.");
 
     public async Task<List<TrafficSecond>> NextSecondsAsync(int count)
     {

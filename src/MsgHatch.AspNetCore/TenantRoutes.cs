@@ -33,45 +33,45 @@ internal static class TenantRoutes
     private static async Task<IResult> GetTenantsAsync(HttpContext context)
     {
         var query = QueryOf(context.Request.Query);
-        if (query.IsError)
+        if (query.IsFailure)
         {
-            return Problem(query.Error!);
+            return Problem(query.Failure!);
         }
 
         var page = await Queries(context).GetTenantsAsync(query.Value, context.RequestAborted);
-        return page.IsError ? Problem(page.Error!) : TypedResults.Json(TenantPageResponse.From(page.Value), _json.TenantPageResponse);
+        return page.IsFailure ? Problem(page.Failure!) : TypedResults.Json(TenantPageResponse.From(page.Value), _json.TenantPageResponse);
     }
 
     private static async Task<IResult> GetTenantAsync(HttpContext context, string tenant)
     {
         var id = TenantOf(context, tenant);
-        if (id.IsError)
+        if (id.IsFailure)
         {
-            return Problem(id.Error!);
+            return Problem(id.Failure!);
         }
 
         var entry = await Queries(context).GetTenantAsync(id.Value, context.RequestAborted);
-        return entry.IsError ? Problem(entry.Error!) : TypedResults.Json(TenantEntryResponse.From(entry.Value), _json.TenantEntryResponse);
+        return entry.IsFailure ? Problem(entry.Failure!) : TypedResults.Json(TenantEntryResponse.From(entry.Value), _json.TenantEntryResponse);
     }
 
     private static Task<IResult> SaveTenantAsync(HttpContext context, string tenant) =>
         DeliveryRoutes.WithBodyAsync(context, _json.TenantEntryRequest, async body =>
         {
             var id = TenantOf(context, tenant);
-            if (id.IsError)
+            if (id.IsFailure)
             {
-                return Problem(id.Error!);
+                return Problem(id.Failure!);
             }
 
             var saved = await Commands(context).SaveTenantAsync(
                 new TenantEntry(id.Value, body.DisplayName, body.Description, body.Revision, default), context.RequestAborted);
-            return saved.IsError ? Problem(saved.Error!) : TypedResults.Json(TenantEntryResponse.From(saved.Value), _json.TenantEntryResponse);
+            return saved.IsFailure ? Problem(saved.Failure!) : TypedResults.Json(TenantEntryResponse.From(saved.Value), _json.TenantEntryResponse);
         });
 
     private static async Task<IResult> DeleteTenantAsync(HttpContext context, string tenant)
     {
         var id = TenantOf(context, tenant);
-        return id.IsError ? Problem(id.Error!)
+        return id.IsFailure ? Problem(id.Failure!)
             : await Commands(context).DeleteTenantAsync(id.Value, context.RequestAborted) is { } error ? Problem(error)
             : TypedResults.NoContent();
     }
@@ -82,7 +82,7 @@ internal static class TenantRoutes
     /// be the id <c>a/b</c> or the id <c>a%2Fb</c> (checked fact of phase 66). A raw target that is not a path gives the route
     /// value.
     /// </summary>
-    private static ErrorOr<TenantId> TenantOf(HttpContext context, string routeValue)
+    private static FailureOr<TenantId> TenantOf(HttpContext context, string routeValue)
     {
         var raw = context.Features.Get<IHttpRequestFeature>()?.RawTarget;
         if (raw is not { Length: > 0 } || raw[0] != '/')
@@ -95,19 +95,19 @@ internal static class TenantRoutes
     }
 
     /// <summary>The query of the list: <c>limit</c> as a whole number, by default 100, and <c>after</c> as a tenant id, by default none.</summary>
-    private static ErrorOr<TenantQuery> QueryOf(IQueryCollection query)
+    private static FailureOr<TenantQuery> QueryOf(IQueryCollection query)
     {
         var limit = query[TenantApiRoutes.Query.Limit];
         var after = query[TenantApiRoutes.Query.After];
         if (limit.Count > 1 || after.Count > 1)
         {
-            return new Error(Errors.ValidationFailed, "A request must have at most one limit and at most one after.");
+            return new Failure(FailureTypes.ValidationFailed, "A request must have at most one limit and at most one after.");
         }
 
         var limitValue = new TenantQuery().Limit;
         if (limit.Count == 1 && !int.TryParse(limit[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out limitValue))
         {
-            return new Error(Errors.ValidationFailed, "limit must be a whole number.");
+            return new Failure(FailureTypes.ValidationFailed, "limit must be a whole number.");
         }
 
         if (after.Count == 0)
@@ -116,7 +116,7 @@ internal static class TenantRoutes
         }
 
         var cursor = TenantId.Create(after[0]);
-        return cursor.IsError ? cursor.Error! : new TenantQuery(limitValue, cursor.Value);
+        return cursor.IsFailure ? cursor.Failure! : new TenantQuery(limitValue, cursor.Value);
     }
 
     private static ITenantQueries Queries(HttpContext context) => context.RequestServices.GetRequiredKeyedService<ITenantQueries>(TenantKey.None);

@@ -27,7 +27,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 |---|---|---|---|
 | `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/templates` | Required. The prefix of `MapMsgHatchTemplates` on the host. |
-| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `Errors.Unavailable`. |
+| `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `FailureTypes.Unavailable`. |
 
 [//]: # (snippet: options)
 ```json

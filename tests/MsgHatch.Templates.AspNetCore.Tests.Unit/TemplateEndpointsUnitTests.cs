@@ -66,12 +66,12 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         { "a null text", """{"text":null,"version":0}""" },
     };
 
-    public static TheoryData<string, Error> ServerErrorRows => new()
+    public static TheoryData<string, Failure> ServerErrorRows => new()
     {
-        { "Unavailable", new Error(Errors.Unavailable, _storeText) },
-        { "Exception", new Error(Errors.Exception, _storeText) },
-        { "Conflict with an exception", new Error(Errors.Conflict, _storeText, new IOException(_storeText)) },
-        { "SerializationFailed with no exception", new Error(Errors.SerializationFailed, _storeText) },
+        { "Unavailable", new Failure(FailureTypes.Unavailable, _storeText) },
+        { "Exception", new Failure(FailureTypes.Exception, _storeText) },
+        { "Conflict with an exception", new Failure(FailureTypes.Conflict, _storeText, new IOException(_storeText)) },
+        { "SerializationFailed with no exception", new Failure(FailureTypes.SerializationFailed, _storeText) },
     };
 
     public static TheoryData<int, HttpStatusCode> ErrorRows => new()
@@ -392,8 +392,8 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
     {
         // Arrange
         const string text = "Rendelés";
-        var error = new Error(ErrorTypeOf(errorCode), "The manager failed.");
-        _host.Manager.Configure().SaveTemplateAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateEntry>.ForError(error)));
+        var error = new Failure(FailureTypeOf(errorCode), "The manager failed.");
+        _host.Manager.Configure().SaveTemplateAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateEntry>.ForFailure(error)));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("PUT", _path, $$"""{"text":"{{text}}","version":0}"""), Ct);
@@ -401,23 +401,23 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         // Assert
         var problem = await ProblemOf(response);
         Assert.Equal(
-            (expected, error.Type.Name, ErrorTypeBody.From(error.Type)),
-            (response.StatusCode, problem.Title, problem.ErrorType));
+            (expected, error.Type.Name, FailureTypeBody.From(error.Type)),
+            (response.StatusCode, problem.Title, problem.FailureType));
         await _host.Manager.Received(1).SaveTemplateAsync(_lookup, text, 0, Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [MemberData(nameof(ServerErrorRows))]
-    public async Task GetTemplate_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Error error)
+    public async Task GetTemplate_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Failure error)
     {
         // Arrange
-        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource>.ForError(error)));
+        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateSource>.ForFailure(error)));
 
         // Act
         var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct));
 
         // Assert
-        Assert.Equal((row, ErrorTypeBody.From(error.Type)), (row, problem.ErrorType));
+        Assert.Equal((row, FailureTypeBody.From(error.Type)), (row, problem.FailureType));
         Assert.DoesNotContain(_storeText, Assert.IsType<string>(problem.Detail), StringComparison.Ordinal);
     }
 
@@ -425,14 +425,14 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
     public async Task GetTemplate_NotFoundWithNoException_GivesItsMessageAsTheDetail_D367()
     {
         // Arrange
-        var error = new Error(Errors.NotFound, "The template is not stored.");
-        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource>.ForError(error)));
+        var error = new Failure(FailureTypes.NotFound, "The template is not stored.");
+        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateSource>.ForFailure(error)));
 
         // Act
         var problem = await ProblemOf(await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct));
 
         // Assert
-        Assert.Equal((error.Message, ErrorTypeBody.From(Errors.NotFound)), (problem.Detail, problem.ErrorType));
+        Assert.Equal((error.Message, FailureTypeBody.From(FailureTypes.NotFound)), (problem.Detail, problem.FailureType));
     }
 
     [Theory]
@@ -442,13 +442,13 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         // Arrange
         const string text = "Rendelés";
         var body = $$"""{"text":"{{text}}"}""";
-        var error = new Error(ErrorTypeOf(errorCode));
-        _host.Manager.Configure().GetTemplatesAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForError(error)));
-        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource>.ForError(error)));
-        _host.Manager.Configure().DeleteTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
-        _host.Manager.Configure().GetTemplatePartsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePartInfo>>.ForError(error)));
-        _host.Manager.Configure().CheckTemplateAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForError(error)));
-        _host.Manager.Configure().PreviewTemplateAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePreview>>.ForError(error)));
+        var error = new Failure(FailureTypeOf(errorCode));
+        _host.Manager.Configure().GetTemplatesAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForFailure(error)));
+        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateSource>.ForFailure(error)));
+        _host.Manager.Configure().DeleteTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        _host.Manager.Configure().GetTemplatePartsAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePartInfo>>.ForFailure(error)));
+        _host.Manager.Configure().CheckTemplateAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForFailure(error)));
+        _host.Manager.Configure().PreviewTemplateAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePreview>>.ForFailure(error)));
 
         // Act
         var list = await _host.Client.SendAsync(RequestOf("GET", "/templates", null), Ct);
@@ -470,16 +470,16 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         await _host.Manager.Received(1).PreviewTemplateAsync(_lookup, text, Arg.Any<CancellationToken>());
     }
 
-    private static ErrorType ErrorTypeOf(int code) => Errors.Find(code)!;
+    private static FailureType FailureTypeOf(int code) => FailureTypes.Find(code)!;
 
-    private static async Task<(string? Title, string? Detail, ErrorTypeBody? ErrorType)> ProblemOf(HttpResponseMessage response)
+    private static async Task<(string? Title, string? Detail, FailureTypeBody? FailureType)> ProblemOf(HttpResponseMessage response)
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var root = document.RootElement;
         return (
             root.GetProperty("title").GetString(),
             root.GetProperty("detail").GetString(),
-            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.ErrorTypeBody) : null);
+            root.TryGetProperty("errorType", out var errorType) ? errorType.Deserialize(ApiErrorJson.Default.FailureTypeBody) : null);
     }
 
     private static HttpRequestMessage RequestOf(string method, string path, string? body) =>

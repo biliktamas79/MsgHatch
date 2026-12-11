@@ -52,7 +52,7 @@ public sealed class ReadmeUnitTests
         // Assert
         var classifier = Assert.Single(provider.GetServices<IExceptionClassifier<MsgHatchDbContext>>());
         Assert.Equal(
-            (Errors.Rejected, (ErrorType?)null),
+            (FailureTypes.Rejected, (FailureType?)null),
             (classifier.Classify(new DbUpdateException("update", new PostgresException("read-only", "ERROR", "ERROR", "25006"))),
                 classifier.Classify(new PostgresException("serialization", "ERROR", "ERROR", "40001"))));
     }

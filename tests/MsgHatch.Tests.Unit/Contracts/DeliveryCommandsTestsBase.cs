@@ -21,7 +21,7 @@ namespace MsgHatch.Tests.Unit.Contracts;
 public abstract class DeliveryCommandsTestsBase<T>
     where T : class, IDeliveryCommands
 {
-    private static readonly Error _storeError = new(Errors.Unavailable, "The store is not available.");
+    private static readonly Failure _storeError = new(FailureTypes.Unavailable, "The store is not available.");
     private readonly DeliveryTestServices _services = new();
 
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -34,7 +34,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         // Arrange
         const string note = "Ősz-űr outage";
         await using var host = await StartHostAsync();
-        _services.OutboxDispatch.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        _services.OutboxDispatch.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
 
         // Act
         var error = await host.Service(TenantKey.None).PauseChannelAsync(TestChannel.Id, note, Ct);
@@ -52,7 +52,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         // Arrange
         await using var host = await StartHostAsync();
         _services.OutboxDispatch.SetChannelUpAsync(default, default, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
 
         // Act
         var error = await host.Service(TenantKey.None).ResumeChannelAsync(TestChannel.Id, Ct);
@@ -79,7 +79,7 @@ public abstract class DeliveryCommandsTestsBase<T>
             : await commands.ResumeChannelAsync(unregistered, Ct);
 
         // Assert
-        Assert.Equal((Errors.NotFound, 0), (error?.Type, _services.OutboxDispatch.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.NotFound, 0), (error?.Type, _services.OutboxDispatch.ReceivedCalls().Count()));
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         var error = await CommandAsync(host, row);
 
         // Assert
-        Assert.Equal((row, !valid, valid), (row, error?.Type == Errors.ValidationFailed, _services.StoreCalls() > 0));
+        Assert.Equal((row, !valid, valid), (row, error?.Type == FailureTypes.ValidationFailed, _services.StoreCalls() > 0));
     }
 
     [Theory]
@@ -339,32 +339,32 @@ public abstract class DeliveryCommandsTestsBase<T>
         var error = row switch
         {
             "pause" => await FailAsync(
-                () => _services.OutboxDispatch.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(_storeError))),
+                () => _services.OutboxDispatch.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForFailure(_storeError))),
                 async () => await commands.PauseChannelAsync(TestChannel.Id, note: null, Ct)),
             "resume" => await FailAsync(
                 () => _services.OutboxDispatch.SetChannelUpAsync(default, default, default, Ct)
-                    .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForError(_storeError))),
+                    .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForFailure(_storeError))),
                 async () => await commands.ResumeChannelAsync(TestChannel.Id, Ct)),
             "test data of the inbox" => await FailAsync(
-                () => _services.InboxDispatch.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForError(_storeError))),
-                async () => (await commands.DeleteTestDataAsync(Ct)).Error),
+                () => _services.InboxDispatch.DeleteTestDataAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForFailure(_storeError))),
+                async () => (await commands.DeleteTestDataAsync(Ct)).Failure),
             "purge of the outbox" => await FailAsync(
-                () => _services.OutboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForError(_storeError))),
-                async () => (await commands.PurgeAsync(Now, 10, Ct)).Error),
+                () => _services.OutboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForFailure(_storeError))),
+                async () => (await commands.PurgeAsync(Now, 10, Ct)).Failure),
             "query of a retry" => await FailAsync(
                 () => _services.Outbox.QueryAsync(default!, Ct)
-                    .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<MessagePage<OutgoingMessageSummary>>.ForError(_storeError))),
-                async () => (await commands.RetryOutgoingAsync(failed, Ct)).Error),
+                    .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForFailure(_storeError))),
+                async () => (await commands.RetryOutgoingAsync(failed, Ct)).Failure),
             "retry of a page" => await FailAsync(
-                () => _services.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForError(_storeError))),
-                async () => (await commands.RetryOutgoingAsync(failed, Ct)).Error),
+                () => _services.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForFailure(_storeError))),
+                async () => (await commands.RetryOutgoingAsync(failed, Ct)).Failure),
             _ => await FailAsync(
-                () => _services.Outbox.CancelAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForError(_storeError))),
-                async () => (await commands.CancelOutgoingAsync(failed, Ct)).Error),
+                () => _services.Outbox.CancelAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForFailure(_storeError))),
+                async () => (await commands.CancelOutgoingAsync(failed, Ct)).Failure),
         };
 
         // Assert
-        Assert.Equal((row, (ErrorType?)_storeError.Type), (row, error?.Type));
+        Assert.Equal((row, (FailureType?)_storeError.Type), (row, error?.Type));
     }
 
     /// <summary>Starts the host of the implementation on the substitutes of the test.</summary>
@@ -374,13 +374,13 @@ public abstract class DeliveryCommandsTestsBase<T>
 
     private ValueTask<IRegistryQueriesTestHost<T>> StartHostAsync(bool withInbox = true) => StartAsync(services => _services.AddTo(services, withInbox));
 
-    private static async Task<Error?> FailAsync(Action configure, Func<Task<Error?>> call)
+    private static async Task<Failure?> FailAsync(Action configure, Func<Task<Failure?>> call)
     {
         configure();
         return await call();
     }
 
-    private async Task<Error?> CommandAsync(IRegistryQueriesTestHost<T> host, string row)
+    private async Task<Failure?> CommandAsync(IRegistryQueriesTestHost<T> host, string row)
     {
         var commands = host.Service(TenantKey.None);
         var tenant = host.Service(T1);
@@ -389,22 +389,22 @@ public abstract class DeliveryCommandsTestsBase<T>
             "note 500" => await commands.PauseChannelAsync(TestChannel.Id, new string('n', 500), Ct),
             "note 501" => await commands.PauseChannelAsync(TestChannel.Id, new string('n', 501), Ct),
             "outbox retry with only limit and include test" =>
-                (await commands.RetryOutgoingAsync(new OutboxQuery(IncludeTest: true, Limit: 10), Ct)).Error,
+                (await commands.RetryOutgoingAsync(new OutboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
             "outbox cancel with only limit and include test" =>
-                (await commands.CancelOutgoingAsync(new OutboxQuery(IncludeTest: true, Limit: 10), Ct)).Error,
+                (await commands.CancelOutgoingAsync(new OutboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
             "inbox retry with only limit and include test" =>
-                (await commands.RetryReceivedAsync(new InboxQuery(IncludeTest: true, Limit: 10), Ct)).Error,
+                (await commands.RetryReceivedAsync(new InboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
             "inbox cancel with only limit and include test" =>
-                (await commands.CancelReceivedAsync(new InboxQuery(IncludeTest: true, Limit: 10), Ct)).Error,
-            "outbox retry with limit 0" => (await commands.RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed, Limit: 0), Ct)).Error,
-            "purge max count 0" => (await commands.PurgeAsync(Now, 0, Ct)).Error,
-            "purge max count 1" => (await commands.PurgeAsync(Now, 1, Ct)).Error,
-            "purge before now" => (await commands.PurgeAsync(Now, 10, Ct)).Error,
-            "purge after now" => (await commands.PurgeAsync(Now.AddTicks(1), 10, Ct)).Error,
+                (await commands.CancelReceivedAsync(new InboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
+            "outbox retry with limit 0" => (await commands.RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed, Limit: 0), Ct)).Failure,
+            "purge max count 0" => (await commands.PurgeAsync(Now, 0, Ct)).Failure,
+            "purge max count 1" => (await commands.PurgeAsync(Now, 1, Ct)).Failure,
+            "purge before now" => (await commands.PurgeAsync(Now, 10, Ct)).Failure,
+            "purge after now" => (await commands.PurgeAsync(Now.AddTicks(1), 10, Ct)).Failure,
             "pause of a tenant" => await tenant.PauseChannelAsync(TestChannel.Id, note: null, Ct),
             "resume of a tenant" => await tenant.ResumeChannelAsync(TestChannel.Id, Ct),
-            "delete test data of a tenant" => (await tenant.DeleteTestDataAsync(Ct)).Error,
-            "purge of a tenant" => (await tenant.PurgeAsync(Now, 10, Ct)).Error,
+            "delete test data of a tenant" => (await tenant.DeleteTestDataAsync(Ct)).Failure,
+            "purge of a tenant" => (await tenant.PurgeAsync(Now, 10, Ct)).Failure,
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No command has this row."),
         };
     }

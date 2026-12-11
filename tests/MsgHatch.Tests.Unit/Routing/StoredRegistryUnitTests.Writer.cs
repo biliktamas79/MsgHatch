@@ -57,7 +57,7 @@ public sealed partial class StoredRegistryUnitTests
         var saved = await provider.GetRequiredService<IRegistryWriter>().SaveChannelAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((row, !valid, valid ? 1 : 0), (row, saved.Error?.Type == Errors.ValidationFailed, SaveCalls(store)));
+        Assert.Equal((row, !valid, valid ? 1 : 0), (row, saved.Failure?.Type == FailureTypes.ValidationFailed, SaveCalls(store)));
         _ = store.Received(valid ? 1 : 0).SaveChannelEntryAsync(entry with { Revision = revision + 1, LastModifiedAtUtc = TestHost.Start.UtcDateTime }, Ct);
     }
 
@@ -75,7 +75,7 @@ public sealed partial class StoredRegistryUnitTests
         var saved = await provider.GetRequiredService<IRegistryWriter>().SaveMessageTypeAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((row, !valid, valid ? 1 : 0), (row, saved.Error?.Type == Errors.ValidationFailed, SaveCalls(store)));
+        Assert.Equal((row, !valid, valid ? 1 : 0), (row, saved.Failure?.Type == FailureTypes.ValidationFailed, SaveCalls(store)));
         _ = store.Received(valid ? 1 : 0).SaveMessageTypeEntryAsync(entry with { Revision = revision + 1, LastModifiedAtUtc = TestHost.Start.UtcDateTime }, Ct);
     }
 
@@ -90,7 +90,7 @@ public sealed partial class StoredRegistryUnitTests
         var saved = await provider.GetRequiredService<IRegistryWriter>().SaveChannelAsync(AChannelEntry(new ChannelId("Unknown")), Ct);
 
         // Assert
-        Assert.Equal((Errors.NotFound, 0), (saved.Error?.Type, SaveCalls(store)));
+        Assert.Equal((FailureTypes.NotFound, 0), (saved.Failure?.Type, SaveCalls(store)));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed partial class StoredRegistryUnitTests
         var saved = await provider.GetRequiredService<IRegistryWriter>().SaveMessageTypeAsync(AMessageTypeEntry(new MessageType("Unknown")), Ct);
 
         // Assert
-        Assert.Equal((Errors.NotFound, 0), (saved.Error?.Type, SaveCalls(store)));
+        Assert.Equal((FailureTypes.NotFound, 0), (saved.Failure?.Type, SaveCalls(store)));
     }
 
     [Fact]
@@ -201,14 +201,14 @@ public sealed partial class StoredRegistryUnitTests
         var saved = await writer.SaveChannelAsync(AChannelEntry(displayName: "Second", revision: 0), Ct);
 
         // Assert
-        Assert.Equal((Errors.Conflict, first), (saved.Error?.Type, registry.FindChannel(TestChannel.Id)!.Name));
+        Assert.Equal((FailureTypes.Conflict, first), (saved.Failure?.Type, registry.FindChannel(TestChannel.Id)!.Name));
     }
 
     [Fact]
     public async Task SaveChannelAsync_StoreError_GivesTheErrorAndKeepsTheValuesOfTheCode()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStoreThatFails(expected);
         await using var provider = Build(store, enableLogging: false);
         var registry = provider.GetRequiredService<IMessageRegistry>();
@@ -218,7 +218,7 @@ public sealed partial class StoredRegistryUnitTests
         var saved = await provider.GetRequiredService<IRegistryWriter>().SaveChannelAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((expected, "Test channel"), (saved.Error, registry.FindChannel(TestChannel.Id)!.Name));
+        Assert.Equal((expected, "Test channel"), (saved.Failure, registry.FindChannel(TestChannel.Id)!.Name));
         _ = store.Received(1).SaveChannelEntryAsync(entry with { Revision = 1, LastModifiedAtUtc = TestHost.Start.UtcDateTime }, Ct);
     }
 
@@ -226,7 +226,7 @@ public sealed partial class StoredRegistryUnitTests
     public async Task SaveMessageTypeAsync_StoreError_GivesTheErrorAndKeepsTheValuesOfTheCode()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStoreThatFails(expected);
         await using var provider = Build(store, enableLogging: false);
         var registry = provider.GetRequiredService<IMessageRegistry>();
@@ -236,7 +236,7 @@ public sealed partial class StoredRegistryUnitTests
         var saved = await provider.GetRequiredService<IRegistryWriter>().SaveMessageTypeAsync(entry, Ct);
 
         // Assert
-        Assert.Equal((expected, true), (saved.Error, registry.FindMessageType(TestEventType)!.Enabled));
+        Assert.Equal((expected, true), (saved.Failure, registry.FindMessageType(TestEventType)!.Enabled));
         _ = store.Received(1).SaveMessageTypeEntryAsync(entry with { Revision = 1, LastModifiedAtUtc = TestHost.Start.UtcDateTime }, Ct);
     }
 
@@ -253,7 +253,7 @@ public sealed partial class StoredRegistryUnitTests
         var error = await writer.ResetChannelAsync(TestChannel.Id, Ct);
 
         // Assert
-        Assert.Equal<(Error?, ChannelDescriptor?)>((null, TestChannel.Descriptor), (error, registry.FindChannel(TestChannel.Id)));
+        Assert.Equal<(Failure?, ChannelDescriptor?)>((null, TestChannel.Descriptor), (error, registry.FindChannel(TestChannel.Id)));
         Assert.Empty((await writer.GetEntriesAsync(Ct)).Value.Channels);
     }
 
@@ -270,7 +270,7 @@ public sealed partial class StoredRegistryUnitTests
         var error = await writer.ResetMessageTypeAsync(TestEventType, Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, true, (string?)null), (error, registry.FindMessageType(TestEventType)!.Enabled, registry.FindMessageType(TestEventType)!.DisplayName));
+        Assert.Equal(((Failure?)null, true, (string?)null), (error, registry.FindMessageType(TestEventType)!.Enabled, registry.FindMessageType(TestEventType)!.DisplayName));
         Assert.Empty((await writer.GetEntriesAsync(Ct)).Value.MessageTypes);
     }
 
@@ -279,9 +279,9 @@ public sealed partial class StoredRegistryUnitTests
     {
         // Arrange
         const string stored = "Stored";
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStoreThatReads(new RegistryEntries([AChannelEntry(displayName: stored, revision: 1)], []));
-        store.DeleteChannelEntryAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(expected));
+        store.DeleteChannelEntryAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(expected));
         await using var provider = Build(store);
         var registry = provider.GetRequiredService<IMessageRegistry>();
 
@@ -297,9 +297,9 @@ public sealed partial class StoredRegistryUnitTests
     public async Task ResetMessageTypeAsync_StoreError_GivesTheErrorAndKeepsTheStoredValues()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStoreThatReads(new RegistryEntries([], [AMessageTypeEntry(enabled: false, revision: 1)]));
-        store.DeleteMessageTypeEntryAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(expected));
+        store.DeleteMessageTypeEntryAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(expected));
         await using var provider = Build(store);
         var registry = provider.GetRequiredService<IMessageRegistry>();
 

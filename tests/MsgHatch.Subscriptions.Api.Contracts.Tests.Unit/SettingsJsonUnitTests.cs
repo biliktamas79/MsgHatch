@@ -22,7 +22,7 @@ public sealed class SettingsJsonUnitTests(ScenarioRegistry scenario) : IClassFix
         var settings = SettingsJson.Read(scenario.Registry, new ChannelId(channel), document.RootElement);
 
         // Assert
-        Assert.Equal((channel, Errors.ValidationFailed.Code), (channel, settings.Error?.Type.Code));
+        Assert.Equal((channel, FailureTypes.ValidationFailed.Code), (channel, settings.Failure?.Type.Code));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class SettingsJsonUnitTests(ScenarioRegistry scenario) : IClassFix
         var settings = SettingsJson.Read(scenario.Registry, settingsType, document.RootElement);
 
         // Assert
-        Assert.Equal((settingsType, Errors.ValidationFailed.Code), (settingsType, settings.Error?.Type.Code));
+        Assert.Equal((settingsType, FailureTypes.ValidationFailed.Code), (settingsType, settings.Failure?.Type.Code));
     }
 
     [Fact]

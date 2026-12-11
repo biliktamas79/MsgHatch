@@ -10,12 +10,12 @@ public sealed class KeyCapturingEngine(TenantKey key) : ITemplateEngine<OrderEma
 {
     public TenantKey Key { get; } = key;
 
-    public ValueTask<ErrorOr<ITemplate<OrderEmail>>> PrepareAsync(TemplateRequest request, CancellationToken ct) =>
-        ValueTask.FromResult<ErrorOr<ITemplate<OrderEmail>>>(new Error(Errors.NotFound));
+    public ValueTask<FailureOr<ITemplate<OrderEmail>>> PrepareAsync(TemplateRequest request, CancellationToken ct) =>
+        ValueTask.FromResult<FailureOr<ITemplate<OrderEmail>>>(new Failure(FailureTypes.NotFound));
 
-    public ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue([]));
+    public ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue([]));
 
-    public ValueTask<ErrorOr<string>> RenderAsync(TemplateLookup lookup, string text, OrderEmail payload, CancellationToken ct) =>
-        ValueTask.FromResult<ErrorOr<string>>(new Error(Errors.NotFound));
+    public ValueTask<FailureOr<string>> RenderAsync(TemplateLookup lookup, string text, OrderEmail payload, CancellationToken ct) =>
+        ValueTask.FromResult<FailureOr<string>>(new Failure(FailureTypes.NotFound));
 }

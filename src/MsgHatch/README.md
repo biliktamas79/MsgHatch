@@ -81,7 +81,7 @@ The service has three methods:
 - `ProcessAsync` routes and composes the event at once, and stores its outgoing messages in the outbox.
 - `PreviewAsync` composes the outgoing messages as a test message, and stores and sends nothing.
 
-Each method gives an `ErrorOr` value. An event type with no registration gives `Errors.NotFound`. A permanent error of one route fails only that route, and the result counts it. A route with a target that is not valid gives `Errors.ValidationFailed` in this way: a kind that is not one of the 4 values of `DeliveryTargetKind`, a null id, or an empty id of a user or a company. An empty id stays valid for a tenant target and for an address target (D518). A transient error of one route fails the event with that error, after the pipeline stored the messages of the other routes. The inbox or the broker then gives the event again, and only a route that failed before gives a new message (D505). `MessageContext` holds the message id, the tenant, and the flags. A host with no tenants gives no tenant. `MessageFlags.Test` marks a test message. A test message goes through the same steps, and the test delivery of its channel decides what happens to it, by default `Suppress`.
+Each method gives a `FailureOr` value. An event type with no registration gives `FailureTypes.NotFound`. A permanent error of one route fails only that route, and the result counts it. A route with a target that is not valid gives `FailureTypes.ValidationFailed` in this way: a kind that is not one of the 4 values of `DeliveryTargetKind`, a null id, or an empty id of a user or a company. An empty id stays valid for a tenant target and for an address target (D518). A transient error of one route fails the event with that error, after the pipeline stored the messages of the other routes. The inbox or the broker then gives the event again, and only a route that failed before gives a new message (D505). `MessageContext` holds the message id, the tenant, and the flags. A host with no tenants gives no tenant. `MessageFlags.Test` marks a test message. A test message goes through the same steps, and the test delivery of its channel decides what happens to it, by default `Suppress`.
 
 ## Tenants
 
@@ -282,7 +282,7 @@ The host starts `RunAsync` of each dispatcher from its own `BackgroundService`. 
 
 At the stop, each loop releases at once each claimed message that no worker started, so a loop of another process can claim it (D458, D464). At the same time, the loops record the result of each finished send or pipeline. The records and the release have 5 seconds (D383). The container runtime sends `SIGKILL` when its grace period ends. After `SIGKILL`, no record, no release, and no `Dispose` runs. A claimed message then waits for the end of its lease, and a finished send with no record goes again after the lease.
 
-Each claim adds 1 to the claim count of a message, and each release subtracts 1. A message with more than 5 claims that end with no recorded try gets no more send and no more pipeline run (D514). The outbox loop records a final try with `Errors.TooManyClaims`, the inbox loop fails the message with the same error type, and the log has the Error event 1411 or 1412. So a message whose work stops the process, or whose try the store cannot record, ends after 5 such claims. A retry of the delivery management gives the message its 5 claims again.
+Each claim adds 1 to the claim count of a message, and each release subtracts 1. A message with more than 5 claims that end with no recorded try gets no more send and no more pipeline run (D514). The outbox loop records a final try with `FailureTypes.TooManyClaims`, the inbox loop fails the message with the same error type, and the log has the Error event 1411 or 1412. So a message whose work stops the process, or whose try the store cannot record, ends after 5 such claims. A retry of the delivery management gives the message its 5 claims again.
 
 When the record of a send that succeeded fails 2 times, the outbox loop keeps the try in the memory of the process, and logs the Error event 1410 (D517). The next claim of that message in the same process records the kept try, and sends nothing. The loop of a channel keeps at most 256 tries. Another process has no kept try, and sends the message again.
 
@@ -318,7 +318,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `ITrafficQueries` | The scopes and the closed seconds of the live traffic. | `UseTrafficQueries`, for example the client of a traffic hub |
 | `ITrafficScopeResolver` | The company of the target of a try, for the seconds of a company. | `UseSubscriptions`, or a `Replace` of the singleton after the setup calls |
 
-Each store and each transport returns an `Error` for a failure, and does not throw. A second selection of a store or of the dispatch signal gives a setup error at the start of the host.
+Each store and each transport returns a `Failure` for a failure, and does not throw. A second selection of a store or of the dispatch signal gives a setup error at the start of the host.
 
 ## Options
 
@@ -341,7 +341,7 @@ The dispatch loop of the inbox has the options `InboxOptions` with the name `Inb
 | `PollInterval` | `TimeSpan` | `00:00:01` | 10 milliseconds to 10 minutes. The first poll delay after an empty claim. |
 | `MaxPollInterval` | `TimeSpan` | `00:00:30` | 10 milliseconds to 1 hour, and not less than `PollInterval`. |
 | `EnablePolling` | `bool` | `true` | Set it to false only where a signal reaches each loop, for example in one process. |
-| `UnknownTenant` | `UnknownTenantHandling` | `Refuse` | What `AcceptAsync` and `ProcessAsync` do with an event of a tenant that the `ITenantSource` of the host does not know (D479). `Refuse` gives `Errors.NotFound`, stores nothing, and resolves no keyed service of that tenant. `Store` stores the message in the store of that tenant, and logs the Warning event 1014, but it keeps the growth of the keyed services for each new tenant id. With `Refuse`, an error of the tenant source ends the call with that error. A host with no tenant source and an event with no tenant get no check. |
+| `UnknownTenant` | `UnknownTenantHandling` | `Refuse` | What `AcceptAsync` and `ProcessAsync` do with an event of a tenant that the `ITenantSource` of the host does not know (D479). `Refuse` gives `FailureTypes.NotFound`, stores nothing, and resolves no keyed service of that tenant. `Store` stores the message in the store of that tenant, and logs the Warning event 1014, but it keeps the growth of the keyed services for each new tenant id. With `Refuse`, an error of the tenant source ends the call with that error. A host with no tenant source and an event with no tenant get no check. |
 
 The retries have the named options `Inbox`, a channel name, or the content type of one registration in the section `Retry` under the root, by default `MsgHatch:Retry`:
 

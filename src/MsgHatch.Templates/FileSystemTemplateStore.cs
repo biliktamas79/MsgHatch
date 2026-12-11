@@ -43,30 +43,30 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
             : version.ToString(CultureInfo.InvariantCulture);
 
     /// <inheritdoc/>
-    public async ValueTask<ErrorOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
+    public async ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
     {
         try
         {
             var path = TemplateFiles.PathOf(_rootPath, lookup);
             if (path is null)
             {
-                return ErrorOr<TemplateSource?>.ForValue(null);
+                return FailureOr<TemplateSource?>.ForValue(null);
             }
 
             var writeTicks = WriteTicksOf(path);
             if (writeTicks == 0)
             {
-                return ErrorOr<TemplateSource?>.ForValue(null);
+                return FailureOr<TemplateSource?>.ForValue(null);
             }
 
             if (_sources.TryGetValue(lookup, out var cached) && cached.Key.Version == writeTicks)
             {
-                return ErrorOr<TemplateSource?>.ForValue(cached);
+                return FailureOr<TemplateSource?>.ForValue(cached);
             }
 
             var source = new TemplateSource(new TemplateKey(path, writeTicks), await File.ReadAllTextAsync(path, ct));
             _sources[lookup] = source;
-            return ErrorOr<TemplateSource?>.ForValue(source);
+            return FailureOr<TemplateSource?>.ForValue(source);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -75,7 +75,7 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
     }
 
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<TemplateEntry>>> ListAsync(TemplateQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> ListAsync(TemplateQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         try
@@ -90,23 +90,23 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
                     .ThenBy(static entry => entry.Lookup.Part, StringComparer.Ordinal)
                     .ThenBy(static entry => entry.Lookup.Kind),
             ];
-            return ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue(entries));
+            return ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForValue(entries));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return ValueTask.FromResult<ErrorOr<IReadOnlyList<TemplateEntry>>>(Unavailable(exception));
+            return ValueTask.FromResult<FailureOr<IReadOnlyList<TemplateEntry>>>(Unavailable(exception));
         }
     }
 
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<TemplateEntry>> SaveAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
+    public ValueTask<FailureOr<TemplateEntry>> SaveAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         ct.ThrowIfCancellationRequested();
         var path = TemplateFiles.PathOf(_rootPath, lookup);
         if (path is null)
         {
-            return ValueTask.FromResult<ErrorOr<TemplateEntry>>(new Error(Errors.ValidationFailed, "The template scope must be null or a company id that is not empty. An empty scope has no folder."));
+            return ValueTask.FromResult<FailureOr<TemplateEntry>>(new Failure(FailureTypes.ValidationFailed, "The template scope must be null or a company id that is not empty. An empty scope has no folder."));
         }
 
         try
@@ -118,12 +118,12 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return ValueTask.FromResult<ErrorOr<TemplateEntry>>(Unavailable(exception));
+            return ValueTask.FromResult<FailureOr<TemplateEntry>>(Unavailable(exception));
         }
     }
 
     /// <inheritdoc/>
-    public ValueTask<Error?> DeleteAsync(TemplateLookup lookup, CancellationToken ct)
+    public ValueTask<Failure?> DeleteAsync(TemplateLookup lookup, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var path = TemplateFiles.PathOf(_rootPath, lookup);
@@ -137,21 +137,21 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
                 }
             }
 
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return ValueTask.FromResult<Error?>(Unavailable(exception));
+            return ValueTask.FromResult<Failure?>(Unavailable(exception));
         }
     }
 
-    private static ErrorOr<TemplateEntry> Save(TemplateLookup lookup, string path, string text, long expectedVersion)
+    private static FailureOr<TemplateEntry> Save(TemplateLookup lookup, string path, string text, long expectedVersion)
     {
         var storedVersion = WriteTicksOf(path);
         if (storedVersion != expectedVersion)
         {
-            return new Error(
-                Errors.Conflict,
+            return new Failure(
+                FailureTypes.Conflict,
                 $"The stored version of the {lookup.Kind} {lookup.Part} template of {lookup.Type.Name} in the language {lookup.Language} is {storedVersion}, not the expected {expectedVersion}. Read the template again, and save it with its stored version.");
         }
 
@@ -217,7 +217,7 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
             .Select(static file => new TemplateEntry(file.Lookup!.Value, WriteTicksOf(file.Path)))
             .Where(static entry => entry.Version != 0);
 
-    private static Error Unavailable(Exception exception) => new(Errors.Unavailable, exception.Message, exception);
+    private static Failure Unavailable(Exception exception) => new(FailureTypes.Unavailable, exception.Message, exception);
 
     private static long WriteTicksOf(string path)
     {

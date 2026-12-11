@@ -53,7 +53,7 @@ public sealed class RegistryEntryRulesUnitTests
         var error = RegistryEntryRules.Check(entry);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed.Code, error?.Type.Code);
+        Assert.Equal(FailureTypes.ValidationFailed.Code, error?.Type.Code);
     }
 
     [Theory]
@@ -64,7 +64,7 @@ public sealed class RegistryEntryRulesUnitTests
         var error = RegistryEntryRules.Check(entry);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed.Code), (row, error?.Type.Code));
+        Assert.Equal((row, FailureTypes.ValidationFailed.Code), (row, error?.Type.Code));
     }
 
     [Theory]
@@ -79,7 +79,7 @@ public sealed class RegistryEntryRulesUnitTests
         var error = RegistryEntryRules.Check(entry);
 
         // Assert
-        Assert.Equal((row, valid ? null : Errors.ValidationFailed.Code), (row, error?.Type.Code));
+        Assert.Equal((row, valid ? null : FailureTypes.ValidationFailed.Code), (row, error?.Type.Code));
     }
 
     [Theory]
@@ -94,6 +94,6 @@ public sealed class RegistryEntryRulesUnitTests
         var error = RegistryEntryRules.Check(entry);
 
         // Assert
-        Assert.Equal((row, valid ? null : Errors.ValidationFailed.Code), (row, error?.Type.Code));
+        Assert.Equal((row, valid ? null : FailureTypes.ValidationFailed.Code), (row, error?.Type.Code));
     }
 }

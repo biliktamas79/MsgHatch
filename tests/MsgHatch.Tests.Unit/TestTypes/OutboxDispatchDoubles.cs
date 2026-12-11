@@ -21,9 +21,9 @@ public sealed class OutboxDispatchDoubles
     private readonly Channel<ClaimCall> _claims = Channel.CreateUnbounded<ClaimCall>();
     private readonly Channel<RecordCall> _records = Channel.CreateUnbounded<RecordCall>();
     private readonly Channel<ReleaseCall> _releases = Channel.CreateUnbounded<ReleaseCall>();
-    private readonly ConcurrentDictionary<ChannelId, ConcurrentQueue<ErrorOr<ClaimResult<OutgoingMessage>>>> _results = new();
+    private readonly ConcurrentDictionary<ChannelId, ConcurrentQueue<FailureOr<ClaimResult<OutgoingMessage>>>> _results = new();
     private readonly TaskCompletionSource _releaseStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private Func<int, ValueTask<ErrorOr<int>>> _releaseResult = static count => ValueTask.FromResult(ErrorOr<int>.ForValue(count));
+    private Func<int, ValueTask<FailureOr<int>>> _releaseResult = static count => ValueTask.FromResult(FailureOr<int>.ForValue(count));
 
     public OutboxDispatchDoubles()
     {
@@ -36,7 +36,7 @@ public sealed class OutboxDispatchDoubles
         Store.RecordTryAsync(default!, default!, default, default).ReturnsForAnyArgs(call =>
         {
             _records.Writer.TryWrite(new RecordCall(call.ArgAt<OutgoingMessage>(0), call.ArgAt<PublishTry>(1), call.ArgAt<DateTime?>(2)));
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         });
         Store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(call =>
         {
@@ -45,10 +45,10 @@ public sealed class OutboxDispatchDoubles
             _releaseStarted.TrySetResult();
             return _releaseResult(messages.Count);
         });
-        Store.GetDownChannelsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([])));
-        Store.SetChannelDownAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
-        Store.SetChannelUpAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
-        Store.TryStartChannelCheckAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(false)));
+        Store.GetDownChannelsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDown>>.ForValue([])));
+        Store.SetChannelDownAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
+        Store.SetChannelUpAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
+        Store.TryStartChannelCheckAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(false)));
     }
 
     public WaitRecordingTimeProvider Time { get; } = new();
@@ -57,9 +57,9 @@ public sealed class OutboxDispatchDoubles
 
     public DateTime Now => Time.UtcNow;
 
-    public void ClaimsGive(ChannelId channel, params ErrorOr<ClaimResult<OutgoingMessage>>[] results)
+    public void ClaimsGive(ChannelId channel, params FailureOr<ClaimResult<OutgoingMessage>>[] results)
     {
-        var queue = _results.GetOrAdd(channel, static _ => new ConcurrentQueue<ErrorOr<ClaimResult<OutgoingMessage>>>());
+        var queue = _results.GetOrAdd(channel, static _ => new ConcurrentQueue<FailureOr<ClaimResult<OutgoingMessage>>>());
         foreach (var result in results)
         {
             queue.Enqueue(result);
@@ -82,9 +82,9 @@ public sealed class OutboxDispatchDoubles
     public Task ReleaseStarted => _releaseStarted.Task;
 
     /// <summary>Each release gives <paramref name="result"/> in place of the count of its messages.</summary>
-    public void ReleaseGives(ErrorOr<int> result) => _releaseResult = _ => ValueTask.FromResult(result);
+    public void ReleaseGives(FailureOr<int> result) => _releaseResult = _ => ValueTask.FromResult(result);
 
-    public void ReleaseThrows(Exception exception) => _releaseResult = _ => ValueTask.FromException<ErrorOr<int>>(exception);
+    public void ReleaseThrows(Exception exception) => _releaseResult = _ => ValueTask.FromException<FailureOr<int>>(exception);
 
     public ServiceProvider Build(Action<OutboxOptions>? dispatch = null, Action<MsgHatchBuilder>? more = null, params ITransport[] transports)
     {
@@ -124,16 +124,16 @@ public sealed class OutboxDispatchDoubles
                 LeaseUntilUtc = leaseUntilUtc,
             });
 
-    public static ErrorOr<ClaimResult<OutgoingMessage>> Claim(params OutgoingMessage[] messages) =>
+    public static FailureOr<ClaimResult<OutgoingMessage>> Claim(params OutgoingMessage[] messages) =>
         new ClaimResult<OutgoingMessage>(messages, NextDueAtUtc: null);
 
-    public static ErrorOr<ClaimResult<OutgoingMessage>> ClaimDown(ChannelDown down) =>
+    public static FailureOr<ClaimResult<OutgoingMessage>> ClaimDown(ChannelDown down) =>
         new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down);
 
-    public static ErrorOr<ClaimResult<OutgoingMessage>> ClaimWithNextDue(DateTime nextDueAtUtc, params OutgoingMessage[] messages) =>
+    public static FailureOr<ClaimResult<OutgoingMessage>> ClaimWithNextDue(DateTime nextDueAtUtc, params OutgoingMessage[] messages) =>
         new ClaimResult<OutgoingMessage>(messages, nextDueAtUtc);
 
-    private ErrorOr<ClaimResult<OutgoingMessage>> NextResultOf(ChannelId channel) =>
+    private FailureOr<ClaimResult<OutgoingMessage>> NextResultOf(ChannelId channel) =>
         _results.TryGetValue(channel, out var queue) && queue.TryDequeue(out var result)
             ? result
             : new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null);

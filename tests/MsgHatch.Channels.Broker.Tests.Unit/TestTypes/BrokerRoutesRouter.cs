@@ -13,6 +13,6 @@ public sealed class BrokerRoutesRouter : IMessageRouter<TestEvent>
 {
     public static readonly IReadOnlyDictionary<string, string> Headers = new Dictionary<string, string> { ["x-source"] = "orders" };
 
-    public ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TestEvent> message, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([BrokerRoutes.ACompanyRoute(headers: Headers), BrokerRoutes.AUserRoute()]));
+    public ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TestEvent> message, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([BrokerRoutes.ACompanyRoute(headers: Headers), BrokerRoutes.AUserRoute()]));
 }

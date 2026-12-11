@@ -39,7 +39,7 @@ public sealed class InboxProcessorLoggingWrapperUnitTests
     public async Task ProcessPendingAsync_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStore(expected);
         await using var provider = BuildWith(store);
 
@@ -47,7 +47,7 @@ public sealed class InboxProcessorLoggingWrapperUnitTests
         var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
 
         // Assert
-        Assert.Same(expected, summary.Error);
+        Assert.Same(expected, summary.Failure);
         Assert.Equal(LogLevel.Warning, Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1211).Level);
         _ = store.Received(1).ClaimDueAsync(10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(60), Ct);
     }
@@ -56,7 +56,7 @@ public sealed class InboxProcessorLoggingWrapperUnitTests
     public async Task ProcessPendingAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var store = AStore(new Error(Errors.ValidationFailed));
+        var store = AStore(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(store);
 
         // Act
@@ -88,7 +88,7 @@ public sealed class InboxProcessorLoggingWrapperUnitTests
     public async Task AddMsgHatch_EnableLoggingFalse_RegistersNoLoggingWrapperOfTheProcessor()
     {
         // Arrange
-        var store = AStore(new Error(Errors.Unavailable));
+        var store = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(store, enableLogging: false);
 
         // Act
@@ -99,7 +99,7 @@ public sealed class InboxProcessorLoggingWrapperUnitTests
         _ = store.Received(1).ClaimDueAsync(10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(60), Ct);
     }
 
-    private static IInboxDispatchStore AStore(ErrorOr<ClaimResult<ReceivedMessage>> claimed)
+    private static IInboxDispatchStore AStore(FailureOr<ClaimResult<ReceivedMessage>> claimed)
     {
         var store = Substitute.For<IInboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(claimed));

@@ -38,7 +38,7 @@
     /// <summary>The cursor of each page from the first page to the shown page. The first page has no cursor.</summary>
     private readonly List<TenantId?> _cursors = [null];
 
-    private ErrorOr<IReadOnlyList<TenantEntry>>? _tenants;
+    private FailureOr<IReadOnlyList<TenantEntry>>? _tenants;
     private TenantId? _next;
 
     private ITenantQueries Queries => Services.GetRequiredKeyedService<ITenantQueries>(TenantKey.None);
@@ -49,9 +49,9 @@
     private async Task ReadAsync()
     {
         var page = await Queries.GetTenantsAsync(new TenantQuery(PageSize, _cursors[^1]), _life.Token);
-        (_tenants, _next) = page.IsError
-            ? (ErrorOr<IReadOnlyList<TenantEntry>>.ForError(page.Error!), null)
-            : (ErrorOr<IReadOnlyList<TenantEntry>>.ForValue(page.Value.Items), page.Value.Next);
+        (_tenants, _next) = page.IsFailure
+            ? (FailureOr<IReadOnlyList<TenantEntry>>.ForFailure(page.Failure!), null)
+            : (FailureOr<IReadOnlyList<TenantEntry>>.ForValue(page.Value.Items), page.Value.Next);
     }
 
     private Task NextAsync()

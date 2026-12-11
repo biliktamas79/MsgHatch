@@ -16,6 +16,6 @@ public sealed class KeyCapturingRouter(
 
     public TimeProvider Time { get; } = time;
 
-    public ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TestEvent> message, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]));
+    public ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TestEvent> message, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]));
 }

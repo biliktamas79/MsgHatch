@@ -12,7 +12,7 @@ public interface ITenantCache
     /// <summary>Removes the cached list of the tenants, so the next read loads it from the store.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error of the cache backend.</returns>
-    ValueTask<Error?> InvalidateAsync(CancellationToken ct);
+    ValueTask<Failure?> InvalidateAsync(CancellationToken ct);
 
     /// <summary>
     /// Removes the cached data of one tenant, so the next read loads it from the store. The cache keeps one list of all
@@ -21,5 +21,5 @@ public interface ITenantCache
     /// <param name="tenant">The tenant that changed.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error of the cache backend.</returns>
-    ValueTask<Error?> InvalidateAsync(TenantId tenant, CancellationToken ct);
+    ValueTask<Failure?> InvalidateAsync(TenantId tenant, CancellationToken ct);
 }

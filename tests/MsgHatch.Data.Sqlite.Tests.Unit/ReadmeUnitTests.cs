@@ -78,7 +78,7 @@ public sealed class ReadmeUnitTests
 
     private sealed class ShopTenants : ITenantSource
     {
-        public ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) =>
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<TenantId>>.ForValue([]));
+        public ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) =>
+            ValueTask.FromResult(FailureOr<IReadOnlyList<TenantId>>.ForValue([]));
     }
 }

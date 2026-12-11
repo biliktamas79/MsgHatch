@@ -39,7 +39,7 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
         var request = new RoutingVerificationBody([user], ["en"], messageType).ToRequest();
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed.Code, request.Error?.Type.Code);
+        Assert.Equal(FailureTypes.SerializationFailed.Code, request.Failure?.Type.Code);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
         var result = check.ToCheck(scenario.Registry);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed.Code), (row, result.Error?.Type.Code));
+        Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, result.Failure?.Type.Code));
     }
 
     private static string[] Describe(RoutingVerificationReport report, IContentTypeRegistry registry) =>

@@ -5,7 +5,7 @@ using MsgHatch.Domain.Failures;
 namespace MsgHatch.Api.Contracts.Tests.Unit;
 
 /// <summary>The wire form of an error type (D233) and its identity by the code (D238).</summary>
-public sealed class ErrorTypeBodyUnitTests
+public sealed class FailureTypeBodyUnitTests
 {
     public static TheoryData<string> ErrorsRows => [.. ErrorTypesOfErrors.All.Select(static type => type.Name)];
 
@@ -17,7 +17,7 @@ public sealed class ErrorTypeBodyUnitTests
         var type = ErrorTypesOfErrors.Named(name);
 
         // Act
-        var roundTrip = ErrorTypeBody.From(type).ToErrorType();
+        var roundTrip = FailureTypeBody.From(type).ToFailureType();
 
         // Assert
         Assert.Same(type, roundTrip);
@@ -27,13 +27,13 @@ public sealed class ErrorTypeBodyUnitTests
     public void ToErrorType_KnownCodeWithAnotherName_GivesTheTypeOfErrorsWithItsLocalName()
     {
         // Arrange
-        var body = new ErrorTypeBody(404, "NotFoundOfAnotherVersion", IsTransient: true);
+        var body = new FailureTypeBody(404, "NotFoundOfAnotherVersion", IsTransient: true);
 
         // Act
-        var type = body.ToErrorType();
+        var type = body.ToFailureType();
 
         // Assert
-        Assert.Same(Errors.NotFound, type);
+        Assert.Same(FailureTypes.NotFound, type);
     }
 
     [Fact]
@@ -42,10 +42,10 @@ public sealed class ErrorTypeBodyUnitTests
         // Arrange
         const int code = 600;
         const string name = "OrderLocked";
-        var consumerType = new ErrorType(code, name, IsTransient: true);
+        var consumerType = new FailureType(code, name, IsTransient: true);
 
         // Act
-        var type = ErrorTypeBody.From(consumerType).ToErrorType();
+        var type = FailureTypeBody.From(consumerType).ToFailureType();
 
         // Assert
         Assert.Equal((consumerType, code, name, true), (type, type.Code, type.Name, type.IsTransient));
@@ -55,7 +55,7 @@ public sealed class ErrorTypeBodyUnitTests
     public void From_NullType_ThrowsArgumentNullException()
     {
         // Act
-        var exception = Record.Exception(static () => ErrorTypeBody.From(null!));
+        var exception = Record.Exception(static () => FailureTypeBody.From(null!));
 
         // Assert
         Assert.Equal("type", Assert.IsType<ArgumentNullException>(exception).ParamName);
@@ -65,11 +65,11 @@ public sealed class ErrorTypeBodyUnitTests
     public void ApiErrorJson_Body_WritesCamelCaseNamesAndReadsThemBack()
     {
         // Arrange
-        var body = ErrorTypeBody.From(Errors.Unavailable);
+        var body = FailureTypeBody.From(FailureTypes.Unavailable);
 
         // Act
-        var json = JsonSerializer.Serialize(body, ApiErrorJson.Default.ErrorTypeBody);
-        var read = JsonSerializer.Deserialize(json, ApiErrorJson.Default.ErrorTypeBody);
+        var json = JsonSerializer.Serialize(body, ApiErrorJson.Default.FailureTypeBody);
+        var read = JsonSerializer.Deserialize(json, ApiErrorJson.Default.FailureTypeBody);
 
         // Assert
         Assert.Equal(("""{"code":503,"name":"Unavailable","isTransient":true}""", body), (json, read));
@@ -79,7 +79,7 @@ public sealed class ErrorTypeBodyUnitTests
     public void ContractsAssembly_ReferencesAndPublicTypes_HaveNoHttpConcernAndNoException()
     {
         // Arrange
-        var assembly = typeof(ErrorTypeBody).Assembly;
+        var assembly = typeof(FailureTypeBody).Assembly;
 
         // Act
         string[] httpReferences =
@@ -99,7 +99,7 @@ public sealed class ErrorTypeBodyUnitTests
     public void ApiErrorJson_BodyWithAMissingOrNullValue_ThrowsJsonException(string json)
     {
         // Act
-        var exception = Record.Exception(() => JsonSerializer.Deserialize(json, ApiErrorJson.Default.ErrorTypeBody));
+        var exception = Record.Exception(() => JsonSerializer.Deserialize(json, ApiErrorJson.Default.FailureTypeBody));
 
         // Assert
         Assert.IsType<JsonException>(exception);

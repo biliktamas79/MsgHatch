@@ -28,22 +28,22 @@ public sealed class SignalRTransport<THub>(
     public ChannelId Channel => SignalRChannel.Id;
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.Content is not ISignalREnvelope envelope)
         {
-            return new Error(
-                Errors.ValidationFailed,
+            return new Failure(
+                FailureTypes.ValidationFailed,
                 $"The content of a SignalR message must be an {nameof(ISignalREnvelope)}. It is {message.Content?.GetType().Name ?? "null"}.");
         }
 
         var clients = redirectTo is null
             ? ClientsOf(message.Tenant, message.Target)
-            : ErrorOr<IClientProxy>.ForValue(hub.Clients.Group(redirectTo));
-        if (clients.IsError)
+            : FailureOr<IClientProxy>.ForValue(hub.Clients.Group(redirectTo));
+        if (clients.IsFailure)
         {
-            return clients.Error;
+            return clients.Failure;
         }
 
         try
@@ -60,28 +60,28 @@ public sealed class SignalRTransport<THub>(
     /// <summary>Returns null, because SignalR has nothing to check (section 4.9).</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null.</returns>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 
-    private ErrorOr<IClientProxy> ClientsOf(TenantId? tenant, DeliveryTarget target) => target.Kind switch
+    private FailureOr<IClientProxy> ClientsOf(TenantId? tenant, DeliveryTarget target) => target.Kind switch
     {
         DeliveryTargetKind.User => UserId.Create(target.Id)
-            .ThenIfSuccess(user => ErrorOr<IClientProxy>.ForValue(hub.Clients.User(SignalRUsers.ForUser(tenant, user)))),
+            .ThenIfSuccess(user => FailureOr<IClientProxy>.ForValue(hub.Clients.User(SignalRUsers.ForUser(tenant, user)))),
         DeliveryTargetKind.Company => CompanyId.Create(target.Id)
-            .ThenIfSuccess(company => ErrorOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForCompany(tenant, company)))),
+            .ThenIfSuccess(company => FailureOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForCompany(tenant, company)))),
         DeliveryTargetKind.Tenant => target.Id.Length == 0
-            ? ErrorOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForTenant(tenant)))
-            : new Error(Errors.ValidationFailed, $"A tenant target must have an empty id. It has the id {target.Id}."),
-        _ => new Error(Errors.ValidationFailed, $"The target kind of a SignalR message must be User, Company, or Tenant. It is {target.Kind}."),
+            ? FailureOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForTenant(tenant)))
+            : new Failure(FailureTypes.ValidationFailed, $"A tenant target must have an empty id. It has the id {target.Id}."),
+        _ => new Failure(FailureTypes.ValidationFailed, $"The target kind of a SignalR message must be User, Company, or Tenant. It is {target.Kind}."),
     };
 
-    private Error ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    private Failure ErrorOf(Exception exception, CancellationToken ct) => exception switch
     {
-        OperationCanceledException when ct.IsCancellationRequested => new Error(Errors.OperationCancelled),
+        OperationCanceledException when ct.IsCancellationRequested => new Failure(FailureTypes.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => SignalRError(type, exception),
-        JsonException or NotSupportedException => SignalRError(Errors.Rejected, exception),
-        _ => SignalRError(Errors.Unavailable, exception),
+        JsonException or NotSupportedException => SignalRError(FailureTypes.Rejected, exception),
+        _ => SignalRError(FailureTypes.Unavailable, exception),
     };
 
-    private static Error SignalRError(ErrorType type, Exception exception) =>
+    private static Failure SignalRError(FailureType type, Exception exception) =>
         new(type, $"SignalR: {exception.GetType().Name}", exception);
 }

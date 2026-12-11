@@ -7,5 +7,5 @@ internal sealed class FixedTokenSource : ISmtpAccessTokenSource
 {
     public const string AccessToken = "token-of-the-host";
 
-    public ValueTask<ErrorOr<string>> GetAccessTokenAsync(CancellationToken ct) => ValueTask.FromResult<ErrorOr<string>>(AccessToken);
+    public ValueTask<FailureOr<string>> GetAccessTokenAsync(CancellationToken ct) => ValueTask.FromResult<FailureOr<string>>(AccessToken);
 }

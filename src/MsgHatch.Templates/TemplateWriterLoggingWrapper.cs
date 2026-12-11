@@ -14,20 +14,20 @@ internal sealed class TemplateWriterLoggingWrapper(
     ITemplateStore store, ITemplateWriter writer, TenantKey key, ILogger<TemplateStoreLoggingWrapper> logger, TimeProvider time)
     : ITemplateStore, ITemplateWriter
 {
-    public ValueTask<ErrorOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct) => store.FindAsync(lookup, ct);
+    public ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct) => store.FindAsync(lookup, ct);
 
     public string RenderVersion(long version) => store.RenderVersion(version);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<TemplateEntry>>> ListAsync(TemplateQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> ListAsync(TemplateQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await writer.ListAsync(query, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.ListFailed(level, query.Type?.Name, query.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.ListFailed(level, query.Type?.Name, query.Scope, key.Tenant?.Value, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -38,17 +38,17 @@ internal sealed class TemplateWriterLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<TemplateEntry>> SaveAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
+    public async ValueTask<FailureOr<TemplateEntry>> SaveAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await writer.SaveAsync(lookup, text, expectedVersion, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.SaveFailed(
-                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+                level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -59,7 +59,7 @@ internal sealed class TemplateWriterLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteAsync(TemplateLookup lookup, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteAsync(TemplateLookup lookup, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await writer.DeleteAsync(lookup, ct);
@@ -70,7 +70,7 @@ internal sealed class TemplateWriterLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.DeleteFailed(
                 level, lookup.Type.Name, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name,
                 error.Message, error.Exception);

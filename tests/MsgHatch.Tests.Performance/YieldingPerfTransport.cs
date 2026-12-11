@@ -12,16 +12,16 @@ namespace MsgHatch.Tests.Performance;
 /// </summary>
 public sealed class YieldingPerfTransport : ITransport
 {
-    private static readonly ErrorOr<PublishReceipt> _receipt = ErrorOr<PublishReceipt>.ForValue(new PublishReceipt(null));
+    private static readonly FailureOr<PublishReceipt> _receipt = FailureOr<PublishReceipt>.ForValue(new PublishReceipt(null));
 
     public ChannelId Channel => PerfChannel.Id;
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
     {
         await Task.Yield();
         return _receipt;
     }
 
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Error?>(null);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
 }

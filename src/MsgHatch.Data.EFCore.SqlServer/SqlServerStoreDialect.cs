@@ -56,10 +56,10 @@ public sealed class SqlServerStoreDialect : IEntityFrameworkStoreDialect
     }
 
     /// <inheritdoc />
-    public ErrorType? ErrorTypeOf(DbException exception) => (exception as SqlException)?.Number switch
+    public FailureType? FailureTypeOf(DbException exception) => (exception as SqlException)?.Number switch
     {
-        _objectPermissionDenied or _columnPermissionDenied or _databasePermissionDenied or _loginFailed => Errors.Rejected,
-        _invalidColumnName or _invalidObjectName or _valueTruncatedInColumn or _valueTruncated => Errors.ValidationFailed,
+        _objectPermissionDenied or _columnPermissionDenied or _databasePermissionDenied or _loginFailed => FailureTypes.Rejected,
+        _invalidColumnName or _invalidObjectName or _valueTruncatedInColumn or _valueTruncated => FailureTypes.ValidationFailed,
         _ => null,
     };
 

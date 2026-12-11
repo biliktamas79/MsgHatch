@@ -61,13 +61,13 @@ public sealed record SubscriptionRequest(
     }
 
     /// <summary>
-    /// Gives the draft of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/>, the settings
+    /// Gives the draft of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/>, the settings
     /// have the type of <see cref="SettingsType"/> when the registry has it (D247), and the settings of a channel with no
     /// registered settings type give <see cref="JsonChannelSettings"/> (D228, D229).
     /// </summary>
     /// <param name="registry">The content type registry, which gives the settings type of the channel.</param>
     /// <returns>The draft, or an error.</returns>
-    public ErrorOr<SubscriptionDraft> ToDraft(IContentTypeRegistry registry)
+    public FailureOr<SubscriptionDraft> ToDraft(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var owner = Level is { } level ? WireValues.OwnerOf(level, CompanyId, UserId) : WireValues.Invalid("The field level of a draft must give the level of its owner: Default, Company, or User. It is null.");
@@ -75,19 +75,19 @@ public sealed record SubscriptionRequest(
         var kind = WireValues.EnumOf(Kind, "kind");
         var channel = WireValues.OptionalChannelOf(Channel);
         var recipients = Recipients?.ToRecipients();
-        var error = owner.Error ?? type.Error ?? kind.Error ?? channel.Error ?? recipients?.Error;
+        var error = owner.Failure ?? type.Failure ?? kind.Failure ?? channel.Failure ?? recipients?.Failure;
         if (error is not null)
         {
             return error;
         }
 
         var settings = SettingsOf(registry, channel.Value);
-        return settings.IsError
-            ? settings.Error
+        return settings.IsFailure
+            ? settings.Failure
             : new SubscriptionDraft(owner.Value, type.Value, Kind, channel.Value, settings.Value, recipients?.Value, Mandatory);
     }
 
-    private ErrorOr<ChannelSettings?> SettingsOf(IContentTypeRegistry registry, Domain.Identity.ChannelId? channel)
+    private FailureOr<ChannelSettings?> SettingsOf(IContentTypeRegistry registry, Domain.Identity.ChannelId? channel)
     {
         if (Settings is not { } json)
         {
@@ -100,7 +100,7 @@ public sealed record SubscriptionRequest(
         }
 
         var settings = SettingsJson.ReadFromTheWire(registry, SettingsType, id, json);
-        return settings.IsError ? settings.Error : settings.Value;
+        return settings.IsFailure ? settings.Failure : settings.Value;
     }
 }
 
@@ -119,9 +119,9 @@ public sealed partial record SubscriptionRecipientsBody(RecipientKind Kind, [pro
         return new SubscriptionRecipientsBody(recipients.Kind, [.. recipients.Users.Select(static user => user.Value)]);
     }
 
-    /// <summary>Gives the recipients of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the recipients of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <returns>The recipients, or an error.</returns>
-    public ErrorOr<SubscriptionRecipients> ToRecipients()
+    public FailureOr<SubscriptionRecipients> ToRecipients()
     {
         var users = Users ?? [];
         return Kind switch
@@ -135,15 +135,15 @@ public sealed partial record SubscriptionRecipientsBody(RecipientKind Kind, [pro
         };
     }
 
-    private static ErrorOr<SubscriptionRecipients> NamedUsersOf(IReadOnlyList<string> users)
+    private static FailureOr<SubscriptionRecipients> NamedUsersOf(IReadOnlyList<string> users)
     {
         var ids = new Domain.Identity.UserId[users.Count];
         for (var index = 0; index < users.Count; index++)
         {
             var id = WireValues.UserOf(users[index]);
-            if (id.IsError)
+            if (id.IsFailure)
             {
-                return id.Error;
+                return id.Failure;
             }
 
             ids[index] = id.Value;

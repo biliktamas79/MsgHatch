@@ -69,7 +69,7 @@ public sealed class ConfiguredTenantSourceUnitTests
         var tenants = await source.GetTenantsAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, tenants.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, tenants.Failure?.Type);
     }
 
     [Fact]

@@ -17,7 +17,7 @@ namespace MsgHatch.Domain.Dispatch;
 /// <summary>
 /// The work of the inbox loop: it claims the received messages, and runs the steps 2 to 6 for each one in its own DI
 /// scope, with the tenant of the message (section 4.8, D126, D130). It is the outer boundary of the consumer code of
-/// the pipeline, so an exception of a router or a loader fails the message with <see cref="Errors.Exception"/>, and the
+/// the pipeline, so an exception of a router or a loader fails the message with <see cref="FailureTypes.Exception"/>, and the
 /// log event 1401 has the exception (D368). The work of a message with a stored trace context runs in the logger scope
 /// <c>LinkedTraceId</c> (D454).
 /// </summary>
@@ -34,14 +34,14 @@ internal sealed class InboxWork(
 
     public ValueTask BeforeBatchAsync(CancellationToken ct) => ValueTask.CompletedTask;
 
-    public ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimAsync(int maxCount, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimAsync(int maxCount, DateTime nowUtc, CancellationToken ct) =>
         store.ClaimDueAsync(maxCount, nowUtc, options.Lease, ct);
 
     public DateTime? AfterClaim(ClaimResult<ReceivedMessage> result) => result.NextDueAtUtc;
 
     public DateTime? LeaseUntilUtcOf(ReceivedMessage message) => message.Delivery.LeaseUntilUtc;
 
-    public ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         store.ReleaseAsync(messages, nowUtc, ct);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
@@ -61,8 +61,8 @@ internal sealed class InboxWork(
                 return ItemResult.None;
             }
 
-            LogWhenThrown(message, processed.Error);
-            return await RecordAsync(message, processed.Error, recordCt);
+            LogWhenThrown(message, processed.Failure);
+            return await RecordAsync(message, processed.Failure, recordCt);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -78,7 +78,7 @@ internal sealed class InboxWork(
     /// <summary>Fails a message at the claim limit with no pipeline run and no next try, and logs the event 1412 (D514).</summary>
     private async ValueTask<ItemResult> EndByTheClaimLimitAsync(ReceivedMessage message, CancellationToken recordCt)
     {
-        var text = $"{Errors.TooManyClaims.Name}: {ClaimLimit.TextOf(message.Delivery)}";
+        var text = $"{FailureTypes.TooManyClaims.Name}: {ClaimLimit.TextOf(message.Delivery)}";
         var failed = await store.FailAsync(message, text, time.GetUtcNowDateTime(), nextTryAtUtc: null, recordCt);
         LogWhenTheLeaseIsLost(message, failed);
         if (failed is not null)
@@ -92,9 +92,9 @@ internal sealed class InboxWork(
         return new ItemResult(ItemOutcome.Failed, GiveAtUtc: null);
     }
 
-    private void LogWhenThrown(ReceivedMessage message, Error? error)
+    private void LogWhenThrown(ReceivedMessage message, Failure? error)
     {
-        if (error is { Exception: { } exception } && error.Type == Errors.Exception)
+        if (error is { Exception: { } exception } && error.Type == FailureTypes.Exception)
         {
             LogException(message, exception);
         }
@@ -102,15 +102,15 @@ internal sealed class InboxWork(
 
     private void LogException(ReceivedMessage message, Exception exception) =>
         logger.ReceivedMessageFailed(
-            message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags, Errors.Exception.Code,
-            Errors.Exception.Name, exception);
+            message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags, FailureTypes.Exception.Code,
+            FailureTypes.Exception.Name, exception);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    private async ValueTask<ErrorOr<NotificationResult>> RunPipelineAsync(ReceivedMessage message, CancellationToken ct)
+    private async ValueTask<FailureOr<NotificationResult>> RunPipelineAsync(ReceivedMessage message, CancellationToken ct)
     {
         if (!handlers.TryGetValue(message.Type, out var handler))
         {
-            return new Error(Errors.NotFound, $"The message type {message.Type.Name} of the received message {message.Delivery.Id:D} is not registered. Register it with AddMessage.");
+            return new Failure(FailureTypes.NotFound, $"The message type {message.Type.Name} of the received message {message.Delivery.Id:D} is not registered. Register it with AddMessage.");
         }
 
         await using var scope = scopes.CreateAsyncScope();
@@ -118,7 +118,7 @@ internal sealed class InboxWork(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    private async ValueTask<ItemResult> RecordAsync(ReceivedMessage message, Error? error, CancellationToken recordCt)
+    private async ValueTask<ItemResult> RecordAsync(ReceivedMessage message, Failure? error, CancellationToken recordCt)
     {
         var triedAtUtc = time.GetUtcNowDateTime();
         if (error is null)
@@ -138,15 +138,15 @@ internal sealed class InboxWork(
             : ItemResult.None;
     }
 
-    private void LogWhenTheLeaseIsLost(ReceivedMessage message, Error? recorded)
+    private void LogWhenTheLeaseIsLost(ReceivedMessage message, Failure? recorded)
     {
-        if (recorded?.Type == Errors.Conflict)
+        if (recorded?.Type == FailureTypes.Conflict)
         {
             logger.ReceivedMessageLeaseLost(message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags);
         }
     }
 
-    private DateTime? NextTryAtUtc(ReceivedMessage message, Error error, DateTime triedAtUtc)
+    private DateTime? NextTryAtUtc(ReceivedMessage message, Failure error, DateTime triedAtUtc)
     {
         var tryNumber = message.Delivery.TryCount + 1;
         return error.Type.IsTransient && tryNumber < message.Delivery.MaxTryCount
@@ -154,8 +154,8 @@ internal sealed class InboxWork(
             : null;
     }
 
-    private static bool IsStoppedByTheHost(ErrorOr<NotificationResult> processed, CancellationToken ct) =>
-        processed.IsError && processed.Error.Type == Errors.OperationCancelled && ct.IsCancellationRequested;
+    private static bool IsStoppedByTheHost(FailureOr<NotificationResult> processed, CancellationToken ct) =>
+        processed.IsFailure && processed.Failure.Type == FailureTypes.OperationCancelled && ct.IsCancellationRequested;
 
-    private static string TextOf(Error error) => error.Message is null ? error.Type.Name : $"{error.Type.Name}: {error.Message}";
+    private static string TextOf(Failure error) => error.Message is null ? error.Type.Name : $"{error.Type.Name}: {error.Message}";
 }

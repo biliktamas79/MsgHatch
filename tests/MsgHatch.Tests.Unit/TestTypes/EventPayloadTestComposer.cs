@@ -14,7 +14,7 @@ public sealed class EventPayloadTestComposer<TEnvelope>(IPayloadLoader<TestEvent
 {
     public IPayloadLoader<TestEvent, TestEvent> Loader { get; } = loader;
 
-    public ValueTask<ErrorOr<IReadOnlyList<ErrorOr<TEnvelope>>>> ComposeAsync(
+    public ValueTask<FailureOr<IReadOnlyList<FailureOr<TEnvelope>>>> ComposeAsync(
         ReceivedMessage<TestEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TEnvelope>>>.ForValue([]));
+        ValueTask.FromResult(FailureOr<IReadOnlyList<FailureOr<TEnvelope>>>.ForValue([]));
 }

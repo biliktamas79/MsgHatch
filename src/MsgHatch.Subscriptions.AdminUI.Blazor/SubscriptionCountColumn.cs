@@ -21,18 +21,18 @@ internal sealed class SubscriptionCountColumn(IServiceProvider services) : IMess
 
     public string Header => "Subscriptions";
 
-    public async ValueTask<ErrorOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>> GetCellsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyDictionary<MessageType, IReadOnlyList<MessageTypeCellItem>>>> GetCellsAsync(CancellationToken ct)
     {
         var types = await services.GetRequiredKeyedService<IRegistryQueries>(TenantKey.None).GetMessageTypesAsync(ct);
-        if (types.IsError)
+        if (types.IsFailure)
         {
-            return types.Error;
+            return types.Failure;
         }
 
         var stored = await services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).CountSubscriptionsAsync(new SubscriptionQuery(), ct);
-        if (stored.IsError)
+        if (stored.IsFailure)
         {
-            return stored.Error;
+            return stored.Failure;
         }
 
         var counts = stored.Value.ToDictionary(static count => (count.Type, count.Level), static count => count.Count);

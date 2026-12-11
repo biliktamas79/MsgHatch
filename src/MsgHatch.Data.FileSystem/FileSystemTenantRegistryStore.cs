@@ -31,29 +31,29 @@ public sealed class FileSystemTenantRegistryStore : ITenantRegistryStore
     public string RootPath { get; }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => ErrorOr<IReadOnlyList<TenantEntry>>.ForValue(
+    public ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>
+        ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<TenantEntry>>.ForValue(
             Directory.Exists(_tenants)
                 ? [.. Directory.EnumerateFiles(_tenants, "*.json").Select(ReadFile).OrderBy(static entry => entry.Tenant.Value, StringComparer.Ordinal)]
                 : [])));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public ValueTask<FailureOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() =>
         {
             var path = PathOf(tenant);
-            return ErrorOr<TenantEntry?>.ForValue(File.Exists(path) ? ReadFile(path) : null);
+            return FailureOr<TenantEntry?>.ForValue(File.Exists(path) ? ReadFile(path) : null);
         }));
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(FileFailures.Run(() => entry.Revision == 1 ? Create(entry) : Replace(entry)));
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
         ValueTask.FromResult(FileFailures.Run(() => Delete(PathOf(tenant))));
 
     private string PathOf(TenantId tenant)
@@ -69,10 +69,10 @@ public sealed class FileSystemTenantRegistryStore : ITenantRegistryStore
         return VersionedFile.Read(stream, FileStoreJsonContext.Default.TenantEntry, RootPath, path);
     }
 
-    private Error? Create(TenantEntry entry) =>
+    private Failure? Create(TenantEntry entry) =>
         MessageFiles.TryCreate(PathOf(entry.Tenant), VersionedFile.Write(entry, FileStoreJsonContext.Default.TenantEntry)) ? null : Conflict(entry);
 
-    private Error? Replace(TenantEntry entry)
+    private Failure? Replace(TenantEntry entry)
     {
         var path = PathOf(entry.Tenant);
         using var writeLock = LockOrThrow();
@@ -85,7 +85,7 @@ public sealed class FileSystemTenantRegistryStore : ITenantRegistryStore
         return null;
     }
 
-    private Error? Delete(string path)
+    private Failure? Delete(string path)
     {
         using var writeLock = LockOrThrow();
         if (File.Exists(path))
@@ -96,10 +96,10 @@ public sealed class FileSystemTenantRegistryStore : ITenantRegistryStore
         return null;
     }
 
-    /// <summary>Takes the write lock of the tenants, or throws <see cref="IOException"/>, which gives <see cref="Errors.Unavailable"/>.</summary>
+    /// <summary>Takes the write lock of the tenants, or throws <see cref="IOException"/>, which gives <see cref="FailureTypes.Unavailable"/>.</summary>
     private FileStream LockOrThrow() =>
         MessageFiles.TryLock(_writeLock) ?? throw new IOException("Another writer of the tenant registry holds its write lock. Save the tenant again.");
 
-    private static Error Conflict(TenantEntry entry) =>
-        new(Errors.Conflict, $"The save of the revision {entry.Revision} of the tenant {entry.Tenant.Value} needs the stored revision {entry.Revision - 1}, and the store has another revision. Read the tenant again, and save the change on its stored revision.");
+    private static Failure Conflict(TenantEntry entry) =>
+        new(FailureTypes.Conflict, $"The save of the revision {entry.Revision} of the tenant {entry.Tenant.Value} needs the stored revision {entry.Revision - 1}, and the store has another revision. Read the tenant again, and save the change on its stored revision.");
 }

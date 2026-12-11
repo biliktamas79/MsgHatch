@@ -36,7 +36,7 @@ public static class SignalRHost
             .WithPayload<TestPayload>((_, _) => loader, static p => p.AsSignalR("TestUpdate", 2, SignalRTestJsonContext.Default.SignalREnvelopeTestPayload)));
 
     /// <summary>The composer of <see cref="AddTestEvent(MsgHatchBuilder, IPayloadLoader{TestEvent, TestPayload})"/>, from the setup, because the composer type is internal (D380).</summary>
-    public static async ValueTask<ErrorOr<IReadOnlyList<ErrorOr<SignalREnvelope<TestPayload>>>>> ComposeAsync(
+    public static async ValueTask<FailureOr<IReadOnlyList<FailureOr<SignalREnvelope<TestPayload>>>>> ComposeAsync(
         IPayloadLoader<TestEvent, TestPayload> loader, ReceivedMessage<TestEvent> message, MessageRoute[] routes, CancellationToken ct)
     {
         var services = CreateServices();

@@ -29,9 +29,9 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     public static TheoryData<string, string?> ChangeRows => new()
     {
         { "Save", null },
-        { "Save", nameof(Errors.Conflict) },
+        { "Save", nameof(FailureTypes.Conflict) },
         { "Delete", null },
-        { "Delete", nameof(Errors.NotFound) },
+        { "Delete", nameof(FailureTypes.NotFound) },
     };
 
     public static TheoryData<string, string?> BackendFailureRows => new()
@@ -95,9 +95,9 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     public async Task GetTenantsAsync_StoreError_GivesThatErrorAndSetsNothing()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStoreOf();
-        store.GetTenantsAsync(Ct).Returns(ErrorOr<IReadOnlyList<TenantEntry>>.ForError(expected));
+        store.GetTenantsAsync(Ct).Returns(FailureOr<IReadOnlyList<TenantEntry>>.ForFailure(expected));
         var backend = AMissBackend();
         await using var provider = BuildWith(store, backend);
 
@@ -105,7 +105,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         var tenants = await StoreOf(provider).GetTenantsAsync(Ct);
 
         // Assert
-        Assert.Same(expected, tenants.Error);
+        Assert.Same(expected, tenants.Failure);
         _ = backend.DidNotReceiveWithAnyArgs().SetTenantListAsync(default!, default!, default, Ct);
     }
 
@@ -137,7 +137,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         var saved = await store.SaveTenantAsync(_south, Ct);
 
         // Assert
-        Assert.Equal(("north", (Error?)null), (string.Join(' ', tenants.Value.Select(static tenant => tenant.Tenant.Value)), saved));
+        Assert.Equal(("north", (Failure?)null), (string.Join(' ', tenants.Value.Select(static tenant => tenant.Tenant.Value)), saved));
         Assert.Equal(
             [(LogLevel.Warning, (string?)operation, expectedTenant)],
             provider.LogRecords().Where(static record => record.Id.Id == 2931)
@@ -187,11 +187,11 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         // Arrange
         var store = AStoreOf(_north);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<ErrorOr<IReadOnlyList<TenantEntry>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<FailureOr<IReadOnlyList<TenantEntry>>>(TaskCreationOptions.RunContinuationsAsynchronously);
         store.GetTenantsAsync(Ct).Returns(_ =>
         {
             started.SetResult();
-            return new ValueTask<ErrorOr<IReadOnlyList<TenantEntry>>>(release.Task);
+            return new ValueTask<FailureOr<IReadOnlyList<TenantEntry>>>(release.Task);
         });
         var backend = AMissBackend();
         await using var provider = BuildWith(store, backend);
@@ -201,7 +201,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
         // Act
         await wrapper.SaveTenantAsync(_south, Ct);
-        release.SetResult(ErrorOr<IReadOnlyList<TenantEntry>>.ForValue([_north]));
+        release.SetResult(FailureOr<IReadOnlyList<TenantEntry>>.ForValue([_north]));
         await read.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
         // Assert
@@ -282,16 +282,16 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     public async Task GetTenantAsync_ErrorOfTheListRead_GivesThatErrorAndLooksUpNothing()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStoreOf(_north);
-        store.GetTenantsAsync(Ct).Returns(ErrorOr<IReadOnlyList<TenantEntry>>.ForError(expected));
+        store.GetTenantsAsync(Ct).Returns(FailureOr<IReadOnlyList<TenantEntry>>.ForFailure(expected));
         await using var provider = BuildWith(store, AMissBackend());
 
         // Act
         var entry = await StoreOf(provider).GetTenantAsync(_north.Tenant, Ct);
 
         // Assert
-        Assert.Same(expected, entry.Error);
+        Assert.Same(expected, entry.Failure);
         _ = store.DidNotReceiveWithAnyArgs().GetTenantAsync(default, Ct);
     }
 
@@ -299,9 +299,9 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     public async Task GetTenantAsync_ErrorOfTheLookup_GivesThatErrorAndRemovesNothing()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var store = AStoreOf(_north);
-        store.GetTenantAsync(_west.Tenant, Ct).Returns(ErrorOr<TenantEntry?>.ForError(expected));
+        store.GetTenantAsync(_west.Tenant, Ct).Returns(FailureOr<TenantEntry?>.ForFailure(expected));
         var backend = ABackendWith(_north);
         await using var provider = BuildWith(store, backend);
 
@@ -309,7 +309,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         var entry = await StoreOf(provider).GetTenantAsync(_west.Tenant, Ct);
 
         // Assert
-        Assert.Same(expected, entry.Error);
+        Assert.Same(expected, entry.Failure);
         _ = backend.DidNotReceiveWithAnyArgs().RemoveAsync(default!, Ct);
     }
 
@@ -318,7 +318,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     public async Task Change_EachResultOfTheStore_GivesThatResultAndRemovesTheList(string operation, string? errorName)
     {
         // Arrange
-        Error? expected = errorName is null ? null : new Error(errorName == nameof(Errors.Conflict) ? Errors.Conflict : Errors.NotFound);
+        Failure? expected = errorName is null ? null : new Failure(errorName == nameof(FailureTypes.Conflict) ? FailureTypes.Conflict : FailureTypes.NotFound);
         var store = AStoreOf(_north);
         store.SaveTenantAsync(_north, Ct).Returns(expected);
         store.DeleteTenantAsync(_north.Tenant, Ct).Returns(expected);
@@ -357,7 +357,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     public async Task InvalidateAsync_BackendError_GivesThatErrorAfterTheRemove()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var backend = ABackendWith(_north);
         backend.RemoveAsync(_key, Ct).Returns(expected);
         await using var provider = BuildWith(AStoreOf(_north), backend);
@@ -488,33 +488,33 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
     private static ITenantRegistryStore AStoreOf(params TenantEntry[] entries)
     {
         var store = Substitute.For<ITenantRegistryStore>();
-        store.GetTenantsAsync(default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>>.ForValue(entries));
+        store.GetTenantsAsync(default).ReturnsForAnyArgs(FailureOr<IReadOnlyList<TenantEntry>>.ForValue(entries));
         store.GetTenantAsync(default, default).ReturnsForAnyArgs(call =>
-            ErrorOr<TenantEntry?>.ForValue(entries.FirstOrDefault(entry => entry.Tenant == call.ArgAt<TenantId>(0))));
+            FailureOr<TenantEntry?>.ForValue(entries.FirstOrDefault(entry => entry.Tenant == call.ArgAt<TenantId>(0))));
         return store;
     }
 
     private static ITenantCacheBackend AMissBackend()
     {
         var backend = Substitute.For<ITenantCacheBackend>();
-        backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(null));
+        backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(FailureOr<IReadOnlyList<TenantEntry>?>.ForValue(null));
         return backend;
     }
 
     private static ITenantCacheBackend ABackendWith(params TenantEntry[] cached)
     {
         var backend = Substitute.For<ITenantCacheBackend>();
-        backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(cached));
+        backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(FailureOr<IReadOnlyList<TenantEntry>?>.ForValue(cached));
         return backend;
     }
 
     private static ITenantCacheBackend ABackendThatFailsIn(string operation)
     {
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var backend = AMissBackend();
         if (operation == nameof(ITenantCacheBackend.TryGetTenantListAsync))
         {
-            backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(ErrorOr<IReadOnlyList<TenantEntry>?>.ForError(error));
+            backend.TryGetTenantListAsync(default!, default).ReturnsForAnyArgs(FailureOr<IReadOnlyList<TenantEntry>?>.ForFailure(error));
         }
 
         backend.SetTenantListAsync(default!, default!, default, default).ReturnsForAnyArgs(operation == nameof(ITenantCacheBackend.SetTenantListAsync) ? error : null);
@@ -522,7 +522,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         return backend;
     }
 
-    private static async Task<Error?> ChangeAsync(ITenantRegistryStore store, string operation) =>
+    private static async Task<Failure?> ChangeAsync(ITenantRegistryStore store, string operation) =>
         operation == "Save" ? await store.SaveTenantAsync(_north, Ct) : await store.DeleteTenantAsync(_north.Tenant, Ct);
 
     private static string CallsOf(ITenantCacheBackend backend) =>

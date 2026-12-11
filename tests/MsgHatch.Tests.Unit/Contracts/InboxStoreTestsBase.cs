@@ -68,7 +68,7 @@ public abstract partial class InboxStoreTestsBase<TStore> : IAsyncLifetime
         return message;
     }
 
-    protected Task<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimAsync(int maxCount = 10) =>
+    protected Task<FailureOr<ClaimResult<ReceivedMessage>>> ClaimAsync(int maxCount = 10) =>
         Store.ClaimDueAsync(maxCount, Now, TimeSpan.FromSeconds(30), Ct).AsTask();
 
     protected async Task<ReceivedMessage> StoredAsync(ReceivedMessage message) =>

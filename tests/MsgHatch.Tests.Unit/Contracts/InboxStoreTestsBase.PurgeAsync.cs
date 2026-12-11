@@ -13,7 +13,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var result = await Store.PurgeAsync(Now, maxCount: 0, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
     }
 
     [Theory]

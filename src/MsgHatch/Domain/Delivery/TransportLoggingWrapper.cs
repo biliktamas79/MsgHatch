@@ -16,7 +16,7 @@ internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<Transpor
     public ChannelId Channel => inner.Channel;
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(OutgoingMessage message, string? redirectTo, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SendAsync(message, redirectTo, ct);
@@ -25,7 +25,7 @@ internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<Transpor
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.CheckHealthAsync(ct);
@@ -33,16 +33,16 @@ internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<Transpor
         return error;
     }
 
-    private void LogSend(OutgoingMessage message, ErrorOr<PublishReceipt> result, double elapsedMs)
+    private void LogSend(OutgoingMessage message, FailureOr<PublishReceipt> result, double elapsedMs)
     {
         var target = TargetLogIds.Of(message.Target);
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.SendFailed(
                 level, message.Delivery.Id, message.SourceMessageId, message.Type.Name, message.Channel.Name, message.Tenant?.Value,
-                target.UserId, target.CompanyId, message.Flags, elapsedMs, result.Error.Type.Code,
-                result.Error.Type.Name, result.Error.Message);
+                target.UserId, target.CompanyId, message.Flags, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -52,7 +52,7 @@ internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<Transpor
         }
     }
 
-    private void LogCheckHealth(Error? error, double elapsedMs)
+    private void LogCheckHealth(Failure? error, double elapsedMs)
     {
         if (error is null)
         {
@@ -60,7 +60,7 @@ internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<Transpor
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.CheckHealthFailed(level, Channel.Name, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
     }

@@ -23,6 +23,6 @@ public abstract partial class RecipientDirectoryTestsBase<TDirectory>
         var company = await Directory.GetCompanyAsync(new CompanyId("999"), Ct);
 
         // Assert
-        Assert.Equal((false, "null"), (company.IsError, Describe(company.Value)));
+        Assert.Equal((false, "null"), (company.IsFailure, Describe(company.Value)));
     }
 }

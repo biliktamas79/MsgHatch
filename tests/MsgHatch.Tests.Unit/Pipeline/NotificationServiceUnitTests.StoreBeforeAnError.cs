@@ -25,7 +25,7 @@ public sealed partial class NotificationServiceUnitTests
     public async Task ProcessAsync_TransientErrorOfOneOfThreeRoutes_StoresTheOtherTwoAndFailsTheEventWithThatError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         _doubles.Routes = [ARoute("u1"), ARoute("u2"), ARoute("u3")];
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
             .ReturnsForAnyArgs(Envelopes(new TestEnvelope("first"), error, new TestEnvelope("third")));
@@ -36,7 +36,7 @@ public sealed partial class NotificationServiceUnitTests
         var result = await ProcessAsync(provider, AContext());
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         Assert.Equal(["u1", "u3"], _doubles.Stored.Select(static m => m.Target.Id));
         _ = _doubles.Store(TenantKey.None).Received(1).AddAsync(OutgoingMessagesTo("u1", "u3"), Ct);
         _ = signal.Received(1).NotifyAsync(DispatchTopic.ForChannel(TestChannel.Id), Arg.Any<CancellationToken>());
@@ -48,7 +48,7 @@ public sealed partial class NotificationServiceUnitTests
         // Arrange
         var composer = Substitute.For<IEnvelopeComposer<TestEvent, TestEnvelope>>();
         composer.ComposeAsync(default!, default, Ct).ReturnsForAnyArgs(
-            Envelopes(new TestEnvelope("first"), new Error(Errors.Unavailable), new TestEnvelope("third")),
+            Envelopes(new TestEnvelope("first"), new Failure(FailureTypes.Unavailable), new TestEnvelope("third")),
             Envelopes(new TestEnvelope("first again"), new TestEnvelope("second"), new TestEnvelope("third again")));
         MessageRoute[] routes = [ARoute("u1"), ARoute("u2"), ARoute("u3")];
         await using var provider = BuildWithInMemoryStores(routes, composer);
@@ -61,7 +61,7 @@ public sealed partial class NotificationServiceUnitTests
         var second = await ProcessAsync(provider, context);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 3), (first.Error?.Type, second.Value.Stored));
+        Assert.Equal((FailureTypes.Unavailable, 3), (first.Failure?.Type, second.Value.Stored));
         Assert.Equal(
             [
                 ("u1", (object)new TestEnvelope("first"), firstTryAtUtc),
@@ -80,10 +80,10 @@ public sealed partial class NotificationServiceUnitTests
         string row, int errorCode)
     {
         // Arrange
-        var error = new Error(Errors.Find(errorCode)!);
+        var error = new Failure(FailureTypes.Find(errorCode)!);
         _doubles.Routes = RoutesOfTwoChannels();
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>>(error));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>>(error));
         var context = AContext();
         await using var provider = _doubles.Build(_time);
 
@@ -91,7 +91,7 @@ public sealed partial class NotificationServiceUnitTests
         var result = await ProcessAsync(provider, context);
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         Assert.Equal((row, "u2"), (row, TargetIdsOf(_doubles.Stored)));
         Assert.DoesNotContain(provider.LogRecords(), static r => r.Id.Id == 1013);
         _ = _doubles.Composer(TenantKey.None).Received(1).ComposeAsync(ReceivedMessageOf(context), RoutesTo("u1", "u3"), Ct);
@@ -103,17 +103,17 @@ public sealed partial class NotificationServiceUnitTests
     public async Task ProcessAsync_OuterErrorOfTheComposerOfTheSecondOfTwoChannels_StoresTheMessagesOfTheFirstChannelAndGivesThatError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         _doubles.Routes = RoutesOfTwoChannels();
         _doubles.SecondComposer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<ErrorOr<OtherTestEnvelope>>>>(error));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<FailureOr<OtherTestEnvelope>>>>(error));
         await using var provider = _doubles.Build(_time);
 
         // Act
         var result = await ProcessAsync(provider, AContext());
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         Assert.Equal("u1,u3", TargetIdsOf(_doubles.Stored));
         Assert.DoesNotContain(provider.LogRecords(), static r => r.Id.Id == 1013);
         _ = _doubles.Store(TenantKey.None).Received(1).AddAsync(OutgoingMessagesTo("u1", "u3"), Ct);
@@ -123,17 +123,17 @@ public sealed partial class NotificationServiceUnitTests
     public async Task ProcessAsync_OuterErrorOfTheOnlyChannelAndARouteThatFailsItsCheck_StoresNothingAndGivesThatErrorWithNoRecordOfARoute()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         _doubles.Routes = [ARoute("u1"), ARoute("u9", channel: new ChannelId("Unregistered"))]; // the second route fails its check, so one channel composes
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>>(error));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>>(error));
         await using var provider = _doubles.Build(_time);
 
         // Act
         var result = await ProcessAsync(provider, AContext());
 
         // Assert
-        Assert.Same(error, result.Error);
+        Assert.Same(error, result.Failure);
         Assert.Empty(_doubles.Stored);
         Assert.DoesNotContain(provider.LogRecords(), static r => r.Id.Id == 1013);
         _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
@@ -143,9 +143,9 @@ public sealed partial class NotificationServiceUnitTests
     public async Task PreviewAsync_OuterErrorOfOneChannel_GivesThatError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>>(error));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>>(error));
         MessageRoute[] routes = [ARoute("u1"), ARoute("u2", channel: TestChannel.SecondId, settings: new OtherTestChannelSettings())];
         var context = AContext();
         await using var provider = _doubles.Build(_time);
@@ -154,7 +154,7 @@ public sealed partial class NotificationServiceUnitTests
         var results = await PreviewAsync(provider, context, routes);
 
         // Assert
-        Assert.Same(error, results.Error);
+        Assert.Same(error, results.Failure);
         _ = _doubles.SecondComposer(TenantKey.None).Received(1).ComposeAsync(ReceivedMessageOf(context), RoutesTo("u2"), Ct);
         _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
     }
@@ -163,18 +163,18 @@ public sealed partial class NotificationServiceUnitTests
     public async Task ProcessAsync_ErrorOfTheOutboxAndATransientErrorOfARoute_GivesTheErrorOfTheOutbox()
     {
         // Arrange
-        var errorOfTheOutbox = new Error(Errors.Rejected);
+        var errorOfTheOutbox = new Failure(FailureTypes.Rejected);
         _doubles.Routes = [ARoute("u1"), ARoute("u2")];
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(Envelopes(new TestEnvelope("first"), new Error(Errors.Unavailable)));
-        _doubles.Store(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(errorOfTheOutbox));
+            .ReturnsForAnyArgs(Envelopes(new TestEnvelope("first"), new Failure(FailureTypes.Unavailable)));
+        _doubles.Store(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(errorOfTheOutbox));
         await using var provider = _doubles.Build(_time);
 
         // Act
         var result = await ProcessAsync(provider, AContext());
 
         // Assert
-        Assert.Same(errorOfTheOutbox, result.Error);
+        Assert.Same(errorOfTheOutbox, result.Failure);
         _ = _doubles.Store(TenantKey.None).Received(1).AddAsync(OutgoingMessagesTo("u1"), Ct);
     }
 
@@ -182,19 +182,19 @@ public sealed partial class NotificationServiceUnitTests
     public async Task ProcessAsync_OuterErrorOfOneChannelAndATransientErrorOfARouteOfTheOtherChannel_GivesTheOuterError()
     {
         // Arrange
-        var outerError = new Error(Errors.Rejected);
+        var outerError = new Failure(FailureTypes.Rejected);
         _doubles.Routes = RoutesOfTwoChannels();
         _doubles.Composer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(Envelopes(new TestEnvelope("first"), new Error(Errors.Unavailable)));
+            .ReturnsForAnyArgs(Envelopes(new TestEnvelope("first"), new Failure(FailureTypes.Unavailable)));
         _doubles.SecondComposer(TenantKey.None).ComposeAsync(default!, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<ErrorOr<OtherTestEnvelope>>>>(outerError));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<FailureOr<OtherTestEnvelope>>>>(outerError));
         await using var provider = _doubles.Build(_time);
 
         // Act
         var result = await ProcessAsync(provider, AContext());
 
         // Assert
-        Assert.Same(outerError, result.Error);
+        Assert.Same(outerError, result.Failure);
         Assert.Equal("u1", TargetIdsOf(_doubles.Stored));
         _ = _doubles.Store(TenantKey.None).Received(1).AddAsync(OutgoingMessagesTo("u1"), Ct);
     }
@@ -207,8 +207,8 @@ public sealed partial class NotificationServiceUnitTests
         ARoute("u3"),
     ];
 
-    private static ValueTask<ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>> Envelopes(params ErrorOr<TestEnvelope>[] envelopes) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<ErrorOr<TestEnvelope>>>.ForValue(envelopes));
+    private static ValueTask<FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>> Envelopes(params FailureOr<TestEnvelope>[] envelopes) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<FailureOr<TestEnvelope>>>.ForValue(envelopes));
 
     private ServiceProvider BuildWithInMemoryStores(MessageRoute[] routes, IEnvelopeComposer<TestEvent, TestEnvelope> composer)
     {

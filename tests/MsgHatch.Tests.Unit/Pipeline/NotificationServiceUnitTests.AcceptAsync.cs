@@ -110,7 +110,7 @@ public sealed partial class NotificationServiceUnitTests
         var accepted = await AcceptAsync(provider, new OtherTestEvent("text"), AContext());
 
         // Assert
-        Assert.Equal(Errors.NotFound, accepted.Error?.Type);
+        Assert.Equal(FailureTypes.NotFound, accepted.Failure?.Type);
         _ = _doubles.Inbox(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
     }
 
@@ -118,8 +118,8 @@ public sealed partial class NotificationServiceUnitTests
     public async Task AcceptAsync_InboxStoreError_ReturnsTheError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
-        _doubles.Inbox(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(expected));
+        var expected = new Failure(FailureTypes.Unavailable);
+        _doubles.Inbox(TenantKey.None).AddAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(expected));
         var context = AContext();
         await using var provider = _doubles.Build(_time);
 
@@ -127,7 +127,7 @@ public sealed partial class NotificationServiceUnitTests
         var accepted = await AcceptAsync(provider, new TestEvent("text"), context);
 
         // Assert
-        Assert.Same(expected, accepted.Error);
+        Assert.Same(expected, accepted.Failure);
         _ = _doubles.Inbox(TenantKey.None).Received(1).AddAsync(Arg.Is<ReceivedMessage>(m => m.Delivery.Id == context.MessageId), Ct);
     }
 
@@ -148,7 +148,7 @@ public sealed partial class NotificationServiceUnitTests
         var accepted = await AcceptAsync(provider, new TestEvent("text"), AContext());
 
         // Assert
-        Assert.Equal(Errors.NotFound, accepted.Error?.Type);
+        Assert.Equal(FailureTypes.NotFound, accepted.Failure?.Type);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed partial class NotificationServiceUnitTests
         return services.Build();
     }
 
-    private static async Task<ErrorOr<Guid>> AcceptAsync<TEvent>(IServiceProvider provider, TEvent domainEvent, MessageContext context)
+    private static async Task<FailureOr<Guid>> AcceptAsync<TEvent>(IServiceProvider provider, TEvent domainEvent, MessageContext context)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<INotificationService>().AcceptAsync(domainEvent, context, Ct);

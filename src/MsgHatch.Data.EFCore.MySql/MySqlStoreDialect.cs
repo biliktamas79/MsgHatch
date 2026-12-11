@@ -59,11 +59,11 @@ public sealed class MySqlStoreDialect : IEntityFrameworkStoreDialect
     public string? ClaimStatement(ClaimStatementNames names) => null;
 
     /// <inheritdoc />
-    public ErrorType? ErrorTypeOf(DbException exception) => (exception as MySqlException)?.ErrorCode switch
+    public FailureType? FailureTypeOf(DbException exception) => (exception as MySqlException)?.ErrorCode switch
     {
         MySqlErrorCode.DatabaseAccessDenied or MySqlErrorCode.AccessDenied or MySqlErrorCode.TableAccessDenied or MySqlErrorCode.ColumnAccessDenied =>
-            Errors.Rejected,
-        MySqlErrorCode.BadFieldError or MySqlErrorCode.NoSuchTable or MySqlErrorCode.DataTooLong => Errors.ValidationFailed,
+            FailureTypes.Rejected,
+        MySqlErrorCode.BadFieldError or MySqlErrorCode.NoSuchTable or MySqlErrorCode.DataTooLong => FailureTypes.ValidationFailed,
         _ => null,
     };
 

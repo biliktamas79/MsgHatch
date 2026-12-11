@@ -25,19 +25,19 @@ internal static class SubscriptionTexts
     public static IEnumerable<string> LinesOf(string value) =>
         value.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    public static ErrorOr<MessageType> MessageTypeOf(string name) => MessageType.Create(name.Trim());
+    public static FailureOr<MessageType> MessageTypeOf(string name) => MessageType.Create(name.Trim());
 
-    public static ErrorOr<ChannelId> ChannelOf(string name) => ChannelId.Create(name.Trim());
+    public static FailureOr<ChannelId> ChannelOf(string name) => ChannelId.Create(name.Trim());
 
-    public static ErrorOr<IReadOnlyList<UserId>> UsersOf(string lines)
+    public static FailureOr<IReadOnlyList<UserId>> UsersOf(string lines)
     {
         var users = new List<UserId>();
         foreach (var line in LinesOf(lines))
         {
             var user = UserId.Create(line);
-            if (user.IsError)
+            if (user.IsFailure)
             {
-                return user.Error;
+                return user.Failure;
             }
 
             users.Add(user.Value);
@@ -46,5 +46,5 @@ internal static class SubscriptionTexts
         return users;
     }
 
-    public static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    public static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

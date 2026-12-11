@@ -18,7 +18,7 @@ namespace MsgHatch.Subscriptions.Data.EFCore;
 /// The subscription store on EF Core (section 4.5, D78, D120): one row of the table <c>Subscription</c> for
 /// each subscription, with its fields as columns and its channel settings as JSON (D149). The store of one tenant key
 /// reads and writes only the rows of its tenant. A second subscription with the same owner, message type, channel, and
-/// recipient kind, or with a stored id, gives <see cref="Errors.Conflict"/>, and so do the rules 2.4.2 and 2.4.3 in a
+/// recipient kind, or with a stored id, gives <see cref="FailureTypes.Conflict"/>, and so do the rules 2.4.2 and 2.4.3 in a
 /// serializable transaction with the write (D385). The unique index of the owner is on the
 /// SHA-256 of these 7 key values, which the store calculates before each insert and each update (D327). Each operation makes its own context through
 /// the pooled factory (D130).
@@ -83,7 +83,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     /// and SQL Server allows at most 2,100 parameters in one command (E-8 of D385). Only the first batch reads the default
     /// level, so each subscription comes one time.
     /// </remarks>
-    public async ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    public async ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
@@ -101,9 +101,9 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                     || (row.Level == _company && companyIds.Contains(row.CompanyId))
                     || (row.Level == _user && userIds.Contains(row.UserId)))),
                 ct);
-            if (subscriptions.IsError)
+            if (subscriptions.IsFailure)
             {
-                return subscriptions.Error;
+                return subscriptions.Failure;
             }
 
             found.AddRange(subscriptions.Value);
@@ -118,7 +118,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
 
     /// <inheritdoc />
     [SuppressMessage("Globalization", "CA1309", Justification = "EF Core translates string.Compare to SQL, where the binary collation compares ordinally.")]
-    public async ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public async ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var after = query.After?.ToString("D");
@@ -130,11 +130,11 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                 return rows.OrderBy(static row => row.Id).Take(query.Limit);
             },
             ct);
-        return page.ThenIfSuccess(subscriptions => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(subscriptions, query)));
+        return page.ThenIfSuccess(subscriptions => FailureOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(subscriptions, query)));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return _contexts.RunAsync<IReadOnlyList<SubscriptionCount>>(
@@ -144,7 +144,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                     .GroupBy(static row => new { row.MessageType, row.Level })
                     .Select(static group => new { group.Key.MessageType, group.Key.Level, Count = group.Count() })
                     .ToListAsync(ct);
-                return ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue([
+                return FailureOr<IReadOnlyList<SubscriptionCount>>.ForValue([
                     .. groups.Select(static group => new SubscriptionCount(
                         new MessageType(group.MessageType), Enum.Parse<SubscriptionLevel>(group.Level), group.Count)),
                 ]);
@@ -153,24 +153,24 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct)
+    public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct)
     {
         var text = id.ToString("D");
         return _contexts.RunAsync<Subscription?>(
             async context =>
                 await Rows(context).FirstOrDefaultAsync(row => row.Id == text, ct) is { } row
-                    ? Read(row).ThenIfSuccess(static subscription => ErrorOr<Subscription?>.ForValue(subscription))
-                    : ErrorOr<Subscription?>.ForValue(null),
+                    ? Read(row).ThenIfSuccess(static subscription => FailureOr<Subscription?>.ForValue(subscription))
+                    : FailureOr<Subscription?>.ForValue(null),
             ct);
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct)
+    public ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         var row = RowOf(subscription);
-        return row.IsError
-            ? ValueTask.FromResult<Error?>(row.Error)
+        return row.IsFailure
+            ? ValueTask.FromResult<Failure?>(row.Failure)
             : _contexts.RunAsync(
                 context => WriteInATransactionAsync(
                     context,
@@ -192,27 +192,27 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
+    public ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         var row = RowOf(subscription);
-        return row.IsError ? ValueTask.FromResult<Error?>(row.Error) : UpdateAsync(row.Value, expectedRevision, ct);
+        return row.IsFailure ? ValueTask.FromResult<Failure?>(row.Failure) : UpdateAsync(row.Value, expectedRevision, ct);
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct)
+    public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct)
     {
         var text = id.ToString("D");
         return _contexts.RunAsync(
             async context =>
             {
                 await context.Subscriptions.Where(row => row.TenantId == _tenant && row.Id == text).ExecuteDeleteAsync(ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
     }
 
-    private ValueTask<Error?> UpdateAsync(SubscriptionRow changed, int expectedRevision, CancellationToken ct) =>
+    private ValueTask<Failure?> UpdateAsync(SubscriptionRow changed, int expectedRevision, CancellationToken ct) =>
         _contexts.RunAsync(
             context => WriteInATransactionAsync(
                 context,
@@ -240,8 +240,8 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                             .SetProperty(static row => row.LastModifiedAtUtc, changed.LastModifiedAtUtc),
                         ct);
                     return updated == 0 ? await IsStoredAsync(context, changed.Id, ct)
-                        ? new Error(Errors.Conflict, $"The stored revision of subscription {changed.Id} is not the expected {expectedRevision}. Read the subscription again.")
-                        : new Error(Errors.NotFound, $"The store has no subscription with the id {changed.Id}.")
+                        ? new Failure(FailureTypes.Conflict, $"The stored revision of subscription {changed.Id} is not the expected {expectedRevision}. Read the subscription again.")
+                        : new Failure(FailureTypes.NotFound, $"The store has no subscription with the id {changed.Id}.")
                         : await HasAnOptOutConflictAsync(context, changed, ct) ? ConflictWithTheOwner(changed) : null;
                 },
                 ct),
@@ -252,13 +252,13 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     /// one owner cannot break the rules (D385). The transaction commits only when the write gives no error. Of two parallel
     /// transactions, the database can end one with a deadlock, a serialization failure, or a unique key violation, also
     /// when the execution strategy of the provider puts the error into an <see cref="InvalidOperationException"/>. The
-    /// store then checks the rules again, and gives <see cref="Errors.Conflict"/> for the row of the other write, or tries
+    /// store then checks the rules again, and gives <see cref="FailureTypes.Conflict"/> for the row of the other write, or tries
     /// the write again, at most <see cref="_triesOfAWrite"/> times, after a random wait of 10 to 200 milliseconds before each
     /// new try (D523). Each try runs in the gate of <see cref="_oneTryAtATime"/> (D539). A failure before the transaction
     /// starts, for example a failed open, ends the write at once.
     /// </summary>
-    private async ValueTask<Error?> WriteInATransactionAsync(
-        MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, Func<ValueTask<Error?>> write, CancellationToken ct)
+    private async ValueTask<Failure?> WriteInATransactionAsync(
+        MsgHatchSubscriptionDbContext context, SubscriptionRow row, bool isNew, Func<ValueTask<Failure?>> write, CancellationToken ct)
     {
         for (var tryNumber = 1; ; tryNumber++)
         {
@@ -375,7 +375,7 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
             ct);
     }
 
-    private ValueTask<ErrorOr<IReadOnlyList<Subscription>>> ReadAllAsync(
+    private ValueTask<FailureOr<IReadOnlyList<Subscription>>> ReadAllAsync(
         Func<IQueryable<SubscriptionRow>, IQueryable<SubscriptionRow>> filter, CancellationToken ct) =>
         _contexts.RunAsync<IReadOnlyList<Subscription>>(
             async context =>
@@ -385,9 +385,9 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
                 foreach (var row in rows)
                 {
                     var subscription = Read(row);
-                    if (subscription.IsError)
+                    if (subscription.IsFailure)
                     {
-                        return subscription.Error!;
+                        return subscription.Failure!;
                     }
 
                     subscriptions.Add(subscription.Value);
@@ -397,15 +397,15 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
             },
             ct);
 
-    private ErrorOr<SubscriptionRow> RowOf(Subscription subscription)
+    private FailureOr<SubscriptionRow> RowOf(Subscription subscription)
     {
         SerializedSettings? settings = null;
         if (subscription.Settings is { } value)
         {
             var serialized = _settingsJson.Serialize(subscription.Channel.GetValueOrDefault(), value);
-            if (serialized.IsError)
+            if (serialized.IsFailure)
             {
-                return serialized.Error!;
+                return serialized.Failure!;
             }
 
             settings = serialized.Value;
@@ -460,15 +460,15 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
     /// <exception cref="ArgumentException">A column has an invalid id, name, or enum value.</exception>
     /// <exception cref="FormatException">The id is not a <see cref="Guid"/>.</exception>
     /// <exception cref="JsonException">The column <c>NamedUsers</c> is not a JSON array of strings.</exception>
-    private ErrorOr<Subscription> Read(SubscriptionRow row)
+    private FailureOr<Subscription> Read(SubscriptionRow row)
     {
         ChannelSettings? settings = null;
         if (row.Settings is { } json)
         {
             var read = _settingsJson.Deserialize(row.SettingsType ?? string.Empty, row.SettingsVersion ?? 0, json);
-            if (read.IsError)
+            if (read.IsFailure)
             {
-                return read.Error!;
+                return read.Failure!;
             }
 
             settings = read.Value;
@@ -506,6 +506,6 @@ public sealed class EntityFrameworkSubscriptionStore : ISubscriptionStore
         _ => SubscriptionRecipients.ScopeUsers,
     };
 
-    private static Error ConflictWithTheOwner(SubscriptionRow row) =>
-        new(Errors.Conflict, $"The change of subscription {row.Id} conflicts with a stored subscription of the owner for the message type {row.MessageType} (rules 2.4.1 to 2.4.3).");
+    private static Failure ConflictWithTheOwner(SubscriptionRow row) =>
+        new(FailureTypes.Conflict, $"The change of subscription {row.Id} conflicts with a stored subscription of the owner for the message type {row.MessageType} (rules 2.4.1 to 2.4.3).");
 }

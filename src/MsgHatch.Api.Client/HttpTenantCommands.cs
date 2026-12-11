@@ -15,12 +15,12 @@ namespace MsgHatch.Api.Client;
 /// <param name="key">The tenant key of the service.</param>
 internal sealed class HttpTenantCommands(TenantApi api, TenantKey key) : ITenantCommands
 {
-    public async ValueTask<ErrorOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct) =>
+    public async ValueTask<FailureOr<TenantEntry>> SaveTenantAsync(TenantEntry entry, CancellationToken ct) =>
         (TenantEntryRules.CheckChange(key) ?? TenantEntryRules.Check(entry)) is { } invalid
             ? invalid
             : ApiResults.One(
                 await api.SaveTenantAsync(entry.Tenant.Value, TenantEntryRequest.From(entry), ct).ConfigureAwait(false), static body => body.ToEntry());
 
-    public async ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public async ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
         TenantEntryRules.CheckChange(key) ?? TenantEntryRules.Check(tenant) ?? await api.DeleteTenantAsync(tenant.Value, ct).ConfigureAwait(false);
 }

@@ -11,7 +11,7 @@ public sealed class NoticeEmailLoader<TEvent> : IPayloadLoader<TEvent, NoticeEma
     where TEvent : IExampleEvent
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<NoticeEmail>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<NoticeEmail>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -21,6 +21,6 @@ public sealed class NoticeEmailLoader<TEvent> : IPayloadLoader<TEvent, NoticeEma
             payloads[index] = new NoticeEmail(message.Event.Text, routes.Span[index].Target.Id);
         }
 
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<NoticeEmail>>.ForValue(payloads));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<NoticeEmail>>.ForValue(payloads));
     }
 }

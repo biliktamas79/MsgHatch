@@ -62,7 +62,7 @@
     </div>
 </Filters>
 <ChildContent>
-<ErrorAlert Error="_deleteError" />
+<FailureAlert Failure="_deleteError" />
 <AdminList TItem="Subscription" Items="_subscriptions" EmptyText="There are no subscriptions.">
     <Head>
         <tr><th>Owner</th><th>Message type</th><th>Kind</th><th>Channel</th><th>Recipients</th><th>Mandatory</th><th>Revision</th><th></th></tr>
@@ -115,8 +115,8 @@
     private readonly CancellationTokenSource _life = new();
     private bool _newOpen;
     private Subscription? _deleting;
-    private Error? _deleteError;
-    private ErrorOr<IReadOnlyList<Subscription>>? _subscriptions;
+    private Failure? _deleteError;
+    private FailureOr<IReadOnlyList<Subscription>>? _subscriptions;
     private readonly Stack<Guid?> _before = new();
     private Guid? _current;
     private Guid? _next;
@@ -226,9 +226,9 @@
         if (_typeFilter.Length > 0)
         {
             var parsed = SubscriptionTexts.MessageTypeOf(_typeFilter);
-            if (parsed.IsError)
+            if (parsed.IsFailure)
             {
-                _subscriptions = parsed.Error;
+                _subscriptions = parsed.Failure;
                 return;
             }
 
@@ -242,8 +242,8 @@
             return;
         }
 
-        _subscriptions = found.IsError ? found.Error : ErrorOr<IReadOnlyList<Subscription>>.ForValue([.. found.Value.Items.Where(MatchesTheListFilters)]);
-        _next = found.IsError ? null : found.Value.Next;
+        _subscriptions = found.IsFailure ? found.Failure : FailureOr<IReadOnlyList<Subscription>>.ForValue([.. found.Value.Items.Where(MatchesTheListFilters)]);
+        _next = found.IsFailure ? null : found.Value.Next;
     }
 
     /// <summary>Starts with the filters of the query <c>type</c> and <c>level</c>. A value that is not valid gives no filter for that value.</summary>

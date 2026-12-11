@@ -48,7 +48,7 @@ public sealed class ChannelListPageCheckUnitTests : RegistryPageContext
     {
         // Arrange
         Commands.CheckChannelAsync(Email, Arg.Any<CancellationToken>()).Returns(
-            ValueTask.FromResult(ErrorOr<ChannelCheck>.ForError(new Error(Errors.Rejected, "The token has no role RegistryAdmin."))));
+            ValueTask.FromResult(FailureOr<ChannelCheck>.ForFailure(new Failure(FailureTypes.Rejected, "The token has no role RegistryAdmin."))));
         var cut = Render<ChannelListPage>();
 
         // Act
@@ -79,14 +79,14 @@ public sealed class ChannelListPageCheckUnitTests : RegistryPageContext
     public void ClickCheck_RunningCheck_DisablesTheCheckButtonsUntilTheResult()
     {
         // Arrange
-        var result = new TaskCompletionSource<ErrorOr<ChannelCheck>>();
-        Commands.CheckChannelAsync(Fax, Arg.Any<CancellationToken>()).Returns(new ValueTask<ErrorOr<ChannelCheck>>(result.Task));
+        var result = new TaskCompletionSource<FailureOr<ChannelCheck>>();
+        Commands.CheckChannelAsync(Fax, Arg.Any<CancellationToken>()).Returns(new ValueTask<FailureOr<ChannelCheck>>(result.Task));
         var cut = Render<ChannelListPage>();
 
         // Act
         cut.FindAll("[data-action=check]")[2].Click();
         var whileRunning = DisabledFlagsOf(cut);
-        result.SetResult(ErrorOr<ChannelCheck>.ForValue(new ChannelCheck(Fax, ErrorCode: null, ErrorName: null, Changed: false)));
+        result.SetResult(FailureOr<ChannelCheck>.ForValue(new ChannelCheck(Fax, ErrorCode: null, ErrorName: null, Changed: false)));
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(("True True True", "False False False"), (whileRunning, DisabledFlagsOf(cut))));

@@ -234,11 +234,11 @@ public static class TemplateExtensions
         }
     }
 
-    private static ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckWithTheEngineOfTheKey<TPayload>(
+    private static ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckWithTheEngineOfTheKey<TPayload>(
         IServiceProvider tenantServices, TemplateLookup lookup, string text, CancellationToken ct) =>
         tenantServices.GetRequiredService<ITemplateEngine<TPayload>>().CheckAsync(lookup, text, ct);
 
-    private static ValueTask<ErrorOr<string>> RenderWithTheEngineOfTheKey<TPayload>(
+    private static ValueTask<FailureOr<string>> RenderWithTheEngineOfTheKey<TPayload>(
         IServiceProvider tenantServices, TemplateLookup lookup, string text, object sample, CancellationToken ct) =>
         tenantServices.GetRequiredService<ITemplateEngine<TPayload>>().RenderAsync(lookup, text, (TPayload)sample, ct);
 

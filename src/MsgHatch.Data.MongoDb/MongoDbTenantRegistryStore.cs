@@ -9,8 +9,8 @@ namespace MsgHatch.Data.MongoDb;
 /// <summary>
 /// The tenant registry on MongoDB (D391, section 4.26): one document of <c>MsgHatchTenantEntry</c> for each tenant, with
 /// the tenant id as <c>_id</c>, so a lookup uses the index of <c>_id</c>. A new entry is an insert, and an id that is
-/// already stored gives <see cref="Errors.Conflict"/>. A change is a replace with the expected revision, and no matched
-/// document gives <see cref="Errors.Conflict"/>.
+/// already stored gives <see cref="FailureTypes.Conflict"/>. A change is a replace with the expected revision, and no matched
+/// document gives <see cref="FailureTypes.Conflict"/>.
 /// </summary>
 public sealed class MongoDbTenantRegistryStore : ITenantRegistryStore
 {
@@ -31,28 +31,28 @@ public sealed class MongoDbTenantRegistryStore : ITenantRegistryStore
         _tenants = new MongoDbStorage(database, writeTimeout, TenantEntryCollectionName, indexes: []);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>
         _tenants.RunAsync<IReadOnlyList<TenantEntry>>(
             async () =>
             {
                 var documents = await _tenants.Documents.Find(_filter.Empty).ToListAsync(ct);
-                return ErrorOr<IReadOnlyList<TenantEntry>>.ForValue(
+                return FailureOr<IReadOnlyList<TenantEntry>>.ForValue(
                     [.. documents.Select(EntryOf).OrderBy(static entry => entry.Tenant.Value, StringComparer.Ordinal)]);
             },
             ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public ValueTask<FailureOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
         _tenants.RunAsync<TenantEntry?>(
             async () =>
             {
                 var document = await _tenants.Documents.Find(_filter.Eq(_id, tenant.Value)).FirstOrDefaultAsync(ct);
-                return ErrorOr<TenantEntry?>.ForValue(document is null ? null : EntryOf(document));
+                return FailureOr<TenantEntry?>.ForValue(document is null ? null : EntryOf(document));
             },
             ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         var document = new BsonDocument
@@ -87,17 +87,17 @@ public sealed class MongoDbTenantRegistryStore : ITenantRegistryStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
         _tenants.RunAsync(
             async () =>
             {
                 await _tenants.Documents.DeleteOneAsync(_filter.Eq(_id, tenant.Value), ct);
-                return (Error?)null;
+                return (Failure?)null;
             },
             ct);
 
-    private static Error StoredRevisionIsNotThePrevious() =>
-        new(Errors.Conflict, "The save of a tenant needs the stored revision one less than the revision of the entry, and another writer saved or deleted the tenant first. Read the tenant again, and save the change on its stored revision.");
+    private static Failure StoredRevisionIsNotThePrevious() =>
+        new(FailureTypes.Conflict, "The save of a tenant needs the stored revision one less than the revision of the entry, and another writer saved or deleted the tenant first. Read the tenant again, and save the change on its stored revision.");
 
     /// <exception cref="ArgumentException">The document has an invalid tenant id.</exception>
     /// <exception cref="InvalidCastException">A field has another BSON type.</exception>

@@ -18,7 +18,7 @@
     <ChildContent>
         @if (_loadError is not null)
         {
-            <ErrorAlert Error="_loadError" />
+            <FailureAlert Failure="_loadError" />
         }
         else if (_type is not { } type)
         {
@@ -47,7 +47,7 @@
         <AdminActions>
             <Start><a class="btn btn-outline-secondary" data-action="back" href="@RegistryAdminRoutes.MessageTypes.TrimStart('/')">Back to the message types</a></Start>
             <Middle>
-                <ErrorAlert Error="_formError" Class="mb-0 py-1 px-2" />
+                <FailureAlert Failure="_formError" Class="mb-0 py-1 px-2" />
                 @if (_type is { } type && PendingChanges(type) is { Count: > 0 } changes)
                 {
                     <p class="text-warning mb-0" data-state="pending">Changes that are not saved: @string.Join(", ", changes).</p>
@@ -99,8 +99,8 @@
     private bool _busy;
     private bool _saved;
     private bool _confirmReset;
-    private Error? _loadError;
-    private Error? _formError;
+    private Failure? _loadError;
+    private Failure? _formError;
 
     /// <summary>The name of the message type, from the address.</summary>
     [Parameter]
@@ -125,16 +125,16 @@
     {
         _loadError = null;
         var types = await Queries.GetMessageTypesAsync(_life.Token);
-        if (types.IsError)
+        if (types.IsFailure)
         {
-            (_type, _loadError) = (null, types.Error);
+            (_type, _loadError) = (null, types.Failure);
             return;
         }
 
         _type = types.Value.FirstOrDefault(type => string.Equals(type.Type.Name, TypeName, StringComparison.Ordinal));
         if (_type is null)
         {
-            _loadError = new Error(Errors.NotFound, $"The message type {TypeName} is not registered.");
+            _loadError = new Failure(FailureTypes.NotFound, $"The message type {TypeName} is not registered.");
             return;
         }
 
@@ -162,8 +162,8 @@
             type.Type, RegistryTexts.StoredValueOf(_displayName), RegistryTexts.StoredValueOf(_description), _enabled,
             [.. type.Channels.Where(_disabled.Contains)], type.Revision, default);
         var saved = await Commands.SaveMessageTypeAsync(entry, _life.Token);
-        _formError = saved.Error;
-        if (saved.IsSuccess || saved.Error?.Type == Errors.Conflict)
+        _formError = saved.Failure;
+        if (saved.IsSuccess || saved.Failure?.Type == FailureTypes.Conflict)
         {
             await ReadAsync();
         }

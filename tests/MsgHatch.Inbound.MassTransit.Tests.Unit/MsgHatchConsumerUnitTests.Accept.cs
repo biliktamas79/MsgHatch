@@ -38,7 +38,7 @@ public sealed partial class MsgHatchConsumerUnitTests
     {
         // Arrange
         var notifications = Substitute.For<INotificationService>();
-        notifications.Accepts<OrderPlaced>(new Error(Errors.Unavailable));
+        notifications.Accepts<OrderPlaced>(new Failure(FailureTypes.Unavailable));
         await using var provider = OrdersHost(
             notifications, static (context, e) => e.MsgHatchConsumer<OrderPlaced>(context), MassTransitInboundMode.Accept);
         var harness = await StartedHarness(provider);

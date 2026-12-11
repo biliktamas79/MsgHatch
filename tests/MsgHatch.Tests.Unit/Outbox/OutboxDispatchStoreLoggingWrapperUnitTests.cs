@@ -40,7 +40,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task DeleteTestDataAsync_InnerError_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AStore(expected);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
@@ -49,7 +49,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var deleted = await store.DeleteTestDataAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Same(expected, deleted.Error);
+        Assert.Same(expected, deleted.Failure);
         _ = inner.Received(1).DeleteTestDataAsync(Ct);
     }
 
@@ -57,7 +57,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task DeleteTestDataAsync_TransientError_LogsAWarningWithItsEventId()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable));
+        var inner = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
 
@@ -74,7 +74,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task DeleteTestDataAsync_PermanentError_LogsAnErrorWithItsEventId()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.ValidationFailed));
+        var inner = AStore(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
 
@@ -136,7 +136,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task Member_TransientError_ReturnsTheSameErrorAndLogsAWarningWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = AStoreOf(expected);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
@@ -156,7 +156,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task Member_PermanentError_LogsAnErrorWithItsEventId(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.ValidationFailed));
+        var inner = AStoreOf(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
         var message = TestMessages.AnOutgoingMessage();
@@ -185,7 +185,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
-        Assert.Equal(((Error?)null, LogLevel.Debug, eventId), (error, record.Level, record.Id.Id));
+        Assert.Equal(((Failure?)null, LogLevel.Debug, eventId), (error, record.Level, record.Id.Id));
         AssertForwardedOnce(inner, member, message);
     }
 
@@ -196,7 +196,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var claimed = new ClaimResult<OutgoingMessage>([TestMessages.AnOutgoingMessage()], TestMessages.CreatedAtUtc);
         var inner = AStoreOf(error: null);
         inner.ClaimDueAsync(default, default, default, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<ClaimResult<OutgoingMessage>>.ForValue(claimed)));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<ClaimResult<OutgoingMessage>>.ForValue(claimed)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
 
@@ -218,7 +218,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             new(new MessageType("TestEvent"), TestChannel.Id, DeliveryStatus.Done, Test: true, 1, null),
         ];
         var inner = AStoreOf(error: null);
-        inner.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageCount>>.ForValue(rows)));
+        inner.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue(rows)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
 
@@ -235,7 +235,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     {
         // Arrange
         var inner = AStoreOf(error: null);
-        inner.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(7)));
+        inner.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(7)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
 
@@ -252,7 +252,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     {
         // Arrange
         var inner = AStoreOf(error: null);
-        inner.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<int>.ForValue(3)));
+        inner.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(3)));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
         OutgoingMessage[] messages = [TestMessages.AnOutgoingMessage(), TestMessages.AnOutgoingMessage(), TestMessages.AnOutgoingMessage()];
@@ -311,7 +311,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task RecordTryAsync_ErrorForACompany_LogsTheReceivedMessageTheTypeAndTheTarget_D37()
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.Unavailable));
+        var inner = AStoreOf(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
         var message = TestMessages.AnOutgoingMessage(targetKind: DeliveryTargetKind.Company, targetId: "c7");
@@ -372,7 +372,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task Member_StoreErrorWithNoException_LogsNoException(string member, int eventId)
     {
         // Arrange
-        var inner = AStoreOf(new Error(Errors.Unavailable, "SqliteException (19)"));
+        var inner = AStoreOf(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
         var message = TestMessages.AnOutgoingMessage();
@@ -410,7 +410,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     public async Task DeleteTestDataAsync_StoreErrorWithNoException_LogsNoException()
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        var inner = AStore(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
 
@@ -427,8 +427,8 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Error AStoreErrorWithAnException() =>
-        new(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+    private static Failure AStoreErrorWithAnException() =>
+        new(FailureTypes.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
 
     private static ChannelDown APause(string note) =>
         new(TestChannel.Id, ChannelDownReason.Operator, TestMessages.CreatedAtUtc, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);
@@ -436,22 +436,22 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     private static PublishTry ATry(OutgoingMessage message) =>
         new(message.Delivery.Id, 1, TestMessages.CreatedAtUtc, TestMessages.CreatedAtUtc, PublishOutcome.Succeeded, "provider-1", null, null, null);
 
-    private static async Task<Error?> CallAsync(IOutboxDispatchStore store, string member, OutgoingMessage message)
+    private static async Task<Failure?> CallAsync(IOutboxDispatchStore store, string member, OutgoingMessage message)
     {
         var now = TestMessages.CreatedAtUtc;
         return member switch
         {
-            nameof(IOutboxDispatchStore.ClaimDueAsync) => (await store.ClaimDueAsync(TestChannel.Id, 1, now, TimeSpan.FromSeconds(30), Ct)).Error,
+            nameof(IOutboxDispatchStore.ClaimDueAsync) => (await store.ClaimDueAsync(TestChannel.Id, 1, now, TimeSpan.FromSeconds(30), Ct)).Failure,
             nameof(IOutboxDispatchStore.RecordTryAsync) => await store.RecordTryAsync(message, ATry(message), nextTryAtUtc: null, Ct),
-            nameof(IOutboxDispatchStore.GetDownChannelsAsync) => (await store.GetDownChannelsAsync(Ct)).Error,
-            nameof(IOutboxDispatchStore.SetChannelDownAsync) => (await store.SetChannelDownAsync(APause("note"), Ct)).Error,
-            nameof(IOutboxDispatchStore.SetChannelUpAsync) => (await store.SetChannelUpAsync(TestChannel.Id, reason: null, now, Ct)).Error,
-            nameof(IOutboxDispatchStore.GetChannelStatesAsync) => (await store.GetChannelStatesAsync(now, Ct)).Error,
-            nameof(IOutboxDispatchStore.TryStartChannelCheckAsync) => (await store.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Error,
-            nameof(IOutboxDispatchStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Error,
+            nameof(IOutboxDispatchStore.GetDownChannelsAsync) => (await store.GetDownChannelsAsync(Ct)).Failure,
+            nameof(IOutboxDispatchStore.SetChannelDownAsync) => (await store.SetChannelDownAsync(APause("note"), Ct)).Failure,
+            nameof(IOutboxDispatchStore.SetChannelUpAsync) => (await store.SetChannelUpAsync(TestChannel.Id, reason: null, now, Ct)).Failure,
+            nameof(IOutboxDispatchStore.GetChannelStatesAsync) => (await store.GetChannelStatesAsync(now, Ct)).Failure,
+            nameof(IOutboxDispatchStore.TryStartChannelCheckAsync) => (await store.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Failure,
+            nameof(IOutboxDispatchStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Failure,
             nameof(IOutboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
-            nameof(IOutboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Error,
-            _ => (await store.PurgeAsync(now, 10, Ct)).Error,
+            nameof(IOutboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
+            _ => (await store.PurgeAsync(now, 10, Ct)).Failure,
         };
     }
 
@@ -498,35 +498,35 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         }
     }
 
-    private static IOutboxDispatchStore AStoreOf(Error? error)
+    private static IOutboxDispatchStore AStoreOf(Failure? error)
     {
         var store = Substitute.For<IOutboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<ClaimResult<OutgoingMessage>>.ForValue(new ClaimResult<OutgoingMessage>([], null))
-            : ErrorOr<ClaimResult<OutgoingMessage>>.ForError(error)));
+            ? FailureOr<ClaimResult<OutgoingMessage>>.ForValue(new ClaimResult<OutgoingMessage>([], null))
+            : FailureOr<ClaimResult<OutgoingMessage>>.ForFailure(error)));
         store.RecordTryAsync(default!, default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         store.GetDownChannelsAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<IReadOnlyList<ChannelDown>>.ForValue([])
-            : ErrorOr<IReadOnlyList<ChannelDown>>.ForError(error)));
-        var changed = ValueTask.FromResult(error is null ? ErrorOr<bool>.ForValue(true) : ErrorOr<bool>.ForError(error));
+            ? FailureOr<IReadOnlyList<ChannelDown>>.ForValue([])
+            : FailureOr<IReadOnlyList<ChannelDown>>.ForFailure(error)));
+        var changed = ValueTask.FromResult(error is null ? FailureOr<bool>.ForValue(true) : FailureOr<bool>.ForFailure(error));
         store.SetChannelDownAsync(default!, default).ReturnsForAnyArgs(changed);
         store.SetChannelUpAsync(default, default, default, default).ReturnsForAnyArgs(changed);
         store.GetChannelStatesAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<IReadOnlyList<ChannelState>>.ForValue([])
-            : ErrorOr<IReadOnlyList<ChannelState>>.ForError(error)));
+            ? FailureOr<IReadOnlyList<ChannelState>>.ForValue([])
+            : FailureOr<IReadOnlyList<ChannelState>>.ForFailure(error)));
         store.TryStartChannelCheckAsync(default, default, default, default).ReturnsForAnyArgs(changed);
         store.CountAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
-            ? ErrorOr<IReadOnlyList<MessageCount>>.ForValue([])
-            : ErrorOr<IReadOnlyList<MessageCount>>.ForError(error)));
+            ? FailureOr<IReadOnlyList<MessageCount>>.ForValue([])
+            : FailureOr<IReadOnlyList<MessageCount>>.ForFailure(error)));
         store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+            error is null ? FailureOr<int>.ForValue(0) : FailureOr<int>.ForFailure(error)));
         store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(
-            error is null ? ErrorOr<int>.ForValue(0) : ErrorOr<int>.ForError(error)));
+            error is null ? FailureOr<int>.ForValue(0) : FailureOr<int>.ForFailure(error)));
         store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;
     }
 
-    private static IOutboxDispatchStore AStore(ErrorOr<int> result)
+    private static IOutboxDispatchStore AStore(FailureOr<int> result)
     {
         var store = Substitute.For<IOutboxDispatchStore>();
         store.DeleteTestDataAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(result));

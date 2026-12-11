@@ -85,7 +85,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(), AMessage(), AMessage(flags: MessageFlags.Test), AMessage()));
-        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Error(Errors.Unavailable)));
+        await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id, new Failure(FailureTypes.Unavailable)));
 
         // Act
         await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);

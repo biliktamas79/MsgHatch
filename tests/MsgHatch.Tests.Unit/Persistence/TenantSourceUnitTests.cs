@@ -28,31 +28,31 @@ public sealed class TenantSourceUnitTests
         var contains = await source.ContainsAsync(new TenantId(tenant), Ct);
 
         // Assert
-        Assert.Equal((row, false, expected), (row, contains.IsError, contains.Value));
+        Assert.Equal((row, false, expected), (row, contains.IsFailure, contains.Value));
     }
 
     [Fact]
     public async Task ContainsAsync_SourceWhoseListFails_GivesTheErrorOfTheList_D370()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable, "The tenant database is down.");
+        var error = new Failure(FailureTypes.Unavailable, "The tenant database is down.");
         ITenantSource source = new ListSource(error);
 
         // Act
         var contains = await source.ContainsAsync(new TenantId("t1"), Ct);
 
         // Assert
-        Assert.Equal(error, contains.Error);
+        Assert.Equal(error, contains.Failure);
     }
 
     /// <summary>A source of the consumer with no lookup of its own, so the default of the interface runs.</summary>
-    private sealed class ListSource(ErrorOr<IReadOnlyList<TenantId>> tenants) : ITenantSource
+    private sealed class ListSource(FailureOr<IReadOnlyList<TenantId>> tenants) : ITenantSource
     {
         public ListSource(IReadOnlyList<TenantId> tenants)
-            : this(ErrorOr<IReadOnlyList<TenantId>>.ForValue(tenants))
+            : this(FailureOr<IReadOnlyList<TenantId>>.ForValue(tenants))
         {
         }
 
-        public ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) => ValueTask.FromResult(tenants);
+        public ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct) => ValueTask.FromResult(tenants);
     }
 }

@@ -8,7 +8,7 @@ public sealed class SqliteReadOnlyClassifier : IExceptionClassifier<MsgHatchDbCo
 {
     private const int _readOnly = 8;
 
-    public ErrorType? Classify(Exception exception) =>
-        exception.GetBaseException() is SqliteException { SqliteErrorCode: _readOnly } ? Errors.Rejected : null;
+    public FailureType? Classify(Exception exception) =>
+        exception.GetBaseException() is SqliteException { SqliteErrorCode: _readOnly } ? FailureTypes.Rejected : null;
 }
 #endregion

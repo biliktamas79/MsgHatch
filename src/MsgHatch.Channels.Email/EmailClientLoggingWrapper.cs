@@ -13,7 +13,7 @@ internal sealed class EmailClientLoggingWrapper(IEmailClient inner, ILogger<Emai
     : IEmailClient
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.SendAsync(messageId, message, ct);
@@ -22,7 +22,7 @@ internal sealed class EmailClientLoggingWrapper(IEmailClient inner, ILogger<Emai
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.CheckHealthAsync(ct);
@@ -30,13 +30,13 @@ internal sealed class EmailClientLoggingWrapper(IEmailClient inner, ILogger<Emai
         return error;
     }
 
-    private void LogSend(Guid messageId, ErrorOr<PublishReceipt> result, double elapsedMs)
+    private void LogSend(Guid messageId, FailureOr<PublishReceipt> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.SendFailed(
-                level, messageId, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                level, messageId, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -44,7 +44,7 @@ internal sealed class EmailClientLoggingWrapper(IEmailClient inner, ILogger<Emai
         }
     }
 
-    private void LogCheckHealth(Error? error, double elapsedMs)
+    private void LogCheckHealth(Failure? error, double elapsedMs)
     {
         if (error is null)
         {
@@ -52,7 +52,7 @@ internal sealed class EmailClientLoggingWrapper(IEmailClient inner, ILogger<Emai
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.CheckHealthFailed(level, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
     }

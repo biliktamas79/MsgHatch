@@ -59,39 +59,39 @@ internal sealed record SubscriptionForm
         return changes;
     }
 
-    public ErrorOr<SubscriptionDraft> ToDraft(IReadOnlyList<ChannelDescriptor> channels, IContentTypeRegistry registry)
+    public FailureOr<SubscriptionDraft> ToDraft(IReadOnlyList<ChannelDescriptor> channels, IContentTypeRegistry registry)
     {
         var owner = OwnerOf();
         var type = MessageTypeOf(MessageType);
         var channel = OptionalOf(Channel) is { } name ? ChannelOf(name).ThenIfSuccess<ChannelId?>(static id => id) : (ChannelId?)null;
         var recipients = RecipientsOf();
-        var firstError = owner.Error ?? type.Error ?? channel.Error ?? recipients.Error;
+        var firstError = owner.Failure ?? type.Failure ?? channel.Failure ?? recipients.Failure;
         if (firstError is not null)
         {
             return firstError;
         }
 
         var settings = Kind == SubscriptionKind.OptOut ? (ChannelSettings?)null : SettingsOf(channel.Value, channels, registry);
-        return settings.IsError ? settings.Error
+        return settings.IsFailure ? settings.Failure
             : new SubscriptionDraft(owner.Value, type.Value, Kind, channel.Value, settings.Value, recipients.Value, Mandatory);
     }
 
-    private ErrorOr<SubscriptionOwner> OwnerOf() => Level switch
+    private FailureOr<SubscriptionOwner> OwnerOf() => Level switch
     {
         SubscriptionLevel.Company => Domain.Identity.CompanyId.Create(CompanyId.Trim()).ThenIfSuccess<SubscriptionOwner>(static id => SubscriptionOwner.ForCompany(id)),
         SubscriptionLevel.User => Domain.Identity.UserId.Create(UserId.Trim()).ThenIfSuccess<SubscriptionOwner>(static id => SubscriptionOwner.ForUser(id)),
         _ => SubscriptionOwner.Default,
     };
 
-    private ErrorOr<SubscriptionRecipients> RecipientsOf() => Recipients switch
+    private FailureOr<SubscriptionRecipients> RecipientsOf() => Recipients switch
     {
         RecipientKind.Company => SubscriptionRecipients.Company,
         RecipientKind.Addresses => SubscriptionRecipients.Addresses,
-        RecipientKind.NamedUsers => UsersOf(Users).ThenIfSuccess(static users => ErrorOr<SubscriptionRecipients>.ForValue(SubscriptionRecipients.ForUsers(users))),
+        RecipientKind.NamedUsers => UsersOf(Users).ThenIfSuccess(static users => FailureOr<SubscriptionRecipients>.ForValue(SubscriptionRecipients.ForUsers(users))),
         _ => SubscriptionRecipients.ScopeUsers,
     };
 
-    private ErrorOr<ChannelSettings?> SettingsOf(ChannelId? channel, IReadOnlyList<ChannelDescriptor> channels, IContentTypeRegistry registry)
+    private FailureOr<ChannelSettings?> SettingsOf(ChannelId? channel, IReadOnlyList<ChannelDescriptor> channels, IContentTypeRegistry registry)
     {
         if (string.IsNullOrWhiteSpace(Settings))
         {
@@ -110,7 +110,7 @@ internal sealed record SubscriptionForm
         }
 
         return channel is { } id && HasSettingsType(id, channels)
-            ? SettingsJson.Read(registry, id, json).ThenIfSuccess(static settings => ErrorOr<ChannelSettings?>.ForValue(settings))
+            ? SettingsJson.Read(registry, id, json).ThenIfSuccess(static settings => FailureOr<ChannelSettings?>.ForValue(settings))
             : new JsonChannelSettings(json);
     }
 

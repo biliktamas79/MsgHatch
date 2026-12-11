@@ -1,6 +1,6 @@
 # MsgHatch.Api.Contracts
 
-The HTTP contracts of the registry API and of the delivery API of [MsgHatch](https://github.com/biliktamas79/MsgHatch): the request and response bodies, their mappings to the types of `MsgHatch`, and their source-generated JSON contexts. It also has the error metadata of all MsgHatch HTTP APIs: `ErrorTypeBody` and its JSON context `ApiErrorJson`, and the JSON of the traffic hub: `TrafficHubJson`.
+The HTTP contracts of the registry API and of the delivery API of [MsgHatch](https://github.com/biliktamas79/MsgHatch): the request and response bodies, their mappings to the types of `MsgHatch`, and their source-generated JSON contexts. It also has the error metadata of all MsgHatch HTTP APIs: `FailureTypeBody` and its JSON context `ApiErrorJson`, and the JSON of the traffic hub: `TrafficHubJson`.
 
 The endpoints of `MsgHatch.AspNetCore` and the client of `MsgHatch.Api.Client` share these bodies, so a host can also call the API with them and its own HTTP client. The package references `MsgHatch`, and has no HTTP concern, no setup method, and no options.
 

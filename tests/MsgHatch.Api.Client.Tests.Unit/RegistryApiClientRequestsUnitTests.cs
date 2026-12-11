@@ -76,7 +76,7 @@ public sealed class RegistryApiClientRequestsUnitTests
         var types = await queries.GetMessageTypesAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, exception, Errors.Unavailable), (channels.Error?.Type, channels.Error?.Exception, types.Error?.Type));
+        Assert.Equal((FailureTypes.Unavailable, exception, FailureTypes.Unavailable), (channels.Failure?.Type, channels.Failure?.Exception, types.Failure?.Type));
     }
 
     [Theory]
@@ -93,7 +93,7 @@ public sealed class RegistryApiClientRequestsUnitTests
         var types = await queries.GetMessageTypesAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.Rejected, Errors.Rejected), (channels.Error?.Type, types.Error?.Type));
+        Assert.Equal((FailureTypes.Rejected, FailureTypes.Rejected), (channels.Failure?.Type, types.Failure?.Type));
     }
 
     [Theory]
@@ -109,7 +109,7 @@ public sealed class RegistryApiClientRequestsUnitTests
         var channels = await scope.ServiceProvider.GetRequiredService<IRegistryQueries>().GetChannelsAsync(Ct);
 
         // Assert
-        Assert.Equal((row, (int?)expectedCode, "/registry/channels"), (row, channels.Error?.Type.Code, Assert.Single(handler.Uris).PathAndQuery));
+        Assert.Equal((row, (int?)expectedCode, "/registry/channels"), (row, channels.Failure?.Type.Code, Assert.Single(handler.Uris).PathAndQuery));
     }
 
     [Theory]
@@ -124,7 +124,7 @@ public sealed class RegistryApiClientRequestsUnitTests
         var channels = await scope.ServiceProvider.GetRequiredService<IRegistryQueries>().GetChannelsAsync(Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, channels.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, channels.Failure?.Type));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class RegistryApiClientRequestsUnitTests
         var types = await scope.ServiceProvider.GetRequiredService<IRegistryQueries>().GetMessageTypesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, types.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, types.Failure?.Type);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class RegistryApiClientRequestsUnitTests
         var history = await scope.ServiceProvider.GetRequiredService<IRegistryQueries>().GetChannelHistoryAsync(new ChannelId("Email"), Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, history.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, history.Failure?.Type);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class RegistryApiClientRequestsUnitTests
         var check = await scope.ServiceProvider.GetRequiredService<IRegistryCommands>().CheckChannelAsync(new ChannelId("Email"), Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, check.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, check.Failure?.Type);
     }
 
     [Fact]
@@ -203,8 +203,8 @@ public sealed class RegistryApiClientRequestsUnitTests
 
         // Assert
         Assert.Equal(
-            (Errors.ValidationFailed.Code, Errors.ValidationFailed.Code, 0),
-            (channel.Error?.Type.Code, type.Error?.Type.Code, handler.Uris.Count));
+            (FailureTypes.ValidationFailed.Code, FailureTypes.ValidationFailed.Code, 0),
+            (channel.Failure?.Type.Code, type.Failure?.Type.Code, handler.Uris.Count));
     }
 
     private static ServiceProvider AProvider(StubHandler handler) =>

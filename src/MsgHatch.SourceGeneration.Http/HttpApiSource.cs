@@ -208,7 +208,7 @@ internal static class HttpApiSource
             private static global::System.Uri UriOf(global::System.Text.StringBuilder uri) =>
                 new(uri.ToString().TrimStart('/'), global::System.UriKind.Relative);
 
-            private async global::System.Threading.Tasks.Task<{{_failures}}.ErrorOr<T>> ReadAsync<T>(
+            private async global::System.Threading.Tasks.Task<{{_failures}}.FailureOr<T>> ReadAsync<T>(
                 {{_http}}.HttpRequestMessage request, {{_json}}.Serialization.Metadata.JsonTypeInfo<T> json, global::System.Threading.CancellationToken ct)
             {
                 try
@@ -221,7 +221,7 @@ internal static class HttpApiSource
 
                     using var body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                     var value = await {{_json}}.JsonSerializer.DeserializeAsync(body, json, ct).ConfigureAwait(false);
-                    return value is null ? new {{_failures}}.Error({{_failures}}.Errors.SerializationFailed, $"The response body must be a JSON value of {json.Type.Name}. It is the JSON null.") : value;
+                    return value is null ? new {{_failures}}.Failure({{_failures}}.FailureTypes.SerializationFailed, $"The response body must be a JSON value of {json.Type.Name}. It is the JSON null.") : value;
                 }
                 catch (global::System.Exception exception) when (exception is global::System.OperationCanceledException or {{_http}}.HttpRequestException or global::System.IO.IOException or {{_json}}.JsonException)
                 {
@@ -229,7 +229,7 @@ internal static class HttpApiSource
                 }
             }
 
-            private async global::System.Threading.Tasks.Task<{{_failures}}.Error?> SendAsync({{_http}}.HttpRequestMessage request, global::System.Threading.CancellationToken ct)
+            private async global::System.Threading.Tasks.Task<{{_failures}}.Failure?> SendAsync({{_http}}.HttpRequestMessage request, global::System.Threading.CancellationToken ct)
             {
                 try
                 {
@@ -242,7 +242,7 @@ internal static class HttpApiSource
                 }
             }
 
-            private static async global::System.Threading.Tasks.Task<{{_failures}}.Error> ErrorOfAsync({{_http}}.HttpResponseMessage response, global::System.Threading.CancellationToken ct)
+            private static async global::System.Threading.Tasks.Task<{{_failures}}.Failure> ErrorOfAsync({{_http}}.HttpResponseMessage response, global::System.Threading.CancellationToken ct)
             {
                 var status = (int)response.StatusCode;
                 string? detail = null;
@@ -257,7 +257,7 @@ internal static class HttpApiSource
 
                     detail = problem.RootElement.TryGetProperty("detail", out var text) && text.ValueKind == {{_json}}.JsonValueKind.String ? text.GetString() : null;
                     var errorType = problem.RootElement.TryGetProperty("errorType", out var type)
-                        ? {{_json}}.JsonSerializer.Deserialize(type, global::MsgHatch.Api.Contracts.ApiErrorJson.Default.ErrorTypeBody)
+                        ? {{_json}}.JsonSerializer.Deserialize(type, global::MsgHatch.Api.Contracts.ApiErrorJson.Default.FailureTypeBody)
                         : null;
                     return global::MsgHatch.ErrorProblems.ErrorOf(status, errorType, detail);
                 }
@@ -267,13 +267,13 @@ internal static class HttpApiSource
                 }
             }
 
-            private static {{_failures}}.Error FailureOf(global::System.Exception exception, global::System.Threading.CancellationToken ct) => exception switch
+            private static {{_failures}}.Failure FailureOf(global::System.Exception exception, global::System.Threading.CancellationToken ct) => exception switch
             {
-                global::System.OperationCanceledException when ct.IsCancellationRequested => new {{_failures}}.Error({{_failures}}.Errors.OperationCancelled),
-                global::System.OperationCanceledException => new {{_failures}}.Error({{_failures}}.Errors.Unavailable, "The HTTP request timed out. Raise the option Timeout of the API client, or check the server.", exception),
-                {{_http}}.HttpRequestException request => new {{_failures}}.Error({{_failures}}.Errors.Unavailable, $"The HTTP request failed with the HttpRequestError {request.HttpRequestError}.", exception),
-                global::System.IO.IOException => new {{_failures}}.Error({{_failures}}.Errors.Unavailable, "The connection ended during the read of the response body.", exception),
-                _ => new {{_failures}}.Error({{_failures}}.Errors.SerializationFailed, $"The response body must be valid JSON of the response type. {exception.Message}", exception),
+                global::System.OperationCanceledException when ct.IsCancellationRequested => new {{_failures}}.Failure({{_failures}}.FailureTypes.OperationCancelled),
+                global::System.OperationCanceledException => new {{_failures}}.Failure({{_failures}}.FailureTypes.Unavailable, "The HTTP request timed out. Raise the option Timeout of the API client, or check the server.", exception),
+                {{_http}}.HttpRequestException request => new {{_failures}}.Failure({{_failures}}.FailureTypes.Unavailable, $"The HTTP request failed with the HttpRequestError {request.HttpRequestError}.", exception),
+                global::System.IO.IOException => new {{_failures}}.Failure({{_failures}}.FailureTypes.Unavailable, "The connection ended during the read of the response body.", exception),
+                _ => new {{_failures}}.Failure({{_failures}}.FailureTypes.SerializationFailed, $"The response body must be valid JSON of the response type. {exception.Message}", exception),
             };
 
         """;

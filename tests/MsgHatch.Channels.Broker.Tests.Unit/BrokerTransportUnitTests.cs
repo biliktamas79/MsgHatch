@@ -116,7 +116,7 @@ public sealed class BrokerTransportUnitTests : TransportTestsBase<ITransport>, I
         var result = await Transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         Assert.Empty(_client.ReceivedCalls());
     }
 
@@ -130,7 +130,7 @@ public sealed class BrokerTransportUnitTests : TransportTestsBase<ITransport>, I
         var result = await Transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         Assert.Empty(_client.ReceivedCalls());
     }
 
@@ -144,7 +144,7 @@ public sealed class BrokerTransportUnitTests : TransportTestsBase<ITransport>, I
         var result = await Transport.SendAsync(message, redirectTo: null, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, result.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
         Assert.Empty(_client.ReceivedCalls());
     }
 
@@ -152,8 +152,8 @@ public sealed class BrokerTransportUnitTests : TransportTestsBase<ITransport>, I
     public async Task CheckHealthAsync_ErrorOfTheClient_ReturnsTheSameError()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
-        _client.CheckHealthAsync(Ct).Returns(ValueTask.FromResult<Error?>(expected));
+        var expected = new Failure(FailureTypes.Unavailable);
+        _client.CheckHealthAsync(Ct).Returns(ValueTask.FromResult<Failure?>(expected));
 
         // Act
         var error = await Transport.CheckHealthAsync(Ct);

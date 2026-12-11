@@ -18,8 +18,8 @@ public interface INotificationService
     /// <param name="domainEvent">The domain event.</param>
     /// <param name="context">The message id, the tenant, and the flags of the event (D115).</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The counts, or the error. An unregistered event type gives <see cref="Errors.NotFound"/>.</returns>
-    ValueTask<ErrorOr<NotificationResult>> ProcessAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct);
+    /// <returns>The counts, or the error. An unregistered event type gives <see cref="FailureTypes.NotFound"/>.</returns>
+    ValueTask<FailureOr<NotificationResult>> ProcessAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct);
 
     /// <summary>
     /// Stores one event in the inbox of the tenant of the context (section 4.8, step 1). The inbox processor processes
@@ -29,8 +29,8 @@ public interface INotificationService
     /// <param name="domainEvent">The domain event.</param>
     /// <param name="context">The message id, the tenant, and the flags of the event (D115).</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The inbox id, or the error. An unregistered event type gives <see cref="Errors.NotFound"/>.</returns>
-    ValueTask<ErrorOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct);
+    /// <returns>The inbox id, or the error. An unregistered event type gives <see cref="FailureTypes.NotFound"/>.</returns>
+    ValueTask<FailureOr<Guid>> AcceptAsync<TEvent>(TEvent domainEvent, MessageContext context, CancellationToken ct);
 
     /// <summary>
     /// Composes the outgoing messages of one event as a test message, and stores and sends nothing (D84, D100).
@@ -42,6 +42,6 @@ public interface INotificationService
     /// <param name="routes">The routes to compose, or null for the routes of the router of the message type.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>One result for each route, in the order of the routes, or the error of the event.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<RouteResult>>> PreviewAsync<TEvent>(
+    ValueTask<FailureOr<IReadOnlyList<RouteResult>>> PreviewAsync<TEvent>(
         TEvent domainEvent, MessageContext context, IReadOnlyList<Routing.MessageRoute>? routes, CancellationToken ct);
 }

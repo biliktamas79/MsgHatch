@@ -91,6 +91,6 @@ public sealed class MessageTypeUnitTests
         var type = MessageType.Create(name);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, type.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, type.Failure?.Type);
     }
 }

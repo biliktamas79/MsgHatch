@@ -22,11 +22,11 @@ public sealed partial record SubscriptionPageResponse([property: SequenceEqualit
 
     /// <summary>
     /// Gives the page of the body. No list, a null item, or an item that is not valid gives
-    /// <see cref="Errors.SerializationFailed"/> (D228).
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <param name="registry">The content type registry, which gives the settings types of the channels.</param>
     /// <returns>The page, or an error.</returns>
-    public ErrorOr<SubscriptionPage> ToPage(IContentTypeRegistry registry)
+    public FailureOr<SubscriptionPage> ToPage(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         if (Items is null)
@@ -38,9 +38,9 @@ public sealed partial record SubscriptionPageResponse([property: SequenceEqualit
         for (var index = 0; index < items.Length; index++)
         {
             var subscription = Items[index] is { } item ? item.ToSubscription(registry) : WireValues.Invalid($"Each item of a page must be a subscription. Item {index + 1} of {Items.Count} is null.");
-            if (subscription.IsError)
+            if (subscription.IsFailure)
             {
-                return subscription.Error;
+                return subscription.Failure;
             }
 
             items[index] = subscription.Value;

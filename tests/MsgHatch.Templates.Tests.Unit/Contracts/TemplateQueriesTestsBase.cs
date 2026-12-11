@@ -46,7 +46,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var check = await host.Service(TenantKey.None).CheckTemplateAsync(lookup, "Text", Ct);
 
         // Assert
-        Assert.Equal((row, 400, 400, 0), (row, read.Error?.Type.Code, check.Error?.Type.Code, store.ReceivedCalls().Count()));
+        Assert.Equal((row, 400, 400, 0), (row, read.Failure?.Type.Code, check.Failure?.Type.Code, store.ReceivedCalls().Count()));
     }
 
     [Theory]
@@ -61,7 +61,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var result = await host.Service(TenantKey.None).GetTemplatesAsync(new TemplateQuery(_type, scope), Ct);
 
         // Assert
-        Assert.Equal(400, result.Error?.Type.Code);
+        Assert.Equal(400, result.Failure?.Type.Code);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var source = await host.Service(TenantKey.None).GetTemplateAsync(ALookup(language: "hu"), Ct);
 
         // Assert
-        Assert.Equal(404, source.Error?.Type.Code);
+        Assert.Equal(404, source.Failure?.Type.Code);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
     {
         // Arrange
         var store = Substitute.For<ITemplateStore>();
-        store.FindAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<TemplateSource?>>(new Error(Errors.Unavailable)));
+        store.FindAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<TemplateSource?>>(new Failure(FailureTypes.Unavailable)));
         await using var host = await StartAsync(ManagerHost.Services(b => b
             .UseTemplateStore(_ => store).AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>, _type.Name)));
 
@@ -121,7 +121,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var source = await host.Service(TenantKey.None).GetTemplateAsync(ALookup(), Ct);
 
         // Assert
-        Assert.Equal(503, source.Error?.Type.Code);
+        Assert.Equal(503, source.Failure?.Type.Code);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var list = await queries.GetTemplatesAsync(new TemplateQuery(), Ct);
 
         // Assert
-        Assert.Equal(("Order {{OrderNumber}} shipped", 400), (read.Value?.Text, list.Error?.Type.Code));
+        Assert.Equal(("Order {{OrderNumber}} shipped", 400), (read.Value?.Text, list.Failure?.Type.Code));
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var shared = await host.Service(TenantKey.None).GetTemplateAsync(ALookup(), Ct);
 
         // Assert
-        Assert.Equal((tenantText, 404), (tenant.Value?.Text, shared.Error?.Type.Code));
+        Assert.Equal((tenantText, 404), (tenant.Value?.Text, shared.Failure?.Type.Code));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var read = await queries.GetTemplateAsync(ALookup(), Ct);
 
         // Assert
-        Assert.Equal((404, 404), (list.Error?.Type.Code, read.Error?.Type.Code));
+        Assert.Equal((404, 404), (list.Failure?.Type.Code, read.Failure?.Type.Code));
     }
 
     [Fact]
@@ -300,14 +300,14 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
     {
         // Arrange
         var engine = Substitute.For<ITemplateEngine<OrderEmail>>();
-        engine.CheckAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<TemplateIssue>>>(new Error(Errors.Unavailable)));
+        engine.CheckAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<TemplateIssue>>>(new Failure(FailureTypes.Unavailable)));
         await using var host = await StartAsync(ManagerHost.Services(b => b.AddOrderEmailEngine((_, _) => engine, _type.Name)));
 
         // Act
         var issues = await host.Service(TenantKey.None).CheckTemplateAsync(ALookup(), "Text", Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable.Code, issues.Error?.Type.Code);
+        Assert.Equal(FailureTypes.Unavailable.Code, issues.Failure?.Type.Code);
     }
 
     [Theory]
@@ -322,7 +322,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var issues = await host.Service(TenantKey.None).CheckTemplateAsync(ALookup(part: part, kind: kind), "Text", Ct);
 
         // Assert
-        Assert.Equal(expectedCode, issues.Error?.Type.Code);
+        Assert.Equal(expectedCode, issues.Failure?.Type.Code);
     }
 
     [Fact]
@@ -335,7 +335,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var issues = await host.Service(TenantKey.None).CheckTemplateAsync(ALookup() with { Type = new("Unregistered") }, "Text", Ct);
 
         // Assert
-        Assert.Equal(404, issues.Error?.Type.Code);
+        Assert.Equal(404, issues.Failure?.Type.Code);
     }
 
     [Fact]
@@ -392,7 +392,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var previews = await host.Service(TenantKey.None).PreviewTemplateAsync(ALookup(), text, Ct);
 
         // Assert
-        Assert.Equal((text, 422), (text, previews.Error?.Type.Code));
+        Assert.Equal((text, 422), (text, previews.Failure?.Type.Code));
     }
 
     [Theory]
@@ -409,7 +409,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var previews = await host.Service(TenantKey.None).PreviewTemplateAsync(lookup, "Text", Ct);
 
         // Assert
-        Assert.Equal((row, 400, 0), (row, previews.Error?.Type.Code, engine.ReceivedCalls().Count()));
+        Assert.Equal((row, 400, 0), (row, previews.Failure?.Type.Code, engine.ReceivedCalls().Count()));
     }
 
     [Theory]
@@ -426,7 +426,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var issues = await host.Service(TenantKey.None).CheckTemplateAsync(lookup, "Text", Ct);
 
         // Assert
-        Assert.Equal((expectedCode, issues.Error), (previews.Error?.Type.Code, previews.Error));
+        Assert.Equal((expectedCode, issues.Failure), (previews.Failure?.Type.Code, previews.Failure));
     }
 
     [Fact]
@@ -442,7 +442,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
 
         // Assert
         var rule = TemplateLookupRules.Check(lookup);
-        Assert.Equal((true, rule, rule), (rule is not null, read.Error, check.Error));
+        Assert.Equal((true, rule, rule), (rule is not null, read.Failure, check.Failure));
     }
 
     [Fact]
@@ -470,12 +470,12 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
     private static async Task<TemplateEntry> SaveOnTheServerAsync(IManagementTestHost<T> host, TenantKey key, TemplateLookup lookup, string text)
     {
         var saved = await host.Server.GetRequiredKeyedService<ITemplateCommands>(key).SaveTemplateAsync(lookup, text, 0, Ct);
-        Assert.False(saved.IsError);
+        Assert.False(saved.IsFailure);
         return saved.Value;
     }
 
-    private static ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> Issues(params TemplateIssue[] issues) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue(issues));
+    private static ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> Issues(params TemplateIssue[] issues) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue(issues));
 
     private ValueTask<IManagementTestHost<T>> AHostAsync(params OrderEmail[] samples) =>
         StartAsync(ManagerHost.Services(b => b

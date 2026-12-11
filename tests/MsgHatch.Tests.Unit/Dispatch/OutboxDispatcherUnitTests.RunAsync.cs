@@ -63,7 +63,7 @@ public sealed partial class OutboxDispatcherUnitTests
         _doubles.Store.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(call =>
         {
             cancelledAtTheRecord.Enqueue(call.ArgAt<CancellationToken>(3).IsCancellationRequested);
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         });
         await using var provider = _doubles.Build(transports: transport);
 
@@ -141,7 +141,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         var message = AMessage();
         _doubles.ClaimsGive(TestChannel.Id, Claim(message));
-        var transport = TestTransports.For(TestChannel.Id, new Error(Errors.RateLimited));
+        var transport = TestTransports.For(TestChannel.Id, new Failure(FailureTypes.RateLimited));
         await using var provider = _doubles.Build(static o => o.EnablePolling = false, transports: transport);
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         await _doubles.NextClaimAsync();
@@ -258,7 +258,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Arrange
         var leaseEndUtc = _doubles.Now.AddSeconds(5);
         _doubles.ClaimsGive(TestChannel.Id, Claim(AMessage(leaseUntilUtc: leaseEndUtc)));
-        _doubles.ReleaseGives(new Error(Errors.Unavailable));
+        _doubles.ReleaseGives(new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(static o => o.EnablePolling = false, transports: TestTransports.For(TestChannel.Id));
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         await _doubles.NextClaimAsync();
@@ -276,7 +276,7 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task RunAsync_NoPollingAndAClaimError_ClaimsAgainAfterThePollDelay()
     {
         // Arrange
-        _doubles.ClaimsGive(TestChannel.Id, new Error(Errors.Unavailable));
+        _doubles.ClaimsGive(TestChannel.Id, new Failure(FailureTypes.Unavailable));
         await using var provider = _doubles.Build(static o => o.EnablePolling = false, transports: TestTransports.For(TestChannel.Id));
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
         await _doubles.NextClaimAsync();
@@ -322,7 +322,7 @@ public sealed partial class OutboxDispatcherUnitTests
             _ =>
             {
                 secondSend.TrySetResult();
-                return ValueTask.FromResult<ErrorOr<PublishReceipt>>(new PublishReceipt("provider-2"));
+                return ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-2"));
             });
         _doubles.Time.HoldNextTimer(waitStarts, secondSend.Task);
         await using var provider = _doubles.Build(static o => (o.EnablePolling, o.MaxDegreeOfParallelism) = (false, 1), transports: transport);
@@ -348,7 +348,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         var signal = Substitute.For<IDispatchSignal>();
-        signal.WaitAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.WaitAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = _doubles.Build(
             o => o.EnablePolling = enablePolling, b => b.UseDispatchSignal(_ => signal), TestTransports.For(TestChannel.Id));
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
@@ -371,7 +371,7 @@ public sealed partial class OutboxDispatcherUnitTests
     {
         // Arrange
         var signal = Substitute.For<IDispatchSignal>();
-        signal.WaitAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.WaitAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         var message = AMessage();
         _doubles.ClaimsGive(TestChannel.Id, ClaimWithNextDue(_doubles.Now.AddSeconds(60), message));
         var fallbackWaitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -411,9 +411,9 @@ public sealed partial class OutboxDispatcherUnitTests
             _ =>
             {
                 _doubles.Time.Advance(TimeSpan.FromSeconds(2));
-                return ValueTask.FromResult<Error?>(new Error(Errors.Unavailable));
+                return ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable));
             },
-            _ => ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+            _ => ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = _doubles.Build(more: b => b.UseDispatchSignal(_ => signal), transports: TestTransports.For(TestChannel.Id));
 
         // Act
@@ -484,10 +484,10 @@ public sealed partial class OutboxDispatcherUnitTests
         pending.ClaimsGive(TestChannel.Id, Claim(messages));
         _doubles.ClaimsGive(TestChannel.Id, Claim(messages));
         await using var pendingProvider = pending.Build(
-            static o => o.MaxDegreeOfParallelism = 1, transports: TestTransports.For(TestChannel.Id, new Error(Errors.RateLimited)));
+            static o => o.MaxDegreeOfParallelism = 1, transports: TestTransports.For(TestChannel.Id, new Failure(FailureTypes.RateLimited)));
         await using var provider = _doubles.Build(
             static o => (o.EnablePolling, o.MaxDegreeOfParallelism) = (false, 1),
-            transports: TestTransports.For(TestChannel.Id, new Error(Errors.RateLimited)));
+            transports: TestTransports.For(TestChannel.Id, new Failure(FailureTypes.RateLimited)));
         await pendingProvider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
 
         // Act
@@ -545,10 +545,10 @@ public sealed partial class OutboxDispatcherUnitTests
             ofTheFirstChannel, Arg.Any<PublishTry>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>());
     }
 
-    private static async ValueTask<ErrorOr<PublishReceipt>> RateLimitedAfterAsync(Task waitStarts, CancellationToken ct)
+    private static async ValueTask<FailureOr<PublishReceipt>> RateLimitedAfterAsync(Task waitStarts, CancellationToken ct)
     {
         await waitStarts.WaitAsync(ct);
-        return new Error(Errors.RateLimited);
+        return new Failure(FailureTypes.RateLimited);
     }
 
     private async Task<TimeSpan> PollAgainAsync()

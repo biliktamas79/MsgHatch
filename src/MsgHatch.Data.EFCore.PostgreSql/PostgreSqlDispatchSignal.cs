@@ -12,7 +12,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql;
 /// The dispatch signal of the hosts that use one PostgreSQL database of the EF Core stores, also on different machines
 /// (D334). At the first <see cref="WaitAsync"/>, one connection of its own runs <c>LISTEN msghatch_dispatch</c>, and
 /// gives the topic of each notification of another signal instance to a local <see cref="InProcessDispatchSignal"/>.
-/// While it does not listen, <see cref="WaitAsync"/> returns <see cref="Errors.Unavailable"/>, so the loop uses its
+/// While it does not listen, <see cref="WaitAsync"/> returns <see cref="FailureTypes.Unavailable"/>, so the loop uses its
 /// fallback wait (section 4.9), and the signal connects again after a pause of 5 seconds. The listening connection has no
 /// multiplexing, because Npgsql does not wait for notifications in that mode. It has the <c>Keepalive</c> of the connection
 /// string, or else 30 seconds, so Npgsql sends a message after each 30 seconds with no traffic, and a firewall that drops
@@ -31,7 +31,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql;
 /// <see cref="DisposeAsync"/> stops the listening connection at once, lets the writer write the topics that wait for at
 /// most 2 seconds, then stops it, and returns when both ended (D467). A container that disposes synchronously calls
 /// <see cref="Dispose"/>, which only stops them (F-13). A wait that is open at the dispose, or that starts after it,
-/// returns <see cref="Errors.Unavailable"/>, as a wait of the RabbitMQ signal does.
+/// returns <see cref="FailureTypes.Unavailable"/>, as a wait of the RabbitMQ signal does.
 /// </para>
 /// </summary>
 internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, IAsyncDisposable
@@ -56,7 +56,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     private readonly ConcurrentDictionary<DispatchTopic, bool> _topicsToWrite = new();
     private readonly Channel<bool> _writeWaits =
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
-    private Error? _lastWriteError;
+    private Failure? _lastWriteError;
     private readonly Task _writing;
     private CancellationTokenSource _listenWorks = new();
     private int _listenStarted;
@@ -99,8 +99,8 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     /// </summary>
     /// <param name="topic">The topic.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null, or <see cref="Errors.Unavailable"/> while the last write of a notification failed.</returns>
-    public async ValueTask<Error?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
+    /// <returns>Null, or <see cref="FailureTypes.Unavailable"/> while the last write of a notification failed.</returns>
+    public async ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct)
     {
         await _local.NotifyAsync(topic, ct);
         _topicsToWrite[topic] = true;
@@ -109,12 +109,12 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> WaitAsync(DispatchTopic topic, CancellationToken ct)
+    public async ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct)
     {
         StartToListenOnce();
         using var wake = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token, Volatile.Read(ref _listenWorks).Token);
         var error = await _local.WaitAsync(topic, wake.Token);
-        return error is null || ct.IsCancellationRequested ? error : new Error(Errors.Unavailable);
+        return error is null || ct.IsCancellationRequested ? error : new Failure(FailureTypes.Unavailable);
     }
 
     /// <summary>Stops the listening connection and the writer at once. A topic that waits for its write is lost.</summary>
@@ -200,7 +200,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
     private DispatchTopic[] TakeTheTopicsToWrite() =>
         [.. _topicsToWrite.Keys.Where(topic => _topicsToWrite.TryRemove(topic, out _))];
 
-    private async Task<Error?> WriteAsync(DispatchTopic[] topics)
+    private async Task<Failure?> WriteAsync(DispatchTopic[] topics)
     {
         try
         {
@@ -217,7 +217,7 @@ internal sealed class PostgreSqlDispatchSignal : IDispatchSignal, IDisposable, I
         }
         catch (Exception exception) when (!_writeStop.IsCancellationRequested)
         {
-            return new Error(Errors.Unavailable, exception.Message, exception);
+            return new Failure(FailureTypes.Unavailable, exception.Message, exception);
         }
     }
 

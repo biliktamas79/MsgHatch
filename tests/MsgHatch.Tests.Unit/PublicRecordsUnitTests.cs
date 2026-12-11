@@ -19,7 +19,7 @@ public sealed class PublicRecordsUnitTests
         { "message page", new MessagePage<string>(["a", "b"], null), new MessagePage<string>(["a", "b"], null) },
         { "claim result", new ClaimResult<string>(["a"], null), new ClaimResult<string>(["a"], null) },
         { "inbox query", new InboxQuery(Ids: [_id]), new InboxQuery(Ids: [_id]) },
-        { "notification result", new NotificationResult(1, 1, [new Error(Errors.Conflict, "conflict")]), new NotificationResult(1, 1, [new Error(Errors.Conflict, "conflict")]) },
+        { "notification result", new NotificationResult(1, 1, [new Failure(FailureTypes.Conflict, "conflict")]), new NotificationResult(1, 1, [new Failure(FailureTypes.Conflict, "conflict")]) },
         { "traffic scope", new TrafficScope("t", true, ["c"]), new TrafficScope("t", true, ["c"]) },
         { "traffic second", Second(), Second() },
     };

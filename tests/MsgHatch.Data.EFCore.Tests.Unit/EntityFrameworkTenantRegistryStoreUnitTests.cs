@@ -30,7 +30,7 @@ public sealed class EntityFrameworkTenantRegistryStoreUnitTests : TenantRegistry
         var tenants = await Store.GetTenantsAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.SerializationFailed, tenants.Error?.Type);
+        Assert.Equal(FailureTypes.SerializationFailed, tenants.Failure?.Type);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class EntityFrameworkTenantRegistryStoreUnitTests : TenantRegistry
         var error = await Store.SaveTenantAsync(ATenantEntry(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 }
 

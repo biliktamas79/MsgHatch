@@ -8,7 +8,7 @@ namespace MsgHatch.Data.Sqlite;
 /// <summary>
 /// The tenant registry in SQLite (D391, section 4.26): one row of <c>MsgHatchTenantEntry</c> for each tenant, with the
 /// tenant id as the primary key. A lookup reads one row by its key. A new entry is an <c>INSERT OR IGNORE</c>, and a change
-/// is an <c>UPDATE</c> with the expected revision. A changed row count of 0 gives <see cref="Errors.Conflict"/>. The store
+/// is an <c>UPDATE</c> with the expected revision. A changed row count of 0 gives <see cref="FailureTypes.Conflict"/>. The store
 /// shares the database and the schema of the inbox and the outbox. The new table changes no schema version, because an
 /// older instance reads no tenant table.
 /// </summary>
@@ -41,25 +41,25 @@ public sealed class SqliteTenantRegistryStore : ITenantRegistryStore
     public string ConnectionString { get; }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
             using var command = connection.Command($"SELECT {_columns} FROM MsgHatchTenantEntry");
-            return ErrorOr<IReadOnlyList<TenantEntry>>.ForValue([.. EntriesOf(command).OrderBy(static entry => entry.Tenant.Value, StringComparer.Ordinal)]);
+            return FailureOr<IReadOnlyList<TenantEntry>>.ForValue([.. EntriesOf(command).OrderBy(static entry => entry.Tenant.Value, StringComparer.Ordinal)]);
         }, ct));
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public ValueTask<FailureOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
             using var command = connection.Command($"SELECT {_columns} FROM MsgHatchTenantEntry WHERE Tenant = @tenant").With("@tenant", tenant.Value);
-            return ErrorOr<TenantEntry?>.ForValue(EntriesOf(command).FirstOrDefault());
+            return FailureOr<TenantEntry?>.ForValue(EntriesOf(command).FirstOrDefault());
         }, ct));
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(SqliteFailures.Run(() =>
@@ -73,18 +73,18 @@ public sealed class SqliteTenantRegistryStore : ITenantRegistryStore
                 .With("@lastModifiedAtUtc", SqliteValues.Time(entry.LastModifiedAtUtc));
             return command.ExecuteNonQuery() == 1
                 ? null
-                : new Error(Errors.Conflict, $"The save of the revision {entry.Revision} of the tenant {entry.Tenant.Value} needs the stored revision {entry.Revision - 1}, and the store has another revision. Read the tenant again, and save the change on its stored revision.");
+                : new Failure(FailureTypes.Conflict, $"The save of the revision {entry.Revision} of the tenant {entry.Tenant.Value} needs the stored revision {entry.Revision - 1}, and the store has another revision. Read the tenant again, and save the change on its stored revision.");
         }, ct));
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
             using var command = connection.Command("DELETE FROM MsgHatchTenantEntry WHERE Tenant = @tenant").With("@tenant", tenant.Value);
             command.ExecuteNonQuery();
-            return (Error?)null;
+            return (Failure?)null;
         }, ct));
 
     private static List<TenantEntry> EntriesOf(SqliteCommand command)

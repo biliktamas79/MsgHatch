@@ -52,9 +52,9 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
             var rows = new TheoryData<string, int, LogLevel, int>();
             foreach (var (operation, eventId) in new[] { ("FindForDelivery", 1101), ("Query", 1103), ("Count", 1141), ("Get", 1105), ("Add", 1107), ("Update", 1109), ("Delete", 1111) })
             {
-                rows.Add(operation, Errors.Unavailable.Code, LogLevel.Warning, eventId);
-                rows.Add(operation, Errors.Conflict.Code, LogLevel.Error, eventId);
-                rows.Add(operation, Errors.OperationCancelled.Code, LogLevel.Information, eventId);
+                rows.Add(operation, FailureTypes.Unavailable.Code, LogLevel.Warning, eventId);
+                rows.Add(operation, FailureTypes.Conflict.Code, LogLevel.Error, eventId);
+                rows.Add(operation, FailureTypes.OperationCancelled.Code, LogLevel.Information, eventId);
             }
 
             return rows;
@@ -86,7 +86,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         var result = await CallAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation);
 
         // Assert
-        Assert.Equal((operation, true, (Error?)null), (operation, ReferenceEquals(expected, result.Value), result.Error));
+        Assert.Equal((operation, true, (Failure?)null), (operation, ReferenceEquals(expected, result.Value), result.Failure));
         await ReceivedOneCallAsync(inner, operation);
     }
 
@@ -95,7 +95,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     public async Task Operation_InnerError_ReturnsTheSameError(string operation)
     {
         // Arrange
-        var error = new Error(Errors.Conflict);
+        var error = new Failure(FailureTypes.Conflict);
         var inner = AStore(error);
         await using var provider = BuildWith(inner);
 
@@ -103,7 +103,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         var result = await CallAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation);
 
         // Assert
-        Assert.Equal((operation, true), (operation, ReferenceEquals(error, result.Error)));
+        Assert.Equal((operation, true), (operation, ReferenceEquals(error, result.Failure)));
         await ReceivedOneCallAsync(inner, operation);
     }
 
@@ -129,7 +129,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     public async Task Operation_InnerError_LogsTheLevelOfTheErrorWithItsEventId(string operation, int errorCode, LogLevel level, int eventId)
     {
         // Arrange
-        var inner = AStore(new Error(ErrorTypeOf(errorCode)));
+        var inner = AStore(new Failure(FailureTypeOf(errorCode)));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -164,7 +164,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     public async Task QueryOrCount_InnerErrorWithFilters_LogsTheIdsOfTheFilters_D37(string operation, int eventId)
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable));
+        var inner = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
         var query = new SubscriptionQuery(new MessageType("A"), new CompanyId("100"), new UserId("1"));
 
@@ -181,7 +181,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         // Arrange
         var subscription = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")));
         var inner = AStore(error: null);
-        inner.GetAsync(default, Ct).ReturnsForAnyArgs(ErrorOr<Subscription?>.ForValue(subscription));
+        inner.GetAsync(default, Ct).ReturnsForAnyArgs(FailureOr<Subscription?>.ForValue(subscription));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -220,7 +220,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     {
         // Arrange
         var subscription = TestSubscriptions.A(owner: SubscriptionOwner.ForUser(new UserId("1")));
-        var inner = AStore(new Error(Errors.Conflict));
+        var inner = AStore(new Failure(FailureTypes.Conflict));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -266,7 +266,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     public async Task Operation_StoreErrorWithAnException_LogsTheException(string operation, int eventId)
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
+        var expected = new Failure(FailureTypes.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
         var inner = AStore(expected);
         await using var provider = BuildWith(inner);
 
@@ -286,7 +286,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     public async Task Operation_StoreErrorWithNoException_LogsNoException(string operation, int eventId)
     {
         // Arrange
-        var inner = AStore(new Error(Errors.Unavailable, "SqliteException (19)"));
+        var inner = AStore(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -298,25 +298,25 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         await ReceivedOneCallAsync(inner, operation);
     }
 
-    private static ErrorType ErrorTypeOf(int code) =>
-        new[] { Errors.Unavailable, Errors.Conflict, Errors.OperationCancelled }.Single(type => type.Code == code);
+    private static FailureType FailureTypeOf(int code) =>
+        new[] { FailureTypes.Unavailable, FailureTypes.Conflict, FailureTypes.OperationCancelled }.Single(type => type.Code == code);
 
-    private static ISubscriptionStore AStore(Error? error)
+    private static ISubscriptionStore AStore(Failure? error)
     {
         var store = Substitute.For<ISubscriptionStore>();
         store.FindForDeliveryAsync(default, default!, default!, default)
-            .ReturnsForAnyArgs(error is null ? ErrorOr<IReadOnlyList<Subscription>>.ForValue(_subscriptions) : error);
+            .ReturnsForAnyArgs(error is null ? FailureOr<IReadOnlyList<Subscription>>.ForValue(_subscriptions) : error);
         store.QueryAsync(default!, default)
-            .ReturnsForAnyArgs(error is null ? ErrorOr<SubscriptionPage>.ForValue(_page) : error);
-        store.CountAsync(default!, default).ReturnsForAnyArgs(error is null ? ErrorOr<IReadOnlyList<SubscriptionCount>>.ForValue(_counts) : error);
-        store.GetAsync(default, default).ReturnsForAnyArgs(error is null ? ErrorOr<Subscription?>.ForValue(_subscription) : error);
+            .ReturnsForAnyArgs(error is null ? FailureOr<SubscriptionPage>.ForValue(_page) : error);
+        store.CountAsync(default!, default).ReturnsForAnyArgs(error is null ? FailureOr<IReadOnlyList<SubscriptionCount>>.ForValue(_counts) : error);
+        store.GetAsync(default, default).ReturnsForAnyArgs(error is null ? FailureOr<Subscription?>.ForValue(_subscription) : error);
         store.AddAsync(default!, default).ReturnsForAnyArgs(error);
         store.UpdateAsync(default!, default, default).ReturnsForAnyArgs(error);
         store.DeleteAsync(default, default).ReturnsForAnyArgs(error);
         return store;
     }
 
-    private static async Task<(object? Value, Error? Error)> CallAsync(ISubscriptionStore store, string operation) => operation switch
+    private static async Task<(object? Value, Failure? Failure)> CallAsync(ISubscriptionStore store, string operation) => operation switch
     {
         "FindForDelivery" => Of(await store.FindForDeliveryAsync(new MessageType("A"), _companies, _users, Ct)),
         "Query" => Of(await store.QueryAsync(new SubscriptionQuery(), Ct)),
@@ -356,7 +356,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     }
 
     private static async Task CallWithQueryAsync(ISubscriptionStore store, string operation, SubscriptionQuery query) =>
-        _ = operation == "Query" ? (await store.QueryAsync(query, Ct)).Error : (await store.CountAsync(query, Ct)).Error;
+        _ = operation == "Query" ? (await store.QueryAsync(query, Ct)).Failure : (await store.CountAsync(query, Ct)).Failure;
 
     private static async Task CallWithSubscriptionAsync(ISubscriptionStore store, string operation, Subscription subscription) =>
         _ = operation == "Add" ? await store.AddAsync(subscription, Ct) : await store.UpdateAsync(subscription, 1, Ct);
@@ -377,7 +377,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
             (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("Channel"),
                 record.GetStructuredStateValue("CompanyId"), record.GetStructuredStateValue("UserId")));
 
-    private static (object? Value, Error? Error) Of<T>(ErrorOr<T> result) => result.IsError ? (null, result.Error) : (result.Value, null);
+    private static (object? Value, Failure? Failure) Of<T>(FailureOr<T> result) => result.IsFailure ? (null, result.Failure) : (result.Value, null);
 
     private static ServiceProvider BuildWith(ISubscriptionStore inner, bool enableLogging = true)
     {

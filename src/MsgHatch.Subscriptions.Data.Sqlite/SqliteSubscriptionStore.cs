@@ -124,7 +124,7 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
     public string ConnectionString { get; }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
+    public ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryAsync(
         MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(companies);
@@ -136,17 +136,17 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<SubscriptionPage>> QueryAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ValueTask.FromResult(ReadAll(_query, command => WithFilters(command, query)
                 .With("@after", query.After is { } after ? SqliteValues.Id(after) : null)
                 .With("@limit", query.Limit), ct)
-            .ThenIfSuccess(page => ErrorOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(page, query))));
+            .ThenIfSuccess(page => FailureOr<SubscriptionPage>.ForValue(SubscriptionPage.Of(page, query))));
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
+    public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountAsync(SubscriptionQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return ValueTask.FromResult(SqliteFailures.Run<IReadOnlyList<SubscriptionCount>>(() =>
@@ -165,7 +165,7 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) =>
+    public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run<Subscription?>(() =>
         {
             using var connection = _schema.Open(ConnectionString);
@@ -173,35 +173,35 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
             using var row = command.ExecuteReader();
             if (!row.Read())
             {
-                return ErrorOr<Subscription?>.ForValue(null);
+                return FailureOr<Subscription?>.ForValue(null);
             }
 
             var subscription = Read(row);
-            return subscription.IsError ? subscription.Error! : subscription.Value;
+            return subscription.IsFailure ? subscription.Failure! : subscription.Value;
         }, ct));
 
     /// <inheritdoc />
-    public ValueTask<Error?> AddAsync(Subscription subscription, CancellationToken ct)
+    public ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(Write(_insert, subscription, _ => SameOwnerTypeChannelAndRecipients(subscription), expectedRevision: null, ct));
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
+    public ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(subscription);
         return ValueTask.FromResult(Write(
             _update, subscription, connection => IsStored(connection, subscription.Id)
-                ? new Error(
-                    Errors.Conflict,
+                ? new Failure(
+                    FailureTypes.Conflict,
                     $"The stored revision of subscription {subscription.Id} is not the expected {expectedRevision}, or the change conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3). Read the subscription again.")
-                : new Error(Errors.NotFound, $"The store has no subscription with the id {subscription.Id}."),
+                : new Failure(FailureTypes.NotFound, $"The store has no subscription with the id {subscription.Id}."),
             expectedRevision, ct));
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
@@ -210,17 +210,17 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
             return null;
         }, ct));
 
-    private Error? Write(
-        string sql, Subscription subscription, Func<SqliteConnection, Error> noRowChanged, int? expectedRevision, CancellationToken ct) =>
+    private Failure? Write(
+        string sql, Subscription subscription, Func<SqliteConnection, Failure> noRowChanged, int? expectedRevision, CancellationToken ct) =>
         SqliteFailures.Run(() =>
         {
             SerializedSettings? settings = null;
             if (subscription.Settings is { } value)
             {
                 var serialized = _settingsJson.Serialize(subscription.Channel.GetValueOrDefault(), value);
-                if (serialized.IsError)
+                if (serialized.IsFailure)
                 {
-                    return serialized.Error;
+                    return serialized.Failure;
                 }
 
                 settings = serialized.Value;
@@ -263,7 +263,7 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         .With("@userId", query.User?.Value)
         .With("@level", query.Level?.ToString());
 
-    private ErrorOr<IReadOnlyList<Subscription>> ReadAll(string sql, Func<SqliteCommand, SqliteCommand> withFilters, CancellationToken ct) =>
+    private FailureOr<IReadOnlyList<Subscription>> ReadAll(string sql, Func<SqliteCommand, SqliteCommand> withFilters, CancellationToken ct) =>
         SqliteFailures.Run<IReadOnlyList<Subscription>>(() =>
         {
             using var connection = _schema.Open(ConnectionString);
@@ -273,9 +273,9 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
             while (row.Read())
             {
                 var subscription = Read(row);
-                if (subscription.IsError)
+                if (subscription.IsFailure)
                 {
-                    return subscription.Error!;
+                    return subscription.Failure!;
                 }
 
                 subscriptions.Add(subscription.Value);
@@ -287,15 +287,15 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
     /// <exception cref="ArgumentException">A column has an invalid id, name, or enum value.</exception>
     /// <exception cref="FormatException">A column has an invalid id or time, or a required column is NULL.</exception>
     /// <exception cref="JsonException">The column <c>NamedUsers</c> is not a JSON array of strings.</exception>
-    private ErrorOr<Subscription> Read(SqliteDataReader row)
+    private FailureOr<Subscription> Read(SqliteDataReader row)
     {
         ChannelSettings? settings = null;
         if (Text(row, 11) is { } json)
         {
             var read = _settingsJson.Deserialize(Text(row, 9) ?? string.Empty, (int)(Number(row, 10) ?? 0), json);
-            if (read.IsError)
+            if (read.IsFailure)
             {
-                return read.Error!;
+                return read.Failure!;
             }
 
             settings = read.Value;
@@ -343,6 +343,6 @@ public sealed class SqliteSubscriptionStore : ISubscriptionStore
         Number(row, column)
         ?? throw new FormatException($"The column {row.GetName(column)} of a subscription row must not be NULL. It is NULL in the row of the subscription {Text(row, 0)}.");
 
-    private static Error SameOwnerTypeChannelAndRecipients(Subscription subscription) =>
-        new(Errors.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
+    private static Failure SameOwnerTypeChannelAndRecipients(Subscription subscription) =>
+        new(FailureTypes.Conflict, $"The change of subscription {subscription.Id} conflicts with a stored subscription of the owner for the message type {subscription.Type.Name} (rules 2.4.1 to 2.4.3).");
 }

@@ -31,7 +31,7 @@ public sealed class PostgreSqlStoreDialectUnitTests
         var exception = new PostgresException("The message of the server.", "ERROR", "ERROR", state);
 
         // Act
-        var type = dialect.ErrorTypeOf(exception);
+        var type = dialect.FailureTypeOf(exception);
 
         // Assert
         Assert.Equal((row, expected), (row, type?.Code));
@@ -45,7 +45,7 @@ public sealed class PostgreSqlStoreDialectUnitTests
         var exception = new NpgsqlException("The connection failed.");
 
         // Act
-        var type = dialect.ErrorTypeOf(exception);
+        var type = dialect.FailureTypeOf(exception);
 
         // Assert
         Assert.Null(type);

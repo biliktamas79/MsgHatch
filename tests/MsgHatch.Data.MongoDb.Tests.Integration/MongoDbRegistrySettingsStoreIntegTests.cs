@@ -73,7 +73,7 @@ public sealed class MongoDbRegistrySettingsStoreIntegTests(MongoDbFixture server
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, entries.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, entries.Failure?.Type));
     }
 
     [Fact]
@@ -86,6 +86,6 @@ public sealed class MongoDbRegistrySettingsStoreIntegTests(MongoDbFixture server
         var error = await store.SaveChannelEntryAsync(AChannelEntry(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 }

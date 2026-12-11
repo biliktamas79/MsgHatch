@@ -343,7 +343,7 @@ public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData
     private static ITemplateStore AStoreWithTheText(string text)
     {
         var store = Substitute.For<ITemplateStore>();
-        store.FindAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(
+        store.FindAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(
             new TemplateSource(new TemplateKey(Guid.NewGuid().ToString(), 0), text))));
         return store;
     }
@@ -354,12 +354,12 @@ public sealed partial class LiquidTemplateEngineUnitTests(LiquidTemplateTestData
     private static async Task<string> OutcomeOfAsync<TPayload>(ITemplateEngine<TPayload> engine, TemplateRequest request, TPayload payload)
     {
         var template = await engine.PrepareAsync(request, Ct);
-        if (template.IsError)
+        if (template.IsFailure)
         {
-            return $"prepare {template.Error.Type.Code}";
+            return $"prepare {template.Failure.Type.Code}";
         }
 
         var rendered = await template.Value.RenderAsync(payload, CultureInfo.GetCultureInfo(request.Language), Ct);
-        return rendered.IsError ? $"render {rendered.Error.Type.Code}" : rendered.Value;
+        return rendered.IsFailure ? $"render {rendered.Failure.Type.Code}" : rendered.Value;
     }
 }

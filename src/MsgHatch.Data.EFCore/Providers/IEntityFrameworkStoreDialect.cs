@@ -67,7 +67,7 @@ public interface IEntityFrameworkStoreDialect
     /// </summary>
     /// <param name="exception">The database exception.</param>
     /// <returns>The error type, or null.</returns>
-    ErrorType? ErrorTypeOf(DbException exception) => null;
+    FailureType? FailureTypeOf(DbException exception) => null;
 
     /// <summary>
     /// Gives the code of a database exception of the provider for the text of a store error, for example <c>1205</c> or

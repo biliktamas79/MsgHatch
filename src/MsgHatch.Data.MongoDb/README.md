@@ -47,7 +47,7 @@ services.AddMsgHatch()
 
 ## Server
 
-The stores need MongoDB 5.0 or later. Each collection reads the primary and writes with the write concern `majority` and the `WriteTimeout`, whatever the client of the host sets. A write that the majority does not confirm in the `WriteTimeout` gives `Errors.Unavailable`. The server can keep such a write. A claim that ends with an error other than a cancel gives its messages back, so they are due again at once. A refused permission or login gives `Errors.Rejected`, and a document that the validator of a collection refuses gives `Errors.ValidationFailed`. The dispatcher does not try these errors again. Each other server failure gives `Errors.Unavailable`.
+The stores need MongoDB 5.0 or later. Each collection reads the primary and writes with the write concern `majority` and the `WriteTimeout`, whatever the client of the host sets. A write that the majority does not confirm in the `WriteTimeout` gives `FailureTypes.Unavailable`. The server can keep such a write. A claim that ends with an error other than a cancel gives its messages back, so they are due again at once. A refused permission or login gives `FailureTypes.Rejected`, and a document that the validator of a collection refuses gives `FailureTypes.ValidationFailed`. The dispatcher does not try these errors again. Each other server failure gives `FailureTypes.Unavailable`.
 
 A store creates the indexes of its collection before its first operation, one time for each database in the process. A collection that a person drops while the host runs comes back with no index but `_id_`. It gets its indexes again at the next start of the host.
 

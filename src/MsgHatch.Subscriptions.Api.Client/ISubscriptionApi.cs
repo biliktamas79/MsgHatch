@@ -7,39 +7,39 @@ namespace MsgHatch.Subscriptions.Api.Client;
 /// <summary>
 /// The routes of the subscription management API with no <c>/me</c> (section 4.17, D163). A <c>/me</c> route narrows each
 /// query to the signed-in user, and a browser calls it (D154). The generator writes <c>SubscriptionApi</c>, which sends each
-/// call and gives each failure as an <see cref="Error"/> (D233, D236). Each route takes the optional query value <c>tenantId</c>.
+/// call and gives each failure as a <see cref="Failure"/> (D233, D236). Each route takes the optional query value <c>tenantId</c>.
 /// </summary>
 [HttpApi(typeof(SubscriptionEndpointJson))]
 internal interface ISubscriptionApi
 {
     [HttpCall("GET", SubscriptionApiRoutes.Channels)]
-    Task<ErrorOr<IReadOnlyList<ChannelResponse>>> GetChannelsAsync(string? tenantId, CancellationToken ct);
+    Task<FailureOr<IReadOnlyList<ChannelResponse>>> GetChannelsAsync(string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.MessageTypes)]
-    Task<ErrorOr<IReadOnlyList<MessageTypeResponse>>> GetMessageTypesAsync(
+    Task<FailureOr<IReadOnlyList<MessageTypeResponse>>> GetMessageTypesAsync(
         string? messageType, string? companyId, string? userId, string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.Subscriptions)]
-    Task<ErrorOr<SubscriptionPageResponse>> GetSubscriptionsAsync(
+    Task<FailureOr<SubscriptionPageResponse>> GetSubscriptionsAsync(
         string? messageType, string? companyId, string? userId, SubscriptionLevel? level, int limit, Guid? after, string? tenantId,
         CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.Counts)]
-    Task<ErrorOr<IReadOnlyList<SubscriptionCountResponse>>> CountSubscriptionsAsync(
+    Task<FailureOr<IReadOnlyList<SubscriptionCountResponse>>> CountSubscriptionsAsync(
         string? messageType, string? companyId, string? userId, SubscriptionLevel? level, string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", SubscriptionApiRoutes.Subscription)]
-    Task<ErrorOr<SubscriptionResponse>> GetSubscriptionAsync(Guid id, string? tenantId, CancellationToken ct);
+    Task<FailureOr<SubscriptionResponse>> GetSubscriptionAsync(Guid id, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", SubscriptionApiRoutes.Subscriptions)]
-    Task<ErrorOr<SubscriptionResponse>> CreateAsync([HttpBody] SubscriptionRequest body, string? tenantId, CancellationToken ct);
+    Task<FailureOr<SubscriptionResponse>> CreateAsync([HttpBody] SubscriptionRequest body, string? tenantId, CancellationToken ct);
 
     [HttpCall("PUT", SubscriptionApiRoutes.Subscription)]
-    Task<ErrorOr<SubscriptionResponse>> UpdateAsync(Guid id, [HttpBody] SubscriptionRequest body, string? tenantId, CancellationToken ct);
+    Task<FailureOr<SubscriptionResponse>> UpdateAsync(Guid id, [HttpBody] SubscriptionRequest body, string? tenantId, CancellationToken ct);
 
     [HttpCall("DELETE", SubscriptionApiRoutes.Subscription)]
-    Task<Error?> DeleteAsync(Guid id, string? tenantId, CancellationToken ct);
+    Task<Failure?> DeleteAsync(Guid id, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", SubscriptionApiRoutes.Verification)]
-    Task<ErrorOr<RoutingVerificationResponse>> VerifyAsync([HttpBody] RoutingVerificationBody body, string? tenantId, CancellationToken ct);
+    Task<FailureOr<RoutingVerificationResponse>> VerifyAsync([HttpBody] RoutingVerificationBody body, string? tenantId, CancellationToken ct);
 }

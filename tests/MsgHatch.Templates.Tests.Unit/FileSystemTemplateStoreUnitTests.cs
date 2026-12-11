@@ -135,7 +135,7 @@ public sealed class FileSystemTemplateStoreUnitTests(TemplateFolder folder)
         var result = await Store.FindAsync(ALookup() with { Type = new("Unreadable") }, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Theory]

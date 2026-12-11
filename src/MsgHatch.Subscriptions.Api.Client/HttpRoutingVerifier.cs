@@ -16,7 +16,7 @@ namespace MsgHatch.Subscriptions.Api.Client;
 /// <param name="registry">The content type registry of this host, which gives the trace type.</param>
 internal sealed class HttpRoutingVerifier(SubscriptionApi api, TenantKey key, IContentTypeRegistry registry) : IRoutingVerifier
 {
-    public async ValueTask<ErrorOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct) =>
+    public async ValueTask<FailureOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct) =>
         RoutingVerificationRules.Check(request) is { } invalid
             ? invalid
             : ApiResults.One(await api.VerifyAsync(RoutingVerificationBody.From(request), key.Tenant?.Value, ct).ConfigureAwait(false), report => report.ToReport(registry));

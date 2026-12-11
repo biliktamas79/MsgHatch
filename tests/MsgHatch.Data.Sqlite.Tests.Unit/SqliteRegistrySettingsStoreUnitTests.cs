@@ -24,7 +24,7 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
         var error = await Store.SaveChannelEntryAsync(AChannelEntry(Email), cancelled.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, error?.Type);
         Assert.Empty((await Store.GetEntriesAsync(Ct)).Value.Channels);
     }
 
@@ -82,7 +82,7 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        Assert.Equal((row, Errors.SerializationFailed), (row, entries.Error?.Type));
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, entries.Failure?.Type));
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
         var entries = await Store.GetEntriesAsync(Ct);
 
         // Assert
-        var exception = Assert.IsAssignableFrom<JsonException>(entries.Error?.Exception);
-        var message = Assert.IsType<string>(entries.Error?.Message);
+        var exception = Assert.IsAssignableFrom<JsonException>(entries.Failure?.Exception);
+        var message = Assert.IsType<string>(entries.Failure?.Message);
         Assert.Equal(
             (true, false),
             (Regex.IsMatch(message, $@"^{exception.GetType().Name} \(line 0, byte \d+\)$"), message.Contains("marker-7f3a", StringComparison.Ordinal)));
@@ -131,6 +131,6 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
         var error = await store.SaveChannelEntryAsync(AChannelEntry(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 }

@@ -14,7 +14,7 @@ public interface IBrokerClientTestDriver
     PublishReceipt Accepts();
 
     /// <summary>Makes the library fail the next publish, so that the client gives an error of the given type.</summary>
-    void Fails(ErrorType type);
+    void Fails(FailureType type);
 
     /// <summary>Makes the library wait in the next publish until the token of the client is cancelled.</summary>
     void WaitsUntilCancelled();

@@ -10,7 +10,7 @@ namespace MsgHatch.Data.Sqlite;
 /// The registry settings in SQLite (section 4.20): one row of <c>MsgHatchChannelEntry</c> for each channel entry, and
 /// one row of <c>MsgHatchMessageTypeEntry</c> for each message type entry, with <c>DisabledChannels</c> as a JSON array.
 /// A new entry is an <c>INSERT OR IGNORE</c>, and a change is an <c>UPDATE</c> with the expected revision. A changed
-/// row count of 0 gives <see cref="Errors.Conflict"/>. The store shares the database and the schema of the inbox and
+/// row count of 0 gives <see cref="FailureTypes.Conflict"/>. The store shares the database and the schema of the inbox and
 /// the outbox.
 /// </summary>
 public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
@@ -57,17 +57,17 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
     public string ConnectionString { get; }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
         ValueTask.FromResult(SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
-            return ErrorOr<RegistryEntries>.ForValue(new RegistryEntries(
+            return FailureOr<RegistryEntries>.ForValue(new RegistryEntries(
                 ReadAll(connection, $"SELECT {_channelColumns} FROM MsgHatchChannelEntry ORDER BY Channel", ChannelEntryOf),
                 ReadAll(connection, $"SELECT {_messageTypeColumns} FROM MsgHatchMessageTypeEntry ORDER BY Type", MessageTypeEntryOf)));
         }, ct));
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(Save(
@@ -77,7 +77,7 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(Save(
@@ -88,24 +88,24 @@ public sealed class SqliteRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
         ValueTask.FromResult(Delete("DELETE FROM MsgHatchChannelEntry WHERE Channel = @name", channel.Name, ct));
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
+    public ValueTask<Failure?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
         ValueTask.FromResult(Delete("DELETE FROM MsgHatchMessageTypeEntry WHERE Type = @name", type.Name, ct));
 
-    private Error? Save(string sql, Func<SqliteCommand, SqliteCommand> withValues, CancellationToken ct) =>
+    private Failure? Save(string sql, Func<SqliteCommand, SqliteCommand> withValues, CancellationToken ct) =>
         SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);
             using var command = withValues(connection.Command(sql));
             return command.ExecuteNonQuery() == 1
                 ? null
-                : new Error(Errors.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
+                : new Failure(FailureTypes.Conflict, "The save of an entry needs the stored revision one less than the revision of the entry, and another writer saved or deleted the entry first. Read the entry again, and save the change on its stored revision.");
         }, ct);
 
-    private Error? Delete(string sql, string name, CancellationToken ct) =>
+    private Failure? Delete(string sql, string name, CancellationToken ct) =>
         SqliteFailures.Run(() =>
         {
             using var connection = _schema.Open(ConnectionString);

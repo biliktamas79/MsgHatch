@@ -99,7 +99,7 @@ public sealed class EmailAddressUnitTests
         var address = EmailAddress.Create(text);
 
         // Assert
-        Assert.Equal((row, expectedCode), (row, address.Error?.Type.Code));
+        Assert.Equal((row, expectedCode), (row, address.Failure?.Type.Code));
     }
 
     [Theory]
@@ -110,7 +110,7 @@ public sealed class EmailAddressUnitTests
         var address = EmailAddress.Create(text);
 
         // Assert
-        Assert.Equal((row, 400, expectedMessage), (row, address.Error?.Type.Code, address.Error?.Message));
+        Assert.Equal((row, 400, expectedMessage), (row, address.Failure?.Type.Code, address.Failure?.Message));
     }
 
     [Theory]

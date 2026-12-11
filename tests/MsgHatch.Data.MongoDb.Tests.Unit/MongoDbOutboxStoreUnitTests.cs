@@ -105,7 +105,7 @@ public sealed class MongoDbOutboxStoreUnitTests
         var error = await Store().For(_t1).AddAsync(batch, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, error?.Type);
         Assert.Empty(_database.InsertsOf(_outbox));
     }
 
@@ -281,7 +281,7 @@ public sealed class MongoDbOutboxStoreUnitTests
         var error = await Store().RecordTryAsync(message, publishTry, nextTryAtUtc: null, Ct);
 
         // Assert
-        Assert.Equal(((ErrorType?)Errors.Unavailable, "MongoWriteConcernException (64)"), (error?.Type, error?.Message));
+        Assert.Equal(((FailureType?)FailureTypes.Unavailable, "MongoWriteConcernException (64)"), (error?.Type, error?.Message));
     }
 
     [Fact]
@@ -306,8 +306,8 @@ public sealed class MongoDbOutboxStoreUnitTests
         // Assert
         var release = Assert.Single(_database.CallsOf(_outbox, nameof(IMongoCollection<>.UpdateManyAsync)));
         Assert.Equal(
-            ((ErrorType?)Errors.Unavailable, expectedFilter.ToJson(), expectedUpdate.ToJson()),
-            (result.Error?.Type, DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)release[0]!).ToJson(), DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)release[1]!).ToJson()));
+            ((FailureType?)FailureTypes.Unavailable, expectedFilter.ToJson(), expectedUpdate.ToJson()),
+            (result.Failure?.Type, DoubledDatabase.Rendered((FilterDefinition<BsonDocument>)release[0]!).ToJson(), DoubledDatabase.Rendered((UpdateDefinition<BsonDocument>)release[1]!).ToJson()));
     }
 
     [Fact]

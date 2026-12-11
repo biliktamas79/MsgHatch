@@ -60,29 +60,29 @@ public sealed partial class SubscriptionEndpointsUnitTests
         { "read: tenant id with a control character", $"/subscriptions/{_anId}?tenantId=%01" },
     };
 
-    public static TheoryData<string, Error> ServerErrorRows => new()
+    public static TheoryData<string, Failure> ServerErrorRows => new()
     {
-        { "Unavailable", new Error(Errors.Unavailable, _storeText) },
-        { "Exception", new Error(Errors.Exception, _storeText) },
-        { "Conflict with an exception", new Error(Errors.Conflict, _storeText, new IOException(_storeText)) },
-        { "SerializationFailed with no exception", new Error(Errors.SerializationFailed, _storeText) },
+        { "Unavailable", new Failure(FailureTypes.Unavailable, _storeText) },
+        { "Exception", new Failure(FailureTypes.Exception, _storeText) },
+        { "Conflict with an exception", new Failure(FailureTypes.Conflict, _storeText, new IOException(_storeText)) },
+        { "SerializationFailed with no exception", new Failure(FailureTypes.SerializationFailed, _storeText) },
     };
 
-    public static TheoryData<string, ErrorType, int> ErrorRows => new()
+    public static TheoryData<string, FailureType, int> ErrorRows => new()
     {
-        { "ValidationFailed", Errors.ValidationFailed, 400 },
-        { "Rejected", Errors.Rejected, 403 },
-        { "NotFound", Errors.NotFound, 404 },
-        { "Conflict", Errors.Conflict, 409 },
-        { "Expired", Errors.Expired, 410 },
-        { "SerializationFailed", Errors.SerializationFailed, 500 },
-        { "TemplateInvalid", Errors.TemplateInvalid, 422 },
-        { "UnsupportedVersion", Errors.UnsupportedVersion, 500 },
-        { "RateLimited", Errors.RateLimited, 429 },
-        { "OperationCancelled", Errors.OperationCancelled, 499 },
-        { "Uninitialized", Errors.Uninitialized, 500 },
-        { "Exception", Errors.Exception, 500 },
-        { "Unavailable", Errors.Unavailable, 503 },
+        { "ValidationFailed", FailureTypes.ValidationFailed, 400 },
+        { "Rejected", FailureTypes.Rejected, 403 },
+        { "NotFound", FailureTypes.NotFound, 404 },
+        { "Conflict", FailureTypes.Conflict, 409 },
+        { "Expired", FailureTypes.Expired, 410 },
+        { "SerializationFailed", FailureTypes.SerializationFailed, 500 },
+        { "TemplateInvalid", FailureTypes.TemplateInvalid, 422 },
+        { "UnsupportedVersion", FailureTypes.UnsupportedVersion, 500 },
+        { "RateLimited", FailureTypes.RateLimited, 429 },
+        { "OperationCancelled", FailureTypes.OperationCancelled, 499 },
+        { "Uninitialized", FailureTypes.Uninitialized, 500 },
+        { "Exception", FailureTypes.Exception, 500 },
+        { "Unavailable", FailureTypes.Unavailable, 503 },
     };
 
     [Fact]
@@ -285,7 +285,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public async Task GetSubscription_ManagerError_GivesItsStatusWithAProblemWithTheErrorNameAndTheMemberErrorType(string row, ErrorType error, int status)
+    public async Task GetSubscription_ManagerError_GivesItsStatusWithAProblemWithTheErrorNameAndTheMemberErrorType(string row, FailureType error, int status)
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
@@ -296,23 +296,23 @@ public sealed partial class SubscriptionEndpointsUnitTests
 
         // Assert
         var problem = await EndpointHost.ProblemWithErrorTypeOf(response);
-        Assert.Equal((status, row, ErrorTypeBody.From(error)), (problem.Status, problem.Title, problem.ErrorType));
+        Assert.Equal((status, row, FailureTypeBody.From(error)), (problem.Status, problem.Title, problem.FailureType));
         await host.Manager.Received(1).GetSubscriptionAsync(Guid.Parse(_anId), Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [MemberData(nameof(ServerErrorRows))]
-    public async Task GetSubscription_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Error error)
+    public async Task GetSubscription_ServerError_GivesADetailWithNoMessageOfTheErrorAndItsErrorType_D367(string row, Failure error)
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<Subscription>.ForError(error)));
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<Subscription>.ForFailure(error)));
 
         // Act
         var problem = await EndpointHost.ProblemWithErrorTypeOf(await host.GetAsync($"/subscriptions/{_anId}"));
 
         // Assert
-        Assert.Equal((row, ErrorTypeBody.From(error.Type)), (row, problem.ErrorType));
+        Assert.Equal((row, FailureTypeBody.From(error.Type)), (row, problem.FailureType));
         Assert.DoesNotContain(_storeText, Assert.IsType<string>(problem.Detail), StringComparison.Ordinal);
     }
 
@@ -321,8 +321,8 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        var error = new Error(Errors.NotFound, $"The store has no subscription with the id {_anId}.");
-        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<Subscription>.ForError(error)));
+        var error = new Failure(FailureTypes.NotFound, $"The store has no subscription with the id {_anId}.");
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<Subscription>.ForFailure(error)));
 
         // Act
         var problem = await EndpointHost.ProblemWithErrorTypeOf(await host.GetAsync($"/subscriptions/{_anId}"));

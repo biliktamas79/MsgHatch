@@ -62,19 +62,19 @@ public class PlaceholderTemplateEnginePerfTests
     public void Cleanup() => _services.Dispose();
 
     [Benchmark(Baseline = true)]
-    public ErrorOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheHit() =>
+    public FailureOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheHit() =>
         _hits.PrepareAsync(_request, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheMiss() =>
+    public FailureOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheMiss() =>
         _misses.PrepareAsync(_request, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<string> RenderAsync_OnePart() =>
+    public FailureOr<string> RenderAsync_OnePart() =>
         _template.RenderAsync(_payload, _culture, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>> ComposeAsync_OneEmail() =>
+    public FailureOr<IReadOnlyList<FailureOr<EmailMessage>>> ComposeAsync_OneEmail() =>
         _composer.ComposeAsync(_message, _routes, default).GetAwaiter().GetResult();
 
     private IEnvelopeComposer<string, EmailMessage> ComposerOfTheSetup()

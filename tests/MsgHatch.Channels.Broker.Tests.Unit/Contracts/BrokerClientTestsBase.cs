@@ -85,26 +85,26 @@ public abstract class BrokerClientTestsBase<TClient>(TClient client, IBrokerClie
     public async Task PublishAsync_LibraryGivesATransientError_ReturnsTheErrorAsAValue()
     {
         // Arrange
-        Driver.Fails(Errors.Unavailable);
+        Driver.Fails(FailureTypes.Unavailable);
 
         // Act
         var result = await Client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
     public async Task PublishAsync_LibraryGivesAPermanentError_ReturnsTheErrorAsAValue()
     {
         // Arrange
-        Driver.Fails(Errors.Rejected);
+        Driver.Fails(FailureTypes.Rejected);
 
         // Act
         var result = await Client.PublishAsync(APublish(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Rejected, result.Error?.Type);
+        Assert.Equal(FailureTypes.Rejected, result.Failure?.Type);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public abstract class BrokerClientTestsBase<TClient>(TClient client, IBrokerClie
         var result = await Client.PublishAsync(APublish(), stop.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
     }
 
     protected static BrokerPublish APublish(object? payload = null, TenantId? tenant = null, IReadOnlyDictionary<string, string>? headers = null)

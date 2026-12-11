@@ -47,13 +47,13 @@ public sealed class NotificationHub(IServiceProvider services) : Hub
         var caller = HubCaller.Of(Context.User) ?? throw new HubException("The token has no valid tenant or user.");
         var missed = await services.GetRequiredService<NotificationHistory>()
             .GetMissedAsync(caller.Tenant, caller.User, await CompanyOfAsync(caller), lastMessageId, Context.ConnectionAborted);
-        return missed.IsError ? throw new HubException($"The missed notifications are not available: {missed.Error.Type.Name}") : missed.Value;
+        return missed.IsFailure ? throw new HubException($"The missed notifications are not available: {missed.Failure.Type.Name}") : missed.Value;
     }
 
     private async Task<CompanyId?> CompanyOfAsync(HubCaller caller)
     {
         var directory = services.GetRequiredKeyedService<IRecipientDirectory>(TenantKey.For(caller.Tenant));
         var users = await directory.GetUsersAsync([caller.User], Context.ConnectionAborted);
-        return users is { IsError: false, Value: [var profile] } ? profile.Company : null;
+        return users is { IsFailure: false, Value: [var profile] } ? profile.Company : null;
     }
 }

@@ -120,8 +120,8 @@ public sealed partial class EntityFrameworkMySqlStoreExtensionsUnitTests
 
         // Assert
         Assert.Equal(
-            (Errors.ValidationFailed, Errors.ValidationFailed, Errors.ValidationFailed, 3),
-            (inbox.Error?.Type, outbox.Error?.Type, registry.Error?.Type, missingTable.Opens));
+            (FailureTypes.ValidationFailed, FailureTypes.ValidationFailed, FailureTypes.ValidationFailed, 3),
+            (inbox.Failure?.Type, outbox.Failure?.Type, registry.Failure?.Type, missingTable.Opens));
     }
 
     [Fact]
@@ -137,6 +137,6 @@ public sealed partial class EntityFrameworkMySqlStoreExtensionsUnitTests
         var inbox = await new EntityFrameworkInboxStore(contexts, json).ClaimDueAsync(10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(30), Ct);
 
         // Assert
-        Assert.Equal(("MySqlException (1146)", (Exception)failure), (inbox.Error?.Message, inbox.Error?.Exception));
+        Assert.Equal(("MySqlException (1146)", (Exception)failure), (inbox.Failure?.Message, inbox.Failure?.Exception));
     }
 }

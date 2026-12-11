@@ -150,7 +150,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
         var accepted = await scope.ServiceProvider.GetRequiredService<INotificationService>().AcceptAsync(new TestEvent("text"), new MessageContext(Guid.NewGuid()), Ct);
 
         // Assert
-        Assert.Equal(Errors.NotFound, accepted.Error?.Type);
+        Assert.Equal(FailureTypes.NotFound, accepted.Failure?.Type);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed partial class EntityFrameworkStoreExtensionsUnitTests
         // Arrange
         await using var provider = await BuildWithHostContextAsync();
         await using var scope = provider.CreateAsyncScope();
-        _router.RouteAsync(Arg.Any<ReceivedMessage<TestEvent>>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([TestRoutes.ARoute()])));
+        _router.RouteAsync(Arg.Any<ReceivedMessage<TestEvent>>(), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([TestRoutes.ARoute()])));
 
         // Act
         var result = await scope.ServiceProvider.GetRequiredService<INotificationService>().ProcessAsync(new TestEvent("text"), new MessageContext(Guid.NewGuid()), Ct);

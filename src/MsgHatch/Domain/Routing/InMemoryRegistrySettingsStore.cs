@@ -15,25 +15,25 @@ public sealed class InMemoryRegistrySettingsStore : IRegistrySettingsStore
     private readonly Dictionary<MessageType, MessageTypeEntry> _messageTypes = [];
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)
+    public ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)
     {
         lock (_lock)
         {
-            return ValueTask.FromResult(ErrorOr<RegistryEntries>.ForValue(new RegistryEntries(
+            return ValueTask.FromResult(FailureOr<RegistryEntries>.ForValue(new RegistryEntries(
                 [.. _channels.Values.OrderBy(static entry => entry.Channel.Name, StringComparer.Ordinal)],
                 [.. _messageTypes.Values.OrderBy(static entry => entry.Type.Name, StringComparer.Ordinal)])));
         }
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(Save(_channels, entry.Channel, entry, entry.Revision, static stored => stored.Revision));
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
+    public ValueTask<Failure?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return ValueTask.FromResult(Save(
@@ -42,12 +42,12 @@ public sealed class InMemoryRegistrySettingsStore : IRegistrySettingsStore
     }
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) => Delete(_channels, channel);
+    public ValueTask<Failure?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) => Delete(_channels, channel);
 
     /// <inheritdoc />
-    public ValueTask<Error?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) => Delete(_messageTypes, type);
+    public ValueTask<Failure?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) => Delete(_messageTypes, type);
 
-    private Error? Save<TKey, TEntry>(Dictionary<TKey, TEntry> entries, TKey key, TEntry entry, int revision, Func<TEntry, int> revisionOf)
+    private Failure? Save<TKey, TEntry>(Dictionary<TKey, TEntry> entries, TKey key, TEntry entry, int revision, Func<TEntry, int> revisionOf)
         where TKey : notnull
     {
         lock (_lock)
@@ -55,8 +55,8 @@ public sealed class InMemoryRegistrySettingsStore : IRegistrySettingsStore
             var stored = entries.TryGetValue(key, out var current) ? revisionOf(current) : 0;
             if (stored != revision - 1)
             {
-                return new Error(
-                    Errors.Conflict,
+                return new Failure(
+                    FailureTypes.Conflict,
                     $"The stored revision of the entry {key} is {stored}, not the expected {revision - 1}. Read the entry again, and repeat the change.");
             }
 
@@ -65,13 +65,13 @@ public sealed class InMemoryRegistrySettingsStore : IRegistrySettingsStore
         }
     }
 
-    private ValueTask<Error?> Delete<TKey, TEntry>(Dictionary<TKey, TEntry> entries, TKey key)
+    private ValueTask<Failure?> Delete<TKey, TEntry>(Dictionary<TKey, TEntry> entries, TKey key)
         where TKey : notnull
     {
         lock (_lock)
         {
             entries.Remove(key);
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         }
     }
 }

@@ -20,7 +20,7 @@ public sealed partial class PlaceholderTemplateTestData : ITemplateTestData
     {
         Store = Substitute.For<ITemplateStore>();
         Store.FindAsync(default, default).ReturnsForAnyArgs(call =>
-            ValueTask.FromResult(ErrorOr<TemplateSource?>.ForValue(_templates.GetValueOrDefault(call.ArgAt<TemplateLookup>(0)))));
+            ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(_templates.GetValueOrDefault(call.ArgAt<TemplateLookup>(0)))));
     }
 
     public ITemplateStore Store { get; }

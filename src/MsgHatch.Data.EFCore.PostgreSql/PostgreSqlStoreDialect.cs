@@ -54,12 +54,12 @@ public sealed class PostgreSqlStoreDialect : IEntityFrameworkStoreDialect
     }
 
     /// <inheritdoc />
-    public ErrorType? ErrorTypeOf(DbException exception) => (exception as PostgresException)?.SqlState switch
+    public FailureType? FailureTypeOf(DbException exception) => (exception as PostgresException)?.SqlState switch
     {
         PostgresErrorCodes.InsufficientPrivilege or PostgresErrorCodes.InvalidAuthorizationSpecification or PostgresErrorCodes.InvalidPassword =>
-            Errors.Rejected,
+            FailureTypes.Rejected,
         PostgresErrorCodes.UndefinedTable or PostgresErrorCodes.UndefinedColumn or PostgresErrorCodes.StringDataRightTruncation =>
-            Errors.ValidationFailed,
+            FailureTypes.ValidationFailed,
         _ => null,
     };
 

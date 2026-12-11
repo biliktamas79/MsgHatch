@@ -16,17 +16,17 @@ internal sealed class SubscriptionCommandsLoggingWrapper(
     private string? Tenant => key.Tenant?.Value;
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<Subscription>> CreateAsync(SubscriptionDraft draft, CancellationToken ct)
+    public async ValueTask<FailureOr<Subscription>> CreateAsync(SubscriptionDraft draft, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.CreateAsync(draft, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.CreateFailed(
                 level, draft.Type.Name, draft.Channel?.Name, draft.Owner.Level, draft.Owner.Company?.Value, draft.Owner.User?.Value, Tenant,
-                elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -39,17 +39,17 @@ internal sealed class SubscriptionCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<Subscription>> UpdateAsync(Guid id, int expectedRevision, SubscriptionDraft draft, CancellationToken ct)
+    public async ValueTask<FailureOr<Subscription>> UpdateAsync(Guid id, int expectedRevision, SubscriptionDraft draft, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.UpdateAsync(id, expectedRevision, draft, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
+            var level = FailureLogLevels.For(result.Failure);
             logger.UpdateFailed(
                 level, id, draft.Type.Name, draft.Channel?.Name, draft.Owner.Company?.Value, draft.Owner.User?.Value, expectedRevision, Tenant,
-                elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+                elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -62,7 +62,7 @@ internal sealed class SubscriptionCommandsLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> DeleteAsync(Guid id, CancellationToken ct)
+    public async ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.DeleteAsync(id, ct);
@@ -73,7 +73,7 @@ internal sealed class SubscriptionCommandsLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.DeleteFailed(level, id, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
 

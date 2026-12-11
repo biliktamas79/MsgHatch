@@ -15,17 +15,17 @@ public interface ITenantQueries
     /// <param name="query">The limit of the page, 1 to 500, and the cursor.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// The page, <see cref="Errors.ValidationFailed"/> for a query that breaks <see cref="TenantEntryRules"/>,
-    /// <see cref="Errors.NotFound"/> for a host with no tenant registry store, or the error of the store.
+    /// The page, <see cref="FailureTypes.ValidationFailed"/> for a query that breaks <see cref="TenantEntryRules"/>,
+    /// <see cref="FailureTypes.NotFound"/> for a host with no tenant registry store, or the error of the store.
     /// </returns>
-    ValueTask<ErrorOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct);
+    ValueTask<FailureOr<TenantPage>> GetTenantsAsync(TenantQuery query, CancellationToken ct);
 
     /// <summary>Gives one tenant.</summary>
     /// <param name="tenant">The tenant.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// The entry, <see cref="Errors.NotFound"/> for an unknown tenant or for a host with no tenant registry store,
-    /// <see cref="Errors.ValidationFailed"/> for <c>default(TenantId)</c>, or the error of the store.
+    /// The entry, <see cref="FailureTypes.NotFound"/> for an unknown tenant or for a host with no tenant registry store,
+    /// <see cref="FailureTypes.ValidationFailed"/> for <c>default(TenantId)</c>, or the error of the store.
     /// </returns>
-    ValueTask<ErrorOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct);
+    ValueTask<FailureOr<TenantEntry>> GetTenantAsync(TenantId tenant, CancellationToken ct);
 }

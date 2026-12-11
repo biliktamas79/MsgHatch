@@ -94,7 +94,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     {
         // Arrange
         var cut = Render<LiveTrafficPage>();
-        WatchOf("north", null).Send(new Error(Errors.Unavailable));
+        WatchOf("north", null).Send(new Failure(FailureTypes.Unavailable));
         cut.WaitForAssertion(() => Assert.Equal("503", cut.Find("[data-error-code]").GetAttribute("data-error-code")));
 
         // Act
@@ -109,7 +109,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     public void Render_ErrorOfTheScopes_ShowsItsTextAndWatchesNothing()
     {
         // Arrange
-        _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<TrafficScope>>.ForError(new Error(Errors.Rejected))));
+        _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<TrafficScope>>.ForFailure(new Failure(FailureTypes.Rejected))));
 
         // Act
         var cut = Render<LiveTrafficPage>();
@@ -203,7 +203,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     {
         // Arrange
         var scopes = CallUntilTheClose.Of(
-            _queries.GetScopesAsync(Arg.Any<CancellationToken>()), ErrorOr<IReadOnlyList<TrafficScope>>.ForValue([new TrafficScope("north", CanWatchTenant: true, [])]));
+            _queries.GetScopesAsync(Arg.Any<CancellationToken>()), FailureOr<IReadOnlyList<TrafficScope>>.ForValue([new TrafficScope("north", CanWatchTenant: true, [])]));
         var cut = Render<LiveTrafficPage>();
         cut.WaitForAssertion(() => Assert.NotNull(scopes.Token));
 
@@ -215,8 +215,8 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         _queries.DidNotReceiveWithAnyArgs().WatchAsync(default, default, Arg.Any<CancellationToken>());
     }
 
-    private static ValueTask<ErrorOr<IReadOnlyList<TrafficScope>>> Scopes(params TrafficScope[] scopes) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
+    private static ValueTask<FailureOr<IReadOnlyList<TrafficScope>>> Scopes(params TrafficScope[] scopes) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
 
     private static TrafficSecond ASecond(int second, IReadOnlyList<ReceivedTraffic>? received = null, IReadOnlyList<OutgoingTraffic>? outgoing = null) =>
         new("north", null, _start.AddSeconds(second), received ?? [], outgoing ?? []);
@@ -269,7 +269,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     /// <summary>The items of one watch, which a test sends, and the end of the watch at its cancel, as the contract of D344 says.</summary>
     private sealed class Watch
     {
-        private readonly Channel<ErrorOr<TrafficSecond>> _items = Channel.CreateUnbounded<ErrorOr<TrafficSecond>>();
+        private readonly Channel<FailureOr<TrafficSecond>> _items = Channel.CreateUnbounded<FailureOr<TrafficSecond>>();
         private readonly Lock _gate = new();
         private TaskCompletionSource _idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -290,7 +290,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
             }
         }
 
-        public void Send(ErrorOr<TrafficSecond> item)
+        public void Send(FailureOr<TrafficSecond> item)
         {
             lock (_gate)
             {
@@ -303,11 +303,11 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
             }
         }
 
-        public void Send(TrafficSecond second) => Send(ErrorOr<TrafficSecond>.ForValue(second));
+        public void Send(TrafficSecond second) => Send(FailureOr<TrafficSecond>.ForValue(second));
 
-        public void Send(Error error) => Send(ErrorOr<TrafficSecond>.ForError(error));
+        public void Send(Failure error) => Send(FailureOr<TrafficSecond>.ForFailure(error));
 
-        public async IAsyncEnumerable<ErrorOr<TrafficSecond>> ItemsAsync([EnumeratorCancellation] CancellationToken ct)
+        public async IAsyncEnumerable<FailureOr<TrafficSecond>> ItemsAsync([EnumeratorCancellation] CancellationToken ct)
         {
             while (await NextOrNullAsync(ct) is { } item)
             {
@@ -317,7 +317,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
             Ended = true;
         }
 
-        private async Task<ErrorOr<TrafficSecond>?> NextOrNullAsync(CancellationToken ct)
+        private async Task<FailureOr<TrafficSecond>?> NextOrNullAsync(CancellationToken ct)
         {
             CompleteIdleWhenNoItemIsLeft();
             try

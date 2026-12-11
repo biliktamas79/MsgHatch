@@ -12,7 +12,7 @@ public interface IEmailClientTestDriver
     void Accepts(string providerMessageId);
 
     /// <summary>Makes the provider fail the next email, so that the client gives an error of the given type.</summary>
-    void Fails(ErrorType type);
+    void Fails(FailureType type);
 
     /// <summary>Makes the provider wait in the next send until its token is cancelled.</summary>
     void WaitsUntilCancelled();

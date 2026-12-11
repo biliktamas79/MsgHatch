@@ -8,7 +8,7 @@ namespace MsgHatch.Tests.Unit.TestTypes;
 /// <summary>Shared by the transport and dispatch tests: transport substitutes of one channel.</summary>
 public static class TestTransports
 {
-    public static ITransport For(ChannelId channel, ErrorOr<PublishReceipt>? result = null)
+    public static ITransport For(ChannelId channel, FailureOr<PublishReceipt>? result = null)
     {
         var transport = Substitute.For<ITransport>();
         transport.Channel.Returns(channel);
@@ -23,7 +23,7 @@ public static class TestTransports
         var transport = Substitute.For<ITransport>();
         transport.Channel.Returns(channel);
         transport.SendAsync(default!, default, default)
-            .ReturnsForAnyArgs(call => new ValueTask<ErrorOr<PublishReceipt>>(WaitUntilCancelledAsync(sendStarted, call.ArgAt<CancellationToken>(2))));
+            .ReturnsForAnyArgs(call => new ValueTask<FailureOr<PublishReceipt>>(WaitUntilCancelledAsync(sendStarted, call.ArgAt<CancellationToken>(2))));
         return transport;
     }
 
@@ -36,21 +36,21 @@ public static class TestTransports
         var transport = Substitute.For<ITransport>();
         transport.Channel.Returns(channel);
         transport.SendAsync(default!, default, default)
-            .ReturnsForAnyArgs(_ => new ValueTask<ErrorOr<PublishReceipt>>(WaitForTheEndAsync(sendStarted, end)));
+            .ReturnsForAnyArgs(_ => new ValueTask<FailureOr<PublishReceipt>>(WaitForTheEndAsync(sendStarted, end)));
         return transport;
     }
 
-    private static async Task<ErrorOr<PublishReceipt>> WaitForTheEndAsync(TaskCompletionSource sendStarted, Task end)
+    private static async Task<FailureOr<PublishReceipt>> WaitForTheEndAsync(TaskCompletionSource sendStarted, Task end)
     {
         sendStarted.TrySetResult();
         await end.WaitAsync(TestHost.HangGuard, TimeProvider.System);
-        return new Error(Errors.OperationCancelled);
+        return new Failure(FailureTypes.OperationCancelled);
     }
 
-    private static async Task<ErrorOr<PublishReceipt>> WaitUntilCancelledAsync(TaskCompletionSource sendStarted, CancellationToken ct)
+    private static async Task<FailureOr<PublishReceipt>> WaitUntilCancelledAsync(TaskCompletionSource sendStarted, CancellationToken ct)
     {
         sendStarted.TrySetResult();
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct);
-        return new Error(Errors.OperationCancelled);
+        return new Failure(FailureTypes.OperationCancelled);
     }
 }

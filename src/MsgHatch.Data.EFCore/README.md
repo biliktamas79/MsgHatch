@@ -104,7 +104,7 @@ With no save, nothing is stored. An event id that is stored fails the save with 
 
 A claim takes the due messages in the order of their due time, and then in the order of their add. The store reads the due candidates with a LINQ query, and claims those that are still pending and due with one `ExecuteUpdate` and a new claim token. When another dispatcher took a candidate first, the store reads the next candidates, until it has the maximum count or no due message is left.
 
-Each claim adds 1 to the column `ClaimCount` of a claimed message, in the statement of the claim, and a release subtracts 1 (D515). The dispatch loops of `MsgHatch` read the count: a message with more than 5 claims with no recorded try ends with `Errors.TooManyClaims`, with no send and no pipeline run (D514).
+Each claim adds 1 to the column `ClaimCount` of a claimed message, in the statement of the claim, and a release subtracts 1 (D515). The dispatch loops of `MsgHatch` read the count: a message with more than 5 claims with no recorded try ends with `FailureTypes.TooManyClaims`, with no send and no pipeline run (D514).
 
 ## Collation
 
@@ -116,12 +116,12 @@ The columns `Content`, `Trace`, `Tries`, and `DisabledChannels` hold JSON docume
 
 ## Errors
 
-A store gives each failure as an `Error` value. It classifies an exception in this order, and the first result that is not null wins:
+A store gives each failure as a `Failure` value. It classifies an exception in this order, and the first result that is not null wins:
 
-1. A cancelled token gives `Errors.OperationCancelled`.
+1. A cancelled token gives `FailureTypes.OperationCancelled`.
 2. The exception classifiers of the host, in the order of their registration.
-3. The dialect of the provider package. The SQL Server and PostgreSQL packages give `Errors.Rejected` for a missing permission or a failed login, and `Errors.ValidationFailed` for a missing table or column and for a value that is too long.
-4. The built-in mapping: `Errors.Unavailable` for each other database failure, and `Errors.SerializationFailed` for a stored value that a person changed into an invalid value.
+3. The dialect of the provider package. The SQL Server and PostgreSQL packages give `FailureTypes.Rejected` for a missing permission or a failed login, and `FailureTypes.ValidationFailed` for a missing table or column and for a value that is too long.
+4. The built-in mapping: `FailureTypes.Unavailable` for each other database failure, and `FailureTypes.SerializationFailed` for a stored value that a person changed into an invalid value.
 
 The client of a classifier is the context of the stores, so `IExceptionClassifier<MsgHatchDbContext>` serves the inbox, the outbox, and the registry settings. A type that is not transient stops the retries of the message. For example, a classifier that rejects a write to a read-only SQLite file:
 
@@ -138,8 +138,8 @@ public sealed class SqliteReadOnlyClassifier : IExceptionClassifier<MsgHatchDbCo
 {
     private const int _readOnly = 8;
 
-    public ErrorType? Classify(Exception exception) =>
-        exception.GetBaseException() is SqliteException { SqliteErrorCode: _readOnly } ? Errors.Rejected : null;
+    public FailureType? Classify(Exception exception) =>
+        exception.GetBaseException() is SqliteException { SqliteErrorCode: _readOnly } ? FailureTypes.Rejected : null;
 }
 ```
 

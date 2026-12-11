@@ -9,7 +9,7 @@ namespace MsgHatch.Caching.Hybrid;
 /// The tenant cache backend on <see cref="HybridCache"/> (D412, D413). It keeps each list in a
 /// <see cref="HybridCacheTenantListEntry"/>, which a distributed level of HybridCache stores in the format of the cached tenants.
 /// The key of each entry ends with the version of that format. Each exception of HybridCache becomes an
-/// <see cref="Error"/>. It is thread-safe.
+/// <see cref="Failure"/>. It is thread-safe.
 /// </summary>
 /// <param name="cache">The HybridCache of the host.</param>
 public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBackend
@@ -20,12 +20,12 @@ public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBa
     };
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TenantEntry>?>> TryGetTenantListAsync(string key, CancellationToken ct)
     {
         try
         {
             var entry = await cache.GetOrCreateAsync(TenantCacheFormat.KeyOf(key), static _ => ValueTask.FromResult<HybridCacheTenantListEntry?>(null), _readOnly, null, ct);
-            return ErrorOr<IReadOnlyList<TenantEntry>?>.ForValue(entry?.Tenants);
+            return FailureOr<IReadOnlyList<TenantEntry>?>.ForValue(entry?.Tenants);
         }
         catch (Exception exception)
         {
@@ -34,7 +34,7 @@ public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBa
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
+    public async ValueTask<Failure?> SetTenantListAsync(string key, IReadOnlyList<TenantEntry> tenants, TimeSpan expiration, CancellationToken ct)
     {
         try
         {
@@ -48,7 +48,7 @@ public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBa
     }
 
     /// <inheritdoc />
-    public async ValueTask<Error?> RemoveAsync(string key, CancellationToken ct)
+    public async ValueTask<Failure?> RemoveAsync(string key, CancellationToken ct)
     {
         try
         {
@@ -61,8 +61,8 @@ public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBa
         }
     }
 
-    private static Error ErrorOf(Exception exception, CancellationToken ct) =>
+    private static Failure ErrorOf(Exception exception, CancellationToken ct) =>
         exception is OperationCanceledException && ct.IsCancellationRequested
-            ? new Error(Errors.OperationCancelled, "The HybridCache call was cancelled.", exception)
-            : new Error(Errors.Unavailable, $"HybridCache failed with {exception.GetType().Name}.", exception);
+            ? new Failure(FailureTypes.OperationCancelled, "The HybridCache call was cancelled.", exception)
+            : new Failure(FailureTypes.Unavailable, $"HybridCache failed with {exception.GetType().Name}.", exception);
 }

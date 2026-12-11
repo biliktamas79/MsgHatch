@@ -52,7 +52,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
         var error = await CompletedAsync(Signal.WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
         var error = await Signal.NotifyAsync(_topic, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
 
         // Assert
         Assert.True(wait.IsCompleted);
-        Assert.Equal((Errors.Unavailable, 1), ((await wait)?.Type, _broker.Connections));
+        Assert.Equal((FailureTypes.Unavailable, 1), ((await wait)?.Type, _broker.Connections));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
         var error = await CompletedAsync(Signal.WaitAsync(_topic, Ct));
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
         var warning = Assert.Single(_host.LogRecords(), static record => record.Id.Id == _noConnection);
         Assert.Equal(LogLevel.Warning, warning.Level);
     }
@@ -144,7 +144,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
         await cancel.CancelAsync();
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, (await CompletedAsync(wait))?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, (await CompletedAsync(wait))?.Type);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
 
         // Assert
         Assert.True(wait.IsCompleted);
-        Assert.Equal((Errors.Unavailable, 0), ((await wait)?.Type, _broker.Connections));
+        Assert.Equal((FailureTypes.Unavailable, 0), ((await wait)?.Type, _broker.Connections));
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
         await Task.Delay(_timeForALateWarning, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 0), (error?.Type, logs.GetSnapshot().Count(static record => record.Id.Id == _noConnection)));
+        Assert.Equal((FailureTypes.Unavailable, 0), (error?.Type, logs.GetSnapshot().Count(static record => record.Id.Id == _noConnection)));
     }
 
     private static ServiceProvider HostOn(int brokerPort, FakeTimeProvider time)
@@ -187,7 +187,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
         return services.Build();
     }
 
-    private static Task<Error?> CompletedAsync(ValueTask<Error?> wait) =>
+    private static Task<Failure?> CompletedAsync(ValueTask<Failure?> wait) =>
         wait.AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
     private static async Task UntilAsync(Func<bool> condition)

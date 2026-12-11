@@ -115,7 +115,7 @@ public sealed class ChannelHistoryDialogUnitTests : RegistryPageContext
     public void Render_HistoryUnavailable_ShowsTheTextOfTheErrorAndNoBar()
     {
         // Arrange
-        Queries.GetChannelHistoryAsync(Email, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelState>>(Errors.Unavailable));
+        Queries.GetChannelHistoryAsync(Email, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelState>>(FailureTypes.Unavailable));
 
         // Act
         var cut = RenderDialog(Channels[0]);

@@ -25,9 +25,9 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
 
     public static TheoryData<int, LogLevel> LevelRows => new()
     {
-        { Errors.Unavailable.Code, LogLevel.Warning },
-        { Errors.Conflict.Code, LogLevel.Error },
-        { Errors.OperationCancelled.Code, LogLevel.Information },
+        { FailureTypes.Unavailable.Code, LogLevel.Warning },
+        { FailureTypes.Conflict.Code, LogLevel.Error },
+        { FailureTypes.OperationCancelled.Code, LogLevel.Information },
     };
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     public async Task VerifyAsync_ErrorOfTheDirectoryForAType_LogsTheType_D37()
     {
         // Arrange
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(new Error(Errors.Unavailable)));
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(new Failure(FailureTypes.Unavailable)));
         await using var scope = provider.CreateAsyncScope();
         var request = _request with { Type = new MessageType("A") };
 
@@ -86,7 +86,7 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     public async Task VerifyAsync_ErrorOfTheDirectory_ReturnsItAndLogsAWarningWithItsEventId()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(error));
         await using var scope = provider.CreateAsyncScope();
 
@@ -95,7 +95,7 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
 
         // Assert
         var record = Assert.Single(VerifierRecords(provider));
-        Assert.Equal((true, LogLevel.Warning, 1137), (ReferenceEquals(error, returned.Error), record.Level, record.Id.Id));
+        Assert.Equal((true, LogLevel.Warning, 1137), (ReferenceEquals(error, returned.Failure), record.Level, record.Id.Id));
     }
 
     [Theory]
@@ -103,8 +103,8 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     public async Task VerifyAsync_ErrorOfTheDirectory_LogsTheLevelOfTheError(int errorCode, LogLevel level)
     {
         // Arrange
-        var errorType = new[] { Errors.Unavailable, Errors.Conflict, Errors.OperationCancelled }.Single(type => type.Code == errorCode);
-        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(new Error(errorType)));
+        var errorType = new[] { FailureTypes.Unavailable, FailureTypes.Conflict, FailureTypes.OperationCancelled }.Single(type => type.Code == errorCode);
+        await using var provider = ManagerHost.Build(TestHost.NewFakeTime(), directory: AFailingDirectory(new Failure(errorType)));
         await using var scope = provider.CreateAsyncScope();
 
         // Act
@@ -162,10 +162,10 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
     private static List<FakeLogRecord> VerifierRecords(IServiceProvider provider) =>
         [.. provider.LogRecords().Where(static record => record.Id.Id is 1136 or 1137)];
 
-    private static IRecipientDirectory AFailingDirectory(Error error)
+    private static IRecipientDirectory AFailingDirectory(Failure error)
     {
         var directory = Substitute.For<IRecipientDirectory>();
-        directory.GetUsersAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<UserProfile>>.ForError(error)));
+        directory.GetUsersAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<UserProfile>>.ForFailure(error)));
         return directory;
     }
 }

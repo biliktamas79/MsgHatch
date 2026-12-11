@@ -11,7 +11,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     IInboxDispatchStore inner, ILogger<InboxDispatchStoreLoggingWrapper> logger, TimeProvider time) : IInboxDispatchStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
+    public async ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -21,7 +21,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
+    public async ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.CompleteAsync(message, triedAtUtc, ct);
@@ -30,7 +30,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> FailAsync(
+    public async ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
@@ -40,16 +40,16 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.ReleaseAsync(messages, nowUtc, ct);
-        LogManagement(nameof(ReleaseAsync), result.Error, result.IsError ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
+        LogManagement(nameof(ReleaseAsync), result.Failure, result.IsFailure ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.DeleteTestDataAsync(ct);
@@ -58,16 +58,16 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
-        LogManagement(nameof(PurgeAsync), result.Error, result.IsError ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
+        LogManagement(nameof(PurgeAsync), result.Failure, result.IsFailure ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<Error?> CheckHealthAsync(CancellationToken ct)
+    public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var error = await inner.CheckHealthAsync(ct);
@@ -75,12 +75,12 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         return error;
     }
 
-    private void LogClaim(ErrorOr<ClaimResult<ReceivedMessage>> result, double elapsedMs)
+    private void LogClaim(FailureOr<ClaimResult<ReceivedMessage>> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.ClaimFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.ClaimFailed(level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {
@@ -88,7 +88,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         }
     }
 
-    private void LogRecord(string operation, ReceivedMessage message, Error? error, double elapsedMs)
+    private void LogRecord(string operation, ReceivedMessage message, Failure? error, double elapsedMs)
     {
         if (error is null)
         {
@@ -97,14 +97,14 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         }
         else
         {
-            var level = error.Type == Errors.Conflict ? LogLevel.Information : ErrorLogLevels.For(error);
+            var level = error.Type == FailureTypes.Conflict ? LogLevel.Information : FailureLogLevels.For(error);
             logger.RecordFailed(
                 level, operation, message.Delivery.Id, message.Type.Name, message.Tenant?.Value, message.Flags,
                 elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
-    private void LogManagement(string operation, Error? error, int count, double elapsedMs)
+    private void LogManagement(string operation, Failure? error, int count, double elapsedMs)
     {
         if (error is null)
         {
@@ -112,17 +112,17 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
         }
         else
         {
-            var level = ErrorLogLevels.For(error);
+            var level = FailureLogLevels.For(error);
             logger.ManagementFailed(level, operation, elapsedMs, error.Type.Code, error.Type.Name, error.Message, error.Exception);
         }
     }
 
-    private void LogDeleteTestData(ErrorOr<int> result, double elapsedMs)
+    private void LogDeleteTestData(FailureOr<int> result, double elapsedMs)
     {
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.DeleteTestDataFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message, result.Error.Exception);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.DeleteTestDataFailed(level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message, result.Failure.Exception);
         }
         else
         {

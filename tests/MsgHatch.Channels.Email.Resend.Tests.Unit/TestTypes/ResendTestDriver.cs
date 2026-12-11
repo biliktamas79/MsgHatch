@@ -12,7 +12,7 @@ public sealed class ResendTestDriver : IEmailClientTestDriver
     public void Accepts(string providerMessageId) =>
         Api.RespondsWith(HttpStatusCode.OK, $$"""{"id":"{{providerMessageId}}"}""");
 
-    public void Fails(ErrorType type) =>
+    public void Fails(FailureType type) =>
         Api.RespondsWith((HttpStatusCode)StatusOf(type), FakeResendApi.ErrorBody(StatusOf(type), NameOf(type), "The request failed."));
 
     public void WaitsUntilCancelled() => Api.WaitsUntilCancelled();
@@ -22,10 +22,10 @@ public sealed class ResendTestDriver : IEmailClientTestDriver
     public void CannotSend() =>
         Api.RespondsWith(HttpStatusCode.ServiceUnavailable, FakeResendApi.ErrorBody(503, "service_unavailable", "API is temporarily unavailable"));
 
-    private static int StatusOf(ErrorType type) =>
-        type == Errors.Rejected ? 422
-        : type == Errors.Unavailable ? 503
+    private static int StatusOf(FailureType type) =>
+        type == FailureTypes.Rejected ? 422
+        : type == FailureTypes.Unavailable ? 503
         : throw new ArgumentOutOfRangeException(nameof(type), type.Name, "The driver has no Resend response for this error type.");
 
-    private static string NameOf(ErrorType type) => type == Errors.Rejected ? "missing_required_field" : "service_unavailable";
+    private static string NameOf(FailureType type) => type == FailureTypes.Rejected ? "missing_required_field" : "service_unavailable";
 }

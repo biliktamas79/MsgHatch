@@ -101,22 +101,22 @@
         return RendererInfo.IsInteractive ? _list.LoadAsync() : Task.CompletedTask;
     }
 
-    private async Task<ErrorOr<MessagePage<ReceivedMessageSummary>>> ReadAsync(MessageCursor? after)
+    private async Task<FailureOr<MessagePage<ReceivedMessageSummary>>> ReadAsync(MessageCursor? after)
     {
         var query = _filters.ToInboxQuery(_limit, after);
-        return query.IsError ? query.Error : await Queries.GetReceivedMessagesAsync(query.Value, _life.Token);
+        return query.IsFailure ? query.Failure : await Queries.GetReceivedMessagesAsync(query.Value, _life.Token);
     }
 
-    private async Task<ErrorOr<DeliveryActionResult>> RetryAsync()
+    private async Task<FailureOr<DeliveryActionResult>> RetryAsync()
     {
         var query = _filters.ToInboxQuery(_limit, after: null);
-        return query.IsError ? query.Error : await Commands.RetryReceivedAsync(query.Value, _life.Token);
+        return query.IsFailure ? query.Failure : await Commands.RetryReceivedAsync(query.Value, _life.Token);
     }
 
-    private async Task<ErrorOr<DeliveryActionResult>> CancelAsync()
+    private async Task<FailureOr<DeliveryActionResult>> CancelAsync()
     {
         var query = _filters.ToInboxQuery(_limit, after: null);
-        return query.IsError ? query.Error : await Commands.CancelReceivedAsync(query.Value, _life.Token);
+        return query.IsFailure ? query.Failure : await Commands.CancelReceivedAsync(query.Value, _life.Token);
     }
 
     /// <summary>Cancels the calls of the page when it closes (D384).</summary>

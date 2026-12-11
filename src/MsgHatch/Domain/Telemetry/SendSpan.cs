@@ -41,7 +41,7 @@ internal readonly struct SendSpan : IDisposable
         return new SendSpan(activity);
     }
 
-    public void Finish(PublishOutcome outcome, Error? error)
+    public void Finish(PublishOutcome outcome, Failure? error)
     {
         if (_activity is not { IsAllDataRequested: true })
         {

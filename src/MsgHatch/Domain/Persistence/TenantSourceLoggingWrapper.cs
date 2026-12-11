@@ -14,15 +14,15 @@ internal sealed class TenantSourceLoggingWrapper(
     ITenantSource inner, ILogger<TenantSourceLoggingWrapper> logger, TimeProvider time) : ITenantSource
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)
+    public async ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.GetTenantsAsync(ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.TenantsReadFailed(level, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.TenantsReadFailed(level, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {
@@ -33,15 +33,15 @@ internal sealed class TenantSourceLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public async ValueTask<ErrorOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
+    public async ValueTask<FailureOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
     {
         var started = time.GetTimestamp();
         var result = await inner.ContainsAsync(tenant, ct);
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
-        if (result.IsError)
+        if (result.IsFailure)
         {
-            var level = ErrorLogLevels.For(result.Error);
-            logger.TenantLookupFailed(level, tenant.Value, elapsedMs, result.Error.Type.Code, result.Error.Type.Name, result.Error.Message);
+            var level = FailureLogLevels.For(result.Failure);
+            logger.TenantLookupFailed(level, tenant.Value, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name, result.Failure.Message);
         }
         else
         {

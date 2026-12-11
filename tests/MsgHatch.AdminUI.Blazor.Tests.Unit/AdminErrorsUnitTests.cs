@@ -6,9 +6,9 @@ public sealed class AdminErrorsUnitTests
 {
     public static TheoryData<int, string> FixedTextRows => new()
     {
-        { Errors.Rejected.Code, AdminErrors.RejectedText },
-        { Errors.Unavailable.Code, AdminErrors.UnavailableText },
-        { Errors.Conflict.Code, AdminErrors.ConflictText },
+        { FailureTypes.Rejected.Code, AdminErrors.RejectedText },
+        { FailureTypes.Unavailable.Code, AdminErrors.UnavailableText },
+        { FailureTypes.Conflict.Code, AdminErrors.ConflictText },
     };
 
     [Theory]
@@ -16,7 +16,7 @@ public sealed class AdminErrorsUnitTests
     public void TextOf_RejectedUnavailableOrConflict_GivesTheFixedTextAndNotTheMessage(int code, string expected)
     {
         // Act
-        var text = AdminErrors.TextOf(new Error(Errors.Find(code)!, "The message of the server."));
+        var text = AdminErrors.TextOf(new Failure(FailureTypes.Find(code)!, "The message of the server."));
 
         // Assert
         Assert.Equal(expected, text);
@@ -29,7 +29,7 @@ public sealed class AdminErrorsUnitTests
         const string message = "The part is not a name.";
 
         // Act
-        var text = AdminErrors.TextOf(new Error(Errors.ValidationFailed, message));
+        var text = AdminErrors.TextOf(new Failure(FailureTypes.ValidationFailed, message));
 
         // Assert
         Assert.Equal(message, text);
@@ -39,10 +39,10 @@ public sealed class AdminErrorsUnitTests
     public void TextOf_OtherErrorWithNoMessage_GivesTheNameOfItsType()
     {
         // Act
-        var text = AdminErrors.TextOf(new Error(Errors.NotFound));
+        var text = AdminErrors.TextOf(new Failure(FailureTypes.NotFound));
 
         // Assert
-        Assert.Equal(nameof(Errors.NotFound), text);
+        Assert.Equal(nameof(FailureTypes.NotFound), text);
     }
 
     [Fact]

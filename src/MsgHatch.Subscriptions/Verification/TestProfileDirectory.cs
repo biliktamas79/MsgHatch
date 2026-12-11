@@ -9,16 +9,16 @@ namespace MsgHatch.Subscriptions.Verification;
 /// </summary>
 internal sealed class TestProfileDirectory(IRecipientDirectory directory, UserProfile testProfile) : IRecipientDirectory
 {
-    public async ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetUsersAsync(IReadOnlyList<UserId> users, CancellationToken ct) =>
         WithTheTestProfile(await directory.GetUsersAsync(users, ct));
 
-    public async ValueTask<ErrorOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
+    public async ValueTask<FailureOr<IReadOnlyList<UserProfile>>> GetCompanyUsersAsync(CompanyId company, CancellationToken ct) =>
         WithTheTestProfile(await directory.GetCompanyUsersAsync(company, ct));
 
-    public ValueTask<ErrorOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) => directory.GetCompanyAsync(company, ct);
+    public ValueTask<FailureOr<CompanyProfile?>> GetCompanyAsync(CompanyId company, CancellationToken ct) => directory.GetCompanyAsync(company, ct);
 
-    private ErrorOr<IReadOnlyList<UserProfile>> WithTheTestProfile(ErrorOr<IReadOnlyList<UserProfile>> users) =>
-        users.IsError
-            ? users.Error
-            : ErrorOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Value.Select(user => user.Id == testProfile.Id ? testProfile : user)]);
+    private FailureOr<IReadOnlyList<UserProfile>> WithTheTestProfile(FailureOr<IReadOnlyList<UserProfile>> users) =>
+        users.IsFailure
+            ? users.Failure
+            : FailureOr<IReadOnlyList<UserProfile>>.ForValue([.. users.Value.Select(user => user.Id == testProfile.Id ? testProfile : user)]);
 }

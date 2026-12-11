@@ -36,7 +36,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         // Assert
         var record = Assert.Single(host.Server.LogRecords(), static r => r.Id.Id == _notifyFailed);
         Assert.Equal(
-            ((Error?)null, LogLevel.Warning, Code(Errors.Exception), (Exception?)thrown),
+            ((Failure?)null, LogLevel.Warning, Code(FailureTypes.Exception), (Exception?)thrown),
             (error, record.Level, record.GetStructuredStateValue("ErrorCode"), record.Exception));
     }
 
@@ -46,7 +46,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         // Arrange
         await using var host = await StartWithTheDoublesAsync();
         AChannelThatComesUp();
-        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
 
         // Act
         var error = await host.Service(TenantKey.None).ResumeChannelAsync(TestChannel.Id, Ct);
@@ -54,7 +54,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         // Assert
         var record = Assert.Single(host.Server.LogRecords(), static r => r.Id.Id == _notifyFailed);
         Assert.Equal(
-            ((Error?)null, nameof(IDeliveryCommands.ResumeChannelAsync), DispatchTopic.ForChannel(TestChannel.Id).Name, Code(Errors.Unavailable)),
+            ((Failure?)null, nameof(IDeliveryCommands.ResumeChannelAsync), DispatchTopic.ForChannel(TestChannel.Id).Name, Code(FailureTypes.Unavailable)),
             (error, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Topic"), record.GetStructuredStateValue("ErrorCode")));
     }
 
@@ -65,7 +65,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         await using var host = await StartWithTheDoublesAsync();
         AChannelThatComesUp();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs<ValueTask<Error?>>(_ =>
+        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs<ValueTask<Failure?>>(_ =>
         {
             caller.Cancel();
             throw new OperationCanceledException(caller.Token);
@@ -76,7 +76,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
 
         // Assert
         var record = Assert.Single(host.Server.LogRecords(), static r => r.Id.Id == _notifyFailed);
-        Assert.Equal(Code(Errors.OperationCancelled), record.GetStructuredStateValue("ErrorCode"));
+        Assert.Equal(Code(FailureTypes.OperationCancelled), record.GetStructuredStateValue("ErrorCode"));
     }
 
     [Fact]
@@ -102,8 +102,8 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         var onSecond = ASummary("Test:OtherEnvelope") with { Channel = TestChannel.SecondId };
         _doubles.Outbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, ASummary(), onSecond));
         _doubles.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(1), Changed(1));
-        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs<ValueTask<Error?>>(
-            _ => throw new InvalidOperationException("signal"), _ => ValueTask.FromResult<Error?>(null));
+        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs<ValueTask<Failure?>>(
+            _ => throw new InvalidOperationException("signal"), _ => ValueTask.FromResult<Failure?>(null));
 
         // Act
         var result = await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct);
@@ -121,7 +121,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         await using var host = await StartWithTheDoublesAsync();
         _doubles.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, AReceivedSummary()));
         _doubles.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(1));
-        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
 
         // Act
         var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
@@ -146,7 +146,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
         await _doubles.Signal.Received(1).NotifyAsync(DispatchTopic.Inbox, Arg.Any<CancellationToken>());
     }
 
@@ -161,20 +161,20 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 0), (result.Error?.Type, _doubles.Signal.ReceivedCalls().Count()));
+        Assert.Equal((FailureTypes.Unavailable, 0), (result.Failure?.Type, _doubles.Signal.ReceivedCalls().Count()));
     }
 
     protected override ValueTask<IRegistryQueriesTestHost<IDeliveryCommands>> StartAsync(Action<IServiceCollection> addServerServices) =>
         InProcessRegistryQueriesHost.StartAsync<IDeliveryCommands>(addServerServices);
 
-    private static string Code(ErrorType type) => type.Code.ToString(CultureInfo.InvariantCulture);
+    private static string Code(FailureType type) => type.Code.ToString(CultureInfo.InvariantCulture);
 
-    private static ValueTask<ErrorOr<MessagePage<ReceivedMessageSummary>>> UnavailablePage() =>
-        ValueTask.FromResult(ErrorOr<MessagePage<ReceivedMessageSummary>>.ForError(new Error(Errors.Unavailable)));
+    private static ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> UnavailablePage() =>
+        ValueTask.FromResult(FailureOr<MessagePage<ReceivedMessageSummary>>.ForFailure(new Failure(FailureTypes.Unavailable)));
 
     private ValueTask<IRegistryQueriesTestHost<IDeliveryCommands>> StartWithTheDoublesAsync() =>
         StartAsync(services => _doubles.AddTo(services));
 
     private void AChannelThatComesUp() =>
-        _doubles.OutboxDispatch.SetChannelUpAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<bool>.ForValue(true)));
+        _doubles.OutboxDispatch.SetChannelUpAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<bool>.ForValue(true)));
 }

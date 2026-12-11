@@ -18,30 +18,30 @@ public sealed class TemplateApiClientParityUnitTests
 {
     private static readonly MessageType _type = new("Parity");
 
-    private static readonly Dictionary<string, Func<ITemplateQueries, ITemplateCommands, Task<Error?>>> _operations = new()
+    private static readonly Dictionary<string, Func<ITemplateQueries, ITemplateCommands, Task<Failure?>>> _operations = new()
     {
-        ["a read of a missing template"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup("hu"), Ct)).Error,
-        ["a read with an unknown language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup("xx"), Ct)).Error,
-        ["a read with an empty language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(""), Ct)).Error,
-        ["a read with a part that is not a name"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(part: "sub ject"), Ct)).Error,
-        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery(_type, ""), Ct)).Error,
+        ["a read of a missing template"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup("hu"), Ct)).Failure,
+        ["a read with an unknown language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup("xx"), Ct)).Failure,
+        ["a read with an empty language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(""), Ct)).Failure,
+        ["a read with a part that is not a name"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(part: "sub ject"), Ct)).Failure,
+        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery(_type, ""), Ct)).Failure,
         ["a check of a message type with no registration"] = static async (queries, _) =>
-            (await queries.CheckTemplateAsync(ALookup() with { Type = new("Unregistered") }, "Text", Ct)).Error,
-        ["a check of a part that no registration declares"] = static async (queries, _) => (await queries.CheckTemplateAsync(ALookup(part: "footer"), "Text", Ct)).Error,
+            (await queries.CheckTemplateAsync(ALookup() with { Type = new("Unregistered") }, "Text", Ct)).Failure,
+        ["a check of a part that no registration declares"] = static async (queries, _) => (await queries.CheckTemplateAsync(ALookup(part: "footer"), "Text", Ct)).Failure,
         ["a preview of a message type with no registration"] = static async (queries, _) =>
-            (await queries.PreviewTemplateAsync(ALookup() with { Type = new("Unregistered") }, "Text", Ct)).Error,
-        ["a preview of a part that no registration declares"] = static async (queries, _) => (await queries.PreviewTemplateAsync(ALookup(part: "footer"), "Text", Ct)).Error,
-        ["a preview with an unknown language"] = static async (queries, _) => (await queries.PreviewTemplateAsync(ALookup("xx"), "Text", Ct)).Error,
+            (await queries.PreviewTemplateAsync(ALookup() with { Type = new("Unregistered") }, "Text", Ct)).Failure,
+        ["a preview of a part that no registration declares"] = static async (queries, _) => (await queries.PreviewTemplateAsync(ALookup(part: "footer"), "Text", Ct)).Failure,
+        ["a preview with an unknown language"] = static async (queries, _) => (await queries.PreviewTemplateAsync(ALookup("xx"), "Text", Ct)).Failure,
         ["a preview of a text with an unknown placeholder"] = static async (queries, _) =>
-            (await queries.PreviewTemplateAsync(ALookup(), "Order of {{Nmae}}", Ct)).Error,
+            (await queries.PreviewTemplateAsync(ALookup(), "Order of {{Nmae}}", Ct)).Failure,
         ["a save of a text with an unknown placeholder"] = static async (_, commands) =>
-            (await commands.SaveTemplateAsync(ALookup(), "Order of {{Nmae}}", 0, Ct)).Error,
+            (await commands.SaveTemplateAsync(ALookup(), "Order of {{Nmae}}", 0, Ct)).Failure,
         ["a save of a text that is too long"] = static async (_, commands) =>
-            (await commands.SaveTemplateAsync(ALookup(), new string('x', 1_000_001), 0, Ct)).Error,
-        ["a save of a new template that is stored"] = static async (_, commands) => (await commands.SaveTemplateAsync(ALookup(), "Second", 0, Ct)).Error,
+            (await commands.SaveTemplateAsync(ALookup(), new string('x', 1_000_001), 0, Ct)).Failure,
+        ["a save of a new template that is stored"] = static async (_, commands) => (await commands.SaveTemplateAsync(ALookup(), "Second", 0, Ct)).Failure,
         ["a delete with a company id with a control character"] = static async (_, commands) =>
             await commands.DeleteTemplateAsync(ALookup(scope: "acme\u0001"), Ct),
-        ["a read of the tenant t1 with no template store"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(), Ct)).Error,
+        ["a read of the tenant t1 with no template store"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(), Ct)).Failure,
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

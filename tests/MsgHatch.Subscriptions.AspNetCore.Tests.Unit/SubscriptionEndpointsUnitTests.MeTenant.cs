@@ -84,7 +84,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         // Arrange
         await using var host = await EndpointHost.StartAsync(
             EndpointHost.WithSignedInUser,
-            services: static services => services.AddSingleton(ASourceThatFails(new Error(Errors.Unavailable, "The tenant database is down."))));
+            services: static services => services.AddSingleton(ASourceThatFails(new Failure(FailureTypes.Unavailable, "The tenant database is down."))));
 
         // Act
         var problem = await EndpointHost.ProblemOf(await host.GetAsync("/subscriptions/me", user: "1", tenant: EndpointHost.T2.Value));

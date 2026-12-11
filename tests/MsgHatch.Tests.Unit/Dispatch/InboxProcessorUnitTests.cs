@@ -151,9 +151,9 @@ public sealed partial class InboxProcessorUnitTests
             _ =>
             {
                 stop.Cancel();
-                return ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(new Error(Errors.OperationCancelled));
+                return ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(new Failure(FailureTypes.OperationCancelled));
             },
-            _ => ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([])));
+            _ => ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([])));
         await using var provider = Build();
         var message = await AddAsync(provider, AMessage());
         var processor = provider.GetRequiredService<IInboxProcessor>();
@@ -180,7 +180,7 @@ public sealed partial class InboxProcessorUnitTests
         store.CompleteAsync(message, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             cancelledAtTheComplete.Enqueue(call.ArgAt<CancellationToken>(2).IsCancellationRequested);
-            return ValueTask.FromResult<Error?>(null);
+            return ValueTask.FromResult<Failure?>(null);
         });
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         RouterGivesNoRouteAndThenCancels(stop);
@@ -190,7 +190,7 @@ public sealed partial class InboxProcessorUnitTests
         var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, stop.Token);
 
         // Assert
-        Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, Assert.Single(cancelledAtTheComplete)));
+        Assert.Equal((FailureTypes.OperationCancelled, false), (summary.Failure?.Type, Assert.Single(cancelledAtTheComplete)));
         _ = store.DidNotReceiveWithAnyArgs().FailAsync(default!, default!, default, default, Ct);
     }
 
@@ -215,15 +215,15 @@ public sealed partial class InboxProcessorUnitTests
         // Assert
         var summary = await processing.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
         Assert.Equal(
-            (Errors.OperationCancelled, TimeSpan.FromSeconds(5), false),
-            (summary.Error?.Type, await _time.NextWaitAsync(), _time.HasMoreWaits));
+            (FailureTypes.OperationCancelled, TimeSpan.FromSeconds(5), false),
+            (summary.Failure?.Type, await _time.NextWaitAsync(), _time.HasMoreWaits));
     }
 
     private void RouterGivesNoRouteAndThenCancels(CancellationTokenSource stop) =>
         _router.RouteAsync(default!, default).ReturnsForAnyArgs(_ =>
         {
             stop.Cancel();
-            return ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]));
+            return ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]));
         });
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed partial class InboxProcessorUnitTests
     public async Task ProcessPendingAsync_TransientRouterError_FailsTheMessageWithTheExactNextTryTime()
     {
         // Arrange
-        RouterGives(new Error(Errors.RateLimited, "Too many"));
+        RouterGives(new Failure(FailureTypes.RateLimited, "Too many"));
         await using var provider = Build();
         var message = await AddAsync(provider, AMessage(id: _fixedId));
 
@@ -266,7 +266,7 @@ public sealed partial class InboxProcessorUnitTests
     public async Task ProcessPendingAsync_TransientRouterErrorWithAWaitLongerThanTheSchedule_GivesTheNextTryTimeOfTheWait()
     {
         // Arrange
-        RouterGives(new Error(Errors.RateLimited) { RetryAfter = TimeSpan.FromMinutes(1) });
+        RouterGives(new Failure(FailureTypes.RateLimited) { RetryAfter = TimeSpan.FromMinutes(1) });
         await using var provider = Build();
         var message = await AddAsync(provider, AMessage(id: _fixedId));
 
@@ -284,7 +284,7 @@ public sealed partial class InboxProcessorUnitTests
     public async Task ProcessPendingAsync_PermanentRouterError_FailsTheMessagePermanently()
     {
         // Arrange
-        RouterGives(new Error(Errors.ValidationFailed));
+        RouterGives(new Failure(FailureTypes.ValidationFailed));
         await using var provider = Build();
         var message = await AddAsync(provider, AMessage());
 
@@ -300,7 +300,7 @@ public sealed partial class InboxProcessorUnitTests
     public async Task ProcessPendingAsync_TransientRouterErrorOnTheLastTry_FailsTheMessagePermanently()
     {
         // Arrange
-        RouterGives(new Error(Errors.RateLimited));
+        RouterGives(new Failure(FailureTypes.RateLimited));
         await using var provider = Build();
         var message = await AddAsync(provider, AMessage(maxTryCount: 1));
 
@@ -360,8 +360,8 @@ public sealed partial class InboxProcessorUnitTests
 
         // Assert
         Assert.Equal(
-            ((ErrorType?)Errors.Exception, thrown, nameof(InvalidOperationException)),
-            (summary.Error?.Type, summary.Error?.Exception, summary.Error?.Message));
+            ((FailureType?)FailureTypes.Exception, thrown, nameof(InvalidOperationException)),
+            (summary.Failure?.Type, summary.Failure?.Exception, summary.Failure?.Message));
         await store.Received(1).ClaimDueAsync(10, Arg.Any<DateTime>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
     }
 
@@ -388,7 +388,7 @@ public sealed partial class InboxProcessorUnitTests
         var (first, second) = (AMessage(), AMessage());
         var store = Substitute.For<IInboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([first, second], null))));
+            ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([first, second], null))));
         store.CompleteAsync(first, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Throws(new InvalidOperationException("defective store"));
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store).ConfigureInboxDispatch(static o => o.MaxDegreeOfParallelism = 1));
 
@@ -408,7 +408,7 @@ public sealed partial class InboxProcessorUnitTests
         var message = AMessage();
         var store = AStoreThatClaims(message);
         store.CompleteAsync(message, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(ValueTask.FromResult<Error?>(new Error(Errors.Conflict)));
+            .Returns(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Conflict)));
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
 
         // Act
@@ -427,11 +427,11 @@ public sealed partial class InboxProcessorUnitTests
     public async Task ProcessPendingAsync_FailThatGivesConflict_LogsTheEvent1405AndCountsNoResult_D373()
     {
         // Arrange
-        RouterGives(new Error(Errors.ValidationFailed));
+        RouterGives(new Failure(FailureTypes.ValidationFailed));
         var message = AMessage();
         var store = AStoreThatClaims(message);
         store.FailAsync(message, Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
-            .Returns(ValueTask.FromResult<Error?>(new Error(Errors.Conflict)));
+            .Returns(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Conflict)));
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
 
         // Act
@@ -450,7 +450,7 @@ public sealed partial class InboxProcessorUnitTests
         var message = AMessage();
         var store = AStoreThatClaims(message);
         store.CompleteAsync(message, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+            .Returns(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
 
         // Act
@@ -505,23 +505,23 @@ public sealed partial class InboxProcessorUnitTests
         var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(0, Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, summary.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, summary.Failure?.Type);
     }
 
     [Fact]
     public async Task ProcessPendingAsync_ClaimError_ReturnsTheError()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var store = Substitute.For<IInboxDispatchStore>();
-        store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<ClaimResult<ReceivedMessage>>>(error));
+        store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<ClaimResult<ReceivedMessage>>>(error));
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
 
         // Act
         var summary = await provider.GetRequiredService<IInboxProcessor>().ProcessPendingAsync(10, Ct);
 
         // Assert
-        Assert.Same(error, summary.Error);
+        Assert.Same(error, summary.Failure);
         _ = store.Received(1).ClaimDueAsync(10, _time.UtcNow, TimeSpan.FromSeconds(60), Ct);
     }
 
@@ -561,7 +561,7 @@ public sealed partial class InboxProcessorUnitTests
     public async Task RunAsync_NoPollingAndAFailWithANextTryTime_ClaimsAgainAtThatTimeWithNoSignal()
     {
         // Arrange
-        RouterGives(new Error(Errors.RateLimited));
+        RouterGives(new Failure(FailureTypes.RateLimited));
         var message = AMessage();
         var claims = Channel.CreateUnbounded<DateTime>();
         var store = Substitute.For<IInboxDispatchStore>();
@@ -593,7 +593,7 @@ public sealed partial class InboxProcessorUnitTests
         var fallbackWaitStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(call => RateLimitedAfterAsync(fallbackWaitStarted.Task, call.ArgAt<CancellationToken>(1)));
         var signal = Substitute.For<IDispatchSignal>();
-        signal.WaitAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.WaitAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         var message = AMessage();
         var claims = Channel.CreateUnbounded<DateTime>();
         var store = Substitute.For<IInboxDispatchStore>();
@@ -629,31 +629,31 @@ public sealed partial class InboxProcessorUnitTests
     {
         var store = Substitute.For<IInboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([message], null))));
+            ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([message], null))));
         return store;
     }
 
-    private static ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> Claimed(Channel<DateTime> claims, DateTime nowUtc, params ReceivedMessage[] messages) =>
+    private static ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> Claimed(Channel<DateTime> claims, DateTime nowUtc, params ReceivedMessage[] messages) =>
         ClaimedWithNextDue(claims, nowUtc, nextDueAtUtc: null, messages);
 
-    private static ValueTask<ErrorOr<ClaimResult<ReceivedMessage>>> ClaimedWithNextDue(
+    private static ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimedWithNextDue(
         Channel<DateTime> claims, DateTime nowUtc, DateTime? nextDueAtUtc, params ReceivedMessage[] messages)
     {
         claims.Writer.TryWrite(nowUtc);
-        return ValueTask.FromResult(ErrorOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>(messages, nextDueAtUtc)));
+        return ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>(messages, nextDueAtUtc)));
     }
 
-    private static async ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RateLimitedAfterAsync(Task release, CancellationToken ct)
+    private static async ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RateLimitedAfterAsync(Task release, CancellationToken ct)
     {
         await release.WaitAsync(ct);
-        return new Error(Errors.RateLimited);
+        return new Failure(FailureTypes.RateLimited);
     }
 
     private ReceivedMessage<TestEvent> RoutedMessage() =>
         (ReceivedMessage<TestEvent>)_router.ReceivedCalls().Single(static c => c.GetMethodInfo().Name == nameof(IMessageRouter<TestEvent>.RouteAsync)).GetArguments()[0]!;
 
-    private void RouterGives(Error error) =>
-        _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageRoute>>>(error));
+    private void RouterGives(Failure error) =>
+        _router.RouteAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<MessageRoute>>>(error));
 
     private static ReceivedMessage<TestEvent> AMessage(TenantKey key = default, string text = "text", Guid? id = null, int maxTryCount = 8) =>
         TestMessages.AReceivedMessage(new TestEvent(text), key.Tenant, delivery: TestMessages.ADeliveryState(id) with { MaxTryCount = maxTryCount });

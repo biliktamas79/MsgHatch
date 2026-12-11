@@ -114,7 +114,7 @@ public abstract class RegistryPageContext : BunitContext
     protected static string SpacedTextOf(AngleSharp.Dom.IElement element) =>
         string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    protected static ValueTask<ErrorOr<T>> Ok<T>(T value) => ValueTask.FromResult(ErrorOr<T>.ForValue(value));
+    protected static ValueTask<FailureOr<T>> Ok<T>(T value) => ValueTask.FromResult(FailureOr<T>.ForValue(value));
 
-    protected static ValueTask<ErrorOr<T>> Fail<T>(ErrorType type) => ValueTask.FromResult(ErrorOr<T>.ForError(new Error(type)));
+    protected static ValueTask<FailureOr<T>> Fail<T>(FailureType type) => ValueTask.FromResult(FailureOr<T>.ForFailure(new Failure(type)));
 }

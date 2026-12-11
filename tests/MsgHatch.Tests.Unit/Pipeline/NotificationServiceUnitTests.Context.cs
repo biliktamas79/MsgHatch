@@ -27,7 +27,7 @@ public sealed partial class NotificationServiceUnitTests
         var accepted = await AcceptAsync(provider, new TestEvent("text"), context);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed), (row, accepted.Error?.Type));
+        Assert.Equal((row, FailureTypes.ValidationFailed), (row, accepted.Failure?.Type));
         _ = _doubles.Inbox(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
     }
 
@@ -42,7 +42,7 @@ public sealed partial class NotificationServiceUnitTests
         var result = await ProcessAsync(provider, context);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed), (row, result.Error?.Type));
+        Assert.Equal((row, FailureTypes.ValidationFailed), (row, result.Failure?.Type));
         _ = _doubles.Router(TenantKey.None).DidNotReceiveWithAnyArgs().RouteAsync(default!, Ct);
         _ = _doubles.Store(TenantKey.None).DidNotReceiveWithAnyArgs().AddAsync(default!, Ct);
     }
@@ -60,7 +60,7 @@ public sealed partial class NotificationServiceUnitTests
         var results = await service.PreviewAsync(new TestEvent("text"), context, routes: null, Ct);
 
         // Assert
-        Assert.Equal((row, Errors.ValidationFailed), (row, results.Error?.Type));
+        Assert.Equal((row, FailureTypes.ValidationFailed), (row, results.Failure?.Type));
         _ = _doubles.Router(TenantKey.None).DidNotReceiveWithAnyArgs().RouteAsync(default!, Ct);
     }
 }

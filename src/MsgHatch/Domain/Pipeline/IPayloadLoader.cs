@@ -20,6 +20,6 @@ public interface IPayloadLoader<TEvent, TPayload>
     /// <param name="routes">All routes of the channel, in the order of the router.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The payloads, or the error. An error is the outer error of the composer, and fails the event.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<TPayload>>> LoadAsync(
+    ValueTask<FailureOr<IReadOnlyList<TPayload>>> LoadAsync(
         ReceivedMessage<TEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct);
 }

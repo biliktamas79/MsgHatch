@@ -49,10 +49,10 @@ public class TrafficPerfTests
     }
 
     [Benchmark(Baseline = true)]
-    public Error? RecordTryAsync_NoTrafficMonitoring() => _plain.RecordTryAsync(_message, _try, null, default).GetAwaiter().GetResult();
+    public Failure? RecordTryAsync_NoTrafficMonitoring() => _plain.RecordTryAsync(_message, _try, null, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public Error? RecordTryAsync_OneCount() => _counted.RecordTryAsync(_message, _try, null, default).GetAwaiter().GetResult();
+    public Failure? RecordTryAsync_OneCount() => _counted.RecordTryAsync(_message, _try, null, default).GetAwaiter().GetResult();
 
     private ServiceProvider Build(bool traffic)
     {

@@ -9,8 +9,8 @@ namespace MsgHatch.Tests.Unit.TestTypes;
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 public sealed class TestOpenRouter<TEvent> : IMessageRouter<TEvent>
 {
-    public ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue([]));
+    public ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<TEvent> message, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]));
 }
 
 /// <summary>The factories of the open routers of the tests, for <c>UseRouter</c>.</summary>

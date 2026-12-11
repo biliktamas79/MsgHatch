@@ -27,25 +27,25 @@ public sealed partial record MessageTypeResponse(
             [.. state.AppliedSubscriptions.Select(subscription => SubscriptionResponse.From(subscription, registry))]);
     }
 
-    /// <summary>Gives the message type state of the body. A value that is not valid gives <see cref="Errors.SerializationFailed"/> (D228).</summary>
+    /// <summary>Gives the message type state of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
     /// <param name="registry">The content type registry, which gives the settings types of the channels.</param>
     /// <returns>The state, or an error.</returns>
-    public ErrorOr<MessageTypeState> ToMessageTypeState(IContentTypeRegistry registry)
+    public FailureOr<MessageTypeState> ToMessageTypeState(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var type = WireValues.MessageTypeOf(MessageType);
-        if (type.IsError)
+        if (type.IsFailure)
         {
-            return type.Error;
+            return type.Failure;
         }
 
         var channels = new ChannelId[(Channels ?? []).Count];
         for (var index = 0; index < channels.Length; index++)
         {
             var channel = WireValues.ChannelOf(Channels![index]);
-            if (channel.IsError)
+            if (channel.IsFailure)
             {
-                return channel.Error;
+                return channel.Failure;
             }
 
             channels[index] = channel.Value;
@@ -55,9 +55,9 @@ public sealed partial record MessageTypeResponse(
         for (var index = 0; index < applied.Length; index++)
         {
             var subscription = AppliedSubscriptions![index].ToSubscription(registry);
-            if (subscription.IsError)
+            if (subscription.IsFailure)
             {
-                return subscription.Error;
+                return subscription.Failure;
             }
 
             applied[index] = subscription.Value;

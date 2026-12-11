@@ -98,7 +98,7 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
     {
         // Arrange
         GivenMessage(Summary());
-        DeliveryQueries.GetReceivedContentAsync(_id, Arg.Any<CancellationToken>()).Returns(Fail<MessageContent>(Errors.Rejected));
+        DeliveryQueries.GetReceivedContentAsync(_id, Arg.Any<CancellationToken>()).Returns(Fail<MessageContent>(FailureTypes.Rejected));
         var cut = RenderPage();
 
         // Act
@@ -134,7 +134,7 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
     {
         // Arrange
         GivenMessage(Summary());
-        var running = new ValueTask<ErrorOr<DeliveryActionResult>>(new TaskCompletionSource<ErrorOr<DeliveryActionResult>>().Task);
+        var running = new ValueTask<FailureOr<DeliveryActionResult>>(new TaskCompletionSource<FailureOr<DeliveryActionResult>>().Task);
         DeliveryCommands.RetryReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         DeliveryCommands.CancelReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         var cut = RenderPage();
@@ -174,7 +174,7 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(
-            (Errors.NotFound.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), "msghatch/inbox", 0),
+            (FailureTypes.NotFound.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), "msghatch/inbox", 0),
             (cut.Find(".alert-danger").GetAttribute("data-error-code"), cut.Find("[data-action=back]").GetAttribute("href"), cut.FindAll("[data-action=retry]").Count));
         DeliveryQueries.Received(1).GetReceivedMessagesAsync(Arg.Is<InboxQuery>(query => IsOneMessage(query)), Arg.Any<CancellationToken>());
     }
@@ -183,7 +183,7 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
     public void Render_Unavailable_ShowsTheTextOfUnavailable()
     {
         // Arrange
-        DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<ReceivedMessageSummary>>(Errors.Unavailable));
+        DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<MessagePage<ReceivedMessageSummary>>(FailureTypes.Unavailable));
 
         // Act
         var cut = RenderPage();

@@ -15,7 +15,7 @@ internal sealed class HttpTemplateCommands(TemplateApi api, TenantKey key) : ITe
 {
     private string? Tenant => key.Tenant?.Value;
 
-    public async ValueTask<ErrorOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
+    public async ValueTask<FailureOr<TemplateEntry>> SaveTemplateAsync(TemplateLookup lookup, string text, long expectedVersion, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         return (TemplateLookupRules.Check(lookup) ?? TemplateLookupRules.CheckText(text)) is { } invalid
@@ -26,7 +26,7 @@ internal sealed class HttpTemplateCommands(TemplateApi api, TenantKey key) : ITe
                 static entry => entry.ToEntry());
     }
 
-    public async ValueTask<Error?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct) =>
+    public async ValueTask<Failure?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct) =>
         TemplateLookupRules.Check(lookup)
         ?? await api.DeleteTemplateAsync(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, lookup.Scope, Tenant, ct).ConfigureAwait(false);
 }

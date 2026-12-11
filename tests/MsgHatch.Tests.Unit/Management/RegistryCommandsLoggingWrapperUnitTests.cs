@@ -26,7 +26,7 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
     public async Task CheckChannelAsync_FailedCheck_LogsOneInformationRecordWithTheChannelTheErrorOfTheCheckAndTheChange()
     {
         // Arrange
-        await using var provider = AProvider(new Error(Errors.Unavailable, "The provider is not available."));
+        await using var provider = AProvider(new Failure(FailureTypes.Unavailable, "The provider is not available."));
         await using var scope = provider.CreateAsyncScope();
 
         // Act
@@ -54,7 +54,7 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            (2916, Errors.ValidationFailed.Code.ToString(CultureInfo.InvariantCulture), unknown, "t1"),
+            (2916, FailureTypes.ValidationFailed.Code.ToString(CultureInfo.InvariantCulture), unknown, "t1"),
             (record.Id.Id, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Channel"), record.GetStructuredStateValue("Tenant")));
     }
 
@@ -72,7 +72,7 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            ((Error?)null, LogLevel.Information, 2917, command, EntryOf(command), command.StartsWith("Save", StringComparison.Ordinal) ? "1" : null, (string?)null),
+            ((Failure?)null, LogLevel.Information, 2917, command, EntryOf(command), command.StartsWith("Save", StringComparison.Ordinal) ? "1" : null, (string?)null),
             (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Entry"),
                 record.GetStructuredStateValue("Revision"), record.GetStructuredStateValue("Tenant")));
     }
@@ -91,7 +91,7 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(RecordsOf(provider));
         Assert.Equal(
-            (2918, Errors.ValidationFailed.Code.ToString(CultureInfo.InvariantCulture), command, EntryOf(command), "t1"),
+            (2918, FailureTypes.ValidationFailed.Code.ToString(CultureInfo.InvariantCulture), command, EntryOf(command), "t1"),
             (record.Id.Id, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Entry"),
                 record.GetStructuredStateValue("Tenant")));
     }
@@ -117,7 +117,7 @@ public sealed class RegistryCommandsLoggingWrapperUnitTests
                 texts.Count(static text => text?.Contains("Secret", StringComparison.Ordinal) == true)));
     }
 
-    private static ServiceProvider AProvider(Error? checkError, bool storedRegistry = false)
+    private static ServiceProvider AProvider(Failure? checkError, bool storedRegistry = false)
     {
         var transport = Substitute.For<ITransport>();
         transport.Channel.Returns(TestChannel.Id);

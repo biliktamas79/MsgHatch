@@ -28,7 +28,7 @@ public sealed class WolverineBrokerClientIntegTests
         var result = await rabbit.Client.PublishAsync(APublish(id), Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.Equal(id, await rabbit.GetHeaderAsync(queue, "msghatch-id", Ct));
     }
 
@@ -43,7 +43,7 @@ public sealed class WolverineBrokerClientIntegTests
         var result = await rabbit.Client.PublishAsync(APublish(Guid.NewGuid().ToString()), Ct);
 
         // Assert
-        Assert.Null(result.Error);
+        Assert.Null(result.Failure);
         Assert.False(await rabbit.QueueExistsAsync(queue, Ct));
     }
 
@@ -58,7 +58,7 @@ public sealed class WolverineBrokerClientIntegTests
             .AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     private static string NewName() => $"msghatch-test-{Guid.NewGuid():N}";

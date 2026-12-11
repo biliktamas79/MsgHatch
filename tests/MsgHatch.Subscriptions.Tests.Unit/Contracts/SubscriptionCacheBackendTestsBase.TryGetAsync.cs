@@ -9,7 +9,7 @@ public abstract partial class SubscriptionCacheBackendTestsBase<TBackend>
         var result = await Backend.TryGetAsync("msghatch:sub:t:t1:A:u:3", Ct);
 
         // Assert
-        Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (result.IsError, result.Value));
+        Assert.Equal((false, (IReadOnlyList<Subscription>?)null), (result.IsFailure, result.Value));
     }
 
     [Fact]

@@ -216,7 +216,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         var session = Assert.Single(server.Sessions);
-        Assert.Equal((false, true, 1), (result.IsError, session.Tls, session.Data.Count));
+        Assert.Equal((false, true, 1), (result.IsFailure, session.Tls, session.Data.Count));
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         var session = Assert.Single(server.Sessions);
-        Assert.Equal((false, true, 1), (result.IsError, session.Tls, session.Data.Count));
+        Assert.Equal((false, true, 1), (result.IsFailure, session.Tls, session.Data.Count));
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, expectedCode, false), (row, result.Error?.Type.Code, result.Error?.Message?.Contains('@', StringComparison.Ordinal)));
+        Assert.Equal((row, expectedCode, false), (row, result.Failure?.Type.Code, result.Failure?.Message?.Contains('@', StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, Errors.Unauthenticated, 3500, LogLevel.Critical), (row, result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level));
+        Assert.Equal((row, FailureTypes.Unauthenticated, 3500, LogLevel.Critical), (row, result.Failure?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level));
     }
 
     [Fact]
@@ -332,8 +332,8 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         Assert.Equal(
-            (Errors.Unavailable, 3501, LogLevel.Critical, 0),
-            (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Assert.Single(server.Sessions).Data.Count));
+            (FailureTypes.Unavailable, 3501, LogLevel.Critical, 0),
+            (result.Failure?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Assert.Single(server.Sessions).Data.Count));
     }
 
     [Fact]
@@ -349,7 +349,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 3501, 0), (result.Error?.Type, logger.LatestRecord.Id.Id, Assert.Single(server.Sessions).Data.Count));
+        Assert.Equal((FailureTypes.Unavailable, 3501, 0), (result.Failure?.Type, logger.LatestRecord.Id.Id, Assert.Single(server.Sessions).Data.Count));
     }
 
     [Fact]
@@ -362,7 +362,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
@@ -391,7 +391,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
     }
 
     [Fact]
@@ -407,20 +407,20 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unauthenticated, error?.Type);
+        Assert.Equal(FailureTypes.Unauthenticated, error?.Type);
     }
 
     [Fact]
     public async Task CheckHealthAsync_TokenSourceThatGivesAnError_GivesCredentialsUnavailableWithNoConnection_D440()
     {
         // Arrange
-        var client = ClientOf(Server, static o => o.UserName = "shop", tokenSource: TokenSourceOf(new Error(Errors.Rejected)));
+        var client = ClientOf(Server, static o => o.UserName = "shop", tokenSource: TokenSourceOf(new Failure(FailureTypes.Rejected)));
 
         // Act
         var error = await client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.CredentialsUnavailable, 0), (error?.Type, Server.Sessions.Count));
+        Assert.Equal((FailureTypes.CredentialsUnavailable, 0), (error?.Type, Server.Sessions.Count));
     }
 
     [Fact]
@@ -434,7 +434,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         var session = Assert.Single(Server.Sessions);
-        Assert.Equal((false, 2, false), (result.IsError, session.Data.Count, session.Quit));
+        Assert.Equal((false, 2, false), (result.IsFailure, session.Data.Count, session.Quit));
     }
 
     [Fact]
@@ -453,7 +453,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         var session = Assert.Single(Server.Sessions);
-        Assert.Equal((false, false, 2), (results[0].IsError, results[1].IsError, session.Data.Count));
+        Assert.Equal((false, false, 2), (results[0].IsFailure, results[1].IsFailure, session.Data.Count));
     }
 
     [Theory]
@@ -471,7 +471,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((row, false, expectedSessions, expectedQuit), (row, result.IsError, Server.Sessions.Count, Server.Sessions[0].Quit));
+        Assert.Equal((row, false, expectedSessions, expectedQuit), (row, result.IsFailure, Server.Sessions.Count, Server.Sessions[0].Quit));
     }
 
     [Fact]
@@ -486,7 +486,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         var session = Assert.Single(Server.Sessions);
-        Assert.Equal((false, 1), (result.IsError, session.Data.Count));
+        Assert.Equal((false, 1), (result.IsFailure, session.Data.Count));
     }
 
     [Fact]
@@ -500,7 +500,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((false, 2), (result.IsError, Server.Sessions.Count));
+        Assert.Equal((false, 2), (result.IsFailure, Server.Sessions.Count));
     }
 
     [Fact]
@@ -514,7 +514,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((false, 2, 1), (result.IsError, Server.Sessions.Count, Server.Sessions[1].Data.Count));
+        Assert.Equal((false, 2, 1), (result.IsFailure, Server.Sessions.Count, Server.Sessions[1].Data.Count));
     }
 
     [Fact]
@@ -528,7 +528,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((false, 2, 1), (result.IsError, Server.Sessions.Count, Server.Sessions[1].Data.Count));
+        Assert.Equal((false, 2, 1), (result.IsFailure, Server.Sessions.Count, Server.Sessions[1].Data.Count));
     }
 
     [Fact]
@@ -543,7 +543,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 2), (result.Error?.Type, Server.Sessions.Count));
+        Assert.Equal((FailureTypes.Unavailable, 2), (result.Failure?.Type, Server.Sessions.Count));
     }
 
     [Fact]
@@ -556,7 +556,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, Server.Sessions.Count));
+        Assert.Equal((FailureTypes.Unavailable, 1), (result.Failure?.Type, Server.Sessions.Count));
     }
 
     [Fact]
@@ -570,7 +570,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await Client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, 1), (result.Error?.Type, Server.Sessions.Count));
+        Assert.Equal((FailureTypes.Unavailable, 1), (result.Failure?.Type, Server.Sessions.Count));
     }
 
     [Fact]
@@ -584,7 +584,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var error = await Client.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, 2, true), (error, Server.Sessions.Count, Server.Sessions[1].Commands.Contains("NOOP")));
+        Assert.Equal(((Failure?)null, 2, true), (error, Server.Sessions.Count, Server.Sessions[1].Commands.Contains("NOOP")));
     }
 
     [Fact]
@@ -598,7 +598,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         var session = Assert.Single(Server.Sessions);
-        Assert.Equal(((Error?)null, true), (error, session.Commands.Contains("NOOP")));
+        Assert.Equal(((Failure?)null, true), (error, session.Commands.Contains("NOOP")));
     }
 
     [Fact]
@@ -660,7 +660,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await send;
 
         // Assert
-        Assert.Equal((false, true), (result.IsError, Assert.Single(Server.Sessions).Quit));
+        Assert.Equal((false, true), (result.IsFailure, Assert.Single(Server.Sessions).Quit));
     }
 
     [Fact]
@@ -715,7 +715,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal((false, "XOAUTH2 user=shop\u0001auth=Bearer token-1\u0001\u0001"), (result.IsError, Assert.Single(server.Sessions).Login));
+        Assert.Equal((false, "XOAUTH2 user=shop\u0001auth=Bearer token-1\u0001\u0001"), (result.IsFailure, Assert.Single(server.Sessions).Login));
     }
 
     [Fact]
@@ -760,15 +760,15 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     {
         // Arrange
         var logger = new FakeLogger<SmtpEmailClient>();
-        var client = ClientOf(Server, static o => o.UserName = "shop", logger, tokenSource: TokenSourceOf(new Error(Errors.Rejected)));
+        var client = ClientOf(Server, static o => o.UserName = "shop", logger, tokenSource: TokenSourceOf(new Failure(FailureTypes.Rejected)));
 
         // Act
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
         Assert.Equal(
-            (Errors.CredentialsUnavailable, 3502, LogLevel.Critical, 0),
-            (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
+            (FailureTypes.CredentialsUnavailable, 3502, LogLevel.Critical, 0),
+            (result.Failure?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
     }
 
     [Fact]
@@ -783,8 +783,8 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         Assert.Equal(
-            (Errors.CredentialsUnavailable, 3502, LogLevel.Critical, 0),
-            (result.Error?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
+            (FailureTypes.CredentialsUnavailable, 3502, LogLevel.Critical, 0),
+            (result.Failure?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Server.Sessions.Count));
     }
 
     [Fact]
@@ -798,7 +798,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, result.Error?.Type);
+        Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
     }
 
     [Fact]
@@ -810,7 +810,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
             cancel.Cancel();
-            return ValueTask.FromCanceled<ErrorOr<string>>(cancel.Token);
+            return ValueTask.FromCanceled<FailureOr<string>>(cancel.Token);
         });
         var client = ClientOf(Server, static o => o.UserName = "shop", tokenSource: source);
 
@@ -818,7 +818,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), cancel.Token);
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
     }
 
     private static void WithLogin(SmtpOptions options, System.Security.Cryptography.X509Certificates.X509Certificate2 certificate, string? userName)
@@ -835,7 +835,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         options.Password = null;
     }
 
-    private static ISmtpAccessTokenSource TokenSourceOf(ErrorOr<string> accessToken)
+    private static ISmtpAccessTokenSource TokenSourceOf(FailureOr<string> accessToken)
     {
         var source = Substitute.For<ISmtpAccessTokenSource>();
         source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(accessToken));
@@ -845,7 +845,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     private static ISmtpAccessTokenSource TokenSourceThatThrows()
     {
         var source = Substitute.For<ISmtpAccessTokenSource>();
-        source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromException<ErrorOr<string>>(new HttpRequestException()));
+        source.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromException<FailureOr<string>>(new HttpRequestException()));
         return source;
     }
 

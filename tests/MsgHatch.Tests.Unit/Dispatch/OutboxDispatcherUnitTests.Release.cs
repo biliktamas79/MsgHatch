@@ -55,7 +55,7 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task RunAsync_StoreErrorAtTheRelease_LogsTheEvent1407WithTheErrorCodeAndReturns_D458()
     {
         // Arrange
-        _doubles.ReleaseGives(new Error(Errors.Unavailable));
+        _doubles.ReleaseGives(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWithAStopAfterTheFirstSend(more: null, out var stopAsync);
 
         // Act
@@ -64,7 +64,7 @@ public sealed partial class OutboxDispatcherUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords(), static r => r.Id.Id == 1407);
         Assert.Equal(
-            ((Exception?)null, LogLevel.Warning, Errors.Unavailable.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), "2"),
+            ((Exception?)null, LogLevel.Warning, FailureTypes.Unavailable.Code.ToString(System.Globalization.CultureInfo.InvariantCulture), "2"),
             (exception, record.Level, record.GetStructuredStateValue("ErrorCode"), record.GetStructuredStateValue("Count")));
         Assert.Equal(
             $"The dispatch loop of {_topic.Name} did not release 2 claimed messages that did not start: 503 Unavailable (null). They are due again when their lease ends",
@@ -124,7 +124,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var release = await _doubles.NextReleaseAsync();
         OutgoingMessage[] notStarted = [messages[1], messages[2]];
         Assert.Equal(notStarted, release.Messages);
-        Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, release.TokenCancelled));
+        Assert.Equal((FailureTypes.OperationCancelled, false), (summary.Failure?.Type, release.TokenCancelled));
     }
 
     [Fact]
@@ -192,13 +192,13 @@ public sealed partial class OutboxDispatcherUnitTests
         var summary = await dispatching.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
         OutgoingMessage[] notStarted = [messages[1], messages[2]];
         Assert.Equal(notStarted, release.Messages);
-        Assert.Equal((Errors.OperationCancelled, false), (summary.Error?.Type, _doubles.HasMoreReleases));
+        Assert.Equal((FailureTypes.OperationCancelled, false), (summary.Failure?.Type, _doubles.HasMoreReleases));
     }
 
     private static IDispatchSignal ASignalThatDoesNotWork()
     {
         var signal = Substitute.For<IDispatchSignal>();
-        signal.WaitAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(new Error(Errors.Unavailable)));
+        signal.WaitAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         return signal;
     }
 

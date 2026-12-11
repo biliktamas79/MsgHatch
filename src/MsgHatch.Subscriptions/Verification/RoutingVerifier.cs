@@ -30,7 +30,7 @@ internal sealed class RoutingVerifier(
 {
     private const int _maxVariations = 1000;
 
-    public async ValueTask<ErrorOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct)
+    public async ValueTask<FailureOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct)
     {
         if (RoutingVerificationRules.Check(request) is { } invalid)
         {
@@ -44,9 +44,9 @@ internal sealed class RoutingVerifier(
         }
 
         var profiles = await directory.GetUsersAsync(request.TestUsers, ct);
-        if (profiles.IsError)
+        if (profiles.IsFailure)
         {
-            return profiles.Error;
+            return profiles.Failure;
         }
 
         var run = new VerificationRun(request, store, profiles.Value);
@@ -71,14 +71,14 @@ internal sealed class RoutingVerifier(
 
     /// <summary>
     /// The sum, for each verified message type, of its test cases times the test users times the languages, above the limit
-    /// of 1,000 gives <see cref="Errors.ValidationFailed"/> before a read of the store or the directory (D489).
+    /// of 1,000 gives <see cref="FailureTypes.ValidationFailed"/> before a read of the store or the directory (D489).
     /// </summary>
-    private static Error? TooManyVariations(RoutingVerificationRequest request, List<(MessageType Type, ISubscriptionMessage Message)> scoped)
+    private static Failure? TooManyVariations(RoutingVerificationRequest request, List<(MessageType Type, ISubscriptionMessage Message)> scoped)
     {
         var count = scoped.Sum(static item => (long)item.Message.TestCaseCount) * request.TestUsers.Count * request.Languages.Count;
         return count > _maxVariations
-            ? new Error(
-                Errors.ValidationFailed,
+            ? new Failure(
+                FailureTypes.ValidationFailed,
                 $"A verification must have at most {_maxVariations} variations of a test case, a test user, and a language. It has {count}. "
                 + "Use fewer test users or languages, or verify one message type.")
             : null;
@@ -88,7 +88,7 @@ internal sealed class RoutingVerifier(
     /// Checks each test case, test user, and language of one message type, and gives back only an error of a read of the
     /// store (D495) or a cancellation.
     /// </summary>
-    public async ValueTask<Error?> VerifyTestCasesAsync<TEvent>(
+    public async ValueTask<Failure?> VerifyTestCasesAsync<TEvent>(
         SubscriptionMessage<TEvent> message, MessageType type, VerificationRun run, CancellationToken ct)
     {
         foreach (var (testCase, create) in message.TestCases)
@@ -100,7 +100,7 @@ internal sealed class RoutingVerifier(
                     var variation = new Variation(type, testCase, language);
                     var error = run.ProfileOf(user) is { } profile
                         ? await CheckAsync(message, variation, create(user), profile with { UiLanguage = language }, run, ct)
-                        : run.Fail(variation, new Error(Errors.NotFound, "The recipient directory has no profile for the test user of this check. Each test user must be a user of the directory."));
+                        : run.Fail(variation, new Failure(FailureTypes.NotFound, "The recipient directory has no profile for the test user of this check. Each test user must be a user of the directory."));
                     if (error is not null)
                     {
                         return error;
@@ -112,7 +112,7 @@ internal sealed class RoutingVerifier(
         return null;
     }
 
-    private async ValueTask<Error?> CheckAsync<TEvent>(
+    private async ValueTask<Failure?> CheckAsync<TEvent>(
         SubscriptionMessage<TEvent> message, Variation variation, TEvent domainEvent, UserProfile testProfile, VerificationRun run,
         CancellationToken ct)
     {
@@ -121,15 +121,15 @@ internal sealed class RoutingVerifier(
             SubscriptionLoggers.For<SubscriptionRouter<TEvent>>(services));
         var context = new MessageContext(Guid.CreateVersion7(time.GetUtcNow()), key.Tenant, MessageFlags.Test);
         var resolution = await router.ResolveAsync(domainEvent, variation.Type, context, ct);
-        if (resolution.IsError)
+        if (resolution.IsFailure)
         {
-            return run.Fail(variation, resolution.Error);
+            return run.Fail(variation, resolution.Failure);
         }
 
         var results = await notifications.PreviewAsync(domainEvent, context, resolution.Value.Deliveries, ct);
-        if (results.IsError)
+        if (results.IsFailure)
         {
-            return run.Fail(variation, results.Error);
+            return run.Fail(variation, results.Failure);
         }
 
         run.Add(variation, resolution.Value, results.Value);

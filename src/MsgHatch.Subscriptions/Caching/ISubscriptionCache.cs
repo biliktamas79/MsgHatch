@@ -13,10 +13,10 @@ public interface ISubscriptionCache
     /// <param name="owner">The owner.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error of the cache backend.</returns>
-    ValueTask<Error?> InvalidateAsync(SubscriptionOwner owner, CancellationToken ct);
+    ValueTask<Failure?> InvalidateAsync(SubscriptionOwner owner, CancellationToken ct);
 
     /// <summary>Removes all cached subscriptions of the tenant.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, or an error of the cache backend.</returns>
-    ValueTask<Error?> InvalidateAllAsync(CancellationToken ct);
+    ValueTask<Failure?> InvalidateAllAsync(CancellationToken ct);
 }

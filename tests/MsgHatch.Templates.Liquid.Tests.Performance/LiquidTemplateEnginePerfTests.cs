@@ -76,23 +76,23 @@ public class LiquidTemplateEnginePerfTests
     }
 
     [Benchmark(Baseline = true)]
-    public ErrorOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheHit() =>
+    public FailureOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheHit() =>
         _hits.PrepareAsync(_request, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheMiss() =>
+    public FailureOr<ITemplate<PerfPayload>> PrepareAsync_ParsedTemplateCacheMiss() =>
         _misses.PrepareAsync(_request, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<string> RenderAsync_OnePart() =>
+    public FailureOr<string> RenderAsync_OnePart() =>
         _template.RenderAsync(_payload, _culture, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<string> RenderAsync_OnePartWithRenderPartial() =>
+    public FailureOr<string> RenderAsync_OnePartWithRenderPartial() =>
         _templateWithPartial.RenderAsync(_payload, _culture, default).GetAwaiter().GetResult();
 
     [Benchmark]
-    public ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>> ComposeAsync_OneEmail() =>
+    public FailureOr<IReadOnlyList<FailureOr<EmailMessage>>> ComposeAsync_OneEmail() =>
         _composer.ComposeAsync(_message, _routes, default).GetAwaiter().GetResult();
 
     private static ServiceProvider ServicesOf(PerfTemplateStore store)
@@ -109,7 +109,7 @@ public class LiquidTemplateEnginePerfTests
     private ITemplate<PerfPayload> PreparedSubjectOf(TemplateRequest request)
     {
         var template = _hits.PrepareAsync(request, default).GetAwaiter().GetResult();
-        if (template.IsError || template.Value.RenderAsync(_payload, _culture, default).GetAwaiter().GetResult() is not { IsSuccess: true, Value: _renderedSubject })
+        if (template.IsFailure || template.Value.RenderAsync(_payload, _culture, default).GetAwaiter().GetResult() is not { IsSuccess: true, Value: _renderedSubject })
         {
             throw new InvalidOperationException($"The {request.Part} template of the benchmark must render the subject of the payload with no error.");
         }
@@ -117,9 +117,9 @@ public class LiquidTemplateEnginePerfTests
         return template.Value;
     }
 
-    private static void RequireOneEmail(ErrorOr<IReadOnlyList<ErrorOr<EmailMessage>>> composed)
+    private static void RequireOneEmail(FailureOr<IReadOnlyList<FailureOr<EmailMessage>>> composed)
     {
-        if (composed.IsError || composed.Value is not [{ IsSuccess: true }])
+        if (composed.IsFailure || composed.Value is not [{ IsSuccess: true }])
         {
             throw new InvalidOperationException("The composer of the benchmark must make one email with no error.");
         }

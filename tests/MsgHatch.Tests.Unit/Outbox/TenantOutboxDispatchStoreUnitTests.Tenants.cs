@@ -206,7 +206,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         Assert.Equal(added.Delivery.Id, Assert.Single(result.Value.Messages).Delivery.Id);
         _ = store.Received(2).ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
 
-        async ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimThenAddAsync(CallInfo call)
+        async ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimThenAddAsync(CallInfo call)
         {
             var claim = await inner.ClaimDueAsync(call.ArgAt<ChannelId>(0), call.ArgAt<int>(1), call.ArgAt<DateTime>(2), call.ArgAt<TimeSpan>(3), Ct);
             await TenantStore(T1).AddAsync([added], Ct);
@@ -225,7 +225,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         var error = await Store.RecordTryAsync(claimed, ATry(claimed, PublishOutcome.Succeeded), nextTryAtUtc: null, Ct);
 
         // Assert
-        Assert.Equal(((Error?)null, 1, 0), (error, Stores.OutboxOf(T1).GetTries(claimed.Delivery.Id).Count, Stores.OutboxOf(TenantKey.None).GetMessages().Count));
+        Assert.Equal(((Failure?)null, 1, 0), (error, Stores.OutboxOf(T1).GetTries(claimed.Delivery.Id).Count, Stores.OutboxOf(TenantKey.None).GetMessages().Count));
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         Stores.Listed.Add(T1.Tenant!.Value);
-        var failing = AStoreThatFails(new Error(Errors.Unavailable));
+        var failing = AStoreThatFails(new Failure(FailureTypes.Unavailable));
         Stores.OutboxDispatchStores[T1] = failing;
         var ofT2 = await AddAsync(AMessage(T2));
 
@@ -327,7 +327,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     public async Task ClaimDueAsync_StoreOfNoTenantFails_ReturnsItsErrorAndAsksNoTenant()
     {
         // Arrange
-        var failing = AStoreThatFails(new Error(Errors.Unavailable));
+        var failing = AStoreThatFails(new Failure(FailureTypes.Unavailable));
         Stores.OutboxDispatchStores[TenantKey.None] = failing;
         var message = await AddAsync(AMessage(T2));
 
@@ -335,7 +335,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal((Errors.Unavailable, (DateTime?)null), (result.Error?.Type, (await StoredAsync(message.Delivery.Id)).Delivery.LeaseUntilUtc));
+        Assert.Equal((FailureTypes.Unavailable, (DateTime?)null), (result.Failure?.Type, (await StoredAsync(message.Delivery.Id)).Delivery.LeaseUntilUtc));
         _ = failing.Received(1).ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
     }
 
@@ -344,7 +344,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         Stores.Listed.Add(T1.Tenant!.Value);
-        var failing = AStoreThatFails(new Error(Errors.OperationCancelled));
+        var failing = AStoreThatFails(new Failure(FailureTypes.OperationCancelled));
         Stores.OutboxDispatchStores[T1] = failing;
         await AddAsync(AMessage(T2));
 
@@ -352,7 +352,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal(Errors.OperationCancelled, result.Error?.Type);
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
         _ = failing.Received(1).ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
     }
 
@@ -361,26 +361,26 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         var message = await AddAsync(AMessage(TenantKey.None));
-        Stores.TenantsError = new Error(Errors.Unavailable);
+        Stores.TenantsError = new Failure(FailureTypes.Unavailable);
 
         // Act
         var result = await ClaimAsync();
 
         // Assert
-        Assert.Equal((Errors.Unavailable, (DateTime?)null), (result.Error?.Type, (await StoredAsync(message.Delivery.Id)).Delivery.LeaseUntilUtc));
+        Assert.Equal((FailureTypes.Unavailable, (DateTime?)null), (result.Failure?.Type, (await StoredAsync(message.Delivery.Id)).Delivery.LeaseUntilUtc));
     }
 
     [Fact]
     public async Task CountAsync_TenantSourceFails_ReturnsItsError()
     {
         // Arrange
-        Stores.TenantsError = new Error(Errors.Unavailable);
+        Stores.TenantsError = new Failure(FailureTypes.Unavailable);
 
         // Act
         var result = await Store.CountAsync(new TrafficQuery(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
     }
 
     [Fact]
@@ -388,13 +388,13 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         var message = await AddAsync(AMessage(TenantKey.None, flags: MessageFlags.Test));
-        Stores.TenantsError = new Error(Errors.Unavailable);
+        Stores.TenantsError = new Failure(FailureTypes.Unavailable);
 
         // Act
         var result = await Store.DeleteTestDataAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.Unavailable, message.Delivery.Id), (result.Error?.Type, (await StoredAsync(message.Delivery.Id)).Delivery.Id));
+        Assert.Equal((FailureTypes.Unavailable, message.Delivery.Id), (result.Failure?.Type, (await StoredAsync(message.Delivery.Id)).Delivery.Id));
     }
 
     [Fact]
@@ -402,14 +402,14 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         Stores.Listed.Add(T1.Tenant!.Value);
-        var failing = AStoreThatFails(new Error(Errors.Unavailable));
+        var failing = AStoreThatFails(new Failure(FailureTypes.Unavailable));
         Stores.OutboxDispatchStores[T1] = failing;
 
         // Act
         var result = await Store.CountAsync(new TrafficQuery(), Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
         _ = failing.Received(1).CountAsync(new TrafficQuery(), Ct);
     }
 
@@ -418,14 +418,14 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         Stores.Listed.Add(T1.Tenant!.Value);
-        var failing = AStoreThatFails(new Error(Errors.Unavailable));
+        var failing = AStoreThatFails(new Failure(FailureTypes.Unavailable));
         Stores.OutboxDispatchStores[T1] = failing;
 
         // Act
         var result = await Store.PurgeAsync(Now, 10, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, result.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
         _ = failing.Received(1).PurgeAsync(Now, 10, Ct);
     }
 
@@ -456,14 +456,14 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     public async Task ReleaseAsync_StoreOfATenantFails_CallsTheOtherStoresAndGivesTheError_D457()
     {
         // Arrange
-        var (failing, other) = (AReleasingStore(new Error(Errors.Unavailable)), AReleasingStore(1));
+        var (failing, other) = (AReleasingStore(new Failure(FailureTypes.Unavailable)), AReleasingStore(1));
         (Stores.OutboxDispatchStores[T1], Stores.OutboxDispatchStores[T2]) = (failing, other);
 
         // Act
         var released = await Store.ReleaseAsync([AMessage(T1), AMessage(T2)], Now, Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, released.Error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, released.Failure?.Type);
         _ = other.ReceivedWithAnyArgs(1).ReleaseAsync(default!, default, Ct);
     }
 
@@ -504,9 +504,9 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         var t3 = TenantKey.For(new TenantId("t3"));
-        var firstAnswers = new TaskCompletionSource<ErrorOr<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstAnswers = new TaskCompletionSource<FailureOr<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var silent = Substitute.For<IOutboxDispatchStore>();
-        silent.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(new ValueTask<ErrorOr<int>>(firstAnswers.Task));
+        silent.ReleaseAsync(default!, default, Ct).ReturnsForAnyArgs(new ValueTask<FailureOr<int>>(firstAnswers.Task));
         var (ofT2, ofT3) = (AStoreThatSignalsItsRelease(), AStoreThatSignalsItsRelease());
         (Stores.OutboxDispatchStores[T1], Stores.OutboxDispatchStores[T2], Stores.OutboxDispatchStores[t3]) = (silent, ofT2.Store, ofT3.Store);
         var releasing = Store.ReleaseAsync([AMessage(T1), AMessage(T2), AMessage(t3)], Now, Ct).AsTask();
@@ -534,7 +534,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         var released = await Store.ReleaseAsync([AMessage(T1), AMessage(T2), AMessage(t3)], Now, Ct);
 
         // Assert
-        Assert.Equal(Errors.Exception, released.Error?.Type);
+        Assert.Equal(FailureTypes.Exception, released.Failure?.Type);
         _ = ofT2.ReceivedWithAnyArgs(1).ReleaseAsync(default!, default, Ct);
         _ = ofT3.ReceivedWithAnyArgs(1).ReleaseAsync(default!, default, Ct);
     }
@@ -545,7 +545,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         // Arrange
         var ofT1 = await AddAsync(AMessage(T1));
         var cancelled = Substitute.For<IOutboxDispatchStore>();
-        cancelled.ClaimDueAsync(default, default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<ClaimResult<OutgoingMessage>>>(new Error(Errors.OperationCancelled)));
+        cancelled.ClaimDueAsync(default, default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<ClaimResult<OutgoingMessage>>>(new Failure(FailureTypes.OperationCancelled)));
         Stores.Listed.Add(T2.Tenant!.Value);
         Stores.OutboxDispatchStores[T2] = cancelled;
 
@@ -595,7 +595,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(_ =>
         {
             called.TrySetResult();
-            return ValueTask.FromResult(ErrorOr<int>.ForValue(1));
+            return ValueTask.FromResult(FailureOr<int>.ForValue(1));
         });
         return (store, called.Task);
     }
@@ -607,25 +607,25 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         store.ClaimDueAsync(default, default, default, default, default).ReturnsForAnyArgs(_ =>
         {
             stop.Cancel();
-            return ValueTask.FromCanceled<ErrorOr<ClaimResult<OutgoingMessage>>>(stop.Token);
+            return ValueTask.FromCanceled<FailureOr<ClaimResult<OutgoingMessage>>>(stop.Token);
         });
         return store;
     }
 
-    private static IOutboxDispatchStore AReleasingStore(ErrorOr<int> result)
+    private static IOutboxDispatchStore AReleasingStore(FailureOr<int> result)
     {
         var store = Substitute.For<IOutboxDispatchStore>();
         store.ReleaseAsync(default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return store;
     }
 
-    private static IOutboxDispatchStore AStoreThatFails(Error error)
+    private static IOutboxDispatchStore AStoreThatFails(Failure error)
     {
         var store = Substitute.For<IOutboxDispatchStore>();
         store.ClaimDueAsync(default, default, default, default, default)
-            .ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<ClaimResult<OutgoingMessage>>>(error));
-        store.CountAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<IReadOnlyList<MessageCount>>>(error));
-        store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult<ErrorOr<int>>(error));
+            .ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<ClaimResult<OutgoingMessage>>>(error));
+        store.CountAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<MessageCount>>>(error));
+        store.PurgeAsync(default, default, default).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<int>>(error));
         return store;
     }
 
@@ -638,13 +638,13 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         Stores.Listed.UnionWith([T1.Tenant!.Value, T2.Tenant!.Value]);
-        Stores.OutboxDispatchStores[T1] = AStoreWhoseChecksGive(new Error(Errors.Unavailable));
+        Stores.OutboxDispatchStores[T1] = AStoreWhoseChecksGive(new Failure(FailureTypes.Unavailable));
 
         // Act
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.Unavailable, error?.Type);
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
     }
 
     [Fact]
@@ -652,7 +652,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         Stores.Listed.Add(T1.Tenant!.Value);
-        Stores.OutboxDispatchStores[T1] = AStoreWhoseChecksGive(new Error(Errors.Unavailable), new Error(Errors.Unavailable));
+        Stores.OutboxDispatchStores[T1] = AStoreWhoseChecksGive(new Failure(FailureTypes.Unavailable), new Failure(FailureTypes.Unavailable));
         await Store.CheckHealthAsync(Ct);
 
         // Act
@@ -668,7 +668,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         Stores.Listed.Add(T1.Tenant!.Value);
-        Stores.OutboxDispatchStores[T1] = AStoreWhoseChecksGive(new Error(Errors.Unavailable), (Error?)null);
+        Stores.OutboxDispatchStores[T1] = AStoreWhoseChecksGive(new Failure(FailureTypes.Unavailable), (Failure?)null);
         await Store.CheckHealthAsync(Ct);
 
         // Act
@@ -694,23 +694,23 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal((Errors.Exception, nameof(InvalidOperationException)), (error?.Type, error?.Message));
+        Assert.Equal((FailureTypes.Exception, nameof(InvalidOperationException)), (error?.Type, error?.Message));
     }
 
     [Fact]
     public async Task CheckHealthAsync_TenantSourceFails_GivesItsError()
     {
         // Arrange
-        Stores.TenantsError = new Error(Errors.RateLimited);
+        Stores.TenantsError = new Failure(FailureTypes.RateLimited);
 
         // Act
         var error = await Store.CheckHealthAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.RateLimited, error?.Type);
+        Assert.Equal(FailureTypes.RateLimited, error?.Type);
     }
 
-    private static IOutboxDispatchStore AStoreWhoseChecksGive(Error? first, params Error?[] then)
+    private static IOutboxDispatchStore AStoreWhoseChecksGive(Failure? first, params Failure?[] then)
     {
         var store = Substitute.For<IOutboxDispatchStore>();
         store.CheckHealthAsync(default).ReturnsForAnyArgs(

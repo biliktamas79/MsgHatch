@@ -243,7 +243,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
         host.Manager.GetSubscriptionAsync(Scenario.S12.Id, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(Scenario.S12));
-        host.Manager.GetSubscriptionAsync(Guid.Parse(_anId), Arg.Any<CancellationToken>()).Returns(EndpointHost.Failure<Subscription>(Errors.NotFound));
+        host.Manager.GetSubscriptionAsync(Guid.Parse(_anId), Arg.Any<CancellationToken>()).Returns(EndpointHost.Failure<Subscription>(FailureTypes.NotFound));
 
         // Act
         var otherOwner = await host.SendAsync(new HttpMethod(method), $"/subscriptions/me/{Scenario.S12.Id}", body, user: "1");
@@ -260,7 +260,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(EndpointHost.Failure<Subscription>(Errors.Unavailable));
+        host.Manager.GetSubscriptionAsync(default, Ct).ReturnsForAnyArgs(EndpointHost.Failure<Subscription>(FailureTypes.Unavailable));
 
         // Act
         var response = await host.GetAsync($"/subscriptions/me/{_anId}", user: "1");

@@ -75,7 +75,7 @@ public abstract partial class RegistrySettingsStoreTestsBase<TStore>
         var error = await Store.SaveMessageTypeEntryAsync(AMessageTypeEntry(revision: 3, disabledChannels: [Email]), Ct);
 
         // Assert
-        Assert.Equal(Errors.Conflict, error?.Type);
+        Assert.Equal(FailureTypes.Conflict, error?.Type);
         Assert.Equal(FieldsOf(stored), FieldsOf(Assert.Single((await EntriesAsync()).MessageTypes)));
     }
 

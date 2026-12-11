@@ -9,7 +9,7 @@ namespace SignalRDemo.Notices;
 public sealed class DemoPayloadLoader : IPayloadLoader<DemoNotice, DemoPayload>
 {
     /// <inheritdoc/>
-    public ValueTask<ErrorOr<IReadOnlyList<DemoPayload>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<DemoPayload>>> LoadAsync(
         ReceivedMessage<DemoNotice> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -20,6 +20,6 @@ public sealed class DemoPayloadLoader : IPayloadLoader<DemoNotice, DemoPayload>
             payloads[index] = new DemoPayload(message.Delivery.Id, message.Tenant?.Value, target.Kind.ToString(), target.Id, message.Event.Text);
         }
 
-        return ValueTask.FromResult(ErrorOr<IReadOnlyList<DemoPayload>>.ForValue(payloads));
+        return ValueTask.FromResult(FailureOr<IReadOnlyList<DemoPayload>>.ForValue(payloads));
     }
 }

@@ -13,14 +13,14 @@ public interface ITemplateQueries
     /// <summary>Lists the templates of the store that match all given filters.</summary>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>One entry for each template, <see cref="Errors.ValidationFailed"/>, <see cref="Errors.NotFound"/> for no store, or the error of the store.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct);
+    /// <returns>One entry for each template, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/> for no store, or the error of the store.</returns>
+    ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct);
 
     /// <summary>Reads the text of exactly one template of the store, with no fallback.</summary>
     /// <param name="lookup">The message type, the language, the template scope, the part, and its kind.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The text with its key, <see cref="Errors.ValidationFailed"/>, <see cref="Errors.NotFound"/>, or the error of the store.</returns>
-    ValueTask<ErrorOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct);
+    /// <returns>The text with its key, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/>, or the error of the store.</returns>
+    ValueTask<FailureOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct);
 
     /// <summary>
     /// Gives each declared part of each message type with a template engine, or only of <paramref name="type"/>, with the names
@@ -29,7 +29,7 @@ public interface ITemplateQueries
     /// <param name="type">The message type, or null for each message type.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>One entry for each declared part and kind, or an error.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct);
 
     /// <summary>
     /// Checks a draft of one template with the engine of each registration that reads the part, and saves nothing (D241).
@@ -38,10 +38,10 @@ public interface ITemplateQueries
     /// <param name="text">The text of the draft.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// The issues of the text, an empty list for a text that passes, <see cref="Errors.ValidationFailed"/>,
-    /// <see cref="Errors.NotFound"/> for a message type with no registration, or the error of an engine.
+    /// The issues of the text, an empty list for a text that passes, <see cref="FailureTypes.ValidationFailed"/>,
+    /// <see cref="FailureTypes.NotFound"/> for a message type with no registration, or the error of an engine.
     /// </returns>
-    ValueTask<ErrorOr<IReadOnlyList<TemplateIssue>>> CheckTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct);
 
     /// <summary>
     /// Renders a draft of one template with the engine and the sample payload of each registration that reads the part and has
@@ -51,9 +51,9 @@ public interface ITemplateQueries
     /// <param name="text">The text of the draft.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// One preview for each registration with a sample, an empty list for a part with no sample, <see cref="Errors.ValidationFailed"/>,
-    /// <see cref="Errors.NotFound"/> for a message type with no registration, <see cref="Errors.TemplateInvalid"/> for a text
+    /// One preview for each registration with a sample, an empty list for a part with no sample, <see cref="FailureTypes.ValidationFailed"/>,
+    /// <see cref="FailureTypes.NotFound"/> for a message type with no registration, <see cref="FailureTypes.TemplateInvalid"/> for a text
     /// that does not parse or render, or the error of an engine.
     /// </returns>
-    ValueTask<ErrorOr<IReadOnlyList<TemplatePreview>>> PreviewTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<TemplatePreview>>> PreviewTemplateAsync(TemplateLookup lookup, string text, CancellationToken ct);
 }

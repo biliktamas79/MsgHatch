@@ -48,7 +48,7 @@ public sealed class ChannelListPageUpTimeUnitTests : RegistryPageContext
     public void Render_HistoryOfSmsRejected_ShowsTheErrorAboveTheListAndNoUpTimeOfSms()
     {
         // Arrange
-        Queries.GetChannelHistoryAsync(Sms, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelState>>(Errors.Rejected));
+        Queries.GetChannelHistoryAsync(Sms, Arg.Any<CancellationToken>()).Returns(Fail<IReadOnlyList<ChannelState>>(FailureTypes.Rejected));
 
         // Act
         var cut = Render<ChannelListPage>();

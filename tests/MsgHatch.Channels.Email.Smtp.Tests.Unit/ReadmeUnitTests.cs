@@ -156,7 +156,7 @@ public interface IMailboxTokens
 #region readme:token-source
 public sealed class OfficeTokenSource(IMailboxTokens tokens) : ISmtpAccessTokenSource
 {
-    public async ValueTask<ErrorOr<string>> GetAccessTokenAsync(CancellationToken ct) =>
+    public async ValueTask<FailureOr<string>> GetAccessTokenAsync(CancellationToken ct) =>
         await tokens.GetSmtpAccessTokenAsync(ct);
 }
 #endregion

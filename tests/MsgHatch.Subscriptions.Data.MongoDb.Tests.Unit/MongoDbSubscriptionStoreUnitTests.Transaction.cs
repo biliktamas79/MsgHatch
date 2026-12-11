@@ -130,8 +130,8 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
         _database.Database.RunCommandAsync(Arg.Any<Command<BsonDocument>>(), Arg.Any<ReadPreference>(), Arg.Any<CancellationToken>())
             .Returns(_ => BsonDocument.Parse(hello));
         var session = Substitute.For<IClientSessionHandle>();
-        session.WithTransactionAsync(Arg.Any<Func<IClientSessionHandle, CancellationToken, Task<Error?>>>(), Arg.Any<TransactionOptions>(), Arg.Any<CancellationToken>())
-            .Returns(call => call.ArgAt<Func<IClientSessionHandle, CancellationToken, Task<Error?>>>(0)(session, Ct));
+        session.WithTransactionAsync(Arg.Any<Func<IClientSessionHandle, CancellationToken, Task<Failure?>>>(), Arg.Any<TransactionOptions>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.ArgAt<Func<IClientSessionHandle, CancellationToken, Task<Failure?>>>(0)(session, Ct));
         _database.Database.Client.StartSessionAsync(Arg.Any<ClientSessionOptions>(), Arg.Any<CancellationToken>()).Returns(session);
         return session;
     }

@@ -51,7 +51,7 @@ The JSON columns stay `nvarchar(max)`, because the type `json` needs SQL Server 
 
 ## Errors
 
-The dialect gives `Errors.Rejected` for a missing permission or a failed login (the numbers 229, 230, 262, and 18456), and `Errors.ValidationFailed` for a missing table or column and for a value that is too long (207, 208, 2628, and 8152). So the dispatcher does not retry these errors. Each other database failure stays `Errors.Unavailable`. A classifier of the host comes before the dialect, for example a classifier that rejects a write to a read-only database:
+The dialect gives `FailureTypes.Rejected` for a missing permission or a failed login (the numbers 229, 230, 262, and 18456), and `FailureTypes.ValidationFailed` for a missing table or column and for a value that is too long (207, 208, 2628, and 8152). So the dispatcher does not retry these errors. Each other database failure stays `FailureTypes.Unavailable`. A classifier of the host comes before the dialect, for example a classifier that rejects a write to a read-only database:
 
 [//]: # (snippet: classifier)
 ```csharp
@@ -66,8 +66,8 @@ public sealed class SqlServerReadOnlyClassifier : IExceptionClassifier<MsgHatchD
 {
     private const int _readOnlyDatabase = 3906;
 
-    public ErrorType? Classify(Exception exception) =>
-        exception.GetBaseException() is SqlException { Number: _readOnlyDatabase } ? Errors.Rejected : null;
+    public FailureType? Classify(Exception exception) =>
+        exception.GetBaseException() is SqlException { Number: _readOnlyDatabase } ? FailureTypes.Rejected : null;
 }
 ```
 

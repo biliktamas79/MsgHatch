@@ -24,6 +24,6 @@ public sealed record DemoAccount(TenantId Tenant, CompanyId Company, UserId User
         var tenant = TenantId.Create(principal?.FindFirstValue(TenantClaim));
         var company = CompanyId.Create(principal?.FindFirstValue(CompanyClaim));
         var user = UserId.Create(principal?.FindFirstValue(JwtRegisteredClaimNames.Sub));
-        return tenant.IsError || company.IsError || user.IsError ? null : new DemoAccount(tenant.Value, company.Value, user.Value);
+        return tenant.IsFailure || company.IsFailure || user.IsFailure ? null : new DemoAccount(tenant.Value, company.Value, user.Value);
     }
 }

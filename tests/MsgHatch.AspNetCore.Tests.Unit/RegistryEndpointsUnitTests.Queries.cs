@@ -24,7 +24,7 @@ public sealed partial class RegistryEndpointsUnitTests
         const int revision = 7;
         var keys = new List<TenantKey>();
         var queries = Substitute.For<IRegistryQueries>();
-        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<RegistryChannel>>.ForValue(
+        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<RegistryChannel>>.ForValue(
             [new RegistryChannel(new ChannelId(channel), name, description, ChannelFeatures.Languages, Enabled: false, revision)])));
         await using var host = await RegistryHost.StartAsync(configure: builder => builder.UseRegistryQueries((_, key) =>
         {
@@ -55,7 +55,7 @@ public sealed partial class RegistryEndpointsUnitTests
         var current = new ChannelState(
             new ChannelId(channel), version, ChannelStateKind.Down, _sinceUtc, ChannelStateKind.Up, TimeSpan.FromMinutes(4), ChannelDownReason.Errors,
             _sinceUtc.AddSeconds(30), errorCode, errorName, null);
-        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<RegistryChannel>>.ForValue(
+        queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<RegistryChannel>>.ForValue(
             [new RegistryChannel(current.Channel, name, null, ChannelFeatures.None, Enabled: true, Revision: 0, current)])));
         await using var host = await RegistryHost.StartAsync(configure: builder => builder.UseRegistryQueries((_, _) => queries));
 
@@ -79,7 +79,7 @@ public sealed partial class RegistryEndpointsUnitTests
         const int version = 2;
         var keys = new List<TenantKey>();
         var queries = Substitute.For<IRegistryQueries>();
-        queries.GetChannelHistoryAsync(new ChannelId(channel), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(ErrorOr<IReadOnlyList<ChannelState>>.ForValue(
+        queries.GetChannelHistoryAsync(new ChannelId(channel), Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelState>>.ForValue(
             [new ChannelState(new ChannelId(channel), version, ChannelStateKind.Up, _sinceUtc, ChannelStateKind.Down, TimeSpan.FromMinutes(90), null, null, null, null, null)])));
         await using var host = await RegistryHost.StartAsync(configure: builder => builder.UseRegistryQueries((_, key) =>
         {
@@ -122,7 +122,7 @@ public sealed partial class RegistryEndpointsUnitTests
         const int revision = 2;
         var keys = new List<TenantKey>();
         var queries = Substitute.For<IRegistryQueries>();
-        queries.GetMessageTypesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<RegistryMessageType>>.ForValue(
+        queries.GetMessageTypesAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<RegistryMessageType>>.ForValue(
             [new RegistryMessageType(new MessageType(type), displayName, null, [new ChannelId(channel)], Enabled: true, [new ChannelId(channel)], revision)])));
         await using var host = await RegistryHost.StartAsync(configure: builder => builder.UseRegistryQueries((_, key) =>
         {

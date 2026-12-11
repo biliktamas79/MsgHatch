@@ -77,7 +77,7 @@ internal sealed class ChannelHealthCheck(
             _ = await Boundary.RunAsync(
                 async () =>
                 {
-                    Error? health;
+                    Failure? health;
                     try
                     {
                         health = await provider.CheckHealthAsync(limit.Token);
@@ -93,7 +93,7 @@ internal sealed class ChannelHealthCheck(
                     }
 
                     _state.Refresh();
-                    return ErrorOr<bool>.ForValue(true);
+                    return FailureOr<bool>.ForValue(true);
                 },
                 limit.Token);
         }
@@ -103,7 +103,7 @@ internal sealed class ChannelHealthCheck(
         }
     }
 
-    private void LogChange(Error? health, ChannelDown? down)
+    private void LogChange(Failure? health, ChannelDown? down)
     {
         if (health is null)
         {
@@ -115,10 +115,10 @@ internal sealed class ChannelHealthCheck(
         }
     }
 
-    private static async ValueTask<ErrorOr<ChannelDown?>> ReadStateAsync(IOutboxDispatchStore store, ChannelId channel, CancellationToken ct)
+    private static async ValueTask<FailureOr<ChannelDown?>> ReadStateAsync(IOutboxDispatchStore store, ChannelId channel, CancellationToken ct)
     {
         var downChannels = await store.GetDownChannelsAsync(ct);
-        return downChannels.IsError ? downChannels.Error : ErrorOr<ChannelDown?>.ForValue(downChannels.Value.FirstOrDefault(down => down.Channel == channel));
+        return downChannels.IsFailure ? downChannels.Failure : FailureOr<ChannelDown?>.ForValue(downChannels.Value.FirstOrDefault(down => down.Channel == channel));
     }
 
     /// <summary>The last claim of the outbox loop of the channel, when it had no error and is newer than <c>TrafficWindow</c>.</summary>
@@ -127,7 +127,7 @@ internal sealed class ChannelHealthCheck(
         var nowUtc = time.GetUtcNowDateTime();
         foreach (var loop in loops.All)
         {
-            if (loop.Topic == _topic && loop.LastClaim is { Error: null, AtUtc: { } atUtc } claim && nowUtc - atUtc < options.TrafficWindow)
+            if (loop.Topic == _topic && loop.LastClaim is { Failure: null, AtUtc: { } atUtc } claim && nowUtc - atUtc < options.TrafficWindow)
             {
                 return claim;
             }
@@ -162,7 +162,7 @@ internal sealed class ChannelHealthCheck(
 
     private sealed record StateResultParts(HealthStatus Status, string Description, Dictionary<string, object> Data)
     {
-        public StateResultParts WithStoreError(ErrorType storeError, DateTime readAtUtc)
+        public StateResultParts WithStoreError(FailureType storeError, DateTime readAtUtc)
         {
             Data["storeError"] = storeError.Name;
             Data["stateReadUtc"] = Iso(readAtUtc);

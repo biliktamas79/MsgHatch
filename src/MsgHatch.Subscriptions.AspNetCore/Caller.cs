@@ -22,18 +22,18 @@ internal sealed record Caller(
     TenantId? QueryTenant,
     IReadOnlySet<ChannelId>? AllowedChannels = null)
 {
-    private static readonly Error _notStored = new(Errors.NotFound, "The signed-in user has no subscription with the id of the route.");
+    private static readonly Failure _notStored = new(FailureTypes.NotFound, "The signed-in user has no subscription with the id of the route.");
 
     public ISubscriptionQueries Queries => RequestServices.GetRequiredKeyedService<ISubscriptionQueries>(Key);
 
     public ISubscriptionCommands Commands => RequestServices.GetRequiredKeyedService<ISubscriptionCommands>(Key);
 
-    public ErrorOr<MessageTypeQuery> MessageTypeQueryOf(string? messageType, string? companyId, string? userId)
+    public FailureOr<MessageTypeQuery> MessageTypeQueryOf(string? messageType, string? companyId, string? userId)
     {
         var type = RequestValues.Optional(messageType, RequestValues.MessageTypeOf);
-        if (type.IsError)
+        if (type.IsFailure)
         {
-            return type.Error;
+            return type.Failure;
         }
 
         if (SignedInUser is { } user)
@@ -43,16 +43,16 @@ internal sealed record Caller(
 
         var company = RequestValues.Optional(companyId, CompanyId.Create);
         var owner = RequestValues.Optional(userId, UserId.Create);
-        return company.Error ?? owner.Error ?? (ErrorOr<MessageTypeQuery>)new MessageTypeQuery(type.Value, company.Value, owner.Value);
+        return company.Failure ?? owner.Failure ?? (FailureOr<MessageTypeQuery>)new MessageTypeQuery(type.Value, company.Value, owner.Value);
     }
 
-    public ErrorOr<SubscriptionQuery> SubscriptionQueryOf(
+    public FailureOr<SubscriptionQuery> SubscriptionQueryOf(
         string? messageType, string? companyId, string? userId, string? level, string? limit = null, string? after = null)
     {
         var type = RequestValues.Optional(messageType, RequestValues.MessageTypeOf);
         var pageLimit = RequestValues.Optional(limit, RequestValues.LimitOf);
         var cursor = RequestValues.Optional(after, RequestValues.CursorOf);
-        if ((type.Error ?? pageLimit.Error ?? cursor.Error) is { } error)
+        if ((type.Failure ?? pageLimit.Failure ?? cursor.Failure) is { } error)
         {
             return error;
         }
@@ -60,23 +60,23 @@ internal sealed record Caller(
         var query = SignedInUser is { } user
             ? new SubscriptionQuery(type.Value, User: user, Level: SubscriptionLevel.User)
             : OwnersQueryOf(type.Value, companyId, userId, level);
-        return query.IsError ? query.Error : query.Value with { Limit = pageLimit.Value ?? query.Value.Limit, After = cursor.Value };
+        return query.IsFailure ? query.Failure : query.Value with { Limit = pageLimit.Value ?? query.Value.Limit, After = cursor.Value };
     }
 
-    private static ErrorOr<SubscriptionQuery> OwnersQueryOf(MessageType? type, string? companyId, string? userId, string? level)
+    private static FailureOr<SubscriptionQuery> OwnersQueryOf(MessageType? type, string? companyId, string? userId, string? level)
     {
         var company = RequestValues.Optional(companyId, CompanyId.Create);
         var owner = RequestValues.Optional(userId, UserId.Create);
         var ownerLevel = RequestValues.Optional(level, RequestValues.LevelOf);
-        return company.Error ?? owner.Error ?? ownerLevel.Error
-            ?? (ErrorOr<SubscriptionQuery>)new SubscriptionQuery(type, company.Value, owner.Value, ownerLevel.Value);
+        return company.Failure ?? owner.Failure ?? ownerLevel.Failure
+            ?? (FailureOr<SubscriptionQuery>)new SubscriptionQuery(type, company.Value, owner.Value, ownerLevel.Value);
     }
 
-    public ErrorOr<SubscriptionDraft> DraftOf(ErrorOr<SubscriptionRequest> read)
+    public FailureOr<SubscriptionDraft> DraftOf(FailureOr<SubscriptionRequest> read)
     {
-        if (read.IsError)
+        if (read.IsFailure)
         {
-            return read.Error;
+            return read.Failure;
         }
 
         var request = read.Value;
@@ -84,41 +84,41 @@ internal sealed record Caller(
         var type = RequestValues.MessageTypeOf(request.MessageType);
         var channel = RequestValues.Optional(request.Channel, RequestValues.ChannelOf);
         var recipients = RequestValues.RecipientsOf(request.Recipients);
-        var error = owner.Error ?? type.Error ?? channel.Error ?? recipients.Error
-            ?? (Enum.IsDefined(request.Kind) ? null : new Error(Errors.ValidationFailed, $"The kind must be Channel or OptOut. It is {request.Kind}."));
+        var error = owner.Failure ?? type.Failure ?? channel.Failure ?? recipients.Failure
+            ?? (Enum.IsDefined(request.Kind) ? null : new Failure(FailureTypes.ValidationFailed, $"The kind must be Channel or OptOut. It is {request.Kind}."));
         if ((error ?? NotAllowedError(channel.Value)) is { } failed)
         {
             return failed;
         }
 
         var settings = SettingsOf(request, channel.Value);
-        return settings.IsError
-            ? settings.Error
+        return settings.IsFailure
+            ? settings.Failure
             : new SubscriptionDraft(owner.Value, type.Value, request.Kind, channel.Value, settings.Value, recipients.Value, request.Mandatory);
     }
 
     public bool Allows(ChannelId channel) => AllowedChannels is null || AllowedChannels.Contains(channel);
 
-    private Error? NotAllowedError(ChannelId? channel) => channel is not { } id || Allows(id) ? null : new Error(
-        Errors.Rejected,
+    private Failure? NotAllowedError(ChannelId? channel) => channel is not { } id || Allows(id) ? null : new Failure(
+        FailureTypes.Rejected,
         $"A subscription of the /me routes must name a channel of MySubscriptionEndpointOptions.Channels. The channel {id.Name} is not in this set, which {AllowedText()}.");
 
     private string AllowedText() => AllowedChannels is { Count: > 0 } channels
         ? $"has {string.Join(", ", channels.Select(static channel => channel.Name).Order(StringComparer.Ordinal))}"
         : "is empty, so only an opt-out with no channel is allowed";
 
-    public async Task<ErrorOr<Subscription>> GetOwnedAsync(Guid id, CancellationToken ct)
+    public async Task<FailureOr<Subscription>> GetOwnedAsync(Guid id, CancellationToken ct)
     {
         var subscription = await Queries.GetSubscriptionAsync(id, ct);
         return SignedInUser is not { } user
-            || (subscription.IsError && subscription.Error.Type != Errors.NotFound)
+            || (subscription.IsFailure && subscription.Failure.Type != FailureTypes.NotFound)
             || (subscription.IsSuccess && subscription.Value.Owner == SubscriptionOwner.ForUser(user))
                 ? subscription
                 : _notStored;
     }
 
-    public async Task<Error?> OwnerErrorAsync(Guid id, CancellationToken ct) =>
-        SignedInUser is null ? null : (await GetOwnedAsync(id, ct)).Error;
+    public async Task<Failure?> OwnerErrorAsync(Guid id, CancellationToken ct) =>
+        SignedInUser is null ? null : (await GetOwnedAsync(id, ct)).Failure;
 
     public string LocationOf(HttpRequest request, Guid id)
     {
@@ -126,7 +126,7 @@ internal sealed record Caller(
         return QueryTenant is { } tenant ? path + QueryString.Create("tenantId", tenant.Value) : path;
     }
 
-    private ErrorOr<ChannelSettings?> SettingsOf(SubscriptionRequest request, ChannelId? channel)
+    private FailureOr<ChannelSettings?> SettingsOf(SubscriptionRequest request, ChannelId? channel)
     {
         if (request.Settings is not { } json)
         {
@@ -135,10 +135,10 @@ internal sealed record Caller(
 
         if (channel is not { } id)
         {
-            return new Error(Errors.ValidationFailed, "A subscription with settings must have a channel. The field settings is set, and the field channel is null.");
+            return new Failure(FailureTypes.ValidationFailed, "A subscription with settings must have a channel. The field settings is set, and the field channel is null.");
         }
 
         var settings = request.SettingsType is { } settingsType ? SettingsJson.Read(Registry, settingsType, json) : SettingsJson.Read(Registry, id, json);
-        return settings.IsError ? settings.Error : settings.Value;
+        return settings.IsFailure ? settings.Failure : settings.Value;
     }
 }

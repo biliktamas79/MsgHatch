@@ -3,14 +3,14 @@ using MsgHatch.Domain.Failures;
 namespace MsgHatch.Tests.Unit.Failures;
 
 /// <summary>The identity of an error type: its code (D238).</summary>
-public sealed class ErrorTypeUnitTests
+public sealed class FailureTypeUnitTests
 {
     [Fact]
     public void Equals_OneCodeAndOtherNamesAndFlags_GivesTrueAndOneHash()
     {
         // Arrange
-        var local = new ErrorType(600, "OrderLocked", IsTransient: false);
-        var remote = new ErrorType(600, "OrderIsLocked", IsTransient: true);
+        var local = new FailureType(600, "OrderLocked", IsTransient: false);
+        var remote = new FailureType(600, "OrderIsLocked", IsTransient: true);
 
         // Act
         var equal = local == remote && local.Equals(remote) && Equals(local, remote);
@@ -23,8 +23,8 @@ public sealed class ErrorTypeUnitTests
     public void Equals_OtherCodeAndOneName_GivesFalse()
     {
         // Arrange
-        var first = new ErrorType(600, "OrderLocked", IsTransient: false);
-        var second = new ErrorType(601, "OrderLocked", IsTransient: false);
+        var first = new FailureType(600, "OrderLocked", IsTransient: false);
+        var second = new FailureType(601, "OrderLocked", IsTransient: false);
 
         // Act
         var equal = first == second || first.Equals(second);
@@ -37,7 +37,7 @@ public sealed class ErrorTypeUnitTests
     public void Equals_Null_GivesFalse()
     {
         // Act
-        var equal = Errors.NotFound.Equals(null);
+        var equal = FailureTypes.NotFound.Equals(null);
 
         // Assert
         Assert.False(equal);
@@ -47,10 +47,10 @@ public sealed class ErrorTypeUnitTests
     public void Equals_TypeOfTheWireWithAKnownCode_EqualsTheTypeOfErrors()
     {
         // Arrange
-        var fromTheWire = new ErrorType(404, "NotFoundOfAnOldVersion", IsTransient: true);
+        var fromTheWire = new FailureType(404, "NotFoundOfAnOldVersion", IsTransient: true);
 
         // Act
-        var equal = fromTheWire == Errors.NotFound;
+        var equal = fromTheWire == FailureTypes.NotFound;
 
         // Assert
         Assert.True(equal);

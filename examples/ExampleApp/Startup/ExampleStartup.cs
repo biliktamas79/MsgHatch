@@ -58,13 +58,13 @@ public static class ExampleStartup
         {
             var tenant = new TenantId(name);
             var stored = await queries.GetTenantAsync(tenant, ct);
-            if (stored.IsError && stored.Error!.Type == Errors.NotFound)
+            if (stored.IsFailure && stored.Failure!.Type == FailureTypes.NotFound)
             {
-                ThrowIfFailed((await commands.SaveTenantAsync(new TenantEntry(tenant, $"Tenant {name}", "A tenant of the traffic simulator.", 0, default), ct)).Error);
+                ThrowIfFailed((await commands.SaveTenantAsync(new TenantEntry(tenant, $"Tenant {name}", "A tenant of the traffic simulator.", 0, default), ct)).Failure);
             }
             else
             {
-                ThrowIfFailed(stored.Error);
+                ThrowIfFailed(stored.Failure);
             }
         }
     }
@@ -90,7 +90,7 @@ public static class ExampleStartup
 
         foreach (var draft in ExampleScenario.Subscriptions)
         {
-            ThrowIfFailed((await commands.CreateAsync(draft, ct)).Error);
+            ThrowIfFailed((await commands.CreateAsync(draft, ct)).Failure);
         }
     }
 
@@ -107,7 +107,7 @@ public static class ExampleStartup
         await using var scope = services.CreateAsyncScope();
         var report = await scope.ServiceProvider.GetRequiredService<IRoutingVerifier>()
             .VerifyAsync(new RoutingVerificationRequest([UserId.From(1), UserId.From(3)], ["en", "hu"]), ct);
-        ThrowIfFailed(report.Error);
+        ThrowIfFailed(report.Failure);
         LogReport(services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(ExampleStartup).FullName!), report.Value);
         return report.Value;
     }
@@ -128,15 +128,15 @@ public static class ExampleStartup
         ArgumentNullException.ThrowIfNull(services);
         await using var scope = services.CreateAsyncScope();
         var channels = await scope.ServiceProvider.GetRequiredKeyedService<IRegistryQueries>(TenantKey.None).GetChannelsAsync(ct);
-        ThrowIfFailed(channels.Error);
+        ThrowIfFailed(channels.Failure);
         var store = services.GetRequiredService<IOutboxDispatchStore>();
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         foreach (var channel in channels.Value.Where(static channel => channel.Current is null))
         {
             foreach (var (down, duration) in ExampleHistoryOf(channel.Id, nowUtc))
             {
-                ThrowIfFailed((await store.SetChannelDownAsync(down, ct)).Error);
-                ThrowIfFailed((await store.SetChannelUpAsync(down.Channel, down.Reason, down.SinceUtc + duration, ct)).Error);
+                ThrowIfFailed((await store.SetChannelDownAsync(down, ct)).Failure);
+                ThrowIfFailed((await store.SetChannelUpAsync(down.Channel, down.Reason, down.SinceUtc + duration, ct)).Failure);
             }
         }
     }
@@ -189,15 +189,15 @@ public static class ExampleStartup
             : [];
 
     private static ChannelDown DownForErrors(ChannelId channel, DateTime sinceUtc) =>
-        new(channel, ChannelDownReason.Errors, sinceUtc, sinceUtc.AddSeconds(30), Errors.Unavailable.Code, Errors.Unavailable.Name, Note: null);
+        new(channel, ChannelDownReason.Errors, sinceUtc, sinceUtc.AddSeconds(30), FailureTypes.Unavailable.Code, FailureTypes.Unavailable.Name, Note: null);
 
     private static MessageContext NewContext() => new(Guid.NewGuid());
 
-    private static bool Succeeded(ErrorOr<bool> result) => result.IsError ? throw Failed(result.Error) : result.Value;
+    private static bool Succeeded(FailureOr<bool> result) => result.IsFailure ? throw Failed(result.Failure) : result.Value;
 
-    private static void Accepted(ErrorOr<Guid> result) => ThrowIfFailed(result.Error);
+    private static void Accepted(FailureOr<Guid> result) => ThrowIfFailed(result.Failure);
 
-    private static void ThrowIfFailed(Error? error)
+    private static void ThrowIfFailed(Failure? error)
     {
         if (error is not null)
         {
@@ -205,6 +205,6 @@ public static class ExampleStartup
         }
     }
 
-    private static InvalidOperationException Failed(Error error) =>
+    private static InvalidOperationException Failed(Failure error) =>
         new($"The startup work of the example failed with {error.Type.Name}: {error.Message}");
 }

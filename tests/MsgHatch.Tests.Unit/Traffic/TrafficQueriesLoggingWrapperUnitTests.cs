@@ -27,7 +27,7 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
         // Arrange
         IReadOnlyList<TrafficScope> expected = [new TrafficScope("north", true, []), new TrafficScope("south", true, [])];
         var inner = Substitute.For<ITrafficQueries>();
-        inner.GetScopesAsync(Ct).Returns(ErrorOr<IReadOnlyList<TrafficScope>>.ForValue(expected));
+        inner.GetScopesAsync(Ct).Returns(FailureOr<IReadOnlyList<TrafficScope>>.ForValue(expected));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -43,16 +43,16 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
     public async Task GetScopesAsync_TransientError_ReturnsTheSameErrorAndLogsAWarning()
     {
         // Arrange
-        var expected = new Error(Errors.Unavailable);
+        var expected = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<ITrafficQueries>();
-        inner.GetScopesAsync(Ct).Returns(ErrorOr<IReadOnlyList<TrafficScope>>.ForError(expected));
+        inner.GetScopesAsync(Ct).Returns(FailureOr<IReadOnlyList<TrafficScope>>.ForFailure(expected));
         await using var provider = BuildWith(inner);
 
         // Act
         var scopes = await provider.GetRequiredService<ITrafficQueries>().GetScopesAsync(Ct);
 
         // Assert
-        Assert.Same(expected, scopes.Error);
+        Assert.Same(expected, scopes.Failure);
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal((LogLevel.Warning, 3402), (record.Level, record.Id.Id));
     }
@@ -61,7 +61,7 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
     public async Task WatchAsync_SecondAndError_GivesTheSameItemsAndLogsTheStartTheErrorAndTheEnd()
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var inner = Substitute.For<ITrafficQueries>();
         inner.WatchAsync("north", "100", Ct).Returns(ItemsOf(_second, error, Ct));
         await using var provider = BuildWith(inner);
@@ -70,7 +70,7 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
         var items = await ReadAllAsync(provider.GetRequiredService<ITrafficQueries>().WatchAsync("north", "100", Ct));
 
         // Assert
-        Assert.Equal([(object)_second, error], items.Select(static item => item.IsError ? (object)item.Error : item.Value));
+        Assert.Equal([(object)_second, error], items.Select(static item => item.IsFailure ? (object)item.Failure : item.Value));
         Assert.Equal(
             [(LogLevel.Debug, 3403), (LogLevel.Warning, 3402), (LogLevel.Debug, 3404)],
             provider.LogRecords().Select(static record => (record.Level, record.Id.Id)));
@@ -83,7 +83,7 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
         const string tenant = "north";
         const string company = "100";
         var inner = Substitute.For<ITrafficQueries>();
-        inner.WatchAsync(tenant, company, Ct).Returns(ItemsOf(_second, new Error(Errors.Unavailable), Ct));
+        inner.WatchAsync(tenant, company, Ct).Returns(ItemsOf(_second, new Failure(FailureTypes.Unavailable), Ct));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -99,7 +99,7 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
     {
         // Arrange
         var inner = Substitute.For<ITrafficQueries>();
-        inner.GetScopesAsync(Ct).Returns(ErrorOr<IReadOnlyList<TrafficScope>>.ForValue([]));
+        inner.GetScopesAsync(Ct).Returns(FailureOr<IReadOnlyList<TrafficScope>>.ForValue([]));
         await using var provider = BuildWith(inner);
 
         // Act
@@ -140,7 +140,7 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
         var scopes = await provider.GetRequiredService<ITrafficQueries>().GetScopesAsync(Ct);
 
         // Assert
-        Assert.Equal(Errors.ValidationFailed, scopes.Error?.Type);
+        Assert.Equal(FailureTypes.ValidationFailed, scopes.Failure?.Type);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
         var items = await ReadAllAsync(provider.GetRequiredService<ITrafficQueries>().WatchAsync("north", null, Ct));
 
         // Assert
-        Assert.Equal([Errors.ValidationFailed], items.Select(static item => item.Error?.Type));
+        Assert.Equal([FailureTypes.ValidationFailed], items.Select(static item => item.Failure?.Type));
     }
 
     private static ServiceProvider BuildWith(ITrafficQueries inner)
@@ -165,17 +165,17 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
         return services.Build();
     }
 
-    private static async IAsyncEnumerable<ErrorOr<TrafficSecond>> ItemsOf(
-        TrafficSecond second, Error error, [EnumeratorCancellation] CancellationToken ct = default)
+    private static async IAsyncEnumerable<FailureOr<TrafficSecond>> ItemsOf(
+        TrafficSecond second, Failure error, [EnumeratorCancellation] CancellationToken ct = default)
     {
         await Task.Yield();
         yield return second;
         yield return error;
     }
 
-    private static async Task<List<ErrorOr<TrafficSecond>>> ReadAllAsync(IAsyncEnumerable<ErrorOr<TrafficSecond>> items)
+    private static async Task<List<FailureOr<TrafficSecond>>> ReadAllAsync(IAsyncEnumerable<FailureOr<TrafficSecond>> items)
     {
-        List<ErrorOr<TrafficSecond>> all = [];
+        List<FailureOr<TrafficSecond>> all = [];
         await foreach (var item in items)
         {
             all.Add(item);

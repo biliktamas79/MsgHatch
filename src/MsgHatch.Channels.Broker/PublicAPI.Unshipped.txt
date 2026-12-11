@@ -33,8 +33,8 @@ MsgHatch.Channels.Broker.BrokerPublish.Tenant.get -> MsgHatch.Domain.Identity.Te
 MsgHatch.Channels.Broker.BrokerPublish.Tenant.init -> void
 MsgHatch.Channels.Broker.DependencyInjection.BrokerExtensions
 MsgHatch.Channels.Broker.IBrokerClient
-MsgHatch.Channels.Broker.IBrokerClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Error?>
-MsgHatch.Channels.Broker.IBrokerClient.PublishAsync(MsgHatch.Channels.Broker.BrokerPublish publish, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.ErrorOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Broker.IBrokerClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Channels.Broker.IBrokerClient.PublishAsync(MsgHatch.Channels.Broker.BrokerPublish publish, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
 MsgHatch.Channels.Broker.IBrokerEnvelope
 MsgHatch.Channels.Broker.IBrokerEnvelope.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 MsgHatch.Channels.Broker.IBrokerEnvelope.Payload.get -> object!

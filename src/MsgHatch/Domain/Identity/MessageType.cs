@@ -14,7 +14,7 @@ public readonly record struct MessageType(string Name)
 
     /// <summary>Checks a name from outside, for example from an HTTP request or a page (B-8).</summary>
     /// <param name="name">The name, for example <c>OrderShipped</c>.</param>
-    /// <returns>The id, or <see cref="Errors.ValidationFailed"/> for an invalid name.</returns>
-    public static ErrorOr<MessageType> Create(string? name) =>
-        IdentityNames.IsValid(name) ? new MessageType(name) : new Error(Errors.ValidationFailed, IdentityNames.RuleBrokenBy("A message type name", name));
+    /// <returns>The id, or <see cref="FailureTypes.ValidationFailed"/> for an invalid name.</returns>
+    public static FailureOr<MessageType> Create(string? name) =>
+        IdentityNames.IsValid(name) ? new MessageType(name) : new Failure(FailureTypes.ValidationFailed, IdentityNames.RuleBrokenBy("A message type name", name));
 }

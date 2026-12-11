@@ -40,15 +40,15 @@
 
     /// <summary>Retries the messages of the filters of the list.</summary>
     [Parameter, EditorRequired]
-    public Func<Task<ErrorOr<DeliveryActionResult>>> Retry { get; set; } = null!;
+    public Func<Task<FailureOr<DeliveryActionResult>>> Retry { get; set; } = null!;
 
     /// <summary>Cancels the messages of the filters of the list.</summary>
     [Parameter, EditorRequired]
-    public Func<Task<ErrorOr<DeliveryActionResult>>> Cancel { get; set; } = null!;
+    public Func<Task<FailureOr<DeliveryActionResult>>> Cancel { get; set; } = null!;
 
     /// <summary>Gets the result of a confirmed action, so that the page shows it and reads the list again.</summary>
     [Parameter]
-    public EventCallback<ErrorOr<DeliveryActionResult>> Completed { get; set; }
+    public EventCallback<FailureOr<DeliveryActionResult>> Completed { get; set; }
 
     private async Task ConfirmAsync()
     {

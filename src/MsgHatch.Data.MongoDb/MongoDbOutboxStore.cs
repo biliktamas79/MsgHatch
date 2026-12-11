@@ -83,10 +83,10 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     public IOutboxStore For(TenantKey key) => new TenantStore(this, key);
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
+    public async ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _storage.RunAsync(
                 async () => (await LatestStateAsync(channel, ct))?.ToDown() is { } down
                     ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
@@ -94,7 +94,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 ct);
 
     /// <inheritdoc />
-    public ValueTask<Error?> RecordTryAsync(
+    public ValueTask<Failure?> RecordTryAsync(
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -120,17 +120,17 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 var result = await _storage.Documents.UpdateOneAsync(
                     _filter.And(_filter.Eq(MessageId, id), _filter.Eq(TryCount, publishTry.TryNumber - 1)), update, cancellationToken: ct);
                 return result.MatchedCount == 0 && await _storage.Documents.CountDocumentsAsync(_filter.Eq(MessageId, id), cancellationToken: ct) == 0
-                    ? new Error(Errors.NotFound, $"The outbox has no outgoing message with the id {id}.")
+                    ? new Failure(FailureTypes.NotFound, $"The outbox has no outgoing message with the id {id}.")
                     : null;
             },
             ct);
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => Count(_filter.Empty, query, ct);
+    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => Count(_filter.Empty, query, ct);
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
+    public async ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         return messages.Count == 0
@@ -144,28 +144,28 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
-    public async ValueTask<ErrorOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
+    public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         maxCount < 1
-            ? new Error(Errors.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
+            ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
             : await _storage.RunAsync<int>(async () => await MessageOperations.PurgeAsync(_storage.Documents, finishedBeforeUtc, maxCount, ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
         _storage.RunAsync<int>(async () => await MessageOperations.DeleteTestDataAsync(_storage.Documents, ct), ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
         _states.RunAsync<IReadOnlyList<ChannelDown>>(
             async () =>
             {
                 var latest = await LatestOfEachChannelAsync(_filter.Empty, ct);
                 IReadOnlyList<ChannelDown> downs = [.. latest.Select(static row => row.ToDown()).OfType<ChannelDown>()];
-                return ErrorOr<IReadOnlyList<ChannelDown>>.ForValue(downs);
+                return FailureOr<IReadOnlyList<ChannelDown>>.ForValue(downs);
             },
             ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
+    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(down);
         return _states.RunAsync(
@@ -176,18 +176,18 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     }
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
         _states.RunAsync<IReadOnlyList<ChannelState>>(
             async () =>
             {
                 var since = await _states.Documents.Find(_filter.Gte($"{_sinceUtc}.{BsonDocuments.Ticks}", fromUtc.Ticks)).ToListAsync(ct);
                 var currentAtFrom = await LatestOfEachChannelAsync(_filter.Lt($"{_sinceUtc}.{BsonDocuments.Ticks}", fromUtc.Ticks), ct);
-                return ErrorOr<IReadOnlyList<ChannelState>>.ForValue(ChannelState.NewestFirst([.. since.Select(StateOf), .. currentAtFrom], fromUtc));
+                return FailureOr<IReadOnlyList<ChannelState>>.ForValue(ChannelState.NewestFirst([.. since.Select(StateOf), .. currentAtFrom], fromUtc));
             },
             ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
+    public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
         _states.RunAsync(
             async () => await ChannelState.ChangeAsync(
                 async token => await LatestStateAsync(channel, token), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc),
@@ -195,7 +195,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             ct);
 
     /// <inheritdoc />
-    public ValueTask<ErrorOr<bool>> TryStartChannelCheckAsync(
+    public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
         _states.RunAsync<bool>(
             async () => await LatestStateAsync(channel, ct) is { } latest && (await _states.Documents.UpdateOneAsync(
@@ -208,7 +208,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
 
     /// <inheritdoc />
     /// <remarks>It sends the command <c>ping</c>, and reads the collection with a filter that matches no document (D441).</remarks>
-    public ValueTask<Error?> CheckHealthAsync(CancellationToken ct) => _storage.CheckHealthAsync(ct);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => _storage.CheckHealthAsync(ct);
 
     private async Task<ChannelState?> LatestStateAsync(ChannelId channel, CancellationToken ct) =>
         await _states.Documents.Find(_filter.Eq(_channel, channel.Name)).Sort(Builders<BsonDocument>.Sort.Descending(_version)).FirstOrDefaultAsync(ct)
@@ -286,30 +286,30 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             { "errorMessage", BsonDocuments.Text(publishTry.ErrorMessage) },
         };
 
-    private ErrorOr<OutgoingMessage> Read(BsonDocument document) => _json.DeserializeOutgoing(BsonDocuments.ToJson(document, Id, _tries));
+    private FailureOr<OutgoingMessage> Read(BsonDocument document) => _json.DeserializeOutgoing(BsonDocuments.ToJson(document, Id, _tries));
 
-    private async ValueTask<Error?> AddAsync(TenantKey key, IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
+    private async ValueTask<Failure?> AddAsync(TenantKey key, IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(messages);
         if (messages.Any(message => message.Tenant != key.Tenant))
         {
-            return new Error(Errors.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
+            return new Failure(FailureTypes.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
         }
 
         var documents = new List<BsonDocument>(messages.Count);
         foreach (var message in messages)
         {
             var json = _json.Serialize(message);
-            if (json.IsError)
+            if (json.IsFailure)
             {
-                return json.Error;
+                return json.Failure;
             }
 
-            var document = MongoDbStorage.Read(() => ErrorOr<BsonDocument>.ForValue(
+            var document = MongoDbStorage.Read(() => FailureOr<BsonDocument>.ForValue(
                 WithFlags(WithTimesAndId(BsonDocuments.FromJson(json.Value), message.Delivery), message.Flags).Add(_tries, new BsonArray())));
-            if (document.IsError)
+            if (document.IsFailure)
             {
-                return document.Error;
+                return document.Failure;
             }
 
             documents.Add(document.Value);
@@ -321,12 +321,12 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                 async () =>
                 {
                     await MongoDbStorage.InsertNewAsync(_storage.Documents, documents, ct);
-                    return (Error?)null;
+                    return (Failure?)null;
                 },
                 ct);
     }
 
-    private ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(TenantKey key, OutboxQuery query, CancellationToken ct)
+    private ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(TenantKey key, OutboxQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var filter = Filter(key, query.Ids, query.Status, query.CreatedFromUtc, query.CreatedToUtc, query.DueBeforeUtc, query.IncludeTest, query.After);
@@ -355,26 +355,26 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
             ct);
     }
 
-    private ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(TenantKey key, Guid id, CancellationToken ct) =>
+    private ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(TenantKey key, Guid id, CancellationToken ct) =>
         _storage.RunAsync<OutgoingMessageHistory?>(
             async () =>
             {
                 if (await _storage.Documents.Find(_filter.And(OfTenant(key.Tenant), _filter.Eq(MessageId, IdText(id)))).FirstOrDefaultAsync(ct)
                     is not { } document)
                 {
-                    return ErrorOr<OutgoingMessageHistory?>.ForValue(null);
+                    return FailureOr<OutgoingMessageHistory?>.ForValue(null);
                 }
 
                 var message = Read(document);
                 var tries = MsgHatchJson.DeserializeTries(id, Encoding.UTF8.GetBytes(BsonDocuments.ToJsonText(document[_tries])));
-                return message.Error ?? tries.Error ?? (ErrorOr<OutgoingMessageHistory?>)new OutgoingMessageHistory(message.Value, tries.Value);
+                return message.Failure ?? tries.Failure ?? (FailureOr<OutgoingMessageHistory?>)new OutgoingMessageHistory(message.Value, tries.Value);
             },
             ct);
 
     /// <param name="scope">The documents of one tenant, or of all tenants.</param>
     /// <param name="query">The filters.</param>
     /// <param name="ct">The cancel token.</param>
-    private ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> Count(FilterDefinition<BsonDocument> scope, TrafficQuery query, CancellationToken ct)
+    private ValueTask<FailureOr<IReadOnlyList<MessageCount>>> Count(FilterDefinition<BsonDocument> scope, TrafficQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var filter = Traffic(scope, query);
@@ -392,7 +392,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                     new MessageType(group["_id"]["type"].AsString), new ChannelId(group["_id"][_channel].AsString),
                     Enum.Parse<DeliveryStatus>(group["_id"]["status"].AsString), group["_id"]["test"].AsBoolean, group["count"].AsInt32,
                     OldestOf(group)))];
-                return ErrorOr<IReadOnlyList<MessageCount>>.ForValue(counts);
+                return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
     }
@@ -401,7 +401,7 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     /// Cancels the pending documents of the ids with no active lease, and appends the cancelled try with the next try
     /// number of each document (D110). One pipeline update reads the stored try count of each document.
     /// </summary>
-    private ValueTask<ErrorOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+    private ValueTask<FailureOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
     {
         var filter = _filter.And(OfIds(key, ids), _filter.Eq(Status, Pending), NoActiveLease(nowUtc));
         var nextTryNumber = new BsonDocument("$add", new BsonArray { "$delivery.tryCount", 1 });
@@ -433,20 +433,20 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
 
     private sealed class TenantStore(MongoDbOutboxStore store, TenantKey key) : IOutboxStore
     {
-        public ValueTask<Error?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) => store.AddAsync(key, messages, ct);
+        public ValueTask<Failure?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct) => store.AddAsync(key, messages, ct);
 
-        public ValueTask<ErrorOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
             store.QueryAsync(key, query, ct);
 
-        public ValueTask<ErrorOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
+        public ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) => store.GetAsync(key, id, ct);
 
-        public ValueTask<ErrorOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
+        public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
             store.Count(OfTenant(key.Tenant), query, ct);
 
-        public ValueTask<ErrorOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
             store._storage.RunAsync<int>(async () => await MessageOperations.RetryAsync(store._storage.Documents, key, ids, nowUtc, addedTries, ct), ct);
 
-        public ValueTask<ErrorOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
+        public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
             store.CancelAsync(key, ids, nowUtc, ct);
     }
 }

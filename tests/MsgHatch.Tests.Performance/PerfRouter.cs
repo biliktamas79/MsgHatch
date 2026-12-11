@@ -11,10 +11,10 @@ namespace MsgHatch.Tests.Performance;
 /// </summary>
 public sealed class PerfRouter : IMessageRouter<PerfEvent>
 {
-    private static readonly ConcurrentDictionary<int, ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>>> _routes = new();
+    private static readonly ConcurrentDictionary<int, ValueTask<FailureOr<IReadOnlyList<MessageRoute>>>> _routes = new();
 
-    public ValueTask<ErrorOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<PerfEvent> message, CancellationToken ct) =>
-        _routes.GetOrAdd(message.Event.Routes, static count => ValueTask.FromResult(ErrorOr<IReadOnlyList<MessageRoute>>.ForValue(RoutesOf(count))));
+    public ValueTask<FailureOr<IReadOnlyList<MessageRoute>>> RouteAsync(ReceivedMessage<PerfEvent> message, CancellationToken ct) =>
+        _routes.GetOrAdd(message.Event.Routes, static count => ValueTask.FromResult(FailureOr<IReadOnlyList<MessageRoute>>.ForValue(RoutesOf(count))));
 
     private static MessageRoute[] RoutesOf(int count) =>
         [.. Enumerable.Range(1, count).Select(static user => new MessageRoute(

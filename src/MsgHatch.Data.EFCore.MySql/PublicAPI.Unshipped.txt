@@ -10,7 +10,7 @@ MsgHatch.Data.EFCore.MySql.MySqlStoreDialect
 MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ClaimStatement(MsgHatch.Data.EFCore.Providers.ClaimStatementNames! names) -> string?
 MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.CustomizeEntity(Microsoft.EntityFrameworkCore.Metadata.IMutableEntityType! entity) -> void
 MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ErrorCodeOf(System.Data.Common.DbException! exception) -> string?
-MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ErrorTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.ErrorType?
+MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.FailureTypeOf(System.Data.Common.DbException! exception) -> MsgHatch.Domain.Failures.FailureType?
 MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.HasSchemas.get -> bool
 MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.ProviderName.get -> string!
 MsgHatch.Data.EFCore.MySql.MySqlStoreDialect.TextCollation.get -> string?

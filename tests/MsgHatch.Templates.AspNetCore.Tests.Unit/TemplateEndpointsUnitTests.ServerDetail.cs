@@ -13,7 +13,7 @@ public sealed partial class TemplateEndpointsUnitTests
     private const string _marker = "marker-7f3a";
 
     public static TheoryData<int> EachErrorTypeRows =>
-        [.. typeof(Errors).GetFields(BindingFlags.Public | BindingFlags.Static).Select(static member => member.GetValue(null)).OfType<ErrorType>()
+        [.. typeof(FailureTypes).GetFields(BindingFlags.Public | BindingFlags.Static).Select(static member => member.GetValue(null)).OfType<FailureType>()
             .Select(static type => type.Code)];
 
     [Theory]
@@ -24,7 +24,7 @@ public sealed partial class TemplateEndpointsUnitTests
     public async Task GetTemplate_CredentialOrStateError_GivesTheFixedDetailAndNoMarker_D488(int errorCode)
     {
         // Arrange
-        AGetTemplateError(new Error(Errors.Find(errorCode)!, _marker));
+        AGetTemplateError(new Failure(FailureTypes.Find(errorCode)!, _marker));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct);
@@ -38,7 +38,7 @@ public sealed partial class TemplateEndpointsUnitTests
     public async Task GetTemplate_OperationCancelled_Gives499WithTheMessage_D483()
     {
         // Arrange
-        AGetTemplateError(new Error(Errors.OperationCancelled, _marker));
+        AGetTemplateError(new Failure(FailureTypes.OperationCancelled, _marker));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct);
@@ -51,7 +51,7 @@ public sealed partial class TemplateEndpointsUnitTests
     public async Task GetTemplate_StoreErrorWithAnExceptionAndAStatusBelow500_GivesTheFixedDetail()
     {
         // Arrange
-        AGetTemplateError(new Error(Errors.ValidationFailed, _marker, new PathTooLongException(_marker))); // a store error of status 400 with its exception
+        AGetTemplateError(new Failure(FailureTypes.ValidationFailed, _marker, new PathTooLongException(_marker))); // a store error of status 400 with its exception
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct);
@@ -66,7 +66,7 @@ public sealed partial class TemplateEndpointsUnitTests
     public async Task GetTemplate_ErrorOfEachType_GivesTheFixedDetailOnlyForAStatusOf500OrMore_D488(int errorCode)
     {
         // Arrange
-        AGetTemplateError(new Error(Errors.Find(errorCode)!, _marker));
+        AGetTemplateError(new Failure(FailureTypes.Find(errorCode)!, _marker));
 
         // Act
         var response = await _host.Client.SendAsync(RequestOf("GET", _path, null), Ct);
@@ -77,6 +77,6 @@ public sealed partial class TemplateEndpointsUnitTests
             (errorCode, (await ProblemOf(response)).Detail));
     }
 
-    private void AGetTemplateError(Error error) =>
-        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource>.ForError(error)));
+    private void AGetTemplateError(Failure error) =>
+        _host.Manager.Configure().GetTemplateAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateSource>.ForFailure(error)));
 }

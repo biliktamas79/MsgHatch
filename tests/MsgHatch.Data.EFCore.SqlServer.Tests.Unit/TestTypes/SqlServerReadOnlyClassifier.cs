@@ -8,7 +8,7 @@ public sealed class SqlServerReadOnlyClassifier : IExceptionClassifier<MsgHatchD
 {
     private const int _readOnlyDatabase = 3906;
 
-    public ErrorType? Classify(Exception exception) =>
-        exception.GetBaseException() is SqlException { Number: _readOnlyDatabase } ? Errors.Rejected : null;
+    public FailureType? Classify(Exception exception) =>
+        exception.GetBaseException() is SqlException { Number: _readOnlyDatabase } ? FailureTypes.Rejected : null;
 }
 #endregion

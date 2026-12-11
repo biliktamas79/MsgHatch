@@ -8,7 +8,7 @@ namespace MsgHatch.Tests.Unit.TestTypes;
 /// <summary>A payload loader of <see cref="TestPayload"/>: one payload for each route.</summary>
 public sealed class TestPayloadLoader : IPayloadLoader<TestEvent, TestPayload>
 {
-    public ValueTask<ErrorOr<IReadOnlyList<TestPayload>>> LoadAsync(
+    public ValueTask<FailureOr<IReadOnlyList<TestPayload>>> LoadAsync(
         ReceivedMessage<TestEvent> message, ReadOnlyMemory<MessageRoute> routes, CancellationToken ct) =>
-        ValueTask.FromResult(ErrorOr<IReadOnlyList<TestPayload>>.ForValue([.. routes.ToArray().Select(route => new TestPayload(route.Target.Id))]));
+        ValueTask.FromResult(FailureOr<IReadOnlyList<TestPayload>>.ForValue([.. routes.ToArray().Select(route => new TestPayload(route.Target.Id))]));
 }

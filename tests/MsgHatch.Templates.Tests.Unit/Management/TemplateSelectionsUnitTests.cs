@@ -95,7 +95,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         var commands = await scope.ServiceProvider.GetRequiredService<ITemplateCommands>().DeleteTemplateAsync(_lookup, Ct);
 
         // Assert
-        Assert.Equal((null, null), (queries.Error, commands));
+        Assert.Equal((null, null), (queries.Failure, commands));
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     public async Task Operation_UnavailableError_ReturnsItAndLogsItsEventIdAtTheWarningLevel(string operation, int eventId, int level)
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var queries = FailingQueries(error);
         var commands = FailingCommands(error);
         await using var provider = HostWith(b => b.UseTemplateQueries((_, _) => queries).UseTemplateCommands((_, _) => commands), false, true);
@@ -230,7 +230,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     public async Task Operation_ErrorForACompany_LogsTheMessageTypeAndTheCompany_D37(string operation, int eventId, string? companyId)
     {
         // Arrange
-        var error = new Error(Errors.Unavailable);
+        var error = new Failure(FailureTypes.Unavailable);
         var queries = FailingQueries(error);
         var commands = FailingCommands(error);
         await using var provider = HostWith(b => b.UseTemplateQueries((_, _) => queries).UseTemplateCommands((_, _) => commands), false, true);
@@ -250,7 +250,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     public async Task PreviewTemplateAsync_TemplateInvalid_LogsItsEventIdAtTheInformationLevel()
     {
         // Arrange
-        var error = new Error(Errors.TemplateInvalid, "The template has an unclosed placeholder.");
+        var error = new Failure(FailureTypes.TemplateInvalid, "The template has an unclosed placeholder.");
         var queries = FailingQueries(error);
         await using var provider = HostWith(b => b.UseTemplateQueries((_, _) => queries), false, true);
         await using var scope = provider.CreateAsyncScope();
@@ -318,14 +318,14 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     private static ITemplateQueries SucceedingQueries()
     {
         var queries = Substitute.For<ITemplateQueries>();
-        queries.GetTemplatesAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForValue([])));
+        queries.GetTemplatesAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([])));
         queries.GetTemplateAsync(default, default).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<TemplateSource>.ForValue(new TemplateSource(new TemplateKey("id", 1), "Secret text"))));
-        queries.GetTemplatePartsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePartInfo>>.ForValue([])));
+            ValueTask.FromResult(FailureOr<TemplateSource>.ForValue(new TemplateSource(new TemplateKey("id", 1), "Secret text"))));
+        queries.GetTemplatePartsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePartInfo>>.ForValue([])));
         queries.CheckTemplateAsync(default, default!, default).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForValue([new TemplateIssue("Secret issue", 1, 1)])));
+            ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue([new TemplateIssue("Secret issue", 1, 1)])));
         queries.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(
-            ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePreview>>.ForValue([new TemplatePreview("Email:Secret", "Secret preview")])));
+            ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePreview>>.ForValue([new TemplatePreview("Email:Secret", "Secret preview")])));
         return queries;
     }
 
@@ -333,42 +333,42 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     {
         var commands = Substitute.For<ITemplateCommands>();
         commands.SaveTemplateAsync(default, default!, default, default).ReturnsForAnyArgs(
-            static call => ValueTask.FromResult(ErrorOr<TemplateEntry>.ForValue(new TemplateEntry(call.ArgAt<TemplateLookup>(0), 2))));
-        commands.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(null));
+            static call => ValueTask.FromResult(FailureOr<TemplateEntry>.ForValue(new TemplateEntry(call.ArgAt<TemplateLookup>(0), 2))));
+        commands.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         return commands;
     }
 
-    private static ITemplateQueries FailingQueries(Error error)
+    private static ITemplateQueries FailingQueries(Failure error)
     {
         var queries = Substitute.For<ITemplateQueries>();
-        queries.GetTemplatesAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateEntry>>.ForError(error)));
-        queries.GetTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateSource>.ForError(error)));
-        queries.GetTemplatePartsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePartInfo>>.ForError(error)));
-        queries.CheckTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplateIssue>>.ForError(error)));
-        queries.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<IReadOnlyList<TemplatePreview>>.ForError(error)));
+        queries.GetTemplatesAsync(default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForFailure(error)));
+        queries.GetTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateSource>.ForFailure(error)));
+        queries.GetTemplatePartsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePartInfo>>.ForFailure(error)));
+        queries.CheckTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForFailure(error)));
+        queries.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePreview>>.ForFailure(error)));
         return queries;
     }
 
-    private static ITemplateCommands FailingCommands(Error error)
+    private static ITemplateCommands FailingCommands(Failure error)
     {
         var commands = Substitute.For<ITemplateCommands>();
-        commands.SaveTemplateAsync(default, default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(ErrorOr<TemplateEntry>.ForError(error)));
-        commands.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Error?>(error));
+        commands.SaveTemplateAsync(default, default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateEntry>.ForFailure(error)));
+        commands.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         return commands;
     }
 
-    private static async Task<Error?> CallAsync(IServiceProvider services, TenantKey key, string operation)
+    private static async Task<Failure?> CallAsync(IServiceProvider services, TenantKey key, string operation)
     {
         var queries = services.GetRequiredKeyedService<ITemplateQueries>(key);
         var commands = services.GetRequiredKeyedService<ITemplateCommands>(key);
         return operation switch
         {
-            "GetTemplates" => (await queries.GetTemplatesAsync(new TemplateQuery(), Ct)).Error,
-            "GetTemplate" => (await queries.GetTemplateAsync(_lookup, Ct)).Error,
-            "GetTemplateParts" => (await queries.GetTemplatePartsAsync(type: null, Ct)).Error,
-            "CheckTemplate" => (await queries.CheckTemplateAsync(_lookup, "Text", Ct)).Error,
-            "PreviewTemplate" => (await queries.PreviewTemplateAsync(_lookup, "Text", Ct)).Error,
-            "SaveTemplate" => (await commands.SaveTemplateAsync(_lookup, "Text", 0, Ct)).Error,
+            "GetTemplates" => (await queries.GetTemplatesAsync(new TemplateQuery(), Ct)).Failure,
+            "GetTemplate" => (await queries.GetTemplateAsync(_lookup, Ct)).Failure,
+            "GetTemplateParts" => (await queries.GetTemplatePartsAsync(type: null, Ct)).Failure,
+            "CheckTemplate" => (await queries.CheckTemplateAsync(_lookup, "Text", Ct)).Failure,
+            "PreviewTemplate" => (await queries.PreviewTemplateAsync(_lookup, "Text", Ct)).Failure,
+            "SaveTemplate" => (await commands.SaveTemplateAsync(_lookup, "Text", 0, Ct)).Failure,
             _ => await commands.DeleteTemplateAsync(_lookup, Ct),
         };
     }
@@ -379,12 +379,12 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         var commands = services.GetRequiredService<ITemplateCommands>();
         _ = operation switch
         {
-            "GetTemplates" => (await queries.GetTemplatesAsync(new TemplateQuery(_companyLookup.Type, _companyLookup.Scope), Ct)).Error,
-            "GetTemplate" => (await queries.GetTemplateAsync(_companyLookup, Ct)).Error,
-            "GetTemplateParts" => (await queries.GetTemplatePartsAsync(_companyLookup.Type, Ct)).Error,
-            "CheckTemplate" => (await queries.CheckTemplateAsync(_companyLookup, "Text", Ct)).Error,
-            "PreviewTemplate" => (await queries.PreviewTemplateAsync(_companyLookup, "Text", Ct)).Error,
-            "SaveTemplate" => (await commands.SaveTemplateAsync(_companyLookup, "Text", 0, Ct)).Error,
+            "GetTemplates" => (await queries.GetTemplatesAsync(new TemplateQuery(_companyLookup.Type, _companyLookup.Scope), Ct)).Failure,
+            "GetTemplate" => (await queries.GetTemplateAsync(_companyLookup, Ct)).Failure,
+            "GetTemplateParts" => (await queries.GetTemplatePartsAsync(_companyLookup.Type, Ct)).Failure,
+            "CheckTemplate" => (await queries.CheckTemplateAsync(_companyLookup, "Text", Ct)).Failure,
+            "PreviewTemplate" => (await queries.PreviewTemplateAsync(_companyLookup, "Text", Ct)).Failure,
+            "SaveTemplate" => (await commands.SaveTemplateAsync(_companyLookup, "Text", 0, Ct)).Failure,
             _ => await commands.DeleteTemplateAsync(_companyLookup, Ct),
         };
     }

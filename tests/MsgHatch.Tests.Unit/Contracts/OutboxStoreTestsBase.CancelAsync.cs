@@ -100,7 +100,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
             Enumerable.Range(0, 8).Select(_ => Task.Run(() => TenantStore(T1).CancelAsync([message.Delivery.Id], Now, Ct).AsTask(), Ct))));
 
         // Assert
-        Assert.Equal(new Error?[160], results.Select(static result => result.Error));
+        Assert.Equal(new Failure?[160], results.Select(static result => result.Failure));
         Assert.Equal(20, results.Sum(static result => result.Value));
         Assert.Equal(Enumerable.Repeat(1, 20), await TryCountsAsync(messages));
     }

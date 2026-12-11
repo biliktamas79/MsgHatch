@@ -18,7 +18,7 @@ public interface ITenantSource
     /// </summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The tenants.</returns>
-    ValueTask<ErrorOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct);
 
     /// <summary>
     /// Tells whether the source has a tenant, with the ordinal case of <see cref="TenantId"/>. The default reads the whole
@@ -28,9 +28,9 @@ public interface ITenantSource
     /// <param name="tenant">The tenant.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>True when the source has the tenant.</returns>
-    async ValueTask<ErrorOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
+    async ValueTask<FailureOr<bool>> ContainsAsync(TenantId tenant, CancellationToken ct)
     {
         var tenants = await GetTenantsAsync(ct);
-        return tenants.IsError ? tenants.Error! : tenants.Value.Contains(tenant);
+        return tenants.IsFailure ? tenants.Failure! : tenants.Value.Contains(tenant);
     }
 }

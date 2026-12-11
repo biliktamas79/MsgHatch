@@ -10,7 +10,7 @@ namespace MsgHatch.AdminUI.Blazor;
 /// <summary>
 /// The values of the filter fields of a delivery list, as the text of their inputs (D295). The page binds each field, and
 /// gives the query of the server from them. An empty field is no filter. A value that is not valid gives
-/// <see cref="Errors.ValidationFailed"/>, so the list shows the error in place of its rows.
+/// <see cref="FailureTypes.ValidationFailed"/>, so the list shows the error in place of its rows.
 /// </summary>
 internal sealed class DeliveryFilters
 {
@@ -50,14 +50,14 @@ internal sealed class DeliveryFilters
     }
 
     /// <summary>Gives the query of the outbox with a limit and a cursor.</summary>
-    public ErrorOr<OutboxQuery> ToOutboxQuery(int limit, MessageCursor? after)
+    public FailureOr<OutboxQuery> ToOutboxQuery(int limit, MessageCursor? after)
     {
         var status = Optional(Status, StatusOf);
         var type = Optional(Type, MessageType.Create);
         var channel = Optional(Channel, ChannelId.Create);
         var target = TargetOf();
         var source = Optional<Guid>(Source, static text => Guid.TryParse(text, out var id) ? id : Invalid("The source message must be a GUID, the id of a received message."));
-        return (status.Error ?? type.Error ?? channel.Error ?? target.Error ?? source.Error) is { } invalid
+        return (status.Failure ?? type.Failure ?? channel.Failure ?? target.Failure ?? source.Failure) is { } invalid
             ? invalid
             : new OutboxQuery(
                 Ids: null, status.Value, type.Value, channel.Value, target.Value, source.Value, CreatedFromUtc, CreatedToUtc,
@@ -65,31 +65,31 @@ internal sealed class DeliveryFilters
     }
 
     /// <summary>Gives the query of the inbox with a limit and a cursor, from the status, the message type, the times, and the test flag.</summary>
-    public ErrorOr<InboxQuery> ToInboxQuery(int limit, MessageCursor? after)
+    public FailureOr<InboxQuery> ToInboxQuery(int limit, MessageCursor? after)
     {
         var status = Optional(Status, StatusOf);
         var type = Optional(Type, MessageType.Create);
-        return (status.Error ?? type.Error) is { } invalid
+        return (status.Failure ?? type.Failure) is { } invalid
             ? invalid
             : new InboxQuery(Ids: null, status.Value, type.Value, CreatedFromUtc, CreatedToUtc, DueBeforeUtc: null, IncludeTest, limit, after);
     }
 
     /// <summary>Gives the query of the traffic from the status, the times, and the test flag.</summary>
-    public ErrorOr<TrafficQuery> ToTrafficQuery()
+    public FailureOr<TrafficQuery> ToTrafficQuery()
     {
         var status = Optional(Status, StatusOf);
-        return status.Error is { } invalid ? invalid : new TrafficQuery(CreatedFromUtc, CreatedToUtc, status.Value, IncludeTest);
+        return status.Failure is { } invalid ? invalid : new TrafficQuery(CreatedFromUtc, CreatedToUtc, status.Value, IncludeTest);
     }
 
     private static DateTime? TimeOf(string? text) =>
         DateTime.TryParse(text, CultureInfo.InvariantCulture, _utc, out var time) ? time : null;
 
-    private ErrorOr<DeliveryTarget?> TargetOf()
+    private FailureOr<DeliveryTarget?> TargetOf()
     {
         var (kind, id) = (TargetKind.Trim(), TargetId.Trim());
         if (kind.Length == 0 && id.Length == 0)
         {
-            return ErrorOr<DeliveryTarget?>.ForValue(null);
+            return FailureOr<DeliveryTarget?>.ForValue(null);
         }
 
         return kind.Length == 0 ? Invalid("The target kind must have a value when the target id has one.")
@@ -99,7 +99,7 @@ internal sealed class DeliveryFilters
             : Invalid($"The target id must match the target kind {valid}. A Tenant target must have no id, an Addresses target has one or none (D352), and each other target must have one.");
     }
 
-    private static ErrorOr<DeliveryStatus> StatusOf(string text) =>
+    private static FailureOr<DeliveryStatus> StatusOf(string text) =>
         Enum.TryParse<DeliveryStatus>(text, out var status) && Enum.IsDefined(status)
             ? status
             : Invalid($"The status must be one of {string.Join(", ", Enum.GetNames<DeliveryStatus>())}, with the same case.");
@@ -107,17 +107,17 @@ internal sealed class DeliveryFilters
 
     private static DateTime? Utc(DateTime? time) => time is { } value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null;
 
-    private static ErrorOr<T?> Optional<T>(string text, Func<string, ErrorOr<T>> parse)
+    private static FailureOr<T?> Optional<T>(string text, Func<string, FailureOr<T>> parse)
         where T : struct
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            return ErrorOr<T?>.ForValue(null);
+            return FailureOr<T?>.ForValue(null);
         }
 
         var parsed = parse(text.Trim());
-        return parsed.IsError ? parsed.Error : parsed.Value;
+        return parsed.IsFailure ? parsed.Failure : parsed.Value;
     }
 
-    private static Error Invalid(string message) => new(Errors.ValidationFailed, message);
+    private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

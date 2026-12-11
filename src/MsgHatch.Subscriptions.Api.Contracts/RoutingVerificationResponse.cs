@@ -29,20 +29,20 @@ public sealed partial record RoutingVerificationResponse([property: SequenceEqua
 
     /// <summary>
     /// Gives the report of the body, with its rows. The counts come from the rows. A value that is not valid gives
-    /// <see cref="Errors.SerializationFailed"/> (D228).
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <param name="registry">The content type registry, which gives the trace type <c>Trace:Subscription</c>.</param>
     /// <returns>The report, or an error.</returns>
-    public ErrorOr<RoutingVerificationReport> ToReport(IContentTypeRegistry registry)
+    public FailureOr<RoutingVerificationReport> ToReport(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var checks = new RoutingCheck[(Checks ?? []).Count];
         for (var index = 0; index < checks.Length; index++)
         {
             var check = Checks![index].ToCheck(registry);
-            if (check.IsError)
+            if (check.IsFailure)
             {
-                return check.Error;
+                return check.Failure;
             }
 
             checks[index] = check.Value;
@@ -100,11 +100,11 @@ public sealed record RoutingCheckResponse(
     /// <summary>
     /// Gives the row of the body. The trace needs the trace type <c>Trace:Subscription</c> of <c>UseSubscriptions</c> in the
     /// registry of the host, and a host with no such entry gets the row with no trace. A value that is not valid gives
-    /// <see cref="Errors.SerializationFailed"/> (D228).
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228).
     /// </summary>
     /// <param name="registry">The content type registry, which gives the trace type.</param>
     /// <returns>The row, or an error.</returns>
-    public ErrorOr<RoutingCheck> ToCheck(IContentTypeRegistry registry)
+    public FailureOr<RoutingCheck> ToCheck(IContentTypeRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var type = WireValues.MessageTypeOf(MessageType);
@@ -113,13 +113,13 @@ public sealed record RoutingCheckResponse(
         var channel = WireValues.OptionalChannelOf(Channel);
         var outcome = WireValues.EnumOf(Outcome, "outcome");
         var trace = TraceOf(registry);
-        var error = type.Error ?? owner.Error ?? target.Error ?? channel.Error ?? outcome.Error ?? trace.Error;
+        var error = type.Failure ?? owner.Failure ?? target.Failure ?? channel.Failure ?? outcome.Failure ?? trace.Failure;
         return error is not null
             ? error
             : new RoutingCheck(type.Value, TestCase, owner.Value, target.Value, channel.Value, Language, Outcome, ErrorCode, ErrorName, trace.Value);
     }
 
-    private ErrorOr<SubscriptionOwner?> OwnerOf()
+    private FailureOr<SubscriptionOwner?> OwnerOf()
     {
         if (Level is not { } level)
         {
@@ -127,10 +127,10 @@ public sealed record RoutingCheckResponse(
         }
 
         var owner = WireValues.OwnerOf(level, CompanyId, UserId);
-        return owner.IsError ? owner.Error : owner.Value;
+        return owner.IsFailure ? owner.Failure : owner.Value;
     }
 
-    private ErrorOr<DeliveryTarget?> TargetOf() =>
+    private FailureOr<DeliveryTarget?> TargetOf() =>
         (TargetKind, TargetId) switch
         {
             (null, null) => (DeliveryTarget?)null,
@@ -140,7 +140,7 @@ public sealed record RoutingCheckResponse(
                 $"A row must have a known targetKind and a targetId, or neither. A Tenant or Addresses target can have no targetId. It has the targetKind {TargetKind?.ToString() ?? "null"} and {(string.IsNullOrEmpty(TargetId) ? "no" : "a")} targetId."),
         };
 
-    private ErrorOr<ResolutionTrace?> TraceOf(IContentTypeRegistry registry)
+    private FailureOr<ResolutionTrace?> TraceOf(IContentTypeRegistry registry)
     {
         if (Trace is not { } json
             || registry.Entries.Where(static entry => entry.ContentType == _traceContentType).MaxBy(static entry => entry.Version) is not { } newest)

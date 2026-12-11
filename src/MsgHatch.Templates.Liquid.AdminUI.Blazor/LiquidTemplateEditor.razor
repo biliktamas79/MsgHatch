@@ -24,7 +24,7 @@
     private string? _foundIn;
     private IReadOnlyList<TemplateIssue> _textIssues = [];
     private IReadOnlyList<TemplateIssue> _checkIssues = [];
-    private Error? _checkError;
+    private Failure? _checkError;
 
     [Inject]
     private TimeProvider Clock { get; set; } = default!;
@@ -72,9 +72,9 @@
             return false;
         }
 
-        if (issues.IsError)
+        if (issues.IsFailure)
         {
-            (_checkIssues, _checkError) = ([], issues.Error);
+            (_checkIssues, _checkError) = ([], issues.Failure);
             return true;
         }
 

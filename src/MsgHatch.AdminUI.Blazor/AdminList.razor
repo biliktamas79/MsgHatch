@@ -4,9 +4,9 @@
 {
     <p class="text-secondary" role="status" data-state="loading">Loading.</p>
 }
-else if (items.IsError)
+else if (items.IsFailure)
 {
-    <ErrorAlert Error="items.Error" />
+    <FailureAlert Failure="items.Failure" />
 }
 else if (items.Value.Count == 0)
 {
@@ -49,7 +49,7 @@ else
 
     /// <summary>The items, an error, or null while the page loads them.</summary>
     [Parameter]
-    public ErrorOr<IReadOnlyList<TItem>>? Items { get; set; }
+    public FailureOr<IReadOnlyList<TItem>>? Items { get; set; }
 
     /// <summary>The row of the column names.</summary>
     [Parameter]
