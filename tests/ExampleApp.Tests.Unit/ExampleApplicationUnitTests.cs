@@ -6,6 +6,7 @@ using System.Text.Json;
 using ExampleApp.Tests.Unit.TestTypes;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email;
 using MsgHatch.Channels.Email.DependencyInjection;
@@ -347,6 +348,7 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
         await using var example = ExampleWebApp.Build(_configuration);
         await example.App.StartAsync(Ct);
         await AnswerEachProviderAsync(example);
+        await WaitUntilTheDispatchLoopsRunAsync(example);
 
         // Act
         using var response = await example.App.GetTestClient().GetAsync(path, Ct);
@@ -365,6 +367,7 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
         await using var example = ExampleWebApp.Build(_configuration);
         await example.App.StartAsync(Ct);
         await AnswerEachProviderAsync(example);
+        await WaitUntilTheDispatchLoopsRunAsync(example);
         await using (var scope = example.App.Services.CreateAsyncScope())
         {
             Assert.Null(await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None).PauseChannelAsync(EmailChannel.Id, note: null, Ct));
@@ -406,6 +409,22 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
         foreach (var channel in new[] { EmailChannel.Id, SignalRChannel.Id, BrokerChannel.Id })
         {
             Assert.False((await commands.CheckChannelAsync(channel, Ct)).IsFailure);
+        }
+    }
+
+    /// <summary>
+    /// Waits until the dispatch check gives <c>Healthy</c>, so each dispatch loop of the worker runs. The worker creates its
+    /// loops in the background after the start of the app, so a probe right after the start can come before the loops, and
+    /// the dispatch check then gives its failure status (D430).
+    /// </summary>
+    private static async Task WaitUntilTheDispatchLoopsRunAsync(ExampleWebApp example)
+    {
+        var health = example.App.Services.GetRequiredService<HealthCheckService>();
+        var start = TimeProvider.System.GetTimestamp();
+        while ((await health.CheckHealthAsync(static registration => registration.Name == "msghatch-dispatch", Ct)).Status != HealthStatus.Healthy
+            && TimeProvider.System.GetElapsedTime(start) < TestHost.HangGuard)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
         }
     }
 
