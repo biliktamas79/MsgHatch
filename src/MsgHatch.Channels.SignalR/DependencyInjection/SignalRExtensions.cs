@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Health;
 
 namespace MsgHatch.Channels.SignalR.DependencyInjection;
@@ -27,7 +28,9 @@ public static class SignalRExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddSignalR();
-        return AddSignalRChannel(builder).UseTransport<SignalRTransport<THub>>();
+        return AddSignalRChannel(builder).UseTransport(static services => new SignalRTransport<THub>(
+            services.GetRequiredService<IHubContext<THub>>(),
+            services.GetServices<IExceptionClassifier<SignalRTransport<THub>>>()));
     }
 
     /// <summary>

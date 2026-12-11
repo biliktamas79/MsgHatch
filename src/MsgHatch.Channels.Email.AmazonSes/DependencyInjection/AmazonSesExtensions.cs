@@ -3,9 +3,11 @@ using Amazon.Runtime;
 using Amazon.SimpleEmailV2;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Channels.Email.AmazonSes.DependencyInjection;
 
@@ -36,7 +38,11 @@ public static class AmazonSesExtensions
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AmazonSesOptions>, AmazonSesOptionsValidator>());
         builder.Services.TryAddSingleton<IAmazonSimpleEmailServiceV2>(
             services => SesClientOf(services.GetRequiredService<IOptions<AmazonSesOptions>>().Value.Region, section));
-        return builder.UseEmailClient<AmazonSimpleEmailServiceClient>();
+        return builder.UseEmailClient(static services => new AmazonSimpleEmailServiceClient(
+            services.GetRequiredService<IAmazonSimpleEmailServiceV2>(),
+            services.GetRequiredService<IOptions<AmazonSesOptions>>(),
+            services.GetService<ILogger<AmazonSimpleEmailServiceClient>>(),
+            services.GetServices<IExceptionClassifier<AmazonSimpleEmailServiceClient>>()));
     }
 
     /// <summary>Selects Amazon SES for the email channel, with the sender address from code.</summary>

@@ -3,6 +3,8 @@ using JasperFx.CodeGeneration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MsgHatch.Channels.Broker.Wolverine.DependencyInjection;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Tests.Unit.TestTypes;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
@@ -23,15 +25,20 @@ public sealed class RabbitMqTestHost : IAsyncDisposable
 {
     private readonly IHost _host;
     private readonly IConnection _connection;
+    private readonly ServiceProvider _clientServices;
 
     private RabbitMqTestHost(IHost host, IConnection connection)
     {
         _host = host;
         _connection = connection;
-        Client = new WolverineBrokerClient(() => new MessageBus(host.Services.GetRequiredService<IWolverineRuntime>()));
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseWolverineBroker();
+        services.AddSingleton(host.Services.GetRequiredService<IWolverineRuntime>());
+        _clientServices = services.Build();
+        Client = _clientServices.GetRequiredService<IBrokerClient>();
     }
 
-    public WolverineBrokerClient Client { get; }
+    public IBrokerClient Client { get; }
 
     public static Task<RabbitMqTestHost> StartWithQueueAsync(string queue, CancellationToken ct) =>
         StartAsync(publish => publish.ToRabbitQueue(queue), ct);
@@ -70,6 +77,7 @@ public sealed class RabbitMqTestHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await _clientServices.DisposeAsync();
         await _host.StopAsync();
         _host.Dispose();
         await _connection.CloseAsync();

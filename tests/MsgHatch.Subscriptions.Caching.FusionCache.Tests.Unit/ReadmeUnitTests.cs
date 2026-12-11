@@ -6,6 +6,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Subscriptions.Caching;
 using MsgHatch.Subscriptions.Caching.FusionCache.DependencyInjection;
 using MsgHatch.Subscriptions.DependencyInjection;
+using MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using ZiggyCreatures.Caching.Fusion;
@@ -54,7 +55,7 @@ public sealed class ReadmeUnitTests
         services.AddMsgHatch().UseInMemoryStores();
         services.AddMsgHatch().UseSubscriptions().UseInMemorySubscriptionStore().UseFusionSubscriptionCache();
         await using var provider = services.Build();
-        var cache = provider.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackend.CacheName);
+        var cache = provider.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackendTestData.CacheName);
 
         // Act
         await cache.TryGetAsync<string>("msghatch:sub:n:A:d", token: Ct);

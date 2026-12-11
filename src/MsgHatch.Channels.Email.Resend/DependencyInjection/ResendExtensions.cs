@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Channels.Email.Resend.DependencyInjection;
 
@@ -31,6 +33,10 @@ public static class ResendExtensions
         options.ValidateOnStart();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ResendOptions>, ResendOptionsValidator>());
         builder.Services.AddHttpClient(ResendEmailClient.HttpClientName);
-        return builder.UseEmailClient<ResendEmailClient>();
+        return builder.UseEmailClient(static services => new ResendEmailClient(
+            services.GetRequiredService<IHttpClientFactory>(),
+            services.GetRequiredService<IOptions<ResendOptions>>(),
+            services.GetService<ILogger<ResendEmailClient>>(),
+            services.GetServices<IExceptionClassifier<ResendEmailClient>>()));
     }
 }

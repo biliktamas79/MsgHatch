@@ -2,6 +2,7 @@ using JasperFx.CodeGeneration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MsgHatch.Channels.Broker;
 using MsgHatch.Tests.Unit.TestTypes;
 using Wolverine;
 using Wolverine.Runtime;
@@ -9,24 +10,26 @@ using Wolverine.Runtime;
 namespace MsgHatch.Channels.Broker.Wolverine.Tests.Unit.TestTypes;
 
 /// <summary>
-/// A started Wolverine host with a <see cref="FakeWolverineTransport"/>, and a <see cref="WolverineBrokerClient"/> on its
+/// A started Wolverine host with a <see cref="FakeWolverineTransport"/>, and the broker client of <c>UseWolverineBroker</c> on its
 /// runtime. The host routes <see cref="TestPayload"/> to the fake transport, and no other type. It has no handler, so it
 /// needs no generated code, and runs with <see cref="TypeLoadMode.Static"/> and no runtime compiler.
 /// </summary>
 public sealed class WolverineTestHost : IAsyncDisposable
 {
     private readonly IHost _host;
+    private readonly ServiceProvider _clientServices;
 
     private WolverineTestHost(IHost host, FakeWolverineTransport transport)
     {
         _host = host;
         Transport = transport;
-        Client = new WolverineBrokerClient(() => new MessageBus(host.Services.GetRequiredService<IWolverineRuntime>()));
+        _clientServices = WolverineHost.Build(host.Services.GetRequiredService<IWolverineRuntime>());
+        Client = _clientServices.GetRequiredService<IBrokerClient>();
     }
 
     public FakeWolverineTransport Transport { get; }
 
-    public WolverineBrokerClient Client { get; }
+    public IBrokerClient Client { get; }
 
     /// <summary>Starts a host with the required setup of section 4.7: an inline route and the sync retry block.</summary>
     public static Task<WolverineTestHost> StartAsync(CancellationToken ct) =>
@@ -60,6 +63,7 @@ public sealed class WolverineTestHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await _clientServices.DisposeAsync();
         await _host.StopAsync();
         _host.Dispose();
     }

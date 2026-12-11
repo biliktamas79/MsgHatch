@@ -1,9 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Channels.Email.Smtp.DependencyInjection;
 
@@ -32,7 +34,12 @@ public static class SmtpExtensions
         options.PostConfigure(static o => o.Port ??= DefaultPortOf(o.Tls));
         options.ValidateOnStart();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SmtpOptions>, SmtpOptionsValidator>());
-        builder.Services.TryAddSingleton<SmtpEmailClient>();
+        builder.Services.TryAddSingleton(static services => new SmtpEmailClient(
+            services.GetRequiredService<IOptions<SmtpOptions>>(),
+            services.GetService<ILogger<SmtpEmailClient>>(),
+            services.GetServices<IExceptionClassifier<SmtpEmailClient>>(),
+            services.GetService<TimeProvider>(),
+            services.GetService<ISmtpAccessTokenSource>()));
         return builder.UseEmailClient(static services => services.GetRequiredService<SmtpEmailClient>());
     }
 

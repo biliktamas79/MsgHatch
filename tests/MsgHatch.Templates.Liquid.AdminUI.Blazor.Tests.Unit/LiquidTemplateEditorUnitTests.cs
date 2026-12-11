@@ -11,6 +11,10 @@ namespace MsgHatch.Templates.Liquid.AdminUI.Blazor.Tests.Unit;
 
 public sealed class LiquidTemplateEditorUnitTests : BunitContext
 {
+    private const string _openOutputMessage = "Each {{ must have a closing }}. This {{ has none.";
+    private const string _openTagMessage = "Each {% must have a closing %}. This {% has none.";
+    private const string _liquidTagMessage = "A template must not have a {% liquid %} tag, because the Liquid engine refuses each liquid tag.";
+
     private static readonly TemplateLookup _lookup = new(new MessageType("Requests"), "en", null, "body", TemplatePartKind.Html);
     private static readonly TemplateLookup _subject = new(new MessageType("Requests"), "en", null, "subject", TemplatePartKind.PlainText);
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
@@ -22,6 +26,66 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
         Services.AddSingleton<TimeProvider>(_clock);
         Services.AddKeyedSingleton(TenantKey.None, _queries);
         GivenCheck([]);
+    }
+
+    public static TheoryData<string, string[]> SpanRows => new()
+    {
+        { "Hello", ["liquid-text:Hello"] },
+        { "{ a } % b }", ["liquid-text:{ a } % b }"] },
+        { "a{{ x }}b", ["liquid-text:a", "liquid-delimiter:{{", "liquid-code: x ", "liquid-delimiter:}}", "liquid-text:b"] },
+        { "{{- x -}}", ["liquid-delimiter:{{-", "liquid-code: x ", "liquid-delimiter:-}}"] },
+        { "{% if x %}", ["liquid-delimiter:{%", "liquid-code: ", "liquid-tagname:if", "liquid-code: x ", "liquid-delimiter:%}"] },
+        { "{%- endif -%}", ["liquid-delimiter:{%-", "liquid-code: ", "liquid-tagname:endif", "liquid-code: ", "liquid-delimiter:-%}"] },
+        { "{{ x | upcase }}", ["liquid-delimiter:{{", "liquid-code: x | ", "liquid-filtername:upcase", "liquid-code: ", "liquid-delimiter:}}"] },
+        { "{{ 'a}}' }}", ["liquid-delimiter:{{", "liquid-code: ", "liquid-quoted:'a}}'", "liquid-code: ", "liquid-delimiter:}}"] },
+        { "{{ \"b\" }}", ["liquid-delimiter:{{", "liquid-code: ", "liquid-quoted:\"b\"", "liquid-code: ", "liquid-delimiter:}}"] },
+        { "{{ 42 | plus: 1.5 }}", ["liquid-delimiter:{{", "liquid-code: ", "liquid-number:42", "liquid-code: | ", "liquid-filtername:plus", "liquid-code:: ", "liquid-number:1.5", "liquid-code: ", "liquid-delimiter:}}"] },
+        {
+            "{% comment %}x{{ y }}{% endcomment %}",
+            ["liquid-delimiter:{%", "liquid-code: ", "liquid-tagname:comment", "liquid-code: ", "liquid-delimiter:%}", "liquid-comment:x{{ y }}", "liquid-delimiter:{%", "liquid-code: ", "liquid-tagname:endcomment", "liquid-code: ", "liquid-delimiter:%}"]
+        },
+        {
+            "{% raw %}{{ x }}{% endraw %}",
+            ["liquid-delimiter:{%", "liquid-code: ", "liquid-tagname:raw", "liquid-code: ", "liquid-delimiter:%}", "liquid-raw:{{ x }}", "liquid-delimiter:{%", "liquid-code: ", "liquid-tagname:endraw", "liquid-code: ", "liquid-delimiter:%}"]
+        },
+        { "{% comment %}open", ["liquid-delimiter:{%", "liquid-code: ", "liquid-tagname:comment", "liquid-code: ", "liquid-delimiter:%}", "liquid-comment:open"] },
+        { "a {{ x", ["liquid-text:a ", "liquid-delimiter:{{", "liquid-code: x"] },
+        { "{%", ["liquid-delimiter:{%"] },
+    };
+
+    public static TheoryData<string, string[]> IssueRows => new()
+    {
+        { "Hello {{ Name }} {% if x %}{% endif %}", [] },
+        { "a\nb {{ x", ["Line 2, column 3: " + _openOutputMessage] },
+        { "{% if x", ["Line 1, column 1: " + _openTagMessage] },
+        { "ab {%", ["Line 1, column 4: " + _openTagMessage] },
+        { "x\n{% liquid echo 1 %}", ["Line 2, column 1: " + _liquidTagMessage] },
+        { "{%-liquid%}", ["Line 1, column 1: " + _liquidTagMessage] },
+        { "{% raw %}{% liquid %}{% endraw %}", ["Line 1, column 10: " + _liquidTagMessage] },
+        { "{% liquid", ["Line 1, column 1: " + _liquidTagMessage, "Line 1, column 1: " + _openTagMessage] },
+    };
+
+    [Theory]
+    [MemberData(nameof(SpanRows))]
+    public void Render_PlainTextPart_GivesASegmentForEachKindOfSpanInTheOrderOfTheText(string text, string[] expected)
+    {
+        // Act
+        var cut = RenderEditor(text, lookup: _subject);
+
+        // Assert
+        Assert.Equal(expected, SegmentsOf(cut));
+    }
+
+    [Theory]
+    [MemberData(nameof(IssueRows))]
+    public void Render_Text_ShowsTheLineTheColumnAndTheMessageOfEachIssueWithNoCall(string text, string[] expected)
+    {
+        // Act
+        var cut = RenderEditor(text);
+
+        // Assert
+        Assert.Equal(expected, cut.FindAll("[data-issue]").Select(static issue => issue.TextContent));
+        _queries.DidNotReceiveWithAnyArgs().CheckTemplateAsync(default, default!, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -95,7 +159,7 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
         var cut = RenderEditor("a {{ x");
 
         Assert.Equal("1:3", cut.Find("mark.template-issue").GetAttribute("data-mark"));
-        Assert.Equal("Line 1, column 3: " + LiquidTokenizer.OpenOutputMessage, cut.Find("[data-issue]").TextContent);
+        Assert.Equal("Line 1, column 3: " + _openOutputMessage, cut.Find("[data-issue]").TextContent);
         _queries.DidNotReceiveWithAnyArgs().CheckTemplateAsync(default, default!, Arg.Any<CancellationToken>());
     }
 
@@ -296,6 +360,26 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
     {
         // Act and assert
         Assert.Equal(LiquidTemplateEditor.EngineName, LiquidTemplates.Engine.Name);
+    }
+
+    /// <summary>The kind and the text of each segment of the highlight layer, with the segments of one kind that a mark splits joined.</summary>
+    private static string[] SegmentsOf(IRenderedComponent<LiquidTemplateEditor> cut)
+    {
+        List<(string Kind, string Text)> segments = [];
+        foreach (var element in cut.Find("pre").Children)
+        {
+            var kind = element.ClassList.Single(static name => name.StartsWith("liquid-", StringComparison.Ordinal));
+            if (segments.Count > 0 && segments[^1].Kind == kind)
+            {
+                segments[^1] = (kind, segments[^1].Text + element.TextContent);
+            }
+            else
+            {
+                segments.Add((kind, element.TextContent));
+            }
+        }
+
+        return [.. segments.Select(static segment => $"{segment.Kind}:{segment.Text}")];
     }
 
     private void GivenCheck(IReadOnlyList<TemplateIssue> issues) =>

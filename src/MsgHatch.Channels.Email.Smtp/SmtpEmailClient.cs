@@ -24,31 +24,44 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// send for <see cref="SmtpOptions.IdleTimeout"/> (D406). Its dispose closes each idle connection. With a token source, it
 /// logs in with XOAUTH2 and a token of the source for each new connection (D408).
 /// </summary>
-/// <param name="options">The settings.</param>
-/// <param name="logger">The logger of the failed logins and the failed TLS, or null for no log.</param>
-/// <param name="classifiers">
-/// The exception classifiers of the host (D141). The client asks them after a cancelled token and before its built-in
-/// mapping. Null means none.
-/// </param>
-/// <param name="timeProvider">The clock of the idle time of a connection, or null for the system clock.</param>
-/// <param name="tokenSource">
-/// The source of the access token of the login with XOAUTH2 (D408), or null for a login with the password or no login.
-/// </param>
-public sealed class SmtpEmailClient(
-    IOptions<SmtpOptions> options,
-    ILogger<SmtpEmailClient>? logger = null,
-    IEnumerable<IExceptionClassifier<SmtpEmailClient>>? classifiers = null,
-    TimeProvider? timeProvider = null,
-    ISmtpAccessTokenSource? tokenSource = null)
-    : IEmailClient, IDisposable, IAsyncDisposable
+public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposable
 {
-    private readonly IExceptionClassifier<SmtpEmailClient>[] _classifiers = [.. classifiers ?? []];
-    private readonly ILogger _logger = logger ?? NullLogger<SmtpEmailClient>.Instance;
-    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly IOptions<SmtpOptions> _options;
+
+    private readonly ISmtpAccessTokenSource? _tokenSource;
+
+    /// <summary>Creates the client. Only the setup method of the package calls it.</summary>
+    /// <param name="options">The settings.</param>
+    /// <param name="logger">The logger of the failed logins and the failed TLS, or null for no log.</param>
+    /// <param name="classifiers">
+    /// The exception classifiers of the host (D141). The client asks them after a cancelled token and before its built-in
+    /// mapping. Null means none.
+    /// </param>
+    /// <param name="timeProvider">The clock of the idle time of a connection, or null for the system clock.</param>
+    /// <param name="tokenSource">
+    /// The source of the access token of the login with XOAUTH2 (D408), or null for a login with the password or no login.
+    /// </param>
+    internal SmtpEmailClient(
+        IOptions<SmtpOptions> options,
+        ILogger<SmtpEmailClient>? logger = null,
+        IEnumerable<IExceptionClassifier<SmtpEmailClient>>? classifiers = null,
+        TimeProvider? timeProvider = null,
+        ISmtpAccessTokenSource? tokenSource = null)
+    {
+        _options = options;
+        _logger = logger ?? NullLogger<SmtpEmailClient>.Instance;
+        _classifiers = [.. classifiers ?? []];
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _tokenSource = tokenSource;
+    }
+
+    private readonly IExceptionClassifier<SmtpEmailClient>[] _classifiers;
+    private readonly ILogger _logger;
+    private readonly TimeProvider _timeProvider;
     private SmtpConnectionPool? _pool;
     private MailboxAddress? _sender;
 
-    private SmtpOptions Options => options.Value;
+    private SmtpOptions Options => _options.Value;
 
     private SmtpConnectionPool Pool => LazyInitializer.EnsureInitialized(ref _pool, NewPool);
 
@@ -141,14 +154,14 @@ public sealed class SmtpEmailClient(
 
     private async ValueTask<FailureOr<string?>> AccessTokenAsync(CancellationToken ct)
     {
-        if (tokenSource is null)
+        if (_tokenSource is null)
         {
             return (string?)null;
         }
 
         try
         {
-            var accessToken = await tokenSource.GetAccessTokenAsync(ct);
+            var accessToken = await _tokenSource.GetAccessTokenAsync(ct);
             if (accessToken.IsFailure)
             {
                 return TokenSourceError(accessToken.Failure!.Type.Name, accessToken.Failure.Exception);

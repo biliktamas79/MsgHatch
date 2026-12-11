@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Broker.DependencyInjection;
+using MsgHatch.Channels.Broker.Wolverine.DependencyInjection;
 using MsgHatch.Channels.Broker.Tests.Unit.Contracts;
 using MsgHatch.Channels.Broker.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Broker.Wolverine.Tests.Unit.TestTypes;
@@ -29,7 +30,7 @@ namespace MsgHatch.Channels.Broker.Wolverine.Tests.Unit;
 /// of Wolverine that the client depends on, and the result of each send mode when the broker is not available.
 /// </summary>
 [Collection(SequentialTelemetry.Name)]
-public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<WolverineBrokerClient>
+public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<IBrokerClient>
 {
     private readonly IMessageBus _bus;
 
@@ -39,7 +40,7 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
     }
 
     private WolverineBrokerClientUnitTests(WolverineBrokerClientTestDriver driver)
-        : base(new WolverineBrokerClient(() => driver.Bus), driver) => _bus = driver.Bus;
+        : base(WolverineHost.ClientOf(driver.Bus), driver) => _bus = driver.Bus;
 
     public static TheoryData<string, Exception, int> ExceptionRows => new()
     {
@@ -130,7 +131,8 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
     public async Task PublishAsync_ClassifierKnowsTheException_ReturnsItsErrorTypeBeforeTheBuiltInMapping()
     {
         // Arrange
-        var client = new WolverineBrokerClient(() => _bus, [new ConflictClassifier<WolverineBrokerClient>()]);
+        await using var services = WolverineHost.Build(_bus, new ConflictClassifier<WolverineBrokerClient>());
+        var client = services.GetRequiredService<IBrokerClient>();
         _bus.SendAsync<object>(default!, default).ReturnsForAnyArgs(ValueTask.FromException(new IOException()));
         var publish = APublish();
 
@@ -146,7 +148,8 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
     public async Task PublishAsync_CancelledTokenAndAClassifier_ReturnsOperationCancelled()
     {
         // Arrange
-        var client = new WolverineBrokerClient(() => _bus, [new ConflictClassifier<WolverineBrokerClient>()]);
+        await using var services = WolverineHost.Build(_bus, new ConflictClassifier<WolverineBrokerClient>());
+        var client = services.GetRequiredService<IBrokerClient>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await stop.CancelAsync();
 
@@ -179,8 +182,9 @@ public sealed class WolverineBrokerClientUnitTests : BrokerClientTestsBase<Wolve
             return ValueTask.CompletedTask;
         });
         var services = TestHost.CreateServices();
-        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Publisher).UseInMemoryStores().UseBrokerClient(_ => Client)
+        services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Publisher).UseInMemoryStores().UseWolverineBroker()
             .AddContentTypeOfBrokerMessages();
+        services.AddSingleton<Func<IMessageBus>>(() => _bus);
         await using var provider = services.Build();
         var message = BrokerMessages.AnOutgoingMessage();
         await provider.GetRequiredService<IOutboxStore>().AddAsync([message], Ct);

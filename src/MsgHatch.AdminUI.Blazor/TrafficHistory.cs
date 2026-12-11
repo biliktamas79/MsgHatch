@@ -10,7 +10,7 @@ namespace MsgHatch.AdminUI.Blazor;
 /// traffic with no call to the server. The history groups its seconds one time for each change of its seconds or its
 /// interval, and each member reads these groups.
 /// </summary>
-public sealed class TrafficHistory
+internal sealed class TrafficHistory
 {
     /// <summary>The number of bars of the chart.</summary>
     public const int BarCount = 60;

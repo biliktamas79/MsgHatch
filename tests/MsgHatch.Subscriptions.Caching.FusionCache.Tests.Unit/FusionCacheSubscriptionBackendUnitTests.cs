@@ -17,7 +17,7 @@ using ZiggyCreatures.Caching.Fusion;
 
 namespace MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit;
 
-public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheBackendTestsBase<FusionCacheSubscriptionBackend>
+public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheBackendTestsBase<ISubscriptionCacheBackend>
 {
     private const string _key = "msghatch:sub:n:A:d";
     private const string _keyOfTheFormat = "msghatch:sub:n:A:d:v1";
@@ -30,7 +30,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     private FusionCacheSubscriptionBackendUnitTests(FusionCacheSubscriptionBackendTestData testData)
-        : base(new FusionCacheSubscriptionBackend(testData.Caches, ScenarioContentTypes.SettingsJson), testData)
+        : base(testData.Backend, testData)
     {
     }
 
@@ -50,7 +50,8 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     {
         // Arrange
         var cache = ACacheThatThrows(cancelled ? new OperationCanceledException() : new InvalidOperationException());
-        var backend = new FusionCacheSubscriptionBackend(AProviderOf(cache), ScenarioContentTypes.SettingsJson);
+        await using var services = HostWith(AProviderOf(cache));
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
         var ct = new CancellationToken(cancelled);
 
         // Act
@@ -66,7 +67,8 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     {
         // Arrange
         var cache = ACacheThatThrows(new OperationCanceledException());
-        var backend = new FusionCacheSubscriptionBackend(AProviderOf(cache), ScenarioContentTypes.SettingsJson);
+        await using var services = HostWith(AProviderOf(cache));
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
 
         // Act
         var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetManyAsync), Ct);
@@ -122,7 +124,7 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var distributed = new SharedDistributedCache();
         await using var writerServices = HostOn(distributed);
         await using var readerServices = HostOn(distributed);
-        var writerCache = writerServices.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackend.CacheName);
+        var writerCache = writerServices.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackendTestData.CacheName);
         await writerCache.SetAsync(_key, "[]"u8.ToArray(), token: Ct);
         var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
 
@@ -164,6 +166,14 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         return services.Build();
     }
 
+    private static ServiceProvider HostWith(IFusionCacheProvider caches)
+    {
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddScenarioMessages().UseFusionSubscriptionCache();
+        services.AddSingleton(caches);
+        return services.Build();
+    }
+
     private static IFusionCache ACacheThatThrows(Exception exception)
     {
         var cache = Substitute.For<IFusionCache>();
@@ -177,11 +187,11 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     private static IFusionCacheProvider AProviderOf(IFusionCache cache)
     {
         var caches = Substitute.For<IFusionCacheProvider>();
-        caches.GetCache(FusionCacheSubscriptionBackend.CacheName).Returns(cache);
+        caches.GetCache(FusionCacheSubscriptionBackendTestData.CacheName).Returns(cache);
         return caches;
     }
 
-    private static async Task<Failure?> CallAsync(FusionCacheSubscriptionBackend backend, string operation, CancellationToken ct) => operation switch
+    private static async Task<Failure?> CallAsync(ISubscriptionCacheBackend backend, string operation, CancellationToken ct) => operation switch
     {
         nameof(ISubscriptionCacheBackend.TryGetManyAsync) => await backend.TryGetManyAsync(new[] { _key }, new IReadOnlyList<Subscription>?[1], ct),
         nameof(ISubscriptionCacheBackend.SetManyAsync) => await backend.SetManyAsync([new SubscriptionCacheEntry(_key, [], _tags)], TimeSpan.FromMinutes(1), ct),

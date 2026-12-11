@@ -1,8 +1,8 @@
-using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Time.Testing;
 using MsgHatch.Caching.Hybrid.DependencyInjection;
+using MsgHatch.Domain.Caching;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Tests.Unit.Contracts;
 using MsgHatch.Tests.Unit.TestTypes;
@@ -27,7 +27,7 @@ public sealed class HybridCacheTenantBackendTestData : ITenantCacheBackendTestDa
         _services = services.Build();
     }
 
-    public HybridCache Cache => _services.GetRequiredService<HybridCache>();
+    public ITenantCacheBackend Backend => _services.GetRequiredService<ITenantCacheBackend>();
 
     public void Advance(TimeSpan time) => _time.Advance(time);
 

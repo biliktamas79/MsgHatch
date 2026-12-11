@@ -10,7 +10,6 @@ MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SenderEmail.set -> void
 MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SenderName.get -> string?
 MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SenderName.set -> void
 MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient
-MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient.AmazonSimpleEmailServiceClient(Amazon.SimpleEmailV2.IAmazonSimpleEmailServiceV2! ses, Microsoft.Extensions.Options.IOptions<MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions!>! options, Microsoft.Extensions.Logging.ILogger<MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient!>? logger = null, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient!>!>? classifiers = null) -> void
 MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
 MsgHatch.Channels.Email.AmazonSes.DependencyInjection.AmazonSesExtensions

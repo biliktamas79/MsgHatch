@@ -3,6 +3,7 @@ using Amazon.Runtime;
 using Amazon.Runtime.CredentialManagement;
 using Amazon.SimpleEmailV2;
 using Amazon.SimpleEmailV2.Model;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
@@ -22,7 +23,7 @@ namespace MsgHatch.Channels.Email.AmazonSes.Tests.Unit;
 /// The Amazon SES client: the use cases of the email client contract, and the rules that only SES has: the request, the
 /// sender address, the error of each SES exception, and the health check of the account (section 4.4, phase 4).
 /// </summary>
-public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBase<AmazonSimpleEmailServiceClient>
+public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBase<IEmailClient>
 {
     private const string _address = "client1@example.com";
 
@@ -35,7 +36,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     }
 
     private AmazonSimpleEmailServiceClientUnitTests(SesTestDriver driver, FakeLogger<AmazonSimpleEmailServiceClient> logger)
-        : base(new AmazonSimpleEmailServiceClient(driver.Ses, Options.Create(AnOptions()), logger), driver)
+        : base(SesHost.ClientOf(driver.Ses, AnOptions(), logger), driver)
     {
         _ses = driver.Ses;
         _logger = logger;
@@ -198,7 +199,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     {
         // Arrange
         Driver.Accepts("ses-1");
-        var client = new AmazonSimpleEmailServiceClient(_ses, Options.Create(new AmazonSesOptions { SenderEmail = senderEmail, SenderName = senderName }));
+        await using var services = SesHost.Build(_ses, new AmazonSesOptions { SenderEmail = senderEmail, SenderName = senderName });
+        var client = services.GetRequiredService<IEmailClient>();
 
         // Act
         await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
@@ -276,7 +278,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     public async Task SendAsync_ClassifierKnowsTheException_ReturnsItsErrorTypeBeforeTheBuiltInMapping()
     {
         // Arrange
-        var client = new AmazonSimpleEmailServiceClient(_ses, Options.Create(AnOptions()), classifiers: [new SesConflictClassifier()]);
+        await using var services = SesHost.Build(_ses, AnOptions(), null, new SesConflictClassifier());
+        var client = services.GetRequiredService<IEmailClient>();
         _ses.SendEmailAsync(default!, Ct).ThrowsAsyncForAnyArgs(new HttpRequestException());
         var id = Guid.NewGuid();
 
@@ -292,7 +295,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     public async Task SendAsync_CancelledTokenAndAClassifier_ReturnsOperationCancelled()
     {
         // Arrange
-        var client = new AmazonSimpleEmailServiceClient(_ses, Options.Create(AnOptions()), classifiers: [new SesConflictClassifier()]);
+        await using var services = SesHost.Build(_ses, AnOptions(), null, new SesConflictClassifier());
+        var client = services.GetRequiredService<IEmailClient>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await stop.CancelAsync();
         _ses.SendEmailAsync(default!, Ct).ThrowsAsyncForAnyArgs(new OperationCanceledException());
@@ -407,7 +411,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     {
         // Arrange
         using var ses = FakeSesHttp.ClientThatAnswers(HttpStatusCode.Forbidden, code, new Dictionary<string, string>());
-        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+        await using var services = SesHost.Build(ses, AnOptions());
+        var client = services.GetRequiredService<IEmailClient>();
 
         // Act
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
@@ -421,7 +426,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     {
         // Arrange
         using var ses = FakeSesHttp.ClientThatAnswers(HttpStatusCode.Forbidden, "UnrecognizedClientException", new Dictionary<string, string>());
-        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+        await using var services = SesHost.Build(ses, AnOptions());
+        var client = services.GetRequiredService<IEmailClient>();
 
         // Act
         var error = await client.CheckHealthAsync(Ct);
@@ -455,7 +461,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         // Arrange
         using var handler = new FakeSesHttp.Handler(HttpStatusCode.Forbidden, "UnrecognizedClientException", new Dictionary<string, string>());
         using var ses = FakeSesHttp.ClientWithTheDefaultCredentials(handler);
-        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+        await using var services = SesHost.Build(ses, AnOptions());
+        var client = services.GetRequiredService<IEmailClient>();
 
         // Act
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
@@ -470,7 +477,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         // Arrange
         using var handler = new FakeSesHttp.Handler(HttpStatusCode.Forbidden, "UnrecognizedClientException", new Dictionary<string, string>());
         using var ses = FakeSesHttp.ClientWithTheDefaultCredentials(handler);
-        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+        await using var services = SesHost.Build(ses, AnOptions());
+        var client = services.GetRequiredService<IEmailClient>();
 
         // Act
         var error = await client.CheckHealthAsync(Ct);
@@ -503,7 +511,8 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
             .Where(static header => header.Value is not null)
             .ToDictionary(static header => header.Key, static header => header.Value!, StringComparer.Ordinal);
         using var ses = FakeSesHttp.ClientThatAnswers(HttpStatusCode.TooManyRequests, "TooManyRequestsException", headers);
-        var client = new AmazonSimpleEmailServiceClient(ses, Options.Create(AnOptions()));
+        await using var services = SesHost.Build(ses, AnOptions());
+        var client = services.GetRequiredService<IEmailClient>();
 
         // Act
         var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);

@@ -11,10 +11,6 @@ const MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.Channels = "/msghatch/channels
 const MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.MessageTypes = "/msghatch/message-types" -> string!
 const MsgHatch.AdminUI.Blazor.TenantAdminRoutes.NewTenant = "/msghatch/tenants/new" -> string!
 const MsgHatch.AdminUI.Blazor.TenantAdminRoutes.Tenants = "/msghatch/tenants" -> string!
-const MsgHatch.AdminUI.Blazor.TrafficHistory.BarCount = 60 -> int
-const MsgHatch.AdminUI.Blazor.TrafficHistory.Capacity = 600 -> int
-const MsgHatch.AdminUI.Blazor.TrafficHistory.MaxIntervalSeconds = 10 -> int
-const MsgHatch.AdminUI.Blazor.TrafficHistory.MinIntervalSeconds = 1 -> int
 MsgHatch.AdminUI.Blazor.AdminActions
 MsgHatch.AdminUI.Blazor.AdminActions.AdminActions() -> void
 MsgHatch.AdminUI.Blazor.AdminActions.Class.get -> string?
@@ -275,97 +271,8 @@ MsgHatch.AdminUI.Blazor.TenantEditPage.TenantName.get -> string!
 MsgHatch.AdminUI.Blazor.TenantEditPage.TenantName.set -> void
 MsgHatch.AdminUI.Blazor.TenantListPage
 MsgHatch.AdminUI.Blazor.TenantListPage.TenantListPage() -> void
-MsgHatch.AdminUI.Blazor.TrafficBar
-MsgHatch.AdminUI.Blazor.TrafficBar.<Clone>$() -> MsgHatch.AdminUI.Blazor.TrafficBar!
-MsgHatch.AdminUI.Blazor.TrafficBar.Deconstruct(out double X, out double Width, out double NormalY, out double NormalHeight, out double TestY, out double TestHeight, out long StartSecond, out System.Collections.Generic.IReadOnlyList<string!>! Tooltip) -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.Equals(MsgHatch.AdminUI.Blazor.TrafficBar? other) -> bool
-MsgHatch.AdminUI.Blazor.TrafficBar.NormalHeight.get -> double
-MsgHatch.AdminUI.Blazor.TrafficBar.NormalHeight.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.NormalY.get -> double
-MsgHatch.AdminUI.Blazor.TrafficBar.NormalY.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.StartSecond.get -> long
-MsgHatch.AdminUI.Blazor.TrafficBar.StartSecond.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.TestHeight.get -> double
-MsgHatch.AdminUI.Blazor.TrafficBar.TestHeight.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.TestY.get -> double
-MsgHatch.AdminUI.Blazor.TrafficBar.TestY.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.Tooltip.get -> System.Collections.Generic.IReadOnlyList<string!>!
-MsgHatch.AdminUI.Blazor.TrafficBar.Tooltip.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.TrafficBar(double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight, long StartSecond, System.Collections.Generic.IReadOnlyList<string!>! Tooltip) -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.Width.get -> double
-MsgHatch.AdminUI.Blazor.TrafficBar.Width.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBar.X.get -> double
-MsgHatch.AdminUI.Blazor.TrafficBar.X.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBarData
-MsgHatch.AdminUI.Blazor.TrafficBarData.<Clone>$() -> MsgHatch.AdminUI.Blazor.TrafficBarData!
-MsgHatch.AdminUI.Blazor.TrafficBarData.Covered.get -> int
-MsgHatch.AdminUI.Blazor.TrafficBarData.Covered.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBarData.Deconstruct(out long StartSecond, out int Covered, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.TrafficSecond!>! Seconds, out long Normal, out long Test) -> void
-MsgHatch.AdminUI.Blazor.TrafficBarData.Equals(MsgHatch.AdminUI.Blazor.TrafficBarData? other) -> bool
-MsgHatch.AdminUI.Blazor.TrafficBarData.FromUtc.get -> System.DateTime
-MsgHatch.AdminUI.Blazor.TrafficBarData.Normal.get -> long
-MsgHatch.AdminUI.Blazor.TrafficBarData.Normal.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBarData.Seconds.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.TrafficSecond!>!
-MsgHatch.AdminUI.Blazor.TrafficBarData.Seconds.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBarData.StartSecond.get -> long
-MsgHatch.AdminUI.Blazor.TrafficBarData.StartSecond.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBarData.Test.get -> long
-MsgHatch.AdminUI.Blazor.TrafficBarData.Test.init -> void
-MsgHatch.AdminUI.Blazor.TrafficBarData.ToUtc.get -> System.DateTime
-MsgHatch.AdminUI.Blazor.TrafficBarData.TrafficBarData(long StartSecond, int Covered, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.TrafficSecond!>! Seconds, long Normal, long Test) -> void
-MsgHatch.AdminUI.Blazor.TrafficHistory
-MsgHatch.AdminUI.Blazor.TrafficHistory.Add(MsgHatch.Domain.Traffic.TrafficSecond! second) -> void
-MsgHatch.AdminUI.Blazor.TrafficHistory.AxisTicks(double height) -> System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.TrafficTick!>!
-MsgHatch.AdminUI.Blazor.TrafficHistory.Bars(double width, double height) -> System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.TrafficBar!>!
-MsgHatch.AdminUI.Blazor.TrafficHistory.Clear() -> void
-MsgHatch.AdminUI.Blazor.TrafficHistory.Interval.get -> int
-MsgHatch.AdminUI.Blazor.TrafficHistory.Interval.set -> void
-MsgHatch.AdminUI.Blazor.TrafficHistory.Latest.get -> MsgHatch.AdminUI.Blazor.TrafficBarData?
-MsgHatch.AdminUI.Blazor.TrafficHistory.Outcomes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-MsgHatch.AdminUI.Blazor.TrafficHistory.OutgoingRows.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.TrafficOutgoingRow!>!
-MsgHatch.AdminUI.Blazor.TrafficHistory.ReceivedRows.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.TrafficReceivedRow!>!
-MsgHatch.AdminUI.Blazor.TrafficHistory.Seconds.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.TrafficSecond!>!
-MsgHatch.AdminUI.Blazor.TrafficHistory.ShowTest.get -> bool
-MsgHatch.AdminUI.Blazor.TrafficHistory.ShowTest.set -> void
-MsgHatch.AdminUI.Blazor.TrafficHistory.TimeTicks(double width) -> System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.TrafficTick!>!
-MsgHatch.AdminUI.Blazor.TrafficHistory.TrafficHistory() -> void
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.<Clone>$() -> MsgHatch.AdminUI.Blazor.TrafficOutgoingRow!
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.Channel.get -> string!
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.Channel.init -> void
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.Deconstruct(out string! MessageType, out string! Channel, out bool Test, out System.Collections.Generic.IReadOnlyDictionary<string!, double>! PerSecond) -> void
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.Equals(MsgHatch.AdminUI.Blazor.TrafficOutgoingRow? other) -> bool
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.MessageType.get -> string!
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.MessageType.init -> void
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.PerSecond.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.PerSecond.init -> void
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.Test.get -> bool
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.Test.init -> void
-MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.TrafficOutgoingRow(string! MessageType, string! Channel, bool Test, System.Collections.Generic.IReadOnlyDictionary<string!, double>! PerSecond) -> void
 MsgHatch.AdminUI.Blazor.TrafficPage
 MsgHatch.AdminUI.Blazor.TrafficPage.TrafficPage() -> void
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.<Clone>$() -> MsgHatch.AdminUI.Blazor.TrafficReceivedRow!
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.Deconstruct(out string! MessageType, out bool Test, out double ProcessedPerSecond, out long FailedTries) -> void
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.Equals(MsgHatch.AdminUI.Blazor.TrafficReceivedRow? other) -> bool
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.FailedTries.get -> long
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.FailedTries.init -> void
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.MessageType.get -> string!
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.MessageType.init -> void
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.ProcessedPerSecond.get -> double
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.ProcessedPerSecond.init -> void
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.Test.get -> bool
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.Test.init -> void
-MsgHatch.AdminUI.Blazor.TrafficReceivedRow.TrafficReceivedRow(string! MessageType, bool Test, double ProcessedPerSecond, long FailedTries) -> void
-MsgHatch.AdminUI.Blazor.TrafficTick
-MsgHatch.AdminUI.Blazor.TrafficTick.<Clone>$() -> MsgHatch.AdminUI.Blazor.TrafficTick!
-MsgHatch.AdminUI.Blazor.TrafficTick.Deconstruct(out double Position, out string! Label) -> void
-MsgHatch.AdminUI.Blazor.TrafficTick.Equals(MsgHatch.AdminUI.Blazor.TrafficTick? other) -> bool
-MsgHatch.AdminUI.Blazor.TrafficTick.Label.get -> string!
-MsgHatch.AdminUI.Blazor.TrafficTick.Label.init -> void
-MsgHatch.AdminUI.Blazor.TrafficTick.Position.get -> double
-MsgHatch.AdminUI.Blazor.TrafficTick.Position.init -> void
-MsgHatch.AdminUI.Blazor.TrafficTick.TrafficTick(double Position, string! Label) -> void
 MsgHatch.AdminUI.Blazor._Imports
 MsgHatch.AdminUI.Blazor._Imports.Execute() -> void
 MsgHatch.AdminUI.Blazor._Imports._Imports() -> void
@@ -373,21 +280,6 @@ override MsgHatch.AdminUI.Blazor.AdminPageBase.SetParametersAsync(Microsoft.AspN
 override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Equals(object? obj) -> bool
 override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.GetHashCode() -> int
 override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.ToString() -> string!
-override MsgHatch.AdminUI.Blazor.TrafficBar.Equals(object? obj) -> bool
-override MsgHatch.AdminUI.Blazor.TrafficBar.GetHashCode() -> int
-override MsgHatch.AdminUI.Blazor.TrafficBar.ToString() -> string!
-override MsgHatch.AdminUI.Blazor.TrafficBarData.Equals(object? obj) -> bool
-override MsgHatch.AdminUI.Blazor.TrafficBarData.GetHashCode() -> int
-override MsgHatch.AdminUI.Blazor.TrafficBarData.ToString() -> string!
-override MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.Equals(object? obj) -> bool
-override MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.GetHashCode() -> int
-override MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.ToString() -> string!
-override MsgHatch.AdminUI.Blazor.TrafficReceivedRow.Equals(object? obj) -> bool
-override MsgHatch.AdminUI.Blazor.TrafficReceivedRow.GetHashCode() -> int
-override MsgHatch.AdminUI.Blazor.TrafficReceivedRow.ToString() -> string!
-override MsgHatch.AdminUI.Blazor.TrafficTick.Equals(object? obj) -> bool
-override MsgHatch.AdminUI.Blazor.TrafficTick.GetHashCode() -> int
-override MsgHatch.AdminUI.Blazor.TrafficTick.ToString() -> string!
 static MsgHatch.AdminUI.Blazor.AdminErrors.TextOf(MsgHatch.Domain.Failures.Failure! error) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.InboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.OutboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, MsgHatch.Domain.Identity.ChannelId? channel = null, MsgHatch.Domain.Routing.DeliveryTarget? target = null, System.Guid? sourceMessageId = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
@@ -401,14 +293,4 @@ static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.Channel(MsgHatch.Domain.Ident
 static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.ChannelEdit(MsgHatch.Domain.Identity.ChannelId channel) -> string!
 static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.MessageTypeEdit(MsgHatch.Domain.Identity.MessageType type) -> string!
 static MsgHatch.AdminUI.Blazor.TenantAdminRoutes.TenantEdit(MsgHatch.Domain.Identity.TenantId tenant) -> string!
-static MsgHatch.AdminUI.Blazor.TrafficBar.operator !=(MsgHatch.AdminUI.Blazor.TrafficBar? left, MsgHatch.AdminUI.Blazor.TrafficBar? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficBar.operator ==(MsgHatch.AdminUI.Blazor.TrafficBar? left, MsgHatch.AdminUI.Blazor.TrafficBar? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficBarData.operator !=(MsgHatch.AdminUI.Blazor.TrafficBarData? left, MsgHatch.AdminUI.Blazor.TrafficBarData? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficBarData.operator ==(MsgHatch.AdminUI.Blazor.TrafficBarData? left, MsgHatch.AdminUI.Blazor.TrafficBarData? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.operator !=(MsgHatch.AdminUI.Blazor.TrafficOutgoingRow? left, MsgHatch.AdminUI.Blazor.TrafficOutgoingRow? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficOutgoingRow.operator ==(MsgHatch.AdminUI.Blazor.TrafficOutgoingRow? left, MsgHatch.AdminUI.Blazor.TrafficOutgoingRow? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficReceivedRow.operator !=(MsgHatch.AdminUI.Blazor.TrafficReceivedRow? left, MsgHatch.AdminUI.Blazor.TrafficReceivedRow? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficReceivedRow.operator ==(MsgHatch.AdminUI.Blazor.TrafficReceivedRow? left, MsgHatch.AdminUI.Blazor.TrafficReceivedRow? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficTick.operator !=(MsgHatch.AdminUI.Blazor.TrafficTick? left, MsgHatch.AdminUI.Blazor.TrafficTick? right) -> bool
-static MsgHatch.AdminUI.Blazor.TrafficTick.operator ==(MsgHatch.AdminUI.Blazor.TrafficTick? left, MsgHatch.AdminUI.Blazor.TrafficTick? right) -> bool
 virtual MsgHatch.AdminUI.Blazor.AdminPageBase.Dispose(bool disposing) -> void

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
@@ -17,7 +18,7 @@ namespace MsgHatch.Channels.Email.Resend.Tests.Unit;
 /// The Resend client: the use cases of the email client contract, and the rules that only Resend has: the request, the
 /// sender address, the error of each Resend response, and the health check of the API key.
 /// </summary>
-public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmailClient>
+public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClient>
 {
     private const string _address = "client1@example.com";
     private const string _apiKey = "re_test_123";
@@ -33,7 +34,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
     }
 
     private ResendEmailClientUnitTests(ResendTestDriver driver, FakeLogger<ResendEmailClient> logger)
-        : base(new ResendEmailClient(driver.Api.Clients(), Options.Create(AnOptions()), logger), driver)
+        : base(ResendHost.ClientOf(driver.Api.Clients(), AnOptions(), logger), driver)
     {
         _api = driver.Api;
         _logger = logger;
@@ -191,7 +192,8 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
     public async Task SendAsync_SenderOfTheOptions_SendsFromTheSenderAddress(string row, string senderEmail, string? senderName, string expected)
     {
         // Arrange
-        var client = new ResendEmailClient(_api.Clients(), Options.Create(AnOptions(senderEmail, senderName)));
+        await using var services = ResendHost.Build(_api.Clients(), AnOptions(senderEmail, senderName));
+        var client = services.GetRequiredService<IEmailClient>();
 
         // Act
         await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
@@ -245,7 +247,8 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
     public async Task SendAsync_ClassifierKnowsTheException_ReturnsItsErrorTypeBeforeTheBuiltInMapping()
     {
         // Arrange
-        var client = new ResendEmailClient(_api.Clients(), Options.Create(AnOptions()), classifiers: [new ResendConflictClassifier()]);
+        await using var services = ResendHost.Build(_api.Clients(), AnOptions(), null, new ResendConflictClassifier());
+        var client = services.GetRequiredService<IEmailClient>();
         _api.Throws(new HttpRequestException());
 
         // Act
@@ -259,7 +262,8 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<ResendEmai
     public async Task SendAsync_CancelledTokenAndAClassifier_ReturnsOperationCancelled()
     {
         // Arrange
-        var client = new ResendEmailClient(_api.Clients(), Options.Create(AnOptions()), classifiers: [new ResendConflictClassifier()]);
+        await using var services = ResendHost.Build(_api.Clients(), AnOptions(), null, new ResendConflictClassifier());
+        var client = services.GetRequiredService<IEmailClient>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await stop.CancelAsync();
         _api.Throws(new OperationCanceledException());

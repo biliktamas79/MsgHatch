@@ -14,15 +14,23 @@ namespace MsgHatch.Channels.SignalR;
 /// receipt means that SignalR accepted the message, and it has no provider id.
 /// </summary>
 /// <typeparam name="THub">The hub of the host.</typeparam>
-/// <param name="hub">The hub context.</param>
-/// <param name="classifiers">
-/// The exception classifiers of the host (D141). The transport asks them before its built-in mapping. Null means none.
-/// </param>
-public sealed class SignalRTransport<THub>(
-    IHubContext<THub> hub, IEnumerable<IExceptionClassifier<SignalRTransport<THub>>>? classifiers = null) : ITransport
+public sealed class SignalRTransport<THub> : ITransport
     where THub : Hub
 {
-    private readonly IExceptionClassifier<SignalRTransport<THub>>[] _classifiers = [.. classifiers ?? []];
+    private readonly IHubContext<THub> _hub;
+
+    /// <summary>Creates the transport. Only the setup method of the package calls it.</summary>
+    /// <param name="hub">The hub context.</param>
+    /// <param name="classifiers">
+    /// The exception classifiers of the host (D141). The transport asks them before its built-in mapping. Null means none.
+    /// </param>
+    internal SignalRTransport(IHubContext<THub> hub, IEnumerable<IExceptionClassifier<SignalRTransport<THub>>>? classifiers = null)
+    {
+        _hub = hub;
+        _classifiers = [.. classifiers ?? []];
+    }
+
+    private readonly IExceptionClassifier<SignalRTransport<THub>>[] _classifiers;
 
     /// <inheritdoc />
     public ChannelId Channel => SignalRChannel.Id;
@@ -40,7 +48,7 @@ public sealed class SignalRTransport<THub>(
 
         var clients = redirectTo is null
             ? ClientsOf(message.Tenant, message.Target)
-            : FailureOr<IClientProxy>.ForValue(hub.Clients.Group(redirectTo));
+            : FailureOr<IClientProxy>.ForValue(_hub.Clients.Group(redirectTo));
         if (clients.IsFailure)
         {
             return clients.Failure;
@@ -65,11 +73,11 @@ public sealed class SignalRTransport<THub>(
     private FailureOr<IClientProxy> ClientsOf(TenantId? tenant, DeliveryTarget target) => target.Kind switch
     {
         DeliveryTargetKind.User => UserId.Create(target.Id)
-            .ThenIfSuccess(user => FailureOr<IClientProxy>.ForValue(hub.Clients.User(SignalRUsers.ForUser(tenant, user)))),
+            .ThenIfSuccess(user => FailureOr<IClientProxy>.ForValue(_hub.Clients.User(SignalRUsers.ForUser(tenant, user)))),
         DeliveryTargetKind.Company => CompanyId.Create(target.Id)
-            .ThenIfSuccess(company => FailureOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForCompany(tenant, company)))),
+            .ThenIfSuccess(company => FailureOr<IClientProxy>.ForValue(_hub.Clients.Group(SignalRGroups.ForCompany(tenant, company)))),
         DeliveryTargetKind.Tenant => target.Id.Length == 0
-            ? FailureOr<IClientProxy>.ForValue(hub.Clients.Group(SignalRGroups.ForTenant(tenant)))
+            ? FailureOr<IClientProxy>.ForValue(_hub.Clients.Group(SignalRGroups.ForTenant(tenant)))
             : new Failure(FailureTypes.ValidationFailed, $"A tenant target must have an empty id. It has the id {target.Id}."),
         _ => new Failure(FailureTypes.ValidationFailed, $"The target kind of a SignalR message must be User, Company, or Tenant. It is {target.Kind}."),
     };

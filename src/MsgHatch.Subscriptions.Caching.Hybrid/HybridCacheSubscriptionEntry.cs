@@ -11,4 +11,4 @@ namespace MsgHatch.Subscriptions.Caching.Hybrid;
 /// <param name="Subscriptions">The subscriptions. Nobody changes the list after the entry exists.</param>
 [ImmutableObject(true)]
 [Equatable]
-public sealed partial record HybridCacheSubscriptionEntry([property: SequenceEquality] IReadOnlyList<Subscription> Subscriptions);
+internal sealed partial record HybridCacheSubscriptionEntry([property: SequenceEquality] IReadOnlyList<Subscription> Subscriptions);

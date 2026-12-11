@@ -16,32 +16,44 @@ namespace MsgHatch.Channels.Email.AmazonSes;
 /// type, because the text of an SES exception can contain an address. An error has the wait that SES asked for in its
 /// response as <see cref="Failure.RetryAfter"/>, or no wait when the response gives none (D306).
 /// </summary>
-/// <param name="ses">The SES client of the AWS SDK.</param>
-/// <param name="options">The settings.</param>
-/// <param name="logger">The logger of the account errors, or null for no log.</param>
-/// <param name="classifiers">
-/// The exception classifiers of the host (D141). The client asks them before its built-in mapping. Null means none.
-/// </param>
-public sealed class AmazonSimpleEmailServiceClient(
-    IAmazonSimpleEmailServiceV2 ses,
-    IOptions<AmazonSesOptions> options,
-    ILogger<AmazonSimpleEmailServiceClient>? logger = null,
-    IEnumerable<IExceptionClassifier<AmazonSimpleEmailServiceClient>>? classifiers = null)
-    : IEmailClient
+public sealed class AmazonSimpleEmailServiceClient : IEmailClient
 {
-    private readonly IExceptionClassifier<AmazonSimpleEmailServiceClient>[] _classifiers = [.. classifiers ?? []];
+    private readonly IAmazonSimpleEmailServiceV2 _ses;
+
+    private readonly IOptions<AmazonSesOptions> _options;
+
+    /// <summary>Creates the client. Only the setup method of the package calls it.</summary>
+    /// <param name="ses">The SES client of the AWS SDK.</param>
+    /// <param name="options">The settings.</param>
+    /// <param name="logger">The logger of the account errors, or null for no log.</param>
+    /// <param name="classifiers">
+    /// The exception classifiers of the host (D141). The client asks them before its built-in mapping. Null means none.
+    /// </param>
+    internal AmazonSimpleEmailServiceClient(
+        IAmazonSimpleEmailServiceV2 ses,
+        IOptions<AmazonSesOptions> options,
+        ILogger<AmazonSimpleEmailServiceClient>? logger = null,
+        IEnumerable<IExceptionClassifier<AmazonSimpleEmailServiceClient>>? classifiers = null)
+    {
+        _ses = ses;
+        _options = options;
+        _logger = logger ?? NullLogger<AmazonSimpleEmailServiceClient>.Instance;
+        _classifiers = [.. classifiers ?? []];
+    }
+
+    private readonly IExceptionClassifier<AmazonSimpleEmailServiceClient>[] _classifiers;
 
     /// <summary>The name of the email tag that holds the outgoing message id.</summary>
     public const string MessageIdTag = "msghatch-id";
 
     private const string _utf8 = "UTF-8";
 
-    private readonly ILogger _logger = logger ?? NullLogger<AmazonSimpleEmailServiceClient>.Instance;
+    private readonly ILogger _logger;
 
     private string? _senderAddress;
 
     /// <summary>The sender address of the options, built at the first email and then kept (G-17 of D385).</summary>
-    private string SenderAddress => _senderAddress ??= options.Value.SenderAddress;
+    private string SenderAddress => _senderAddress ??= _options.Value.SenderAddress;
 
     /// <inheritdoc />
     public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
@@ -49,7 +61,7 @@ public sealed class AmazonSimpleEmailServiceClient(
         ArgumentNullException.ThrowIfNull(message);
         try
         {
-            var response = await ses.SendEmailAsync(RequestOf(messageId, message), ct);
+            var response = await _ses.SendEmailAsync(RequestOf(messageId, message), ct);
             return new PublishReceipt(response.MessageId);
         }
         catch (Exception exception)
@@ -69,7 +81,7 @@ public sealed class AmazonSimpleEmailServiceClient(
     {
         try
         {
-            var account = await ses.GetAccountAsync(new GetAccountRequest(), ct);
+            var account = await _ses.GetAccountAsync(new GetAccountRequest(), ct);
             return account.SendingEnabled is false
                 ? new Failure(FailureTypes.Unavailable, "Amazon SES: sending is disabled for the account, so SES refuses each email. An administrator must enable sending for the account in SES.")
                 : null;

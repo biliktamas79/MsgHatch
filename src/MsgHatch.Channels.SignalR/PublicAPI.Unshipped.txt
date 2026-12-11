@@ -19,7 +19,6 @@ MsgHatch.Channels.SignalR.SignalRTransport<THub>
 MsgHatch.Channels.SignalR.SignalRTransport<THub>.Channel.get -> MsgHatch.Domain.Identity.ChannelId
 MsgHatch.Channels.SignalR.SignalRTransport<THub>.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Channels.SignalR.SignalRTransport<THub>.SendAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, string? redirectTo, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
-MsgHatch.Channels.SignalR.SignalRTransport<THub>.SignalRTransport(Microsoft.AspNetCore.SignalR.IHubContext<THub!>! hub, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.SignalR.SignalRTransport<THub!>!>!>? classifiers = null) -> void
 MsgHatch.Channels.SignalR.SignalRUsers
 override MsgHatch.Channels.SignalR.SignalRChannelSettings.<Clone>$() -> MsgHatch.Channels.SignalR.SignalRChannelSettings!
 override MsgHatch.Channels.SignalR.SignalRChannelSettings.Equals(object? obj) -> bool

@@ -1,9 +1,3 @@
 #nullable enable
-const MsgHatch.Subscriptions.Caching.FusionCache.FusionCacheSubscriptionBackend.CacheName = "MsgHatch.Subscriptions" -> string!
 MsgHatch.Subscriptions.Caching.FusionCache.DependencyInjection.FusionSubscriptionCacheExtensions
-MsgHatch.Subscriptions.Caching.FusionCache.FusionCacheSubscriptionBackend
-MsgHatch.Subscriptions.Caching.FusionCache.FusionCacheSubscriptionBackend.FusionCacheSubscriptionBackend(ZiggyCreatures.Caching.Fusion.IFusionCacheProvider! caches, MsgHatch.Subscriptions.ChannelSettingsJson! settingsJson) -> void
-MsgHatch.Subscriptions.Caching.FusionCache.FusionCacheSubscriptionBackend.RemoveByTagAsync(string! tag, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 static MsgHatch.Subscriptions.Caching.FusionCache.DependencyInjection.FusionSubscriptionCacheExtensions.UseFusionSubscriptionCache(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions!>? configure = null, System.Action<ZiggyCreatures.Caching.Fusion.IFusionCacheBuilder!>? configureFusionCache = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
-MsgHatch.Subscriptions.Caching.FusionCache.FusionCacheSubscriptionBackend.SetManyAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Caching.SubscriptionCacheEntry>! entries, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Subscriptions.Caching.FusionCache.FusionCacheSubscriptionBackend.TryGetManyAsync(System.ReadOnlyMemory<string!> keys, System.Memory<System.Collections.Generic.IReadOnlyList<MsgHatch.Subscriptions.Subscription!>?> found, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>

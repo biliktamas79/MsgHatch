@@ -33,27 +33,39 @@ namespace MsgHatch.Channels.Broker.AmazonSns;
 /// the status 429. An error has the wait of the header <c>x-amz-retry-after</c> in milliseconds, or else of the header
 /// <c>Retry-After</c> in seconds, as <see cref="Failure.RetryAfter"/>, or no wait when the response has neither (D306).
 /// </remarks>
-/// <param name="sns">The SNS client of the AWS SDK.</param>
-/// <param name="options">The settings.</param>
-/// <param name="logger">The logger of the errors that need an administrator, or null for no log.</param>
-/// <param name="classifiers">
-/// The exception classifiers of the host (D141). The client asks them before its built-in mapping. Null means none.
-/// </param>
-public sealed partial class AmazonSnsBrokerClient(
-    IAmazonSimpleNotificationService sns,
-    IOptions<AmazonSnsOptions> options,
-    ILogger<AmazonSnsBrokerClient>? logger = null,
-    IEnumerable<IExceptionClassifier<AmazonSnsBrokerClient>>? classifiers = null)
-    : IBrokerClient
+public sealed partial class AmazonSnsBrokerClient : IBrokerClient
 {
+    private readonly IAmazonSimpleNotificationService _sns;
+
+    private readonly IOptions<AmazonSnsOptions> _options;
+
+    /// <summary>Creates the client. Only the setup method of the package calls it.</summary>
+    /// <param name="sns">The SNS client of the AWS SDK.</param>
+    /// <param name="options">The settings.</param>
+    /// <param name="logger">The logger of the errors that need an administrator, or null for no log.</param>
+    /// <param name="classifiers">
+    /// The exception classifiers of the host (D141). The client asks them before its built-in mapping. Null means none.
+    /// </param>
+    internal AmazonSnsBrokerClient(
+        IAmazonSimpleNotificationService sns,
+        IOptions<AmazonSnsOptions> options,
+        ILogger<AmazonSnsBrokerClient>? logger = null,
+        IEnumerable<IExceptionClassifier<AmazonSnsBrokerClient>>? classifiers = null)
+    {
+        _sns = sns;
+        _options = options;
+        _logger = logger ?? NullLogger<AmazonSnsBrokerClient>.Instance;
+        _classifiers = [.. classifiers ?? []];
+    }
+
     /// <summary>The most headers of one message (D301).</summary>
     public const int MaxHeaders = 10;
 
     private const string _string = "String";
 
-    private readonly ILogger _logger = logger ?? NullLogger<AmazonSnsBrokerClient>.Instance;
+    private readonly ILogger _logger;
 
-    private readonly IExceptionClassifier<AmazonSnsBrokerClient>[] _classifiers = [.. classifiers ?? []];
+    private readonly IExceptionClassifier<AmazonSnsBrokerClient>[] _classifiers;
 
     private FrozenDictionary<string, string>? _topicsOfTheContentTypes;
 
@@ -74,7 +86,7 @@ public sealed partial class AmazonSnsBrokerClient(
 
         try
         {
-            var response = await sns.PublishAsync(RequestOf(topic, publish), ct);
+            var response = await _sns.PublishAsync(RequestOf(topic, publish), ct);
             return new PublishReceipt(response.MessageId);
         }
         catch (Exception exception)
@@ -91,11 +103,11 @@ public sealed partial class AmazonSnsBrokerClient(
     /// <returns>Null when SNS gives the attributes of each topic, else the error of the first topic that fails.</returns>
     public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
-        foreach (var topic in ConfiguredTopicsOf(options.Value))
+        foreach (var topic in ConfiguredTopicsOf(_options.Value))
         {
             try
             {
-                await sns.GetTopicAttributesAsync(new GetTopicAttributesRequest { TopicArn = topic }, ct);
+                await _sns.GetTopicAttributesAsync(new GetTopicAttributesRequest { TopicArn = topic }, ct);
             }
             catch (Exception exception)
             {
@@ -110,9 +122,9 @@ public sealed partial class AmazonSnsBrokerClient(
         new[] { options.DefaultTopicArn }.Concat(options.Topics.Values).OfType<string>().Distinct(StringComparer.Ordinal);
 
     private string? TopicOf(string contentType) =>
-        (_topicsOfTheContentTypes ??= TopicsOfTheContentTypes(options.Value)).TryGetValue(contentType, out var topic)
+        (_topicsOfTheContentTypes ??= TopicsOfTheContentTypes(_options.Value)).TryGetValue(contentType, out var topic)
             ? topic
-            : options.Value.DefaultTopicArn;
+            : _options.Value.DefaultTopicArn;
 
     private static FrozenDictionary<string, string> TopicsOfTheContentTypes(AmazonSnsOptions options) =>
         options.Topics.ToFrozenDictionary(

@@ -1,4 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MsgHatch.Channels.Email.Smtp.DependencyInjection;
+using MsgHatch.Domain.DependencyInjection;
+using DomainTestHost = MsgHatch.Tests.Unit.TestTypes.TestHost;
 using MsgHatch.Channels.Email.Smtp.Tests.Integration.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
@@ -148,7 +152,14 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
 
     private static string MessageIdOf(Guid id) => $"{id:D}@example.com";
 
-    private static SmtpEmailClient ClientOf(SmtpOptions options) => new(Options.Create(options));
+    private static SmtpEmailClient ClientOf(SmtpOptions options)
+    {
+        var services = DomainTestHost.CreateServices();
+        services.AddMsgHatch().UseSmtp();
+        services.AddSingleton(Options.Create(options));
+        services.AddSingleton(TimeProvider.System);
+        return DomainTestHost.Build(services).GetRequiredService<SmtpEmailClient>();
+    }
 
     private static SmtpOptions OptionsFor(Mailpit mailpit, SmtpTls tls = SmtpTls.None, string? userName = null) => new()
     {

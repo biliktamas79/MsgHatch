@@ -9,7 +9,7 @@ namespace MsgHatch.AdminUI.Blazor;
 /// <param name="Normal">The tries of the messages that are not test.</param>
 /// <param name="Test">The tries of the test messages.</param>
 [Equatable]
-public sealed partial record TrafficBarData(long StartSecond, int Covered, [property: SequenceEquality] IReadOnlyList<TrafficSecond> Seconds, long Normal, long Test)
+internal sealed partial record TrafficBarData(long StartSecond, int Covered, [property: SequenceEquality] IReadOnlyList<TrafficSecond> Seconds, long Normal, long Test)
 {
     /// <summary>The start of the bar.</summary>
     public DateTime FromUtc => DateTime.UnixEpoch.AddSeconds(StartSecond);

@@ -5,4 +5,4 @@ namespace MsgHatch.AdminUI.Blazor;
 /// <param name="Test">True for the test events.</param>
 /// <param name="ProcessedPerSecond">The processed events per second.</param>
 /// <param name="FailedTries">The failed tries in the bar.</param>
-public sealed record TrafficReceivedRow(string MessageType, bool Test, double ProcessedPerSecond, long FailedTries);
+internal sealed record TrafficReceivedRow(string MessageType, bool Test, double ProcessedPerSecond, long FailedTries);

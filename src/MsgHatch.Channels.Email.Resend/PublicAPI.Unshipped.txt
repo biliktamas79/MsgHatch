@@ -5,7 +5,6 @@ const MsgHatch.Channels.Email.Resend.ResendOptions.SectionKey = "Resend" -> stri
 MsgHatch.Channels.Email.Resend.DependencyInjection.ResendExtensions
 MsgHatch.Channels.Email.Resend.ResendEmailClient
 MsgHatch.Channels.Email.Resend.ResendEmailClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Channels.Email.Resend.ResendEmailClient.ResendEmailClient(System.Net.Http.IHttpClientFactory! httpClients, Microsoft.Extensions.Options.IOptions<MsgHatch.Channels.Email.Resend.ResendOptions!>! options, Microsoft.Extensions.Logging.ILogger<MsgHatch.Channels.Email.Resend.ResendEmailClient!>? logger = null, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.Email.Resend.ResendEmailClient!>!>? classifiers = null) -> void
 MsgHatch.Channels.Email.Resend.ResendEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
 MsgHatch.Channels.Email.Resend.ResendOptions
 MsgHatch.Channels.Email.Resend.ResendOptions.ApiKey.get -> string!

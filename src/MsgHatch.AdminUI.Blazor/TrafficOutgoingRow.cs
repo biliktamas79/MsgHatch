@@ -6,4 +6,4 @@ namespace MsgHatch.AdminUI.Blazor;
 /// <param name="Test">True for the tries of test messages.</param>
 /// <param name="PerSecond">The tries per second of each outcome.</param>
 [Equatable]
-public sealed partial record TrafficOutgoingRow(string MessageType, string Channel, bool Test, [property: EqualityComparer(typeof(ReadOnlyDictionaryComparer<string, double>))] IReadOnlyDictionary<string, double> PerSecond);
+internal sealed partial record TrafficOutgoingRow(string MessageType, string Channel, bool Test, [property: EqualityComparer(typeof(ReadOnlyDictionaryComparer<string, double>))] IReadOnlyDictionary<string, double> PerSecond);

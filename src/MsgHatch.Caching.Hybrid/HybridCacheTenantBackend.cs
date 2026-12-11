@@ -12,7 +12,7 @@ namespace MsgHatch.Caching.Hybrid;
 /// <see cref="Failure"/>. It is thread-safe.
 /// </summary>
 /// <param name="cache">The HybridCache of the host.</param>
-public sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBackend
+internal sealed class HybridCacheTenantBackend(HybridCache cache) : ITenantCacheBackend
 {
     private static readonly HybridCacheEntryOptions _readOnly = new()
     {

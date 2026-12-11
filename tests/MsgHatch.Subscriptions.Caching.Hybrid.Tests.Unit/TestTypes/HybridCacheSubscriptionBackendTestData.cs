@@ -6,25 +6,19 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
-using NSubstitute;
 
 namespace MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit.TestTypes;
 
 /// <summary>
-/// A new real in-memory HybridCache of <c>UseHybridSubscriptionCache</c>, with the serializer of the entry, and a look
-/// into it that stores nothing. HybridCache ends a local entry by the clock of its <c>MemoryCache</c>, not by the
-/// <see cref="TimeProvider"/> of DI, so the memory cache gets the fake clock. The key of an entry ends with the version
-/// <c>:v1</c> of the format of the cached subscriptions (D387).
+/// A new real in-memory HybridCache of <c>UseHybridSubscriptionCache</c>, with the serializer of the entry. HybridCache
+/// ends a local entry by the clock of its <c>MemoryCache</c>, not by the <see cref="TimeProvider"/> of DI, so the memory
+/// cache gets the fake clock. A look into the cache is a read through the backend, which stores nothing on a miss.
 /// </summary>
 public sealed class HybridCacheSubscriptionBackendTestData : ISubscriptionCacheBackendTestData
 {
-    private static readonly HybridCacheEntryOptions _readOnly = new()
-    {
-        Flags = HybridCacheEntryFlags.DisableLocalCacheWrite | HybridCacheEntryFlags.DisableDistributedCacheWrite,
-    };
-
     private readonly FakeTimeProvider _time = TestHost.NewFakeTime();
     private readonly ServiceProvider _services;
+    private readonly List<ServiceProvider> _gated = [];
 
     public HybridCacheSubscriptionBackendTestData()
     {
@@ -34,36 +28,36 @@ public sealed class HybridCacheSubscriptionBackendTestData : ISubscriptionCacheB
         _services = services.Build();
     }
 
-    public HybridCache Cache => _services.GetRequiredService<HybridCache>();
+    public ISubscriptionCacheBackend Backend => _services.GetRequiredService<ISubscriptionCacheBackend>();
 
     public async ValueTask<bool> ContainsAsync(string key, CancellationToken ct)
     {
-        var factoryRan = false;
-        await Cache.GetOrCreateAsync(
-            key + ":v1",
-            _ =>
-            {
-                factoryRan = true;
-                return ValueTask.FromResult<HybridCacheSubscriptionEntry?>(null);
-            },
-            _readOnly,
-            null,
-            ct);
-        return !factoryRan;
+        var found = new IReadOnlyList<Subscription>?[1];
+        await Backend.TryGetManyAsync(new[] { key }, found, ct);
+        return found[0] is not null;
     }
 
     public void Advance(TimeSpan time) => _time.Advance(time);
 
     public ISubscriptionCacheBackend WithGatedReads(CacheReadGate gate)
     {
-        var cache = Substitute.For<HybridCache>();
-        cache.GetOrCreateAsync<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>, HybridCacheSubscriptionEntry?>(
-                default!, default!, default!, default, default, default)
-            .ReturnsForAnyArgs(call => new ValueTask<HybridCacheSubscriptionEntry?>(gate.ReadAsync<HybridCacheSubscriptionEntry?>(call.ArgAt<CancellationToken>(5))));
-        return new HybridCacheSubscriptionBackend(cache);
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddScenarioMessages().UseHybridSubscriptionCache();
+        services.AddSingleton<HybridCache>(new FakeHybridCache(gate));
+        var provider = services.Build();
+        _gated.Add(provider);
+        return provider.GetRequiredService<ISubscriptionCacheBackend>();
     }
 
-    public ValueTask DisposeAsync() => _services.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var gated in _gated)
+        {
+            await gated.DisposeAsync();
+        }
+
+        await _services.DisposeAsync();
+    }
 
     private sealed class FakeSystemClock(TimeProvider time) : ISystemClock
     {

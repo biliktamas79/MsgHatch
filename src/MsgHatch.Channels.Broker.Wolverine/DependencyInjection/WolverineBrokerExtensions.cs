@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using Wolverine;
 using Wolverine.Runtime;
 
 namespace MsgHatch.Channels.Broker.Wolverine.DependencyInjection;
@@ -26,6 +27,8 @@ public static class WolverineBrokerExtensions
     /// <item>The publisher confirms of the transport, for example <c>PublisherConfirmationsEnabled</c> and
     /// <c>PublisherConfirmationTrackingEnabled</c> of RabbitMQ.</item>
     /// </list>
+    /// A host that registers a <c>Func&lt;IMessageBus&gt;</c> makes the client send through the bus that this function gives
+    /// for each publish, in place of a new <c>MessageBus</c> on the runtime of Wolverine (D569). A test uses it to double the bus.
     /// </remarks>
     /// <param name="builder">The builder of the setup.</param>
     /// <returns>The builder.</returns>
@@ -41,7 +44,7 @@ public static class WolverineBrokerExtensions
                 "Durability.UseSyncRetryBlock of Wolverine must be true for UseWolverineBroker, so that a send that fails throws. It is false. Set Durability.UseSyncRetryBlock = true in the Wolverine options of the host.")
             .ValidateOnStart();
         return builder.UseBrokerClient(static services => new WolverineBrokerClient(
-            () => new MessageBus(services.GetRequiredService<IWolverineRuntime>()),
+            services.GetService<Func<IMessageBus>>() ?? (() => new MessageBus(services.GetRequiredService<IWolverineRuntime>())),
             services.GetServices<IExceptionClassifier<WolverineBrokerClient>>()));
     }
 }

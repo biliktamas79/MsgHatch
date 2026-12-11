@@ -9,13 +9,11 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Tests.Unit.Contracts;
 using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
-using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 
 namespace MsgHatch.Caching.Hybrid.Tests.Unit;
 
 /// <summary>The tenant cache backend on HybridCache (D413), with the use cases of <see cref="TenantCacheBackendTestsBase{TBackend}"/>.</summary>
-public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsBase<HybridCacheTenantBackend>
+public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsBase<ITenantCacheBackend>
 {
     public HybridCacheTenantBackendUnitTests()
         : this(new HybridCacheTenantBackendTestData())
@@ -23,7 +21,7 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
     }
 
     private HybridCacheTenantBackendUnitTests(HybridCacheTenantBackendTestData testData)
-        : base(new HybridCacheTenantBackend(testData.Cache), testData)
+        : base(testData.Backend, testData)
     {
     }
 
@@ -42,8 +40,9 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
     public async Task Operation_ExceptionOfHybridCache_GivesTheErrorOfItsKindForTheKeyOfTheFormat(string operation, bool cancelled, int expectedCode)
     {
         // Arrange
-        var cache = AHybridCacheThatThrows(cancelled ? new OperationCanceledException() : new InvalidOperationException());
-        var backend = new HybridCacheTenantBackend(cache);
+        var cache = new ThrowingHybridCache(cancelled ? new OperationCanceledException() : new InvalidOperationException());
+        await using var services = AHostWith(cache);
+        var backend = services.GetRequiredService<ITenantCacheBackend>();
         var ct = new CancellationToken(cancelled);
 
         // Act
@@ -55,7 +54,7 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         };
 
         // Assert
-        Assert.Equal((operation, cancelled, (int?)expectedCode, "msghatch:tenants:v1"), (operation, cancelled, error?.Type.Code, (string?)cache.ReceivedCalls().Single().GetArguments()[0]));
+        Assert.Equal((operation, cancelled, (int?)expectedCode, "msghatch:tenants:v1"), (operation, cancelled, error?.Type.Code, cache.Keys.Single()));
     }
 
     [Fact]
@@ -65,10 +64,10 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         var shared = new SharedDistributedCache();
         await using var first = AHostOn(shared);
         await using var second = AHostOn(shared);
-        await new HybridCacheTenantBackend(first.GetRequiredService<HybridCache>()).SetTenantListAsync(Key, TwoTenants, Expiration, Ct);
+        await first.GetRequiredService<ITenantCacheBackend>().SetTenantListAsync(Key, TwoTenants, Expiration, Ct);
 
         // Act
-        var cached = await new HybridCacheTenantBackend(second.GetRequiredService<HybridCache>()).TryGetTenantListAsync(Key, Ct);
+        var cached = await second.GetRequiredService<ITenantCacheBackend>().TryGetTenantListAsync(Key, Ct);
 
         // Assert
         Assert.Equal(TwoTenants, cached.Value);
@@ -82,13 +81,11 @@ public sealed class HybridCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         return services.Build();
     }
 
-    private static HybridCache AHybridCacheThatThrows(Exception exception)
+    private static ServiceProvider AHostWith(HybridCache cache)
     {
-        var cache = Substitute.For<HybridCache>();
-        cache.GetOrCreateAsync<Func<CancellationToken, ValueTask<HybridCacheTenantListEntry?>>, HybridCacheTenantListEntry?>(
-            default!, default!, default!, default, default, default).ThrowsAsyncForAnyArgs(exception);
-        cache.SetAsync<HybridCacheTenantListEntry>(default!, default!, default, default, default).ThrowsAsyncForAnyArgs(exception);
-        cache.RemoveAsync(default(string)!, default).ThrowsAsyncForAnyArgs(exception);
-        return cache;
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseHybridTenantCache();
+        services.AddSingleton(cache);
+        return services.Build();
     }
 }

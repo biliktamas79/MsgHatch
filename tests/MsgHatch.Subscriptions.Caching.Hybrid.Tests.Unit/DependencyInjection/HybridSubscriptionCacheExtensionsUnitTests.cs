@@ -68,7 +68,7 @@ public sealed class HybridSubscriptionCacheExtensionsUnitTests
         var error = await provider.GetRequiredKeyedService<ISubscriptionCache>(_t1).InvalidateAllAsync(Ct);
 
         // Assert
-        Assert.Equal((true, (Failure?)null), (backend is HybridCacheSubscriptionBackend, error));
+        Assert.Equal((true, (Failure?)null), (backend.GetType().Name == "HybridCacheSubscriptionBackend", error));
     }
 
     [Fact]

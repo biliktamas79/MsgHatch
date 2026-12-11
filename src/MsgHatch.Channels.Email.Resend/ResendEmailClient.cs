@@ -17,21 +17,33 @@ namespace MsgHatch.Channels.Email.Resend;
 /// response has the wait of its header <c>retry-after</c> in seconds as <see cref="Failure.RetryAfter"/>, or no wait
 /// when the header is missing or is not a count of seconds (D306).
 /// </summary>
-/// <param name="httpClients">The factory of the HTTP client <see cref="HttpClientName"/>.</param>
-/// <param name="options">The settings.</param>
-/// <param name="logger">The logger of the API key errors, or null for no log.</param>
-/// <param name="classifiers">
-/// The exception classifiers of the host (D141). The client asks them before its built-in mapping of an exception. An
-/// error response of Resend is not an exception, so they do not see it. Null means none.
-/// </param>
-public sealed class ResendEmailClient(
-    IHttpClientFactory httpClients,
-    IOptions<ResendOptions> options,
-    ILogger<ResendEmailClient>? logger = null,
-    IEnumerable<IExceptionClassifier<ResendEmailClient>>? classifiers = null)
-    : IEmailClient
+public sealed class ResendEmailClient : IEmailClient
 {
-    private readonly IExceptionClassifier<ResendEmailClient>[] _classifiers = [.. classifiers ?? []];
+    private readonly IHttpClientFactory _httpClients;
+
+    private readonly IOptions<ResendOptions> _options;
+
+    /// <summary>Creates the client. Only the setup method of the package calls it.</summary>
+    /// <param name="httpClients">The factory of the HTTP client <see cref="HttpClientName"/>.</param>
+    /// <param name="options">The settings.</param>
+    /// <param name="logger">The logger of the API key errors, or null for no log.</param>
+    /// <param name="classifiers">
+    /// The exception classifiers of the host (D141). The client asks them before its built-in mapping of an exception. An
+    /// error response of Resend is not an exception, so they do not see it. Null means none.
+    /// </param>
+    internal ResendEmailClient(
+        IHttpClientFactory httpClients,
+        IOptions<ResendOptions> options,
+        ILogger<ResendEmailClient>? logger = null,
+        IEnumerable<IExceptionClassifier<ResendEmailClient>>? classifiers = null)
+    {
+        _httpClients = httpClients;
+        _options = options;
+        _logger = logger ?? NullLogger<ResendEmailClient>.Instance;
+        _classifiers = [.. classifiers ?? []];
+    }
+
+    private readonly IExceptionClassifier<ResendEmailClient>[] _classifiers;
 
     /// <summary>The name of the HTTP client of the Resend API.</summary>
     public const string HttpClientName = "MsgHatch.Resend";
@@ -48,7 +60,7 @@ public sealed class ResendEmailClient(
     private static readonly ProductInfoHeaderValue _userAgent =
         new(typeof(ResendEmailClient).Assembly.GetName().Name!, typeof(ResendEmailClient).Assembly.GetName().Version!.ToString(3));
 
-    private readonly ILogger _logger = logger ?? NullLogger<ResendEmailClient>.Instance;
+    private readonly ILogger _logger;
 
     /// <inheritdoc />
     public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
@@ -59,7 +71,7 @@ public sealed class ResendEmailClient(
             using var request = RequestOf(HttpMethod.Post, _emails);
             request.Headers.Add(_idempotencyKey, messageId.ToString());
             request.Content = JsonContent.Create(BodyOf(messageId, message), ResendJson.Default.ResendEmail);
-            using var response = await httpClients.CreateClient(HttpClientName).SendAsync(request, ct);
+            using var response = await _httpClients.CreateClient(HttpClientName).SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
                 return SendErrorOf(response.StatusCode, await ErrorNameOf(response, ct)) with { RetryAfter = RetryAfterOf(response) };
@@ -86,7 +98,7 @@ public sealed class ResendEmailClient(
         try
         {
             using var request = RequestOf(HttpMethod.Get, _domains);
-            using var response = await httpClients.CreateClient(HttpClientName).SendAsync(request, ct);
+            using var response = await _httpClients.CreateClient(HttpClientName).SendAsync(request, ct);
             if (response.IsSuccessStatusCode)
             {
                 return null;
@@ -106,13 +118,13 @@ public sealed class ResendEmailClient(
     private HttpRequestMessage RequestOf(HttpMethod method, Uri uri)
     {
         var request = new HttpRequestMessage(method, uri);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.ApiKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.Value.ApiKey);
         request.Headers.UserAgent.Add(_userAgent);
         return request;
     }
 
     private ResendEmail BodyOf(Guid messageId, EmailMessage message) => new(
-        message.From?.ToString() ?? options.Value.SenderAddress, [.. message.To.Select(TextOf)], message.Subject, message.HtmlBody, message.TextBody,
+        message.From?.ToString() ?? _options.Value.SenderAddress, [.. message.To.Select(TextOf)], message.Subject, message.HtmlBody, message.TextBody,
         ArrayOf(message.Cc), ArrayOf(message.Bcc), ArrayOf(message.ReplyTo), [new ResendTag(MessageIdTag, messageId.ToString())]);
 
     private static string[]? ArrayOf(IReadOnlyList<EmailAddress>? addresses) => addresses is null ? null : [.. addresses.Select(TextOf)];

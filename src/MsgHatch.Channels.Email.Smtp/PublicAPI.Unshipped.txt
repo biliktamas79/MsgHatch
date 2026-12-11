@@ -8,7 +8,6 @@ MsgHatch.Channels.Email.Smtp.SmtpEmailClient.CheckHealthAsync(System.Threading.C
 MsgHatch.Channels.Email.Smtp.SmtpEmailClient.Dispose() -> void
 MsgHatch.Channels.Email.Smtp.SmtpEmailClient.DisposeAsync() -> System.Threading.Tasks.ValueTask
 MsgHatch.Channels.Email.Smtp.SmtpEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
-MsgHatch.Channels.Email.Smtp.SmtpEmailClient.SmtpEmailClient(Microsoft.Extensions.Options.IOptions<MsgHatch.Channels.Email.Smtp.SmtpOptions!>! options, Microsoft.Extensions.Logging.ILogger<MsgHatch.Channels.Email.Smtp.SmtpEmailClient!>? logger = null, System.Collections.Generic.IEnumerable<MsgHatch.Domain.Failures.IExceptionClassifier<MsgHatch.Channels.Email.Smtp.SmtpEmailClient!>!>? classifiers = null, System.TimeProvider? timeProvider = null, MsgHatch.Channels.Email.Smtp.ISmtpAccessTokenSource? tokenSource = null) -> void
 MsgHatch.Channels.Email.Smtp.SmtpOptions
 MsgHatch.Channels.Email.Smtp.SmtpOptions.Host.get -> string!
 MsgHatch.Channels.Email.Smtp.SmtpOptions.Host.set -> void

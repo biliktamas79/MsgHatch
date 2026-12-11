@@ -14,7 +14,7 @@ using ZiggyCreatures.Caching.Fusion;
 namespace MsgHatch.Caching.FusionCache.Tests.Unit;
 
 /// <summary>The tenant cache backend on FusionCache (D413), with the use cases of <see cref="TenantCacheBackendTestsBase{TBackend}"/>.</summary>
-public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsBase<FusionCacheTenantBackend>
+public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsBase<ITenantCacheBackend>
 {
     public FusionCacheTenantBackendUnitTests()
         : this(new FusionCacheTenantBackendTestData())
@@ -22,7 +22,7 @@ public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsB
     }
 
     private FusionCacheTenantBackendUnitTests(FusionCacheTenantBackendTestData testData)
-        : base(new FusionCacheTenantBackend(testData.Caches), testData)
+        : base(testData.Backend, testData)
     {
     }
 
@@ -43,8 +43,9 @@ public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         // Arrange
         var cache = AFusionCacheThatThrows(cancelled ? new OperationCanceledException() : new InvalidOperationException());
         var caches = Substitute.For<IFusionCacheProvider>();
-        caches.GetCache(FusionCacheTenantBackend.CacheName).Returns(cache);
-        var backend = new FusionCacheTenantBackend(caches);
+        caches.GetCache(FusionCacheTenantBackendTestData.CacheName).Returns(cache);
+        await using var services = AHostWith(caches);
+        var backend = services.GetRequiredService<ITenantCacheBackend>();
         var ct = new CancellationToken(cancelled);
 
         // Act
@@ -68,10 +69,10 @@ public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         var shared = new SharedDistributedCache();
         await using var first = AHostOn(shared);
         await using var second = AHostOn(shared);
-        await new FusionCacheTenantBackend(first.GetRequiredService<IFusionCacheProvider>()).SetTenantListAsync(Key, TwoTenants, Expiration, Ct);
+        await first.GetRequiredService<ITenantCacheBackend>().SetTenantListAsync(Key, TwoTenants, Expiration, Ct);
 
         // Act
-        var cached = await new FusionCacheTenantBackend(second.GetRequiredService<IFusionCacheProvider>()).TryGetTenantListAsync(Key, Ct);
+        var cached = await second.GetRequiredService<ITenantCacheBackend>().TryGetTenantListAsync(Key, Ct);
 
         // Assert
         Assert.Equal(TwoTenants, cached.Value);
@@ -82,6 +83,14 @@ public sealed class FusionCacheTenantBackendUnitTests : TenantCacheBackendTestsB
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseInMemoryStores()
             .UseFusionTenantCache(configureFusionCache: fusionCache => fusionCache.WithSerializer(new ReflectionJsonSerializer()).WithDistributedCache(shared));
+        return services.Build();
+    }
+
+    private static ServiceProvider AHostWith(IFusionCacheProvider caches)
+    {
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseFusionTenantCache();
+        services.AddSingleton(caches);
         return services.Build();
     }
 

@@ -18,18 +18,26 @@ namespace MsgHatch.Channels.Broker.Wolverine;
 /// Wolverine gives no message id, so the receipt has no provider id. Wolverine writes the id of
 /// <see cref="System.Diagnostics.Activity.Current"/>, the <c>send</c> span of MsgHatch, into its header <c>parent-id</c>.
 /// </summary>
-/// <param name="bus">
-/// The factory of the message bus of one publish. <c>UseWolverineBroker</c> gives a new <c>MessageBus</c> on the
-/// runtime of the host, because Wolverine registers <see cref="IMessageBus"/> as a scoped service.
-/// </param>
-/// <param name="classifiers">
-/// The exception classifiers of the host, for example for the exceptions of its Wolverine transport package (D141). The
-/// client asks them before its built-in mapping. Null means none.
-/// </param>
-public sealed class WolverineBrokerClient(
-    Func<IMessageBus> bus, IEnumerable<IExceptionClassifier<WolverineBrokerClient>>? classifiers = null) : IBrokerClient
+public sealed class WolverineBrokerClient : IBrokerClient
 {
-    private readonly IExceptionClassifier<WolverineBrokerClient>[] _classifiers = [.. classifiers ?? []];
+    private readonly Func<IMessageBus> _bus;
+
+    /// <summary>Creates the client. Only the setup method of the package calls it.</summary>
+    /// <param name="bus">
+    /// The factory of the message bus of one publish. <c>UseWolverineBroker</c> gives a new <c>MessageBus</c> on the
+    /// runtime of the host, because Wolverine registers <see cref="IMessageBus"/> as a scoped service.
+    /// </param>
+    /// <param name="classifiers">
+    /// The exception classifiers of the host, for example for the exceptions of its Wolverine transport package (D141). The
+    /// client asks them before its built-in mapping. Null means none.
+    /// </param>
+    internal WolverineBrokerClient(Func<IMessageBus> bus, IEnumerable<IExceptionClassifier<WolverineBrokerClient>>? classifiers = null)
+    {
+        _bus = bus;
+        _classifiers = [.. classifiers ?? []];
+    }
+
+    private readonly IExceptionClassifier<WolverineBrokerClient>[] _classifiers;
 
     /// <inheritdoc />
     public async ValueTask<FailureOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct)
@@ -37,7 +45,7 @@ public sealed class WolverineBrokerClient(
         try
         {
             ct.ThrowIfCancellationRequested();
-            await bus().SendAsync(publish.Payload, OptionsOf(publish)).AsTask().WaitAsync(ct);
+            await _bus().SendAsync(publish.Payload, OptionsOf(publish)).AsTask().WaitAsync(ct);
             return new PublishReceipt(ProviderMessageId: null);
         }
         catch (Exception exception)

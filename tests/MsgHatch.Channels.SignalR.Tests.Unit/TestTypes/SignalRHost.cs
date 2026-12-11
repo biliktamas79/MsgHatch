@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using MsgHatch.Channels.SignalR.DependencyInjection;
@@ -24,6 +25,26 @@ public static class SignalRHost
         services.AddSingleton(Substitute.For<IHostApplicationLifetime>());
         return services;
     }
+
+    /// <summary>
+    /// Builds a host whose transport <c>UseSignalR</c> builds on the doubled hub context <paramref name="hub"/>, which the
+    /// host sets after the setup call, with the exception classifiers of the transport (section 7 of the test guide).
+    /// </summary>
+    public static ServiceProvider BuildWithHub(IHubContext<TestHub> hub, params IExceptionClassifier<SignalRTransport<TestHub>>[] classifiers)
+    {
+        var services = CreateServices();
+        services.AddMsgHatch().UseSignalR<TestHub>();
+        services.AddSingleton(hub);
+        foreach (var classifier in classifiers)
+        {
+            services.AddSingleton(classifier);
+        }
+
+        return services.Build();
+    }
+
+    /// <summary>Builds a host as <see cref="BuildWithHub"/> does, and gives its transport. The test ends the host with the test.</summary>
+    public static ITransport TransportOf(IHubContext<TestHub> hub) => BuildWithHub(hub).GetRequiredService<ITransport>();
 
     public static MsgHatchBuilder AddTestEvent(this MsgHatchBuilder builder) =>
         builder.AddMessage("TestEvent", 1, TestJsonContext.Default.TestEvent, static m => m

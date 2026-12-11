@@ -17,7 +17,7 @@ namespace MsgHatch.Subscriptions.Caching.FusionCache;
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
 /// <param name="settingsJson">The serializer of the channel settings.</param>
-public sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, ChannelSettingsJson settingsJson) : ISubscriptionCacheBackend
+internal sealed class FusionCacheSubscriptionBackend(IFusionCacheProvider caches, ChannelSettingsJson settingsJson) : ISubscriptionCacheBackend
 {
     /// <summary>The name of the FusionCache of the subscriptions. The default FusionCache of the host stays apart.</summary>
     public const string CacheName = "MsgHatch.Subscriptions";

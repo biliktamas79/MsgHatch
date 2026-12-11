@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Bunit;
@@ -235,6 +236,245 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         _queries.DidNotReceiveWithAnyArgs().WatchAsync(default, default, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public void Render_NoSecond_ShowsNoBarNoTimeLabelAndNoWindow()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+
+        // Act
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("#msghatch-live-tenant option").Count));
+
+        // Assert
+        Assert.Equal((0, 0, 0), (cut.FindAll("[data-bar]").Count, cut.FindAll("[data-time-label]").Count, cut.FindAll("[data-window]").Count));
+    }
+
+    [Fact]
+    public void Render_MoreSecondsThanTheBarsHold_ShowsTheLast60BarsOfTheLongestInterval()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        cut.Find("#msghatch-live-interval").Change("10");
+
+        // Act
+        ShowSeconds(Enumerable.Range(0, 601).Select(static second => ASecond(second, outgoing: [Tries(1)])));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            (60, "00:00:10 to 00:00:20 UTC (10 s)", "00:10:00 to 00:10:01 UTC (1 s)"),
+            (cut.FindAll("[data-bar]").Count, TimesOfTheBars(cut).First(), TimesOfTheBars(cut).Last())));
+    }
+
+    [Fact]
+    public void Change_Company_RemovesTheBarsOfTheEndedWatch()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        ShowSeconds(Enumerable.Range(0, 2).Select(static second => ASecond(second, outgoing: [Tries(1)])));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-bar]")));
+
+        // Act
+        cut.Find("#msghatch-live-company").Change("100");
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-bar]")));
+    }
+
+    [Fact]
+    public void Render_IntervalFive_GroupsTheSecondsIntoBarsAlignedToTheClock()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+
+        // Act
+        TenSeconds(normal: 1);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ["left: 96.67%; width: 1.67%|bottom: 0; height: 100%", "left: 98.33%; width: 1.67%|bottom: 0; height: 100%"],
+            GeometryOfTheBars(cut)));
+    }
+
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(2, 5)]
+    [InlineData(10, 1)]
+    public void Change_OtherInterval_GroupsTheKeptSecondsAgain(int interval, int expectedBars)
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        TenSeconds(normal: 1);
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-bar]").Count));
+
+        // Act
+        cut.Find("#msghatch-live-interval").Change(interval.ToString(CultureInfo.InvariantCulture));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(expectedBars, cut.FindAll("[data-bar]").Count));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    public void Change_IntervalBelowOne_KeepsOneAndGroupsTheSecondsIntoBarsOfOneSecond_I12(string interval)
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        TenSeconds(normal: 1);
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-bar]").Count));
+
+        // Act
+        cut.Find("#msghatch-live-interval").Change(interval);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(10, cut.FindAll("[data-bar]").Count));
+    }
+
+    [Fact]
+    public void Render_LatestBarWithTwoSeconds_HasTheWidthAndTheRateOfItsTwoSeconds()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+
+        // Act
+        ShowSeconds(Enumerable.Range(0, 7).Select(static second => ASecond(second, outgoing: [Tries(second < 5 ? 1 : 3)])));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ["left: 96.67%; width: 1.67%|bottom: 0; height: 33.33%", "left: 98.33%; width: 0.67%|bottom: 0; height: 100%"],
+            GeometryOfTheBars(cut)));
+    }
+
+    [Fact]
+    public void Change_TestSwitch_StacksTheTestPartOnTheOtherPart()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        TenSeconds(normal: 1, test: 2);
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-bar]").Count));
+
+        // Act
+        cut.Find("#msghatch-live-test").Change(true);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("bottom: 0; height: 33.33%", "bottom: 33.33%; height: 66.67%; background: #ca6510"),
+            (cut.FindAll("[data-bar]")[0].QuerySelector(".live-part")!.GetAttribute("style"), cut.FindAll("[data-test-bar]")[0].GetAttribute("style"))));
+    }
+
+    [Fact]
+    public void Change_TestSwitch_GivesATooltipWithTheTimeTheTriesAndTheRatesOfBothParts()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        TenSeconds(normal: 1, test: 2);
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-bar]").Count));
+
+        // Act
+        cut.Find("#msghatch-live-test").Change(true);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ["00:00:00 to 00:00:05 UTC (5 s)", "Tries: 15 (5 normal, 10 test)", "Per second: 3 (1 normal, 2 test)"],
+            TooltipOfTheFirstBar(cut)));
+    }
+
+    [Fact]
+    public void Render_TestSwitchOff_GivesATooltipWithOnlyTheNormalTries()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+
+        // Act
+        TenSeconds(normal: 1, test: 2);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(["00:00:00 to 00:00:05 UTC (5 s)", "Tries: 5", "Per second: 1"], TooltipOfTheFirstBar(cut)));
+    }
+
+    [Fact]
+    public void Render_LatestBarNotFull_ShowsTheLatestFullBarAndItsRows()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        ReceivedTraffic[] received = [new ReceivedTraffic { MessageType = "A", Test = false, Processed = 1, FailedTries = 0 }];
+
+        // Act
+        ShowSeconds(Enumerable.Range(0, 7).Select(second => ASecond(second, received: received, outgoing: [Tries(2)])));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("Bar 00:00:00 to 00:00:05 UTC, 5 s", "A No 1 0", "A Email No 2"),
+            (cut.Find("[data-window]").TextContent, string.Join('|', cut.FindAll("tr[data-received-row]").Select(CellsOf)), string.Join('|', cut.FindAll("tr[data-outgoing-row]").Select(CellsOf)))));
+    }
+
+    [Fact]
+    public void Render_TestSwitchOff_HidesTheTestRowsAndTheirOutcomes()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+
+        // Act
+        TenSeconds(normal: 1, test: 2);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("A Email No 1", "Message type|Channel|Test|Succeeded per second"),
+            (Assert.Single(cut.FindAll("tr[data-outgoing-row]").Select(CellsOf)), string.Join('|', cut.FindAll("table")[^1].QuerySelectorAll("th").Select(static head => head.TextContent)))));
+    }
+
+    [Theory]
+    [InlineData(0, "0,0.5,1")]
+    [InlineData(2, "0,1,2")]
+    [InlineData(6, "0,2,4,6")]
+    [InlineData(7, "0,5,10")]
+    [InlineData(12, "0,5,10,15")]
+    [InlineData(40, "0,20,40")]
+    public void Render_HighestRate_GivesARoundScaleFromZero(int perSecond, string labels)
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+
+        // Act
+        TenSeconds(normal: perSecond);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            (labels, "top: 100%", "top: 0%"),
+            (string.Join(',', cut.FindAll("[data-axis-label]").Select(static label => label.TextContent)), cut.FindAll("[data-axis-label]")[0].GetAttribute("style"), cut.FindAll("[data-axis-label]")[^1].GetAttribute("style"))));
+    }
+
+    [Fact]
+    public void Render_IntervalFive_GivesATimeLabelEachThirtySecondsWithTheWholeMinutesInShortForm()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+
+        // Act
+        TenSeconds(normal: 1);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("23:55:30,23:56,23:56:30,23:57,23:57:30,23:58,23:58:30,23:59,23:59:30,00:00", "left: 6.67%", "left: 96.67%"),
+            (string.Join(',', cut.FindAll("[data-time-label]").Select(static label => label.TextContent)), cut.FindAll("[data-time-label]")[0].GetAttribute("style"), cut.FindAll("[data-time-label]")[^1].GetAttribute("style"))));
+    }
+
+    [Fact]
+    public void Render_IntervalTen_GivesATimeLabelOnEachWholeMinute()
+    {
+        // Arrange
+        var cut = Render<LiveTrafficPage>();
+        cut.Find("#msghatch-live-interval").Change("10");
+
+        // Act
+        TenSeconds(normal: 1);
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            "23:51,23:52,23:53,23:54,23:55,23:56,23:57,23:58,23:59,00:00",
+            string.Join(',', cut.FindAll("[data-time-label]").Select(static label => label.TextContent))));
+    }
+
     private static ValueTask<FailureOr<IReadOnlyList<TrafficScope>>> Scopes(params TrafficScope[] scopes) =>
         ValueTask.FromResult(FailureOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
 
@@ -250,6 +490,24 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
             Test = test,
             Tries = tries,
         };
+
+    /// <summary>The seconds 0 to 9, each with the given tries of messages that are not test and of test messages.</summary>
+    private void TenSeconds(int normal, int test = 0) =>
+        ShowSeconds(Enumerable.Range(0, 10).Select(second => ASecond(second, outgoing: test > 0 ? [Tries(normal), Tries(test, test: true)] : [Tries(normal)])));
+
+    /// <summary>Sends the seconds to the watch of the first tenant, waits until the page showed them, and moves the clock for the render.</summary>
+    private void ShowSeconds(IEnumerable<TrafficSecond> seconds)
+    {
+        var watch = WatchOf("north", null);
+        Array.ForEach([.. seconds], watch.Send);
+        AfterTheReadOf(watch).Advance(TimeSpan.FromSeconds(1));
+    }
+
+    private static string[] GeometryOfTheBars(IRenderedComponent<LiveTrafficPage> cut) =>
+        [.. cut.FindAll("[data-bar]").Select(static bar => $"{bar.GetAttribute("style")}|{bar.QuerySelector(".live-part")!.GetAttribute("style")}")];
+
+    private static string[] TooltipOfTheFirstBar(IRenderedComponent<LiveTrafficPage> cut) =>
+        [.. cut.FindAll("[data-bar]")[0].QuerySelectorAll("[data-tooltip] > div").Select(static line => line.TextContent)];
 
     private static IEnumerable<string> TimesOfTheBars(IRenderedComponent<LiveTrafficPage> cut) =>
         cut.FindAll("[data-tooltip] > div:first-child").Select(static line => line.TextContent);

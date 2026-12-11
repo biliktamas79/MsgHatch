@@ -10,12 +10,10 @@ using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
-using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 
 namespace MsgHatch.Subscriptions.Caching.Hybrid.Tests.Unit;
 
-public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheBackendTestsBase<HybridCacheSubscriptionBackend>
+public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheBackendTestsBase<ISubscriptionCacheBackend>
 {
     private const string _key = "msghatch:sub:n:A:d";
     private const string _keyOfTheFormat = "msghatch:sub:n:A:d:v1";
@@ -28,7 +26,7 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     private HybridCacheSubscriptionBackendUnitTests(HybridCacheSubscriptionBackendTestData testData)
-        : base(new HybridCacheSubscriptionBackend(testData.Cache), testData)
+        : base(testData.Backend, testData)
     {
     }
 
@@ -47,8 +45,9 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     public async Task Operation_ExceptionOfHybridCache_GivesTheErrorOfItsKind(string operation, bool cancelled, int expectedCode, int expectedCalls)
     {
         // Arrange
-        var cache = AHybridCacheThatThrows(cancelled ? new OperationCanceledException() : new InvalidOperationException());
-        var backend = new HybridCacheSubscriptionBackend(cache);
+        var cache = new FakeHybridCache(cancelled ? new OperationCanceledException() : new InvalidOperationException());
+        await using var services = HostWith(cache);
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
         var ct = new CancellationToken(cancelled);
 
         // Act
@@ -56,22 +55,23 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
 
         // Assert
         Assert.Equal((operation, cancelled, (int?)expectedCode), (operation, cancelled, error?.Type.Code));
-        await ReceivedCallsAsync(cache, operation, expectedCalls, ct);
+        AssertCalls(cache, operation, expectedCalls, ct);
     }
 
     [Fact]
     public async Task TryGetManyAsync_OperationCanceledExceptionWithNoCancelledToken_GivesUnavailable()
     {
         // Arrange
-        var cache = AHybridCacheThatThrows(new OperationCanceledException());
-        var backend = new HybridCacheSubscriptionBackend(cache);
+        var cache = new FakeHybridCache(new OperationCanceledException());
+        await using var services = HostWith(cache);
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
 
         // Act
         var error = await CallAsync(backend, nameof(ISubscriptionCacheBackend.TryGetManyAsync), Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, error?.Type);
-        await ReceivedCallsAsync(cache, nameof(ISubscriptionCacheBackend.TryGetManyAsync), 1, Ct);
+        AssertCalls(cache, nameof(ISubscriptionCacheBackend.TryGetManyAsync), 1, Ct);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         var distributed = new SharedDistributedCache();
         await using var writerServices = HostOn(distributed);
         await using var readerServices = HostOn(distributed);
-        await writerServices.GetRequiredService<HybridCache>().SetAsync(_key, new HybridCacheSubscriptionEntry([]), cancellationToken: Ct);
+        await writerServices.GetRequiredService<HybridCache>().SetAsync(_key, "an entry of an old format", cancellationToken: Ct);
         var reader = readerServices.GetRequiredService<ISubscriptionCacheBackend>();
 
         // Act
@@ -130,47 +130,48 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         return services.Build();
     }
 
-    private static HybridCache AHybridCacheThatThrows(Exception exception)
+    private static ServiceProvider HostWith(HybridCache cache)
     {
-        var cache = Substitute.For<HybridCache>();
-        cache.GetOrCreateAsync<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>, HybridCacheSubscriptionEntry?>(
-            default!, default!, default!, default, default, default).ThrowsAsyncForAnyArgs(exception);
-        cache.SetAsync<HybridCacheSubscriptionEntry>(default!, default!, default, default, default).ThrowsAsyncForAnyArgs(exception);
-        cache.RemoveByTagAsync(default(string)!, default).ThrowsAsyncForAnyArgs(exception);
-        return cache;
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddScenarioMessages().UseHybridSubscriptionCache();
+        services.AddSingleton(cache);
+        return services.Build();
     }
 
-    private static async Task<Failure?> CallAsync(HybridCacheSubscriptionBackend backend, string operation, CancellationToken ct) => operation switch
+    private static async Task<Failure?> CallAsync(ISubscriptionCacheBackend backend, string operation, CancellationToken ct) => operation switch
     {
         nameof(ISubscriptionCacheBackend.TryGetManyAsync) => await backend.TryGetManyAsync(new[] { _key }, new IReadOnlyList<Subscription>?[1], ct),
         nameof(ISubscriptionCacheBackend.SetManyAsync) => await backend.SetManyAsync([new SubscriptionCacheEntry(_key, [], _tags)], TimeSpan.FromMinutes(1), ct),
         _ => await backend.RemoveByTagAsync(_tag, ct),
     };
 
-    private static async Task ReceivedCallsAsync(HybridCache cache, string operation, int count, CancellationToken ct)
+    private static void AssertCalls(FakeHybridCache cache, string operation, int count, CancellationToken ct)
+    {
+        var (method, key) = operation switch
+        {
+            nameof(ISubscriptionCacheBackend.TryGetManyAsync) => (nameof(HybridCache.GetOrCreateAsync), _keyOfTheFormat),
+            nameof(ISubscriptionCacheBackend.SetManyAsync) => (nameof(HybridCache.SetAsync), _keyOfTheFormat),
+            _ => (nameof(HybridCache.RemoveByTagAsync), _tag),
+        };
+        var calls = cache.Calls.Where(call => call.Operation == method).ToArray();
+        Assert.Equal(count, calls.Length);
+        foreach (var call in calls)
+        {
+            Assert.Equal((key, ct), (call.Key, call.Token));
+            AssertOptionsAndTags(operation, call);
+        }
+    }
+
+    private static void AssertOptionsAndTags(string operation, FakeHybridCacheCall call)
     {
         switch (operation)
         {
             case nameof(ISubscriptionCacheBackend.TryGetManyAsync):
-                await cache.Received(count).GetOrCreateAsync(
-                    _keyOfTheFormat,
-                    Arg.Any<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>>(),
-                    Arg.Any<Func<Func<CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>, CancellationToken, ValueTask<HybridCacheSubscriptionEntry?>>>(),
-                    Arg.Is<HybridCacheEntryOptions?>(options =>
-                        options!.Flags == (HybridCacheEntryFlags.DisableLocalCacheWrite | HybridCacheEntryFlags.DisableDistributedCacheWrite)),
-                    null,
-                    ct);
+                Assert.Equal((HybridCacheEntryFlags.DisableLocalCacheWrite | HybridCacheEntryFlags.DisableDistributedCacheWrite, true), (call.Options!.Flags, call.Tags is null));
                 break;
             case nameof(ISubscriptionCacheBackend.SetManyAsync):
-                await cache.Received(count).SetAsync(
-                    _keyOfTheFormat,
-                    Arg.Is<HybridCacheSubscriptionEntry>(entry => entry.Subscriptions.Count == 0),
-                    Arg.Is<HybridCacheEntryOptions?>(options => options!.Expiration == TimeSpan.FromMinutes(1)),
-                    _tags,
-                    ct);
-                break;
-            default:
-                await cache.Received(count).RemoveByTagAsync(_tag, ct);
+                Assert.Equal(TimeSpan.FromMinutes(1), call.Options!.Expiration);
+                Assert.Equal(_tags, call.Tags);
                 break;
         }
     }

@@ -5,6 +5,7 @@ using Amazon.Runtime;
 using Amazon.Runtime.CredentialManagement;
 using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
@@ -25,7 +26,7 @@ namespace MsgHatch.Channels.Broker.AmazonSns.Tests.Unit;
 /// of the content type, the request, the limits of the message attributes, the error of each SNS exception, and the
 /// health check of the topics (D300 to D302).
 /// </summary>
-public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<AmazonSnsBrokerClient>
+public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<IBrokerClient>
 {
     private const string _topicOfTheTestMessage = "arn:aws:sns:eu-west-1:123456789012:test-message";
     private const string _defaultTopic = "arn:aws:sns:eu-west-1:123456789012:default";
@@ -40,7 +41,7 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     }
 
     private AmazonSnsBrokerClientUnitTests(SnsTestDriver driver, FakeLogger<AmazonSnsBrokerClient> logger)
-        : base(new AmazonSnsBrokerClient(driver.Sns, Options.Create(AnOptions()), logger), driver)
+        : base(SnsHost.ClientOf(driver.Sns, AnOptions(), logger), driver)
     {
         _driver = driver;
         _sns = driver.Sns;
@@ -199,7 +200,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     {
         // Arrange
         var options = new AmazonSnsOptions { Topics = { ["TestMessage"] = _topicOfTheTestMessage } };
-        var client = new AmazonSnsBrokerClient(_sns, Options.Create(options));
+        await using var services = SnsHost.Build(_sns, options);
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         var result = await client.PublishAsync(APublish() with { ContentType = "Broker:OtherMessage" }, Ct);
@@ -370,7 +372,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     public async Task PublishAsync_ClassifierKnowsTheException_ReturnsItsErrorTypeBeforeTheBuiltInMapping()
     {
         // Arrange
-        var client = new AmazonSnsBrokerClient(_sns, Options.Create(AnOptions()), classifiers: [new SnsConflictClassifier()]);
+        await using var services = SnsHost.Build(_sns, AnOptions(), null, new SnsConflictClassifier());
+        var client = services.GetRequiredService<IBrokerClient>();
         _sns.PublishAsync(default(PublishRequest)!, Ct).ThrowsAsyncForAnyArgs(new HttpRequestException());
 
         // Act
@@ -385,7 +388,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     public async Task PublishAsync_CancelledTokenAndAClassifier_ReturnsOperationCancelled()
     {
         // Arrange
-        var client = new AmazonSnsBrokerClient(_sns, Options.Create(AnOptions()), classifiers: [new SnsConflictClassifier()]);
+        await using var services = SnsHost.Build(_sns, AnOptions(), null, new SnsConflictClassifier());
+        var client = services.GetRequiredService<IBrokerClient>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await stop.CancelAsync();
         _sns.PublishAsync(default(PublishRequest)!, Ct).ThrowsAsyncForAnyArgs(new OperationCanceledException());
@@ -455,7 +459,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     {
         // Arrange
         using var sns = FakeSnsHttp.ClientThatAnswers(HttpStatusCode.Forbidden, code, new Dictionary<string, string>());
-        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+        await using var services = SnsHost.Build(sns, AnOptions());
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         var result = await client.PublishAsync(APublish(), Ct);
@@ -469,7 +474,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     {
         // Arrange
         using var sns = FakeSnsHttp.ClientThatAnswers(HttpStatusCode.Forbidden, "InvalidClientTokenId", new Dictionary<string, string>());
-        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+        await using var services = SnsHost.Build(sns, AnOptions());
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         var error = await client.CheckHealthAsync(Ct);
@@ -502,7 +508,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         // Arrange
         using var handler = new FakeSnsHttp.Handler(HttpStatusCode.Forbidden, "InvalidClientTokenId", new Dictionary<string, string>());
         using var sns = FakeSnsHttp.ClientWithTheDefaultCredentials(handler);
-        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+        await using var services = SnsHost.Build(sns, AnOptions());
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         var result = await client.PublishAsync(APublish(), Ct);
@@ -517,7 +524,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         // Arrange
         using var handler = new FakeSnsHttp.Handler(HttpStatusCode.Forbidden, "InvalidClientTokenId", new Dictionary<string, string>());
         using var sns = FakeSnsHttp.ClientWithTheDefaultCredentials(handler);
-        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+        await using var services = SnsHost.Build(sns, AnOptions());
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         var error = await client.CheckHealthAsync(Ct);
@@ -546,7 +554,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
         // Arrange
         var options = AnOptions();
         options.Topics["OtherMessage"] = _defaultTopic;
-        var client = new AmazonSnsBrokerClient(_sns, Options.Create(options));
+        await using var services = SnsHost.Build(_sns, options);
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         await client.CheckHealthAsync(Ct);
@@ -611,7 +620,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
     {
         // Arrange
         using var sns = FakeSnsHttp.ClientThatAnswers(HttpStatusCode.NotFound, "NotFound", new Dictionary<string, string>());
-        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+        await using var services = SnsHost.Build(sns, AnOptions());
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         var error = await client.CheckHealthAsync(Ct);
@@ -647,7 +657,8 @@ public sealed class AmazonSnsBrokerClientUnitTests : BrokerClientTestsBase<Amazo
             .Where(static header => header.Value is not null)
             .ToDictionary(static header => header.Key, static header => header.Value!, StringComparer.Ordinal);
         using var sns = FakeSnsHttp.ClientThatAnswers(HttpStatusCode.BadRequest, "Throttled", headers);
-        var client = new AmazonSnsBrokerClient(sns, Options.Create(AnOptions()));
+        await using var services = SnsHost.Build(sns, AnOptions());
+        var client = services.GetRequiredService<IBrokerClient>();
 
         // Act
         var result = await client.PublishAsync(APublish(), Ct);

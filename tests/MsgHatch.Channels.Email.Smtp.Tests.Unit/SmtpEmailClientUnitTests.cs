@@ -385,7 +385,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     {
         // Arrange
         Server.Replies("RCPT", "550 5.1.1 Unknown user");
-        var client = new SmtpEmailClient(Options.Create(SmtpTestOptions.For(Server)), classifiers: [new SmtpConflictClassifier()]);
+        var client = SmtpHost.ClientOf(SmtpTestOptions.For(Server), classifiers: [new SmtpConflictClassifier()]);
 
         // Act
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
@@ -791,8 +791,8 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     public async Task SendAsync_TokenSourceThatThrowsAndAClassifierOfTheHost_GivesTheErrorOfTheClassifier_D141()
     {
         // Arrange
-        var client = new SmtpEmailClient(
-            Options.Create(SmtpTestOptions.For(Server, static o => o.UserName = "shop")), classifiers: [new SmtpConflictClassifier()], tokenSource: TokenSourceThatThrows());
+        var client = SmtpHost.ClientOf(
+            SmtpTestOptions.For(Server, static o => o.UserName = "shop"), classifiers: [new SmtpConflictClassifier()], tokenSource: TokenSourceThatThrows());
 
         // Act
         var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
@@ -874,7 +874,7 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
         ILogger<SmtpEmailClient>? logger = null,
         TimeProvider? timeProvider = null,
         ISmtpAccessTokenSource? tokenSource = null) =>
-        new(Options.Create(SmtpTestOptions.For(server, configure)), logger, timeProvider: timeProvider, tokenSource: tokenSource);
+        SmtpHost.ClientOf(SmtpTestOptions.For(server, configure), logger, timeProvider: timeProvider, tokenSource: tokenSource);
 
     private static (string? Name, string Address)[] MailboxesOf(InternetAddressList list) =>
         [.. list.Mailboxes.Select(static mailbox => (string.IsNullOrEmpty(mailbox.Name) ? null : mailbox.Name, mailbox.Address))];

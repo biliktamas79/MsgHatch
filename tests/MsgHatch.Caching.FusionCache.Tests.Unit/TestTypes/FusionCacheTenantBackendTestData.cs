@@ -2,6 +2,9 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Caching.FusionCache.DependencyInjection;
+using MsgHatch.Domain.Caching;
+using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Tests.Unit.Contracts;
 using MsgHatch.Tests.Unit.TestTypes;
 using ZiggyCreatures.Caching.Fusion;
@@ -21,12 +24,15 @@ public sealed class FusionCacheTenantBackendTestData : ITenantCacheBackendTestDa
     public FusionCacheTenantBackendTestData()
     {
         _memory = new MemoryCache(new MemoryCacheOptions { Clock = new FakeSystemClock(_time) });
-        var services = new ServiceCollection();
-        services.AddFusionCache(FusionCacheTenantBackend.CacheName).WithMemoryCache(_memory);
-        _services = services.BuildServiceProvider();
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseInMemoryStores().UseFusionTenantCache(configureFusionCache: fusionCache => fusionCache.WithMemoryCache(_memory));
+        _services = services.Build();
     }
 
-    public IFusionCacheProvider Caches => _services.GetRequiredService<IFusionCacheProvider>();
+    /// <summary>The name of the FusionCache of the tenants.</summary>
+    public const string CacheName = "MsgHatch.Tenants";
+
+    public ITenantCacheBackend Backend => _services.GetRequiredService<ITenantCacheBackend>();
 
     public void Advance(TimeSpan time) => _time.Advance(time);
 

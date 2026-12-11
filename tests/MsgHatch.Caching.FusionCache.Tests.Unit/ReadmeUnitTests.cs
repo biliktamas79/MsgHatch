@@ -33,7 +33,7 @@ public sealed class ReadmeUnitTests
         await using var provider = services.Build();
 
         // Assert
-        Assert.IsType<FusionCacheTenantBackend>(provider.GetRequiredService<ITenantCacheBackend>());
+        Assert.Equal("FusionCacheTenantBackend", provider.GetRequiredService<ITenantCacheBackend>().GetType().Name);
         Assert.Equal(TimeSpan.FromSeconds(30), provider.GetRequiredService<IOptions<TenantCacheOptions>>().Value.Expiration);
     }
 }

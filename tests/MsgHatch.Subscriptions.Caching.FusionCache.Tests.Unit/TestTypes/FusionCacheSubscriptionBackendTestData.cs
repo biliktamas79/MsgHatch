@@ -2,6 +2,8 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Subscriptions.Caching.FusionCache.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.Contracts;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using NSubstitute;
@@ -20,19 +22,23 @@ public sealed class FusionCacheSubscriptionBackendTestData : ISubscriptionCacheB
     private readonly FakeTimeProvider _time = new(TimeProvider.System.GetUtcNow());
     private readonly MemoryCache _memory;
     private readonly ServiceProvider _services;
+    private readonly List<ServiceProvider> _gated = [];
 
     public FusionCacheSubscriptionBackendTestData()
     {
         _memory = new MemoryCache(new MemoryCacheOptions { Clock = new FakeSystemClock(_time) });
-        var services = new ServiceCollection();
-        services.AddFusionCache(FusionCacheSubscriptionBackend.CacheName).WithMemoryCache(_memory);
-        _services = services.BuildServiceProvider();
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddScenarioMessages().UseFusionSubscriptionCache(configureFusionCache: fusionCache => fusionCache.WithMemoryCache(_memory));
+        _services = services.Build();
     }
 
-    public IFusionCacheProvider Caches => _services.GetRequiredService<IFusionCacheProvider>();
+    /// <summary>The name of the FusionCache of the subscriptions.</summary>
+    public const string CacheName = "MsgHatch.Subscriptions";
+
+    public ISubscriptionCacheBackend Backend => _services.GetRequiredService<ISubscriptionCacheBackend>();
 
     public async ValueTask<bool> ContainsAsync(string key, CancellationToken ct) =>
-        (await Caches.GetCache(FusionCacheSubscriptionBackend.CacheName).TryGetAsync<object>(key + ":v1", null, ct)).HasValue;
+        (await _services.GetRequiredService<IFusionCacheProvider>().GetCache(CacheName).TryGetAsync<object>(key + ":v1", null, ct)).HasValue;
 
     public void Advance(TimeSpan time) => _time.Advance(time);
 
@@ -42,12 +48,22 @@ public sealed class FusionCacheSubscriptionBackendTestData : ISubscriptionCacheB
         cache.TryGetAsync<byte[]>(default!, default, default)
             .ReturnsForAnyArgs(call => new ValueTask<MaybeValue<byte[]>>(gate.ReadAsync<MaybeValue<byte[]>>(call.ArgAt<CancellationToken>(2))));
         var caches = Substitute.For<IFusionCacheProvider>();
-        caches.GetCache(FusionCacheSubscriptionBackend.CacheName).Returns(cache);
-        return new FusionCacheSubscriptionBackend(caches, ScenarioContentTypes.SettingsJson);
+        caches.GetCache(CacheName).Returns(cache);
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddScenarioMessages().UseFusionSubscriptionCache();
+        services.AddSingleton(caches);
+        var provider = services.Build();
+        _gated.Add(provider);
+        return provider.GetRequiredService<ISubscriptionCacheBackend>();
     }
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var gated in _gated)
+        {
+            await gated.DisposeAsync();
+        }
+
         await _services.DisposeAsync();
         _memory.Dispose();
     }

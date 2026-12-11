@@ -1,20 +1,3 @@
 #nullable enable
 MsgHatch.Caching.Hybrid.DependencyInjection.HybridTenantCacheExtensions
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.HybridCacheTenantBackend(Microsoft.Extensions.Caching.Hybrid.HybridCache! cache) -> void
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.RemoveAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.SetTenantListAsync(string! key, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! tenants, System.TimeSpan expiration, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Caching.Hybrid.HybridCacheTenantBackend.TryGetTenantListAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>?>>
-MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry
-MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.<Clone>$() -> MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry!
-MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! Tenants) -> void
-MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.Equals(MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry? other) -> bool
-MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.HybridCacheTenantListEntry(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>! Tenants) -> void
-MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.Tenants.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Persistence.TenantEntry!>!
-MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.Tenants.init -> void
-override MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.Equals(object? obj) -> bool
-override MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.GetHashCode() -> int
-override MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.ToString() -> string!
 static MsgHatch.Caching.Hybrid.DependencyInjection.HybridTenantCacheExtensions.UseHybridTenantCache(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Domain.Caching.TenantCacheOptions!>? configure = null, System.Action<Microsoft.Extensions.Caching.Hybrid.HybridCacheOptions!>? configureHybridCache = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
-static MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.operator !=(MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry? left, MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry? right) -> bool
-static MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry.operator ==(MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry? left, MsgHatch.Caching.Hybrid.HybridCacheTenantListEntry? right) -> bool

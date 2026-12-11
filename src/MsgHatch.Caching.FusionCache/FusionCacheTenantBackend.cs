@@ -15,7 +15,7 @@ namespace MsgHatch.Caching.FusionCache;
 /// Each exception of FusionCache becomes a <see cref="Failure"/>. It is thread-safe.
 /// </summary>
 /// <param name="caches">The FusionCache provider of the host.</param>
-public sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITenantCacheBackend
+internal sealed class FusionCacheTenantBackend(IFusionCacheProvider caches) : ITenantCacheBackend
 {
     /// <summary>The name of the FusionCache of the tenants. The default FusionCache of the host stays apart.</summary>
     public const string CacheName = "MsgHatch.Tenants";

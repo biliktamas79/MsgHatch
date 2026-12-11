@@ -10,5 +10,5 @@ namespace MsgHatch.AdminUI.Blazor;
 /// <param name="StartSecond">The start of the bar, which identifies the bar.</param>
 /// <param name="Tooltip">The lines of the tooltip: the time, the tries, and the tries per second.</param>
 [Equatable]
-public sealed partial record TrafficBar(
+internal sealed partial record TrafficBar(
     double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight, long StartSecond, [property: SequenceEquality] IReadOnlyList<string> Tooltip);

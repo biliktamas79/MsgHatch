@@ -1,7 +1,7 @@
 namespace MsgHatch.Templates.Liquid.AdminUI.Blazor;
 
 /// <summary>The kind of a span of a Liquid text (D242).</summary>
-public enum LiquidSpanKind
+internal enum LiquidSpanKind
 {
     /// <summary>The plain text outside of the tags.</summary>
     Text,

@@ -11,7 +11,7 @@ namespace MsgHatch.Caching.Hybrid;
 /// </summary>
 /// <param name="Tenants">The tenants in the ordinal order of the ids.</param>
 [ImmutableObject(true)]
-public sealed record HybridCacheTenantListEntry(IReadOnlyList<TenantEntry> Tenants);
+internal sealed record HybridCacheTenantListEntry(IReadOnlyList<TenantEntry> Tenants);
 
 /// <summary>The serializer of <see cref="HybridCacheTenantListEntry"/> for a distributed level of HybridCache (D413).</summary>
 internal sealed class HybridCacheTenantListEntrySerializer : IHybridCacheSerializer<HybridCacheTenantListEntry>

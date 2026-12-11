@@ -11,7 +11,7 @@ namespace MsgHatch.Subscriptions.Caching.Hybrid;
 /// <see cref="Failure"/>. It is thread-safe.
 /// </summary>
 /// <param name="cache">The HybridCache of the host.</param>
-public sealed class HybridCacheSubscriptionBackend(HybridCache cache) : ISubscriptionCacheBackend
+internal sealed class HybridCacheSubscriptionBackend(HybridCache cache) : ISubscriptionCacheBackend
 {
     private static readonly HybridCacheEntryOptions _readOnly = new()
     {

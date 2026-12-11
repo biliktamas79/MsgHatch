@@ -5,6 +5,7 @@ using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Caching.FusionCache.DependencyInjection;
 using MsgHatch.Subscriptions.DependencyInjection;
+using MsgHatch.Subscriptions.Caching.FusionCache.Tests.Unit.TestTypes;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 using NSubstitute;
 using ZiggyCreatures.Caching.Fusion;
@@ -68,7 +69,7 @@ public sealed class FusionSubscriptionCacheExtensionsUnitTests
         var error = await provider.GetRequiredKeyedService<ISubscriptionCache>(_t1).InvalidateAllAsync(Ct);
 
         // Assert
-        Assert.Equal((true, (Failure?)null), (backend is FusionCacheSubscriptionBackend, error));
+        Assert.Equal((true, (Failure?)null), (backend.GetType().Name == "FusionCacheSubscriptionBackend", error));
     }
 
     [Fact]
@@ -102,7 +103,7 @@ public sealed class FusionSubscriptionCacheExtensionsUnitTests
         await using var provider = services.Build();
 
         // Act
-        var cache = provider.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackend.CacheName);
+        var cache = provider.GetRequiredService<IFusionCacheProvider>().GetCache(FusionCacheSubscriptionBackendTestData.CacheName);
 
         // Assert
         Assert.Equal(duration, cache.DefaultEntryOptions.Duration);

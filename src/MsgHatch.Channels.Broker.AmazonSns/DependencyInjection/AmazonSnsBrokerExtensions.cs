@@ -3,9 +3,11 @@ using Amazon.Runtime;
 using Amazon.SimpleNotificationService;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Channels.Broker.AmazonSns.DependencyInjection;
 
@@ -36,7 +38,11 @@ public static class AmazonSnsBrokerExtensions
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AmazonSnsOptions>, AmazonSnsOptionsValidator>());
         builder.Services.TryAddSingleton<IAmazonSimpleNotificationService>(
             services => SnsClientOf(services.GetRequiredService<IOptions<AmazonSnsOptions>>().Value.Region, section));
-        return builder.UseBrokerClient<AmazonSnsBrokerClient>();
+        return builder.UseBrokerClient(static services => new AmazonSnsBrokerClient(
+            services.GetRequiredService<IAmazonSimpleNotificationService>(),
+            services.GetRequiredService<IOptions<AmazonSnsOptions>>(),
+            services.GetService<ILogger<AmazonSnsBrokerClient>>(),
+            services.GetServices<IExceptionClassifier<AmazonSnsBrokerClient>>()));
     }
 
     private static AmazonSimpleNotificationServiceClient SnsClientOf(string? region, string section) =>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.SignalR.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
@@ -14,7 +15,7 @@ namespace MsgHatch.Channels.SignalR.Tests.Unit;
 /// The SignalR transport: the use cases of the transport contract, and the rules that only this transport has: the
 /// user and group names of the targets, the method name, the redirect of a test message, and the exceptions of SignalR.
 /// </summary>
-public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransport<TestHub>>
+public sealed class SignalRTransportUnitTests : TransportTestsBase<ITransport>
 {
     private readonly HubDoubles _hub;
 
@@ -24,7 +25,7 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
     }
 
     private SignalRTransportUnitTests(SignalRTransportTestDriver driver)
-        : base(new SignalRTransport<TestHub>(driver.Hub.Hub), driver) => _hub = driver.Hub;
+        : base(SignalRHost.TransportOf(driver.Hub.Hub), driver) => _hub = driver.Hub;
 
     public static TheoryData<string, string?, string> UserRows => new()
     {
@@ -190,7 +191,8 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
     public async Task SendAsync_ClassifierKnowsTheException_ReturnsItsErrorTypeBeforeTheBuiltInMapping()
     {
         // Arrange
-        var transport = new SignalRTransport<TestHub>(_hub.Hub, [new ConflictClassifier<SignalRTransport<TestHub>>()]);
+        await using var services = SignalRHost.BuildWithHub(_hub.Hub, new ConflictClassifier<SignalRTransport<TestHub>>());
+        var transport = services.GetRequiredService<ITransport>();
         _hub.Proxy.SendCoreAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromException(new IOException()));
         var message = SignalRMessages.AnOutgoingMessage();
 
@@ -206,7 +208,8 @@ public sealed class SignalRTransportUnitTests : TransportTestsBase<SignalRTransp
     public async Task SendAsync_CancelledTokenAndAClassifier_ReturnsOperationCancelled()
     {
         // Arrange
-        var transport = new SignalRTransport<TestHub>(_hub.Hub, [new ConflictClassifier<SignalRTransport<TestHub>>()]);
+        await using var services = SignalRHost.BuildWithHub(_hub.Hub, new ConflictClassifier<SignalRTransport<TestHub>>());
+        var transport = services.GetRequiredService<ITransport>();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         await stop.CancelAsync();
         _hub.Proxy.SendCoreAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromException(new OperationCanceledException()));

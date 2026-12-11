@@ -7,7 +7,7 @@ namespace MsgHatch.Templates.Liquid.AdminUI.Blazor;
 /// server (D242): an open <c>{{</c> or <c>{%</c>, and a <c>{% liquid %}</c> tag (D226). It is no parser: the check of the
 /// server stays the only full check, with the filters of the host (D241).
 /// </summary>
-public static partial class LiquidTokenizer
+internal static partial class LiquidTokenizer
 {
     /// <summary>The message of a <c>{{</c> with no <c>}}</c>.</summary>
     public const string OpenOutputMessage = "Each {{ must have a closing }}. This {{ has none.";
