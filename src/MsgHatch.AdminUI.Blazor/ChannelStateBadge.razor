@@ -1,4 +1,4 @@
-@* The state of a channel on the channel pages (D279): the badge Up or Down of its latest state row, and the reason and the note of a down state. *@
+@* The state of a channel on the channel pages (D279): the badge Up, Down, or Unknown of its latest state row (D549), and the reason and the note of a down state. *@
 @if (Channel.Current?.ToDown() is { } down)
 {
     <span class="badge text-bg-danger" data-state="down">Down</span>
@@ -7,6 +7,10 @@
     {
         @(" ")<span class="text-secondary ms-1" data-note>@note</span>
     }
+}
+else if (Channel.Current is { } current && EnumTexts.IsUnknown(current.Kind))
+{
+    <span class="badge text-bg-secondary" data-state="unknown">@EnumTexts.Unknown</span>
 }
 else
 {

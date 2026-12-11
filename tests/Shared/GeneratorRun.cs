@@ -12,12 +12,12 @@ namespace MsgHatch.Tests.Shared;
 /// </summary>
 internal sealed record GeneratorRun(
     IReadOnlyList<Diagnostic> GeneratorDiagnostics, IReadOnlyList<Diagnostic> CompileErrors, IReadOnlyList<Diagnostic> CompileWarnings,
-    IReadOnlyList<string> HintNames)
+    IReadOnlyList<string> HintNames, IReadOnlyList<string> Sources)
 {
     private static readonly MetadataReference[] _references =
     [
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Concat([typeof(PlaceholderPayloadAttribute).Assembly.Location, typeof(TemplateEndpointJson).Assembly.Location, typeof(Api.Contracts.FailureTypeBody).Assembly.Location])
+            .Concat([typeof(PlaceholderPayloadAttribute).Assembly.Location, typeof(TemplateResponseJson).Assembly.Location, typeof(Api.Contracts.FailureTypeBody).Assembly.Location])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(static path => MetadataReference.CreateFromFile(path)),
     ];
@@ -35,7 +35,8 @@ internal sealed record GeneratorRun(
             diagnostics,
             [.. compiled.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)],
             [.. compiled.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning)],
-            [.. driver.GetRunResult().GeneratedTrees.Select(static tree => Path.GetFileName(tree.FilePath))]);
+            [.. driver.GetRunResult().GeneratedTrees.Select(static tree => Path.GetFileName(tree.FilePath))],
+            [.. driver.GetRunResult().GeneratedTrees.Select(tree => tree.GetText(ct).ToString())]);
     }
 
     /// <summary>

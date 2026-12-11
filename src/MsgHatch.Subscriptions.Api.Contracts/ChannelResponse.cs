@@ -5,20 +5,30 @@ using MsgHatch.Domain.Routing;
 namespace MsgHatch.Subscriptions.Api.Contracts;
 
 /// <summary>One registered channel in the body of <c>GET {prefix}/channels</c> (D77).</summary>
-/// <param name="Id">The id of the channel, for example <c>Email</c>.</param>
-/// <param name="Name">The display name.</param>
-/// <param name="Features">The features, as one text, for example <c>"Languages, RichText"</c> (D155).</param>
-/// <param name="Description">The optional description.</param>
-/// <param name="Enabled">False when the pipeline skips each route on the channel (D118).</param>
-public sealed record ChannelResponse(string Id, string Name, ChannelFeatures Features, string? Description, bool Enabled)
+public sealed record ChannelResponse
 {
+    /// <summary>The id of the channel, for example <c>Email</c>.</summary>
+    public required string Id { get; init; }
+
+    /// <summary>The display name.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The features, as one text, for example <c>"Languages, RichText"</c> (D155).</summary>
+    public required ChannelFeatures Features { get; init; }
+
+    /// <summary>The optional description.</summary>
+    public required string? Description { get; init; }
+
+    /// <summary>False when the pipeline skips each route on the channel (D118).</summary>
+    public required bool Enabled { get; init; }
+
     /// <summary>Gives the body of a channel descriptor (D228).</summary>
     /// <param name="channel">The channel descriptor.</param>
     /// <returns>The body.</returns>
     public static ChannelResponse From(ChannelDescriptor channel)
     {
         ArgumentNullException.ThrowIfNull(channel);
-        return new ChannelResponse(channel.Id.Name, channel.Name, channel.Features, channel.Description, channel.Enabled);
+        return new ChannelResponse { Id = channel.Id.Name, Name = channel.Name, Features = channel.Features, Description = channel.Description, Enabled = channel.Enabled };
     }
 
     /// <summary>

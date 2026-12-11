@@ -38,7 +38,7 @@
                         {
                             <tr data-row>
                                 <td class="text-nowrap">@RegistryTexts.TimeOf(row.SinceUtc)</td>
-                                <td>@row.Kind</td>
+                                <td>@EnumTexts.TextOf(row.Kind)</td>
                                 <td>@(row.Reason is { } reason ? RegistryTexts.ReasonOf(reason, errorName: null) : null)</td>
                                 <td>@row.ErrorName</td>
                                 <td>@row.Note</td>

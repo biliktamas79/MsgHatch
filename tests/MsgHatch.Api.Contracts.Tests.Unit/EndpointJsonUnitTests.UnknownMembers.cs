@@ -3,7 +3,7 @@ using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Api.Contracts.Tests.Unit;
 
-/// <summary>Each request body refuses an unknown member, and each response body reads it (D477).</summary>
+/// <summary>Each object type of a request context refuses an unknown member, and each object type of a response context reads it (D477, D549).</summary>
 public sealed partial class EndpointJsonUnitTests
 {
     public static TheoryData<string, string> RequestWithAnUnknownMemberRows { get; } = new()
@@ -29,62 +29,93 @@ public sealed partial class EndpointJsonUnitTests
     }
 
     [Fact]
-    public void DeliveryEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
+    public void DeliveryRequestJson_EachObjectTypeOfABody_RefusesAnUnknownMember_D549()
     {
         // Act
-        var types = ContractBodyTypes.UnknownMembersOf(DeliveryEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(DeliveryRequestJson.Default);
 
         // Assert
         Assert.Equal(
             [
-                "ChannelDownResponse reads an unknown member", "ChannelStatusResponse reads an unknown member", "DeletedMessages reads an unknown member",
-                "DeliveryActionResult reads an unknown member", "DeliveryState reads an unknown member", "DeliveryTarget reads an unknown member",
-                "InboxFilterRequest refuses an unknown member", "MessageCountResponse reads an unknown member",
-                "MessagePageResponse<OutgoingMessageSummaryResponse> reads an unknown member", "MessagePageResponse<ReceivedMessageSummaryResponse> reads an unknown member",
-                "OutboxFilterRequest refuses an unknown member", "OutgoingMessageDetailResponse reads an unknown member",
-                "OutgoingMessageSummaryResponse reads an unknown member", "PauseRequest refuses an unknown member", "PublishTry reads an unknown member",
-                "PurgeRequest refuses an unknown member", "ReceivedMessageSummaryResponse reads an unknown member", "TrafficReportResponse reads an unknown member",
+                "InboxFilterRequest refuses an unknown member", "OutboxFilterRequest refuses an unknown member", "PauseRequest refuses an unknown member",
+                "PurgeRequest refuses an unknown member",
             ],
             types);
     }
 
     [Fact]
-    public void RegistryEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
+    public void DeliveryResponseJson_EachObjectTypeOfABody_ReadsAnUnknownMember_D549()
     {
         // Act
-        var types = ContractBodyTypes.UnknownMembersOf(RegistryEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(DeliveryResponseJson.Default);
 
         // Assert
         Assert.Equal(
             [
-                "ChannelCheckResponse reads an unknown member", "ChannelEntryRequest refuses an unknown member", "ChannelEntryResponse reads an unknown member",
-                "ChannelStateResponse reads an unknown member", "MessageTypeEntryRequest refuses an unknown member", "MessageTypeEntryResponse reads an unknown member",
-                "RegistryChannelResponse reads an unknown member", "RegistryMessageTypeResponse reads an unknown member",
+                "ChannelDownResponse reads an unknown member", "ChannelStatusResponse reads an unknown member", "DeletedMessagesResponse reads an unknown member",
+                "DeliveryActionResponse reads an unknown member", "DeliveryStateBody reads an unknown member", "DeliveryTargetBody reads an unknown member",
+                "MessageCountResponse reads an unknown member", "MessagePageResponse<OutgoingMessageSummaryResponse> reads an unknown member",
+                "MessagePageResponse<ReceivedMessageSummaryResponse> reads an unknown member", "OutgoingMessageDetailResponse reads an unknown member",
+                "OutgoingMessageSummaryResponse reads an unknown member", "PublishTryBody reads an unknown member",
+                "ReceivedMessageSummaryResponse reads an unknown member", "TrafficReportResponse reads an unknown member",
             ],
             types);
     }
 
     [Fact]
-    public void TenantEndpointJson_EachObjectTypeOfABody_RefusesAnUnknownMemberOnlyAsARequest_D477()
+    public void RegistryRequestJson_EachObjectTypeOfABody_RefusesAnUnknownMember_D549()
     {
         // Act
-        var types = ContractBodyTypes.UnknownMembersOf(TenantEndpointJson.Default);
+        var types = ContractBodyTypes.UnknownMembersOf(RegistryRequestJson.Default);
+
+        // Assert
+        Assert.Equal(["ChannelEntryRequest refuses an unknown member", "MessageTypeEntryRequest refuses an unknown member"], types);
+    }
+
+    [Fact]
+    public void RegistryResponseJson_EachObjectTypeOfABody_ReadsAnUnknownMember_D549()
+    {
+        // Act
+        var types = ContractBodyTypes.UnknownMembersOf(RegistryResponseJson.Default);
 
         // Assert
         Assert.Equal(
-            ["TenantEntryRequest refuses an unknown member", "TenantEntryResponse reads an unknown member", "TenantPageResponse reads an unknown member"],
+            [
+                "ChannelCheckResponse reads an unknown member", "ChannelEntryResponse reads an unknown member", "ChannelStateResponse reads an unknown member",
+                "MessageTypeEntryResponse reads an unknown member", "RegistryChannelResponse reads an unknown member", "RegistryMessageTypeResponse reads an unknown member",
+            ],
             types);
+    }
+
+    [Fact]
+    public void TenantRequestJson_EachObjectTypeOfABody_RefusesAnUnknownMember_D549()
+    {
+        // Act
+        var types = ContractBodyTypes.UnknownMembersOf(TenantRequestJson.Default);
+
+        // Assert
+        Assert.Equal(["TenantEntryRequest refuses an unknown member"], types);
+    }
+
+    [Fact]
+    public void TenantResponseJson_EachObjectTypeOfABody_ReadsAnUnknownMember_D549()
+    {
+        // Act
+        var types = ContractBodyTypes.UnknownMembersOf(TenantResponseJson.Default);
+
+        // Assert
+        Assert.Equal(["TenantEntryResponse reads an unknown member", "TenantPageResponse reads an unknown member"], types);
     }
 
     private static object? Read(string record, string json) => record switch
     {
-        "PauseRequest" => JsonSerializer.Deserialize(json, DeliveryEndpointJson.Default.PauseRequest),
-        "PurgeRequest" => JsonSerializer.Deserialize(json, DeliveryEndpointJson.Default.PurgeRequest),
-        "InboxFilterRequest" => JsonSerializer.Deserialize(json, DeliveryEndpointJson.Default.InboxFilterRequest),
-        "OutboxFilterRequest" => JsonSerializer.Deserialize(json, DeliveryEndpointJson.Default.OutboxFilterRequest),
-        "ChannelEntryRequest" => JsonSerializer.Deserialize(json, RegistryEndpointJson.Default.ChannelEntryRequest),
-        "MessageTypeEntryRequest" => JsonSerializer.Deserialize(json, RegistryEndpointJson.Default.MessageTypeEntryRequest),
-        "TenantEntryRequest" => JsonSerializer.Deserialize(json, TenantEndpointJson.Default.TenantEntryRequest),
+        "PauseRequest" => JsonSerializer.Deserialize(json, DeliveryRequestJson.Default.PauseRequest),
+        "PurgeRequest" => JsonSerializer.Deserialize(json, DeliveryRequestJson.Default.PurgeRequest),
+        "InboxFilterRequest" => JsonSerializer.Deserialize(json, DeliveryRequestJson.Default.InboxFilterRequest),
+        "OutboxFilterRequest" => JsonSerializer.Deserialize(json, DeliveryRequestJson.Default.OutboxFilterRequest),
+        "ChannelEntryRequest" => JsonSerializer.Deserialize(json, RegistryRequestJson.Default.ChannelEntryRequest),
+        "MessageTypeEntryRequest" => JsonSerializer.Deserialize(json, RegistryRequestJson.Default.MessageTypeEntryRequest),
+        "TenantEntryRequest" => JsonSerializer.Deserialize(json, TenantRequestJson.Default.TenantEntryRequest),
         _ => throw new ArgumentOutOfRangeException(nameof(record), record, "The test has no request record with this name."),
     };
 }

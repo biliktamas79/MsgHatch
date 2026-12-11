@@ -20,7 +20,8 @@ namespace MsgHatch.AspNetCore;
 /// </summary>
 internal static class TenantRoutes
 {
-    private static readonly TenantEndpointJson _json = TenantEndpointJson.Default;
+    private static readonly TenantRequestJson _requests = TenantRequestJson.Default;
+    private static readonly TenantResponseJson _responses = TenantResponseJson.Default;
 
     public static void MapTo(RouteGroupBuilder group)
     {
@@ -39,7 +40,7 @@ internal static class TenantRoutes
         }
 
         var page = await Queries(context).GetTenantsAsync(query.Value, context.RequestAborted);
-        return page.IsFailure ? Problem(page.Failure!) : TypedResults.Json(TenantPageResponse.From(page.Value), _json.TenantPageResponse);
+        return page.IsFailure ? Problem(page.Failure!) : TypedResults.Json(TenantPageResponse.From(page.Value), _responses.TenantPageResponse);
     }
 
     private static async Task<IResult> GetTenantAsync(HttpContext context, string tenant)
@@ -51,11 +52,11 @@ internal static class TenantRoutes
         }
 
         var entry = await Queries(context).GetTenantAsync(id.Value, context.RequestAborted);
-        return entry.IsFailure ? Problem(entry.Failure!) : TypedResults.Json(TenantEntryResponse.From(entry.Value), _json.TenantEntryResponse);
+        return entry.IsFailure ? Problem(entry.Failure!) : TypedResults.Json(TenantEntryResponse.From(entry.Value), _responses.TenantEntryResponse);
     }
 
     private static Task<IResult> SaveTenantAsync(HttpContext context, string tenant) =>
-        DeliveryRoutes.WithBodyAsync(context, _json.TenantEntryRequest, async body =>
+        DeliveryRoutes.WithBodyAsync(context, _requests.TenantEntryRequest, async body =>
         {
             var id = TenantOf(context, tenant);
             if (id.IsFailure)
@@ -72,7 +73,7 @@ internal static class TenantRoutes
                     Revision = body.Revision,
                     LastModifiedAtUtc = default,
                 }, context.RequestAborted);
-            return saved.IsFailure ? Problem(saved.Failure!) : TypedResults.Json(TenantEntryResponse.From(saved.Value), _json.TenantEntryResponse);
+            return saved.IsFailure ? Problem(saved.Failure!) : TypedResults.Json(TenantEntryResponse.From(saved.Value), _responses.TenantEntryResponse);
         });
 
     private static async Task<IResult> DeleteTenantAsync(HttpContext context, string tenant)

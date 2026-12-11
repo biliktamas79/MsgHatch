@@ -24,6 +24,18 @@ internal static class ContractBodyTypes
             .Where(static type => type.Info?.Kind == JsonTypeInfoKind.Object && type.Info.Type != typeof(JsonElement))
             .Select(static type => $"{type.Key} {((type.Info!.UnmappedMemberHandling ?? type.Info.Options.UnmappedMemberHandling) == JsonUnmappedMemberHandling.Disallow ? "refuses" : "reads")} an unknown member")];
 
+    /// <summary>
+    /// Gives one row for each enum of the bodies of the contexts, in the order of the names, for example
+    /// <c>"DeliveryStatus has no value -1"</c>. A response gives -1 for an unknown name, so no enum of a contract has -1 (D549).
+    /// </summary>
+    public static IReadOnlyList<string> ValueMinus1Of(params JsonSerializerContext[] contexts) =>
+        [.. contexts.SelectMany(static context => TypesOf(context).Values).Where(static type => type.IsEnum).Distinct()
+            .OrderBy(static type => type.Name, StringComparer.Ordinal)
+            .Select(static type => $"{type.Name} {(HasTheValueMinus1(type) ? "has the" : "has no")} value -1")];
+
+    private static bool HasTheValueMinus1(Type type) =>
+        Enum.GetValuesAsUnderlyingType(type).Cast<object>().Any(static value => Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) == -1);
+
     private static SortedDictionary<string, Type> TypesOf(JsonSerializerContext context)
     {
         var types = new SortedDictionary<string, Type>(StringComparer.Ordinal);

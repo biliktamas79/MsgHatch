@@ -8,7 +8,7 @@ namespace MsgHatch.Templates.Api.Client;
 /// The routes of the template management API (D224, D240, D241, D256). The generator writes <c>TemplateApi</c>, which sends each
 /// call and gives each failure as a <see cref="Failure"/> (D233, D236). Each route takes the optional query value <c>tenantId</c>.
 /// </summary>
-[HttpApi(typeof(TemplateEndpointJson))]
+[HttpApi(typeof(TemplateRequestJson), typeof(TemplateResponseJson))]
 internal interface ITemplateApi
 {
     [HttpCall("GET", TemplateApiRoutes.Templates)]

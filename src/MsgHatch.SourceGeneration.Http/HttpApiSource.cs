@@ -24,17 +24,28 @@ internal static class HttpApiSource
 
         namespace MsgHatch.Http
         {
-            /// <summary>Marks an internal interface of HTTP calls, whose client class the generator of MsgHatch writes (D236).</summary>
+            /// <summary>
+            /// Marks an internal interface of HTTP calls, whose client class the generator of MsgHatch writes (D236). The client
+            /// writes each request body with the request context, and reads each response with the response context (D549).
+            /// </summary>
             [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
             [global::System.AttributeUsage(global::System.AttributeTargets.Interface, Inherited = false)]
             internal sealed class HttpApiAttribute : global::System.Attribute
             {
                 /// <summary>Marks the interface.</summary>
-                /// <param name="jsonContext">The source-generated JSON context with a property for each body type.</param>
-                public HttpApiAttribute(global::System.Type jsonContext) => JsonContext = jsonContext;
+                /// <param name="requestJson">The source-generated JSON context with a property for each request body type.</param>
+                /// <param name="responseJson">The source-generated JSON context with a property for each response type.</param>
+                public HttpApiAttribute(global::System.Type requestJson, global::System.Type responseJson)
+                {
+                    RequestJson = requestJson;
+                    ResponseJson = responseJson;
+                }
 
-                /// <summary>The source-generated JSON context with a property for each body type.</summary>
-                public global::System.Type JsonContext { get; }
+                /// <summary>The source-generated JSON context with a property for each request body type.</summary>
+                public global::System.Type RequestJson { get; }
+
+                /// <summary>The source-generated JSON context with a property for each response type.</summary>
+                public global::System.Type ResponseJson { get; }
             }
 
             /// <summary>
@@ -106,16 +117,27 @@ internal static class HttpApiSource
         return source.AppendLine().Append(_helpers).AppendLine("}").ToString();
     }
 
-    public static string MethodOf(HttpCall call, INamedTypeSymbol json)
+    public static string MethodOf(HttpCall call, JsonContexts json)
     {
         var method = call.Method;
-        var context = json.ToDisplayString(_typeFormat) + ".Default.";
+        var body = method.Parameters.FirstOrDefault(HttpCall.IsBody);
         var source = new StringBuilder()
             .Append("    public async ").Append(method.ReturnType.ToDisplayString(_typeFormat)).Append(' ').Append(method.Name).Append('(')
             .Append(string.Join(", ", method.Parameters.Select(static p => $"{p.Type.ToDisplayString(_typeFormat)} @{p.Name}")))
             .AppendLine(")")
-            .AppendLine("    {")
-            .AppendLine("        var __uri = new global::System.Text.StringBuilder(_prefix);");
+            .AppendLine("    {");
+        if (body is not null)
+        {
+            source
+                .Append("        var __body = BodyOf(@").Append(body.Name).Append(", ").Append(ContextOf(json.Request)).Append(PropertyOf(json.Request, body.Type)).AppendLine(");")
+                .AppendLine("        if (__body.IsFailure)")
+                .AppendLine("        {")
+                .AppendLine("            return __body.Failure!;")
+                .AppendLine("        }")
+                .AppendLine();
+        }
+
+        source.AppendLine("        var __uri = new global::System.Text.StringBuilder(_prefix);");
         foreach (var part in call.Route)
         {
             source.Append("        __uri.Append(").Append(part.IsValue ? RouteValueOf(method, part.Text) : Literal(part.Text)).AppendLine(");");
@@ -125,11 +147,9 @@ internal static class HttpApiSource
         source
             .Append("        using var __request = new ").Append(_http).Append(".HttpRequestMessage(").Append(_http).Append(".HttpMethod.")
             .Append(PropertyNameOf(call.HttpMethod)).AppendLine(", UriOf(__uri));");
-        if (method.Parameters.FirstOrDefault(HttpCall.IsBody) is { } body)
+        if (body is not null)
         {
-            source
-                .Append("        __request.Content = ").Append(_http).Append(".Json.JsonContent.Create(@").Append(body.Name).Append(", ")
-                .Append(context).Append(PropertyOf(json, body.Type)).AppendLine(");");
+            source.AppendLine("        __request.Content = __body.Value;");
         }
         else if (call.HttpMethod == "POST")
         {
@@ -140,7 +160,7 @@ internal static class HttpApiSource
 
         var ct = call.Cancellation is { } cancellation ? "@" + cancellation.Name : "global::System.Threading.CancellationToken.None";
         return (call.ResponseProperty is { } response
-                ? source.Append("        return await ReadAsync(__request, ").Append(context).Append(response).Append(", ").Append(ct).AppendLine(").ConfigureAwait(false);")
+                ? source.Append("        return await ReadAsync(__request, ").Append(ContextOf(json.Response)).Append(response).Append(", ").Append(ct).AppendLine(").ConfigureAwait(false);")
                 : source.Append("        return await SendAsync(__request, ").Append(ct).AppendLine(").ConfigureAwait(false);"))
             .AppendLine("    }")
             .ToString();
@@ -198,6 +218,8 @@ internal static class HttpApiSource
         return HttpValues.TextOf(parameter.Type, "@" + parameter.Name);
     }
 
+    private static string ContextOf(INamedTypeSymbol json) => json.ToDisplayString(_typeFormat) + ".Default.";
+
     private static string PropertyOf(INamedTypeSymbol json, ITypeSymbol type) =>
         json.GetMembers().OfType<IPropertySymbol>().First(property =>
             property.Type is INamedTypeSymbol { Arity: 1 } info && SymbolEqualityComparer.Default.Equals(info.TypeArguments[0], type)).Name;
@@ -207,6 +229,27 @@ internal static class HttpApiSource
     private const string _helpers = $$"""
             private static global::System.Uri UriOf(global::System.Text.StringBuilder uri) =>
                 new(uri.ToString().TrimStart('/'), global::System.UriKind.Relative);
+
+            /// <summary>
+            /// Writes a request body into bytes before the send, so a value that the request context cannot write, for example
+            /// an enum value -1, gives SerializationFailed and no request (D549).
+            /// </summary>
+            private static {{_failures}}.FailureOr<{{_http}}.HttpContent> BodyOf<T>(T value, {{_json}}.Serialization.Metadata.JsonTypeInfo<T> json)
+            {
+                byte[] body;
+                try
+                {
+                    body = {{_json}}.JsonSerializer.SerializeToUtf8Bytes(value, json);
+                }
+                catch ({{_json}}.JsonException exception)
+                {
+                    return new {{_failures}}.Failure({{_failures}}.FailureTypes.SerializationFailed, $"The request body must be valid JSON of the request type. {exception.Message}", exception);
+                }
+
+                var content = new {{_http}}.ByteArrayContent(body);
+                content.Headers.ContentType = new {{_http}}.Headers.MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+                return {{_failures}}.FailureOr<{{_http}}.HttpContent>.ForValue(content);
+            }
 
             private async global::System.Threading.Tasks.Task<{{_failures}}.FailureOr<T>> ReadAsync<T>(
                 {{_http}}.HttpRequestMessage request, {{_json}}.Serialization.Metadata.JsonTypeInfo<T> json, global::System.Threading.CancellationToken ct)

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using MsgHatch.SourceGeneration.Http.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
@@ -31,9 +32,11 @@ public sealed partial class HttpApiClientGeneratorUnitTests
 
     public static TheoryData<string, string, string> DiagnosticRows => new()
     {
-        { "a generic interface", "[HttpApi(typeof(TemplateEndpointJson))] internal interface ITestApi<T> { }", "MSGHATCH002" },
-        { "a nested interface", "internal static class Outer { [HttpApi(typeof(TemplateEndpointJson))] internal interface ITestApi { } }", "MSGHATCH002" },
-        { "a JSON context that is not a JsonSerializerContext", "[HttpApi(typeof(string))] internal interface ITestApi { }", "MSGHATCH003" },
+        { "a generic interface", "[HttpApi(typeof(TemplateRequestJson), typeof(TemplateResponseJson))] internal interface ITestApi<T> { }", "MSGHATCH002" },
+        { "a nested interface", "internal static class Outer { [HttpApi(typeof(TemplateRequestJson), typeof(TemplateResponseJson))] internal interface ITestApi { } }", "MSGHATCH002" },
+        { "a request context that is not a JsonSerializerContext", "[HttpApi(typeof(string), typeof(TemplateResponseJson))] internal interface ITestApi { }", "MSGHATCH003" },
+        { "a response context that is not a JsonSerializerContext", "[HttpApi(typeof(TemplateRequestJson), typeof(string))] internal interface ITestApi { }", "MSGHATCH003" },
+        { "an HttpApi with one JSON context", "[HttpApi(typeof(TemplateResponseJson))] internal interface ITestApi { }", "MSGHATCH003" },
         { "an HttpApi with no JSON context", "[HttpApi] internal interface ITestApi { }", "MSGHATCH003" },
         { "a property", Api("string Name { get; }"), "MSGHATCH004" },
         { "a method with no HttpCall", Api("Task<Failure?> DeleteAsync(CancellationToken ct);"), "MSGHATCH004" },
@@ -56,6 +59,8 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         { "an error that is not nullable", Api("""[HttpCall("DELETE", "")] Task<Failure> DeleteAsync(CancellationToken ct);"""), "MSGHATCH009" },
         { "a response type that is not in the context", Api("""[HttpCall("GET", "")] Task<FailureOr<Uri>> GetAsync(CancellationToken ct);"""), "MSGHATCH010" },
         { "a body type that is not in the context", Api("""[HttpCall("POST", "")] Task<Failure?> PostAsync([HttpBody] Uri body);"""), "MSGHATCH010" },
+        { "a body type only in the response context", Api("""[HttpCall("POST", "")] Task<Failure?> PostAsync([HttpBody] TemplateEntryResponse body);"""), "MSGHATCH010" },
+        { "a response type only in the request context", Api("""[HttpCall("GET", "")] Task<FailureOr<TemplateSaveRequest>> GetAsync(CancellationToken ct);"""), "MSGHATCH010" },
     };
 
     [Theory]
@@ -69,6 +74,44 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         Assert.Equal(
             (row, $"{expected} {DiagnosticSeverity.Error}", string.Join(", ", _attributeFiles)),
             (row, string.Join(", ", run.GeneratorDiagnostics.Select(static d => $"{d.Id} {d.Severity}")), Joined(run.HintNames)));
+    }
+
+    public static TheoryData<string, string, string> DirectionRows => new()
+    {
+        { "a body type that the request context does not have", """[HttpCall("POST", "")] Task<Failure?> PostAsync([HttpBody] TemplateEntryResponse body);""", "TemplateRequestJson" },
+        { "a response type that the response context does not have", """[HttpCall("GET", "")] Task<FailureOr<TemplateSaveRequest>> GetAsync(CancellationToken ct);""", "TemplateResponseJson" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DirectionRows))]
+    public void Generate_TypeThatTheContextOfItsDirectionDoesNotHave_NamesTheContextOfTheDirection_D549(string row, string member, string context)
+    {
+        // Act
+        var run = GeneratorRun.Of(_usings + Api(member), new HttpApiClientGenerator(), Ct);
+
+        // Assert
+        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal(
+            (row, "MSGHATCH010", true),
+            (row, diagnostic.Id, diagnostic.GetMessage(CultureInfo.InvariantCulture).Contains($"'{context}'", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Generate_InterfaceWithARequestAndAResponseContext_WritesTheBodyWithTheRequestContextAndReadsTheResponseWithTheResponseContext()
+    {
+        // Arrange
+        var source = _usings + Api("""[HttpCall("PUT", "/{type}")] Task<FailureOr<TemplateEntryResponse>> SaveAsync(string type, [HttpBody] TemplateSaveRequest body, CancellationToken ct);""");
+
+        // Act
+        var run = GeneratorRun.Of(source, new HttpApiClientGenerator(), Ct);
+
+        // Assert
+        var client = Assert.Single(run.Sources, static text => text.Contains("class TestApi", StringComparison.Ordinal));
+        Assert.Equal(
+            ("", true, true),
+            (Joined(run.CompileErrors),
+                client.Contains("BodyOf(@body, global::MsgHatch.Templates.Api.Contracts.TemplateRequestJson.Default.TemplateSaveRequest)", StringComparison.Ordinal),
+                client.Contains("ReadAsync(__request, global::MsgHatch.Templates.Api.Contracts.TemplateResponseJson.Default.TemplateEntryResponse,", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -90,7 +133,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
     {
         // Arrange
         var source = _usings + """
-            [HttpApi(typeof(TemplateEndpointJson))]
+            [HttpApi(typeof(TemplateRequestJson), typeof(TemplateResponseJson))]
             internal interface IOrdersApi
             {
                 [HttpCall("GET", "/{type}/{id:guid}/{count}/{flag}/{kind}")]
@@ -119,7 +162,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
                     IReadOnlyList<string> names, CancellationToken ct);
             }
 
-            [HttpApi(typeof(TemplateEndpointJson))]
+            [HttpApi(typeof(TemplateRequestJson), typeof(TemplateResponseJson))]
             internal interface Orders
             {
             }
@@ -138,7 +181,7 @@ public sealed partial class HttpApiClientGeneratorUnitTests
         string.Join(", ", values.Select(static value => value!.ToString()).Order(StringComparer.Ordinal));
 
     private static string Api(string members) => $$"""
-        [HttpApi(typeof(TemplateEndpointJson))]
+        [HttpApi(typeof(TemplateRequestJson), typeof(TemplateResponseJson))]
         internal interface ITestApi
         {
             {{members}}

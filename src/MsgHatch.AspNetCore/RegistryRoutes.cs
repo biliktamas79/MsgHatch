@@ -22,7 +22,8 @@ namespace MsgHatch.AspNetCore;
 /// </summary>
 internal static class RegistryRoutes
 {
-    private static readonly RegistryEndpointJson _json = RegistryEndpointJson.Default;
+    private static readonly RegistryRequestJson _requests = RegistryRequestJson.Default;
+    private static readonly RegistryResponseJson _responses = RegistryResponseJson.Default;
 
     public static void MapTo(RouteGroupBuilder group)
     {
@@ -40,7 +41,7 @@ internal static class RegistryRoutes
     {
         var channels = await Queries(context).GetChannelsAsync(context.RequestAborted);
         return channels.IsFailure ? Problem(channels.Failure) : TypedResults.Json<IReadOnlyList<RegistryChannelResponse>>(
-            [.. channels.Value.Select(RegistryChannelResponse.From)], _json.IReadOnlyListRegistryChannelResponse);
+            [.. channels.Value.Select(RegistryChannelResponse.From)], _responses.IReadOnlyListRegistryChannelResponse);
     }
 
     private static async Task<IResult> GetChannelHistoryAsync(HttpContext context, string channel)
@@ -53,35 +54,35 @@ internal static class RegistryRoutes
 
         var history = await Queries(context).GetChannelHistoryAsync(id.Value, context.RequestAborted);
         return history.IsFailure ? Problem(history.Failure) : TypedResults.Json<IReadOnlyList<ChannelStateResponse>>(
-            [.. history.Value.Select(ChannelStateResponse.From)], _json.IReadOnlyListChannelStateResponse);
+            [.. history.Value.Select(ChannelStateResponse.From)], _responses.IReadOnlyListChannelStateResponse);
     }
 
     private static async Task<IResult> CheckChannelAsync(HttpContext context, string channel)
     {
         var id = ChannelOf(channel);
         return id.IsFailure ? Problem(id.Failure!) : Json(
-            await Commands(context).CheckChannelAsync(id.Value, context.RequestAborted), ChannelCheckResponse.From, _json.ChannelCheckResponse);
+            await Commands(context).CheckChannelAsync(id.Value, context.RequestAborted), ChannelCheckResponse.From, _responses.ChannelCheckResponse);
     }
 
     private static async Task<IResult> GetMessageTypesAsync(HttpContext context)
     {
         var types = await Queries(context).GetMessageTypesAsync(context.RequestAborted);
         return types.IsFailure ? Problem(types.Failure) : TypedResults.Json<IReadOnlyList<RegistryMessageTypeResponse>>(
-            [.. types.Value.Select(RegistryMessageTypeResponse.From)], _json.IReadOnlyListRegistryMessageTypeResponse);
+            [.. types.Value.Select(RegistryMessageTypeResponse.From)], _responses.IReadOnlyListRegistryMessageTypeResponse);
     }
 
     private static Task<IResult> SaveChannelAsync(HttpContext context, string channel) =>
-        DeliveryRoutes.WithBodyAsync(context, _json.ChannelEntryRequest, async body =>
+        DeliveryRoutes.WithBodyAsync(context, _requests.ChannelEntryRequest, async body =>
         {
             var id = ChannelOf(channel);
             return id.IsFailure ? Problem(id.Failure!) : Json(
                 await Commands(context).SaveChannelAsync(
                     new ChannelEntry(id.Value, body.DisplayName, body.Description, body.Enabled, body.Revision, default), context.RequestAborted),
-                ChannelEntryResponse.From, _json.ChannelEntryResponse);
+                ChannelEntryResponse.From, _responses.ChannelEntryResponse);
         });
 
     private static Task<IResult> SaveMessageTypeAsync(HttpContext context, string type) =>
-        DeliveryRoutes.WithBodyAsync(context, _json.MessageTypeEntryRequest, async body =>
+        DeliveryRoutes.WithBodyAsync(context, _requests.MessageTypeEntryRequest, async body =>
         {
             var id = MessageTypeOf(type);
             var disabled = ChannelsOf(body.DisabledChannels ?? []);
@@ -90,7 +91,7 @@ internal static class RegistryRoutes
                 await Commands(context).SaveMessageTypeAsync(
                     new MessageTypeEntry(id.Value, body.DisplayName, body.Description, body.Enabled, disabled.Value, body.Revision, default),
                     context.RequestAborted),
-                MessageTypeEntryResponse.From, _json.MessageTypeEntryResponse);
+                MessageTypeEntryResponse.From, _responses.MessageTypeEntryResponse);
         });
 
     private static async Task<IResult> ResetChannelAsync(HttpContext context, string channel)

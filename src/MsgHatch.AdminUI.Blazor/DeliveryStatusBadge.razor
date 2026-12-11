@@ -1,5 +1,5 @@
-@* The status of a message as a badge, and the badge Test for a test message (D82, D295). *@
-<span class="badge @DeliveryTexts.StatusClassOf(Delivery.Status)" data-status="@Delivery.Status">@Delivery.Status</span>
+@* The status of a message as a badge, or "Unknown" for a status that the enum does not define (D549), and the badge Test for a test message (D82, D295). *@
+<span class="badge @DeliveryTexts.StatusClassOf(Delivery.Status)" data-status="@EnumTexts.TextOf(Delivery.Status)">@EnumTexts.TextOf(Delivery.Status)</span>
 @if (Flags.HasFlag(MessageFlags.Test))
 {
     <span class="badge text-bg-light border ms-1" data-test>Test</span>

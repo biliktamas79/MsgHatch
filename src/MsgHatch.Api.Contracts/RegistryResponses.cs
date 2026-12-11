@@ -7,21 +7,35 @@ using MsgHatch.Domain.Routing;
 namespace MsgHatch.Api.Contracts;
 
 /// <summary>One channel in the body of <c>GET {prefix}/channels</c> (section 4.20, D270, D278).</summary>
-/// <param name="Id">The id of the channel, for example <c>Email</c>.</param>
-/// <param name="Name">The display name, from the entry or from the code.</param>
-/// <param name="Description">The description, or null.</param>
-/// <param name="Features">The features, as one text (D155).</param>
-/// <param name="Enabled">False when the pipeline skips each route on the channel (D118).</param>
-/// <param name="Revision">The revision of the stored entry, or 0 for no entry.</param>
-/// <param name="Current">
-/// The latest state row of the channel, or null for a channel with no row, which was never down. A body with no value is a
-/// channel with no row.
-/// </param>
-/// <param name="Entry">The stored entry of the channel, or null for no entry (D286).</param>
-public sealed record RegistryChannelResponse(
-    string Id, string Name, string? Description, ChannelFeatures Features, bool Enabled, int Revision, ChannelStateResponse? Current = null,
-    ChannelEntryResponse? Entry = null)
+public sealed record RegistryChannelResponse
 {
+    /// <summary>The id of the channel, for example <c>Email</c>.</summary>
+    public required string Id { get; init; }
+
+    /// <summary>The display name, from the entry or from the code.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The description, or null.</summary>
+    public required string? Description { get; init; }
+
+    /// <summary>The features, as one text (D155).</summary>
+    public required ChannelFeatures Features { get; init; }
+
+    /// <summary>False when the pipeline skips each route on the channel (D118).</summary>
+    public required bool Enabled { get; init; }
+
+    /// <summary>The revision of the stored entry, or 0 for no entry.</summary>
+    public required int Revision { get; init; }
+
+    /// <summary>
+    /// The latest state row of the channel, or null for a channel with no row, which was never down. A body with no value is a
+    /// channel with no row.
+    /// </summary>
+    public ChannelStateResponse? Current { get; init; }
+
+    /// <summary>The stored entry of the channel, or null for no entry (D286).</summary>
+    public ChannelEntryResponse? Entry { get; init; }
+
     /// <summary>Gives the body of a channel of the registry queries (D228).</summary>
     /// <param name="channel">The channel.</param>
     /// <returns>The body.</returns>
@@ -29,10 +43,17 @@ public sealed record RegistryChannelResponse(
     public static RegistryChannelResponse From(RegistryChannel channel)
     {
         ArgumentNullException.ThrowIfNull(channel);
-        return new RegistryChannelResponse(
-            channel.Id.Name, channel.Name, channel.Description, channel.Features, channel.Enabled, channel.Revision,
-            channel.Current is { } current ? ChannelStateResponse.From(current) : null,
-            channel.Entry is { } entry ? ChannelEntryResponse.From(entry) : null);
+        return new RegistryChannelResponse
+        {
+            Id = channel.Id.Name,
+            Name = channel.Name,
+            Description = channel.Description,
+            Features = channel.Features,
+            Enabled = channel.Enabled,
+            Revision = channel.Revision,
+            Current = channel.Current is { } current ? ChannelStateResponse.From(current) : null,
+            Entry = channel.Entry is { } entry ? ChannelEntryResponse.From(entry) : null,
+        };
     }
 
     /// <summary>Gives the channel of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -63,15 +84,26 @@ public sealed record RegistryChannelResponse(
 /// <summary>
 /// The down state of a channel (D106), in the bodies of the registry channels and of the delivery channel status (D278).
 /// </summary>
-/// <param name="Reason">Why the channel is down.</param>
-/// <param name="SinceUtc">The start of the down state.</param>
-/// <param name="NextCheckAtUtc">The time of the next health check, only for the reason <c>Errors</c>.</param>
-/// <param name="ErrorCode">The code of the last transient error, only for the reason <c>Errors</c>.</param>
-/// <param name="ErrorName">The name of the last transient error, only for the reason <c>Errors</c>.</param>
-/// <param name="Note">The text of the person, only for the reason <c>Operator</c>.</param>
-public sealed record ChannelDownResponse(
-    ChannelDownReason Reason, DateTime SinceUtc, DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note)
+public sealed record ChannelDownResponse
 {
+    /// <summary>Why the channel is down.</summary>
+    public required ChannelDownReason Reason { get; init; }
+
+    /// <summary>The start of the down state.</summary>
+    public required DateTime SinceUtc { get; init; }
+
+    /// <summary>The time of the next health check, only for the reason <c>Errors</c>.</summary>
+    public required DateTime? NextCheckAtUtc { get; init; }
+
+    /// <summary>The code of the last transient error, only for the reason <c>Errors</c>.</summary>
+    public required int? ErrorCode { get; init; }
+
+    /// <summary>The name of the last transient error, only for the reason <c>Errors</c>.</summary>
+    public required string? ErrorName { get; init; }
+
+    /// <summary>The text of the person, only for the reason <c>Operator</c>.</summary>
+    public required string? Note { get; init; }
+
     /// <summary>Gives the body of a down state (D228).</summary>
     /// <param name="down">The down state.</param>
     /// <returns>The body.</returns>
@@ -79,7 +111,15 @@ public sealed record ChannelDownResponse(
     public static ChannelDownResponse From(ChannelDown down)
     {
         ArgumentNullException.ThrowIfNull(down);
-        return new ChannelDownResponse(down.Reason, down.SinceUtc, down.NextCheckAtUtc, down.ErrorCode, down.ErrorName, down.Note);
+        return new ChannelDownResponse
+        {
+            Reason = down.Reason,
+            SinceUtc = down.SinceUtc,
+            NextCheckAtUtc = down.NextCheckAtUtc,
+            ErrorCode = down.ErrorCode,
+            ErrorName = down.ErrorName,
+            Note = down.Note,
+        };
     }
 
     /// <summary>Gives the down state of the body for its channel.</summary>
@@ -98,21 +138,41 @@ public sealed record ChannelDownResponse(
 }
 
 /// <summary>One state row in the body of <c>GET {prefix}/channels/{channel}/history</c> (D277, D278).</summary>
-/// <param name="Channel">The id of the channel.</param>
-/// <param name="Version">The version of the row in its channel.</param>
-/// <param name="Kind">Up or down.</param>
-/// <param name="SinceUtc">The start of the state.</param>
-/// <param name="PreviousKind">The kind of the previous state, or null for the version 1.</param>
-/// <param name="PreviousDurationMs">The duration of the previous state in whole milliseconds, or null for the version 1.</param>
-/// <param name="Reason">Why the channel is down, only for <c>Down</c>.</param>
-/// <param name="NextCheckAtUtc">The time of the next health check, only for the reason <c>Errors</c>.</param>
-/// <param name="ErrorCode">The code of the last transient error, only for the reason <c>Errors</c>.</param>
-/// <param name="ErrorName">The name of the last transient error, only for the reason <c>Errors</c>.</param>
-/// <param name="Note">The text of the person, only for the reason <c>Operator</c>.</param>
-public sealed record ChannelStateResponse(
-    string Channel, int Version, ChannelStateKind Kind, DateTime SinceUtc, ChannelStateKind? PreviousKind, long? PreviousDurationMs,
-    ChannelDownReason? Reason, DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note)
+public sealed record ChannelStateResponse
 {
+    /// <summary>The id of the channel.</summary>
+    public required string Channel { get; init; }
+
+    /// <summary>The version of the row in its channel.</summary>
+    public required int Version { get; init; }
+
+    /// <summary>Up or down.</summary>
+    public required ChannelStateKind Kind { get; init; }
+
+    /// <summary>The start of the state.</summary>
+    public required DateTime SinceUtc { get; init; }
+
+    /// <summary>The kind of the previous state, or null for the version 1.</summary>
+    public required ChannelStateKind? PreviousKind { get; init; }
+
+    /// <summary>The duration of the previous state in whole milliseconds, or null for the version 1.</summary>
+    public required long? PreviousDurationMs { get; init; }
+
+    /// <summary>Why the channel is down, only for <c>Down</c>.</summary>
+    public required ChannelDownReason? Reason { get; init; }
+
+    /// <summary>The time of the next health check, only for the reason <c>Errors</c>.</summary>
+    public required DateTime? NextCheckAtUtc { get; init; }
+
+    /// <summary>The code of the last transient error, only for the reason <c>Errors</c>.</summary>
+    public required int? ErrorCode { get; init; }
+
+    /// <summary>The name of the last transient error, only for the reason <c>Errors</c>.</summary>
+    public required string? ErrorName { get; init; }
+
+    /// <summary>The text of the person, only for the reason <c>Operator</c>.</summary>
+    public required string? Note { get; init; }
+
     /// <summary>Gives the body of a state row (D228).</summary>
     /// <param name="row">The state row.</param>
     /// <returns>The body.</returns>
@@ -120,9 +180,20 @@ public sealed record ChannelStateResponse(
     public static ChannelStateResponse From(ChannelState row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return new ChannelStateResponse(
-            row.Channel.Name, row.Version, row.Kind, row.SinceUtc, row.PreviousKind, (long?)row.PreviousDuration?.TotalMilliseconds, row.Reason,
-            row.NextCheckAtUtc, row.ErrorCode, row.ErrorName, row.Note);
+        return new ChannelStateResponse
+        {
+            Channel = row.Channel.Name,
+            Version = row.Version,
+            Kind = row.Kind,
+            SinceUtc = row.SinceUtc,
+            PreviousKind = row.PreviousKind,
+            PreviousDurationMs = (long?)row.PreviousDuration?.TotalMilliseconds,
+            Reason = row.Reason,
+            NextCheckAtUtc = row.NextCheckAtUtc,
+            ErrorCode = row.ErrorCode,
+            ErrorName = row.ErrorName,
+            Note = row.Note,
+        };
     }
 
     /// <summary>
@@ -153,12 +224,20 @@ public sealed record ChannelStateResponse(
 }
 
 /// <summary>The body of <c>POST {prefix}/channels/{channel}/check</c> (section 4.20, D283).</summary>
-/// <param name="Channel">The channel name.</param>
-/// <param name="ErrorCode">The code of the error of the health check, or null when the check gave no error.</param>
-/// <param name="ErrorName">The name of the error of the health check, or null when the check gave no error.</param>
-/// <param name="Changed">True when the check added a state row of the channel.</param>
-public sealed record ChannelCheckResponse(string Channel, int? ErrorCode, string? ErrorName, bool Changed)
+public sealed record ChannelCheckResponse
 {
+    /// <summary>The channel name.</summary>
+    public required string Channel { get; init; }
+
+    /// <summary>The code of the error of the health check, or null when the check gave no error.</summary>
+    public required int? ErrorCode { get; init; }
+
+    /// <summary>The name of the error of the health check, or null when the check gave no error.</summary>
+    public required string? ErrorName { get; init; }
+
+    /// <summary>True when the check added a state row of the channel.</summary>
+    public required bool Changed { get; init; }
+
     /// <summary>Gives the body of a channel check (D228).</summary>
     /// <param name="check">The result of the check.</param>
     /// <returns>The body.</returns>
@@ -166,7 +245,7 @@ public sealed record ChannelCheckResponse(string Channel, int? ErrorCode, string
     public static ChannelCheckResponse From(ChannelCheck check)
     {
         ArgumentNullException.ThrowIfNull(check);
-        return new ChannelCheckResponse(check.Channel.Name, check.ErrorCode, check.ErrorName, check.Changed);
+        return new ChannelCheckResponse { Channel = check.Channel.Name, ErrorCode = check.ErrorCode, ErrorName = check.ErrorName, Changed = check.Changed };
     }
 
     /// <summary>
@@ -184,19 +263,35 @@ public sealed record ChannelCheckResponse(string Channel, int? ErrorCode, string
 }
 
 /// <summary>One message type in the body of <c>GET {prefix}/message-types</c> (section 4.20, D270).</summary>
-/// <param name="Name">The message type name.</param>
-/// <param name="DisplayName">The display name, or null.</param>
-/// <param name="Description">The description, or null.</param>
-/// <param name="Channels">The names of the registered channels of the message type.</param>
-/// <param name="Enabled">False when the pipeline stores nothing for the message type (D118).</param>
-/// <param name="DisabledChannels">The names of the channels on which the pipeline skips its routes.</param>
-/// <param name="Revision">The revision of the stored entry, or 0 for no entry.</param>
-/// <param name="Entry">The stored entry of the message type, or null for no entry (D286).</param>
 [Equatable]
-public sealed partial record RegistryMessageTypeResponse(
-    string Name, string? DisplayName, string? Description, [property: SequenceEquality] IReadOnlyList<string> Channels, bool Enabled,
-    [property: SequenceEquality] IReadOnlyList<string> DisabledChannels, int Revision, MessageTypeEntryResponse? Entry = null)
+public sealed partial record RegistryMessageTypeResponse
 {
+    /// <summary>The message type name.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The display name, or null.</summary>
+    public required string? DisplayName { get; init; }
+
+    /// <summary>The description, or null.</summary>
+    public required string? Description { get; init; }
+
+    /// <summary>The names of the registered channels of the message type.</summary>
+    [SequenceEquality]
+    public required IReadOnlyList<string> Channels { get; init; }
+
+    /// <summary>False when the pipeline stores nothing for the message type (D118).</summary>
+    public required bool Enabled { get; init; }
+
+    /// <summary>The names of the channels on which the pipeline skips its routes.</summary>
+    [SequenceEquality]
+    public required IReadOnlyList<string> DisabledChannels { get; init; }
+
+    /// <summary>The revision of the stored entry, or 0 for no entry.</summary>
+    public required int Revision { get; init; }
+
+    /// <summary>The stored entry of the message type, or null for no entry (D286).</summary>
+    public MessageTypeEntryResponse? Entry { get; init; }
+
     /// <summary>Gives the body of a message type of the registry queries (D228).</summary>
     /// <param name="type">The message type.</param>
     /// <returns>The body.</returns>
@@ -204,10 +299,17 @@ public sealed partial record RegistryMessageTypeResponse(
     public static RegistryMessageTypeResponse From(RegistryMessageType type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return new RegistryMessageTypeResponse(
-            type.Type.Name, type.DisplayName, type.Description, [.. type.Channels.Select(static channel => channel.Name)], type.Enabled,
-            [.. type.DisabledChannels.Select(static channel => channel.Name)], type.Revision,
-            type.Entry is { } entry ? MessageTypeEntryResponse.From(entry) : null);
+        return new RegistryMessageTypeResponse
+        {
+            Name = type.Type.Name,
+            DisplayName = type.DisplayName,
+            Description = type.Description,
+            Channels = [.. type.Channels.Select(static channel => channel.Name)],
+            Enabled = type.Enabled,
+            DisabledChannels = [.. type.DisabledChannels.Select(static channel => channel.Name)],
+            Revision = type.Revision,
+            Entry = type.Entry is { } entry ? MessageTypeEntryResponse.From(entry) : null,
+        };
     }
 
     /// <summary>Gives the message type of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -238,15 +340,26 @@ public sealed partial record RegistryMessageTypeResponse(
 /// The stored entry of a channel: the body of the response of <c>PUT {prefix}/channels/{channel}</c>, and the entry of a
 /// channel in the body of <c>GET {prefix}/channels</c> (D286).
 /// </summary>
-/// <param name="Channel">The id of the channel.</param>
-/// <param name="DisplayName">The display name, or null for the name of the code.</param>
-/// <param name="Description">The description, or null for the description of the code.</param>
-/// <param name="Enabled">False when the pipeline skips each route on the channel.</param>
-/// <param name="Revision">The revision of the entry.</param>
-/// <param name="LastModifiedAtUtc">The time of the save.</param>
-public sealed record ChannelEntryResponse(
-    string Channel, string? DisplayName, string? Description, bool Enabled, int Revision, DateTime LastModifiedAtUtc)
+public sealed record ChannelEntryResponse
 {
+    /// <summary>The id of the channel.</summary>
+    public required string Channel { get; init; }
+
+    /// <summary>The display name, or null for the name of the code.</summary>
+    public required string? DisplayName { get; init; }
+
+    /// <summary>The description, or null for the description of the code.</summary>
+    public required string? Description { get; init; }
+
+    /// <summary>False when the pipeline skips each route on the channel.</summary>
+    public required bool Enabled { get; init; }
+
+    /// <summary>The revision of the entry.</summary>
+    public required int Revision { get; init; }
+
+    /// <summary>The time of the save.</summary>
+    public required DateTime LastModifiedAtUtc { get; init; }
+
     /// <summary>Gives the body of a saved entry (D228).</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The body.</returns>
@@ -254,7 +367,15 @@ public sealed record ChannelEntryResponse(
     public static ChannelEntryResponse From(ChannelEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return new ChannelEntryResponse(entry.Channel.Name, entry.DisplayName, entry.Description, entry.Enabled, entry.Revision, entry.LastModifiedAtUtc);
+        return new ChannelEntryResponse
+        {
+            Channel = entry.Channel.Name,
+            DisplayName = entry.DisplayName,
+            Description = entry.Description,
+            Enabled = entry.Enabled,
+            Revision = entry.Revision,
+            LastModifiedAtUtc = entry.LastModifiedAtUtc,
+        };
     }
 
     /// <summary>Gives the entry of the body. A channel name that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -270,18 +391,31 @@ public sealed record ChannelEntryResponse(
 /// The stored entry of a message type: the body of the response of <c>PUT {prefix}/message-types/{type}</c>, and the entry of
 /// a message type in the body of <c>GET {prefix}/message-types</c> (D286).
 /// </summary>
-/// <param name="Type">The message type name.</param>
-/// <param name="DisplayName">The display name, or null for the display name of the code.</param>
-/// <param name="Description">The description, or null for the description of the code.</param>
-/// <param name="Enabled">False when the pipeline stores nothing for the message type.</param>
-/// <param name="DisabledChannels">The names of the channels on which the pipeline skips its routes.</param>
-/// <param name="Revision">The revision of the entry.</param>
-/// <param name="LastModifiedAtUtc">The time of the save.</param>
 [Equatable]
-public sealed partial record MessageTypeEntryResponse(
-    string Type, string? DisplayName, string? Description, bool Enabled, [property: SequenceEquality] IReadOnlyList<string> DisabledChannels, int Revision,
-    DateTime LastModifiedAtUtc)
+public sealed partial record MessageTypeEntryResponse
 {
+    /// <summary>The message type name.</summary>
+    public required string Type { get; init; }
+
+    /// <summary>The display name, or null for the display name of the code.</summary>
+    public required string? DisplayName { get; init; }
+
+    /// <summary>The description, or null for the description of the code.</summary>
+    public required string? Description { get; init; }
+
+    /// <summary>False when the pipeline stores nothing for the message type.</summary>
+    public required bool Enabled { get; init; }
+
+    /// <summary>The names of the channels on which the pipeline skips its routes.</summary>
+    [SequenceEquality]
+    public required IReadOnlyList<string> DisabledChannels { get; init; }
+
+    /// <summary>The revision of the entry.</summary>
+    public required int Revision { get; init; }
+
+    /// <summary>The time of the save.</summary>
+    public required DateTime LastModifiedAtUtc { get; init; }
+
     /// <summary>Gives the body of a saved entry (D228).</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The body.</returns>
@@ -289,9 +423,16 @@ public sealed partial record MessageTypeEntryResponse(
     public static MessageTypeEntryResponse From(MessageTypeEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return new MessageTypeEntryResponse(
-            entry.Type.Name, entry.DisplayName, entry.Description, entry.Enabled,
-            [.. entry.DisabledChannels.Select(static channel => channel.Name)], entry.Revision, entry.LastModifiedAtUtc);
+        return new MessageTypeEntryResponse
+        {
+            Type = entry.Type.Name,
+            DisplayName = entry.DisplayName,
+            Description = entry.Description,
+            Enabled = entry.Enabled,
+            DisabledChannels = [.. entry.DisabledChannels.Select(static channel => channel.Name)],
+            Revision = entry.Revision,
+            LastModifiedAtUtc = entry.LastModifiedAtUtc,
+        };
     }
 
     /// <summary>

@@ -127,7 +127,7 @@ public sealed class RegistryResponsesUnitTests
     public void ToChannel_CurrentRowThatIsNotValid_GivesSerializationFailed()
     {
         // Arrange
-        var body = AChannelResponse() with { Current = new ChannelStateResponse("Email", 1, ChannelStateKind.Down, _sinceUtc, null, null, null, null, null, null, null) };
+        var body = AChannelResponse() with { Current = AStateRow("Email", ChannelStateKind.Down, reason: null) };
 
         // Act
         var mapped = body.ToChannel();
@@ -259,7 +259,7 @@ public sealed class RegistryResponsesUnitTests
     public void ToState_ValueThatIsNotValid_GivesSerializationFailed(string? channel, ChannelStateKind kind, ChannelDownReason? reason)
     {
         // Arrange
-        var body = new ChannelStateResponse(channel!, 1, kind, _sinceUtc, null, null, reason, null, null, null, null);
+        var body = AStateRow(channel!, kind, reason);
 
         // Act
         var mapped = body.ToState();
@@ -291,7 +291,7 @@ public sealed class RegistryResponsesUnitTests
     public void ToCheck_ValueThatIsNotValid_GivesSerializationFailed(string? channel, int? errorCode, string? errorName)
     {
         // Arrange
-        var body = new ChannelCheckResponse(channel!, errorCode, errorName, Changed: false);
+        var body = new ChannelCheckResponse { Channel = channel!, ErrorCode = errorCode, ErrorName = errorName, Changed = false };
 
         // Act
         var mapped = body.ToCheck();
@@ -428,11 +428,31 @@ public sealed class RegistryResponsesUnitTests
         $"{entry.Type.Name} {entry.DisplayName} {entry.Description} {entry.Enabled} "
         + $"{string.Join(',', entry.DisabledChannels.Select(static channel => channel.Name))} {entry.Revision} {entry.LastModifiedAtUtc:O}";
 
-    private static ChannelEntryResponse AChannelEntryResponse() => new("Email", null, null, Enabled: true, Revision: 1, _sinceUtc);
+    private static ChannelEntryResponse AChannelEntryResponse() =>
+        new() { Channel = "Email", DisplayName = null, Description = null, Enabled = true, Revision = 1, LastModifiedAtUtc = _sinceUtc };
 
-    private static MessageTypeEntryResponse AMessageTypeEntryResponse() => new("Invoices", null, null, Enabled: true, ["Email"], Revision: 1, _sinceUtc);
+    private static MessageTypeEntryResponse AMessageTypeEntryResponse() =>
+        new() { Type = "Invoices", DisplayName = null, Description = null, Enabled = true, DisabledChannels = ["Email"], Revision = 1, LastModifiedAtUtc = _sinceUtc };
 
-    private static RegistryChannelResponse AChannelResponse() => new("Email", "Email", null, ChannelFeatures.None, Enabled: true, Revision: 0);
+    private static RegistryChannelResponse AChannelResponse() =>
+        new() { Id = "Email", Name = "Email", Description = null, Features = ChannelFeatures.None, Enabled = true, Revision = 0 };
 
-    private static RegistryMessageTypeResponse AMessageTypeResponse() => new("Invoices", null, null, ["Email"], Enabled: true, [], Revision: 0);
+    private static RegistryMessageTypeResponse AMessageTypeResponse() =>
+        new() { Name = "Invoices", DisplayName = null, Description = null, Channels = ["Email"], Enabled = true, DisabledChannels = [], Revision = 0 };
+
+    private static ChannelStateResponse AStateRow(string channel, ChannelStateKind kind, ChannelDownReason? reason) =>
+        new()
+        {
+            Channel = channel,
+            Version = 1,
+            Kind = kind,
+            SinceUtc = _sinceUtc,
+            PreviousKind = null,
+            PreviousDurationMs = null,
+            Reason = reason,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = null,
+        };
 }

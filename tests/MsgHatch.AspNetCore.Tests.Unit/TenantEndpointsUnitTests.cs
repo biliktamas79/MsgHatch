@@ -82,8 +82,8 @@ public sealed partial class TenantEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.OK, new TenantEntryResponse("north", "North shops", null, 1, TenantTestHost.Now)),
-            (response.StatusCode, JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(Ct), TenantEndpointJson.Default.TenantEntryResponse)));
+            (HttpStatusCode.OK, new TenantEntryResponse { Tenant = "north", DisplayName = "North shops", Description = null, Revision = 1, LastModifiedAtUtc = TenantTestHost.Now }),
+            (response.StatusCode, JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(Ct), TenantResponseJson.Default.TenantEntryResponse)));
     }
 
     [Fact]
@@ -126,8 +126,8 @@ public sealed partial class TenantEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.OK, new TenantEntryResponse("north", "Shops", null, 1, TenantTestHost.Now)),
-            (response.StatusCode, JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(Ct), TenantEndpointJson.Default.TenantEntryResponse)));
+            (HttpStatusCode.OK, new TenantEntryResponse { Tenant = "north", DisplayName = "Shops", Description = null, Revision = 1, LastModifiedAtUtc = TenantTestHost.Now }),
+            (response.StatusCode, JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(Ct), TenantResponseJson.Default.TenantEntryResponse)));
     }
 
     [Fact]
@@ -153,8 +153,12 @@ public sealed partial class TenantEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.OK, new TenantPageResponse([new TenantEntryResponse("b", "Shops", null, 1, TenantTestHost.Now)], "b")),
-            (response.StatusCode, JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(Ct), TenantEndpointJson.Default.TenantPageResponse)));
+            (HttpStatusCode.OK, new TenantPageResponse
+            {
+                Items = [new TenantEntryResponse { Tenant = "b", DisplayName = "Shops", Description = null, Revision = 1, LastModifiedAtUtc = TenantTestHost.Now }],
+                Next = "b",
+            }),
+            (response.StatusCode, JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(Ct), TenantResponseJson.Default.TenantPageResponse)));
     }
 
     [Theory]

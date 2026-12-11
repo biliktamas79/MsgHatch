@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
+using MsgHatch.Api.Contracts;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Traffic;
 
@@ -31,9 +32,9 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
         return Task.CompletedTask;
     }
 
-    /// <summary>Gives the tenants and the companies that the caller may watch.</summary>
+    /// <summary>Gives the tenants and the companies that the caller may watch, as body records (D550).</summary>
     /// <returns>The scopes of the caller, the traffic with no tenant last.</returns>
-    public async Task<IReadOnlyList<TrafficScope>> GetScopes()
+    public async Task<IReadOnlyList<TrafficScopeResponse>> GetScopes()
     {
         var scopes = await queries.GetScopesAsync(Context.ConnectionAborted);
         if (scopes.IsFailure)
@@ -48,7 +49,7 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
 
         var caller = Context.User ?? _anonymous;
         var ct = Context.ConnectionAborted;
-        List<TrafficScope> allowed = [];
+        List<TrafficScopeResponse> allowed = [];
         foreach (var scope in scopes.Value)
         {
             var canWatchTenant = scope.CanWatchTenant && await canWatch(caller, scope.Tenant, null, ct);
@@ -63,7 +64,7 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
 
             if (canWatchTenant || companies.Count > 0)
             {
-                allowed.Add(new TrafficScope { Tenant = scope.Tenant, CanWatchTenant = canWatchTenant, Companies = companies });
+                allowed.Add(new TrafficScopeResponse { Tenant = scope.Tenant, CanWatchTenant = canWatchTenant, Companies = companies });
             }
         }
 
@@ -71,14 +72,14 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
     }
 
     /// <summary>
-    /// Streams the kept seconds of a scope, and then each closed second, until the caller ends the stream. A transient
-    /// error of the queries does not end the stream.
+    /// Streams the kept seconds of a scope, and then each closed second, as body records (D550), until the caller ends the
+    /// stream. A transient error of the queries does not end the stream.
     /// </summary>
     /// <param name="tenant">The tenant, or null for the traffic with no tenant.</param>
     /// <param name="company">The company, or null for the whole tenant.</param>
     /// <param name="ct">The token of the stream.</param>
     /// <returns>The seconds of the scope.</returns>
-    public async IAsyncEnumerable<TrafficSecond> Watch(string? tenant, string? company, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<TrafficSecondResponse> Watch(string? tenant, string? company, [EnumeratorCancellation] CancellationToken ct)
     {
         if (TrafficRules.CheckScope(tenant, company) is { } invalid)
         {
@@ -103,7 +104,7 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
             {
                 if (!item.IsFailure)
                 {
-                    yield return item.Value;
+                    yield return TrafficSecondResponse.From(item.Value);
                 }
                 else if (!item.Failure.Type.IsTransient)
                 {

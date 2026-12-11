@@ -11,15 +11,15 @@ public sealed class SubscriptionPageAndCountResponseUnitTests(ScenarioRegistry s
 {
     public static TheoryData<string, SubscriptionPageResponse> InvalidPageRows => new()
     {
-        { "no list of items", new SubscriptionPageResponse(null!, null) },
-        { "a null item", new SubscriptionPageResponse([null!], null) },
+        { "no list of items", new SubscriptionPageResponse { Items = null!, Next = null } },
+        { "a null item", new SubscriptionPageResponse { Items = [null!], Next = null } },
     };
 
     public static TheoryData<string, SubscriptionCountResponse> InvalidCountRows => new()
     {
-        { "a message type that is not a name", new SubscriptionCountResponse("1B", SubscriptionLevel.User, 1) },
-        { "an unknown level", new SubscriptionCountResponse("B", (SubscriptionLevel)9, 1) },
-        { "a count of 0", new SubscriptionCountResponse("B", SubscriptionLevel.User, 0) },
+        { "a message type that is not a name", new SubscriptionCountResponse { MessageType = "1B", Level = SubscriptionLevel.User, Count = 1 } },
+        { "an unknown level", new SubscriptionCountResponse { MessageType = "B", Level = (SubscriptionLevel)9, Count = 1 } },
+        { "a count of 0", new SubscriptionCountResponse { MessageType = "B", Level = SubscriptionLevel.User, Count = 0 } },
     };
 
     [Fact]

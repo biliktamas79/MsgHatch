@@ -274,7 +274,7 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         await _host.Manager.Received(1).PreviewTemplateAsync(_lookup with { Scope = companyId }, text, Arg.Any<CancellationToken>());
-        var body = await response.Content.ReadFromJsonAsync(TemplateEndpointJson.Default.IReadOnlyListTemplatePreviewResponse, Ct);
+        var body = await response.Content.ReadFromJsonAsync(TemplateResponseJson.Default.IReadOnlyListTemplatePreviewResponse, Ct);
         Assert.Equal(
             (HttpStatusCode.OK, "Email:A: Rendelés Minta, Sms:A: <p>Minta</p>"),
             (response.StatusCode, string.Join(", ", body!.Select(static preview => $"{preview.Registration}: {preview.Text}"))));

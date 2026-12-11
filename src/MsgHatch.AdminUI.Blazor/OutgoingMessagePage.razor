@@ -70,7 +70,7 @@
                                 <td>@publishTry.TryNumber</td>
                                 <td class="text-nowrap">@DeliveryTexts.TimeOf(publishTry.StartedAtUtc)</td>
                                 <td class="text-nowrap">@DeliveryTexts.TimeOf(publishTry.FinishedAtUtc)</td>
-                                <td>@publishTry.Outcome</td>
+                                <td>@EnumTexts.TextOf(publishTry.Outcome)</td>
                                 <td class="text-break">
                                     @publishTry.ProviderMessageId
                                     @if (publishTry.ProviderResponse is { } providerResponse)

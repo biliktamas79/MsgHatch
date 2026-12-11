@@ -39,9 +39,16 @@ internal static class RegistryTexts
         : type.DisabledChannels.Contains(channel) ? "Disabled on this channel"
         : "Enabled";
 
-    /// <summary>Gives the reason of a down state (D279): the error name or "Errors" for errors, and "Paused" for a person.</summary>
-    public static string ReasonOf(ChannelDownReason reason, string? errorName) =>
-        reason == ChannelDownReason.Operator ? "Paused" : errorName ?? "Errors";
+    /// <summary>
+    /// Gives the reason of a down state (D279): the error name or "Errors" for errors, "Paused" for a person, and "Unknown" for
+    /// a reason that the enum does not define (D549).
+    /// </summary>
+    public static string ReasonOf(ChannelDownReason reason, string? errorName) => reason switch
+    {
+        ChannelDownReason.Operator => "Paused",
+        ChannelDownReason.Errors => errorName ?? "Errors",
+        _ => EnumTexts.Unknown,
+    };
 
     /// <summary>
     /// Gives the start of the current state of a channel in UTC and the time since then, with the previous state and its
@@ -51,12 +58,12 @@ internal static class RegistryTexts
     public static string SinceOf(RegistryChannel channel, DateTime nowUtc) =>
         channel.Current is not { } current ? "No down state recorded"
         : current is { PreviousKind: { } previousKind, PreviousDuration: { } previousDuration }
-            ? $"{TimeOf(current.SinceUtc)} ({DurationOf(nowUtc - current.SinceUtc)}), after {previousKind} for {DurationOf(previousDuration)}"
+            ? $"{TimeOf(current.SinceUtc)} ({DurationOf(nowUtc - current.SinceUtc)}), after {EnumTexts.TextOf(previousKind)} for {DurationOf(previousDuration)}"
             : $"{TimeOf(current.SinceUtc)} ({DurationOf(nowUtc - current.SinceUtc)})";
 
     /// <summary>Gives the previous state of a row and its duration, for example "Down for 4 min", or nothing for the version 1.</summary>
     public static string PreviousOf(ChannelState row) =>
-        row is { PreviousKind: { } kind, PreviousDuration: { } duration } ? $"{kind} for {DurationOf(duration)}" : string.Empty;
+        row is { PreviousKind: { } kind, PreviousDuration: { } duration } ? $"{EnumTexts.TextOf(kind)} for {DurationOf(duration)}" : string.Empty;
 
     /// <summary>
     /// Gives the result of a channel check (D283): "healthy" or the error name of the check, and the new state or "The state

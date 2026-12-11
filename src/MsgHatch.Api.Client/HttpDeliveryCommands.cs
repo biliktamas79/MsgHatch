@@ -24,20 +24,26 @@ internal sealed class HttpDeliveryCommands(DeliveryApi api, TenantKey key) : IDe
         DeliveryRules.CheckGlobalAction(key) ?? await api.ResumeChannelAsync(channel.Name, ct).ConfigureAwait(false);
 
     public async ValueTask<FailureOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct) =>
-        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : await api.RetryReceivedAsync(InboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false);
+        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : ResultOf(await api.RetryReceivedAsync(InboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false));
 
     public async ValueTask<FailureOr<DeliveryActionResult>> CancelReceivedAsync(InboxQuery query, CancellationToken ct) =>
-        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : await api.CancelReceivedAsync(InboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false);
+        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : ResultOf(await api.CancelReceivedAsync(InboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false));
 
     public async ValueTask<FailureOr<DeliveryActionResult>> RetryOutgoingAsync(OutboxQuery query, CancellationToken ct) =>
-        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : await api.RetryOutgoingAsync(OutboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false);
+        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : ResultOf(await api.RetryOutgoingAsync(OutboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false));
 
     public async ValueTask<FailureOr<DeliveryActionResult>> CancelOutgoingAsync(OutboxQuery query, CancellationToken ct) =>
-        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : await api.CancelOutgoingAsync(OutboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false);
+        DeliveryRules.CheckBulkAction(query) is { } invalid ? invalid : ResultOf(await api.CancelOutgoingAsync(OutboxFilterRequest.From(query), Tenant, ct).ConfigureAwait(false));
 
     public async ValueTask<FailureOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct) =>
-        DeliveryRules.CheckGlobalAction(key) is { } invalid ? invalid : await api.DeleteTestDataAsync(ct).ConfigureAwait(false);
+        DeliveryRules.CheckGlobalAction(key) is { } invalid ? invalid : DeletedOf(await api.DeleteTestDataAsync(ct).ConfigureAwait(false));
 
     public async ValueTask<FailureOr<DeletedMessages>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
-        DeliveryRules.CheckPurge(key, finishedBeforeUtc, maxCount) is { } invalid ? invalid : await api.PurgeAsync(new PurgeRequest(finishedBeforeUtc, maxCount), ct).ConfigureAwait(false);
+        DeliveryRules.CheckPurge(key, finishedBeforeUtc, maxCount) is { } invalid ? invalid : DeletedOf(await api.PurgeAsync(new PurgeRequest(finishedBeforeUtc, maxCount), ct).ConfigureAwait(false));
+
+    private static FailureOr<DeliveryActionResult> ResultOf(FailureOr<DeliveryActionResponse> response) =>
+        response.ThenIfSuccess(static body => FailureOr<DeliveryActionResult>.ForValue(body.ToResult()));
+
+    private static FailureOr<DeletedMessages> DeletedOf(FailureOr<DeletedMessagesResponse> response) =>
+        response.ThenIfSuccess(static body => FailureOr<DeletedMessages>.ForValue(body.ToDeletedMessages()));
 }

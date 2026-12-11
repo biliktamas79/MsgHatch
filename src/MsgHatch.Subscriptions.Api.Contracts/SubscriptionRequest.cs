@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
@@ -10,7 +9,10 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// The body of <c>POST {prefix}</c> and <c>PUT {prefix}/{id}</c>: a subscription draft, and for the update the revision that
 /// the caller read (section 4.17). The <c>/me</c> routes ignore the owner fields, and use the signed-in user (D154).
 /// </summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="MessageType">The message type.</param>
 /// <param name="Kind">A channel subscription or an opt-out.</param>
 /// <param name="Level">The level of the owner. The routes with no <c>/me</c> need it.</param>
@@ -30,7 +32,6 @@ namespace MsgHatch.Subscriptions.Api.Contracts;
 /// <see cref="JsonChannelSettings"/>, and for a caller that gives none: the server then reads the settings with the newest
 /// settings type of the channel.
 /// </param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SubscriptionRequest(
     string MessageType,
     SubscriptionKind Kind,
@@ -128,7 +129,10 @@ public sealed partial record SubscriptionRecipientsBody(RecipientKind Kind, [pro
         return new SubscriptionRecipientsBody(recipients.Kind, [.. recipients.Users.Select(static user => user.Value)]);
     }
 
-    /// <summary>Gives the recipients of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
+    /// <summary>
+    /// Gives the recipients of a request body. An unknown kind, and a value that is not valid, give
+    /// <see cref="FailureTypes.SerializationFailed"/> (D228, D549).
+    /// </summary>
     /// <returns>The recipients, or an error.</returns>
     public FailureOr<SubscriptionRecipients> ToRecipients()
     {
@@ -138,13 +142,23 @@ public sealed partial record SubscriptionRecipientsBody(RecipientKind Kind, [pro
             RecipientKind.ScopeUsers when users.Count == 0 => SubscriptionRecipients.ScopeUsers,
             RecipientKind.Company when users.Count == 0 => SubscriptionRecipients.Company,
             RecipientKind.Addresses when users.Count == 0 => SubscriptionRecipients.Addresses,
-            RecipientKind.NamedUsers => NamedUsersOf(users),
+            RecipientKind.NamedUsers => UsersOf(users).ThenIfSuccess(static ids => FailureOr<SubscriptionRecipients>.ForValue(SubscriptionRecipients.ForUsers(ids))),
             _ => WireValues.Invalid(
                 $"The recipients must be ScopeUsers, Company, or Addresses with no users, or NamedUsers. They are {Kind} with {users.Count} users."),
         };
     }
 
-    private static FailureOr<SubscriptionRecipients> NamedUsersOf(IReadOnlyList<string> users)
+    /// <summary>
+    /// Gives the recipients of a response body. An unknown kind gives the recipients of this kind with the users of the body,
+    /// for example the kind -1 of a name that a newer server wrote (D549). A known kind follows <see cref="ToRecipients"/>.
+    /// </summary>
+    /// <returns>The recipients, or an error.</returns>
+    public FailureOr<SubscriptionRecipients> ToRecipientsOfAResponse() =>
+        Kind is RecipientKind.ScopeUsers or RecipientKind.Company or RecipientKind.Addresses or RecipientKind.NamedUsers
+            ? ToRecipients()
+            : UsersOf(Users ?? []).ThenIfSuccess(ids => FailureOr<SubscriptionRecipients>.ForValue(new SubscriptionRecipients(Kind, ids)));
+
+    private static FailureOr<IReadOnlyList<Domain.Identity.UserId>> UsersOf(IReadOnlyList<string> users)
     {
         var ids = new Domain.Identity.UserId[users.Count];
         for (var index = 0; index < users.Count; index++)
@@ -158,6 +172,6 @@ public sealed partial record SubscriptionRecipientsBody(RecipientKind Kind, [pro
             ids[index] = id.Value;
         }
 
-        return SubscriptionRecipients.ForUsers(ids);
+        return ids;
     }
 }

@@ -4,11 +4,16 @@ using MsgHatch.Domain.Persistence;
 namespace MsgHatch.Subscriptions.Api.Contracts;
 
 /// <summary>One page of the subscriptions in the body of <c>GET {prefix}</c> (D377).</summary>
-/// <param name="Items">The subscriptions of the page, in the order of the id.</param>
-/// <param name="Next">The id of the last subscription, the cursor of the next page, or null for the last page.</param>
 [Equatable]
-public sealed partial record SubscriptionPageResponse([property: SequenceEquality] IReadOnlyList<SubscriptionResponse> Items, Guid? Next)
+public sealed partial record SubscriptionPageResponse
 {
+    /// <summary>The subscriptions of the page, in the order of the id.</summary>
+    [SequenceEquality]
+    public required IReadOnlyList<SubscriptionResponse> Items { get; init; }
+
+    /// <summary>The id of the last subscription, the cursor of the next page, or null for the last page.</summary>
+    public required Guid? Next { get; init; }
+
     /// <summary>Gives the body of a page (D228).</summary>
     /// <param name="page">The page.</param>
     /// <param name="registry">The content type registry, which gives the JSON of the settings types.</param>
@@ -17,7 +22,7 @@ public sealed partial record SubscriptionPageResponse([property: SequenceEqualit
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(registry);
-        return new SubscriptionPageResponse([.. page.Items.Select(subscription => SubscriptionResponse.From(subscription, registry))], page.Next);
+        return new SubscriptionPageResponse { Items = [.. page.Items.Select(subscription => SubscriptionResponse.From(subscription, registry))], Next = page.Next };
     }
 
     /// <summary>

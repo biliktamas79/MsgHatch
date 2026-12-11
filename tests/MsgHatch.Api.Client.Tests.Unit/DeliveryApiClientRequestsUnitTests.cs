@@ -258,6 +258,22 @@ public sealed class DeliveryApiClientRequestsUnitTests
         Assert.Equal((row, FailureTypes.SerializationFailed), (row, page.Failure?.Type));
     }
 
+    [Fact]
+    public async Task GetOutgoingMessagesAsync_ResponseWithAnUnknownStatus_GivesTheMessageWithTheStatusMinus1()
+    {
+        // Arrange
+        const string json =
+            """{"items":[{"delivery":{"id":"7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31","status":"Archived","tryCount":1,"maxTryCount":8,"createdAtUtc":"2030-01-01T00:00:00Z","lastTryAtUtc":null,"nextTryAtUtc":"2030-01-01T00:00:00Z","leaseUntilUtc":null,"expiresAtUtc":null,"lastError":null,"claimCount":0},"sourceMessageId":"0b6c1e2f-3a4d-4e5f-8a9b-0c1d2e3f4a5b","tenant":null,"type":"OrderShipped","channel":"Email","target":{"kind":"User","id":"1"},"contentType":"Email:OrderShippedEmail","contentVersion":1,"flags":"None"}],"next":null}"""; // DeliveryStatus has no Archived
+        await using var provider = AProvider(new StubHandler(HttpStatusCode.OK, json));
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var page = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
+
+        // Assert
+        Assert.Equal((_id, (DeliveryStatus)(-1)), (page.Value.Items[0].Delivery.Id, page.Value.Items[0].Delivery.Status));
+    }
+
     private static ServiceProvider AProvider(StubHandler handler) =>
         TestHost.CreateServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.None)
             .UseDeliveryApiClient(HttpRegistryHost.BaseAddress, http => http.ConfigurePrimaryHttpMessageHandler(() => handler)).Services.Build();

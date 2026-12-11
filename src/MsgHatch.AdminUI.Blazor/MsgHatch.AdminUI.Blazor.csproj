@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\ReadOnlyDictionaryComparer.cs" Link="Shared\ReadOnlyDictionaryComparer.cs" />
+    <Compile Include="..\Shared\EnumTexts.cs" Link="Shared\EnumTexts.cs" />
   </ItemGroup>
 
 </Project>

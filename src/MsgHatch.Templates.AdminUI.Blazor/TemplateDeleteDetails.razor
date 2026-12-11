@@ -23,5 +23,5 @@
     /// <param name="lookup">The template to delete.</param>
     /// <returns>For example <c>Do you want to delete the subject (PlainText) template of Requests in en?</c>.</returns>
     internal static string QuestionOf(TemplateLookup lookup) =>
-        $"Do you want to delete the {lookup.Part} ({lookup.Kind}) template of {lookup.Type.Name} in {lookup.Language}?";
+        $"Do you want to delete the {lookup.Part} ({EnumTexts.TextOf(lookup.Kind)}) template of {lookup.Type.Name} in {lookup.Language}?";
 }

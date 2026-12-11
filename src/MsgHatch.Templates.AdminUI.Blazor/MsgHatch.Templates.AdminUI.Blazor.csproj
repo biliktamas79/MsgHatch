@@ -15,4 +15,8 @@
     <ProjectReference Include="..\MsgHatch.AdminUI.Blazor\MsgHatch.AdminUI.Blazor.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\EnumTexts.cs" Link="Shared\EnumTexts.cs" />
+  </ItemGroup>
+
 </Project>

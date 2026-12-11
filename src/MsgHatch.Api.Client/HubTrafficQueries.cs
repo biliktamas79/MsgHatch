@@ -38,7 +38,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
             var connection = Connect();
             await using var connectionDisposal = connection.ConfigureAwait(false);
             await connection.StartAsync(ct).ConfigureAwait(false);
-            return ScopesOf(await connection.InvokeAsync<IReadOnlyList<TrafficScope>?>(TrafficHubNames.GetScopes, ct).ConfigureAwait(false));
+            return ScopesOf(await connection.InvokeAsync<IReadOnlyList<TrafficScopeResponse>?>(TrafficHubNames.GetScopes, ct).ConfigureAwait(false));
         }
         catch (Exception exception)
         {
@@ -65,7 +65,7 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
             var failure = await StartAsync(connection, ct).ConfigureAwait(false);
             if (failure is null)
             {
-                var seconds = connection.StreamAsync<TrafficSecond>(TrafficHubNames.Watch, tenant, company, ct).GetAsyncEnumerator(ct);
+                var seconds = connection.StreamAsync<TrafficSecondResponse>(TrafficHubNames.Watch, tenant, company, ct).GetAsyncEnumerator(ct);
                 await using var secondsDisposal = seconds.ConfigureAwait(false);
                 (TrafficSecond? Second, Failure? Failure) next;
                 while ((next = await NextAsync(seconds, ct).ConfigureAwait(false)).Second is { } second)
@@ -117,11 +117,14 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
             .AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default))
             .Build();
 
-    /// <summary>A null list or a null item is an answer that the contract of the hub does not allow (H-17 of D385).</summary>
-    private static FailureOr<IReadOnlyList<TrafficScope>> ScopesOf(IReadOnlyList<TrafficScope>? scopes) =>
-        scopes is null || scopes.Any(static scope => scope is null)
+    /// <summary>
+    /// Maps the scopes of the hub to the domain type (D550). A null list or a null item is an answer that the contract of the
+    /// hub does not allow (H-17 of D385).
+    /// </summary>
+    private static FailureOr<IReadOnlyList<TrafficScope>> ScopesOf(IReadOnlyList<TrafficScopeResponse>? scopes) =>
+        scopes is null
             ? new Failure(FailureTypes.SerializationFailed, "The traffic hub must give a list of scopes with no null item. It gave the JSON null.")
-            : FailureOr<IReadOnlyList<TrafficScope>>.ForValue(scopes);
+            : ApiResults.All(FailureOr<IReadOnlyList<TrafficScopeResponse>>.ForValue(scopes), static scope => scope.ToScope());
 
     private static async ValueTask<Failure?> StartAsync(HubConnection connection, CancellationToken ct)
     {
@@ -136,12 +139,21 @@ internal sealed class HubTrafficQueries(TrafficApiClientOptions options, Action<
         }
     }
 
-    /// <summary>Reads the next second, or gives the error that ended the stream, or neither at the end of the stream.</summary>
-    private static async ValueTask<(TrafficSecond? Second, Failure? Failure)> NextAsync(IAsyncEnumerator<TrafficSecond> seconds, CancellationToken ct)
+    /// <summary>
+    /// Reads the next second and maps it to the domain type (D550), or gives the error that ended the stream or a second that
+    /// the contract does not allow, or neither at the end of the stream.
+    /// </summary>
+    private static async ValueTask<(TrafficSecond? Second, Failure? Failure)> NextAsync(IAsyncEnumerator<TrafficSecondResponse> seconds, CancellationToken ct)
     {
         try
         {
-            return await seconds.MoveNextAsync().ConfigureAwait(false) ? (seconds.Current, null) : (null, null);
+            if (!await seconds.MoveNextAsync().ConfigureAwait(false))
+            {
+                return (null, null);
+            }
+
+            var second = seconds.Current?.ToSecond() ?? new Failure(FailureTypes.SerializationFailed, "The traffic hub must give a second, not the JSON null.");
+            return second.IsFailure ? (null, second.Failure) : (second.Value, null);
         }
         catch (Exception exception)
         {

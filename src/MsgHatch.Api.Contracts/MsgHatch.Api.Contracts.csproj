@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\StrictEnumConverter.cs" Link="Shared\StrictEnumConverter.cs" />
+    <Compile Include="..\Shared\TolerantEnumConverter.cs" Link="Shared\TolerantEnumConverter.cs" />
   </ItemGroup>
 
 </Project>

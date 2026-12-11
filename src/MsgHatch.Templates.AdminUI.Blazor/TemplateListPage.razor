@@ -61,7 +61,7 @@
             <td>@entry.Lookup.Language</td>
             <td>@(entry.Lookup.Scope ?? "All companies")</td>
             <td>@entry.Lookup.Part</td>
-            <td>@entry.Lookup.Kind</td>
+            <td>@EnumTexts.TextOf(entry.Lookup.Kind)</td>
             <td>@VersionTexts.Of(entry.Version, entry.VersionText)</td>
             <td class="text-end text-nowrap">
                 <a class="btn btn-sm btn-outline-secondary" data-action="view" href="@TemplateAdminRoutes.View(entry.Lookup).TrimStart('/')">View</a>
@@ -99,7 +99,7 @@
                         @for (var index = 0; index < parts.Value.Count; index++)
                         {
                             var part = parts.Value[index];
-                            <option value="@index">@part.Type.Name / @part.Part.Name / @part.Part.Kind</option>
+                            <option value="@index">@part.Type.Name / @part.Part.Name / @EnumTexts.TextOf(part.Part.Kind)</option>
                         }
                     </select>
                 </div>

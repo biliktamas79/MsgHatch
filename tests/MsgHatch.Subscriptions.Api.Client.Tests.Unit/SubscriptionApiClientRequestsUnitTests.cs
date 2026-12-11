@@ -233,6 +233,22 @@ public sealed class SubscriptionApiClientRequestsUnitTests
                 wrapper.Any(static record => record.GetStructuredStateValue("UserId") == userId)));
     }
 
+    [Fact]
+    public async Task UpdateAsync_DraftWithTheKindMinus1_GivesSerializationFailedAndSendsNoRequest()
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, "{}");
+        await using var provider = ClientOn(handler);
+        await using var scope = provider.CreateAsyncScope();
+        var draft = Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), (SubscriptionKind)(-1)); // the kind of an unknown name in a response
+
+        // Act
+        var updated = await Commands(scope.ServiceProvider).UpdateAsync(Scenario.S6.Id, 1, draft, Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.SerializationFailed, 0), (updated.Failure?.Type, handler.Uris.Count));
+    }
+
     private static ServiceProvider ClientOn(StubHandler handler)
     {
         var services = new ServiceCollection();

@@ -30,7 +30,7 @@ public sealed class ChannelAndMessageTypeResponseUnitTests(ScenarioRegistry scen
     public void ToChannelDescriptor_ChannelWithNoSettingsTypeInTheRegistry_GivesTheSettingsTypeChannelSettings()
     {
         // Arrange
-        var response = new ChannelResponse("Sms", "SMS", ChannelFeatures.None, Description: null, Enabled: true);
+        var response = new ChannelResponse { Id = "Sms", Name = "SMS", Features = ChannelFeatures.None, Description = null, Enabled = true };
 
         // Act
         var descriptor = response.ToChannelDescriptor(scenario.Registry);
@@ -43,7 +43,7 @@ public sealed class ChannelAndMessageTypeResponseUnitTests(ScenarioRegistry scen
     public void ToChannelDescriptor_IdThatIsNotAName_GivesSerializationFailed()
     {
         // Arrange
-        var response = new ChannelResponse("S-m-s", "SMS", ChannelFeatures.None, Description: null, Enabled: true);
+        var response = new ChannelResponse { Id = "S-m-s", Name = "SMS", Features = ChannelFeatures.None, Description = null, Enabled = true };
 
         // Act
         var descriptor = response.ToChannelDescriptor(scenario.Registry);
@@ -73,7 +73,7 @@ public sealed class ChannelAndMessageTypeResponseUnitTests(ScenarioRegistry scen
     public void ToMessageTypeState_NameThatIsNotValid_GivesSerializationFailed(string messageType, string channel)
     {
         // Arrange
-        var response = new MessageTypeResponse(messageType, [channel], []);
+        var response = new MessageTypeResponse { MessageType = messageType, Channels = [channel], AppliedSubscriptions = [] };
 
         // Act
         var state = response.ToMessageTypeState(scenario.Registry);

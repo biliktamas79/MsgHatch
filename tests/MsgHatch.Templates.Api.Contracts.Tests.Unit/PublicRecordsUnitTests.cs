@@ -8,7 +8,7 @@ public sealed class PublicRecordsUnitTests
 {
     public static TheoryData<string, object, object> EqualRecordRows => new()
     {
-        { "part response", new TemplatePartResponse("A", "Body", TemplatePartKind.Html, ["liquid"], false), new TemplatePartResponse("A", "Body", TemplatePartKind.Html, ["liquid"], false) },
+        { "part response", APartResponse(), APartResponse() },
     };
 
     [Fact]
@@ -34,4 +34,7 @@ public sealed class PublicRecordsUnitTests
         // Assert
         Assert.Equal((row, true, true), (row, equal, first.GetHashCode() == second.GetHashCode()));
     }
+
+    private static TemplatePartResponse APartResponse() =>
+        new() { MessageType = "A", Part = "Body", Kind = TemplatePartKind.Html, Engines = ["liquid"], HasSample = false };
 }

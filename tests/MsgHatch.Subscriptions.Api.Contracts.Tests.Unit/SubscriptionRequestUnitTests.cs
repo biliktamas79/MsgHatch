@@ -135,7 +135,7 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
 
         // Act
         var request = SubscriptionRequest.From(draft, scenario.Registry);
-        var json = JsonSerializer.Serialize(request, SubscriptionEndpointJson.Default.SubscriptionRequest);
+        var json = JsonSerializer.Serialize(request, SubscriptionRequestJson.Default.SubscriptionRequest);
 
         // Assert
         using var written = JsonDocument.Parse(json);
@@ -162,12 +162,28 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
     }
 
     [Fact]
-    public void ToRecipients_UnknownKind_GivesSerializationFailed()
+    public void ToRecipients_UnknownKindOfARequest_GivesSerializationFailed()
     {
+        // Arrange
+        var body = new SubscriptionRecipientsBody((RecipientKind)(-1), ["7"]); // the kind of an unknown name
+
         // Act
-        var recipients = new SubscriptionRecipientsBody((RecipientKind)9).ToRecipients();
+        var recipients = body.ToRecipients();
 
         // Assert
         Assert.Equal(FailureTypes.SerializationFailed.Code, recipients.Failure?.Type.Code);
+    }
+
+    [Fact]
+    public void ToRecipientsOfAResponse_UnknownKind_KeepsTheValueMinus1()
+    {
+        // Arrange
+        var body = new SubscriptionRecipientsBody((RecipientKind)(-1), ["7"]); // the kind of an unknown name
+
+        // Act
+        var recipients = body.ToRecipientsOfAResponse();
+
+        // Assert
+        Assert.Equal(new SubscriptionRecipients((RecipientKind)(-1), [new UserId("7")]), recipients.Value);
     }
 }

@@ -115,12 +115,13 @@ public sealed class TrafficHubHost : IAsyncDisposable
 
     /// <summary>
     /// Starts a SignalR client with long polling through the test server, with the JSON of the client of
-    /// <c>MsgHatch.Api.Client</c>, which reads an outcome as a string and as a number. A client with no role is not signed in.
+    /// <c>MsgHatch.Api.Client</c>, or with the default JSON of SignalR, which reads each type with reflection. A client with
+    /// no role is not signed in.
     /// </summary>
-    public async Task<HubConnection> ConnectAsync(string? role, string? tenant = null, string? company = null)
+    public async Task<HubConnection> ConnectAsync(string? role, string? tenant = null, string? company = null, bool withTheJsonOfTheClient = true)
     {
         var server = _app.GetTestServer();
-        var connection = new HubConnectionBuilder()
+        var builder = new HubConnectionBuilder()
             .WithUrl(new Uri(server.BaseAddress, "hubs/traffic"), options =>
             {
                 options.Transports = HttpTransportType.LongPolling;
@@ -128,9 +129,10 @@ public sealed class TrafficHubHost : IAsyncDisposable
                 AddHeader(options, _roleHeader, role);
                 AddHeader(options, _tenantHeader, tenant);
                 AddHeader(options, _companyHeader, company);
-            })
-            .AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default))
-            .Build();
+            });
+        var connection = (withTheJsonOfTheClient
+            ? builder.AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default))
+            : builder).Build();
         await connection.StartAsync(Ct);
         return connection;
     }

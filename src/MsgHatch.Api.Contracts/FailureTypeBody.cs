@@ -6,11 +6,17 @@ namespace MsgHatch.Api.Contracts;
 /// The wire form of a <see cref="FailureType"/>: the extension member <c>errorType</c> of the problem details of an HTTP
 /// API (D233). The code is the identity of the type (D238).
 /// </summary>
-/// <param name="Code">The code of the type.</param>
-/// <param name="Name">The name of the type.</param>
-/// <param name="IsTransient">True when a later try of the same operation can succeed.</param>
-public sealed record FailureTypeBody(int Code, string Name, bool IsTransient)
+public sealed record FailureTypeBody
 {
+    /// <summary>The code of the type.</summary>
+    public required int Code { get; init; }
+
+    /// <summary>The name of the type.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>True when a later try of the same operation can succeed.</summary>
+    public required bool IsTransient { get; init; }
+
     /// <summary>Gives the wire form of a type.</summary>
     /// <param name="type">The type.</param>
     /// <returns>The body.</returns>
@@ -18,7 +24,7 @@ public sealed record FailureTypeBody(int Code, string Name, bool IsTransient)
     public static FailureTypeBody From(FailureType type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return new FailureTypeBody(type.Code, type.Name, type.IsTransient);
+        return new FailureTypeBody { Code = type.Code, Name = type.Name, IsTransient = type.IsTransient };
     }
 
     /// <summary>

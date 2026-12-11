@@ -23,10 +23,13 @@ public sealed class TemplateBodiesUnitTests
     public void TemplateEntryResponse_Serialize_WritesTheVersionAsAString_D374()
     {
         // Arrange
-        var response = new TemplateEntryResponse("OrderShipped", "hu", null, "subject", TemplatePartKind.PlainText, 638_000_000_000_000_001);
+        var response = new TemplateEntryResponse
+        {
+            MessageType = "OrderShipped", Language = "hu", CompanyId = null, Part = "subject", Kind = TemplatePartKind.PlainText, Version = 638_000_000_000_000_001,
+        };
 
         // Act
-        var json = JsonSerializer.Serialize(response, TemplateEndpointJson.Default.TemplateEntryResponse);
+        var json = JsonSerializer.Serialize(response, TemplateResponseJson.Default.TemplateEntryResponse);
 
         // Assert
         Assert.Equal(
@@ -38,10 +41,14 @@ public sealed class TemplateBodiesUnitTests
     public void TemplateResponse_Serialize_WritesTheVersionAsAString_D374()
     {
         // Arrange
-        var response = new TemplateResponse("OrderShipped", "hu", null, "subject", TemplatePartKind.PlainText, 638_000_000_000_000_001, "Text");
+        var response = new TemplateResponse
+        {
+            MessageType = "OrderShipped", Language = "hu", CompanyId = null, Part = "subject", Kind = TemplatePartKind.PlainText, Version = 638_000_000_000_000_001,
+            Text = "Text",
+        };
 
         // Act
-        var json = JsonSerializer.Serialize(response, TemplateEndpointJson.Default.TemplateResponse);
+        var json = JsonSerializer.Serialize(response, TemplateResponseJson.Default.TemplateResponse);
 
         // Assert
         Assert.Contains("\"version\":\"638000000000000001\"", json, StringComparison.Ordinal);
@@ -53,7 +60,7 @@ public sealed class TemplateBodiesUnitTests
     public void TemplateSaveRequest_Deserialize_StringOrNumber_ReadsTheSameVersion_D374(string json)
     {
         // Act
-        var request = JsonSerializer.Deserialize(json, TemplateEndpointJson.Default.TemplateSaveRequest);
+        var request = JsonSerializer.Deserialize(json, TemplateRequestJson.Default.TemplateSaveRequest);
 
         // Assert
         Assert.Equal(638_000_000_000_000_001, request?.Version);
@@ -77,7 +84,7 @@ public sealed class TemplateBodiesUnitTests
     public void ToEntry_ValueThatIsNotValid_GivesSerializationFailed(string row, string messageType, string? companyId, string part)
     {
         // Arrange
-        var response = new TemplateEntryResponse(messageType, "hu", companyId, part, TemplatePartKind.PlainText, 5);
+        var response = new TemplateEntryResponse { MessageType = messageType, Language = "hu", CompanyId = companyId, Part = part, Kind = TemplatePartKind.PlainText, Version = 5 };
 
         // Act
         var entry = response.ToEntry();
@@ -109,7 +116,7 @@ public sealed class TemplateBodiesUnitTests
     public void ToSource_TwoLookupsOfOtherCompanies_GiveTwoIds()
     {
         // Arrange
-        var acme = new TemplateResponse("OrderShipped", "hu", "acme-1", "subject", TemplatePartKind.PlainText, 5, "A");
+        var acme = new TemplateResponse { MessageType = "OrderShipped", Language = "hu", CompanyId = "acme-1", Part = "subject", Kind = TemplatePartKind.PlainText, Version = 5, Text = "A" };
         var globex = acme with { CompanyId = "globex" };
         var shared = acme with { CompanyId = null };
 
@@ -139,7 +146,7 @@ public sealed class TemplateBodiesUnitTests
     public void ToIssue_PositionBelow1_GivesSerializationFailed(int line, int column)
     {
         // Act
-        var issue = new TemplateIssueResponse("An issue.", line, column).ToIssue();
+        var issue = new TemplateIssueResponse { Message = "An issue.", Line = line, Column = column }.ToIssue();
 
         // Assert
         Assert.Equal(FailureTypes.SerializationFailed.Code, issue.Failure?.Type.Code);
@@ -181,7 +188,7 @@ public sealed class TemplateBodiesUnitTests
     public void ToPreview_EmptyRegistrationOrNullText_GivesSerializationFailed(string registration, string? text)
     {
         // Act
-        var preview = new TemplatePreviewResponse(registration, text!).ToPreview();
+        var preview = new TemplatePreviewResponse { Registration = registration, Text = text! }.ToPreview();
 
         // Assert
         Assert.Equal(FailureTypes.SerializationFailed.Code, preview.Failure?.Type.Code);
@@ -193,7 +200,7 @@ public sealed class TemplateBodiesUnitTests
     public void ToPartInfo_NameThatIsNotValid_GivesSerializationFailed(string messageType, string part)
     {
         // Act
-        var info = new TemplatePartResponse(messageType, part, TemplatePartKind.Html, ["liquid"], HasSample: false).ToPartInfo();
+        var info = new TemplatePartResponse { MessageType = messageType, Part = part, Kind = TemplatePartKind.Html, Engines = ["liquid"], HasSample = false }.ToPartInfo();
 
         // Assert
         Assert.Equal(FailureTypes.SerializationFailed.Code, info.Failure?.Type.Code);

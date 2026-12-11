@@ -24,7 +24,8 @@ namespace MsgHatch.Subscriptions.AspNetCore;
 internal sealed class SubscriptionRoutes(
     Func<ClaimsPrincipal, UserId?>? signedInUser, Func<ClaimsPrincipal, TenantId?>? signedInTenant, IReadOnlySet<ChannelId>? signedInChannels)
 {
-    private static readonly SubscriptionEndpointJson _json = SubscriptionEndpointJson.Default;
+    private static readonly SubscriptionRequestJson _requests = SubscriptionRequestJson.Default;
+    private static readonly SubscriptionResponseJson _responses = SubscriptionResponseJson.Default;
 
     public void MapTo(RouteGroupBuilder group)
     {
@@ -49,7 +50,7 @@ internal sealed class SubscriptionRoutes(
             return Problem(key.Failure);
         }
 
-        var request = RequestValues.VerificationRequestOf(await ReadAsync(context, _json.RoutingVerificationBody));
+        var request = RequestValues.VerificationRequestOf(await ReadAsync(context, _requests.RoutingVerificationBody));
         if (request.IsFailure)
         {
             return Problem(request.Failure);
@@ -60,14 +61,14 @@ internal sealed class SubscriptionRoutes(
         return Json(
             await verifier.VerifyAsync(request.Value, context.RequestAborted),
             report => RoutingVerificationResponse.From(report, registry),
-            _json.RoutingVerificationResponse);
+            _responses.RoutingVerificationResponse);
     }
 
     private Task<IResult> GetChannelsAsync(HttpContext context) =>
         RunAsync(context, async caller => Json(
             await caller.Queries.GetChannelsAsync(context.RequestAborted),
             channels => [.. channels.Where(channel => caller.Allows(channel.Id)).Select(ChannelResponse.From)],
-            _json.IReadOnlyListChannelResponse));
+            _responses.IReadOnlyListChannelResponse));
 
     private Task<IResult> GetMessageTypesAsync(HttpContext context, string? messageType, string? companyId, string? userId) =>
         RunAsync(context, async caller =>
@@ -76,7 +77,7 @@ internal sealed class SubscriptionRoutes(
             return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.GetMessageTypesAsync(query.Value, context.RequestAborted),
                 states => [.. states.Select(state => MessageTypeResponse.From(state, caller.Registry))],
-                _json.IReadOnlyListMessageTypeResponse);
+                _responses.IReadOnlyListMessageTypeResponse);
         });
 
     private Task<IResult> GetSubscriptionsAsync(
@@ -87,7 +88,7 @@ internal sealed class SubscriptionRoutes(
             return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.GetSubscriptionsAsync(query.Value, context.RequestAborted),
                 page => SubscriptionPageResponse.From(page, caller.Registry),
-                _json.SubscriptionPageResponse);
+                _responses.SubscriptionPageResponse);
         });
 
     private Task<IResult> CountSubscriptionsAsync(
@@ -98,19 +99,19 @@ internal sealed class SubscriptionRoutes(
             return query.IsFailure ? Problem(query.Failure) : Json(
                 await caller.Queries.CountSubscriptionsAsync(query.Value, context.RequestAborted),
                 static counts => [.. counts.Select(SubscriptionCountResponse.From)],
-                _json.IReadOnlyListSubscriptionCountResponse);
+                _responses.IReadOnlyListSubscriptionCountResponse);
         });
 
     private Task<IResult> GetSubscriptionAsync(HttpContext context, Guid id) =>
         RunAsync(context, async caller => Json(
             await caller.GetOwnedAsync(id, context.RequestAborted),
             subscription => SubscriptionResponse.From(subscription, caller.Registry),
-            _json.SubscriptionResponse));
+            _responses.SubscriptionResponse));
 
     private Task<IResult> CreateAsync(HttpContext context) =>
         RunAsync(context, async caller =>
         {
-            var draft = caller.DraftOf(await ReadAsync(context, _json.SubscriptionRequest));
+            var draft = caller.DraftOf(await ReadAsync(context, _requests.SubscriptionRequest));
             if (draft.IsFailure)
             {
                 return Problem(draft.Failure);
@@ -124,13 +125,13 @@ internal sealed class SubscriptionRoutes(
 
             context.Response.Headers.Location = caller.LocationOf(context.Request, created.Value.Id);
             return TypedResults.Json(
-                SubscriptionResponse.From(created.Value, caller.Registry), _json.SubscriptionResponse, statusCode: StatusCodes.Status201Created);
+                SubscriptionResponse.From(created.Value, caller.Registry), _responses.SubscriptionResponse, statusCode: StatusCodes.Status201Created);
         });
 
     private Task<IResult> UpdateAsync(HttpContext context, Guid id) =>
         RunAsync(context, async caller =>
         {
-            var request = await ReadAsync(context, _json.SubscriptionRequest);
+            var request = await ReadAsync(context, _requests.SubscriptionRequest);
             var draft = caller.DraftOf(request);
             if (draft.IsFailure)
             {
@@ -145,7 +146,7 @@ internal sealed class SubscriptionRoutes(
             return await caller.OwnerErrorAsync(id, context.RequestAborted) is { } ownerError ? Problem(ownerError) : Json(
                 await caller.Commands.UpdateAsync(id, revision, draft.Value, context.RequestAborted),
                 subscription => SubscriptionResponse.From(subscription, caller.Registry),
-                _json.SubscriptionResponse);
+                _responses.SubscriptionResponse);
         });
 
     private Task<IResult> DeleteAsync(HttpContext context, Guid id) =>

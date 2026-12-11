@@ -1,5 +1,4 @@
 using System.Text.Json;
-using MsgHatch.Domain.Traffic;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Api.Contracts.Tests.Unit;
@@ -17,7 +16,7 @@ public sealed class ReadmeUnitTests
     public void Serialize_ReadmeTraffic_WritesTheSecondWithCamelCaseNames()
     {
         // Arrange
-        var second = new TrafficSecond
+        var second = new TrafficSecondResponse
         {
             Tenant = "north",
             Company = null,
@@ -28,7 +27,7 @@ public sealed class ReadmeUnitTests
 
         // Act
         #region readme:traffic
-        var json = JsonSerializer.Serialize(second, TrafficHubJson.Default.TrafficSecond);
+        var json = JsonSerializer.Serialize(second, TrafficHubJson.Default.TrafficSecondResponse);
         #endregion
 
         // Assert

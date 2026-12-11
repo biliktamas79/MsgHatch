@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Routing;
@@ -6,20 +5,27 @@ using MsgHatch.Domain.Routing;
 namespace MsgHatch.Api.Contracts;
 
 /// <summary>The body of <c>POST {prefix}/channels/{channel}/pause</c> (section 4.19, D291).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="Note">The text of the person, at most 500 characters, or null.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PauseRequest(string? Note = null);
 
 /// <summary>The body of <c>POST {prefix}/purge</c> (D128, D291).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="FinishedBeforeUtc">The time before which a message must finish, in UTC.</param>
 /// <param name="MaxCount">The maximum number of messages of the inbox and of the outbox, 1 to 10,000 (D484).</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PurgeRequest(DateTime FinishedBeforeUtc, int MaxCount);
 
 /// <summary>The body of <c>POST {prefix}/inbox/retry</c> and <c>POST {prefix}/inbox/cancel</c>: the filters of the query (D291).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="Ids">The ids, or null.</param>
 /// <param name="Status">The status, or null.</param>
 /// <param name="MessageType">The message type, or null.</param>
@@ -28,7 +34,6 @@ public sealed record PurgeRequest(DateTime FinishedBeforeUtc, int MaxCount);
 /// <param name="DueBeforeUtc">Matches only the pending messages whose next try time is before it, or null.</param>
 /// <param name="IncludeTest">True also matches the test messages.</param>
 [Equatable]
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial record InboxFilterRequest(
     [property: SequenceEquality] IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, DateTime? CreatedFromUtc = null,
     DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null, bool IncludeTest = false)
@@ -49,7 +54,10 @@ public sealed partial record InboxFilterRequest(
 }
 
 /// <summary>The body of <c>POST {prefix}/outbox/retry</c> and <c>POST {prefix}/outbox/cancel</c>: the filters of the query (D291).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="Ids">The ids, or null.</param>
 /// <param name="Status">The status, or null.</param>
 /// <param name="MessageType">The message type, or null.</param>
@@ -62,7 +70,6 @@ public sealed partial record InboxFilterRequest(
 /// <param name="DueBeforeUtc">Matches only the pending messages whose next try time is before it, or null.</param>
 /// <param name="IncludeTest">True also matches the test messages.</param>
 [Equatable]
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial record OutboxFilterRequest(
     [property: SequenceEquality] IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, string? MessageType = null, string? Channel = null,
     DeliveryTargetKind? TargetKind = null, string? TargetId = null, Guid? SourceMessageId = null, DateTime? CreatedFromUtc = null,

@@ -8,8 +8,7 @@ MsgHatch.Api.Contracts.ChannelCheckResponse.Changed.get -> bool
 MsgHatch.Api.Contracts.ChannelCheckResponse.Changed.init -> void
 MsgHatch.Api.Contracts.ChannelCheckResponse.Channel.get -> string!
 MsgHatch.Api.Contracts.ChannelCheckResponse.Channel.init -> void
-MsgHatch.Api.Contracts.ChannelCheckResponse.ChannelCheckResponse(string! Channel, int? ErrorCode, string? ErrorName, bool Changed) -> void
-MsgHatch.Api.Contracts.ChannelCheckResponse.Deconstruct(out string! Channel, out int? ErrorCode, out string? ErrorName, out bool Changed) -> void
+MsgHatch.Api.Contracts.ChannelCheckResponse.ChannelCheckResponse() -> void
 MsgHatch.Api.Contracts.ChannelCheckResponse.Equals(MsgHatch.Api.Contracts.ChannelCheckResponse? other) -> bool
 MsgHatch.Api.Contracts.ChannelCheckResponse.ErrorCode.get -> int?
 MsgHatch.Api.Contracts.ChannelCheckResponse.ErrorCode.init -> void
@@ -18,8 +17,7 @@ MsgHatch.Api.Contracts.ChannelCheckResponse.ErrorName.init -> void
 MsgHatch.Api.Contracts.ChannelCheckResponse.ToCheck() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.ChannelCheck!>
 MsgHatch.Api.Contracts.ChannelDownResponse
 MsgHatch.Api.Contracts.ChannelDownResponse.<Clone>$() -> MsgHatch.Api.Contracts.ChannelDownResponse!
-MsgHatch.Api.Contracts.ChannelDownResponse.ChannelDownResponse(MsgHatch.Domain.Dispatch.ChannelDownReason Reason, System.DateTime SinceUtc, System.DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note) -> void
-MsgHatch.Api.Contracts.ChannelDownResponse.Deconstruct(out MsgHatch.Domain.Dispatch.ChannelDownReason Reason, out System.DateTime SinceUtc, out System.DateTime? NextCheckAtUtc, out int? ErrorCode, out string? ErrorName, out string? Note) -> void
+MsgHatch.Api.Contracts.ChannelDownResponse.ChannelDownResponse() -> void
 MsgHatch.Api.Contracts.ChannelDownResponse.Equals(MsgHatch.Api.Contracts.ChannelDownResponse? other) -> bool
 MsgHatch.Api.Contracts.ChannelDownResponse.ErrorCode.get -> int?
 MsgHatch.Api.Contracts.ChannelDownResponse.ErrorCode.init -> void
@@ -51,8 +49,7 @@ MsgHatch.Api.Contracts.ChannelEntryResponse
 MsgHatch.Api.Contracts.ChannelEntryResponse.<Clone>$() -> MsgHatch.Api.Contracts.ChannelEntryResponse!
 MsgHatch.Api.Contracts.ChannelEntryResponse.Channel.get -> string!
 MsgHatch.Api.Contracts.ChannelEntryResponse.Channel.init -> void
-MsgHatch.Api.Contracts.ChannelEntryResponse.ChannelEntryResponse(string! Channel, string? DisplayName, string? Description, bool Enabled, int Revision, System.DateTime LastModifiedAtUtc) -> void
-MsgHatch.Api.Contracts.ChannelEntryResponse.Deconstruct(out string! Channel, out string? DisplayName, out string? Description, out bool Enabled, out int Revision, out System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Api.Contracts.ChannelEntryResponse.ChannelEntryResponse() -> void
 MsgHatch.Api.Contracts.ChannelEntryResponse.Description.get -> string?
 MsgHatch.Api.Contracts.ChannelEntryResponse.Description.init -> void
 MsgHatch.Api.Contracts.ChannelEntryResponse.DisplayName.get -> string?
@@ -69,8 +66,7 @@ MsgHatch.Api.Contracts.ChannelStateResponse
 MsgHatch.Api.Contracts.ChannelStateResponse.<Clone>$() -> MsgHatch.Api.Contracts.ChannelStateResponse!
 MsgHatch.Api.Contracts.ChannelStateResponse.Channel.get -> string!
 MsgHatch.Api.Contracts.ChannelStateResponse.Channel.init -> void
-MsgHatch.Api.Contracts.ChannelStateResponse.ChannelStateResponse(string! Channel, int Version, MsgHatch.Domain.Dispatch.ChannelStateKind Kind, System.DateTime SinceUtc, MsgHatch.Domain.Dispatch.ChannelStateKind? PreviousKind, long? PreviousDurationMs, MsgHatch.Domain.Dispatch.ChannelDownReason? Reason, System.DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note) -> void
-MsgHatch.Api.Contracts.ChannelStateResponse.Deconstruct(out string! Channel, out int Version, out MsgHatch.Domain.Dispatch.ChannelStateKind Kind, out System.DateTime SinceUtc, out MsgHatch.Domain.Dispatch.ChannelStateKind? PreviousKind, out long? PreviousDurationMs, out MsgHatch.Domain.Dispatch.ChannelDownReason? Reason, out System.DateTime? NextCheckAtUtc, out int? ErrorCode, out string? ErrorName, out string? Note) -> void
+MsgHatch.Api.Contracts.ChannelStateResponse.ChannelStateResponse() -> void
 MsgHatch.Api.Contracts.ChannelStateResponse.Equals(MsgHatch.Api.Contracts.ChannelStateResponse? other) -> bool
 MsgHatch.Api.Contracts.ChannelStateResponse.ErrorCode.get -> int?
 MsgHatch.Api.Contracts.ChannelStateResponse.ErrorCode.init -> void
@@ -95,8 +91,7 @@ MsgHatch.Api.Contracts.ChannelStateResponse.Version.get -> int
 MsgHatch.Api.Contracts.ChannelStateResponse.Version.init -> void
 MsgHatch.Api.Contracts.ChannelStatusResponse
 MsgHatch.Api.Contracts.ChannelStatusResponse.<Clone>$() -> MsgHatch.Api.Contracts.ChannelStatusResponse!
-MsgHatch.Api.Contracts.ChannelStatusResponse.ChannelStatusResponse(string! Id, string! Name, MsgHatch.Domain.Routing.ChannelFeatures Features, string? Description, bool Enabled, MsgHatch.Api.Contracts.ChannelDownResponse? Down, int Pending, int PendingTest, System.DateTime? OldestDueAtUtc) -> void
-MsgHatch.Api.Contracts.ChannelStatusResponse.Deconstruct(out string! Id, out string! Name, out MsgHatch.Domain.Routing.ChannelFeatures Features, out string? Description, out bool Enabled, out MsgHatch.Api.Contracts.ChannelDownResponse? Down, out int Pending, out int PendingTest, out System.DateTime? OldestDueAtUtc) -> void
+MsgHatch.Api.Contracts.ChannelStatusResponse.ChannelStatusResponse() -> void
 MsgHatch.Api.Contracts.ChannelStatusResponse.Description.get -> string?
 MsgHatch.Api.Contracts.ChannelStatusResponse.Description.init -> void
 MsgHatch.Api.Contracts.ChannelStatusResponse.Down.get -> MsgHatch.Api.Contracts.ChannelDownResponse?
@@ -117,16 +112,72 @@ MsgHatch.Api.Contracts.ChannelStatusResponse.Pending.init -> void
 MsgHatch.Api.Contracts.ChannelStatusResponse.PendingTest.get -> int
 MsgHatch.Api.Contracts.ChannelStatusResponse.PendingTest.init -> void
 MsgHatch.Api.Contracts.ChannelStatusResponse.ToStatus() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.ChannelStatus!>
-MsgHatch.Api.Contracts.DeliveryEndpointJson
-MsgHatch.Api.Contracts.DeliveryEndpointJson.DeliveryEndpointJson() -> void
-MsgHatch.Api.Contracts.DeliveryEndpointJson.DeliveryEndpointJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Api.Contracts.DeletedMessagesResponse
+MsgHatch.Api.Contracts.DeletedMessagesResponse.<Clone>$() -> MsgHatch.Api.Contracts.DeletedMessagesResponse!
+MsgHatch.Api.Contracts.DeletedMessagesResponse.DeletedMessagesResponse() -> void
+MsgHatch.Api.Contracts.DeletedMessagesResponse.Equals(MsgHatch.Api.Contracts.DeletedMessagesResponse? other) -> bool
+MsgHatch.Api.Contracts.DeletedMessagesResponse.InboxMessages.get -> int
+MsgHatch.Api.Contracts.DeletedMessagesResponse.InboxMessages.init -> void
+MsgHatch.Api.Contracts.DeletedMessagesResponse.OutboxMessages.get -> int
+MsgHatch.Api.Contracts.DeletedMessagesResponse.OutboxMessages.init -> void
+MsgHatch.Api.Contracts.DeletedMessagesResponse.ToDeletedMessages() -> MsgHatch.Domain.Management.DeletedMessages
+MsgHatch.Api.Contracts.DeliveryActionResponse
+MsgHatch.Api.Contracts.DeliveryActionResponse.<Clone>$() -> MsgHatch.Api.Contracts.DeliveryActionResponse!
+MsgHatch.Api.Contracts.DeliveryActionResponse.Changed.get -> int
+MsgHatch.Api.Contracts.DeliveryActionResponse.Changed.init -> void
+MsgHatch.Api.Contracts.DeliveryActionResponse.DeliveryActionResponse() -> void
+MsgHatch.Api.Contracts.DeliveryActionResponse.Equals(MsgHatch.Api.Contracts.DeliveryActionResponse? other) -> bool
+MsgHatch.Api.Contracts.DeliveryActionResponse.Matched.get -> int
+MsgHatch.Api.Contracts.DeliveryActionResponse.Matched.init -> void
+MsgHatch.Api.Contracts.DeliveryActionResponse.ToResult() -> MsgHatch.Domain.Management.DeliveryActionResult
+MsgHatch.Api.Contracts.DeliveryRequestJson
+MsgHatch.Api.Contracts.DeliveryRequestJson.DeliveryRequestJson() -> void
+MsgHatch.Api.Contracts.DeliveryRequestJson.DeliveryRequestJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Api.Contracts.DeliveryResponseJson
+MsgHatch.Api.Contracts.DeliveryResponseJson.DeliveryResponseJson() -> void
+MsgHatch.Api.Contracts.DeliveryResponseJson.DeliveryResponseJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Api.Contracts.DeliveryStateBody
+MsgHatch.Api.Contracts.DeliveryStateBody.<Clone>$() -> MsgHatch.Api.Contracts.DeliveryStateBody!
+MsgHatch.Api.Contracts.DeliveryStateBody.ClaimCount.get -> int
+MsgHatch.Api.Contracts.DeliveryStateBody.ClaimCount.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.CreatedAtUtc.get -> System.DateTime
+MsgHatch.Api.Contracts.DeliveryStateBody.CreatedAtUtc.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.DeliveryStateBody() -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.Equals(MsgHatch.Api.Contracts.DeliveryStateBody? other) -> bool
+MsgHatch.Api.Contracts.DeliveryStateBody.ExpiresAtUtc.get -> System.DateTime?
+MsgHatch.Api.Contracts.DeliveryStateBody.ExpiresAtUtc.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.Id.get -> System.Guid
+MsgHatch.Api.Contracts.DeliveryStateBody.Id.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.LastError.get -> string?
+MsgHatch.Api.Contracts.DeliveryStateBody.LastError.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.LastTryAtUtc.get -> System.DateTime?
+MsgHatch.Api.Contracts.DeliveryStateBody.LastTryAtUtc.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.LeaseUntilUtc.get -> System.DateTime?
+MsgHatch.Api.Contracts.DeliveryStateBody.LeaseUntilUtc.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.MaxTryCount.get -> int
+MsgHatch.Api.Contracts.DeliveryStateBody.MaxTryCount.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.NextTryAtUtc.get -> System.DateTime
+MsgHatch.Api.Contracts.DeliveryStateBody.NextTryAtUtc.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus
+MsgHatch.Api.Contracts.DeliveryStateBody.Status.init -> void
+MsgHatch.Api.Contracts.DeliveryStateBody.ToState() -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Api.Contracts.DeliveryStateBody.TryCount.get -> int
+MsgHatch.Api.Contracts.DeliveryStateBody.TryCount.init -> void
+MsgHatch.Api.Contracts.DeliveryTargetBody
+MsgHatch.Api.Contracts.DeliveryTargetBody.<Clone>$() -> MsgHatch.Api.Contracts.DeliveryTargetBody!
+MsgHatch.Api.Contracts.DeliveryTargetBody.DeliveryTargetBody() -> void
+MsgHatch.Api.Contracts.DeliveryTargetBody.Equals(MsgHatch.Api.Contracts.DeliveryTargetBody? other) -> bool
+MsgHatch.Api.Contracts.DeliveryTargetBody.Id.get -> string!
+MsgHatch.Api.Contracts.DeliveryTargetBody.Id.init -> void
+MsgHatch.Api.Contracts.DeliveryTargetBody.Kind.get -> MsgHatch.Domain.Routing.DeliveryTargetKind
+MsgHatch.Api.Contracts.DeliveryTargetBody.Kind.init -> void
+MsgHatch.Api.Contracts.DeliveryTargetBody.ToTarget() -> MsgHatch.Domain.Routing.DeliveryTarget
 MsgHatch.Api.Contracts.FailureTypeBody
 MsgHatch.Api.Contracts.FailureTypeBody.<Clone>$() -> MsgHatch.Api.Contracts.FailureTypeBody!
 MsgHatch.Api.Contracts.FailureTypeBody.Code.get -> int
 MsgHatch.Api.Contracts.FailureTypeBody.Code.init -> void
-MsgHatch.Api.Contracts.FailureTypeBody.Deconstruct(out int Code, out string! Name, out bool IsTransient) -> void
 MsgHatch.Api.Contracts.FailureTypeBody.Equals(MsgHatch.Api.Contracts.FailureTypeBody? other) -> bool
-MsgHatch.Api.Contracts.FailureTypeBody.FailureTypeBody(int Code, string! Name, bool IsTransient) -> void
+MsgHatch.Api.Contracts.FailureTypeBody.FailureTypeBody() -> void
 MsgHatch.Api.Contracts.FailureTypeBody.IsTransient.get -> bool
 MsgHatch.Api.Contracts.FailureTypeBody.IsTransient.init -> void
 MsgHatch.Api.Contracts.FailureTypeBody.Name.get -> string!
@@ -157,9 +208,8 @@ MsgHatch.Api.Contracts.MessageCountResponse.Channel.get -> string?
 MsgHatch.Api.Contracts.MessageCountResponse.Channel.init -> void
 MsgHatch.Api.Contracts.MessageCountResponse.Count.get -> int
 MsgHatch.Api.Contracts.MessageCountResponse.Count.init -> void
-MsgHatch.Api.Contracts.MessageCountResponse.Deconstruct(out string! Type, out string? Channel, out MsgHatch.Domain.Delivery.DeliveryStatus Status, out bool Test, out int Count, out System.DateTime? OldestDueAtUtc) -> void
 MsgHatch.Api.Contracts.MessageCountResponse.Equals(MsgHatch.Api.Contracts.MessageCountResponse? other) -> bool
-MsgHatch.Api.Contracts.MessageCountResponse.MessageCountResponse(string! Type, string? Channel, MsgHatch.Domain.Delivery.DeliveryStatus Status, bool Test, int Count, System.DateTime? OldestDueAtUtc) -> void
+MsgHatch.Api.Contracts.MessageCountResponse.MessageCountResponse() -> void
 MsgHatch.Api.Contracts.MessageCountResponse.OldestDueAtUtc.get -> System.DateTime?
 MsgHatch.Api.Contracts.MessageCountResponse.OldestDueAtUtc.init -> void
 MsgHatch.Api.Contracts.MessageCountResponse.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus
@@ -171,11 +221,10 @@ MsgHatch.Api.Contracts.MessageCountResponse.Type.get -> string!
 MsgHatch.Api.Contracts.MessageCountResponse.Type.init -> void
 MsgHatch.Api.Contracts.MessagePageResponse<T>
 MsgHatch.Api.Contracts.MessagePageResponse<T>.<Clone>$() -> MsgHatch.Api.Contracts.MessagePageResponse<T>!
-MsgHatch.Api.Contracts.MessagePageResponse<T>.Deconstruct(out System.Collections.Generic.IReadOnlyList<T>! Items, out string? Next) -> void
 MsgHatch.Api.Contracts.MessagePageResponse<T>.Equals(MsgHatch.Api.Contracts.MessagePageResponse<T>? other) -> bool
 MsgHatch.Api.Contracts.MessagePageResponse<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
 MsgHatch.Api.Contracts.MessagePageResponse<T>.Items.init -> void
-MsgHatch.Api.Contracts.MessagePageResponse<T>.MessagePageResponse(System.Collections.Generic.IReadOnlyList<T>! Items, string? Next) -> void
+MsgHatch.Api.Contracts.MessagePageResponse<T>.MessagePageResponse() -> void
 MsgHatch.Api.Contracts.MessagePageResponse<T>.Next.get -> string?
 MsgHatch.Api.Contracts.MessagePageResponse<T>.Next.init -> void
 MsgHatch.Api.Contracts.MessageTypeEntryRequest
@@ -195,7 +244,6 @@ MsgHatch.Api.Contracts.MessageTypeEntryRequest.Revision.get -> int
 MsgHatch.Api.Contracts.MessageTypeEntryRequest.Revision.init -> void
 MsgHatch.Api.Contracts.MessageTypeEntryResponse
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.<Clone>$() -> MsgHatch.Api.Contracts.MessageTypeEntryResponse!
-MsgHatch.Api.Contracts.MessageTypeEntryResponse.Deconstruct(out string! Type, out string? DisplayName, out string? Description, out bool Enabled, out System.Collections.Generic.IReadOnlyList<string!>! DisabledChannels, out int Revision, out System.DateTime LastModifiedAtUtc) -> void
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.Description.get -> string?
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.Description.init -> void
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.DisabledChannels.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -207,7 +255,7 @@ MsgHatch.Api.Contracts.MessageTypeEntryResponse.Enabled.init -> void
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.Equals(MsgHatch.Api.Contracts.MessageTypeEntryResponse? other) -> bool
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.LastModifiedAtUtc.get -> System.DateTime
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.LastModifiedAtUtc.init -> void
-MsgHatch.Api.Contracts.MessageTypeEntryResponse.MessageTypeEntryResponse(string! Type, string? DisplayName, string? Description, bool Enabled, System.Collections.Generic.IReadOnlyList<string!>! DisabledChannels, int Revision, System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Api.Contracts.MessageTypeEntryResponse.MessageTypeEntryResponse() -> void
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.Revision.get -> int
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.Revision.init -> void
 MsgHatch.Api.Contracts.MessageTypeEntryResponse.ToEntry() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Routing.MessageTypeEntry!>
@@ -242,15 +290,14 @@ MsgHatch.Api.Contracts.OutboxFilterRequest.TargetKind.get -> MsgHatch.Domain.Rou
 MsgHatch.Api.Contracts.OutboxFilterRequest.TargetKind.init -> void
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.<Clone>$() -> MsgHatch.Api.Contracts.OutgoingMessageDetailResponse!
-MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Deconstruct(out MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse! Summary, out System.Text.Json.JsonElement? Trace, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>! Tries) -> void
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Equals(MsgHatch.Api.Contracts.OutgoingMessageDetailResponse? other) -> bool
-MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.OutgoingMessageDetailResponse(MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse! Summary, System.Text.Json.JsonElement? Trace, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>! Tries) -> void
+MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.OutgoingMessageDetailResponse() -> void
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Summary.get -> MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse!
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Summary.init -> void
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.ToDetail() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.OutgoingMessageDetail!>
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Trace.get -> System.Text.Json.JsonElement?
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Trace.init -> void
-MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Tries.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry!>!
+MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Tries.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.PublishTryBody!>!
 MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.Tries.init -> void
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.<Clone>$() -> MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse!
@@ -260,22 +307,36 @@ MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.ContentType.get -> string!
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.ContentType.init -> void
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.ContentVersion.get -> int
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.ContentVersion.init -> void
-MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Deconstruct(out MsgHatch.Domain.Delivery.DeliveryState Delivery, out System.Guid SourceMessageId, out string? Tenant, out string! Type, out string! Channel, out MsgHatch.Domain.Routing.DeliveryTarget Target, out string! ContentType, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
-MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Delivery.get -> MsgHatch.Api.Contracts.DeliveryStateBody!
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Delivery.init -> void
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Equals(MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse? other) -> bool
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Flags.init -> void
-MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.OutgoingMessageSummaryResponse(MsgHatch.Domain.Delivery.DeliveryState Delivery, System.Guid SourceMessageId, string? Tenant, string! Type, string! Channel, MsgHatch.Domain.Routing.DeliveryTarget Target, string! ContentType, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
+MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.OutgoingMessageSummaryResponse() -> void
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.SourceMessageId.get -> System.Guid
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.SourceMessageId.init -> void
-MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget
+MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Target.get -> MsgHatch.Api.Contracts.DeliveryTargetBody!
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Target.init -> void
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Tenant.get -> string?
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Tenant.init -> void
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.ToSummary() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.OutgoingMessageSummary!>
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Type.get -> string!
 MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Type.init -> void
+MsgHatch.Api.Contracts.OutgoingTrafficBody
+MsgHatch.Api.Contracts.OutgoingTrafficBody.<Clone>$() -> MsgHatch.Api.Contracts.OutgoingTrafficBody!
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Channel.get -> string!
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Channel.init -> void
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Equals(MsgHatch.Api.Contracts.OutgoingTrafficBody? other) -> bool
+MsgHatch.Api.Contracts.OutgoingTrafficBody.MessageType.get -> string!
+MsgHatch.Api.Contracts.OutgoingTrafficBody.MessageType.init -> void
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Outcome.get -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Outcome.init -> void
+MsgHatch.Api.Contracts.OutgoingTrafficBody.OutgoingTrafficBody() -> void
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Test.get -> bool
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Test.init -> void
+MsgHatch.Api.Contracts.OutgoingTrafficBody.ToTraffic() -> MsgHatch.Domain.Traffic.OutgoingTraffic!
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Tries.get -> long
+MsgHatch.Api.Contracts.OutgoingTrafficBody.Tries.init -> void
 MsgHatch.Api.Contracts.PauseRequest
 MsgHatch.Api.Contracts.PauseRequest.<Clone>$() -> MsgHatch.Api.Contracts.PauseRequest!
 MsgHatch.Api.Contracts.PauseRequest.Deconstruct(out string? Note) -> void
@@ -283,6 +344,31 @@ MsgHatch.Api.Contracts.PauseRequest.Equals(MsgHatch.Api.Contracts.PauseRequest? 
 MsgHatch.Api.Contracts.PauseRequest.Note.get -> string?
 MsgHatch.Api.Contracts.PauseRequest.Note.init -> void
 MsgHatch.Api.Contracts.PauseRequest.PauseRequest(string? Note = null) -> void
+MsgHatch.Api.Contracts.PublishTryBody
+MsgHatch.Api.Contracts.PublishTryBody.<Clone>$() -> MsgHatch.Api.Contracts.PublishTryBody!
+MsgHatch.Api.Contracts.PublishTryBody.Equals(MsgHatch.Api.Contracts.PublishTryBody? other) -> bool
+MsgHatch.Api.Contracts.PublishTryBody.ErrorCode.get -> int?
+MsgHatch.Api.Contracts.PublishTryBody.ErrorCode.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.ErrorMessage.get -> string?
+MsgHatch.Api.Contracts.PublishTryBody.ErrorMessage.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.ErrorName.get -> string?
+MsgHatch.Api.Contracts.PublishTryBody.ErrorName.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.FinishedAtUtc.get -> System.DateTime
+MsgHatch.Api.Contracts.PublishTryBody.FinishedAtUtc.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.Outcome.get -> MsgHatch.Domain.Delivery.PublishOutcome
+MsgHatch.Api.Contracts.PublishTryBody.Outcome.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.OutgoingMessageId.get -> System.Guid
+MsgHatch.Api.Contracts.PublishTryBody.OutgoingMessageId.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.ProviderMessageId.get -> string?
+MsgHatch.Api.Contracts.PublishTryBody.ProviderMessageId.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.ProviderResponse.get -> string?
+MsgHatch.Api.Contracts.PublishTryBody.ProviderResponse.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.PublishTryBody() -> void
+MsgHatch.Api.Contracts.PublishTryBody.StartedAtUtc.get -> System.DateTime
+MsgHatch.Api.Contracts.PublishTryBody.StartedAtUtc.init -> void
+MsgHatch.Api.Contracts.PublishTryBody.ToTry() -> MsgHatch.Domain.Delivery.PublishTry!
+MsgHatch.Api.Contracts.PublishTryBody.TryNumber.get -> int
+MsgHatch.Api.Contracts.PublishTryBody.TryNumber.init -> void
 MsgHatch.Api.Contracts.PurgeRequest
 MsgHatch.Api.Contracts.PurgeRequest.<Clone>$() -> MsgHatch.Api.Contracts.PurgeRequest!
 MsgHatch.Api.Contracts.PurgeRequest.Deconstruct(out System.DateTime FinishedBeforeUtc, out int MaxCount) -> void
@@ -296,23 +382,34 @@ MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.<Clone>$() -> MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse!
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.ContentVersion.get -> int
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.ContentVersion.init -> void
-MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Deconstruct(out MsgHatch.Domain.Delivery.DeliveryState Delivery, out string? Tenant, out string! Type, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
-MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Delivery.get -> MsgHatch.Api.Contracts.DeliveryStateBody!
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Delivery.init -> void
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Equals(MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse? other) -> bool
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Flags.init -> void
-MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.ReceivedMessageSummaryResponse(MsgHatch.Domain.Delivery.DeliveryState Delivery, string? Tenant, string! Type, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
+MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.ReceivedMessageSummaryResponse() -> void
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Tenant.get -> string?
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Tenant.init -> void
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.ToSummary() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.ReceivedMessageSummary!>
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Type.get -> string!
 MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Type.init -> void
+MsgHatch.Api.Contracts.ReceivedTrafficBody
+MsgHatch.Api.Contracts.ReceivedTrafficBody.<Clone>$() -> MsgHatch.Api.Contracts.ReceivedTrafficBody!
+MsgHatch.Api.Contracts.ReceivedTrafficBody.Equals(MsgHatch.Api.Contracts.ReceivedTrafficBody? other) -> bool
+MsgHatch.Api.Contracts.ReceivedTrafficBody.FailedTries.get -> long
+MsgHatch.Api.Contracts.ReceivedTrafficBody.FailedTries.init -> void
+MsgHatch.Api.Contracts.ReceivedTrafficBody.MessageType.get -> string!
+MsgHatch.Api.Contracts.ReceivedTrafficBody.MessageType.init -> void
+MsgHatch.Api.Contracts.ReceivedTrafficBody.Processed.get -> long
+MsgHatch.Api.Contracts.ReceivedTrafficBody.Processed.init -> void
+MsgHatch.Api.Contracts.ReceivedTrafficBody.ReceivedTrafficBody() -> void
+MsgHatch.Api.Contracts.ReceivedTrafficBody.Test.get -> bool
+MsgHatch.Api.Contracts.ReceivedTrafficBody.Test.init -> void
+MsgHatch.Api.Contracts.ReceivedTrafficBody.ToTraffic() -> MsgHatch.Domain.Traffic.ReceivedTraffic!
 MsgHatch.Api.Contracts.RegistryChannelResponse
 MsgHatch.Api.Contracts.RegistryChannelResponse.<Clone>$() -> MsgHatch.Api.Contracts.RegistryChannelResponse!
 MsgHatch.Api.Contracts.RegistryChannelResponse.Current.get -> MsgHatch.Api.Contracts.ChannelStateResponse?
 MsgHatch.Api.Contracts.RegistryChannelResponse.Current.init -> void
-MsgHatch.Api.Contracts.RegistryChannelResponse.Deconstruct(out string! Id, out string! Name, out string? Description, out MsgHatch.Domain.Routing.ChannelFeatures Features, out bool Enabled, out int Revision, out MsgHatch.Api.Contracts.ChannelStateResponse? Current, out MsgHatch.Api.Contracts.ChannelEntryResponse? Entry) -> void
 MsgHatch.Api.Contracts.RegistryChannelResponse.Description.get -> string?
 MsgHatch.Api.Contracts.RegistryChannelResponse.Description.init -> void
 MsgHatch.Api.Contracts.RegistryChannelResponse.Enabled.get -> bool
@@ -326,18 +423,14 @@ MsgHatch.Api.Contracts.RegistryChannelResponse.Id.get -> string!
 MsgHatch.Api.Contracts.RegistryChannelResponse.Id.init -> void
 MsgHatch.Api.Contracts.RegistryChannelResponse.Name.get -> string!
 MsgHatch.Api.Contracts.RegistryChannelResponse.Name.init -> void
-MsgHatch.Api.Contracts.RegistryChannelResponse.RegistryChannelResponse(string! Id, string! Name, string? Description, MsgHatch.Domain.Routing.ChannelFeatures Features, bool Enabled, int Revision, MsgHatch.Api.Contracts.ChannelStateResponse? Current = null, MsgHatch.Api.Contracts.ChannelEntryResponse? Entry = null) -> void
+MsgHatch.Api.Contracts.RegistryChannelResponse.RegistryChannelResponse() -> void
 MsgHatch.Api.Contracts.RegistryChannelResponse.Revision.get -> int
 MsgHatch.Api.Contracts.RegistryChannelResponse.Revision.init -> void
 MsgHatch.Api.Contracts.RegistryChannelResponse.ToChannel() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.RegistryChannel!>
-MsgHatch.Api.Contracts.RegistryEndpointJson
-MsgHatch.Api.Contracts.RegistryEndpointJson.RegistryEndpointJson() -> void
-MsgHatch.Api.Contracts.RegistryEndpointJson.RegistryEndpointJson(System.Text.Json.JsonSerializerOptions! options) -> void
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.<Clone>$() -> MsgHatch.Api.Contracts.RegistryMessageTypeResponse!
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Channels.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Channels.init -> void
-MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Deconstruct(out string! Name, out string? DisplayName, out string? Description, out System.Collections.Generic.IReadOnlyList<string!>! Channels, out bool Enabled, out System.Collections.Generic.IReadOnlyList<string!>! DisabledChannels, out int Revision, out MsgHatch.Api.Contracts.MessageTypeEntryResponse? Entry) -> void
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Description.get -> string?
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Description.init -> void
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.DisabledChannels.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -351,13 +444,16 @@ MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Entry.init -> void
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Equals(MsgHatch.Api.Contracts.RegistryMessageTypeResponse? other) -> bool
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Name.get -> string!
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Name.init -> void
-MsgHatch.Api.Contracts.RegistryMessageTypeResponse.RegistryMessageTypeResponse(string! Name, string? DisplayName, string? Description, System.Collections.Generic.IReadOnlyList<string!>! Channels, bool Enabled, System.Collections.Generic.IReadOnlyList<string!>! DisabledChannels, int Revision, MsgHatch.Api.Contracts.MessageTypeEntryResponse? Entry = null) -> void
+MsgHatch.Api.Contracts.RegistryMessageTypeResponse.RegistryMessageTypeResponse() -> void
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Revision.get -> int
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Revision.init -> void
 MsgHatch.Api.Contracts.RegistryMessageTypeResponse.ToMessageType() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.RegistryMessageType!>
-MsgHatch.Api.Contracts.TenantEndpointJson
-MsgHatch.Api.Contracts.TenantEndpointJson.TenantEndpointJson() -> void
-MsgHatch.Api.Contracts.TenantEndpointJson.TenantEndpointJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Api.Contracts.RegistryRequestJson
+MsgHatch.Api.Contracts.RegistryRequestJson.RegistryRequestJson() -> void
+MsgHatch.Api.Contracts.RegistryRequestJson.RegistryRequestJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Api.Contracts.RegistryResponseJson
+MsgHatch.Api.Contracts.RegistryResponseJson.RegistryResponseJson() -> void
+MsgHatch.Api.Contracts.RegistryResponseJson.RegistryResponseJson(System.Text.Json.JsonSerializerOptions! options) -> void
 MsgHatch.Api.Contracts.TenantEntryRequest
 MsgHatch.Api.Contracts.TenantEntryRequest.<Clone>$() -> MsgHatch.Api.Contracts.TenantEntryRequest!
 MsgHatch.Api.Contracts.TenantEntryRequest.Deconstruct(out int Revision, out string? DisplayName, out string? Description) -> void
@@ -371,7 +467,6 @@ MsgHatch.Api.Contracts.TenantEntryRequest.Revision.init -> void
 MsgHatch.Api.Contracts.TenantEntryRequest.TenantEntryRequest(int Revision, string? DisplayName = null, string? Description = null) -> void
 MsgHatch.Api.Contracts.TenantEntryResponse
 MsgHatch.Api.Contracts.TenantEntryResponse.<Clone>$() -> MsgHatch.Api.Contracts.TenantEntryResponse!
-MsgHatch.Api.Contracts.TenantEntryResponse.Deconstruct(out string! Tenant, out string? DisplayName, out string? Description, out int Revision, out System.DateTime LastModifiedAtUtc) -> void
 MsgHatch.Api.Contracts.TenantEntryResponse.Description.get -> string?
 MsgHatch.Api.Contracts.TenantEntryResponse.Description.init -> void
 MsgHatch.Api.Contracts.TenantEntryResponse.DisplayName.get -> string?
@@ -383,31 +478,61 @@ MsgHatch.Api.Contracts.TenantEntryResponse.Revision.get -> int
 MsgHatch.Api.Contracts.TenantEntryResponse.Revision.init -> void
 MsgHatch.Api.Contracts.TenantEntryResponse.Tenant.get -> string!
 MsgHatch.Api.Contracts.TenantEntryResponse.Tenant.init -> void
-MsgHatch.Api.Contracts.TenantEntryResponse.TenantEntryResponse(string! Tenant, string? DisplayName, string? Description, int Revision, System.DateTime LastModifiedAtUtc) -> void
+MsgHatch.Api.Contracts.TenantEntryResponse.TenantEntryResponse() -> void
 MsgHatch.Api.Contracts.TenantEntryResponse.ToEntry() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Persistence.TenantEntry!>
 MsgHatch.Api.Contracts.TenantPageResponse
 MsgHatch.Api.Contracts.TenantPageResponse.<Clone>$() -> MsgHatch.Api.Contracts.TenantPageResponse!
-MsgHatch.Api.Contracts.TenantPageResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.TenantEntryResponse!>! Items, out string? Next) -> void
 MsgHatch.Api.Contracts.TenantPageResponse.Equals(MsgHatch.Api.Contracts.TenantPageResponse? other) -> bool
 MsgHatch.Api.Contracts.TenantPageResponse.Items.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.TenantEntryResponse!>!
 MsgHatch.Api.Contracts.TenantPageResponse.Items.init -> void
 MsgHatch.Api.Contracts.TenantPageResponse.Next.get -> string?
 MsgHatch.Api.Contracts.TenantPageResponse.Next.init -> void
-MsgHatch.Api.Contracts.TenantPageResponse.TenantPageResponse(System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.TenantEntryResponse!>! Items, string? Next) -> void
+MsgHatch.Api.Contracts.TenantPageResponse.TenantPageResponse() -> void
 MsgHatch.Api.Contracts.TenantPageResponse.ToPage() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.TenantPage!>
+MsgHatch.Api.Contracts.TenantRequestJson
+MsgHatch.Api.Contracts.TenantRequestJson.TenantRequestJson() -> void
+MsgHatch.Api.Contracts.TenantRequestJson.TenantRequestJson(System.Text.Json.JsonSerializerOptions! options) -> void
+MsgHatch.Api.Contracts.TenantResponseJson
+MsgHatch.Api.Contracts.TenantResponseJson.TenantResponseJson() -> void
+MsgHatch.Api.Contracts.TenantResponseJson.TenantResponseJson(System.Text.Json.JsonSerializerOptions! options) -> void
 MsgHatch.Api.Contracts.TrafficHubJson
 MsgHatch.Api.Contracts.TrafficHubJson.TrafficHubJson() -> void
 MsgHatch.Api.Contracts.TrafficHubJson.TrafficHubJson(System.Text.Json.JsonSerializerOptions! options) -> void
 MsgHatch.Api.Contracts.TrafficReportResponse
 MsgHatch.Api.Contracts.TrafficReportResponse.<Clone>$() -> MsgHatch.Api.Contracts.TrafficReportResponse!
-MsgHatch.Api.Contracts.TrafficReportResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse!>! Inbox, out System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse!>! Outbox) -> void
 MsgHatch.Api.Contracts.TrafficReportResponse.Equals(MsgHatch.Api.Contracts.TrafficReportResponse? other) -> bool
 MsgHatch.Api.Contracts.TrafficReportResponse.Inbox.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse!>!
 MsgHatch.Api.Contracts.TrafficReportResponse.Inbox.init -> void
 MsgHatch.Api.Contracts.TrafficReportResponse.Outbox.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse!>!
 MsgHatch.Api.Contracts.TrafficReportResponse.Outbox.init -> void
 MsgHatch.Api.Contracts.TrafficReportResponse.ToReport() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.TrafficReport!>
-MsgHatch.Api.Contracts.TrafficReportResponse.TrafficReportResponse(System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse!>! Inbox, System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse!>! Outbox) -> void
+MsgHatch.Api.Contracts.TrafficReportResponse.TrafficReportResponse() -> void
+MsgHatch.Api.Contracts.TrafficScopeResponse
+MsgHatch.Api.Contracts.TrafficScopeResponse.<Clone>$() -> MsgHatch.Api.Contracts.TrafficScopeResponse!
+MsgHatch.Api.Contracts.TrafficScopeResponse.CanWatchTenant.get -> bool
+MsgHatch.Api.Contracts.TrafficScopeResponse.CanWatchTenant.init -> void
+MsgHatch.Api.Contracts.TrafficScopeResponse.Companies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MsgHatch.Api.Contracts.TrafficScopeResponse.Companies.init -> void
+MsgHatch.Api.Contracts.TrafficScopeResponse.Equals(MsgHatch.Api.Contracts.TrafficScopeResponse? other) -> bool
+MsgHatch.Api.Contracts.TrafficScopeResponse.Tenant.get -> string?
+MsgHatch.Api.Contracts.TrafficScopeResponse.Tenant.init -> void
+MsgHatch.Api.Contracts.TrafficScopeResponse.ToScope() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Traffic.TrafficScope!>
+MsgHatch.Api.Contracts.TrafficScopeResponse.TrafficScopeResponse() -> void
+MsgHatch.Api.Contracts.TrafficSecondResponse
+MsgHatch.Api.Contracts.TrafficSecondResponse.<Clone>$() -> MsgHatch.Api.Contracts.TrafficSecondResponse!
+MsgHatch.Api.Contracts.TrafficSecondResponse.Company.get -> string?
+MsgHatch.Api.Contracts.TrafficSecondResponse.Company.init -> void
+MsgHatch.Api.Contracts.TrafficSecondResponse.Equals(MsgHatch.Api.Contracts.TrafficSecondResponse? other) -> bool
+MsgHatch.Api.Contracts.TrafficSecondResponse.Outgoing.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.OutgoingTrafficBody!>!
+MsgHatch.Api.Contracts.TrafficSecondResponse.Outgoing.init -> void
+MsgHatch.Api.Contracts.TrafficSecondResponse.Received.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ReceivedTrafficBody!>!
+MsgHatch.Api.Contracts.TrafficSecondResponse.Received.init -> void
+MsgHatch.Api.Contracts.TrafficSecondResponse.SecondUtc.get -> System.DateTime
+MsgHatch.Api.Contracts.TrafficSecondResponse.SecondUtc.init -> void
+MsgHatch.Api.Contracts.TrafficSecondResponse.Tenant.get -> string?
+MsgHatch.Api.Contracts.TrafficSecondResponse.Tenant.init -> void
+MsgHatch.Api.Contracts.TrafficSecondResponse.ToSecond() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Traffic.TrafficSecond!>
+MsgHatch.Api.Contracts.TrafficSecondResponse.TrafficSecondResponse() -> void
 override MsgHatch.Api.Contracts.ApiErrorJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
 override MsgHatch.Api.Contracts.ChannelCheckResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.ChannelCheckResponse.GetHashCode() -> int
@@ -427,7 +552,20 @@ override MsgHatch.Api.Contracts.ChannelStateResponse.ToString() -> string!
 override MsgHatch.Api.Contracts.ChannelStatusResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.ChannelStatusResponse.GetHashCode() -> int
 override MsgHatch.Api.Contracts.ChannelStatusResponse.ToString() -> string!
-override MsgHatch.Api.Contracts.DeliveryEndpointJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Api.Contracts.DeletedMessagesResponse.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.DeletedMessagesResponse.GetHashCode() -> int
+override MsgHatch.Api.Contracts.DeletedMessagesResponse.ToString() -> string!
+override MsgHatch.Api.Contracts.DeliveryActionResponse.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.DeliveryActionResponse.GetHashCode() -> int
+override MsgHatch.Api.Contracts.DeliveryActionResponse.ToString() -> string!
+override MsgHatch.Api.Contracts.DeliveryRequestJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Api.Contracts.DeliveryResponseJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Api.Contracts.DeliveryStateBody.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.DeliveryStateBody.GetHashCode() -> int
+override MsgHatch.Api.Contracts.DeliveryStateBody.ToString() -> string!
+override MsgHatch.Api.Contracts.DeliveryTargetBody.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.DeliveryTargetBody.GetHashCode() -> int
+override MsgHatch.Api.Contracts.DeliveryTargetBody.ToString() -> string!
 override MsgHatch.Api.Contracts.FailureTypeBody.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.FailureTypeBody.GetHashCode() -> int
 override MsgHatch.Api.Contracts.FailureTypeBody.ToString() -> string!
@@ -455,23 +593,32 @@ override MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.ToString() -> stri
 override MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.GetHashCode() -> int
 override MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.ToString() -> string!
+override MsgHatch.Api.Contracts.OutgoingTrafficBody.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.OutgoingTrafficBody.GetHashCode() -> int
+override MsgHatch.Api.Contracts.OutgoingTrafficBody.ToString() -> string!
 override MsgHatch.Api.Contracts.PauseRequest.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.PauseRequest.GetHashCode() -> int
 override MsgHatch.Api.Contracts.PauseRequest.ToString() -> string!
+override MsgHatch.Api.Contracts.PublishTryBody.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.PublishTryBody.GetHashCode() -> int
+override MsgHatch.Api.Contracts.PublishTryBody.ToString() -> string!
 override MsgHatch.Api.Contracts.PurgeRequest.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.PurgeRequest.GetHashCode() -> int
 override MsgHatch.Api.Contracts.PurgeRequest.ToString() -> string!
 override MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.GetHashCode() -> int
 override MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.ToString() -> string!
+override MsgHatch.Api.Contracts.ReceivedTrafficBody.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.ReceivedTrafficBody.GetHashCode() -> int
+override MsgHatch.Api.Contracts.ReceivedTrafficBody.ToString() -> string!
 override MsgHatch.Api.Contracts.RegistryChannelResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.RegistryChannelResponse.GetHashCode() -> int
 override MsgHatch.Api.Contracts.RegistryChannelResponse.ToString() -> string!
-override MsgHatch.Api.Contracts.RegistryEndpointJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
 override MsgHatch.Api.Contracts.RegistryMessageTypeResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.RegistryMessageTypeResponse.GetHashCode() -> int
 override MsgHatch.Api.Contracts.RegistryMessageTypeResponse.ToString() -> string!
-override MsgHatch.Api.Contracts.TenantEndpointJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Api.Contracts.RegistryRequestJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Api.Contracts.RegistryResponseJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
 override MsgHatch.Api.Contracts.TenantEntryRequest.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.TenantEntryRequest.GetHashCode() -> int
 override MsgHatch.Api.Contracts.TenantEntryRequest.ToString() -> string!
@@ -481,10 +628,18 @@ override MsgHatch.Api.Contracts.TenantEntryResponse.ToString() -> string!
 override MsgHatch.Api.Contracts.TenantPageResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.TenantPageResponse.GetHashCode() -> int
 override MsgHatch.Api.Contracts.TenantPageResponse.ToString() -> string!
+override MsgHatch.Api.Contracts.TenantRequestJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
+override MsgHatch.Api.Contracts.TenantResponseJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
 override MsgHatch.Api.Contracts.TrafficHubJson.GetTypeInfo(System.Type! type) -> System.Text.Json.Serialization.Metadata.JsonTypeInfo?
 override MsgHatch.Api.Contracts.TrafficReportResponse.Equals(object? obj) -> bool
 override MsgHatch.Api.Contracts.TrafficReportResponse.GetHashCode() -> int
 override MsgHatch.Api.Contracts.TrafficReportResponse.ToString() -> string!
+override MsgHatch.Api.Contracts.TrafficScopeResponse.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.TrafficScopeResponse.GetHashCode() -> int
+override MsgHatch.Api.Contracts.TrafficScopeResponse.ToString() -> string!
+override MsgHatch.Api.Contracts.TrafficSecondResponse.Equals(object? obj) -> bool
+override MsgHatch.Api.Contracts.TrafficSecondResponse.GetHashCode() -> int
+override MsgHatch.Api.Contracts.TrafficSecondResponse.ToString() -> string!
 static MsgHatch.Api.Contracts.ApiErrorJson.Default.get -> MsgHatch.Api.Contracts.ApiErrorJson!
 static MsgHatch.Api.Contracts.ChannelCheckResponse.From(MsgHatch.Domain.Management.ChannelCheck! check) -> MsgHatch.Api.Contracts.ChannelCheckResponse!
 static MsgHatch.Api.Contracts.ChannelCheckResponse.operator !=(MsgHatch.Api.Contracts.ChannelCheckResponse? left, MsgHatch.Api.Contracts.ChannelCheckResponse? right) -> bool
@@ -504,7 +659,20 @@ static MsgHatch.Api.Contracts.ChannelStateResponse.operator ==(MsgHatch.Api.Cont
 static MsgHatch.Api.Contracts.ChannelStatusResponse.From(MsgHatch.Domain.Management.ChannelStatus! status) -> MsgHatch.Api.Contracts.ChannelStatusResponse!
 static MsgHatch.Api.Contracts.ChannelStatusResponse.operator !=(MsgHatch.Api.Contracts.ChannelStatusResponse? left, MsgHatch.Api.Contracts.ChannelStatusResponse? right) -> bool
 static MsgHatch.Api.Contracts.ChannelStatusResponse.operator ==(MsgHatch.Api.Contracts.ChannelStatusResponse? left, MsgHatch.Api.Contracts.ChannelStatusResponse? right) -> bool
-static MsgHatch.Api.Contracts.DeliveryEndpointJson.Default.get -> MsgHatch.Api.Contracts.DeliveryEndpointJson!
+static MsgHatch.Api.Contracts.DeletedMessagesResponse.From(MsgHatch.Domain.Management.DeletedMessages deleted) -> MsgHatch.Api.Contracts.DeletedMessagesResponse!
+static MsgHatch.Api.Contracts.DeletedMessagesResponse.operator !=(MsgHatch.Api.Contracts.DeletedMessagesResponse? left, MsgHatch.Api.Contracts.DeletedMessagesResponse? right) -> bool
+static MsgHatch.Api.Contracts.DeletedMessagesResponse.operator ==(MsgHatch.Api.Contracts.DeletedMessagesResponse? left, MsgHatch.Api.Contracts.DeletedMessagesResponse? right) -> bool
+static MsgHatch.Api.Contracts.DeliveryActionResponse.From(MsgHatch.Domain.Management.DeliveryActionResult result) -> MsgHatch.Api.Contracts.DeliveryActionResponse!
+static MsgHatch.Api.Contracts.DeliveryActionResponse.operator !=(MsgHatch.Api.Contracts.DeliveryActionResponse? left, MsgHatch.Api.Contracts.DeliveryActionResponse? right) -> bool
+static MsgHatch.Api.Contracts.DeliveryActionResponse.operator ==(MsgHatch.Api.Contracts.DeliveryActionResponse? left, MsgHatch.Api.Contracts.DeliveryActionResponse? right) -> bool
+static MsgHatch.Api.Contracts.DeliveryRequestJson.Default.get -> MsgHatch.Api.Contracts.DeliveryRequestJson!
+static MsgHatch.Api.Contracts.DeliveryResponseJson.Default.get -> MsgHatch.Api.Contracts.DeliveryResponseJson!
+static MsgHatch.Api.Contracts.DeliveryStateBody.From(MsgHatch.Domain.Delivery.DeliveryState state) -> MsgHatch.Api.Contracts.DeliveryStateBody!
+static MsgHatch.Api.Contracts.DeliveryStateBody.operator !=(MsgHatch.Api.Contracts.DeliveryStateBody? left, MsgHatch.Api.Contracts.DeliveryStateBody? right) -> bool
+static MsgHatch.Api.Contracts.DeliveryStateBody.operator ==(MsgHatch.Api.Contracts.DeliveryStateBody? left, MsgHatch.Api.Contracts.DeliveryStateBody? right) -> bool
+static MsgHatch.Api.Contracts.DeliveryTargetBody.From(MsgHatch.Domain.Routing.DeliveryTarget target) -> MsgHatch.Api.Contracts.DeliveryTargetBody!
+static MsgHatch.Api.Contracts.DeliveryTargetBody.operator !=(MsgHatch.Api.Contracts.DeliveryTargetBody? left, MsgHatch.Api.Contracts.DeliveryTargetBody? right) -> bool
+static MsgHatch.Api.Contracts.DeliveryTargetBody.operator ==(MsgHatch.Api.Contracts.DeliveryTargetBody? left, MsgHatch.Api.Contracts.DeliveryTargetBody? right) -> bool
 static MsgHatch.Api.Contracts.FailureTypeBody.From(MsgHatch.Domain.Failures.FailureType! type) -> MsgHatch.Api.Contracts.FailureTypeBody!
 static MsgHatch.Api.Contracts.FailureTypeBody.operator !=(MsgHatch.Api.Contracts.FailureTypeBody? left, MsgHatch.Api.Contracts.FailureTypeBody? right) -> bool
 static MsgHatch.Api.Contracts.FailureTypeBody.operator ==(MsgHatch.Api.Contracts.FailureTypeBody? left, MsgHatch.Api.Contracts.FailureTypeBody? right) -> bool
@@ -531,21 +699,30 @@ static MsgHatch.Api.Contracts.OutgoingMessageDetailResponse.operator ==(MsgHatch
 static MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.From(MsgHatch.Domain.Management.OutgoingMessageSummary! summary) -> MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse!
 static MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.operator !=(MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse? left, MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse? right) -> bool
 static MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse.operator ==(MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse? left, MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse? right) -> bool
+static MsgHatch.Api.Contracts.OutgoingTrafficBody.From(MsgHatch.Domain.Traffic.OutgoingTraffic! traffic) -> MsgHatch.Api.Contracts.OutgoingTrafficBody!
+static MsgHatch.Api.Contracts.OutgoingTrafficBody.operator !=(MsgHatch.Api.Contracts.OutgoingTrafficBody? left, MsgHatch.Api.Contracts.OutgoingTrafficBody? right) -> bool
+static MsgHatch.Api.Contracts.OutgoingTrafficBody.operator ==(MsgHatch.Api.Contracts.OutgoingTrafficBody? left, MsgHatch.Api.Contracts.OutgoingTrafficBody? right) -> bool
 static MsgHatch.Api.Contracts.PauseRequest.operator !=(MsgHatch.Api.Contracts.PauseRequest? left, MsgHatch.Api.Contracts.PauseRequest? right) -> bool
 static MsgHatch.Api.Contracts.PauseRequest.operator ==(MsgHatch.Api.Contracts.PauseRequest? left, MsgHatch.Api.Contracts.PauseRequest? right) -> bool
+static MsgHatch.Api.Contracts.PublishTryBody.From(MsgHatch.Domain.Delivery.PublishTry! publishTry) -> MsgHatch.Api.Contracts.PublishTryBody!
+static MsgHatch.Api.Contracts.PublishTryBody.operator !=(MsgHatch.Api.Contracts.PublishTryBody? left, MsgHatch.Api.Contracts.PublishTryBody? right) -> bool
+static MsgHatch.Api.Contracts.PublishTryBody.operator ==(MsgHatch.Api.Contracts.PublishTryBody? left, MsgHatch.Api.Contracts.PublishTryBody? right) -> bool
 static MsgHatch.Api.Contracts.PurgeRequest.operator !=(MsgHatch.Api.Contracts.PurgeRequest? left, MsgHatch.Api.Contracts.PurgeRequest? right) -> bool
 static MsgHatch.Api.Contracts.PurgeRequest.operator ==(MsgHatch.Api.Contracts.PurgeRequest? left, MsgHatch.Api.Contracts.PurgeRequest? right) -> bool
 static MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.From(MsgHatch.Domain.Management.ReceivedMessageSummary! summary) -> MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse!
 static MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.operator !=(MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse? left, MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse? right) -> bool
 static MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse.operator ==(MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse? left, MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse? right) -> bool
+static MsgHatch.Api.Contracts.ReceivedTrafficBody.From(MsgHatch.Domain.Traffic.ReceivedTraffic! traffic) -> MsgHatch.Api.Contracts.ReceivedTrafficBody!
+static MsgHatch.Api.Contracts.ReceivedTrafficBody.operator !=(MsgHatch.Api.Contracts.ReceivedTrafficBody? left, MsgHatch.Api.Contracts.ReceivedTrafficBody? right) -> bool
+static MsgHatch.Api.Contracts.ReceivedTrafficBody.operator ==(MsgHatch.Api.Contracts.ReceivedTrafficBody? left, MsgHatch.Api.Contracts.ReceivedTrafficBody? right) -> bool
 static MsgHatch.Api.Contracts.RegistryChannelResponse.From(MsgHatch.Domain.Management.RegistryChannel! channel) -> MsgHatch.Api.Contracts.RegistryChannelResponse!
 static MsgHatch.Api.Contracts.RegistryChannelResponse.operator !=(MsgHatch.Api.Contracts.RegistryChannelResponse? left, MsgHatch.Api.Contracts.RegistryChannelResponse? right) -> bool
 static MsgHatch.Api.Contracts.RegistryChannelResponse.operator ==(MsgHatch.Api.Contracts.RegistryChannelResponse? left, MsgHatch.Api.Contracts.RegistryChannelResponse? right) -> bool
-static MsgHatch.Api.Contracts.RegistryEndpointJson.Default.get -> MsgHatch.Api.Contracts.RegistryEndpointJson!
 static MsgHatch.Api.Contracts.RegistryMessageTypeResponse.From(MsgHatch.Domain.Management.RegistryMessageType! type) -> MsgHatch.Api.Contracts.RegistryMessageTypeResponse!
 static MsgHatch.Api.Contracts.RegistryMessageTypeResponse.operator !=(MsgHatch.Api.Contracts.RegistryMessageTypeResponse? left, MsgHatch.Api.Contracts.RegistryMessageTypeResponse? right) -> bool
 static MsgHatch.Api.Contracts.RegistryMessageTypeResponse.operator ==(MsgHatch.Api.Contracts.RegistryMessageTypeResponse? left, MsgHatch.Api.Contracts.RegistryMessageTypeResponse? right) -> bool
-static MsgHatch.Api.Contracts.TenantEndpointJson.Default.get -> MsgHatch.Api.Contracts.TenantEndpointJson!
+static MsgHatch.Api.Contracts.RegistryRequestJson.Default.get -> MsgHatch.Api.Contracts.RegistryRequestJson!
+static MsgHatch.Api.Contracts.RegistryResponseJson.Default.get -> MsgHatch.Api.Contracts.RegistryResponseJson!
 static MsgHatch.Api.Contracts.TenantEntryRequest.From(MsgHatch.Domain.Persistence.TenantEntry! entry) -> MsgHatch.Api.Contracts.TenantEntryRequest!
 static MsgHatch.Api.Contracts.TenantEntryRequest.operator !=(MsgHatch.Api.Contracts.TenantEntryRequest? left, MsgHatch.Api.Contracts.TenantEntryRequest? right) -> bool
 static MsgHatch.Api.Contracts.TenantEntryRequest.operator ==(MsgHatch.Api.Contracts.TenantEntryRequest? left, MsgHatch.Api.Contracts.TenantEntryRequest? right) -> bool
@@ -555,98 +732,120 @@ static MsgHatch.Api.Contracts.TenantEntryResponse.operator ==(MsgHatch.Api.Contr
 static MsgHatch.Api.Contracts.TenantPageResponse.From(MsgHatch.Domain.Management.TenantPage! page) -> MsgHatch.Api.Contracts.TenantPageResponse!
 static MsgHatch.Api.Contracts.TenantPageResponse.operator !=(MsgHatch.Api.Contracts.TenantPageResponse? left, MsgHatch.Api.Contracts.TenantPageResponse? right) -> bool
 static MsgHatch.Api.Contracts.TenantPageResponse.operator ==(MsgHatch.Api.Contracts.TenantPageResponse? left, MsgHatch.Api.Contracts.TenantPageResponse? right) -> bool
+static MsgHatch.Api.Contracts.TenantRequestJson.Default.get -> MsgHatch.Api.Contracts.TenantRequestJson!
+static MsgHatch.Api.Contracts.TenantResponseJson.Default.get -> MsgHatch.Api.Contracts.TenantResponseJson!
 static MsgHatch.Api.Contracts.TrafficHubJson.Default.get -> MsgHatch.Api.Contracts.TrafficHubJson!
 static MsgHatch.Api.Contracts.TrafficReportResponse.From(MsgHatch.Domain.Management.TrafficReport! report) -> MsgHatch.Api.Contracts.TrafficReportResponse!
 static MsgHatch.Api.Contracts.TrafficReportResponse.operator !=(MsgHatch.Api.Contracts.TrafficReportResponse? left, MsgHatch.Api.Contracts.TrafficReportResponse? right) -> bool
 static MsgHatch.Api.Contracts.TrafficReportResponse.operator ==(MsgHatch.Api.Contracts.TrafficReportResponse? left, MsgHatch.Api.Contracts.TrafficReportResponse? right) -> bool
+static MsgHatch.Api.Contracts.TrafficScopeResponse.From(MsgHatch.Domain.Traffic.TrafficScope! scope) -> MsgHatch.Api.Contracts.TrafficScopeResponse!
+static MsgHatch.Api.Contracts.TrafficScopeResponse.operator !=(MsgHatch.Api.Contracts.TrafficScopeResponse? left, MsgHatch.Api.Contracts.TrafficScopeResponse? right) -> bool
+static MsgHatch.Api.Contracts.TrafficScopeResponse.operator ==(MsgHatch.Api.Contracts.TrafficScopeResponse? left, MsgHatch.Api.Contracts.TrafficScopeResponse? right) -> bool
+static MsgHatch.Api.Contracts.TrafficSecondResponse.From(MsgHatch.Domain.Traffic.TrafficSecond! second) -> MsgHatch.Api.Contracts.TrafficSecondResponse!
+static MsgHatch.Api.Contracts.TrafficSecondResponse.operator !=(MsgHatch.Api.Contracts.TrafficSecondResponse? left, MsgHatch.Api.Contracts.TrafficSecondResponse? right) -> bool
+static MsgHatch.Api.Contracts.TrafficSecondResponse.operator ==(MsgHatch.Api.Contracts.TrafficSecondResponse? left, MsgHatch.Api.Contracts.TrafficSecondResponse? right) -> bool
 ~MsgHatch.Api.Contracts.ApiErrorJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
 ~MsgHatch.Api.Contracts.ApiErrorJson.FailureTypeBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.FailureTypeBody>
 ~MsgHatch.Api.Contracts.ApiErrorJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
 ~MsgHatch.Api.Contracts.ApiErrorJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.ChannelDownReason.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelDownReason>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.ChannelDownResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelDownResponse>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.ChannelFeatures.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.ChannelFeatures>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.ChannelStatusResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelStatusResponse>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.DeletedMessages.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Management.DeletedMessages>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.DeliveryActionResult.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Management.DeliveryActionResult>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.DeliveryState.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.DeliveryState>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.DeliveryStatus.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.DeliveryStatus>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.DeliveryTarget.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTarget>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.DeliveryTargetKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTargetKind>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.Guid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Guid>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.InboxFilterRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.InboxFilterRequest>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.IReadOnlyListChannelStatusResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ChannelStatusResponse>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.IReadOnlyListGuid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<System.Guid>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.IReadOnlyListMessageCountResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.IReadOnlyListOutgoingMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.IReadOnlyListPublishTry.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.PublishTry>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.IReadOnlyListReceivedMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.JsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.MessageCountResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessageCountResponse>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.MessageFlags.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.MessageFlags>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.MessagePageResponseOutgoingMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessagePageResponse<MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.MessagePageResponseReceivedMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessagePageResponse<MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse>>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.NullableDateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime?>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.NullableDeliveryStatus.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.DeliveryStatus?>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.NullableDeliveryTargetKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTargetKind?>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.NullableGuid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Guid?>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.NullableInt32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int?>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.NullableJsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement?>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.OutboxFilterRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.OutboxFilterRequest>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.OutgoingMessageDetailResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.OutgoingMessageDetailResponse>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.OutgoingMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.PauseRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.PauseRequest>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.PublishOutcome.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.PublishOutcome>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.PublishTry.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.PublishTry>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.PurgeRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.PurgeRequest>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.ReceivedMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
-~MsgHatch.Api.Contracts.DeliveryEndpointJson.TrafficReportResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TrafficReportResponse>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.ChannelCheckResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelCheckResponse>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.ChannelDownReason.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelDownReason>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.ChannelEntryRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelEntryRequest>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.ChannelEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelEntryResponse>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.ChannelFeatures.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.ChannelFeatures>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.ChannelStateKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelStateKind>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.ChannelStateResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelStateResponse>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.Int64.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<long>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.IReadOnlyListChannelStateResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ChannelStateResponse>>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.IReadOnlyListRegistryChannelResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.RegistryChannelResponse>>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.IReadOnlyListRegistryMessageTypeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.RegistryMessageTypeResponse>>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.MessageTypeEntryRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessageTypeEntryRequest>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.MessageTypeEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessageTypeEntryResponse>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.NullableChannelDownReason.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelDownReason?>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.NullableChannelStateKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelStateKind?>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.NullableDateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime?>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.NullableInt32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int?>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.NullableInt64.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<long?>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.RegistryChannelResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.RegistryChannelResponse>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.RegistryMessageTypeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.RegistryMessageTypeResponse>
-~MsgHatch.Api.Contracts.RegistryEndpointJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
-~MsgHatch.Api.Contracts.TenantEndpointJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
-~MsgHatch.Api.Contracts.TenantEndpointJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
-~MsgHatch.Api.Contracts.TenantEndpointJson.IReadOnlyListTenantEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.TenantEntryResponse>>
-~MsgHatch.Api.Contracts.TenantEndpointJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
-~MsgHatch.Api.Contracts.TenantEndpointJson.TenantEntryRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TenantEntryRequest>
-~MsgHatch.Api.Contracts.TenantEndpointJson.TenantEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TenantEntryResponse>
-~MsgHatch.Api.Contracts.TenantEndpointJson.TenantPageResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TenantPageResponse>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.DeliveryStatus.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.DeliveryStatus>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.DeliveryTargetKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTargetKind>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.Guid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Guid>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.InboxFilterRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.InboxFilterRequest>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.IReadOnlyListGuid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<System.Guid>>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.NullableDateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime?>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.NullableDeliveryStatus.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.DeliveryStatus?>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.NullableDeliveryTargetKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTargetKind?>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.NullableGuid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Guid?>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.OutboxFilterRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.OutboxFilterRequest>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.PauseRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.PauseRequest>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.PurgeRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.PurgeRequest>
+~MsgHatch.Api.Contracts.DeliveryRequestJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.ChannelDownReason.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelDownReason>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.ChannelDownResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelDownResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.ChannelFeatures.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.ChannelFeatures>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.ChannelStatusResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelStatusResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.DeletedMessagesResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.DeletedMessagesResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.DeliveryActionResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.DeliveryActionResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.DeliveryStateBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.DeliveryStateBody>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.DeliveryStatus.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.DeliveryStatus>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.DeliveryTargetBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.DeliveryTargetBody>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.DeliveryTargetKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.DeliveryTargetKind>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.Guid.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Guid>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.IReadOnlyListChannelStatusResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ChannelStatusResponse>>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.IReadOnlyListMessageCountResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.MessageCountResponse>>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.IReadOnlyListOutgoingMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse>>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.IReadOnlyListPublishTryBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.PublishTryBody>>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.IReadOnlyListReceivedMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse>>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.JsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.MessageCountResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessageCountResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.MessageFlags.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.MessageFlags>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.MessagePageResponseOutgoingMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessagePageResponse<MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse>>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.MessagePageResponseReceivedMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessagePageResponse<MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse>>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.NullableDateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime?>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.NullableInt32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int?>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.NullableJsonElement.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Text.Json.JsonElement?>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.OutgoingMessageDetailResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.OutgoingMessageDetailResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.OutgoingMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.OutgoingMessageSummaryResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.PublishOutcome.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.PublishOutcome>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.PublishTryBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.PublishTryBody>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.ReceivedMessageSummaryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ReceivedMessageSummaryResponse>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Api.Contracts.DeliveryResponseJson.TrafficReportResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TrafficReportResponse>
+~MsgHatch.Api.Contracts.RegistryRequestJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+~MsgHatch.Api.Contracts.RegistryRequestJson.ChannelEntryRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelEntryRequest>
+~MsgHatch.Api.Contracts.RegistryRequestJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Api.Contracts.RegistryRequestJson.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
+~MsgHatch.Api.Contracts.RegistryRequestJson.MessageTypeEntryRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessageTypeEntryRequest>
+~MsgHatch.Api.Contracts.RegistryRequestJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Api.Contracts.RegistryResponseJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+~MsgHatch.Api.Contracts.RegistryResponseJson.ChannelCheckResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelCheckResponse>
+~MsgHatch.Api.Contracts.RegistryResponseJson.ChannelDownReason.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelDownReason>
+~MsgHatch.Api.Contracts.RegistryResponseJson.ChannelEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelEntryResponse>
+~MsgHatch.Api.Contracts.RegistryResponseJson.ChannelFeatures.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Routing.ChannelFeatures>
+~MsgHatch.Api.Contracts.RegistryResponseJson.ChannelStateKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelStateKind>
+~MsgHatch.Api.Contracts.RegistryResponseJson.ChannelStateResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ChannelStateResponse>
+~MsgHatch.Api.Contracts.RegistryResponseJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
+~MsgHatch.Api.Contracts.RegistryResponseJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Api.Contracts.RegistryResponseJson.Int64.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<long>
+~MsgHatch.Api.Contracts.RegistryResponseJson.IReadOnlyListChannelStateResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ChannelStateResponse>>
+~MsgHatch.Api.Contracts.RegistryResponseJson.IReadOnlyListRegistryChannelResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.RegistryChannelResponse>>
+~MsgHatch.Api.Contracts.RegistryResponseJson.IReadOnlyListRegistryMessageTypeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.RegistryMessageTypeResponse>>
+~MsgHatch.Api.Contracts.RegistryResponseJson.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
+~MsgHatch.Api.Contracts.RegistryResponseJson.MessageTypeEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.MessageTypeEntryResponse>
+~MsgHatch.Api.Contracts.RegistryResponseJson.NullableChannelDownReason.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelDownReason?>
+~MsgHatch.Api.Contracts.RegistryResponseJson.NullableChannelStateKind.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Dispatch.ChannelStateKind?>
+~MsgHatch.Api.Contracts.RegistryResponseJson.NullableDateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime?>
+~MsgHatch.Api.Contracts.RegistryResponseJson.NullableInt32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int?>
+~MsgHatch.Api.Contracts.RegistryResponseJson.NullableInt64.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<long?>
+~MsgHatch.Api.Contracts.RegistryResponseJson.RegistryChannelResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.RegistryChannelResponse>
+~MsgHatch.Api.Contracts.RegistryResponseJson.RegistryMessageTypeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.RegistryMessageTypeResponse>
+~MsgHatch.Api.Contracts.RegistryResponseJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Api.Contracts.TenantRequestJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Api.Contracts.TenantRequestJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Api.Contracts.TenantRequestJson.TenantEntryRequest.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TenantEntryRequest>
+~MsgHatch.Api.Contracts.TenantResponseJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
+~MsgHatch.Api.Contracts.TenantResponseJson.Int32.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<int>
+~MsgHatch.Api.Contracts.TenantResponseJson.IReadOnlyListTenantEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.TenantEntryResponse>>
+~MsgHatch.Api.Contracts.TenantResponseJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
+~MsgHatch.Api.Contracts.TenantResponseJson.TenantEntryResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TenantEntryResponse>
+~MsgHatch.Api.Contracts.TenantResponseJson.TenantPageResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TenantPageResponse>
 ~MsgHatch.Api.Contracts.TrafficHubJson.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
 ~MsgHatch.Api.Contracts.TrafficHubJson.DateTime.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.DateTime>
 ~MsgHatch.Api.Contracts.TrafficHubJson.Int64.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<long>
-~MsgHatch.Api.Contracts.TrafficHubJson.IReadOnlyListOutgoingTraffic.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.OutgoingTraffic>>
-~MsgHatch.Api.Contracts.TrafficHubJson.IReadOnlyListReceivedTraffic.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.ReceivedTraffic>>
+~MsgHatch.Api.Contracts.TrafficHubJson.IReadOnlyListOutgoingTrafficBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.OutgoingTrafficBody>>
+~MsgHatch.Api.Contracts.TrafficHubJson.IReadOnlyListReceivedTrafficBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.ReceivedTrafficBody>>
 ~MsgHatch.Api.Contracts.TrafficHubJson.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
-~MsgHatch.Api.Contracts.TrafficHubJson.IReadOnlyListTrafficScope.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.TrafficScope>>
-~MsgHatch.Api.Contracts.TrafficHubJson.OutgoingTraffic.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Traffic.OutgoingTraffic>
+~MsgHatch.Api.Contracts.TrafficHubJson.IReadOnlyListTrafficScopeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<MsgHatch.Api.Contracts.TrafficScopeResponse>>
+~MsgHatch.Api.Contracts.TrafficHubJson.OutgoingTrafficBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.OutgoingTrafficBody>
 ~MsgHatch.Api.Contracts.TrafficHubJson.PublishOutcome.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Delivery.PublishOutcome>
-~MsgHatch.Api.Contracts.TrafficHubJson.ReceivedTraffic.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Traffic.ReceivedTraffic>
+~MsgHatch.Api.Contracts.TrafficHubJson.ReceivedTrafficBody.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.ReceivedTrafficBody>
 ~MsgHatch.Api.Contracts.TrafficHubJson.String.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<string>
-~MsgHatch.Api.Contracts.TrafficHubJson.TrafficScope.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Traffic.TrafficScope>
-~MsgHatch.Api.Contracts.TrafficHubJson.TrafficSecond.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Domain.Traffic.TrafficSecond>
+~MsgHatch.Api.Contracts.TrafficHubJson.TrafficScopeResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TrafficScopeResponse>
+~MsgHatch.Api.Contracts.TrafficHubJson.TrafficSecondResponse.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<MsgHatch.Api.Contracts.TrafficSecondResponse>

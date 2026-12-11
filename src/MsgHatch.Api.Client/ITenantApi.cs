@@ -9,7 +9,7 @@ namespace MsgHatch.Api.Client;
 /// tenant id of the path, and gives each failure as a <see cref="Failure"/> (D233, D236). The tenants belong to the whole
 /// system, so a route takes no <c>tenantId</c>.
 /// </summary>
-[HttpApi(typeof(TenantEndpointJson))]
+[HttpApi(typeof(TenantRequestJson), typeof(TenantResponseJson))]
 internal interface ITenantApi
 {
     [HttpCall("GET", TenantApiRoutes.Tenants)]

@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Verification;
@@ -6,12 +5,14 @@ using MsgHatch.Subscriptions.Verification;
 namespace MsgHatch.Subscriptions.Api.Contracts;
 
 /// <summary>The body of <c>POST {prefix}/verification</c>: the input of a routing verification (section 4.18).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="TestUsers">The ids of the test users, for example <c>["1", "3"]</c>.</param>
 /// <param name="Languages">The UI languages of the test profiles, for example <c>["en", "hu"]</c>.</param>
 /// <param name="MessageType">Only this message type, or null for each message type with a scope function.</param>
 [Equatable]
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial record RoutingVerificationBody([property: SequenceEquality] IReadOnlyList<string> TestUsers, [property: SequenceEquality] IReadOnlyList<string> Languages, string? MessageType = null)
 {
     /// <summary>Gives the body of a verification request (D228).</summary>

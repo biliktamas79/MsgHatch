@@ -35,7 +35,7 @@ public sealed class TenantBodiesUnitTests
     public void ToEntry_TenantIdThatIsNotValid_GivesSerializationFailed()
     {
         // Arrange
-        var body = new TenantEntryResponse("", null, null, 1, _now); // an empty tenant id
+        var body = AnEntryResponse(""); // an empty tenant id
 
         // Act
         var entry = body.ToEntry();
@@ -73,9 +73,9 @@ public sealed class TenantBodiesUnitTests
 
     public static TheoryData<string, TenantPageResponse> InvalidPageRows => new()
     {
-        { "no list", new TenantPageResponse(null!, null) },
-        { "an item with an empty tenant id", new TenantPageResponse([new TenantEntryResponse("", null, null, 1, _now)], null) },
-        { "an empty cursor", new TenantPageResponse([], "") },
+        { "no list", new TenantPageResponse { Items = null!, Next = null } },
+        { "an item with an empty tenant id", new TenantPageResponse { Items = [AnEntryResponse("")], Next = null } },
+        { "an empty cursor", new TenantPageResponse { Items = [], Next = "" } },
     };
 
     [Theory]
@@ -105,7 +105,7 @@ public sealed class TenantBodiesUnitTests
         };
 
         // Act
-        var json = JsonSerializer.Serialize(TenantEntryRequest.From(entry), TenantEndpointJson.Default.TenantEntryRequest);
+        var json = JsonSerializer.Serialize(TenantEntryRequest.From(entry), TenantRequestJson.Default.TenantEntryRequest);
 
         // Assert
         Assert.Equal("""{"revision":2,"displayName":"North","description":null}""", json);
@@ -118,9 +118,12 @@ public sealed class TenantBodiesUnitTests
         const string json = """{ "displayName": "North" }"""; // no revision
 
         // Act
-        var exception = Record.Exception(() => JsonSerializer.Deserialize(json, TenantEndpointJson.Default.TenantEntryRequest));
+        var exception = Record.Exception(() => JsonSerializer.Deserialize(json, TenantRequestJson.Default.TenantEntryRequest));
 
         // Assert
         Assert.IsType<JsonException>(exception);
     }
+
+    private static TenantEntryResponse AnEntryResponse(string tenant) =>
+        new() { Tenant = tenant, DisplayName = null, Description = null, Revision = 1, LastModifiedAtUtc = _now };
 }

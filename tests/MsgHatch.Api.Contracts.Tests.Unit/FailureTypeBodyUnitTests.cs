@@ -27,7 +27,7 @@ public sealed class FailureTypeBodyUnitTests
     public void ToFailureType_KnownCodeWithAnotherName_GivesTheTypeOfFailureTypesWithItsLocalName()
     {
         // Arrange
-        var body = new FailureTypeBody(404, "NotFoundOfAnotherVersion", IsTransient: true);
+        var body = new FailureTypeBody { Code = 404, Name = "NotFoundOfAnotherVersion", IsTransient = true };
 
         // Act
         var type = body.ToFailureType();

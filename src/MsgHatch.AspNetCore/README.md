@@ -75,4 +75,4 @@ A host with no reflection, for example a Native AOT host, puts `TrafficHubJson.D
 builder.Services.AddSignalR().AddJsonProtocol(static json => json.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, TrafficHubJson.Default));
 ```
 
-The hub then writes the outcome of a try as a string, for example `"Succeeded"`. The client of `MsgHatch.Api.Client` reads the outcome as a string and as a number.
+The hub writes the body records of `MsgHatch.Api.Contracts`, and the outcome of a try as a string, for example `"Succeeded"`, also with the default JSON protocol. The client of `MsgHatch.Api.Client` reads the outcome only as a string, and reads an unknown outcome as the value -1.

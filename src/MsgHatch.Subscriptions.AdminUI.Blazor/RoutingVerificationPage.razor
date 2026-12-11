@@ -41,11 +41,11 @@
                 </Head>
                 <Row Context="check">
                     <tr data-row>
-                        <td><span class="badge @BadgeOf(check.Outcome)">@check.Outcome</span></td>
+                        <td><span class="badge @BadgeOf(check.Outcome)">@EnumTexts.TextOf(check.Outcome)</span></td>
                         <td>@check.Type.Name</td>
                         <td>@check.TestCase</td>
                         <td>@(check.Owner is { } owner ? SubscriptionTexts.OwnerOf(owner) : null)</td>
-                        <td>@(check.Target is { } target ? $"{target.Kind} {target.Id}" : null)</td>
+                        <td>@(check.Target is { } target ? $"{EnumTexts.TextOf(target.Kind)} {target.Id}" : null)</td>
                         <td>@check.Channel?.Name</td>
                         <td>@check.Language</td>
                         <td>@check.ErrorName</td>

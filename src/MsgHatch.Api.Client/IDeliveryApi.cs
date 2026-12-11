@@ -13,7 +13,7 @@ namespace MsgHatch.Api.Client;
 /// <c>DeliveryApi</c>, which sends each call and gives each failure as a <see cref="Failure"/> (D233, D236). The name of each
 /// query value is a name of <c>DeliveryApiRoutes.Query</c>. The routes that act on all tenants take no <c>tenantId</c>.
 /// </summary>
-[HttpApi(typeof(DeliveryEndpointJson))]
+[HttpApi(typeof(DeliveryRequestJson), typeof(DeliveryResponseJson))]
 internal interface IDeliveryApi
 {
     [HttpCall("GET", DeliveryApiRoutes.Channels)]
@@ -35,10 +35,10 @@ internal interface IDeliveryApi
         bool includeTest, int limit, string? after, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", DeliveryApiRoutes.InboxRetry)]
-    Task<FailureOr<DeliveryActionResult>> RetryReceivedAsync([HttpBody] InboxFilterRequest body, string? tenantId, CancellationToken ct);
+    Task<FailureOr<DeliveryActionResponse>> RetryReceivedAsync([HttpBody] InboxFilterRequest body, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", DeliveryApiRoutes.InboxCancel)]
-    Task<FailureOr<DeliveryActionResult>> CancelReceivedAsync([HttpBody] InboxFilterRequest body, string? tenantId, CancellationToken ct);
+    Task<FailureOr<DeliveryActionResponse>> CancelReceivedAsync([HttpBody] InboxFilterRequest body, string? tenantId, CancellationToken ct);
 
     [HttpCall("GET", DeliveryApiRoutes.Outbox)]
     Task<FailureOr<MessagePageResponse<OutgoingMessageSummaryResponse>>> GetOutgoingMessagesAsync(
@@ -50,16 +50,16 @@ internal interface IDeliveryApi
     Task<FailureOr<OutgoingMessageDetailResponse>> GetOutgoingMessageAsync(Guid id, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", DeliveryApiRoutes.OutboxRetry)]
-    Task<FailureOr<DeliveryActionResult>> RetryOutgoingAsync([HttpBody] OutboxFilterRequest body, string? tenantId, CancellationToken ct);
+    Task<FailureOr<DeliveryActionResponse>> RetryOutgoingAsync([HttpBody] OutboxFilterRequest body, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", DeliveryApiRoutes.OutboxCancel)]
-    Task<FailureOr<DeliveryActionResult>> CancelOutgoingAsync([HttpBody] OutboxFilterRequest body, string? tenantId, CancellationToken ct);
+    Task<FailureOr<DeliveryActionResponse>> CancelOutgoingAsync([HttpBody] OutboxFilterRequest body, string? tenantId, CancellationToken ct);
 
     [HttpCall("POST", DeliveryApiRoutes.Purge)]
-    Task<FailureOr<DeletedMessages>> PurgeAsync([HttpBody] PurgeRequest body, CancellationToken ct);
+    Task<FailureOr<DeletedMessagesResponse>> PurgeAsync([HttpBody] PurgeRequest body, CancellationToken ct);
 
     [HttpCall("DELETE", DeliveryApiRoutes.TestData)]
-    Task<FailureOr<DeletedMessages>> DeleteTestDataAsync(CancellationToken ct);
+    Task<FailureOr<DeletedMessagesResponse>> DeleteTestDataAsync(CancellationToken ct);
 
     [HttpCall("GET", DeliveryApiRoutes.ReceivedContent)]
     Task<FailureOr<JsonElement>> GetReceivedContentAsync(Guid id, string? tenantId, CancellationToken ct);

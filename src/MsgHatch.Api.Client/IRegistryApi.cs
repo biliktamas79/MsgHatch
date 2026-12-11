@@ -9,7 +9,7 @@ namespace MsgHatch.Api.Client;
 /// and gives each failure as a <see cref="Failure"/> (D233, D236). The registry belongs to the whole system, so a route takes
 /// no <c>tenantId</c> (D269).
 /// </summary>
-[HttpApi(typeof(RegistryEndpointJson))]
+[HttpApi(typeof(RegistryRequestJson), typeof(RegistryResponseJson))]
 internal interface IRegistryApi
 {
     [HttpCall("GET", RegistryApiRoutes.Channels)]

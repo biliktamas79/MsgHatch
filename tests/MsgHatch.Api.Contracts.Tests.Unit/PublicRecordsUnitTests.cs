@@ -1,3 +1,4 @@
+using MsgHatch.Api.Contracts.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Api.Contracts.Tests.Unit;
@@ -9,7 +10,9 @@ public sealed class PublicRecordsUnitTests
 
     public static TheoryData<string, object, object> EqualRecordRows => new()
     {
-        { "message page", new MessagePageResponse<string>(["a", "b"], null), new MessagePageResponse<string>(["a", "b"], null) },
+        { "message page", new MessagePageResponse<string> { Items = ["a", "b"], Next = null }, new MessagePageResponse<string> { Items = ["a", "b"], Next = null } },
+        { "traffic second", ContractSamples.TrafficSecondResponse().Record, ContractSamples.TrafficSecondResponse().Record },
+        { "traffic scope", ContractSamples.TrafficScopeResponse().Record, ContractSamples.TrafficScopeResponse().Record },
         { "inbox filter", new InboxFilterRequest(Ids: [_id]), new InboxFilterRequest(Ids: [_id]) },
         { "message type entry", new MessageTypeEntryRequest(true, 1, DisabledChannels: ["Email"]), new MessageTypeEntryRequest(true, 1, DisabledChannels: ["Email"]) },
     };

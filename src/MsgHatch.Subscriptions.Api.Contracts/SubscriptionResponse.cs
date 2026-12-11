@@ -6,34 +6,47 @@ using MsgHatch.Domain.Routing;
 namespace MsgHatch.Subscriptions.Api.Contracts;
 
 /// <summary>One stored subscription in a response body, with the field names of <see cref="SubscriptionRequest"/>.</summary>
-/// <param name="Id">The id.</param>
-/// <param name="Revision">The revision. A <c>PUT</c> gives it back.</param>
-/// <param name="Level">The level of the owner.</param>
-/// <param name="CompanyId">The company of a company owner, else null.</param>
-/// <param name="UserId">The user of a user owner, else null.</param>
-/// <param name="MessageType">The message type.</param>
-/// <param name="Kind">A channel subscription or an opt-out.</param>
-/// <param name="Channel">The channel, or null for an opt-out for all channels.</param>
-/// <param name="Settings">The settings of the channel as the JSON of their settings type, or null for an opt-out.</param>
-/// <param name="Recipients">The recipients.</param>
-/// <param name="Mandatory">True for a mandatory subscription (D88).</param>
-/// <param name="CreatedAtUtc">The time of the create.</param>
-/// <param name="LastModifiedAtUtc">The time of the last change.</param>
-public sealed record SubscriptionResponse(
-    Guid Id,
-    int Revision,
-    SubscriptionLevel Level,
-    string? CompanyId,
-    string? UserId,
-    string MessageType,
-    SubscriptionKind Kind,
-    string? Channel,
-    JsonElement? Settings,
-    SubscriptionRecipientsBody Recipients,
-    bool Mandatory,
-    DateTime CreatedAtUtc,
-    DateTime LastModifiedAtUtc)
+public sealed record SubscriptionResponse
 {
+    /// <summary>The id.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>The revision. A <c>PUT</c> gives it back.</summary>
+    public required int Revision { get; init; }
+
+    /// <summary>The level of the owner.</summary>
+    public required SubscriptionLevel Level { get; init; }
+
+    /// <summary>The company of a company owner, else null.</summary>
+    public required string? CompanyId { get; init; }
+
+    /// <summary>The user of a user owner, else null.</summary>
+    public required string? UserId { get; init; }
+
+    /// <summary>The message type.</summary>
+    public required string MessageType { get; init; }
+
+    /// <summary>A channel subscription or an opt-out.</summary>
+    public required SubscriptionKind Kind { get; init; }
+
+    /// <summary>The channel, or null for an opt-out for all channels.</summary>
+    public required string? Channel { get; init; }
+
+    /// <summary>The settings of the channel as the JSON of their settings type, or null for an opt-out.</summary>
+    public required JsonElement? Settings { get; init; }
+
+    /// <summary>The recipients.</summary>
+    public required SubscriptionRecipientsBody Recipients { get; init; }
+
+    /// <summary>True for a mandatory subscription (D88).</summary>
+    public required bool Mandatory { get; init; }
+
+    /// <summary>The time of the create.</summary>
+    public required DateTime CreatedAtUtc { get; init; }
+
+    /// <summary>The time of the last change.</summary>
+    public required DateTime LastModifiedAtUtc { get; init; }
+
     /// <summary>Gives the body of a stored subscription (D228).</summary>
     /// <param name="subscription">The subscription.</param>
     /// <param name="registry">The content type registry, which gives the JSON of the settings type.</param>
@@ -42,11 +55,22 @@ public sealed record SubscriptionResponse(
     {
         ArgumentNullException.ThrowIfNull(subscription);
         ArgumentNullException.ThrowIfNull(registry);
-        return new SubscriptionResponse(
-            subscription.Id, subscription.Revision, subscription.Owner.Level, subscription.Owner.Company?.Value,
-            subscription.Owner.User?.Value, subscription.Type.Name, subscription.Kind, subscription.Channel?.Name,
-            subscription.Settings is null ? null : SettingsJson.Write(registry, subscription.Settings),
-            SubscriptionRecipientsBody.From(subscription.Recipients), subscription.Mandatory, subscription.CreatedAtUtc, subscription.LastModifiedAtUtc);
+        return new SubscriptionResponse
+        {
+            Id = subscription.Id,
+            Revision = subscription.Revision,
+            Level = subscription.Owner.Level,
+            CompanyId = subscription.Owner.Company?.Value,
+            UserId = subscription.Owner.User?.Value,
+            MessageType = subscription.Type.Name,
+            Kind = subscription.Kind,
+            Channel = subscription.Channel?.Name,
+            Settings = subscription.Settings is null ? null : SettingsJson.Write(registry, subscription.Settings),
+            Recipients = SubscriptionRecipientsBody.From(subscription.Recipients),
+            Mandatory = subscription.Mandatory,
+            CreatedAtUtc = subscription.CreatedAtUtc,
+            LastModifiedAtUtc = subscription.LastModifiedAtUtc,
+        };
     }
 
     /// <summary>
@@ -60,10 +84,9 @@ public sealed record SubscriptionResponse(
         ArgumentNullException.ThrowIfNull(registry);
         var owner = WireValues.OwnerOf(Level, CompanyId, UserId);
         var type = WireValues.MessageTypeOf(MessageType);
-        var kind = WireValues.EnumOf(Kind, "kind");
         var channel = WireValues.OptionalChannelOf(Channel);
-        var recipients = Recipients is null ? WireValues.Invalid($"Subscription {Id} must have the field recipients. It is null.") : Recipients.ToRecipients();
-        var error = owner.Failure ?? type.Failure ?? kind.Failure ?? channel.Failure ?? recipients.Failure;
+        var recipients = Recipients is null ? WireValues.Invalid($"Subscription {Id} must have the field recipients. It is null.") : Recipients.ToRecipientsOfAResponse();
+        var error = owner.Failure ?? type.Failure ?? channel.Failure ?? recipients.Failure;
         if (error is not null)
         {
             return error;

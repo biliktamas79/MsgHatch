@@ -8,13 +8,22 @@ using MsgHatch.Subscriptions.Verification;
 namespace MsgHatch.Subscriptions.Api.Contracts;
 
 /// <summary>The body of the response of <c>POST {prefix}/verification</c>: the report of a routing verification (section 4.18).</summary>
-/// <param name="Checks">The rows.</param>
-/// <param name="Passed">The number of passed rows.</param>
-/// <param name="Failed">The number of failed rows. A test job can fail when it is greater than 0.</param>
-/// <param name="Skipped">The number of skipped rows.</param>
 [Equatable]
-public sealed partial record RoutingVerificationResponse([property: SequenceEquality] IReadOnlyList<RoutingCheckResponse> Checks, int Passed, int Failed, int Skipped)
+public sealed partial record RoutingVerificationResponse
 {
+    /// <summary>The rows.</summary>
+    [SequenceEquality]
+    public required IReadOnlyList<RoutingCheckResponse> Checks { get; init; }
+
+    /// <summary>The number of passed rows.</summary>
+    public required int Passed { get; init; }
+
+    /// <summary>The number of failed rows. A test job can fail when it is greater than 0.</summary>
+    public required int Failed { get; init; }
+
+    /// <summary>The number of skipped rows.</summary>
+    public required int Skipped { get; init; }
+
     /// <summary>Gives the body of a report (D228).</summary>
     /// <param name="report">The report.</param>
     /// <param name="registry">The content type registry, which gives the JSON of the trace type.</param>
@@ -23,8 +32,13 @@ public sealed partial record RoutingVerificationResponse([property: SequenceEqua
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(registry);
-        return new RoutingVerificationResponse(
-            [.. report.Checks.Select(check => RoutingCheckResponse.From(check, registry))], report.Passed, report.Failed, report.Skipped);
+        return new RoutingVerificationResponse
+        {
+            Checks = [.. report.Checks.Select(check => RoutingCheckResponse.From(check, registry))],
+            Passed = report.Passed,
+            Failed = report.Failed,
+            Skipped = report.Skipped,
+        };
     }
 
     /// <summary>
@@ -53,34 +67,47 @@ public sealed partial record RoutingVerificationResponse([property: SequenceEqua
 }
 
 /// <summary>One row of a routing verification report, with the owner fields of <see cref="SubscriptionResponse"/>.</summary>
-/// <param name="MessageType">The message type.</param>
-/// <param name="TestCase">The test case, or null for a skipped row.</param>
-/// <param name="Level">The level of the owner, or null for no owner.</param>
-/// <param name="CompanyId">The company of a company owner, else null.</param>
-/// <param name="UserId">The user of a user owner, else null.</param>
-/// <param name="TargetKind">The kind of the target of the route, or null when the row has no route.</param>
-/// <param name="TargetId">The id of the target of the route, or null when the row has no route.</param>
-/// <param name="Channel">The channel, or null.</param>
-/// <param name="Language">The language, or null for a skipped row.</param>
-/// <param name="Outcome">The outcome.</param>
-/// <param name="ErrorCode">The error code of a failed row, else null.</param>
-/// <param name="ErrorName">The error name of a failed row, else null.</param>
-/// <param name="Trace">The resolution trace as the JSON of the trace type <c>Trace:Subscription</c>, or null.</param>
-public sealed record RoutingCheckResponse(
-    string MessageType,
-    string? TestCase,
-    SubscriptionLevel? Level,
-    string? CompanyId,
-    string? UserId,
-    DeliveryTargetKind? TargetKind,
-    string? TargetId,
-    string? Channel,
-    string? Language,
-    RoutingCheckOutcome Outcome,
-    int? ErrorCode,
-    string? ErrorName,
-    JsonElement? Trace)
+public sealed record RoutingCheckResponse
 {
+    /// <summary>The message type.</summary>
+    public required string MessageType { get; init; }
+
+    /// <summary>The test case, or null for a skipped row.</summary>
+    public required string? TestCase { get; init; }
+
+    /// <summary>The level of the owner, or null for no owner.</summary>
+    public required SubscriptionLevel? Level { get; init; }
+
+    /// <summary>The company of a company owner, else null.</summary>
+    public required string? CompanyId { get; init; }
+
+    /// <summary>The user of a user owner, else null.</summary>
+    public required string? UserId { get; init; }
+
+    /// <summary>The kind of the target of the route, or null when the row has no route.</summary>
+    public required DeliveryTargetKind? TargetKind { get; init; }
+
+    /// <summary>The id of the target of the route, or null when the row has no route.</summary>
+    public required string? TargetId { get; init; }
+
+    /// <summary>The channel, or null.</summary>
+    public required string? Channel { get; init; }
+
+    /// <summary>The language, or null for a skipped row.</summary>
+    public required string? Language { get; init; }
+
+    /// <summary>The outcome.</summary>
+    public required RoutingCheckOutcome Outcome { get; init; }
+
+    /// <summary>The error code of a failed row, else null.</summary>
+    public required int? ErrorCode { get; init; }
+
+    /// <summary>The error name of a failed row, else null.</summary>
+    public required string? ErrorName { get; init; }
+
+    /// <summary>The resolution trace as the JSON of the trace type <c>Trace:Subscription</c>, or null.</summary>
+    public required JsonElement? Trace { get; init; }
+
     private const string _traceContentType = "Trace:Subscription";
 
     /// <summary>Gives the body of one row (D228).</summary>
@@ -91,10 +118,22 @@ public sealed record RoutingCheckResponse(
     {
         ArgumentNullException.ThrowIfNull(check);
         ArgumentNullException.ThrowIfNull(registry);
-        return new RoutingCheckResponse(
-            check.Type.Name, check.TestCase, check.Owner?.Level, check.Owner?.Company?.Value, check.Owner?.User?.Value, check.Target?.Kind,
-            check.Target?.Id, check.Channel?.Name, check.Language, check.Outcome, check.ErrorCode, check.ErrorName,
-            check.Trace is null ? null : SettingsJson.Write(registry, check.Trace));
+        return new RoutingCheckResponse
+        {
+            MessageType = check.Type.Name,
+            TestCase = check.TestCase,
+            Level = check.Owner?.Level,
+            CompanyId = check.Owner?.Company?.Value,
+            UserId = check.Owner?.User?.Value,
+            TargetKind = check.Target?.Kind,
+            TargetId = check.Target?.Id,
+            Channel = check.Channel?.Name,
+            Language = check.Language,
+            Outcome = check.Outcome,
+            ErrorCode = check.ErrorCode,
+            ErrorName = check.ErrorName,
+            Trace = check.Trace is null ? null : SettingsJson.Write(registry, check.Trace),
+        };
     }
 
     /// <summary>
@@ -111,9 +150,8 @@ public sealed record RoutingCheckResponse(
         var owner = OwnerOf();
         var target = TargetOf();
         var channel = WireValues.OptionalChannelOf(Channel);
-        var outcome = WireValues.EnumOf(Outcome, "outcome");
         var trace = TraceOf(registry);
-        var error = type.Failure ?? owner.Failure ?? target.Failure ?? channel.Failure ?? outcome.Failure ?? trace.Failure;
+        var error = type.Failure ?? owner.Failure ?? target.Failure ?? channel.Failure ?? trace.Failure;
         return error is not null
             ? error
             : new RoutingCheck(type.Value, TestCase, owner.Value, target.Value, channel.Value, Language, Outcome, ErrorCode, ErrorName, trace.Value);
@@ -134,10 +172,10 @@ public sealed record RoutingCheckResponse(
         (TargetKind, TargetId) switch
         {
             (null, null) => (DeliveryTarget?)null,
-            ({ } kind, null or "") when kind is DeliveryTargetKind.Tenant or DeliveryTargetKind.Addresses => new DeliveryTarget(kind, ""),
-            ({ } kind, { Length: > 0 } id) when Enum.IsDefined(kind) => new DeliveryTarget(kind, id),
+            ({ } kind, { Length: > 0 } id) => new DeliveryTarget(kind, id),
+            ({ } kind, null or "") when kind is not (DeliveryTargetKind.User or DeliveryTargetKind.Company) => new DeliveryTarget(kind, ""),
             _ => WireValues.Invalid(
-                $"A row must have a known targetKind and a targetId, or neither. A Tenant or Addresses target can have no targetId. It has the targetKind {TargetKind?.ToString() ?? "null"} and {(string.IsNullOrEmpty(TargetId) ? "no" : "a")} targetId."),
+                $"A row must have a targetKind and a targetId, or neither. A target that is not a User or a Company target can have no targetId. It has the targetKind {TargetKind?.ToString() ?? "null"} and {(string.IsNullOrEmpty(TargetId) ? "no" : "a")} targetId."),
         };
 
     private FailureOr<ResolutionTrace?> TraceOf(IContentTypeRegistry registry)

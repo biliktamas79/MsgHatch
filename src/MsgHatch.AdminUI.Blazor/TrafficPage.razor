@@ -52,7 +52,7 @@
             <Row Context="row">
                 <tr data-inbox-row>
                     <td>@row.Type.Name</td>
-                    <td>@row.Status</td>
+                    <td>@EnumTexts.TextOf(row.Status)</td>
                     <td>@RegistryTexts.YesOrNo(row.Test)</td>
                     <td><a data-count href="@InboxOf(row).TrimStart('/')">@row.Count</a></td>
                     <td class="text-nowrap">@DeliveryTexts.TimeOf(row.OldestDueAtUtc)</td>
@@ -68,7 +68,7 @@
                 <tr data-outbox-row>
                     <td>@row.Type.Name</td>
                     <td>@row.Channel?.Name</td>
-                    <td>@row.Status</td>
+                    <td>@EnumTexts.TextOf(row.Status)</td>
                     <td>@RegistryTexts.YesOrNo(row.Test)</td>
                     <td><a data-count href="@OutboxOf(row).TrimStart('/')">@row.Count</a></td>
                     <td class="text-nowrap">@DeliveryTexts.TimeOf(row.OldestDueAtUtc)</td>

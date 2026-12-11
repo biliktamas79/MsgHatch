@@ -72,10 +72,36 @@ public sealed class SubscriptionResponseUnitTests(ScenarioRegistry scenario) : I
     }
 
     [Fact]
-    public void ToSubscription_UnknownKind_GivesSerializationFailed()
+    public void ToSubscription_UnknownKindInTheResponse_GivesTheKindMinus1()
     {
         // Arrange
-        var response = SubscriptionResponse.From(Scenario.S6, scenario.Registry) with { Kind = (SubscriptionKind)7 }; // not a kind
+        var response = ResponseWith("""{"kind":"Digest"}"""); // SubscriptionKind has no Digest
+
+        // Act
+        var subscription = response.ToSubscription(scenario.Registry);
+
+        // Assert
+        Assert.Equal((SubscriptionKind)(-1), subscription.Value.Kind);
+    }
+
+    [Fact]
+    public void ToSubscription_UnknownRecipientKindInTheResponse_GivesTheRecipientKindMinus1()
+    {
+        // Arrange
+        var response = ResponseWith("""{"recipients":{"kind":"Team","users":["7"]}}"""); // RecipientKind has no Team
+
+        // Act
+        var subscription = response.ToSubscription(scenario.Registry);
+
+        // Assert
+        Assert.Equal(new SubscriptionRecipients((RecipientKind)(-1), [new UserId("7")]), subscription.Value.Recipients);
+    }
+
+    [Fact]
+    public void ToSubscription_UnknownLevel_GivesSerializationFailed()
+    {
+        // Arrange
+        var response = ResponseWith("""{"level":"Region"}"""); // SubscriptionLevel has no Region
 
         // Act
         var subscription = response.ToSubscription(scenario.Registry);
@@ -86,12 +112,12 @@ public sealed class SubscriptionResponseUnitTests(ScenarioRegistry scenario) : I
 
     private SubscriptionResponse ResponseWith(string change)
     {
-        var json = JsonSerializer.SerializeToNode(SubscriptionResponse.From(Scenario.S6, scenario.Registry), SubscriptionEndpointJson.Default.SubscriptionResponse)!.AsObject();
+        var json = JsonSerializer.SerializeToNode(SubscriptionResponse.From(Scenario.S6, scenario.Registry), SubscriptionResponseJson.Default.SubscriptionResponse)!.AsObject();
         foreach (var property in JsonDocument.Parse(change).RootElement.EnumerateObject())
         {
             json[property.Name] = System.Text.Json.Nodes.JsonNode.Parse(property.Value.GetRawText());
         }
 
-        return json.Deserialize(SubscriptionEndpointJson.Default.SubscriptionResponse)!;
+        return json.Deserialize(SubscriptionResponseJson.Default.SubscriptionResponse)!;
     }
 }

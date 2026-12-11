@@ -14,8 +14,8 @@ internal static class HttpApiModel
         "The HTTP API interface '{0}' must be neither generic nor nested, so that the generator can write its client. Declare it at the namespace level with no type parameter.");
 
     public static readonly DiagnosticDescriptor NoJsonContext = Error(
-        "MSGHATCH003", "The JSON context of an HTTP API must be a JsonSerializerContext",
-        "The JSON context '{0}' of the HTTP API '{1}' must derive from JsonSerializerContext. Pass a source-generated JSON context to the attribute HttpApi.");
+        "MSGHATCH003", "The JSON contexts of an HTTP API must be JsonSerializerContext types",
+        "The JSON context '{0}' of the HTTP API '{1}' must derive from JsonSerializerContext. Pass a source-generated request context and response context to the attribute HttpApi.");
 
     public static readonly DiagnosticDescriptor NoHttpCall = Error(
         "MSGHATCH004", "Each member of an HTTP API must be a method with HttpCall",
@@ -42,8 +42,8 @@ internal static class HttpApiModel
         "The method '{0}' must return Task<FailureOr<TResponse>> or Task<Failure?>. It returns '{1}'.");
 
     public static readonly DiagnosticDescriptor NotInTheJsonContext = Error(
-        "MSGHATCH010", "A body or response type must be in the JSON context",
-        "The type '{0}' of '{1}' must have a JsonTypeInfo property in the JSON context '{2}'. Add [JsonSerializable(typeof({0}))] to the context.");
+        "MSGHATCH010", "A body type must be in the request context, and a response type in the response context",
+        "The type '{0}' of '{1}' must have a JsonTypeInfo property in the JSON context '{2}' of its direction. Add [JsonSerializable(typeof({0}))] to the context.");
 
     public static HttpApiOutput OutputOf(GeneratorAttributeSyntaxContext context)
     {
@@ -56,11 +56,12 @@ internal static class HttpApiModel
         }
 
         var arguments = context.Attributes[0].ConstructorArguments;
-        if (arguments.Length != 1 || arguments[0].Value is not INamedTypeSymbol json || !IsJsonContext(json))
+        if (NotAJsonContext(arguments) is { } name)
         {
-            var name = arguments.Length == 1 && arguments[0].Value is ITypeSymbol type ? type.ToDisplayString() : "null";
             return new HttpApiOutput(hintName, null, [EquatableDiagnostic.Of(NoJsonContext, api.Locations[0], name, api.Name)]);
         }
+
+        var json = new JsonContexts((INamedTypeSymbol)arguments[0].Value!, (INamedTypeSymbol)arguments[1].Value!);
 
         var calls = new List<string>();
         foreach (var member in api.GetMembers())
@@ -76,7 +77,7 @@ internal static class HttpApiModel
             : new HttpApiOutput(hintName, HttpApiSource.ClientOf(api, calls), []);
     }
 
-    private static string? CallOf(ISymbol member, INamedTypeSymbol json, List<EquatableDiagnostic> diagnostics)
+    private static string? CallOf(ISymbol member, JsonContexts json, List<EquatableDiagnostic> diagnostics)
     {
         if (member is IMethodSymbol { MethodKind: not MethodKind.Ordinary })
         {
@@ -97,9 +98,9 @@ internal static class HttpApiModel
             diagnostics.Add(EquatableDiagnostic.Of(UnknownHttpMethod, method.Locations[0], httpMethod, method.Name));
         }
 
-        var response = ResponseOf(method, json, diagnostics);
+        var response = ResponseOf(method, json.Response, diagnostics);
         var call = new HttpCall(method, httpMethod, RoutePartsOf(arguments[1].Value as string ?? string.Empty), response);
-        CheckParameters(call, json, diagnostics);
+        CheckParameters(call, json.Request, diagnostics);
         return diagnostics.Count == count ? HttpApiSource.MethodOf(call, json) : null;
     }
 
@@ -167,6 +168,25 @@ internal static class HttpApiModel
         return property?.Name;
     }
 
+    /// <summary>Gives the name of the first argument that is not a JSON context, or "null" for a wrong number of arguments.</summary>
+    private static string? NotAJsonContext(System.Collections.Immutable.ImmutableArray<TypedConstant> arguments)
+    {
+        if (arguments.Length != 2)
+        {
+            return "null";
+        }
+
+        foreach (var argument in arguments)
+        {
+            if (argument.Value is not INamedTypeSymbol json || !IsJsonContext(json))
+            {
+                return argument.Value is ITypeSymbol type ? type.ToDisplayString() : "null";
+            }
+        }
+
+        return null;
+    }
+
     private static bool IsJsonContext(INamedTypeSymbol type)
     {
         for (var current = type.BaseType; current is not null; current = current.BaseType)
@@ -215,6 +235,9 @@ internal static class HttpApiModel
     private static DiagnosticDescriptor Error(string id, string title, string message) =>
         new(id, title, message, _category, DiagnosticSeverity.Error, isEnabledByDefault: true);
 }
+
+/// <summary>The request context, which writes each request body, and the response context, which reads each response (D549).</summary>
+internal sealed record JsonContexts(INamedTypeSymbol Request, INamedTypeSymbol Response);
 
 /// <summary>One literal part or one route value of a route.</summary>
 internal sealed record RoutePart(string Text, bool IsValue);

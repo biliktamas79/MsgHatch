@@ -71,7 +71,7 @@
         <tr data-row>
             <td>@SubscriptionTexts.OwnerOf(subscription.Owner)</td>
             <td>@subscription.Type.Name</td>
-            <td>@subscription.Kind</td>
+            <td>@EnumTexts.TextOf(subscription.Kind)</td>
             <td>@(subscription.Channel?.Name ?? "All channels")</td>
             <td>@SubscriptionTexts.RecipientsOf(subscription.Recipients)</td>
             <td>@(subscription.Mandatory ? "Yes" : "No")</td>

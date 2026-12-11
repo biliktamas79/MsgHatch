@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>The HTTP bodies and JSON context of the MsgHatch template management API.</Description>
+    <Description>The HTTP bodies and JSON contexts of the MsgHatch template management API.</Description>
     <PackageTags>messaging;templates;api;contracts</PackageTags>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\StrictEnumConverter.cs" Link="Shared\StrictEnumConverter.cs" />
+    <Compile Include="..\Shared\TolerantEnumConverter.cs" Link="Shared\TolerantEnumConverter.cs" />
   </ItemGroup>
 
 </Project>

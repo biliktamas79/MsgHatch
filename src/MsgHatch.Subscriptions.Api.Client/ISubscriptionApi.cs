@@ -9,7 +9,7 @@ namespace MsgHatch.Subscriptions.Api.Client;
 /// query to the signed-in user, and a browser calls it (D154). The generator writes <c>SubscriptionApi</c>, which sends each
 /// call and gives each failure as a <see cref="Failure"/> (D233, D236). Each route takes the optional query value <c>tenantId</c>.
 /// </summary>
-[HttpApi(typeof(SubscriptionEndpointJson))]
+[HttpApi(typeof(SubscriptionRequestJson), typeof(SubscriptionResponseJson))]
 internal interface ISubscriptionApi
 {
     [HttpCall("GET", SubscriptionApiRoutes.Channels)]

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
+using MsgHatch.Api.Contracts;
 using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Traffic;
 
@@ -47,8 +48,8 @@ public sealed class TrafficHubClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Watches a scope, and gives the first second that matches, or the error type of the hub, at most for the hang guard
-    /// of the tests.
+    /// Watches a scope, and gives the first second that matches, mapped from the body record of the hub (D550), or the error
+    /// type of the hub, at most for the hang guard of the tests.
     /// </summary>
     public async Task<(TrafficSecond? Second, string? FailureType)> FirstSecondAsync(
         string? tenant, string? company, Func<TrafficSecond, bool> matches, CancellationToken ct)
@@ -57,8 +58,9 @@ public sealed class TrafficHubClient : IAsyncDisposable
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, hang.Token);
         try
         {
-            await foreach (var second in Connection.StreamAsync<TrafficSecond>("Watch", tenant, company, linked.Token))
+            await foreach (var body in Connection.StreamAsync<TrafficSecondResponse>("Watch", tenant, company, linked.Token))
             {
+                var second = body.ToSecond().Value;
                 if (matches(second))
                 {
                     return (second, null);
@@ -73,8 +75,9 @@ public sealed class TrafficHubClient : IAsyncDisposable
         throw new InvalidOperationException("The hub ended the stream with no second.");
     }
 
-    public Task<IReadOnlyList<TrafficScope>> GetScopesAsync(CancellationToken ct) =>
-        Connection.InvokeAsync<IReadOnlyList<TrafficScope>>("GetScopes", ct);
+    /// <summary>Gives the scopes of the hub, mapped from its body records to the domain type (D550).</summary>
+    public async Task<IReadOnlyList<TrafficScope>> GetScopesAsync(CancellationToken ct) =>
+        [.. (await Connection.InvokeAsync<IReadOnlyList<TrafficScopeResponse>>("GetScopes", ct)).Select(static scope => scope.ToScope().Value)];
 
     /// <summary>
     /// Reads the scopes until they match, at most for the hang guard of the tests. Only the traffic adds a scope, and a

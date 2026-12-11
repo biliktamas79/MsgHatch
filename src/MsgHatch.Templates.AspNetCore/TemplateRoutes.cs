@@ -20,7 +20,8 @@ namespace MsgHatch.Templates.AspNetCore;
 /// </summary>
 internal static class TemplateRoutes
 {
-    private static readonly TemplateEndpointJson _json = TemplateEndpointJson.Default;
+    private static readonly TemplateRequestJson _requests = TemplateRequestJson.Default;
+    private static readonly TemplateResponseJson _responses = TemplateResponseJson.Default;
 
     public static void MapTo(RouteGroupBuilder group)
     {
@@ -40,7 +41,7 @@ internal static class TemplateRoutes
             return type.IsFailure ? Problem(type.Failure) : Json(
                 await queries.GetTemplatesAsync(new TemplateQuery { Type = type.Value, Scope = companyId }, context.RequestAborted),
                 static entries => [.. entries.Select(TemplateEntryResponse.From)],
-                _json.IReadOnlyListTemplateEntryResponse);
+                _responses.IReadOnlyListTemplateEntryResponse);
         });
 
     private static Task<IResult> GetTemplatePartsAsync(HttpContext context, string? messageType) =>
@@ -50,7 +51,7 @@ internal static class TemplateRoutes
             return type.IsFailure ? Problem(type.Failure) : Json(
                 await queries.GetTemplatePartsAsync(type.Value, context.RequestAborted),
                 static parts => [.. parts.Select(TemplatePartResponse.From)],
-                _json.IReadOnlyListTemplatePartResponse);
+                _responses.IReadOnlyListTemplatePartResponse);
         });
 
     private static Task<IResult> GetTemplateAsync(
@@ -61,7 +62,7 @@ internal static class TemplateRoutes
             return lookup.IsFailure ? Problem(lookup.Failure) : Json(
                 await queries.GetTemplateAsync(lookup.Value, context.RequestAborted),
                 source => TemplateResponse.From(lookup.Value, source),
-                _json.TemplateResponse);
+                _responses.TemplateResponse);
         });
 
     private static Task<IResult> SaveTemplateAsync(
@@ -74,11 +75,11 @@ internal static class TemplateRoutes
                 return Problem(lookup.Failure);
             }
 
-            var body = await ReadAsync(context, _json.TemplateSaveRequest);
+            var body = await ReadAsync(context, _requests.TemplateSaveRequest);
             return body.IsFailure ? Problem(body.Failure) : Json(
                 await commands.SaveTemplateAsync(lookup.Value, body.Value.Text, body.Value.Version, context.RequestAborted),
                 TemplateEntryResponse.From,
-                _json.TemplateEntryResponse);
+                _responses.TemplateEntryResponse);
         });
 
     private static Task<IResult> CheckTemplateAsync(
@@ -91,11 +92,11 @@ internal static class TemplateRoutes
                 return Problem(lookup.Failure);
             }
 
-            var body = await ReadAsync(context, _json.TemplateCheckRequest);
+            var body = await ReadAsync(context, _requests.TemplateCheckRequest);
             return body.IsFailure ? Problem(body.Failure) : Json(
                 await queries.CheckTemplateAsync(lookup.Value, body.Value.Text, context.RequestAborted),
                 static issues => [.. issues.Select(TemplateIssueResponse.From)],
-                _json.IReadOnlyListTemplateIssueResponse);
+                _responses.IReadOnlyListTemplateIssueResponse);
         });
 
     private static Task<IResult> PreviewTemplateAsync(
@@ -108,11 +109,11 @@ internal static class TemplateRoutes
                 return Problem(lookup.Failure);
             }
 
-            var body = await ReadAsync(context, _json.TemplatePreviewRequest);
+            var body = await ReadAsync(context, _requests.TemplatePreviewRequest);
             return body.IsFailure ? Problem(body.Failure) : Json(
                 await queries.PreviewTemplateAsync(lookup.Value, body.Value.Text, context.RequestAborted),
                 static previews => [.. previews.Select(TemplatePreviewResponse.From)],
-                _json.IReadOnlyListTemplatePreviewResponse);
+                _responses.IReadOnlyListTemplatePreviewResponse);
         });
 
     private static Task<IResult> DeleteTemplateAsync(

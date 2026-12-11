@@ -29,7 +29,6 @@ public sealed class DeliveryResponsesUnitTests
         { "a type that is not a name", AReport([ACount() with { Type = "1x" }]) },
         { "no type", AReport([ACount() with { Type = null! }]) },
         { "a channel that is not a name", AReport([ACount() with { Channel = "bad name" }]) },
-        { "H-14: a status that is not known", AReport([ACount() with { Status = (DeliveryStatus)99 }]) },
         { "a null row", AReport([null!]) },
         { "no inbox", AReport([]) with { Inbox = null! } },
         { "no outbox", AReport([]) with { Outbox = null! } },
@@ -39,6 +38,7 @@ public sealed class DeliveryResponsesUnitTests
     {
         { "a tenant that is not valid", AReceivedResponse() with { Tenant = "" } },
         { "a type that is not a name", AReceivedResponse() with { Type = "not-a-name" } },
+        { "no delivery state", AReceivedResponse() with { Delivery = null! } },
     };
 
     public static TheoryData<string, OutgoingMessageSummaryResponse> InvalidOutgoingRows => new()
@@ -46,7 +46,9 @@ public sealed class DeliveryResponsesUnitTests
         { "a tenant that is not valid", AnOutgoingResponse() with { Tenant = "a\nb" } },
         { "a type that is not a name", AnOutgoingResponse() with { Type = "not-a-name" } },
         { "a channel that is not a name", AnOutgoingResponse() with { Channel = "bad name" } },
-        { "a target with no id", AnOutgoingResponse() with { Target = new DeliveryTarget(DeliveryTargetKind.User, null!) } },
+        { "no delivery state", AnOutgoingResponse() with { Delivery = null! } },
+        { "no target", AnOutgoingResponse() with { Target = null! } },
+        { "a target with no id", AnOutgoingResponse() with { Target = new DeliveryTargetBody { Kind = DeliveryTargetKind.User, Id = null! } } },
         { "no content type", AnOutgoingResponse() with { ContentType = null! } },
     };
 
@@ -194,7 +196,7 @@ public sealed class DeliveryResponsesUnitTests
     }
 
     [Fact]
-    public void DeliveryEndpointJson_DetailWithAProviderResponse_WritesTheResponseAndReadsItBack_D409()
+    public void DeliveryResponseJson_DetailWithAProviderResponse_WritesTheResponseAndReadsItBack_D409()
     {
         // Arrange
         var publishTry = new PublishTry
@@ -210,11 +212,11 @@ public sealed class DeliveryResponsesUnitTests
             ErrorMessage = null,
             ProviderResponse = "2.0.0 Ok: queued as 4FQX2",
         };
-        var body = ADetailResponse() with { Tries = [publishTry] };
+        var body = ADetailResponse() with { Tries = [PublishTryBody.From(publishTry)] };
 
         // Act
-        var json = JsonSerializer.SerializeToElement(body, DeliveryEndpointJson.Default.OutgoingMessageDetailResponse);
-        var read = json.Deserialize(DeliveryEndpointJson.Default.OutgoingMessageDetailResponse);
+        var json = JsonSerializer.SerializeToElement(body, DeliveryResponseJson.Default.OutgoingMessageDetailResponse);
+        var read = json.Deserialize(DeliveryResponseJson.Default.OutgoingMessageDetailResponse);
 
         // Assert
         Assert.Equal(
@@ -234,11 +236,23 @@ public sealed class DeliveryResponsesUnitTests
     }
 
     private static ChannelStatusResponse AChannelResponse() =>
-        new("Email", "Email", ChannelFeatures.None, Description: null, Enabled: true, Down: null, Pending: 0, PendingTest: 0, OldestDueAtUtc: null);
+        new()
+        {
+            Id = "Email",
+            Name = "Email",
+            Features = ChannelFeatures.None,
+            Description = null,
+            Enabled = true,
+            Down = null,
+            Pending = 0,
+            PendingTest = 0,
+            OldestDueAtUtc = null,
+        };
 
-    private static MessageCountResponse ACount() => new("OrderShipped", "Email", DeliveryStatus.Pending, Test: false, 1, _time);
+    private static MessageCountResponse ACount() =>
+        new() { Type = "OrderShipped", Channel = "Email", Status = DeliveryStatus.Pending, Test = false, Count = 1, OldestDueAtUtc = _time };
 
-    private static TrafficReportResponse AReport(IReadOnlyList<MessageCountResponse> outbox) => new([], outbox);
+    private static TrafficReportResponse AReport(IReadOnlyList<MessageCountResponse> outbox) => new() { Inbox = [], Outbox = outbox };
 
     private static DeliveryState ADeliveryState() =>
         new()
@@ -256,7 +270,7 @@ public sealed class DeliveryResponsesUnitTests
         };
 
     private static ReceivedMessageSummaryResponse AReceivedResponse() =>
-        new(ADeliveryState(), Tenant: null, "OrderShipped", ContentVersion: 1, MessageFlags.None);
+        new() { Delivery = DeliveryStateBody.From(ADeliveryState()), Tenant = null, Type = "OrderShipped", ContentVersion = 1, Flags = MessageFlags.None };
 
     private static OutgoingMessageSummary AnOutgoingSummary() =>
         new()
@@ -274,5 +288,5 @@ public sealed class DeliveryResponsesUnitTests
 
     private static OutgoingMessageSummaryResponse AnOutgoingResponse() => OutgoingMessageSummaryResponse.From(AnOutgoingSummary());
 
-    private static OutgoingMessageDetailResponse ADetailResponse() => new(AnOutgoingResponse(), Trace: null, []);
+    private static OutgoingMessageDetailResponse ADetailResponse() => new() { Summary = AnOutgoingResponse(), Trace = null, Tries = [] };
 }

@@ -32,8 +32,8 @@ internal static class DeliveryTexts
     /// <summary>Gives a UTC time as the value of an input of the type <c>datetime-local</c>, for example "2030-01-01T10:00:05".</summary>
     public static string InputTimeOf(DateTime utc) => utc.ToString(_inputTimeFormat, CultureInfo.InvariantCulture);
 
-    /// <summary>Gives the target of a message, for example "User 1".</summary>
-    public static string TargetOf(DeliveryTarget target) => $"{target.Kind} {target.Id}";
+    /// <summary>Gives the target of a message, for example "User 1", or "Unknown 1" for a kind that the enum does not define (D549).</summary>
+    public static string TargetOf(DeliveryTarget target) => $"{EnumTexts.TextOf(target.Kind)} {target.Id}";
 
     /// <summary>Gives the tries of a message, for example "3 / 8".</summary>
     public static string TriesOf(DeliveryState delivery) =>

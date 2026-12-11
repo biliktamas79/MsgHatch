@@ -6,31 +6,55 @@ using MsgHatch.Templates.Management;
 namespace MsgHatch.Templates.Api.Contracts;
 
 /// <summary>The body of a save: the text, and the version that the caller read, or 0 for a new template (D223).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="Text">The text.</param>
 /// <param name="Version">The version that the caller read, or 0 for a new template. The JSON has it as a string, and reads a string or a number (D374).</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TemplateSaveRequest(string Text, [property: JsonNumberHandling(TemplateWireValues.VersionAsString)] long Version);
 
 /// <summary>One template with no text, with no template id, because the id of the file store is a path on the host (D224).</summary>
-/// <param name="MessageType">The message type.</param>
-/// <param name="Language">The language.</param>
-/// <param name="CompanyId">The company of the template scope, or null for no company.</param>
-/// <param name="Part">The part.</param>
-/// <param name="Kind">The kind of the part.</param>
-/// <param name="Version">The version. The JSON has it as a string, and reads a string or a number (D374).</param>
-/// <param name="VersionText">The text of the version for a user, which the store renders (D267), or null.</param>
-public sealed record TemplateEntryResponse(
-    string MessageType, string Language, string? CompanyId, string Part, TemplatePartKind Kind, [property: JsonNumberHandling(TemplateWireValues.VersionAsString)] long Version, string? VersionText = null)
+public sealed record TemplateEntryResponse
 {
+    /// <summary>The message type.</summary>
+    public required string MessageType { get; init; }
+
+    /// <summary>The language.</summary>
+    public required string Language { get; init; }
+
+    /// <summary>The company of the template scope, or null for no company.</summary>
+    public required string? CompanyId { get; init; }
+
+    /// <summary>The part.</summary>
+    public required string Part { get; init; }
+
+    /// <summary>The kind of the part.</summary>
+    public required TemplatePartKind Kind { get; init; }
+
+    /// <summary>The version. The JSON has it as a string, and reads a string or a number (D374).</summary>
+    [JsonNumberHandling(TemplateWireValues.VersionAsString)]
+    public required long Version { get; init; }
+
+    /// <summary>The text of the version for a user, which the store renders (D267), or null.</summary>
+    public string? VersionText { get; init; }
+
     /// <summary>Gives the body of an entry (D228).</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The body.</returns>
     public static TemplateEntryResponse From(TemplateEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return new TemplateEntryResponse(
-            entry.Lookup.Type.Name, entry.Lookup.Language, entry.Lookup.Scope, entry.Lookup.Part, entry.Lookup.Kind, entry.Version, entry.VersionText);
+        return new TemplateEntryResponse
+        {
+            MessageType = entry.Lookup.Type.Name,
+            Language = entry.Lookup.Language,
+            CompanyId = entry.Lookup.Scope,
+            Part = entry.Lookup.Part,
+            Kind = entry.Lookup.Kind,
+            Version = entry.Version,
+            VersionText = entry.VersionText,
+        };
     }
 
     /// <summary>Gives the entry of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -43,17 +67,33 @@ public sealed record TemplateEntryResponse(
 }
 
 /// <summary>One template with its text, with no template id (D224).</summary>
-/// <param name="MessageType">The message type.</param>
-/// <param name="Language">The language.</param>
-/// <param name="CompanyId">The company of the template scope, or null for no company.</param>
-/// <param name="Part">The part.</param>
-/// <param name="Kind">The kind of the part.</param>
-/// <param name="Version">The version. The JSON has it as a string, and reads a string or a number (D374).</param>
-/// <param name="Text">The text.</param>
-/// <param name="VersionText">The text of the version for a user, which the store renders (D267), or null.</param>
-public sealed record TemplateResponse(
-    string MessageType, string Language, string? CompanyId, string Part, TemplatePartKind Kind, [property: JsonNumberHandling(TemplateWireValues.VersionAsString)] long Version, string Text, string? VersionText = null)
+public sealed record TemplateResponse
 {
+    /// <summary>The message type.</summary>
+    public required string MessageType { get; init; }
+
+    /// <summary>The language.</summary>
+    public required string Language { get; init; }
+
+    /// <summary>The company of the template scope, or null for no company.</summary>
+    public required string? CompanyId { get; init; }
+
+    /// <summary>The part.</summary>
+    public required string Part { get; init; }
+
+    /// <summary>The kind of the part.</summary>
+    public required TemplatePartKind Kind { get; init; }
+
+    /// <summary>The version. The JSON has it as a string, and reads a string or a number (D374).</summary>
+    [JsonNumberHandling(TemplateWireValues.VersionAsString)]
+    public required long Version { get; init; }
+
+    /// <summary>The text.</summary>
+    public required string Text { get; init; }
+
+    /// <summary>The text of the version for a user, which the store renders (D267), or null.</summary>
+    public string? VersionText { get; init; }
+
     /// <summary>Gives the body of a template that a lookup found (D228).</summary>
     /// <param name="lookup">The lookup.</param>
     /// <param name="source">The text with its key.</param>
@@ -61,7 +101,17 @@ public sealed record TemplateResponse(
     public static TemplateResponse From(TemplateLookup lookup, TemplateSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return new TemplateResponse(lookup.Type.Name, lookup.Language, lookup.Scope, lookup.Part, lookup.Kind, source.Key.Version, source.Text, source.VersionText);
+        return new TemplateResponse
+        {
+            MessageType = lookup.Type.Name,
+            Language = lookup.Language,
+            CompanyId = lookup.Scope,
+            Part = lookup.Part,
+            Kind = lookup.Kind,
+            Version = source.Key.Version,
+            Text = source.Text,
+            VersionText = source.VersionText,
+        };
     }
 
     /// <summary>Gives the lookup of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -83,24 +133,32 @@ public sealed record TemplateResponse(
 }
 
 /// <summary>The body of a check of a draft: the text (D241).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="Text">The text of the draft.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TemplateCheckRequest(string Text);
 
 /// <summary>One issue of a checked text, with the line and the column of the engine, or null (D241).</summary>
-/// <param name="Message">The message of the issue.</param>
-/// <param name="Line">The line, from 1, or null.</param>
-/// <param name="Column">The column, from 1, or null.</param>
-public sealed record TemplateIssueResponse(string Message, int? Line, int? Column)
+public sealed record TemplateIssueResponse
 {
+    /// <summary>The message of the issue.</summary>
+    public required string Message { get; init; }
+
+    /// <summary>The line, from 1, or null.</summary>
+    public required int? Line { get; init; }
+
+    /// <summary>The column, from 1, or null.</summary>
+    public required int? Column { get; init; }
+
     /// <summary>Gives the body of an issue (D228).</summary>
     /// <param name="issue">The issue.</param>
     /// <returns>The body.</returns>
     public static TemplateIssueResponse From(TemplateIssue issue)
     {
         ArgumentNullException.ThrowIfNull(issue);
-        return new TemplateIssueResponse(issue.Message, issue.Line, issue.Column);
+        return new TemplateIssueResponse { Message = issue.Message, Line = issue.Line, Column = issue.Column };
     }
 
     /// <summary>Gives the issue of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -113,21 +171,32 @@ public sealed record TemplateIssueResponse(string Message, int? Line, int? Colum
 }
 
 /// <summary>One declared part of a message type, with the names of the engines that read it (D240), and whether it has a sample (D254).</summary>
-/// <param name="MessageType">The message type.</param>
-/// <param name="Part">The name of the part.</param>
-/// <param name="Kind">The kind of the part.</param>
-/// <param name="Engines">The names of the engines that read the part.</param>
-/// <param name="HasSample">True when a registration that reads the part has a sample payload.</param>
 [Equatable]
-public sealed partial record TemplatePartResponse(string MessageType, string Part, TemplatePartKind Kind, [property: SequenceEquality] IReadOnlyList<string> Engines, bool HasSample)
+public sealed partial record TemplatePartResponse
 {
+    /// <summary>The message type.</summary>
+    public required string MessageType { get; init; }
+
+    /// <summary>The name of the part.</summary>
+    public required string Part { get; init; }
+
+    /// <summary>The kind of the part.</summary>
+    public required TemplatePartKind Kind { get; init; }
+
+    /// <summary>The names of the engines that read the part.</summary>
+    [SequenceEquality]
+    public required IReadOnlyList<string> Engines { get; init; }
+
+    /// <summary>True when a registration that reads the part has a sample payload.</summary>
+    public required bool HasSample { get; init; }
+
     /// <summary>Gives the body of a declared part (D228).</summary>
     /// <param name="info">The declared part.</param>
     /// <returns>The body.</returns>
     public static TemplatePartResponse From(TemplatePartInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
-        return new TemplatePartResponse(info.Type.Name, info.Part.Name, info.Part.Kind, info.Engines, info.HasSample);
+        return new TemplatePartResponse { MessageType = info.Type.Name, Part = info.Part.Name, Kind = info.Part.Kind, Engines = info.Engines, HasSample = info.HasSample };
     }
 
     /// <summary>Gives the declared part of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -143,23 +212,29 @@ public sealed partial record TemplatePartResponse(string MessageType, string Par
 }
 
 /// <summary>The body of a preview of a draft: the text (D256).</summary>
-/// <remarks>The body refuses a member that the record does not have (D477). So a client writes a later optional member only when its value is not null.</remarks>
+/// <remarks>
+/// The request context refuses a member that the record does not have (D549). So a later optional member has a default and
+/// <c>[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]</c>, and a client that does not use it can call an older server.
+/// </remarks>
 /// <param name="Text">The text of the draft.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TemplatePreviewRequest(string Text);
 
 /// <summary>The preview of a draft for one template registration with a sample payload (D256).</summary>
-/// <param name="Registration">The name of the registration, for example <c>Email:OrderShipped</c>.</param>
-/// <param name="Text">The rendered text.</param>
-public sealed record TemplatePreviewResponse(string Registration, string Text)
+public sealed record TemplatePreviewResponse
 {
+    /// <summary>The name of the registration, for example <c>Email:OrderShipped</c>.</summary>
+    public required string Registration { get; init; }
+
+    /// <summary>The rendered text.</summary>
+    public required string Text { get; init; }
+
     /// <summary>Gives the body of a preview (D228).</summary>
     /// <param name="preview">The preview.</param>
     /// <returns>The body.</returns>
     public static TemplatePreviewResponse From(TemplatePreview preview)
     {
         ArgumentNullException.ThrowIfNull(preview);
-        return new TemplatePreviewResponse(preview.Registration, preview.Text);
+        return new TemplatePreviewResponse { Registration = preview.Registration, Text = preview.Text };
     }
 
     /// <summary>Gives the preview of the body. A value that is not valid gives <see cref="FailureTypes.SerializationFailed"/> (D228).</summary>
@@ -182,6 +257,10 @@ internal static class TemplateWireValues
     /// <summary>The language of the lookup that checks a declared part, which has no language: the BCP 47 tag of an undetermined language.</summary>
     public const string NoLanguage = "und";
 
+    /// <summary>
+    /// Gives the lookup of a response body. A kind that the client does not know stays -1, so a page shows it as "Unknown"
+    /// (D549).
+    /// </summary>
     public static FailureOr<TemplateLookup> LookupOf(string messageType, string language, string? companyId, string part, TemplatePartKind kind)
     {
         var type = MessageTypeOf(messageType);
@@ -193,11 +272,6 @@ internal static class TemplateWireValues
         if (language is null)
         {
             return Invalid("language of a template must not be null.");
-        }
-
-        if (!Enum.IsDefined(kind))
-        {
-            return Invalid($"kind of a template must be PlainText or Html. It is {kind}.");
         }
 
         var lookup = new TemplateLookup(type.Value, language, companyId, part, kind);

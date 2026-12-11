@@ -89,9 +89,12 @@ public sealed class TrafficHistory
         ]
         : [];
 
-    /// <summary>The outcomes of the outgoing rows of <see cref="Latest"/> that the switch shows, one column each.</summary>
+    /// <summary>
+    /// The outcomes of the outgoing rows of <see cref="Latest"/> that the switch shows, one column each. An outcome that the
+    /// enum does not define is "Unknown" (D549).
+    /// </summary>
     public IReadOnlyList<string> Outcomes => Latest is { } latest
-        ? [.. latest.Seconds.SelectMany(static second => second.Outgoing).Where(Shows).Select(static row => row.Outcome.ToString()).Distinct().Order(StringComparer.Ordinal)]
+        ? [.. latest.Seconds.SelectMany(static second => second.Outgoing).Where(Shows).Select(static row => EnumTexts.TextOf(row.Outcome)).Distinct().Order(StringComparer.Ordinal)]
         : [];
 
     /// <summary>The outgoing rows of <see cref="Latest"/> that the switch shows, with the tries per second of each outcome.</summary>
@@ -101,7 +104,8 @@ public sealed class TrafficHistory
                 .GroupBy(static row => (row.MessageType, row.Channel, row.Test))
                 .Select(group => new TrafficOutgoingRow(
                     group.Key.MessageType, group.Key.Channel, group.Key.Test,
-                    group.GroupBy(static row => row.Outcome.ToString()).ToDictionary(static outcome => outcome.Key, outcome => PerSecond(outcome.Sum(static row => row.Tries), latest), StringComparer.Ordinal)))
+                    group.GroupBy(static row => EnumTexts.TextOf(row.Outcome))
+                        .ToDictionary(static outcome => outcome.Key, outcome => PerSecond(outcome.Sum(static row => row.Tries), latest), StringComparer.Ordinal)))
                 .OrderBy(static row => row.MessageType, StringComparer.Ordinal).ThenBy(static row => row.Channel, StringComparer.Ordinal).ThenBy(static row => row.Test),
         ]
         : [];

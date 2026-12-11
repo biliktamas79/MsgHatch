@@ -6,7 +6,7 @@ using MsgHatch.Templates.Api.Contracts;
 namespace MsgHatch.SourceGeneration.Http.Tests.Unit.TestTypes;
 
 /// <summary>An HTTP API with each supported shape. The generator writes its client <c>ShapesApi</c> into this project (D236).</summary>
-[HttpApi(typeof(TemplateEndpointJson))]
+[HttpApi(typeof(TemplateRequestJson), typeof(TemplateResponseJson))]
 internal interface IShapesApi
 {
     [HttpCall("GET", "/items/{name}/{id:guid}/{count}/{flag}/{kind}")]

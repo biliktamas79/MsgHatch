@@ -25,7 +25,8 @@ namespace MsgHatch.AspNetCore;
 /// </summary>
 internal static class DeliveryRoutes
 {
-    private static readonly DeliveryEndpointJson _json = DeliveryEndpointJson.Default;
+    private static readonly DeliveryRequestJson _requests = DeliveryRequestJson.Default;
+    private static readonly DeliveryResponseJson _responses = DeliveryResponseJson.Default;
 
     public static void MapOverviewTo(RouteGroupBuilder group)
     {
@@ -58,10 +59,10 @@ internal static class DeliveryRoutes
         RunQueryAsync(context, async queries => Json(
             await queries.GetChannelsAsync(context.RequestAborted),
             static channels => (IReadOnlyList<ChannelStatusResponse>)[.. channels.Select(ChannelStatusResponse.From)],
-            _json.IReadOnlyListChannelStatusResponse));
+            _responses.IReadOnlyListChannelStatusResponse));
 
     private static Task<IResult> PauseAsync(HttpContext context, string channel) =>
-        RunGlobalAsync(context, commands => WithBodyAsync(context, _json.PauseRequest, async body =>
+        RunGlobalAsync(context, commands => WithBodyAsync(context, _requests.PauseRequest, async body =>
         {
             var id = ChannelOf(channel);
             return id.IsFailure ? Problem(id.Failure!) : NoContent(await commands.PauseChannelAsync(id.Value, body.Note, context.RequestAborted));
@@ -79,7 +80,7 @@ internal static class DeliveryRoutes
         {
             var query = TrafficQueryOf(context.Request.Query);
             return query.IsFailure ? Problem(query.Failure!) : Json(
-                await queries.GetTrafficAsync(query.Value, context.RequestAborted), TrafficReportResponse.From, _json.TrafficReportResponse);
+                await queries.GetTrafficAsync(query.Value, context.RequestAborted), TrafficReportResponse.From, _responses.TrafficReportResponse);
         });
 
     private static Task<IResult> GetReceivedMessagesAsync(HttpContext context) =>
@@ -89,7 +90,7 @@ internal static class DeliveryRoutes
             return query.IsFailure ? Problem(query.Failure!) : Json(
                 await queries.GetReceivedMessagesAsync(query.Value, context.RequestAborted),
                 static page => PageOf(page, ReceivedMessageSummaryResponse.From),
-                _json.MessagePageResponseReceivedMessageSummaryResponse);
+                _responses.MessagePageResponseReceivedMessageSummaryResponse);
         });
 
     private static Task<IResult> GetOutgoingMessagesAsync(HttpContext context) =>
@@ -99,12 +100,12 @@ internal static class DeliveryRoutes
             return query.IsFailure ? Problem(query.Failure!) : Json(
                 await queries.GetOutgoingMessagesAsync(query.Value, context.RequestAborted),
                 static page => PageOf(page, OutgoingMessageSummaryResponse.From),
-                _json.MessagePageResponseOutgoingMessageSummaryResponse);
+                _responses.MessagePageResponseOutgoingMessageSummaryResponse);
         });
 
     private static Task<IResult> GetOutgoingMessageAsync(HttpContext context, Guid id) =>
         RunQueryAsync(context, async queries => Json(
-            await queries.GetOutgoingMessageAsync(id, context.RequestAborted), OutgoingMessageDetailResponse.From, _json.OutgoingMessageDetailResponse));
+            await queries.GetOutgoingMessageAsync(id, context.RequestAborted), OutgoingMessageDetailResponse.From, _responses.OutgoingMessageDetailResponse));
 
     private static Task<IResult> RetryReceivedAsync(HttpContext context) =>
         ActOnInboxAsync(context, static (commands, query, ct) => commands.RetryReceivedAsync(query, ct));
@@ -119,14 +120,14 @@ internal static class DeliveryRoutes
         ActOnOutboxAsync(context, static (commands, query, ct) => commands.CancelOutgoingAsync(query, ct));
 
     private static Task<IResult> PurgeAsync(HttpContext context) =>
-        RunGlobalAsync(context, commands => WithBodyAsync(context, _json.PurgeRequest, async body => Json(
+        RunGlobalAsync(context, commands => WithBodyAsync(context, _requests.PurgeRequest, async body => Json(
             await commands.PurgeAsync(Utc(body.FinishedBeforeUtc), body.MaxCount, context.RequestAborted),
-            static deleted => deleted,
-            _json.DeletedMessages)));
+            DeletedMessagesResponse.From,
+            _responses.DeletedMessagesResponse)));
 
     private static Task<IResult> DeleteTestDataAsync(HttpContext context) =>
         RunGlobalAsync(context, async commands => Json(
-            await commands.DeleteTestDataAsync(context.RequestAborted), static deleted => deleted, _json.DeletedMessages));
+            await commands.DeleteTestDataAsync(context.RequestAborted), DeletedMessagesResponse.From, _responses.DeletedMessagesResponse));
 
     private static Task<IResult> GetReceivedContentAsync(HttpContext context, Guid id) =>
         RunQueryAsync(context, async queries => Content(await queries.GetReceivedContentAsync(id, context.RequestAborted)));
@@ -136,20 +137,20 @@ internal static class DeliveryRoutes
 
     private static Task<IResult> ActOnInboxAsync(
         HttpContext context, Func<IDeliveryCommands, InboxQuery, CancellationToken, ValueTask<FailureOr<DeliveryActionResult>>> action) =>
-        RunCommandAsync(context, commands => WithBodyAsync(context, _json.InboxFilterRequest, async body =>
+        RunCommandAsync(context, commands => WithBodyAsync(context, _requests.InboxFilterRequest, async body =>
         {
             var query = InboxQueryOf(body);
             return query.IsFailure ? Problem(query.Failure!) : Json(
-                await action(commands, query.Value, context.RequestAborted), static result => result, _json.DeliveryActionResult);
+                await action(commands, query.Value, context.RequestAborted), DeliveryActionResponse.From, _responses.DeliveryActionResponse);
         }));
 
     private static Task<IResult> ActOnOutboxAsync(
         HttpContext context, Func<IDeliveryCommands, OutboxQuery, CancellationToken, ValueTask<FailureOr<DeliveryActionResult>>> action) =>
-        RunCommandAsync(context, commands => WithBodyAsync(context, _json.OutboxFilterRequest, async body =>
+        RunCommandAsync(context, commands => WithBodyAsync(context, _requests.OutboxFilterRequest, async body =>
         {
             var query = OutboxQueryOf(body);
             return query.IsFailure ? Problem(query.Failure!) : Json(
-                await action(commands, query.Value, context.RequestAborted), static result => result, _json.DeliveryActionResult);
+                await action(commands, query.Value, context.RequestAborted), DeliveryActionResponse.From, _responses.DeliveryActionResponse);
         }));
 
     private static Task<IResult> RunQueryAsync(HttpContext context, Func<IDeliveryQueries, Task<IResult>> action) =>
@@ -180,7 +181,7 @@ internal static class DeliveryRoutes
             : RunCommandAsync(context, action);
 
     private static MessagePageResponse<TResponse> PageOf<TSummary, TResponse>(MessagePage<TSummary> page, Func<TSummary, TResponse> response) =>
-        new([.. page.Items.Select(response)], page.Next is { } next ? DeliveryApiRoutes.CursorText(next) : null);
+        new() { Items = [.. page.Items.Select(response)], Next = page.Next is { } next ? DeliveryApiRoutes.CursorText(next) : null };
 
     /// <summary>
     /// Reads the JSON body, and runs the action with it. The filter of the route group checked the content type before

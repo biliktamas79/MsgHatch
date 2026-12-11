@@ -97,15 +97,60 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
     public void ToCheck_ValueThatIsNotValid_GivesSerializationFailed(string row, string? targetKind, string? targetId, string? companyId)
     {
         // Arrange
-        var check = new RoutingCheckResponse(
-            "A", "basic", null, companyId, null, targetKind is null ? null : Enum.Parse<Domain.Routing.DeliveryTargetKind>(targetKind), targetId,
-            "Email", "en", RoutingCheckOutcome.Passed, null, null, null);
+        var check = new RoutingCheckResponse
+        {
+            MessageType = "A",
+            TestCase = "basic",
+            Level = null,
+            CompanyId = companyId,
+            UserId = null,
+            TargetKind = targetKind is null ? null : Enum.Parse<Domain.Routing.DeliveryTargetKind>(targetKind),
+            TargetId = targetId,
+            Channel = "Email",
+            Language = "en",
+            Outcome = RoutingCheckOutcome.Passed,
+            ErrorCode = null,
+            ErrorName = null,
+            Trace = null,
+        };
 
         // Act
         var result = check.ToCheck(scenario.Registry);
 
         // Assert
         Assert.Equal((row, FailureTypes.SerializationFailed.Code), (row, result.Failure?.Type.Code));
+    }
+
+    [Fact]
+    public void ToCheck_UnknownOutcomeInTheResponse_GivesTheOutcomeMinus1()
+    {
+        // Arrange
+        var json = ContractSamples.RoutingCheckResponse().Json.Replace("\"outcome\":\"Failed\"", "\"outcome\":\"Flaky\"", StringComparison.Ordinal); // RoutingCheckOutcome has no Flaky
+        var response = JsonSerializer.Deserialize(json, SubscriptionResponseJson.Default.RoutingCheckResponse)!;
+
+        // Act
+        var check = response.ToCheck(scenario.Registry);
+
+        // Assert
+        Assert.Equal((RoutingCheckOutcome)(-1), check.Value.Outcome);
+    }
+
+    [Theory]
+    [InlineData("a target with an id", "1", "\"1\"")]
+    [InlineData("a target with no id", "", "null")]
+    public void ToCheck_UnknownTargetKindInTheResponse_GivesTheTargetKindMinus1(string row, string expectedId, string targetIdJson)
+    {
+        // Arrange
+        var json = ContractSamples.RoutingCheckResponse().Json
+            .Replace("\"targetKind\":\"User\"", "\"targetKind\":\"Team\"", StringComparison.Ordinal) // DeliveryTargetKind has no Team
+            .Replace("\"targetId\":\"1\"", $"\"targetId\":{targetIdJson}", StringComparison.Ordinal);
+        var response = JsonSerializer.Deserialize(json, SubscriptionResponseJson.Default.RoutingCheckResponse)!;
+
+        // Act
+        var check = response.ToCheck(scenario.Registry);
+
+        // Assert
+        Assert.Equal((row, new Domain.Routing.DeliveryTarget((Domain.Routing.DeliveryTargetKind)(-1), expectedId)), (row, check.Value.Target));
     }
 
     private static string[] Describe(RoutingVerificationReport report, IContentTypeRegistry registry) =>

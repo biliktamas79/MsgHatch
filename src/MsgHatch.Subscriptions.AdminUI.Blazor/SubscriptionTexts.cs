@@ -17,7 +17,8 @@ internal static class SubscriptionTexts
         RecipientKind.Company => "Company",
         RecipientKind.NamedUsers => $"{recipients.Users.Count} named users",
         RecipientKind.Addresses => "Addresses",
-        _ => "Scope users",
+        RecipientKind.ScopeUsers => "Scope users",
+        _ => EnumTexts.Unknown,
     };
 
     public static string? OptionalOf(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
