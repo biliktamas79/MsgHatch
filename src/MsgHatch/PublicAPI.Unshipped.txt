@@ -1437,10 +1437,10 @@ static MsgHatch.Domain.Dispatch.DispatchTopic.operator !=(MsgHatch.Domain.Dispat
 static MsgHatch.Domain.Dispatch.DispatchTopic.operator ==(MsgHatch.Domain.Dispatch.DispatchTopic left, MsgHatch.Domain.Dispatch.DispatchTopic right) -> bool
 static MsgHatch.Domain.Failures.Failure.operator !=(MsgHatch.Domain.Failures.Failure? left, MsgHatch.Domain.Failures.Failure? right) -> bool
 static MsgHatch.Domain.Failures.Failure.operator ==(MsgHatch.Domain.Failures.Failure? left, MsgHatch.Domain.Failures.Failure? right) -> bool
-static MsgHatch.Domain.Failures.FailureLogLevels.For(MsgHatch.Domain.Failures.Failure! error) -> Microsoft.Extensions.Logging.LogLevel
-static MsgHatch.Domain.Failures.FailureOr<T>.ForFailure(MsgHatch.Domain.Failures.Failure! error) -> MsgHatch.Domain.Failures.FailureOr<T>
+static MsgHatch.Domain.Failures.FailureLogLevels.For(MsgHatch.Domain.Failures.Failure! failure) -> Microsoft.Extensions.Logging.LogLevel
+static MsgHatch.Domain.Failures.FailureOr<T>.ForFailure(MsgHatch.Domain.Failures.Failure! failure) -> MsgHatch.Domain.Failures.FailureOr<T>
 static MsgHatch.Domain.Failures.FailureOr<T>.ForValue(T value) -> MsgHatch.Domain.Failures.FailureOr<T>
-static MsgHatch.Domain.Failures.FailureOr<T>.implicit operator MsgHatch.Domain.Failures.FailureOr<T>(MsgHatch.Domain.Failures.Failure! error) -> MsgHatch.Domain.Failures.FailureOr<T>
+static MsgHatch.Domain.Failures.FailureOr<T>.implicit operator MsgHatch.Domain.Failures.FailureOr<T>(MsgHatch.Domain.Failures.Failure! failure) -> MsgHatch.Domain.Failures.FailureOr<T>
 static MsgHatch.Domain.Failures.FailureOr<T>.implicit operator MsgHatch.Domain.Failures.FailureOr<T>(T value) -> MsgHatch.Domain.Failures.FailureOr<T>
 static MsgHatch.Domain.Failures.FailureTypes.Find(int code) -> MsgHatch.Domain.Failures.FailureType?
 static MsgHatch.Domain.Failures.FailureType.operator !=(MsgHatch.Domain.Failures.FailureType? left, MsgHatch.Domain.Failures.FailureType? right) -> bool

@@ -18,15 +18,15 @@ public static class AdminErrors
     /// Gives the text of an error: a fixed text for <see cref="FailureTypes.Rejected"/>, <see cref="FailureTypes.Unavailable"/>, and
     /// <see cref="FailureTypes.Conflict"/>, and the message of each other error, or the name of its type when it has no message.
     /// </summary>
-    /// <param name="error">The error.</param>
+    /// <param name="failure">The failure.</param>
     /// <returns>The text for the user.</returns>
-    public static string TextOf(Failure error)
+    public static string TextOf(Failure failure)
     {
-        ArgumentNullException.ThrowIfNull(error);
-        return error.Type == FailureTypes.Rejected ? RejectedText
-            : error.Type == FailureTypes.Unavailable ? UnavailableText
-            : error.Type == FailureTypes.Conflict ? ConflictText
-            : string.IsNullOrWhiteSpace(error.Message) ? error.Type.Name
-            : error.Message;
+        ArgumentNullException.ThrowIfNull(failure);
+        return failure.Type == FailureTypes.Rejected ? RejectedText
+            : failure.Type == FailureTypes.Unavailable ? UnavailableText
+            : failure.Type == FailureTypes.Conflict ? ConflictText
+            : string.IsNullOrWhiteSpace(failure.Message) ? failure.Type.Name
+            : failure.Message;
     }
 }

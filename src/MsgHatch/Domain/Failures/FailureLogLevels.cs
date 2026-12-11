@@ -9,13 +9,13 @@ namespace MsgHatch.Domain.Failures;
 public static class FailureLogLevels
 {
     /// <summary>Gives the log level of an error.</summary>
-    /// <param name="error">The error of the failed call.</param>
-    /// <returns>Information for a cancelled operation, Warning for a transient error, and Error for any other error.</returns>
-    public static LogLevel For(Failure error)
+    /// <param name="failure">The failure of the failed call.</param>
+    /// <returns>Information for a cancelled operation, Warning for a transient error, and Error for any other failure.</returns>
+    public static LogLevel For(Failure failure)
     {
-        ArgumentNullException.ThrowIfNull(error);
-        return error.Type == FailureTypes.OperationCancelled ? LogLevel.Information
-            : error.Type.IsTransient ? LogLevel.Warning
+        ArgumentNullException.ThrowIfNull(failure);
+        return failure.Type == FailureTypes.OperationCancelled ? LogLevel.Information
+            : failure.Type.IsTransient ? LogLevel.Warning
             : LogLevel.Error;
     }
 }

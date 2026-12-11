@@ -280,7 +280,7 @@ override MsgHatch.AdminUI.Blazor.AdminPageBase.SetParametersAsync(Microsoft.AspN
 override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Equals(object? obj) -> bool
 override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.GetHashCode() -> int
 override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.ToString() -> string!
-static MsgHatch.AdminUI.Blazor.AdminErrors.TextOf(MsgHatch.Domain.Failures.Failure! error) -> string!
+static MsgHatch.AdminUI.Blazor.AdminErrors.TextOf(MsgHatch.Domain.Failures.Failure! failure) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.InboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.OutboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, MsgHatch.Domain.Identity.ChannelId? channel = null, MsgHatch.Domain.Routing.DeliveryTarget? target = null, System.Guid? sourceMessageId = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
 static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.OutgoingMessage(System.Guid id) -> string!

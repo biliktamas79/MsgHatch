@@ -29,7 +29,7 @@ internal sealed class SubscriptionCountColumn(IServiceProvider services) : IMess
             return types.Failure;
         }
 
-        var stored = await services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).CountSubscriptionsAsync(new SubscriptionQuery {  }, ct);
+        var stored = await services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).CountSubscriptionsAsync(new SubscriptionQuery(), ct);
         if (stored.IsFailure)
         {
             return stored.Failure;

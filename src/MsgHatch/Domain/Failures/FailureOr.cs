@@ -47,13 +47,13 @@ public readonly struct FailureOr<T>
     public static FailureOr<T> ForValue(T value) => new(value);
 
     /// <summary>Makes a failed result.</summary>
-    /// <param name="error">The error.</param>
-    /// <returns>The result with the error.</returns>
+    /// <param name="failure">The failure.</param>
+    /// <returns>The result with the failure.</returns>
     [SuppressMessage("Design", "CA1000", Justification = "Section 4.4 of the design fixes FailureOr<T>.ForFailure.")]
-    public static FailureOr<T> ForFailure(Failure error)
+    public static FailureOr<T> ForFailure(Failure failure)
     {
-        ArgumentNullException.ThrowIfNull(error);
-        return new(error);
+        ArgumentNullException.ThrowIfNull(failure);
+        return new(failure);
     }
 
     /// <summary>Makes a successful result.</summary>
@@ -61,8 +61,8 @@ public readonly struct FailureOr<T>
     public static implicit operator FailureOr<T>(T value) => ForValue(value);
 
     /// <summary>Makes a failed result.</summary>
-    /// <param name="error">The error.</param>
-    public static implicit operator FailureOr<T>(Failure error) => ForFailure(error);
+    /// <param name="failure">The failure.</param>
+    public static implicit operator FailureOr<T>(Failure failure) => ForFailure(failure);
 
     /// <summary>
     /// Calls <paramref name="onSuccess"/> with the value of a success, or gives the error of a failure unchanged.
