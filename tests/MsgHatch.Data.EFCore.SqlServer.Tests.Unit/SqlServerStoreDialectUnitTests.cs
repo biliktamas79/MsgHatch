@@ -29,7 +29,7 @@ public sealed class SqlServerStoreDialectUnitTests
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public void ErrorTypeOf_SqlException_GivesTheErrorTypeOfItsNumber(string row, int number, int? expected)
+    public void FailureTypeOf_SqlException_GivesTheFailureTypeOfItsNumber(string row, int number, int? expected)
     {
         // Arrange
         IEntityFrameworkStoreDialect dialect = SqlServerStoreDialect.Instance;
@@ -43,7 +43,7 @@ public sealed class SqlServerStoreDialectUnitTests
     }
 
     [Fact]
-    public void ErrorTypeOf_ExceptionOfAnotherProvider_GivesNull()
+    public void FailureTypeOf_ExceptionOfAnotherProvider_GivesNull()
     {
         // Arrange
         IEntityFrameworkStoreDialect dialect = SqlServerStoreDialect.Instance;

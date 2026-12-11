@@ -73,7 +73,7 @@ public sealed class MySqlStoreDialectUnitTests
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public void ErrorTypeOf_MySqlException_GivesTheErrorTypeOfItsNumber(string row, MySqlErrorCode number, int? expected)
+    public void FailureTypeOf_MySqlException_GivesTheFailureTypeOfItsNumber(string row, MySqlErrorCode number, int? expected)
     {
         // Arrange
         IEntityFrameworkStoreDialect dialect = MySqlStoreDialect.Instance;

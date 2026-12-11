@@ -24,7 +24,7 @@ public sealed class PostgreSqlStoreDialectUnitTests
 
     [Theory]
     [MemberData(nameof(ErrorRows))]
-    public void ErrorTypeOf_PostgresException_GivesTheErrorTypeOfItsState(string row, string state, int? expected)
+    public void FailureTypeOf_PostgresException_GivesTheFailureTypeOfItsState(string row, string state, int? expected)
     {
         // Arrange
         IEntityFrameworkStoreDialect dialect = PostgreSqlStoreDialect.Instance;
@@ -38,7 +38,7 @@ public sealed class PostgreSqlStoreDialectUnitTests
     }
 
     [Fact]
-    public void ErrorTypeOf_NpgsqlExceptionWithNoState_GivesNull()
+    public void FailureTypeOf_NpgsqlExceptionWithNoState_GivesNull()
     {
         // Arrange
         IEntityFrameworkStoreDialect dialect = PostgreSqlStoreDialect.Instance;

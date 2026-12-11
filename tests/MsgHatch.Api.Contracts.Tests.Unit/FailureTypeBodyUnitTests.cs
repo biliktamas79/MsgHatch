@@ -11,7 +11,7 @@ public sealed class FailureTypeBodyUnitTests
 
     [Theory]
     [MemberData(nameof(ErrorsRows))]
-    public void ToErrorType_BodyOfATypeOfErrors_GivesTheSameInstance(string name)
+    public void ToFailureType_BodyOfATypeOfFailureTypes_GivesTheSameInstance(string name)
     {
         // Arrange
         var type = ErrorTypesOfErrors.Named(name);
@@ -24,7 +24,7 @@ public sealed class FailureTypeBodyUnitTests
     }
 
     [Fact]
-    public void ToErrorType_KnownCodeWithAnotherName_GivesTheTypeOfErrorsWithItsLocalName()
+    public void ToFailureType_KnownCodeWithAnotherName_GivesTheTypeOfFailureTypesWithItsLocalName()
     {
         // Arrange
         var body = new FailureTypeBody(404, "NotFoundOfAnotherVersion", IsTransient: true);
@@ -37,7 +37,7 @@ public sealed class FailureTypeBodyUnitTests
     }
 
     [Fact]
-    public void ToErrorType_TypeOfTheConsumer_GivesAnEqualTypeWithTheNameAndTheFlagOfTheBody()
+    public void ToFailureType_TypeOfTheConsumer_GivesAnEqualTypeWithTheNameAndTheFlagOfTheBody()
     {
         // Arrange
         const int code = 600;

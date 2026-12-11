@@ -37,7 +37,7 @@ public sealed class FailureOrUnitTests
     }
 
     [Fact]
-    public void ForError_Error_IsErrorWithTheSameError()
+    public void ForFailure_Failure_IsFailureWithTheSameFailure()
     {
         // Arrange
         var error = new Failure(FailureTypes.NotFound);
