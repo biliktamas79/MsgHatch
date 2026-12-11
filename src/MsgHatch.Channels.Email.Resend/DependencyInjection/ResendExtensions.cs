@@ -32,7 +32,8 @@ public static class ResendExtensions
 
         options.ValidateOnStart();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ResendOptions>, ResendOptionsValidator>());
-        builder.Services.AddHttpClient(ResendEmailClient.HttpClientName);
+        builder.Services.AddHttpClient(ResendEmailClient.HttpClientName)
+            .ConfigureHttpClient(static (services, client) => client.Timeout = services.GetRequiredService<IOptions<ResendOptions>>().Value.Timeout);
         return builder.UseEmailClient(static services => new ResendEmailClient(
             services.GetRequiredService<IHttpClientFactory>(),
             services.GetRequiredService<IOptions<ResendOptions>>(),

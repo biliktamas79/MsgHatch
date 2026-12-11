@@ -62,7 +62,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
     public static TheoryData<string, Exception, int> ExceptionRows => new()
     {
         { "no network", new HttpRequestException("No connection."), 503 },
-        { "a timeout of the HTTP client", new TaskCanceledException("The request timed out."), 500 },
+        { "a timeout of the HTTP client", new TaskCanceledException("The request timed out."), 503 },
         { "another exception", new InvalidOperationException("Defect."), 500 },
     };
 
@@ -402,6 +402,65 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
 
         // Assert
         Assert.Equal((FailureTypes.RateLimited, (TimeSpan?)TimeSpan.FromSeconds(3)), (error?.Type, error?.RetryAfter));
+    }
+
+    [Fact]
+    public async Task SendAsync_TimeoutOfTheHttpClient_GivesUnavailable()
+    {
+        // Arrange
+        _api.Throws(new TaskCanceledException("The request timed out.", new TimeoutException()));
+
+        // Act
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
+    }
+
+    [Fact]
+    public async Task SendAsync_CancelOfTheCaller_GivesOperationCancelled()
+    {
+        // Arrange
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await stop.CancelAsync();
+        _api.Throws(new TaskCanceledException("Cancelled.", null, stop.Token));
+
+        // Act
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), stop.Token);
+
+        // Assert
+        Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
+    }
+
+    [Fact]
+    public async Task SendAsync_Status200WithABodyThatDoesNotParse_GivesASuccessWithNoProviderIdAndLogs3001()
+    {
+        // Arrange
+        _api.RespondsWith(HttpStatusCode.OK, "<html>Not the reply of Resend.</html>");
+        var id = Guid.NewGuid();
+
+        // Act
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot(), static record => record.Id.Id == 3001);
+        Assert.Equal(
+            (true, (string?)null, LogLevel.Warning, id.ToString(), "200", nameof(System.Text.Json.JsonException)),
+            (result.IsSuccess, result.Value.ProviderMessageId, record.Level, record.GetStructuredStateValue("OutgoingMessageId"),
+                record.GetStructuredStateValue("Status"), record.GetStructuredStateValue("ExceptionType")));
+    }
+
+    [Fact]
+    public async Task SendAsync_Status202WithNoBody_GivesASuccessWithNoProviderId()
+    {
+        // Arrange
+        _api.RespondsWith(HttpStatusCode.Accepted, "");
+
+        // Act
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((true, (string?)null), (result.IsSuccess, result.Value.ProviderMessageId));
     }
 
     private static ResendOptions AnOptions(string senderEmail = "noreply@example.com", string? senderName = "Example") =>

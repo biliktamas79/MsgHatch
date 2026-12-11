@@ -158,6 +158,24 @@ public sealed class ResendExtensionsUnitTests : IDisposable
         Assert.Equal((typeof(ResendOptions), expectedProperty), (validation.OptionsType, failure[..failure.IndexOf(':', StringComparison.Ordinal)]));
     }
 
+    [Theory]
+    [InlineData(null, 30)]
+    [InlineData("00:02:00", 120)]
+    public async Task UseResend_Timeout_SetsTheTimeoutOfTheNamedClient(string? configured, int expectedSeconds)
+    {
+        // Arrange
+        var configuration = new Dictionary<string, string?> { ["MsgHatch:Resend:Timeout"] = configured };
+        var services = TestHost.CreateServices(configuration: configuration);
+        services.AddMsgHatch().UseResend(static o => { o.ApiKey = _apiKey; o.SenderEmail = _senderEmail; });
+        await using var provider = services.Build();
+
+        // Act
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(ResendEmailClient.HttpClientName);
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), client.Timeout);
+    }
+
     private IServiceCollection WithTheFakeApi(IServiceCollection services)
     {
         services.AddHttpClient(ResendEmailClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _api);

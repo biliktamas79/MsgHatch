@@ -32,6 +32,7 @@ services.AddMsgHatch()
 | `ApiKey` | `string` | none | Required. An API key with the permission "sending access" is enough. Keep it in a secret store, not in `appsettings.json`. |
 | `SenderEmail` | `string` | none | Required. The sender address of each email with no address of its own. Its domain must be verified in Resend. |
 | `SenderName` | `string?` | none | At most 100 characters, with no control character. A name with one of the characters `,;<>()[]:`, a double quote, or a backslash is sent in double quotes. |
+| `Timeout` | `TimeSpan` | 30 seconds | From 1 second to 5 minutes. The time limit of one request to Resend, also of the health check. |
 
 [//]: # (snippet: options)
 ```json
@@ -59,9 +60,11 @@ The client returns a `Failure` for each failure, and does not throw. A cancelled
 | A send in progress under the same idempotency key: 409 `concurrent_idempotent_requests` | `Unavailable` | |
 | Each other error response, for example a 422 `missing_required_field` | `Rejected` | |
 | No network | `Unavailable` | |
+| A request that does not end within `Timeout` | `Unavailable` | |
+| A status 2xx with a reply that has no readable id: the email is sent, so the send is a success with no provider id | none | 3001, Warning |
 | Each other exception | `Exception` | |
 
-The classifiers of the host, which `AddExceptionClassifier<ResendEmailClient, TClassifier>()` adds, decide for an exception before the built-in mapping. An error response is not an exception, so they do not see it. The event 3000 holds the HTTP status and the error name of Resend.
+The classifiers of the host, which `AddExceptionClassifier<ResendEmailClient, TClassifier>()` adds, decide for an exception before the built-in mapping. An error response is not an exception, so they do not see it. The event 3000 holds the HTTP status and the error name of Resend. The event 3001 holds the id of the outgoing message, the HTTP status, and the name of the exception type.
 
 The health check reads `GET /domains`. A 401 `restricted_api_key` is a success, because it comes from a valid key that can only send. A 401 other than `restricted_api_key`, a 400 `validation_error`, and a 403 `restricted_api_key` or `suspended_api_key` give `Unauthenticated`. A 429 gives `RateLimited`, and each other error gives `Unavailable`. The health check writes no log event.
 

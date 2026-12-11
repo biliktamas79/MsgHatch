@@ -1449,6 +1449,7 @@ The column Section gives the path of the section, with `{root}` for the root of 
 | `ResendOptions` | `{root}:Resend` | `ApiKey` | none | `[Required]`. A key with the permission "sending access" is enough. |
 | | | `SenderEmail` | none | `[Required]`, `[EmailAddress]`. Its domain must be verified in Resend. The test sender `onboarding@resend.dev` needs no verified domain, and reaches only the test addresses of Resend and the address of the Resend account. |
 | | | `SenderName` | none | `[MaxLength(100)]`, `[RegularExpression(@"^\P{Cc}*$")]`, because a control character can start another header (D385) |
+| | | `Timeout` | 30 seconds | `[Range]` from 1 second to 5 minutes. The time limit of one request to Resend, also of the health check (D557). |
 | `SmtpOptions` | `{root}:Smtp` | `Host` | none | `[Required]`. The name or the address of the SMTP server, for example `smtp.office365.com`. |
 | | | `Port` | none: 587 for `StartTls`, 465 for `Implicit`, and 25 for `None` | `[Range(1, 65535)]` when it has a value (D404) |
 | | | `Tls` | `StartTls` | `StartTls`, `Implicit`, or `None`, with no fallback to plain text (D404) |

@@ -77,8 +77,7 @@ public sealed class ResendEmailClient : IEmailClient
                 return SendErrorOf(response.StatusCode, await ErrorNameOf(response, ct)) with { RetryAfter = RetryAfterOf(response) };
             }
 
-            var sent = await response.Content.ReadFromJsonAsync(ResendJson.Default.ResendSentEmail, ct);
-            return new PublishReceipt(sent?.Id);
+            return new PublishReceipt(await ProviderIdOfAsync(messageId, response, ct));
         }
         catch (Exception exception)
         {
@@ -130,6 +129,26 @@ public sealed class ResendEmailClient : IEmailClient
     private static string[]? ArrayOf(IReadOnlyList<EmailAddress>? addresses) => addresses is null ? null : [.. addresses.Select(TextOf)];
 
     private static string TextOf(EmailAddress address) => address.ToString();
+
+    /// <summary>
+    /// Reads the id of a sent email. Each status 2xx is a success, so a reply that has no readable id gives no id and a
+    /// Warning, and never a failure. A cancel of the caller is not caught.
+    /// </summary>
+    private async Task<string?> ProviderIdOfAsync(Guid messageId, HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            var sent = await response.Content.ReadFromJsonAsync(ResendJson.Default.ResendSentEmail, ct);
+            return sent?.Id;
+        }
+        catch (Exception exception) when (!IsACancelOf(exception, ct))
+        {
+            _logger.UnreadableReplyOfASentEmail(messageId, (int)response.StatusCode, exception.GetType().Name);
+            return null;
+        }
+    }
+
+    private static bool IsACancelOf(Exception exception, CancellationToken ct) => exception is OperationCanceledException && ct.IsCancellationRequested;
 
     private static async Task<string?> ErrorNameOf(HttpResponseMessage response, CancellationToken ct)
     {
@@ -190,6 +209,8 @@ public sealed class ResendEmailClient : IEmailClient
     {
         OperationCanceledException when ct.IsCancellationRequested => new Failure(FailureTypes.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => new Failure(type, $"Resend: {exception.GetType().Name}", exception),
+        OperationCanceledException => new Failure(
+            FailureTypes.Unavailable, $"Resend: the request did not end within the Timeout of {_options.Value.Timeout}.", exception),
         HttpRequestException => new Failure(FailureTypes.Unavailable, $"Resend: {nameof(HttpRequestException)}", exception),
         _ => new Failure(FailureTypes.Exception, $"Resend: {exception.GetType().Name}", exception),
     };

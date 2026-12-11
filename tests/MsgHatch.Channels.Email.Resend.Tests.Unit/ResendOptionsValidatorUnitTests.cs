@@ -14,6 +14,7 @@ public sealed class ResendOptionsValidatorUnitTests
     private const string _apiKey = nameof(ResendOptions.ApiKey);
     private const string _senderEmail = nameof(ResendOptions.SenderEmail);
     private const string _senderName = nameof(ResendOptions.SenderName);
+    private const string _timeout = nameof(ResendOptions.Timeout);
 
     public static TheoryData<string?, string[]> ApiKeyRows => new()
     {
@@ -49,6 +50,14 @@ public sealed class ResendOptionsValidatorUnitTests
         { "Example\tShop", [_senderName] },
         { "Example\u007F", [_senderName] },
         { "Example\u0085", [_senderName] },
+    };
+
+    public static TheoryData<string, string[]> TimeoutRows => new()
+    {
+        { "00:00:00.999", [_timeout] },
+        { "00:00:01", [] },
+        { "00:05:00", [] },
+        { "00:05:00.001", [_timeout] },
     };
 
     [Theory]
@@ -99,6 +108,21 @@ public sealed class ResendOptionsValidatorUnitTests
     {
         // Arrange
         var options = AnOptions(senderName: value); // G-5: a control character can start another header
+
+        // Act
+        var result = _validator.Validate(null, options);
+
+        // Assert
+        Assert.Equal(expectedFailedProperties, OptionsFailures.FailedProperties(result));
+    }
+
+    [Theory]
+    [MemberData(nameof(TimeoutRows))]
+    public void Validate_Timeout_FailsOutsideOneSecondToFiveMinutes(string value, string[] expectedFailedProperties)
+    {
+        // Arrange
+        var options = AnOptions();
+        options.Timeout = TimeSpan.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
         // Act
         var result = _validator.Validate(null, options);

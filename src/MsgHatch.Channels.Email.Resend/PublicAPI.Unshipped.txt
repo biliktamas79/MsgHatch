@@ -14,4 +14,6 @@ MsgHatch.Channels.Email.Resend.ResendOptions.SenderEmail.get -> string!
 MsgHatch.Channels.Email.Resend.ResendOptions.SenderEmail.set -> void
 MsgHatch.Channels.Email.Resend.ResendOptions.SenderName.get -> string?
 MsgHatch.Channels.Email.Resend.ResendOptions.SenderName.set -> void
+MsgHatch.Channels.Email.Resend.ResendOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Channels.Email.Resend.ResendOptions.Timeout.set -> void
 static MsgHatch.Channels.Email.Resend.DependencyInjection.ResendExtensions.UseResend(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Channels.Email.Resend.ResendOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
