@@ -6,6 +6,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Channels.Email.DependencyInjection;
+using MsgHatch.Subscriptions.Caching;
 using MsgHatch.Subscriptions.DependencyInjection;
 using NSubstitute;
 
@@ -25,10 +26,11 @@ public static class ManagerHost
         IRecipientDirectory? directory = null,
         Func<TenantKey, ISubscriptionStore>? store = null,
         bool withPager = false,
-        bool enableLogging = true)
+        bool enableLogging = true,
+        ISubscriptionCacheBackend? cache = null)
     {
         var services = new ServiceCollection();
-        Services(time, directory, store, withPager, enableLogging)(services);
+        Services(time, directory, store, withPager, enableLogging, cache)(services);
         return services.Build();
     }
 
@@ -37,11 +39,13 @@ public static class ManagerHost
         IRecipientDirectory? directory = null,
         Func<TenantKey, ISubscriptionStore>? store = null,
         bool withPager = false,
-        bool enableLogging = true) =>
-        services => Add(services.AddTestServices(time), directory, store, withPager, enableLogging);
+        bool enableLogging = true,
+        ISubscriptionCacheBackend? cache = null) =>
+        services => Add(services.AddTestServices(time), directory, store, withPager, enableLogging, cache);
 
     private static void Add(
-        IServiceCollection services, IRecipientDirectory? directory, Func<TenantKey, ISubscriptionStore>? store, bool withPager, bool enableLogging)
+        IServiceCollection services, IRecipientDirectory? directory, Func<TenantKey, ISubscriptionStore>? store, bool withPager, bool enableLogging,
+        ISubscriptionCacheBackend? cache)
     {
         var builder = services.AddMsgHatch(o => { o.Roles = MsgHatchRoles.Consumer; o.EnableLogging = enableLogging; })
             .UseSubscriptions()
@@ -53,6 +57,11 @@ public static class ManagerHost
                 .WithRouter(static (_, _) => Substitute.For<IMessageRouter<Notice>>())
                 .WithPayload<NoticeEmail, NoticeEmailLoader<Notice>>(static p => p.AsEmail("FEmail")));
         builder = store is null ? builder.UseInMemorySubscriptionStore() : builder.UseSubscriptionStore((_, key) => store(key));
+        if (cache is not null)
+        {
+            builder.UseSubscriptionCache(_ => cache);
+        }
+
         if (withPager)
         {
             AddPager(builder);

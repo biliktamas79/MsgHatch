@@ -11,7 +11,7 @@ namespace MsgHatch.Subscriptions;
 /// </summary>
 internal sealed class SubscriptionStoreLoggingWrapper(
     ISubscriptionStore inner, TenantKey key, ILogger<SubscriptionStoreLoggingWrapper> logger, TimeProvider time)
-    : ISubscriptionStore
+    : ISubscriptionStore, IUncachedSubscriptionReads
 {
     private string? Tenant => key.Tenant?.Value;
 
@@ -21,6 +21,26 @@ internal sealed class SubscriptionStoreLoggingWrapper(
     {
         var started = time.GetTimestamp();
         var result = await inner.FindForDeliveryAsync(type, companies, users, ct);
+        LogFindForDelivery(result, type, companies, users, started);
+        return result;
+    }
+
+    /// <summary>Logs as <see cref="FindForDeliveryAsync"/> does, and reads below the caching wrapper when the inner store has one (D559).</summary>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryUncachedAsync(
+        MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var result = inner is IUncachedSubscriptionReads uncached
+            ? await uncached.FindForDeliveryUncachedAsync(type, companies, users, ct)
+            : await inner.FindForDeliveryAsync(type, companies, users, ct);
+        LogFindForDelivery(result, type, companies, users, started);
+        return result;
+    }
+
+    private void LogFindForDelivery(
+        FailureOr<IReadOnlyList<Subscription>> result, MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, long started)
+    {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
         if (result.IsFailure)
         {
@@ -33,8 +53,6 @@ internal sealed class SubscriptionStoreLoggingWrapper(
         {
             logger.FindForDeliverySucceeded(result.Value.Count, type.Name, companies.Count, users.Count, Tenant, elapsedMs);
         }
-
-        return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]

@@ -22,11 +22,16 @@ internal sealed class SubscriptionStoreCachingWrapper(
     TimeSpan expiration,
     TenantKey key,
     ILogger<SubscriptionStoreCachingWrapper> logger)
-    : ISubscriptionStore
+    : ISubscriptionStore, IUncachedSubscriptionReads
 {
     private const int _generationCount = 256;
 
     private readonly long[] _generations = new long[_generationCount];
+
+    /// <summary>Reads the store below this wrapper, with no read and no set of the cache (D559).</summary>
+    public ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindForDeliveryUncachedAsync(
+        MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct) =>
+        inner.FindForDeliveryAsync(type, companies, users, ct);
 
     /// <summary>
     /// Reads the keys of the default owner, each company, and each user with one backend call, in two arrays of the pool,

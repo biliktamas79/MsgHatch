@@ -48,7 +48,7 @@ internal sealed class SubscriptionManager(
         foreach (var type in RoutedMessageTypes(query.Type))
         {
             var company = user is null ? query.Company : user.Company;
-            var subscriptions = await store.FindForDeliveryAsync(
+            var subscriptions = await FindBelowTheCacheAsync(
                 type.Type, company is { } c ? [c] : [], user is null ? [] : [user.Id], ct);
             if (subscriptions.IsFailure)
             {
@@ -63,6 +63,13 @@ internal sealed class SubscriptionManager(
 
     public ValueTask<FailureOr<SubscriptionPage>> GetSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct) =>
         SubscriptionQueryRules.Check(query) is { } invalid ? ValueTask.FromResult<FailureOr<SubscriptionPage>>(invalid) : store.QueryAsync(query, ct);
+
+    /// <summary>Reads the store below the caching wrapper, so a stale entry of the cache never decides a state or a conflict (D559).</summary>
+    private ValueTask<FailureOr<IReadOnlyList<Subscription>>> FindBelowTheCacheAsync(
+        MessageType type, IReadOnlyList<CompanyId> companies, IReadOnlyList<UserId> users, CancellationToken ct) =>
+        store is IUncachedSubscriptionReads uncached
+            ? uncached.FindForDeliveryUncachedAsync(type, companies, users, ct)
+            : store.FindForDeliveryAsync(type, companies, users, ct);
 
     public ValueTask<FailureOr<IReadOnlyList<SubscriptionCount>>> CountSubscriptionsAsync(SubscriptionQuery query, CancellationToken ct)
     {
@@ -251,7 +258,7 @@ internal sealed class SubscriptionManager(
         }
 
         var company = draft.Owner.Company ?? companyOfTheUser;
-        var existing = await store.FindForDeliveryAsync(
+        var existing = await FindBelowTheCacheAsync(
             draft.Type, company is { } c ? [c] : [], draft.Owner.User is { } u ? [u] : [], ct);
         if (existing.IsFailure)
         {
