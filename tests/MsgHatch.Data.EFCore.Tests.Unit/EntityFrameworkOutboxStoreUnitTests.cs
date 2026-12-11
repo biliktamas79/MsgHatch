@@ -28,7 +28,7 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
 
     private EntityFrameworkOutboxStoreUnitTests(SqliteTestDatabase database)
         : base(
-            new EntityFrameworkOutboxStore(database.Contexts, new MsgHatchJson(TestContentTypes.ARegistry())),
+            StoreRoles.OfOutbox(new EntityFrameworkOutboxStore(database.Contexts, new MsgHatchJson(TestContentTypes.ARegistry()))),
             static (store, key) => store.For(key),
             _ => new EntityFrameworkOutboxStoreTestData(database))
     {

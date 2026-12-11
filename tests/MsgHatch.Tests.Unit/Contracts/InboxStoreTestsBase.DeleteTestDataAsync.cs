@@ -14,7 +14,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var realOfT2 = await AddAsync(AMessage(T2));
 
         // Act
-        var deleted = await Store.DeleteTestDataAsync(Ct);
+        var deleted = await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Assert
         Assert.Equal(2, deleted.Value);
@@ -26,10 +26,10 @@ public abstract partial class InboxStoreTestsBase<TStore>
     {
         // Arrange
         await AddAsync(AMessage(T1, flags: MessageFlags.Test));
-        await Store.DeleteTestDataAsync(Ct);
+        await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Act
-        var deleted = await Store.DeleteTestDataAsync(Ct);
+        var deleted = await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Assert
         Assert.Equal(0, deleted.Value);
@@ -40,7 +40,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
     {
         // Arrange
         var message = await AddAsync(AMessage(T1, flags: MessageFlags.Test));
-        await Store.DeleteTestDataAsync(Ct);
+        await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Act
         await TenantStore(T1).AddAsync(message, Ct);

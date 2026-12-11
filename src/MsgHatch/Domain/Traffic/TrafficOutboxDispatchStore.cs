@@ -14,8 +14,15 @@ namespace MsgHatch.Domain.Traffic;
 /// error of the store counts the try only one time. The tries <c>Suppressed</c> and <c>Expired</c> count too, because the
 /// loop records them with no call of the transport.
 /// </summary>
-internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, TrafficCounter counter) : IOutboxDispatchStore
+internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, TrafficCounter counter)
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
+    private IOutboxHousekeepingStore Housekeeping => (IOutboxHousekeepingStore)inner;
+
+    private IChannelStateStore ChannelStates => (IChannelStateStore)inner;
+
+    private IStoreHealthCheck Health => (IStoreHealthCheck)inner;
+
     public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         inner.ClaimDueAsync(channel, maxCount, nowUtc, lease, ct);
@@ -35,25 +42,25 @@ internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, Tra
     public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         inner.ReleaseAsync(messages, nowUtc, ct);
 
-    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => Housekeeping.DeleteTestDataAsync(ct);
 
-    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => inner.CountAsync(query, ct);
+    public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) => ChannelStates.CountAsync(query, ct);
 
     public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
-        inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
+        Housekeeping.PurgeAsync(finishedBeforeUtc, maxCount, ct);
 
-    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) => inner.GetDownChannelsAsync(ct);
+    public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) => ChannelStates.GetDownChannelsAsync(ct);
 
-    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) => inner.SetChannelDownAsync(down, ct);
+    public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct) => ChannelStates.SetChannelDownAsync(down, ct);
 
     public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
-        inner.SetChannelUpAsync(channel, reason, upAtUtc, ct);
+        ChannelStates.SetChannelUpAsync(channel, reason, upAtUtc, ct);
 
     public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
-        inner.GetChannelStatesAsync(fromUtc, ct);
+        ChannelStates.GetChannelStatesAsync(fromUtc, ct);
 
     public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
-        inner.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
+        ChannelStates.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
 
-    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => Health.CheckHealthAsync(ct);
 }

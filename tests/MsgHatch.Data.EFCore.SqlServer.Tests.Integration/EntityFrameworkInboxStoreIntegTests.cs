@@ -12,7 +12,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Tests.Integration;
 /// <summary>The inbox contract on SQL Server with the dialect, on a database of the migrations of the package (D318, D320).</summary>
 public sealed class EntityFrameworkInboxStoreIntegTests(SqlServerFixture server)
     : InboxStoreTestsBase<EntityFrameworkInboxStore>(
-        new EntityFrameworkInboxStore(MigratedStores.ContextsOf(MigratedStores.Of(server, "inbox")), new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new EntityFrameworkInboxStore(MigratedStores.ContextsOf(MigratedStores.Of(server, "inbox")), new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new EntityFrameworkInboxStoreTestData(MigratedStores.Of(server, "inbox")))
 {

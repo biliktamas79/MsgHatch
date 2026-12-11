@@ -19,7 +19,8 @@ namespace MsgHatch.Data.Sqlite;
 /// Each operation opens its own pooled connection. It is the dispatch store of all tenants, and <see cref="For"/> gives
 /// the tenant store of one key.
 /// </summary>
-public sealed class SqliteOutboxStore : IOutboxDispatchStore
+public sealed class SqliteOutboxStore
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     private const string _insert = $$"""
         INSERT OR IGNORE INTO MsgHatchOutbox (

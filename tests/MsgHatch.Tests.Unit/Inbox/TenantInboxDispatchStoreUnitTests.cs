@@ -13,7 +13,7 @@ public sealed partial class TenantInboxDispatchStoreUnitTests : InboxStoreTestsB
     }
 
     private TenantInboxDispatchStoreUnitTests(TenantTestStores stores)
-        : base(stores.InboxDispatch, (_, key) => stores.InboxStore(key), _ => new TenantInboxStoreTestData(stores))
+        : base(stores.InboxRoles, (_, key) => stores.InboxStore(key), _ => new TenantInboxStoreTestData(stores))
     {
         Stores = stores;
     }

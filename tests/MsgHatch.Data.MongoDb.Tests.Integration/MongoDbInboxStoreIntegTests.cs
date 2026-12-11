@@ -15,7 +15,7 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration;
 
 public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
     : InboxStoreTestsBase<MongoDbInboxStore>(
-        new MongoDbInboxStore(server.Database("inbox").Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new MongoDbInboxStore(server.Database("inbox").Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new MongoDbInboxStoreTestData(server.Database("inbox")))
 {

@@ -14,7 +14,7 @@ namespace MsgHatch.Domain.Inbox;
 /// <see cref="TenantKey.None"/>, and then the stores of the tenants of the tenant source in turn. A completion, a
 /// failure, or a release goes to the store of the tenant of the message. <c>UseStorageForEachTenant</c> registers it.
 /// </summary>
-internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
+internal sealed class TenantInboxDispatchStore : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     private const string _inboxLane = "";
 
@@ -60,11 +60,11 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
-        _dispatch.DeleteAsync(int.MaxValue, (store, _) => store.DeleteTestDataAsync(ct), ct);
+        _dispatch.DeleteAsync(int.MaxValue, (store, _) => HousekeepingOf(store).DeleteTestDataAsync(ct), ct);
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
-        _dispatch.DeleteAsync(maxCount, (store, left) => store.PurgeAsync(finishedBeforeUtc, left, ct), ct);
+        _dispatch.DeleteAsync(maxCount, (store, left) => HousekeepingOf(store).PurgeAsync(finishedBeforeUtc, left, ct), ct);
 
     /// <inheritdoc />
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
@@ -72,13 +72,17 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore
 
     /// <summary>Checks the store of each storage, for the store check of the health checks (D441).</summary>
     internal ValueTask<StorageCheck> CheckEachStorageAsync(CancellationToken ct) =>
-        _dispatch.CheckEachAsync(store => store.CheckHealthAsync(ct), ct);
+        _dispatch.CheckEachAsync(store => HealthOf(store).CheckHealthAsync(ct), ct);
 
     /// <summary>
     /// Puts the internal wrapper around the tenant store of a key: after a successful <c>AddAsync</c> or
     /// <c>RetryAsync</c>, the next claim asks that tenant again.
     /// </summary>
     internal IInboxStore TellingNewMessages(IInboxStore store, TenantKey key) => new NewMessagesTeller(store, key, _dispatch);
+
+    private static IInboxHousekeepingStore HousekeepingOf(IInboxDispatchStore store) => (IInboxHousekeepingStore)store;
+
+    private static IStoreHealthCheck HealthOf(IInboxDispatchStore store) => (IStoreHealthCheck)store;
 
     private sealed class NewMessagesTeller(IInboxStore inner, TenantKey key, TenantDispatch<IInboxDispatchStore> dispatch) : IInboxStore
     {

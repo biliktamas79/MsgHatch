@@ -9,7 +9,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1));
 
         // Act
-        var error = await Store.CheckHealthAsync(Ct);
+        var error = await Health.CheckHealthAsync(Ct);
 
         // Assert
         Assert.Null(error);
@@ -23,7 +23,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var ofT2 = await AddAsync(AMessage(T2));
 
         // Act
-        await Store.CheckHealthAsync(Ct);
+        await Health.CheckHealthAsync(Ct);
 
         // Assert
         Assert.Equal([ofT1, ofT2], await TestData.GetStoredAsync(Ct));

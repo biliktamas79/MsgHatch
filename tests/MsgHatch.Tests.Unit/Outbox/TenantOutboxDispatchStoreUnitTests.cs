@@ -13,7 +13,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests : OutboxStoreTest
     }
 
     private TenantOutboxDispatchStoreUnitTests(TenantTestStores stores)
-        : base(stores.OutboxDispatch, (_, key) => stores.OutboxStore(key), _ => new TenantOutboxStoreTestData(stores))
+        : base(stores.OutboxRoles, (_, key) => stores.OutboxStore(key), _ => new TenantOutboxStoreTestData(stores))
     {
         Stores = stores;
     }

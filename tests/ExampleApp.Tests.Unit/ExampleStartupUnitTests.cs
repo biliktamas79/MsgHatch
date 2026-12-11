@@ -8,7 +8,6 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Management;
-using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email;
@@ -190,7 +189,7 @@ public sealed class ExampleStartupUnitTests : IDisposable
         return services.Build();
     }
 
-    private static IOutboxDispatchStore Store(IServiceProvider provider) => provider.GetRequiredService<IOutboxDispatchStore>();
+    private static IChannelStateStore Store(IServiceProvider provider) => provider.GetRequiredService<IChannelStateStore>();
 
     private static string StructuredValuesOf(FakeLogRecord record) =>
         string.Join(" ", record.StructuredState!.Where(static state => state.Key != "{OriginalFormat}").Select(static state => $"{state.Key}={state.Value}"));

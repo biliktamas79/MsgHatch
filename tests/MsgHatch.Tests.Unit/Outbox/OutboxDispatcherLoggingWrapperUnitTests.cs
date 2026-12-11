@@ -102,9 +102,9 @@ public sealed class OutboxDispatcherLoggingWrapperUnitTests
         _ = store.Received(1).ClaimDueAsync(TestChannel.Id, 10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(60), Ct);
     }
 
-    private static IOutboxDispatchStore AStore(FailureOr<ClaimResult<OutgoingMessage>> claimed)
+    private static IEachOutboxRole AStore(FailureOr<ClaimResult<OutgoingMessage>> claimed)
     {
-        var store = Substitute.For<IOutboxDispatchStore>();
+        var store = Substitute.For<IEachOutboxRole>();
         store.ClaimDueAsync(default, default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(claimed));
         return store;
     }

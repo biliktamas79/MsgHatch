@@ -9,8 +9,9 @@ using MsgHatch.Tests.Unit.TestTypes;
 namespace MsgHatch.Tests.Unit.Contracts;
 
 /// <summary>
-/// The use cases of <see cref="IOutboxStore"/> and <see cref="IOutboxDispatchStore"/> (section 5.5). Each
-/// implementation gets them with one subclass that only builds the store and its test data abstraction.
+/// The use cases of <see cref="IOutboxStore"/> and of each role of the outbox dispatch store (section 5.5, D551). Each
+/// implementation gets them with one subclass that only builds the store, gives each role to the base, and builds its test
+/// data abstraction.
 /// </summary>
 /// <typeparam name="TStore">The store, which implements the dispatch store and gives the tenant store of a key.</typeparam>
 public abstract partial class OutboxStoreTestsBase<TStore> : IAsyncLifetime
@@ -22,14 +23,24 @@ public abstract partial class OutboxStoreTestsBase<TStore> : IAsyncLifetime
     private readonly Func<TStore, TenantKey, IOutboxStore> _tenantStore;
 
     protected OutboxStoreTestsBase(
-        TStore store, Func<TStore, TenantKey, IOutboxStore> tenantStore, Func<TStore, IOutboxStoreTestData> testData)
+        OutboxStoreRoles<TStore> roles, Func<TStore, TenantKey, IOutboxStore> tenantStore, Func<TStore, IOutboxStoreTestData> testData)
     {
-        Store = store;
+        ArgumentNullException.ThrowIfNull(roles);
+        Store = roles.Store;
+        Housekeeping = roles.Housekeeping;
+        ChannelStates = roles.ChannelStates;
+        Health = roles.Health;
         _tenantStore = tenantStore;
-        TestData = testData(store);
+        TestData = testData(Store);
     }
 
     protected TStore Store { get; }
+
+    protected IOutboxHousekeepingStore Housekeeping { get; }
+
+    protected IChannelStateStore ChannelStates { get; }
+
+    protected IStoreHealthCheck Health { get; }
 
     protected IOutboxStoreTestData TestData { get; }
 

@@ -6,9 +6,11 @@ using MsgHatch.Domain.Failures;
 namespace MsgHatch.Domain.Inbox;
 
 /// <summary>
-/// The dispatch store of the inbox (D127): one service for all tenants. It claims the due messages, and records the
-/// result of each processing. A store returns a <see cref="Failure"/> for a failure, and does not throw. A store never
-/// reads the clock. A caller must not await one returned <see cref="ValueTask{TResult}"/> two times.
+/// The dispatch store of the inbox (D127): one service for all tenants. This is the dispatch role (D551): it claims the
+/// due messages, records the result of each processing, and releases the claimed messages that did not start. Each store
+/// of the inbox also implements <see cref="IInboxHousekeepingStore"/> and <see cref="IStoreHealthCheck"/>. A store
+/// returns a <see cref="Failure"/> for a failure, and does not throw. A store never reads the clock. A caller must not
+/// await one returned <see cref="ValueTask{TResult}"/> two times.
 /// </summary>
 public interface IInboxDispatchStore
 {
@@ -69,31 +71,4 @@ public interface IInboxDispatchStore
     /// <returns>The number of the released messages, or the error.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="messages"/> is null.</exception>
     ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct);
-
-    /// <summary>Deletes each stored message with <see cref="MessageFlags.Test"/> of all tenants. It deletes no message without the flag.</summary>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>The number of deleted messages, or the error.</returns>
-    ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct);
-
-    /// <summary>
-    /// Deletes up to <paramref name="maxCount"/> finished messages of all tenants (D128). A finished message has the
-    /// status <see cref="DeliveryStatus.Done"/>, <see cref="DeliveryStatus.Failed"/>, or <see cref="DeliveryStatus.Cancelled"/>,
-    /// and a finish time before <paramref name="finishedBeforeUtc"/>. The finish time is <c>LastTryAtUtc</c>, or
-    /// <c>CreatedAtUtc</c> for a message with no try. It never deletes a pending message. A purged id is a new message
-    /// when it comes again.
-    /// </summary>
-    /// <param name="finishedBeforeUtc">The time before which a message must finish.</param>
-    /// <param name="maxCount">The maximum number of messages. A value less than 1 gives <see cref="FailureTypes.ValidationFailed"/>.</param>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>The number of deleted messages, or the error.</returns>
-    ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);
-
-    /// <summary>
-    /// Checks that the store answers, for the store check of the health checks (D441). The store decides how it checks
-    /// itself, and the check changes no message: a file store creates, reads, and deletes a probe file, and a database store
-    /// opens its connection and reads its table with a query that gives no row.
-    /// </summary>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null when the store answers, else the error.</returns>
-    ValueTask<Failure?> CheckHealthAsync(CancellationToken ct);
 }

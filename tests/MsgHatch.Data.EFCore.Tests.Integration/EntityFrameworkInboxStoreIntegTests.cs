@@ -10,7 +10,7 @@ namespace MsgHatch.Data.EFCore.Tests.Integration;
 
 public sealed class EntityFrameworkInboxStoreIntegTests(SqlServerFixture server)
     : InboxStoreTestsBase<EntityFrameworkInboxStore>(
-        new EntityFrameworkInboxStore(server.Database("inbox").Contexts, new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new EntityFrameworkInboxStore(server.Database("inbox").Contexts, new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new EntityFrameworkInboxStoreTestData(server.Database("inbox")))
 {

@@ -60,7 +60,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test | _laterFlag));
 
         // Act
-        var deleted = await Store.DeleteTestDataAsync(Ct);
+        var deleted = await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Assert
         Assert.Equal(1, deleted.Value);

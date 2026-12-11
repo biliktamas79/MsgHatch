@@ -88,7 +88,7 @@ public sealed class StartupValidatorUnitTests
         var services = TestHost.CreateServices();
         services.AddMsgHatch().AddTestChannel()
             .UseOutboxStore(static (_, _) => Substitute.For<IOutboxStore>())
-            .UseOutboxDispatchStore(static _ => Substitute.For<IOutboxDispatchStore>())
+            .UseOutboxDispatchStore(static _ => Substitute.For<IEachOutboxRole>())
             .UseTransport(static _ => TestTransports.For(TestChannel.Id))
             .UseStoredRegistry();
         await using var provider = services.Build();

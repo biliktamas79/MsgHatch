@@ -14,7 +14,7 @@ namespace MsgHatch.Data.FileSystem.Tests.Unit;
 
 public sealed class FileSystemInboxStoreUnitTests()
     : InboxStoreTestsBase<FileSystemInboxStore>(
-        new FileSystemInboxStore(StoreFolders.New(), new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new FileSystemInboxStore(StoreFolders.New(), new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         static store => new FileSystemInboxStoreTestData(store))
 {

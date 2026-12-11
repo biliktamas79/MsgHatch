@@ -8,7 +8,7 @@ using MsgHatch.Domain.Management;
 namespace MsgHatch.Tests.Unit.TestTypes;
 
 /// <summary>An outbox dispatch store for the tests of the generic setup method. It claims, records, and changes nothing.</summary>
-public sealed class TestOutboxDispatchStore : IOutboxDispatchStore
+public sealed class TestOutboxDispatchStore : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     public ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>

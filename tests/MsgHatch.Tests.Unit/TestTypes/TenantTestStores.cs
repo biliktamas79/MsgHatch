@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
+using MsgHatch.Tests.Unit.Contracts;
 
 namespace MsgHatch.Tests.Unit.TestTypes;
 
@@ -55,6 +57,16 @@ public sealed class TenantTestStores
     public IInboxDispatchStore InboxDispatch => Provider.GetRequiredService<IInboxDispatchStore>();
 
     public IOutboxDispatchStore OutboxDispatch => Provider.GetRequiredService<IOutboxDispatchStore>();
+
+    /// <summary>The roles of the inbox composite, each from the container. The health role has no registration (D551).</summary>
+    public InboxStoreRoles<IInboxDispatchStore> InboxRoles =>
+        new(InboxDispatch, Provider.GetRequiredService<IInboxHousekeepingStore>(), (IStoreHealthCheck)InboxDispatch);
+
+    /// <summary>The roles of the outbox composite, each from the container. The health role has no registration (D551).</summary>
+    public OutboxStoreRoles<IOutboxDispatchStore> OutboxRoles =>
+        new(
+            OutboxDispatch, Provider.GetRequiredService<IOutboxHousekeepingStore>(), Provider.GetRequiredService<IChannelStateStore>(),
+            (IStoreHealthCheck)OutboxDispatch);
 
     public IReadOnlyList<TenantId> Tenants
     {

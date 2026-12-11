@@ -21,7 +21,8 @@ namespace MsgHatch.Data.EFCore;
 /// Each operation makes its own context through the pooled factory (D130). It is the dispatch store of all tenants,
 /// and <see cref="For"/> gives the tenant store of one key.
 /// </summary>
-public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
+public sealed class EntityFrameworkOutboxStore
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     private readonly StoreContexts<MsgHatchDbContext> _contexts;
     private readonly MsgHatchJson _json;

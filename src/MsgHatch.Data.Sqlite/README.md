@@ -79,4 +79,4 @@ services.AddMsgHatch()
 
 ## Health check
 
-The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It reads no row of its table, so a missing file or a missing table gives an error. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+The inbox store and the outbox store implement `CheckHealthAsync` of the health role `IStoreHealthCheck` of their dispatch store (D441, D551). It reads no row of its table, so a missing file or a missing table gives an error. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).

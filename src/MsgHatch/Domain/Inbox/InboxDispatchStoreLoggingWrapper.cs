@@ -8,8 +8,13 @@ namespace MsgHatch.Domain.Inbox;
 
 /// <summary>The logging wrapper of the inbox dispatch store (section 4.15). It logs the tenant of each message, and never the event.</summary>
 internal sealed class InboxDispatchStoreLoggingWrapper(
-    IInboxDispatchStore inner, ILogger<InboxDispatchStoreLoggingWrapper> logger, TimeProvider time) : IInboxDispatchStore
+    IInboxDispatchStore inner, ILogger<InboxDispatchStoreLoggingWrapper> logger, TimeProvider time)
+    : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
+    private IInboxHousekeepingStore Housekeeping => (IInboxHousekeepingStore)inner;
+
+    private IStoreHealthCheck Health => (IStoreHealthCheck)inner;
+
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct)
@@ -52,7 +57,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.DeleteTestDataAsync(ct);
+        var result = await Housekeeping.DeleteTestDataAsync(ct);
         LogDeleteTestData(result, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -61,7 +66,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
+        var result = await Housekeeping.PurgeAsync(finishedBeforeUtc, maxCount, ct);
         LogManagement(nameof(PurgeAsync), result.Failure, result.IsFailure ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -70,7 +75,7 @@ internal sealed class InboxDispatchStoreLoggingWrapper(
     public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var error = await inner.CheckHealthAsync(ct);
+        var error = await Health.CheckHealthAsync(ct);
         LogManagement(nameof(CheckHealthAsync), error, 0, time.GetElapsedTime(started).TotalMilliseconds);
         return error;
     }

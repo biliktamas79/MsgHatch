@@ -20,6 +20,7 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
     public static OutboxDispatcher Create(IServiceProvider services)
     {
         var store = services.GetRequiredService<IOutboxDispatchStore>();
+        var channelStates = services.GetRequiredService<IChannelStateStore>();
         var options = services.GetRequiredService<IOptionsMonitor<OutboxOptions>>().Get(OptionNames.Outbox);
         var retryOptions = services.GetRequiredService<IOptionsMonitor<RetryOptions>>();
         var signal = services.GetRequiredService<IDispatchSignal>();
@@ -37,7 +38,7 @@ internal sealed class OutboxDispatcher(IReadOnlyList<DispatchLoop<OutgoingMessag
         [
             .. services.GetServices<ITransport>().Select(transport => ObservedLoop(
                 new OutboxChannelWork(
-                    transport, store, upgrades, options, downOptions.Get(transport.Channel.Name),
+                    transport, store, channelStates, upgrades, options, downOptions.Get(transport.Channel.Name),
                     testDelivery.Get(transport.Channel.Name), retryOptions, time, metrics, logger,
                     services.GetRequiredService<ProviderAnswers>().Of(transport.Channel)),
                 options, signal, time, metrics, created, logger)),

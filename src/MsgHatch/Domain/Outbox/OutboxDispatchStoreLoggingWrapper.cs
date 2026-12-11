@@ -11,8 +11,15 @@ namespace MsgHatch.Domain.Outbox;
 
 /// <summary>The logging wrapper of the outbox dispatch store (section 4.15). It never logs the note of a person.</summary>
 internal sealed class OutboxDispatchStoreLoggingWrapper(
-    IOutboxDispatchStore inner, ILogger<OutboxDispatchStoreLoggingWrapper> logger, TimeProvider time) : IOutboxDispatchStore
+    IOutboxDispatchStore inner, ILogger<OutboxDispatchStoreLoggingWrapper> logger, TimeProvider time)
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
+    private IOutboxHousekeepingStore Housekeeping => (IOutboxHousekeepingStore)inner;
+
+    private IChannelStateStore ChannelStates => (IChannelStateStore)inner;
+
+    private IStoreHealthCheck Health => (IStoreHealthCheck)inner;
+
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct)
@@ -46,7 +53,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.DeleteTestDataAsync(ct);
+        var result = await Housekeeping.DeleteTestDataAsync(ct);
         LogDeleteTestData(result, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -55,7 +62,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.CountAsync(query, ct);
+        var result = await ChannelStates.CountAsync(query, ct);
         LogManagement(nameof(CountAsync), result.Failure, result.IsFailure ? 0 : result.Value.Count, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -64,7 +71,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
+        var result = await Housekeeping.PurgeAsync(finishedBeforeUtc, maxCount, ct);
         LogManagement(nameof(PurgeAsync), result.Failure, result.IsFailure ? 0 : result.Value, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -73,7 +80,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.GetDownChannelsAsync(ct);
+        var result = await ChannelStates.GetDownChannelsAsync(ct);
         LogGetDownChannels(result, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -82,7 +89,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.SetChannelDownAsync(down, ct);
+        var result = await ChannelStates.SetChannelDownAsync(down, ct);
         LogChange(nameof(SetChannelDownAsync), down.Channel, down.Reason, result, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -91,7 +98,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.SetChannelUpAsync(channel, reason, upAtUtc, ct);
+        var result = await ChannelStates.SetChannelUpAsync(channel, reason, upAtUtc, ct);
         LogChange(nameof(SetChannelUpAsync), channel, reason, result, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -100,7 +107,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.GetChannelStatesAsync(fromUtc, ct);
+        var result = await ChannelStates.GetChannelStatesAsync(fromUtc, ct);
         LogGetChannelStates(result, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -110,7 +117,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var result = await inner.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
+        var result = await ChannelStates.TryStartChannelCheckAsync(channel, nowUtc, nextCheckAtUtc, ct);
         LogChange(nameof(TryStartChannelCheckAsync), channel, ChannelDownReason.Errors, result, time.GetElapsedTime(started).TotalMilliseconds);
         return result;
     }
@@ -119,7 +126,7 @@ internal sealed class OutboxDispatchStoreLoggingWrapper(
     public async ValueTask<Failure?> CheckHealthAsync(CancellationToken ct)
     {
         var started = time.GetTimestamp();
-        var error = await inner.CheckHealthAsync(ct);
+        var error = await Health.CheckHealthAsync(ct);
         LogManagement(nameof(CheckHealthAsync), error, 0, time.GetElapsedTime(started).TotalMilliseconds);
         return error;
     }

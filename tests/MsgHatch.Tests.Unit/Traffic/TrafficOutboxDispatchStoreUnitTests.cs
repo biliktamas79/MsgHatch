@@ -31,7 +31,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     {
         // Arrange
         var expected = new Failure(FailureTypes.Unavailable);
-        var inner = Substitute.For<IOutboxDispatchStore>();
+        var inner = Substitute.For<IEachOutboxRole>();
         var message = TestMessages.AnOutgoingMessage();
         var publishTry = TrafficMessages.ATry(message);
         inner.RecordTryAsync(message, publishTry, null, Ct).Returns(expected);
@@ -49,7 +49,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     public async Task RecordTryAsync_InnerThrows_PassesTheExceptionThrough()
     {
         // Arrange
-        var inner = Substitute.For<IOutboxDispatchStore>();
+        var inner = Substitute.For<IEachOutboxRole>();
         var expected = new InvalidOperationException("store");
         var message = TestMessages.AnOutgoingMessage();
         inner.RecordTryAsync(default!, default!, default, Ct).ThrowsAsyncForAnyArgs(expected);
@@ -67,7 +67,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     public async Task ClaimDueAsync_InnerResult_ReturnsTheSameResult()
     {
         // Arrange
-        var inner = Substitute.For<IOutboxDispatchStore>();
+        var inner = Substitute.For<IEachOutboxRole>();
         var expected = new ClaimResult<OutgoingMessage>([TestMessages.AnOutgoingMessage()], NextDueAtUtc: null);
         inner.ClaimDueAsync(_channel, 5, _now, TimeSpan.FromSeconds(30), Ct).Returns(expected);
         await using var provider = BuildWith(inner, enableLogging: false);
@@ -83,7 +83,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     public async Task ManagementMembers_InnerResults_ReturnTheSameResults()
     {
         // Arrange
-        var inner = Substitute.For<IOutboxDispatchStore>();
+        var inner = Substitute.For<IEachOutboxRole>();
         var query = new TrafficQuery {  };
         IReadOnlyList<MessageCount> counts = [];
         IReadOnlyList<ChannelDown> downs = [];
@@ -107,18 +107,19 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
         inner.GetChannelStatesAsync(_now, Ct).Returns(FailureOr<IReadOnlyList<ChannelState>>.ForValue(states));
         inner.TryStartChannelCheckAsync(_channel, _now, _now, Ct).Returns(true);
         await using var provider = BuildWith(inner, enableLogging: false);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var housekeeping = provider.GetRequiredService<IOutboxHousekeepingStore>();
+        var channelStates = provider.GetRequiredService<IChannelStateStore>();
 
         // Act
         var results = (
-            (await store.DeleteTestDataAsync(Ct)).Value,
-            (await store.CountAsync(query, Ct)).Value,
-            (await store.PurgeAsync(_now, 10, Ct)).Value,
-            (await store.GetDownChannelsAsync(Ct)).Value,
-            (await store.SetChannelDownAsync(down, Ct)).Value,
-            (await store.SetChannelUpAsync(_channel, ChannelDownReason.Errors, _now, Ct)).Value,
-            (await store.GetChannelStatesAsync(_now, Ct)).Value,
-            (await store.TryStartChannelCheckAsync(_channel, _now, _now, Ct)).Value);
+            (await housekeeping.DeleteTestDataAsync(Ct)).Value,
+            (await channelStates.CountAsync(query, Ct)).Value,
+            (await housekeeping.PurgeAsync(_now, 10, Ct)).Value,
+            (await channelStates.GetDownChannelsAsync(Ct)).Value,
+            (await channelStates.SetChannelDownAsync(down, Ct)).Value,
+            (await channelStates.SetChannelUpAsync(_channel, ChannelDownReason.Errors, _now, Ct)).Value,
+            (await channelStates.GetChannelStatesAsync(_now, Ct)).Value,
+            (await channelStates.TryStartChannelCheckAsync(_channel, _now, _now, Ct)).Value);
 
         // Assert
         Assert.Equal((2, counts, 3, downs, true, false, states, true), results);
@@ -128,7 +129,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     public async Task ReleaseAsync_InnerCount_ReturnsTheSameCountAndCountsNoTraffic_D457()
     {
         // Arrange
-        var inner = Substitute.For<IOutboxDispatchStore>();
+        var inner = Substitute.For<IEachOutboxRole>();
         OutgoingMessage[] messages = [TrafficMessages.AnOutgoingMessage(), TrafficMessages.AnOutgoingMessage()];
         inner.ReleaseAsync(messages, _now, Ct).Returns(2);
         await using var host = TrafficMonitorHost.Start(outbox: inner);
@@ -148,12 +149,12 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     {
         // Arrange
         var expected = new Failure(FailureTypes.Unavailable);
-        var inner = Substitute.For<IOutboxDispatchStore>();
+        var inner = Substitute.For<IEachOutboxRole>();
         inner.CheckHealthAsync(Ct).Returns(expected);
         await using var provider = BuildWith(inner, enableLogging: false);
 
         // Act
-        var error = await provider.GetRequiredService<IOutboxDispatchStore>().CheckHealthAsync(Ct);
+        var error = await ((IStoreHealthCheck)provider.GetRequiredService<IOutboxDispatchStore>()).CheckHealthAsync(Ct);
 
         // Assert
         Assert.Same(expected, error);

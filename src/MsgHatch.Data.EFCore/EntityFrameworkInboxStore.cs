@@ -19,7 +19,7 @@ namespace MsgHatch.Data.EFCore;
 /// to the context of the host (D332). It is the dispatch store of all tenants, and <see cref="For(TenantKey)"/> gives the
 /// tenant store of one key.
 /// </summary>
-public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
+public sealed class EntityFrameworkInboxStore : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     private readonly StoreContexts<MsgHatchDbContext> _contexts;
     private readonly MsgHatchJson _json;

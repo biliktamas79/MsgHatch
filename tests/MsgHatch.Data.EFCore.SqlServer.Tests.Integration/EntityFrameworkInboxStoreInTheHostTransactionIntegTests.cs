@@ -20,7 +20,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Tests.Integration;
 /// </summary>
 public sealed class EntityFrameworkInboxStoreInTheHostTransactionIntegTests(SqlServerFixture server)
     : InboxStoreTestsBase<EntityFrameworkInboxStore>(
-        new EntityFrameworkInboxStore(MigratedStores.ContextsOf(MigratedStores.OfHost(server)), new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new EntityFrameworkInboxStore(MigratedStores.ContextsOf(MigratedStores.OfHost(server)), new MsgHatchJson(TestContentTypes.ARegistry()))),
         (store, key) => new HostSavingInboxStore(store, key, () => MigratedStores.HostContextOf(MigratedStores.OfHost(server))),
         _ => new EntityFrameworkInboxStoreTestData(MigratedStores.OfHost(server)))
 {

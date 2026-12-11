@@ -24,9 +24,9 @@ namespace MsgHatch.Domain.Dispatch;
 /// </summary>
 // ponytail: fixed check interval, a growing interval if long outages need it
 internal sealed class OutboxChannelWork(
-    ITransport transport, IOutboxDispatchStore store, FrozenDictionary<string, IEnvelopeUpgrade> upgrades, DispatchOptions options,
-    ChannelDownOptions downOptions, TestDeliveryOptions testDelivery, IOptionsMonitor<RetryOptions> retryOptions, TimeProvider time,
-    MsgHatchMetrics metrics, ILogger logger, ProviderAnswer answer)
+    ITransport transport, IOutboxDispatchStore store, IChannelStateStore channelStates, FrozenDictionary<string, IEnvelopeUpgrade> upgrades,
+    DispatchOptions options, ChannelDownOptions downOptions, TestDeliveryOptions testDelivery, IOptionsMonitor<RetryOptions> retryOptions,
+    TimeProvider time, MsgHatchMetrics metrics, ILogger logger, ProviderAnswer answer)
     : IDispatchWork<OutgoingMessage>
 {
     private const int _maxKeptTries = 256;
@@ -58,7 +58,7 @@ internal sealed class OutboxChannelWork(
 
     public async ValueTask BeforeBatchAsync(CancellationToken ct)
     {
-        var downChannels = await store.GetDownChannelsAsync(ct);
+        var downChannels = await channelStates.GetDownChannelsAsync(ct);
         if (downChannels.IsSuccess && downChannels.Value.FirstOrDefault(down => down.Channel == transport.Channel) is { } down)
         {
             await CheckWhenDueAsync(down, ct);
@@ -154,12 +154,12 @@ internal sealed class OutboxChannelWork(
         down.Reason == ChannelDownReason.Errors && down.NextCheckAtUtc <= nowUtc;
 
     private async ValueTask<bool> TryStartCheckAsync(DateTime nowUtc, CancellationToken ct) =>
-        await store.TryStartChannelCheckAsync(transport.Channel, nowUtc, nowUtc + downOptions.CheckInterval, ct)
+        await channelStates.TryStartChannelCheckAsync(transport.Channel, nowUtc, nowUtc + downOptions.CheckInterval, ct)
             is { IsSuccess: true, Value: true };
 
     private async ValueTask MarkUpAsync(ChannelDown down, DateTime nowUtc, CancellationToken ct)
     {
-        var up = await store.SetChannelUpAsync(transport.Channel, ChannelDownReason.Errors, time.GetUtcNowDateTime(), ct);
+        var up = await channelStates.SetChannelUpAsync(transport.Channel, ChannelDownReason.Errors, time.GetUtcNowDateTime(), ct);
         if (up is { IsSuccess: true, Value: true })
         {
             logger.ChannelUp(transport.Channel.Name, (nowUtc - down.SinceUtc).TotalSeconds);
@@ -509,7 +509,7 @@ internal sealed class OutboxChannelWork(
             ErrorName = lastTry.ErrorName,
             Note = null,
         };
-        var wrote = await store.SetChannelDownAsync(down, ct);
+        var wrote = await channelStates.SetChannelDownAsync(down, ct);
         if (wrote.IsFailure)
         {
             return;

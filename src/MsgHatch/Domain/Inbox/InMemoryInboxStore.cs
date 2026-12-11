@@ -11,7 +11,7 @@ namespace MsgHatch.Domain.Inbox;
 /// tenants, and <see cref="For"/> gives the tenant store of one key. It is not durable: a restart loses each message.
 /// </summary>
 // ponytail: not durable and for one process, use a storage package for production
-public sealed class InMemoryInboxStore : IInboxDispatchStore
+public sealed class InMemoryInboxStore : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     private readonly Lock _lock = new();
     private readonly List<ReceivedMessage> _messages = [];

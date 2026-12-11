@@ -119,7 +119,7 @@ public sealed partial class InboxProcessorUnitTests
     {
         // Arrange
         var claims = Channel.CreateUnbounded<DateTime>();
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(call => Claimed(claims, call.ArgAt<DateTime>(1)));
         await using var provider = Build(OneWorker(b => b.UseInboxDispatchStore(_ => store)));
         var running = new RunningLoop(provider.GetRequiredService<IInboxProcessor>().RunAsync);
@@ -347,7 +347,7 @@ public sealed partial class InboxProcessorUnitTests
         return FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]);
     }
 
-    private static TaskCompletionSource SignalsTheRelease(IInboxDispatchStore store)
+    private static TaskCompletionSource SignalsTheRelease(IEachInboxRole store)
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         store.WhenForAnyArgs(static s => s.ReleaseAsync(default!, default, default)).Do(_ => started.TrySetResult());
@@ -371,9 +371,9 @@ public sealed partial class InboxProcessorUnitTests
         return FailureOr<IReadOnlyList<MessageRoute>>.ForValue([]);
     }
 
-    private static IInboxDispatchStore AStoreThatClaimsOnce(params ReceivedMessage[] messages)
+    private static IEachInboxRole AStoreThatClaimsOnce(params ReceivedMessage[] messages)
     {
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
             ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>(messages, null))),
             ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([], null))));

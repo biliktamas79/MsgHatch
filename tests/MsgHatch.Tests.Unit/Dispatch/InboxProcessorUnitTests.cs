@@ -351,7 +351,7 @@ public sealed partial class InboxProcessorUnitTests
     {
         // Arrange
         var thrown = new InvalidOperationException("The file /data/inbox/tenants/acme/pending is locked.");
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ThrowsAsyncForAnyArgs(thrown);
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
 
@@ -386,7 +386,7 @@ public sealed partial class InboxProcessorUnitTests
     {
         // Arrange
         var (first, second) = (AMessage(), AMessage());
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
             ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([first, second], null))));
         store.CompleteAsync(first, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Throws(new InvalidOperationException("defective store"));
@@ -513,7 +513,7 @@ public sealed partial class InboxProcessorUnitTests
     {
         // Arrange
         var error = new Failure(FailureTypes.Unavailable);
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<ClaimResult<ReceivedMessage>>>(error));
         await using var provider = Build(more: b => b.UseInboxDispatchStore(_ => store));
 
@@ -564,7 +564,7 @@ public sealed partial class InboxProcessorUnitTests
         RouterGives(new Failure(FailureTypes.RateLimited));
         var message = AMessage();
         var claims = Channel.CreateUnbounded<DateTime>();
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
             call => Claimed(claims, call.ArgAt<DateTime>(1), message),
             call => Claimed(claims, call.ArgAt<DateTime>(1)));
@@ -596,7 +596,7 @@ public sealed partial class InboxProcessorUnitTests
         signal.WaitAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
         var message = AMessage();
         var claims = Channel.CreateUnbounded<DateTime>();
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
             call => ClaimedWithNextDue(claims, call.ArgAt<DateTime>(1), call.ArgAt<DateTime>(1).AddSeconds(60), message),
             call => Claimed(claims, call.ArgAt<DateTime>(1)));
@@ -625,9 +625,9 @@ public sealed partial class InboxProcessorUnitTests
         _ = signal.DidNotReceive().WaitAsync(Arg.Is<DispatchTopic>(t => t != DispatchTopic.Inbox), Arg.Any<CancellationToken>());
     }
 
-    private static IInboxDispatchStore AStoreThatClaims(ReceivedMessage message)
+    private static IEachInboxRole AStoreThatClaims(ReceivedMessage message)
     {
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(
             ValueTask.FromResult(FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([message], null))));
         return store;

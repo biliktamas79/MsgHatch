@@ -28,7 +28,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     {
         // Arrange
         var expected = new Failure(FailureTypes.Unavailable);
-        var inner = Substitute.For<IInboxDispatchStore>();
+        var inner = Substitute.For<IEachInboxRole>();
         var message = TrafficMessages.AReceivedMessage();
         inner.CompleteAsync(message, _now, Ct).Returns(expected);
         await using var provider = BuildWith(inner, enableLogging);
@@ -48,7 +48,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     {
         // Arrange
         var expected = new Failure(FailureTypes.Unavailable);
-        var inner = Substitute.For<IInboxDispatchStore>();
+        var inner = Substitute.For<IEachInboxRole>();
         var message = TrafficMessages.AReceivedMessage();
         inner.FailAsync(message, "boom", _now, _now, Ct).Returns(expected);
         await using var provider = BuildWith(inner, enableLogging);
@@ -65,7 +65,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     public async Task CompleteAsync_InnerThrows_PassesTheExceptionThrough()
     {
         // Arrange
-        var inner = Substitute.For<IInboxDispatchStore>();
+        var inner = Substitute.For<IEachInboxRole>();
         var expected = new InvalidOperationException("store");
         inner.CompleteAsync(default!, default, Ct).ThrowsAsyncForAnyArgs(expected);
         await using var provider = BuildWith(inner, enableLogging: false);
@@ -82,19 +82,20 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     public async Task OtherMembers_InnerResults_ReturnTheSameResults()
     {
         // Arrange
-        var inner = Substitute.For<IInboxDispatchStore>();
+        var inner = Substitute.For<IEachInboxRole>();
         var claimed = new ClaimResult<ReceivedMessage>([TrafficMessages.AReceivedMessage()], NextDueAtUtc: null);
         inner.ClaimDueAsync(5, _now, TimeSpan.FromSeconds(30), Ct).Returns(claimed);
         inner.DeleteTestDataAsync(Ct).Returns(2);
         inner.PurgeAsync(_now, 10, Ct).Returns(3);
         await using var provider = BuildWith(inner, enableLogging: false);
         var store = provider.GetRequiredService<IInboxDispatchStore>();
+        var housekeeping = provider.GetRequiredService<IInboxHousekeepingStore>();
 
         // Act
         var results = (
             (await store.ClaimDueAsync(5, _now, TimeSpan.FromSeconds(30), Ct)).Value,
-            (await store.DeleteTestDataAsync(Ct)).Value,
-            (await store.PurgeAsync(_now, 10, Ct)).Value);
+            (await housekeeping.DeleteTestDataAsync(Ct)).Value,
+            (await housekeeping.PurgeAsync(_now, 10, Ct)).Value);
 
         // Assert
         Assert.Equal((claimed, 2, 3), results);
@@ -104,7 +105,7 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     public async Task ReleaseAsync_InnerCount_ReturnsTheSameCountAndCountsNoTraffic_D457()
     {
         // Arrange
-        var inner = Substitute.For<IInboxDispatchStore>();
+        var inner = Substitute.For<IEachInboxRole>();
         ReceivedMessage[] messages = [TrafficMessages.AReceivedMessage(), TrafficMessages.AReceivedMessage()];
         inner.ReleaseAsync(messages, _now, Ct).Returns(2);
         await using var host = TrafficMonitorHost.Start(inbox: inner);
@@ -124,12 +125,12 @@ public sealed class TrafficInboxDispatchStoreUnitTests
     {
         // Arrange
         var expected = new Failure(FailureTypes.Unavailable);
-        var inner = Substitute.For<IInboxDispatchStore>();
+        var inner = Substitute.For<IEachInboxRole>();
         inner.CheckHealthAsync(Ct).Returns(expected);
         await using var provider = BuildWith(inner, enableLogging: false);
 
         // Act
-        var error = await provider.GetRequiredService<IInboxDispatchStore>().CheckHealthAsync(Ct);
+        var error = await ((IStoreHealthCheck)provider.GetRequiredService<IInboxDispatchStore>()).CheckHealthAsync(Ct);
 
         // Assert
         Assert.Same(expected, error);

@@ -262,7 +262,7 @@ public sealed class StoreHealthCheckUnitTests
     public async Task CheckHealthAsync_InboxStoreCheckAndAClaimOfTheOutboxLoop_CallsTheInboxStore()
     {
         // Arrange
-        var inbox = Substitute.For<IInboxDispatchStore>();
+        var inbox = Substitute.For<IEachInboxRole>();
         inbox.CheckHealthAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<Failure?>(null));
         await using var provider = _doubles.Build(
             more: builder => builder
@@ -361,9 +361,9 @@ public sealed class StoreHealthCheckUnitTests
         return started.Task;
     }
 
-    private static IOutboxDispatchStore AStoreWhoseCheckGives(Failure? error)
+    private static IEachOutboxRole AStoreWhoseCheckGives(Failure? error)
     {
-        var store = Substitute.For<IOutboxDispatchStore>();
+        var store = Substitute.For<IEachOutboxRole>();
         store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
         return store;
     }

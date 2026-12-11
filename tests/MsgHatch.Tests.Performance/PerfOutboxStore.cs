@@ -14,7 +14,8 @@ namespace MsgHatch.Tests.Performance;
 /// <see cref="ClaimOnce"/>, only the next claim gives the batch, and the claims after it give no message. A store with a
 /// trace context gives it to each message of the batch.
 /// </summary>
-public sealed class PerfOutboxStore : IOutboxStore, IOutboxDispatchStore
+public sealed class PerfOutboxStore
+    : IOutboxStore, IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     private static readonly ValueTask<Failure?> _none = ValueTask.FromResult<Failure?>(null);
     private static readonly ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> _empty =

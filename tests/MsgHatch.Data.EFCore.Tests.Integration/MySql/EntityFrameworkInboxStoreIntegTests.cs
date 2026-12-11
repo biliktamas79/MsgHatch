@@ -13,6 +13,6 @@ namespace MsgHatch.Data.EFCore.Tests.Integration.MySql;
 /// </summary>
 public sealed class EntityFrameworkInboxStoreIntegTests(MySqlFixture server)
     : InboxStoreTestsBase<EntityFrameworkInboxStore>(
-        new EntityFrameworkInboxStore(server.Database("inbox").Contexts, new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new EntityFrameworkInboxStore(server.Database("inbox").Contexts, new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new MySqlInboxStoreTestData(server.Database("inbox")));

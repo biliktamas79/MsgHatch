@@ -14,7 +14,7 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration;
 
 public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     : OutboxStoreTestsBase<MongoDbOutboxStore>(
-        new MongoDbOutboxStore(server.Database("outbox").Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfOutbox(new MongoDbOutboxStore(server.Database("outbox").Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new MongoDbOutboxStoreTestData(server.Database("outbox")))
 {

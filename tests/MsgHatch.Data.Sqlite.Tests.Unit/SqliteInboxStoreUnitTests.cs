@@ -12,7 +12,7 @@ namespace MsgHatch.Data.Sqlite.Tests.Unit;
 
 public sealed class SqliteInboxStoreUnitTests()
     : InboxStoreTestsBase<SqliteInboxStore>(
-        new SqliteInboxStore(TestDatabases.NewOptions().ConnectionString, new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new SqliteInboxStore(TestDatabases.NewOptions().ConnectionString, new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         static store => new SqliteInboxStoreTestData(store))
 {

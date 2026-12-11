@@ -13,7 +13,8 @@ namespace MsgHatch.Domain.Outbox;
 /// messages of its channel (A-17).
 /// </summary>
 // ponytail: not durable and for one process, use a storage package for production
-public sealed class InMemoryOutboxStore : IOutboxDispatchStore
+public sealed class InMemoryOutboxStore
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     /// <summary>The claim order of D144: by the due time, then by the order of the add.</summary>
     private static readonly Comparer<Due> _claimOrder = Comparer<Due>.Create(

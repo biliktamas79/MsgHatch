@@ -20,7 +20,7 @@ public sealed class EntityFrameworkInboxStoreUnitTests : InboxStoreTestsBase<Ent
 
     private EntityFrameworkInboxStoreUnitTests(SqliteTestDatabase database)
         : base(
-            new EntityFrameworkInboxStore(database.Contexts, new MsgHatchJson(TestContentTypes.ARegistry())),
+            StoreRoles.OfInbox(new EntityFrameworkInboxStore(database.Contexts, new MsgHatchJson(TestContentTypes.ARegistry()))),
             static (store, key) => store.For(key),
             _ => new EntityFrameworkInboxStoreTestData(database))
     {

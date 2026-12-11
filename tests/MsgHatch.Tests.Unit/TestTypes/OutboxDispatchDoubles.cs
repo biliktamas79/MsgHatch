@@ -53,7 +53,7 @@ public sealed class OutboxDispatchDoubles
 
     public WaitRecordingTimeProvider Time { get; } = new();
 
-    public IOutboxDispatchStore Store { get; } = Substitute.For<IOutboxDispatchStore>();
+    public IEachOutboxRole Store { get; } = Substitute.For<IEachOutboxRole>();
 
     public DateTime Now => Time.UtcNow;
 

@@ -9,8 +9,9 @@ using MsgHatch.Tests.Unit.TestTypes;
 namespace MsgHatch.Tests.Unit.Contracts;
 
 /// <summary>
-/// The use cases of <see cref="IInboxStore"/> and <see cref="IInboxDispatchStore"/> (section 5.5). Each
-/// implementation gets them with one subclass that only builds the store and its test data abstraction.
+/// The use cases of <see cref="IInboxStore"/> and of each role of the inbox dispatch store (section 5.5, D551). Each
+/// implementation gets them with one subclass that only builds the store, gives each role to the base, and builds its test
+/// data abstraction.
 /// </summary>
 /// <typeparam name="TStore">The store, which implements the dispatch store and gives the tenant store of a key.</typeparam>
 public abstract partial class InboxStoreTestsBase<TStore> : IAsyncLifetime
@@ -25,14 +26,21 @@ public abstract partial class InboxStoreTestsBase<TStore> : IAsyncLifetime
     private readonly Func<TStore, TenantKey, IInboxStore> _tenantStore;
 
     protected InboxStoreTestsBase(
-        TStore store, Func<TStore, TenantKey, IInboxStore> tenantStore, Func<TStore, IInboxStoreTestData> testData)
+        InboxStoreRoles<TStore> roles, Func<TStore, TenantKey, IInboxStore> tenantStore, Func<TStore, IInboxStoreTestData> testData)
     {
-        Store = store;
+        ArgumentNullException.ThrowIfNull(roles);
+        Store = roles.Store;
+        Housekeeping = roles.Housekeeping;
+        Health = roles.Health;
         _tenantStore = tenantStore;
-        TestData = testData(store);
+        TestData = testData(Store);
     }
 
     protected TStore Store { get; }
+
+    protected IInboxHousekeepingStore Housekeeping { get; }
+
+    protected IStoreHealthCheck Health { get; }
 
     protected IInboxStoreTestData TestData { get; }
 

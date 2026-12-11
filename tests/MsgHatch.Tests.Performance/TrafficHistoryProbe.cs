@@ -140,7 +140,8 @@ internal static class TrafficHistoryProbe
 }
 
 /// <summary>An inbox dispatch store that accepts each call with no error.</summary>
-internal sealed class PerfInboxStore : MsgHatch.Domain.Inbox.IInboxDispatchStore
+internal sealed class PerfInboxStore
+    : MsgHatch.Domain.Inbox.IInboxDispatchStore, MsgHatch.Domain.Inbox.IInboxHousekeepingStore, MsgHatch.Domain.Dispatch.IStoreHealthCheck
 {
     public ValueTask<FailureOr<MsgHatch.Domain.Dispatch.ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) => default;
 

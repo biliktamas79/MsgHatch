@@ -6,7 +6,6 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
-using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Time;
 
@@ -14,7 +13,7 @@ namespace MsgHatch.Domain.Management;
 
 /// <summary>
 /// The in-process registry queries (D268): the values of <see cref="IMessageRegistry"/>, joined with the entries of
-/// <see cref="IRegistryWriter.GetEntriesAsync"/> (D286) and with the state rows of <see cref="IOutboxDispatchStore"/> (D278).
+/// <see cref="IRegistryWriter.GetEntriesAsync"/> (D286) and with the state rows of <see cref="IChannelStateStore"/> (D278).
 /// With no writer, for example with the in-memory reader of a setup in code, each revision is 0 and each entry is null. An error of the writer or of the
 /// store is the error of the query. The channel check runs the health check of the transport of the host, and records a
 /// new state with the store methods of D277, as the outbox loop does (D283). A save runs <see cref="RegistryEntryRules"/>
@@ -23,16 +22,16 @@ namespace MsgHatch.Domain.Management;
 /// <see cref="DeliveryRules.CheckGlobalAction"/> first (D385).
 /// </summary>
 internal sealed class RegistryManager(
-    TenantKey key, IMessageRegistry registry, IRegistryWriter? writer, IOutboxDispatchStore outbox, IEnumerable<ITransport> transports,
+    TenantKey key, IMessageRegistry registry, IRegistryWriter? writer, IChannelStateStore channelStates, IEnumerable<ITransport> transports,
     IOptionsMonitor<ChannelDownOptions> downOptions, IDispatchSignal signal, TimeProvider time, ProviderAnswers answers, ILogger dispatchLogger)
     : IRegistryQueries, IRegistryCommands
 {
-    private readonly ChannelMarks _marks = new(outbox, signal, downOptions, time, dispatchLogger);
+    private readonly ChannelMarks _marks = new(channelStates, signal, downOptions, time, dispatchLogger);
 
     public static RegistryManager Create(IServiceProvider services, TenantKey key) =>
         new(
             key, services.GetRequiredService<IMessageRegistry>(), services.GetService<IRegistryWriter>(),
-            services.GetRequiredService<IOutboxDispatchStore>(), services.GetServices<ITransport>(),
+            services.GetRequiredService<IChannelStateStore>(), services.GetServices<ITransport>(),
             services.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>(), services.GetRequiredService<IDispatchSignal>(),
             services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ProviderAnswers>(),
             Loggers.For<OutboxDispatcher>(services));
@@ -181,7 +180,7 @@ internal sealed class RegistryManager(
 
     /// <summary>The state rows of the window of <see cref="ChannelState.HistoryWindow"/>, with the row of each channel that was current at its start.</summary>
     private ValueTask<FailureOr<IReadOnlyList<ChannelState>>> RowsOfTheWindowAsync(CancellationToken ct) =>
-        outbox.GetChannelStatesAsync(time.GetUtcNowDateTime() - ChannelState.HistoryWindow, ct);
+        channelStates.GetChannelStatesAsync(time.GetUtcNowDateTime() - ChannelState.HistoryWindow, ct);
 
     private sealed record Entries(Dictionary<ChannelId, ChannelEntry> Channels, Dictionary<MessageType, MessageTypeEntry> MessageTypes);
 }

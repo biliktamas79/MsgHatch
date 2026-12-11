@@ -14,7 +14,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await TenantStore(T2).AddAsync([AMessage(T2, flags: MessageFlags.Test), realOfT2], Ct);
 
         // Act
-        var deleted = await Store.DeleteTestDataAsync(Ct);
+        var deleted = await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Assert
         Assert.Equal(2, deleted.Value);
@@ -27,7 +27,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         // Arrange
         var message = await AddAsync(AMessage(T1, flags: MessageFlags.Test));
         await Store.RecordTryAsync(message, ATry(message, 1, PublishOutcome.Suppressed), nextTryAtUtc: null, Ct);
-        await Store.DeleteTestDataAsync(Ct);
+        await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Act
         await AddAsync(message);
@@ -41,10 +41,10 @@ public abstract partial class OutboxStoreTestsBase<TStore>
     {
         // Arrange
         await TenantStore(T1).AddAsync([AMessage(T1, flags: MessageFlags.Test)], Ct);
-        await Store.DeleteTestDataAsync(Ct);
+        await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Act
-        var deleted = await Store.DeleteTestDataAsync(Ct);
+        var deleted = await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Assert
         Assert.Equal(0, deleted.Value);

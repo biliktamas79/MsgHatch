@@ -73,7 +73,7 @@ public sealed partial class TrafficMonitorUnitTests
     public async Task WatchAsync_ErrorOfTheOutboxStore_CountsNoTry()
     {
         // Arrange
-        var outbox = Substitute.For<IOutboxDispatchStore>();
+        var outbox = Substitute.For<IEachOutboxRole>();
         outbox.RecordTryAsync(default!, default!, default, Ct).ReturnsForAnyArgs(new Failure(FailureTypes.Unavailable));
         await using var host = Start(outbox: outbox);
         await using var watch = host.Watch("north");

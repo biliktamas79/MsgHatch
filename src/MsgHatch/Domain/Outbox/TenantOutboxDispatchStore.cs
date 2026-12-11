@@ -15,7 +15,8 @@ namespace MsgHatch.Domain.Outbox;
 /// tenant source in turn. A try or a release goes to the store of the tenant of the message.
 /// <c>UseStorageForEachTenant</c> registers it.
 /// </summary>
-internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
+internal sealed class TenantOutboxDispatchStore
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     private readonly TenantDispatch<IOutboxDispatchStore> _dispatch;
 
@@ -50,7 +51,7 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
-        var counts = await _dispatch.CollectAsync(store => store.CountAsync(query, ct), ct);
+        var counts = await _dispatch.CollectAsync(store => ChannelStatesOf(store).CountAsync(query, ct), ct);
         return counts.IsFailure ? counts.Failure : FailureOr<IReadOnlyList<MessageCount>>.ForValue(Sum(counts.Value));
     }
 
@@ -60,11 +61,11 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
-        _dispatch.DeleteAsync(int.MaxValue, (store, _) => store.DeleteTestDataAsync(ct), ct);
+        _dispatch.DeleteAsync(int.MaxValue, (store, _) => HousekeepingOf(store).DeleteTestDataAsync(ct), ct);
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
-        _dispatch.DeleteAsync(maxCount, (store, left) => store.PurgeAsync(finishedBeforeUtc, left, ct), ct);
+        _dispatch.DeleteAsync(maxCount, (store, left) => HousekeepingOf(store).PurgeAsync(finishedBeforeUtc, left, ct), ct);
 
     /// <inheritdoc />
     public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
@@ -93,7 +94,7 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
 
     /// <summary>Checks the store of each storage, for the store check of the health checks (D441).</summary>
     internal ValueTask<StorageCheck> CheckEachStorageAsync(CancellationToken ct) =>
-        _dispatch.CheckEachAsync(store => store.CheckHealthAsync(ct), ct);
+        _dispatch.CheckEachAsync(store => HealthOf(store).CheckHealthAsync(ct), ct);
 
     /// <summary>
     /// Puts the internal wrapper around the tenant store of a key: after a successful <c>AddAsync</c> or
@@ -101,7 +102,13 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
     /// </summary>
     internal IOutboxStore TellingNewMessages(IOutboxStore store, TenantKey key) => new NewMessagesTeller(store, key, _dispatch);
 
-    private IOutboxDispatchStore SystemStore => _dispatch.StoreOf(TenantKey.None);
+    private IChannelStateStore SystemStore => ChannelStatesOf(_dispatch.StoreOf(TenantKey.None));
+
+    private static IOutboxHousekeepingStore HousekeepingOf(IOutboxDispatchStore store) => (IOutboxHousekeepingStore)store;
+
+    private static IChannelStateStore ChannelStatesOf(IOutboxDispatchStore store) => (IChannelStateStore)store;
+
+    private static IStoreHealthCheck HealthOf(IOutboxDispatchStore store) => (IStoreHealthCheck)store;
 
     private static IReadOnlyList<MessageCount> Sum(IEnumerable<MessageCount> counts) =>
     [

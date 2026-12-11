@@ -13,7 +13,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Tests.Integration;
 /// <summary>The inbox contract on PostgreSQL with the dialect, on a database of the migrations of the package (D318, D320).</summary>
 public sealed class EntityFrameworkInboxStoreIntegTests(PostgreSqlFixture server)
     : InboxStoreTestsBase<EntityFrameworkInboxStore>(
-        new EntityFrameworkInboxStore(MigratedStores.ContextsOf(MigratedStores.Of(server, "inbox")), new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfInbox(new EntityFrameworkInboxStore(MigratedStores.ContextsOf(MigratedStores.Of(server, "inbox")), new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new PostgreSqlInboxStoreTestData(MigratedStores.Of(server, "inbox")))
 {

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
@@ -156,6 +157,24 @@ public sealed partial class MsgHatchBuilderUnitTests
     }
 
     [Fact]
+    public async Task WithOutboxStoreHealthCheck_StoreOfTheFactory_CallsItsCheckHealthAsync()
+    {
+        // Arrange
+        var store = Substitute.For<IEachOutboxRole>();
+        store.CheckHealthAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseOutboxDispatchStore(_ => store).WithOutboxStoreHealthCheck();
+        await using var provider = services.Build();
+
+        // Act
+        var entry = await provider.CheckAsync("msghatch-outbox-store", Ct);
+
+        // Assert
+        Assert.Equal(HealthStatus.Healthy, entry.Status);
+        await store.Received(1).CheckHealthAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task WithOutboxStoreHealthCheck_OptionsUnderTheRootMessaging_BindsTheOptionsOfTheConfiguration()
     {
         // Arrange
@@ -223,7 +242,7 @@ public sealed partial class MsgHatchBuilderUnitTests
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.EnableLogging = false)
             .UseOutboxStore(static (_, _) => Substitute.For<IOutboxStore>())
-            .UseOutboxDispatchStore(static _ => Substitute.For<IOutboxDispatchStore>())
+            .UseOutboxDispatchStore(static _ => Substitute.For<IEachOutboxRole>())
             .WithInboxStoreHealthCheck(); // no inbox dispatch store
         await using var provider = services.Build();
 
@@ -243,7 +262,7 @@ public sealed partial class MsgHatchBuilderUnitTests
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.EnableLogging = false)
             .UseInboxStore(static (_, _) => Substitute.For<IInboxStore>())
-            .UseInboxDispatchStore(static _ => Substitute.For<IInboxDispatchStore>())
+            .UseInboxDispatchStore(static _ => Substitute.For<IEachInboxRole>())
             .WithOutboxStoreHealthCheck(); // no outbox dispatch store
         await using var provider = services.Build();
 
@@ -319,7 +338,7 @@ public sealed partial class MsgHatchBuilderUnitTests
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.EnableLogging = false)
             .UseInboxStore(static (_, _) => Substitute.For<IInboxStore>())
-            .UseInboxDispatchStore(static _ => Substitute.For<IInboxDispatchStore>())
+            .UseInboxDispatchStore(static _ => Substitute.For<IEachInboxRole>())
             .WithOutboxBacklogHealthCheck(); // no outbox dispatch store
         await using var provider = services.Build();
 
@@ -417,7 +436,7 @@ public sealed partial class MsgHatchBuilderUnitTests
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.EnableLogging = false)
             .UseInboxStore(static (_, _) => Substitute.For<IInboxStore>())
-            .UseInboxDispatchStore(static _ => Substitute.For<IInboxDispatchStore>())
+            .UseInboxDispatchStore(static _ => Substitute.For<IEachInboxRole>())
             .AddTestChannel().AddSecondTestChannel()
             .WithChannelHealthCheck(TestChannel.Id).WithChannelHealthCheck(TestChannel.SecondId); // no outbox dispatch store
         await using var provider = services.Build();

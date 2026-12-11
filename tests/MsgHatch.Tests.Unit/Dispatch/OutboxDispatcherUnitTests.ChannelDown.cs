@@ -370,7 +370,7 @@ public sealed partial class OutboxDispatcherUnitTests
 
     private ChannelDown[] SetDownStates() =>
         [.. _doubles.Store.ReceivedCalls()
-            .Where(static call => call.GetMethodInfo().Name == nameof(IOutboxDispatchStore.SetChannelDownAsync))
+            .Where(static call => call.GetMethodInfo().Name == nameof(IChannelStateStore.SetChannelDownAsync))
             .Select(static call => (ChannelDown)call.GetArguments()[0]!)];
 
     private Microsoft.Extensions.DependencyInjection.ServiceProvider BuildWithTheDownOptions(params ITransport[] transports) =>

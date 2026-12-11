@@ -218,7 +218,7 @@ public abstract class RegistryQueriesTestsBase<T>
         // Arrange
         var clock = TestHost.NewFakeTime();
         await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton<TimeProvider>(clock));
-        var store = host.Server.GetRequiredService<IOutboxDispatchStore>();
+        var store = host.Server.GetRequiredService<IChannelStateStore>();
         await store.SetChannelDownAsync(ADown(clock, ChannelDownReason.Operator), Ct);
         await store.SetChannelUpAsync(TestChannel.Id, reason: null, Now(clock), Ct);
         clock.Advance(TimeSpan.FromMinutes(5));
@@ -242,7 +242,7 @@ public abstract class RegistryQueriesTestsBase<T>
         // Arrange
         var clock = TestHost.NewFakeTime();
         await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton<TimeProvider>(clock));
-        var store = host.Server.GetRequiredService<IOutboxDispatchStore>();
+        var store = host.Server.GetRequiredService<IChannelStateStore>();
         await store.SetChannelDownAsync(ADown(clock, ChannelDownReason.Operator), Ct);
         await store.SetChannelUpAsync(TestChannel.Id, reason: null, Now(clock).AddMinutes(1), Ct);
         await store.SetChannelDownAsync(ADown(clock, ChannelDownReason.Errors) with { SinceUtc = Now(clock).AddMinutes(1) }, Ct);
@@ -265,7 +265,7 @@ public abstract class RegistryQueriesTestsBase<T>
         // Arrange
         var clock = TestHost.NewFakeTime();
         await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton<TimeProvider>(clock));
-        var store = host.Server.GetRequiredService<IOutboxDispatchStore>();
+        var store = host.Server.GetRequiredService<IChannelStateStore>();
         var upAtUtc = Now(clock);
         await store.SetChannelDownAsync(ADown(clock, ChannelDownReason.Operator), Ct);
         await store.SetChannelUpAsync(TestChannel.Id, reason: null, upAtUtc, Ct);
@@ -284,7 +284,7 @@ public abstract class RegistryQueriesTestsBase<T>
         // Arrange
         var clock = TestHost.NewFakeTime();
         await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton<TimeProvider>(clock));
-        var store = host.Server.GetRequiredService<IOutboxDispatchStore>();
+        var store = host.Server.GetRequiredService<IChannelStateStore>();
         var startUtc = Now(clock);
         await store.SetChannelDownAsync(ADown(clock, ChannelDownReason.Operator), Ct);
         await store.SetChannelUpAsync(TestChannel.Id, reason: null, startUtc, Ct);
@@ -324,10 +324,10 @@ public abstract class RegistryQueriesTestsBase<T>
     public async Task Queries_StoreError_GiveTheErrorOfTheOutboxDispatchStore()
     {
         // Arrange
-        var store = Substitute.For<IOutboxDispatchStore>();
+        var store = Substitute.For<IEachOutboxRole>();
         store.GetChannelStatesAsync(default, Ct).ReturnsForAnyArgs(
             ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelState>>.ForFailure(new Failure(FailureTypes.Unavailable, "The outbox store is not available."))));
-        await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton(store));
+        await using var host = await StartAsync(services => RegistryTestHost.AddRegistry(services).Services.AddSingleton<IOutboxDispatchStore>(store));
 
         // Act
         var channels = await host.Service(TenantKey.None).GetChannelsAsync(Ct);

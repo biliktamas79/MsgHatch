@@ -18,24 +18,24 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
 
     public static TheoryData<string, int> FailedEventRows => new()
     {
-        { nameof(IInboxDispatchStore.ClaimDueAsync), 1203 },
-        { nameof(IInboxDispatchStore.CompleteAsync), 1205 },
-        { nameof(IInboxDispatchStore.FailAsync), 1205 },
-        { nameof(IInboxDispatchStore.DeleteTestDataAsync), 1207 },
-        { nameof(IInboxDispatchStore.PurgeAsync), 1213 },
-        { nameof(IInboxDispatchStore.ReleaseAsync), 1213 },
-        { nameof(IInboxDispatchStore.CheckHealthAsync), 1213 },
+        { nameof(IEachInboxRole.ClaimDueAsync), 1203 },
+        { nameof(IEachInboxRole.CompleteAsync), 1205 },
+        { nameof(IEachInboxRole.FailAsync), 1205 },
+        { nameof(IEachInboxRole.DeleteTestDataAsync), 1207 },
+        { nameof(IEachInboxRole.PurgeAsync), 1213 },
+        { nameof(IEachInboxRole.ReleaseAsync), 1213 },
+        { nameof(IEachInboxRole.CheckHealthAsync), 1213 },
     };
 
     public static TheoryData<string, int> SucceededEventRows => new()
     {
-        { nameof(IInboxDispatchStore.ClaimDueAsync), 1202 },
-        { nameof(IInboxDispatchStore.CompleteAsync), 1204 },
-        { nameof(IInboxDispatchStore.FailAsync), 1204 },
-        { nameof(IInboxDispatchStore.DeleteTestDataAsync), 1206 },
-        { nameof(IInboxDispatchStore.PurgeAsync), 1212 },
-        { nameof(IInboxDispatchStore.ReleaseAsync), 1212 },
-        { nameof(IInboxDispatchStore.CheckHealthAsync), 1212 },
+        { nameof(IEachInboxRole.ClaimDueAsync), 1202 },
+        { nameof(IEachInboxRole.CompleteAsync), 1204 },
+        { nameof(IEachInboxRole.FailAsync), 1204 },
+        { nameof(IEachInboxRole.DeleteTestDataAsync), 1206 },
+        { nameof(IEachInboxRole.PurgeAsync), 1212 },
+        { nameof(IEachInboxRole.ReleaseAsync), 1212 },
+        { nameof(IEachInboxRole.CheckHealthAsync), 1212 },
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -99,8 +99,8 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     }
 
     [Theory]
-    [InlineData(nameof(IInboxDispatchStore.CompleteAsync))]
-    [InlineData(nameof(IInboxDispatchStore.FailAsync))]
+    [InlineData(nameof(IEachInboxRole.CompleteAsync))]
+    [InlineData(nameof(IEachInboxRole.FailAsync))]
     public async Task Member_ConflictOfALostLease_LogsAnInformationRecord_D373(string member)
     {
         // Arrange
@@ -142,7 +142,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         var inner = AStoreOf(error: null);
         inner.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(7)));
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IInboxDispatchStore>();
+        var store = provider.GetRequiredService<IInboxHousekeepingStore>();
 
         // Act
         var purged = await store.PurgeAsync(TestMessages.CreatedAtUtc, 10, Ct);
@@ -167,7 +167,7 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal(
-            (3, nameof(IInboxDispatchStore.ReleaseAsync), "3"),
+            (3, nameof(IEachInboxRole.ReleaseAsync), "3"),
             (released.Value, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Count")));
     }
 
@@ -253,41 +253,42 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
     private static async Task<Failure?> CallAsync(IInboxDispatchStore store, string member, ReceivedMessage message)
     {
         var now = TestMessages.CreatedAtUtc;
+        var housekeeping = (IInboxHousekeepingStore)store;
         return member switch
         {
-            nameof(IInboxDispatchStore.ClaimDueAsync) => (await store.ClaimDueAsync(1, now, TimeSpan.FromSeconds(30), Ct)).Failure,
-            nameof(IInboxDispatchStore.CompleteAsync) => await store.CompleteAsync(message, now, Ct),
-            nameof(IInboxDispatchStore.FailAsync) => await store.FailAsync(message, "Unavailable", now, now.AddSeconds(5), Ct),
-            nameof(IInboxDispatchStore.DeleteTestDataAsync) => (await store.DeleteTestDataAsync(Ct)).Failure,
-            nameof(IInboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
-            nameof(IInboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
-            _ => (await store.PurgeAsync(now, 10, Ct)).Failure,
+            nameof(IEachInboxRole.ClaimDueAsync) => (await store.ClaimDueAsync(1, now, TimeSpan.FromSeconds(30), Ct)).Failure,
+            nameof(IEachInboxRole.CompleteAsync) => await store.CompleteAsync(message, now, Ct),
+            nameof(IEachInboxRole.FailAsync) => await store.FailAsync(message, "Unavailable", now, now.AddSeconds(5), Ct),
+            nameof(IEachInboxRole.DeleteTestDataAsync) => (await housekeeping.DeleteTestDataAsync(Ct)).Failure,
+            nameof(IEachInboxRole.CheckHealthAsync) => await ((IStoreHealthCheck)store).CheckHealthAsync(Ct),
+            nameof(IEachInboxRole.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
+            _ => (await housekeeping.PurgeAsync(now, 10, Ct)).Failure,
         };
     }
 
     /// <summary>Asserts that the wrapper called the member of <see cref="CallAsync"/> on the inner store one time with the same arguments, and no other member.</summary>
-    private static void AssertForwardedOnce(IInboxDispatchStore inner, string member, ReceivedMessage message)
+    private static void AssertForwardedOnce(IEachInboxRole inner, string member, ReceivedMessage message)
     {
         var now = TestMessages.CreatedAtUtc;
         Assert.Single(inner.ReceivedCalls());
         switch (member)
         {
-            case nameof(IInboxDispatchStore.ClaimDueAsync):
+            case nameof(IEachInboxRole.ClaimDueAsync):
                 _ = inner.Received(1).ClaimDueAsync(1, now, TimeSpan.FromSeconds(30), Ct);
                 break;
-            case nameof(IInboxDispatchStore.CompleteAsync):
+            case nameof(IEachInboxRole.CompleteAsync):
                 _ = inner.Received(1).CompleteAsync(message, now, Ct);
                 break;
-            case nameof(IInboxDispatchStore.FailAsync):
+            case nameof(IEachInboxRole.FailAsync):
                 _ = inner.Received(1).FailAsync(message, "Unavailable", now, now.AddSeconds(5), Ct);
                 break;
-            case nameof(IInboxDispatchStore.DeleteTestDataAsync):
+            case nameof(IEachInboxRole.DeleteTestDataAsync):
                 _ = inner.Received(1).DeleteTestDataAsync(Ct);
                 break;
-            case nameof(IInboxDispatchStore.CheckHealthAsync):
+            case nameof(IEachInboxRole.CheckHealthAsync):
                 _ = inner.Received(1).CheckHealthAsync(Ct);
                 break;
-            case nameof(IInboxDispatchStore.ReleaseAsync):
+            case nameof(IEachInboxRole.ReleaseAsync):
                 _ = inner.Received(1).ReleaseAsync(Arg.Is<IReadOnlyList<ReceivedMessage>>(messages => messages.Count == 1 && messages[0] == message), now, Ct);
                 break;
             default:
@@ -296,9 +297,9 @@ public sealed class InboxDispatchStoreLoggingWrapperUnitTests
         }
     }
 
-    private static IInboxDispatchStore AStoreOf(Failure? error)
+    private static IEachInboxRole AStoreOf(Failure? error)
     {
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
             ? FailureOr<ClaimResult<ReceivedMessage>>.ForValue(new ClaimResult<ReceivedMessage>([], null))
             : FailureOr<ClaimResult<ReceivedMessage>>.ForFailure(error)));

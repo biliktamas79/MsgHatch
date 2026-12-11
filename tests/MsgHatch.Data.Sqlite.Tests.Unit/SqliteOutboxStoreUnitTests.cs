@@ -13,7 +13,7 @@ namespace MsgHatch.Data.Sqlite.Tests.Unit;
 
 public sealed class SqliteOutboxStoreUnitTests()
     : OutboxStoreTestsBase<SqliteOutboxStore>(
-        new SqliteOutboxStore(TestDatabases.NewOptions().ConnectionString, new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfOutbox(new SqliteOutboxStore(TestDatabases.NewOptions().ConnectionString, new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         static store => new SqliteOutboxStoreTestData(store))
 {

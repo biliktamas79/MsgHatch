@@ -48,7 +48,7 @@ services.AddMsgHatch()
 
 ## Health check
 
-The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It checks that the root folder exists, and that the process can create, read, and delete a probe file with the extension `.probe` in the folder of the store. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+The inbox store and the outbox store implement `CheckHealthAsync` of the health role `IStoreHealthCheck` of their dispatch store (D441, D551). It checks that the root folder exists, and that the process can create, read, and delete a probe file with the extension `.probe` in the folder of the store. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
 
 ## A stop of the process
 

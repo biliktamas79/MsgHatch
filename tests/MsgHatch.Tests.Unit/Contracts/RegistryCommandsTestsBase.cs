@@ -171,11 +171,11 @@ public abstract class RegistryCommandsTestsBase<T>
     public async Task CheckChannelAsync_StoreError_GivesTheErrorOfTheStore(bool healthy)
     {
         // Arrange
-        var store = Substitute.For<IOutboxDispatchStore>();
+        var store = Substitute.For<IEachOutboxRole>();
         var storeError = ValueTask.FromResult(FailureOr<bool>.ForFailure(new Failure(FailureTypes.Unavailable, "The outbox store is not available.")));
         store.SetChannelUpAsync(default, default, default, Ct).ReturnsForAnyArgs(storeError);
         store.SetChannelDownAsync(default!, Ct).ReturnsForAnyArgs(storeError);
-        await using var host = await StartWithACheckAsync(healthy ? null : new Failure(FailureTypes.RateLimited, "Too many checks."), services => services.AddSingleton(store));
+        await using var host = await StartWithACheckAsync(healthy ? null : new Failure(FailureTypes.RateLimited, "Too many checks."), services => services.AddSingleton<IOutboxDispatchStore>(store));
 
         // Act
         var check = await host.Service(TenantKey.None).CheckChannelAsync(TestChannel.Id, Ct);
@@ -448,7 +448,7 @@ public abstract class RegistryCommandsTestsBase<T>
         return signal;
     }
 
-    private static IOutboxDispatchStore Store(IRegistryQueriesTestHost<T> host) => host.Server.GetRequiredService<IOutboxDispatchStore>();
+    private static IChannelStateStore Store(IRegistryQueriesTestHost<T> host) => host.Server.GetRequiredService<IChannelStateStore>();
 
     /// <summary>The state rows of the channel Test, oldest first, as text: the version, the kind, and the reason of a down row.</summary>
     private static async Task<string> RowsAsync(IRegistryQueriesTestHost<T> host)

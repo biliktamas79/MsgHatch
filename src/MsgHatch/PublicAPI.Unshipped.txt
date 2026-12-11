@@ -406,6 +406,13 @@ MsgHatch.Domain.Dispatch.DispatchTopic.DispatchTopic(string! Name) -> void
 MsgHatch.Domain.Dispatch.DispatchTopic.Equals(MsgHatch.Domain.Dispatch.DispatchTopic other) -> bool
 MsgHatch.Domain.Dispatch.DispatchTopic.Name.get -> string!
 MsgHatch.Domain.Dispatch.DispatchTopic.Name.init -> void
+MsgHatch.Domain.Dispatch.IChannelStateStore
+MsgHatch.Domain.Dispatch.IChannelStateStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
+MsgHatch.Domain.Dispatch.IChannelStateStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
+MsgHatch.Domain.Dispatch.IChannelStateStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
+MsgHatch.Domain.Dispatch.IChannelStateStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<bool>>
+MsgHatch.Domain.Dispatch.IChannelStateStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<bool>>
+MsgHatch.Domain.Dispatch.IChannelStateStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<bool>>
 MsgHatch.Domain.Dispatch.IDispatchSignal
 MsgHatch.Domain.Dispatch.IDispatchSignal.NotifyAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Dispatch.IDispatchSignal.WaitAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
@@ -417,6 +424,8 @@ MsgHatch.Domain.Dispatch.InProcessDispatchSignal
 MsgHatch.Domain.Dispatch.InProcessDispatchSignal.InProcessDispatchSignal() -> void
 MsgHatch.Domain.Dispatch.InProcessDispatchSignal.NotifyAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Dispatch.InProcessDispatchSignal.WaitAsync(MsgHatch.Domain.Dispatch.DispatchTopic topic, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Domain.Dispatch.IStoreHealthCheck
+MsgHatch.Domain.Dispatch.IStoreHealthCheck.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Dispatch.OutboxOptions
 MsgHatch.Domain.Dispatch.OutboxOptions.OutboxOptions() -> void
 MsgHatch.Domain.Dispatch.UnknownTenantHandling
@@ -546,13 +555,13 @@ MsgHatch.Domain.Identity.UserId.UserId() -> void
 MsgHatch.Domain.Identity.UserId.UserId(string! value) -> void
 MsgHatch.Domain.Identity.UserId.Value.get -> string!
 MsgHatch.Domain.Inbox.IInboxDispatchStore
-MsgHatch.Domain.Inbox.IInboxDispatchStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Inbox.IInboxDispatchStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>
 MsgHatch.Domain.Inbox.IInboxDispatchStore.CompleteAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, System.DateTime triedAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Domain.Inbox.IInboxDispatchStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
 MsgHatch.Domain.Inbox.IInboxDispatchStore.FailAsync(MsgHatch.Domain.Delivery.ReceivedMessage! message, string! error, System.DateTime triedAtUtc, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Domain.Inbox.IInboxDispatchStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
 MsgHatch.Domain.Inbox.IInboxDispatchStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.ReceivedMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Domain.Inbox.IInboxHousekeepingStore
+MsgHatch.Domain.Inbox.IInboxHousekeepingStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Domain.Inbox.IInboxHousekeepingStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
 MsgHatch.Domain.Inbox.IInboxProcessor
 MsgHatch.Domain.Inbox.IInboxProcessor.ProcessPendingAsync(int batchSize, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Dispatch.DispatchSummary>>
 MsgHatch.Domain.Inbox.IInboxProcessor.RunAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask
@@ -897,18 +906,12 @@ MsgHatch.Domain.Outbox.IOutboxDispatcher
 MsgHatch.Domain.Outbox.IOutboxDispatcher.DispatchPendingAsync(int batchSize, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Dispatch.DispatchSummary>>
 MsgHatch.Domain.Outbox.IOutboxDispatcher.RunAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask
 MsgHatch.Domain.Outbox.IOutboxDispatchStore
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Outbox.IOutboxDispatchStore.ClaimDueAsync(MsgHatch.Domain.Identity.ChannelId channel, int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.OutgoingMessage!>!>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.CountAsync(MsgHatch.Domain.Management.TrafficQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>!>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.GetChannelStatesAsync(System.DateTime fromUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelState!>!>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.GetDownChannelsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Dispatch.ChannelDown!>!>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
 MsgHatch.Domain.Outbox.IOutboxDispatchStore.RecordTryAsync(MsgHatch.Domain.Delivery.OutgoingMessage! message, MsgHatch.Domain.Delivery.PublishTry! publishTry, System.DateTime? nextTryAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Outbox.IOutboxDispatchStore.ReleaseAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.SetChannelDownAsync(MsgHatch.Domain.Dispatch.ChannelDown! down, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<bool>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.SetChannelUpAsync(MsgHatch.Domain.Identity.ChannelId channel, MsgHatch.Domain.Dispatch.ChannelDownReason? reason, System.DateTime upAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<bool>>
-MsgHatch.Domain.Outbox.IOutboxDispatchStore.TryStartChannelCheckAsync(MsgHatch.Domain.Identity.ChannelId channel, System.DateTime nowUtc, System.DateTime nextCheckAtUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<bool>>
+MsgHatch.Domain.Outbox.IOutboxHousekeepingStore
+MsgHatch.Domain.Outbox.IOutboxHousekeepingStore.DeleteTestDataAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Domain.Outbox.IOutboxHousekeepingStore.PurgeAsync(System.DateTime finishedBeforeUtc, int maxCount, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
 MsgHatch.Domain.Outbox.IOutboxStore
 MsgHatch.Domain.Outbox.IOutboxStore.AddAsync(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Delivery.OutgoingMessage!>! messages, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Outbox.IOutboxStore.CancelAsync(System.Collections.Generic.IReadOnlyList<System.Guid>! ids, System.DateTime nowUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>

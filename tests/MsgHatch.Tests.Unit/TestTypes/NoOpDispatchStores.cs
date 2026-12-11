@@ -12,7 +12,7 @@ namespace MsgHatch.Tests.Unit.TestTypes;
 /// Dispatch stores that give a complete and a try the result <c>Failure</c>, by default no error, and allocate nothing, so a
 /// test can count the bytes of the traffic wrappers alone. A substitute records each call, and so allocates.
 /// </summary>
-public sealed class NoOpInboxDispatchStore : IInboxDispatchStore
+public sealed class NoOpInboxDispatchStore : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     public Failure? Failure { get; set; }
 
@@ -32,7 +32,7 @@ public sealed class NoOpInboxDispatchStore : IInboxDispatchStore
 }
 
 /// <inheritdoc cref="NoOpInboxDispatchStore"/>
-public sealed class NoOpOutboxDispatchStore : IOutboxDispatchStore
+public sealed class NoOpOutboxDispatchStore : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     public Failure? Failure { get; set; }
 

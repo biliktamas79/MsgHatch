@@ -21,7 +21,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T2, flags: MessageFlags.Test, nextTryAtUtc: due));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
+        var counts = await ChannelStates.CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
 
         // Assert
         Assert.Equal(
@@ -74,7 +74,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery {  }, Ct);
+        var counts = await ChannelStates.CountAsync(new TrafficQuery {  }, Ct);
 
         // Assert
         Assert.Equal([new MessageCount
@@ -97,7 +97,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(Finished(AMessage(T2), DeliveryStatus.Failed, Now));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery { Status = DeliveryStatus.Failed }, Ct);
+        var counts = await ChannelStates.CountAsync(new TrafficQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Equal([new MessageCount
@@ -124,7 +124,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var query = new TrafficQuery { CreatedFromUtc = SecondsLater(fromSeconds), CreatedToUtc = SecondsLater(toSeconds) };
 
         // Act
-        var counts = await Store.CountAsync(query, Ct);
+        var counts = await ChannelStates.CountAsync(query, Ct);
 
         // Assert
         Assert.Equal(expected, Assert.Single(counts.Value).Count);

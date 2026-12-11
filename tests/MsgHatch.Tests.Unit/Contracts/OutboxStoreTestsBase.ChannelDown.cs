@@ -15,27 +15,27 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var second = ADown(ChannelDownReason.Errors, errorCode: 503);
 
         // Act
-        var wrote = await Store.SetChannelDownAsync(first, Ct);
-        var wroteAgain = await Store.SetChannelDownAsync(second, Ct);
+        var wrote = await ChannelStates.SetChannelDownAsync(first, Ct);
+        var wroteAgain = await ChannelStates.SetChannelDownAsync(second, Ct);
 
         // Assert
         Assert.Equal(((Failure?)null, true, (Failure?)null, false), (wrote.Failure, wrote.Value, wroteAgain.Failure, wroteAgain.Value));
-        Assert.Equal([first], (await Store.GetDownChannelsAsync(Ct)).Value);
+        Assert.Equal([first], (await ChannelStates.GetDownChannelsAsync(Ct)).Value);
     }
 
     [Fact]
     public async Task SetChannelDownAsync_ReasonOperatorAfterReasonErrors_ReplacesTheState()
     {
         // Arrange
-        await Store.SetChannelDownAsync(ADown(ChannelDownReason.Errors), Ct);
+        await ChannelStates.SetChannelDownAsync(ADown(ChannelDownReason.Errors), Ct);
         var paused = ADown(ChannelDownReason.Operator, note: "Ősz-űr \"quoted\" <tag> & more");
 
         // Act
-        var wrote = await Store.SetChannelDownAsync(paused, Ct);
+        var wrote = await ChannelStates.SetChannelDownAsync(paused, Ct);
 
         // Assert
         Assert.True(wrote.Value);
-        Assert.Equal([paused], (await Store.GetDownChannelsAsync(Ct)).Value);
+        Assert.Equal([paused], (await ChannelStates.GetDownChannelsAsync(Ct)).Value);
     }
 
     [Fact]
@@ -43,14 +43,14 @@ public abstract partial class OutboxStoreTestsBase<TStore>
     {
         // Arrange
         var paused = ADown(ChannelDownReason.Operator);
-        await Store.SetChannelDownAsync(paused, Ct);
+        await ChannelStates.SetChannelDownAsync(paused, Ct);
 
         // Act
-        var ended = await Store.SetChannelUpAsync(TestChannel.Id, ChannelDownReason.Errors, Now, Ct);
+        var ended = await ChannelStates.SetChannelUpAsync(TestChannel.Id, ChannelDownReason.Errors, Now, Ct);
 
         // Assert
         Assert.False(ended.Value);
-        Assert.Equal([paused], (await Store.GetDownChannelsAsync(Ct)).Value);
+        Assert.Equal([paused], (await ChannelStates.GetDownChannelsAsync(Ct)).Value);
     }
 
     [Theory]
@@ -59,21 +59,21 @@ public abstract partial class OutboxStoreTestsBase<TStore>
     public async Task SetChannelUpAsync_NoReason_EndsEachReason(ChannelDownReason reason)
     {
         // Arrange
-        await Store.SetChannelDownAsync(ADown(reason), Ct);
+        await ChannelStates.SetChannelDownAsync(ADown(reason), Ct);
 
         // Act
-        var ended = await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
+        var ended = await ChannelStates.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
 
         // Assert
         Assert.True(ended.Value);
-        Assert.Empty((await Store.GetDownChannelsAsync(Ct)).Value);
+        Assert.Empty((await ChannelStates.GetDownChannelsAsync(Ct)).Value);
     }
 
     [Fact]
     public async Task SetChannelUpAsync_ChannelThatIsUp_ReturnsFalse()
     {
         // Act
-        var ended = await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
+        var ended = await ChannelStates.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
 
         // Assert
         Assert.False(ended.Value);
@@ -85,11 +85,11 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         // Arrange
         var first = ADown(ChannelDownReason.Errors);
         var second = ADown(ChannelDownReason.Operator, TestChannel.SecondId);
-        await Store.SetChannelDownAsync(first, Ct);
-        await Store.SetChannelDownAsync(second, Ct);
+        await ChannelStates.SetChannelDownAsync(first, Ct);
+        await ChannelStates.SetChannelDownAsync(second, Ct);
 
         // Act
-        var down = await Store.GetDownChannelsAsync(Ct);
+        var down = await ChannelStates.GetDownChannelsAsync(Ct);
 
         // Assert
         Assert.Equal([first, second], down.Value.OrderByDescending(static d => d.Channel.Name, StringComparer.Ordinal));
@@ -104,12 +104,12 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         int secondsLater, ChannelDownReason reason, bool expected)
     {
         // Arrange
-        await Store.SetChannelDownAsync(ADown(reason), Ct);
+        await ChannelStates.SetChannelDownAsync(ADown(reason), Ct);
         Time.Advance(TimeSpan.FromSeconds(secondsLater));
         var nextCheckAtUtc = Now.AddSeconds(30);
 
         // Act
-        var started = await Store.TryStartChannelCheckAsync(TestChannel.Id, Now, nextCheckAtUtc, Ct);
+        var started = await ChannelStates.TryStartChannelCheckAsync(TestChannel.Id, Now, nextCheckAtUtc, Ct);
 
         // Assert
         Assert.Equal(expected, started.Value);
@@ -119,22 +119,22 @@ public abstract partial class OutboxStoreTestsBase<TStore>
     public async Task TryStartChannelCheckAsync_DueCheck_MovesTheNextCheckTime()
     {
         // Arrange
-        await Store.SetChannelDownAsync(ADown(ChannelDownReason.Errors), Ct);
+        await ChannelStates.SetChannelDownAsync(ADown(ChannelDownReason.Errors), Ct);
         Time.Advance(TimeSpan.FromSeconds(30));
         var nextCheckAtUtc = Now.AddSeconds(30);
 
         // Act
-        await Store.TryStartChannelCheckAsync(TestChannel.Id, Now, nextCheckAtUtc, Ct);
+        await ChannelStates.TryStartChannelCheckAsync(TestChannel.Id, Now, nextCheckAtUtc, Ct);
 
         // Assert
-        Assert.Equal(nextCheckAtUtc, Assert.Single((await Store.GetDownChannelsAsync(Ct)).Value).NextCheckAtUtc);
+        Assert.Equal(nextCheckAtUtc, Assert.Single((await ChannelStates.GetDownChannelsAsync(Ct)).Value).NextCheckAtUtc);
     }
 
     [Fact]
     public async Task TryStartChannelCheckAsync_ChannelThatIsUp_ReturnsFalse()
     {
         // Act
-        var started = await Store.TryStartChannelCheckAsync(TestChannel.Id, Now, Now.AddSeconds(30), Ct);
+        var started = await ChannelStates.TryStartChannelCheckAsync(TestChannel.Id, Now, Now.AddSeconds(30), Ct);
 
         // Assert
         Assert.False(started.Value);
@@ -144,14 +144,14 @@ public abstract partial class OutboxStoreTestsBase<TStore>
     public async Task TryStartChannelCheckAsync_TwoParallelCalls_ExactlyOneReturnsTrue()
     {
         // Arrange
-        await Store.SetChannelDownAsync(ADown(ChannelDownReason.Errors), Ct);
+        await ChannelStates.SetChannelDownAsync(ADown(ChannelDownReason.Errors), Ct);
         Time.Advance(TimeSpan.FromSeconds(30));
         var (nowUtc, nextCheckAtUtc) = (Now, Now.AddSeconds(30));
 
         // Act
         var started = await Task.WhenAll(
-            Task.Run(() => Store.TryStartChannelCheckAsync(TestChannel.Id, nowUtc, nextCheckAtUtc, Ct).AsTask(), Ct),
-            Task.Run(() => Store.TryStartChannelCheckAsync(TestChannel.Id, nowUtc, nextCheckAtUtc, Ct).AsTask(), Ct));
+            Task.Run(() => ChannelStates.TryStartChannelCheckAsync(TestChannel.Id, nowUtc, nextCheckAtUtc, Ct).AsTask(), Ct),
+            Task.Run(() => ChannelStates.TryStartChannelCheckAsync(TestChannel.Id, nowUtc, nextCheckAtUtc, Ct).AsTask(), Ct));
 
         // Assert
         Assert.Equal(1, started.Count(static result => result.Value));
@@ -163,7 +163,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         // Arrange
         await AddAsync(AMessage(T1));
         var down = ADown(ChannelDownReason.Operator);
-        await Store.SetChannelDownAsync(down, Ct);
+        await ChannelStates.SetChannelDownAsync(down, Ct);
 
         // Act
         var result = await ClaimAsync();
@@ -177,7 +177,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
     {
         // Arrange
         await AddAsync(AMessage(T1));
-        await Store.SetChannelDownAsync(ADown(ChannelDownReason.Operator, TestChannel.SecondId), Ct);
+        await ChannelStates.SetChannelDownAsync(ADown(ChannelDownReason.Operator, TestChannel.SecondId), Ct);
 
         // Act
         var result = await ClaimAsync();

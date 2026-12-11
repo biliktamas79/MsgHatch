@@ -455,14 +455,22 @@ public sealed partial class MsgHatchBuilder
         Func<IServiceProvider, TenantKey, IInboxStore> factory, string? setupMethod = null, ServiceLifetime lifetime = ServiceLifetime.Singleton) =>
         AddInboxStore(lifetime, factory, setupMethod ?? nameof(UseInboxStore));
 
-    /// <summary>Registers the inbox dispatch store as a singleton, with its logging wrapper (D127, D130).</summary>
-    /// <typeparam name="TStore">The store type.</typeparam>
+    /// <summary>
+    /// Registers the inbox dispatch store as a singleton, with its logging wrapper (D127, D130), as the service of each
+    /// role of the inbox: <see cref="IInboxDispatchStore"/> and <see cref="IInboxHousekeepingStore"/> give the same
+    /// instance (D551).
+    /// </summary>
+    /// <typeparam name="TStore">The store type, with each role of the inbox.</typeparam>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseInboxDispatchStore<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TStore>()
-        where TStore : class, IInboxDispatchStore =>
+        where TStore : class, IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck =>
         UseInboxDispatchStore(static services => ActivatorUtilities.CreateInstance<TStore>(services));
 
-    /// <summary>Registers the inbox dispatch store with a factory, for example for a test substitute.</summary>
+    /// <summary>
+    /// Registers the inbox dispatch store with a factory, for example for a test substitute. The store of the factory must
+    /// also implement <see cref="IInboxHousekeepingStore"/> and <see cref="IStoreHealthCheck"/>, else the first resolve
+    /// throws <see cref="InvalidOperationException"/> that names the missing roles (D551).
+    /// </summary>
     /// <param name="factory">The factory of the store.</param>
     /// <param name="setupMethod">The setup method of a storage package that calls this method, so that a second selection names it (D62).</param>
     /// <returns>This builder.</returns>
@@ -483,14 +491,23 @@ public sealed partial class MsgHatchBuilder
     public MsgHatchBuilder UseOutboxStore(Func<IServiceProvider, TenantKey, IOutboxStore> factory, string? setupMethod = null) =>
         AddOutboxStore(factory, setupMethod ?? nameof(UseOutboxStore));
 
-    /// <summary>Registers the outbox dispatch store as a singleton, with its logging wrapper (D127, D130).</summary>
-    /// <typeparam name="TStore">The store type.</typeparam>
+    /// <summary>
+    /// Registers the outbox dispatch store as a singleton, with its logging wrapper (D127, D130), as the service of each
+    /// role of the outbox: <see cref="IOutboxDispatchStore"/>, <see cref="IOutboxHousekeepingStore"/>, and
+    /// <see cref="IChannelStateStore"/> give the same instance (D551).
+    /// </summary>
+    /// <typeparam name="TStore">The store type, with each role of the outbox.</typeparam>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseOutboxDispatchStore<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TStore>()
-        where TStore : class, IOutboxDispatchStore =>
+        where TStore : class, IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck =>
         UseOutboxDispatchStore(static services => ActivatorUtilities.CreateInstance<TStore>(services));
 
-    /// <summary>Registers the outbox dispatch store with a factory, for example for a test substitute.</summary>
+    /// <summary>
+    /// Registers the outbox dispatch store with a factory, for example for a test substitute. The store of the factory
+    /// must also implement <see cref="IOutboxHousekeepingStore"/>, <see cref="IChannelStateStore"/>, and
+    /// <see cref="IStoreHealthCheck"/>, else the first resolve throws <see cref="InvalidOperationException"/> that names the
+    /// missing roles (D551).
+    /// </summary>
     /// <param name="factory">The factory of the store.</param>
     /// <param name="setupMethod">The setup method of a storage package that calls this method, so that a second selection names it (D62).</param>
     /// <returns>This builder.</returns>
@@ -597,9 +614,9 @@ public sealed partial class MsgHatchBuilder
     /// </summary>
     /// <typeparam name="TTenantSource">The tenant source of the consumer.</typeparam>
     /// <param name="inbox">The inbox tenant store of one key.</param>
-    /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key, with each role of the inbox (D551). The composite keeps one instance for each key.</param>
     /// <param name="outbox">The outbox tenant store of one key.</param>
-    /// <param name="outboxDispatch">The outbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="outboxDispatch">The outbox dispatch store of the storage of one key, with each role of the outbox (D551). The composite keeps one instance for each key.</param>
     /// <param name="setupMethod">The setup method of a storage package that calls this method, so that a second selection names it (D62).</param>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseStorageForEachTenant<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TTenantSource>(
@@ -620,9 +637,9 @@ public sealed partial class MsgHatchBuilder
     /// </summary>
     /// <param name="tenantSource">The factory of the tenant source.</param>
     /// <param name="inbox">The inbox tenant store of one key.</param>
-    /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key, with each role of the inbox (D551). The composite keeps one instance for each key.</param>
     /// <param name="outbox">The outbox tenant store of one key.</param>
-    /// <param name="outboxDispatch">The outbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="outboxDispatch">The outbox dispatch store of the storage of one key, with each role of the outbox (D551). The composite keeps one instance for each key.</param>
     /// <param name="setupMethod">The setup method of a storage package that calls this method, so that a second selection names it (D62).</param>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseStorageForEachTenant(
@@ -646,9 +663,9 @@ public sealed partial class MsgHatchBuilder
     /// source, the startup validation fails. The storage packages call it.
     /// </summary>
     /// <param name="inbox">The inbox tenant store of one key.</param>
-    /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="inboxDispatch">The inbox dispatch store of the storage of one key, with each role of the inbox (D551). The composite keeps one instance for each key.</param>
     /// <param name="outbox">The outbox tenant store of one key.</param>
-    /// <param name="outboxDispatch">The outbox dispatch store of the storage of one key. The composite keeps one instance for each key.</param>
+    /// <param name="outboxDispatch">The outbox dispatch store of the storage of one key, with each role of the outbox (D551). The composite keeps one instance for each key.</param>
     /// <param name="setupMethod">The setup method of a storage package that calls this method, so that a second selection names it (D62).</param>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseStorageForEachTenant(
@@ -665,10 +682,10 @@ public sealed partial class MsgHatchBuilder
         var method = setupMethod ?? nameof(UseStorageForEachTenant);
         Setup.StorageForEachTenantMethod = method;
         Services.AddSingleton(services => new TenantInboxDispatchStore(
-            services.GetRequiredService<ITenantSource>(), key => inboxDispatch(services, key),
+            services.GetRequiredService<ITenantSource>(), key => StoreRoles.RequireEachInboxRole(inboxDispatch(services, key)),
             MaxPollIntervalOf<InboxOptions>(services, OptionNames.Inbox), Loggers.For<TenantInboxDispatchStore>(services)));
         Services.AddSingleton(services => new TenantOutboxDispatchStore(
-            services.GetRequiredService<ITenantSource>(), key => outboxDispatch(services, key),
+            services.GetRequiredService<ITenantSource>(), key => StoreRoles.RequireEachOutboxRole(outboxDispatch(services, key)),
             MaxPollIntervalOf<OutboxOptions>(services, OptionNames.Outbox), Loggers.For<TenantOutboxDispatchStore>(services)));
         AddInboxStore(
             ServiceLifetime.Singleton,
@@ -889,9 +906,10 @@ public sealed partial class MsgHatchBuilder
         ArgumentNullException.ThrowIfNull(factory);
         Setup.Select(typeof(IInboxDispatchStore), setupMethod);
         Services.AddSingleton(services => TrafficStores.Wrap(services, Loggers.Wrap(
-            services, factory(services),
+            services, StoreRoles.RequireEachInboxRole(factory(services)),
             static (services, inner) => new InboxDispatchStoreLoggingWrapper(
                 inner, Loggers.For<InboxDispatchStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>()))));
+        Services.TryAddSingleton(static services => (IInboxHousekeepingStore)services.GetRequiredService<IInboxDispatchStore>());
         return this;
     }
 
@@ -912,9 +930,11 @@ public sealed partial class MsgHatchBuilder
         ArgumentNullException.ThrowIfNull(factory);
         Setup.Select(typeof(IOutboxDispatchStore), setupMethod);
         Services.AddSingleton(services => TrafficStores.Wrap(services, Loggers.Wrap(
-            services, factory(services),
+            services, StoreRoles.RequireEachOutboxRole(factory(services)),
             static (services, inner) => new OutboxDispatchStoreLoggingWrapper(
                 inner, Loggers.For<OutboxDispatchStoreLoggingWrapper>(services), services.GetRequiredService<TimeProvider>()))));
+        Services.TryAddSingleton(static services => (IOutboxHousekeepingStore)services.GetRequiredService<IOutboxDispatchStore>());
+        Services.TryAddSingleton(static services => (IChannelStateStore)services.GetRequiredService<IOutboxDispatchStore>());
         return this;
     }
 

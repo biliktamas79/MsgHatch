@@ -11,8 +11,13 @@ namespace MsgHatch.Domain.Traffic;
 /// The traffic wrapper of the inbox dispatch store (D343). Each member calls the inner store, and returns its result with
 /// no change. A completed message and a failed try count after the inner store returns no error.
 /// </summary>
-internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, TrafficCounter counter) : IInboxDispatchStore
+internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, TrafficCounter counter)
+    : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
+    private IInboxHousekeepingStore Housekeeping => (IInboxHousekeepingStore)inner;
+
+    private IStoreHealthCheck Health => (IStoreHealthCheck)inner;
+
     public ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         inner.ClaimDueAsync(maxCount, nowUtc, lease, ct);
 
@@ -45,10 +50,10 @@ internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, Traff
     public ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct) =>
         inner.ReleaseAsync(messages, nowUtc, ct);
 
-    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => inner.DeleteTestDataAsync(ct);
+    public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) => Housekeeping.DeleteTestDataAsync(ct);
 
     public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
-        inner.PurgeAsync(finishedBeforeUtc, maxCount, ct);
+        Housekeeping.PurgeAsync(finishedBeforeUtc, maxCount, ct);
 
-    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => inner.CheckHealthAsync(ct);
+    public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => Health.CheckHealthAsync(ct);
 }

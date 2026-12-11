@@ -20,7 +20,8 @@ namespace MsgHatch.Data.MongoDb;
 /// one document for each insert-only state row of a channel, with the unique index on the channel and the version (D106,
 /// D277). It is the dispatch store of all tenants, and <see cref="For"/> gives the tenant store of one key.
 /// </summary>
-public sealed class MongoDbOutboxStore : IOutboxDispatchStore
+public sealed class MongoDbOutboxStore
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     /// <summary>The name of the collection of the outgoing messages.</summary>
     public const string CollectionName = "MsgHatchOutbox";

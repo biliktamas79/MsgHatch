@@ -12,7 +12,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Tests.Integration;
 /// <summary>The outbox contract on PostgreSQL with the dialect, on a database of the migrations of the package (D318, D320).</summary>
 public sealed class EntityFrameworkOutboxStoreIntegTests(PostgreSqlFixture server)
     : OutboxStoreTestsBase<EntityFrameworkOutboxStore>(
-        new EntityFrameworkOutboxStore(MigratedStores.ContextsOf(MigratedStores.Of(server, "outbox")), new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfOutbox(new EntityFrameworkOutboxStore(MigratedStores.ContextsOf(MigratedStores.Of(server, "outbox")), new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new PostgreSqlOutboxStoreTestData(MigratedStores.Of(server, "outbox")))
 {

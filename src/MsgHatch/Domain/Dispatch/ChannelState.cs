@@ -184,7 +184,7 @@ public sealed record ChannelState
 
     /// <summary>
     /// Gives the rows at or after <paramref name="fromUtc"/>, and the newest row before it of each channel, in the order of
-    /// <see cref="Outbox.IOutboxDispatchStore.GetChannelStatesAsync"/>, for a store that reads the rows into memory.
+    /// <see cref="IChannelStateStore.GetChannelStatesAsync"/>, for a store that reads the rows into memory.
     /// </summary>
     /// <param name="rows">The stored rows.</param>
     /// <param name="fromUtc">The earliest start of a row, besides the row that was current at that time.</param>

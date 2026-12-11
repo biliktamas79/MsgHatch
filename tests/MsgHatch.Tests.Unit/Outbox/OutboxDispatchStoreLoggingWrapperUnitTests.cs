@@ -26,7 +26,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         const int count = 3;
         var inner = AStore(count);
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IOutboxHousekeepingStore>();
 
         // Act
         var deleted = await store.DeleteTestDataAsync(TestContext.Current.CancellationToken);
@@ -43,7 +43,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var expected = new Failure(FailureTypes.Unavailable);
         var inner = AStore(expected);
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IOutboxHousekeepingStore>();
 
         // Act
         var deleted = await store.DeleteTestDataAsync(TestContext.Current.CancellationToken);
@@ -59,7 +59,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         // Arrange
         var inner = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IOutboxHousekeepingStore>();
 
         // Act
         await store.DeleteTestDataAsync(TestContext.Current.CancellationToken);
@@ -76,7 +76,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         // Arrange
         var inner = AStore(new Failure(FailureTypes.ValidationFailed));
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IOutboxHousekeepingStore>();
 
         // Act
         await store.DeleteTestDataAsync(TestContext.Current.CancellationToken);
@@ -103,32 +103,32 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
 
     public static TheoryData<string, int> FailedEventRows => new()
     {
-        { nameof(IOutboxDispatchStore.ClaimDueAsync), 1305 },
-        { nameof(IOutboxDispatchStore.RecordTryAsync), 1307 },
-        { nameof(IOutboxDispatchStore.GetDownChannelsAsync), 1309 },
-        { nameof(IOutboxDispatchStore.SetChannelDownAsync), 1311 },
-        { nameof(IOutboxDispatchStore.SetChannelUpAsync), 1311 },
-        { nameof(IOutboxDispatchStore.TryStartChannelCheckAsync), 1311 },
-        { nameof(IOutboxDispatchStore.GetChannelStatesAsync), 1321 },
-        { nameof(IOutboxDispatchStore.CountAsync), 1317 },
-        { nameof(IOutboxDispatchStore.PurgeAsync), 1317 },
-        { nameof(IOutboxDispatchStore.ReleaseAsync), 1317 },
-        { nameof(IOutboxDispatchStore.CheckHealthAsync), 1317 },
+        { nameof(IEachOutboxRole.ClaimDueAsync), 1305 },
+        { nameof(IEachOutboxRole.RecordTryAsync), 1307 },
+        { nameof(IEachOutboxRole.GetDownChannelsAsync), 1309 },
+        { nameof(IEachOutboxRole.SetChannelDownAsync), 1311 },
+        { nameof(IEachOutboxRole.SetChannelUpAsync), 1311 },
+        { nameof(IEachOutboxRole.TryStartChannelCheckAsync), 1311 },
+        { nameof(IEachOutboxRole.GetChannelStatesAsync), 1321 },
+        { nameof(IEachOutboxRole.CountAsync), 1317 },
+        { nameof(IEachOutboxRole.PurgeAsync), 1317 },
+        { nameof(IEachOutboxRole.ReleaseAsync), 1317 },
+        { nameof(IEachOutboxRole.CheckHealthAsync), 1317 },
     };
 
     public static TheoryData<string, int> SucceededEventRows => new()
     {
-        { nameof(IOutboxDispatchStore.ClaimDueAsync), 1304 },
-        { nameof(IOutboxDispatchStore.RecordTryAsync), 1306 },
-        { nameof(IOutboxDispatchStore.GetDownChannelsAsync), 1308 },
-        { nameof(IOutboxDispatchStore.SetChannelDownAsync), 1310 },
-        { nameof(IOutboxDispatchStore.SetChannelUpAsync), 1310 },
-        { nameof(IOutboxDispatchStore.TryStartChannelCheckAsync), 1310 },
-        { nameof(IOutboxDispatchStore.GetChannelStatesAsync), 1320 },
-        { nameof(IOutboxDispatchStore.CountAsync), 1316 },
-        { nameof(IOutboxDispatchStore.PurgeAsync), 1316 },
-        { nameof(IOutboxDispatchStore.ReleaseAsync), 1316 },
-        { nameof(IOutboxDispatchStore.CheckHealthAsync), 1316 },
+        { nameof(IEachOutboxRole.ClaimDueAsync), 1304 },
+        { nameof(IEachOutboxRole.RecordTryAsync), 1306 },
+        { nameof(IEachOutboxRole.GetDownChannelsAsync), 1308 },
+        { nameof(IEachOutboxRole.SetChannelDownAsync), 1310 },
+        { nameof(IEachOutboxRole.SetChannelUpAsync), 1310 },
+        { nameof(IEachOutboxRole.TryStartChannelCheckAsync), 1310 },
+        { nameof(IEachOutboxRole.GetChannelStatesAsync), 1320 },
+        { nameof(IEachOutboxRole.CountAsync), 1316 },
+        { nameof(IEachOutboxRole.PurgeAsync), 1316 },
+        { nameof(IEachOutboxRole.ReleaseAsync), 1316 },
+        { nameof(IEachOutboxRole.CheckHealthAsync), 1316 },
     };
 
     [Theory]
@@ -236,7 +236,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var inner = AStoreOf(error: null);
         inner.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue(rows)));
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IChannelStateStore>();
 
         // Act
         var counts = await store.CountAsync(new TrafficQuery {  }, Ct);
@@ -253,7 +253,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var inner = AStoreOf(error: null);
         inner.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForValue(7)));
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IOutboxHousekeepingStore>();
 
         // Act
         var purged = await store.PurgeAsync(TestMessages.CreatedAtUtc, 10, Ct);
@@ -279,7 +279,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal(
-            (3, nameof(IOutboxDispatchStore.ReleaseAsync), "3"),
+            (3, nameof(IEachOutboxRole.ReleaseAsync), "3"),
             (released.Value, record.GetStructuredStateValue("Operation"), record.GetStructuredStateValue("Count")));
     }
 
@@ -351,7 +351,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         const string note = "call client1@example.com";
         var inner = AStoreOf(error: null);
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IChannelStateStore>();
 
         // Act
         await store.SetChannelDownAsync(APause(note), Ct);
@@ -409,7 +409,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var expected = AStoreErrorWithAnException();
         var inner = AStore(expected);
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IOutboxHousekeepingStore>();
 
         // Act
         await store.DeleteTestDataAsync(Ct);
@@ -428,7 +428,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         // Arrange
         var inner = AStore(new Failure(FailureTypes.Unavailable, "SqliteException (19)"));
         await using var provider = BuildWith(inner);
-        var store = provider.GetRequiredService<IOutboxDispatchStore>();
+        var store = provider.GetRequiredService<IOutboxHousekeepingStore>();
 
         // Act
         await store.DeleteTestDataAsync(Ct);
@@ -475,57 +475,58 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
     private static async Task<Failure?> CallAsync(IOutboxDispatchStore store, string member, OutgoingMessage message)
     {
         var now = TestMessages.CreatedAtUtc;
+        var (housekeeping, channelStates) = ((IOutboxHousekeepingStore)store, (IChannelStateStore)store);
         return member switch
         {
-            nameof(IOutboxDispatchStore.ClaimDueAsync) => (await store.ClaimDueAsync(TestChannel.Id, 1, now, TimeSpan.FromSeconds(30), Ct)).Failure,
-            nameof(IOutboxDispatchStore.RecordTryAsync) => await store.RecordTryAsync(message, ATry(message), nextTryAtUtc: null, Ct),
-            nameof(IOutboxDispatchStore.GetDownChannelsAsync) => (await store.GetDownChannelsAsync(Ct)).Failure,
-            nameof(IOutboxDispatchStore.SetChannelDownAsync) => (await store.SetChannelDownAsync(APause("note"), Ct)).Failure,
-            nameof(IOutboxDispatchStore.SetChannelUpAsync) => (await store.SetChannelUpAsync(TestChannel.Id, reason: null, now, Ct)).Failure,
-            nameof(IOutboxDispatchStore.GetChannelStatesAsync) => (await store.GetChannelStatesAsync(now, Ct)).Failure,
-            nameof(IOutboxDispatchStore.TryStartChannelCheckAsync) => (await store.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Failure,
-            nameof(IOutboxDispatchStore.CountAsync) => (await store.CountAsync(new TrafficQuery {  }, Ct)).Failure,
-            nameof(IOutboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
-            nameof(IOutboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
-            _ => (await store.PurgeAsync(now, 10, Ct)).Failure,
+            nameof(IEachOutboxRole.ClaimDueAsync) => (await store.ClaimDueAsync(TestChannel.Id, 1, now, TimeSpan.FromSeconds(30), Ct)).Failure,
+            nameof(IEachOutboxRole.RecordTryAsync) => await store.RecordTryAsync(message, ATry(message), nextTryAtUtc: null, Ct),
+            nameof(IEachOutboxRole.GetDownChannelsAsync) => (await channelStates.GetDownChannelsAsync(Ct)).Failure,
+            nameof(IEachOutboxRole.SetChannelDownAsync) => (await channelStates.SetChannelDownAsync(APause("note"), Ct)).Failure,
+            nameof(IEachOutboxRole.SetChannelUpAsync) => (await channelStates.SetChannelUpAsync(TestChannel.Id, reason: null, now, Ct)).Failure,
+            nameof(IEachOutboxRole.GetChannelStatesAsync) => (await channelStates.GetChannelStatesAsync(now, Ct)).Failure,
+            nameof(IEachOutboxRole.TryStartChannelCheckAsync) => (await channelStates.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Failure,
+            nameof(IEachOutboxRole.CountAsync) => (await channelStates.CountAsync(new TrafficQuery {  }, Ct)).Failure,
+            nameof(IEachOutboxRole.CheckHealthAsync) => await ((IStoreHealthCheck)store).CheckHealthAsync(Ct),
+            nameof(IEachOutboxRole.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
+            _ => (await housekeeping.PurgeAsync(now, 10, Ct)).Failure,
         };
     }
 
     /// <summary>Asserts that the wrapper called the member of <see cref="CallAsync"/> on the inner store one time with the same arguments, and no other member.</summary>
-    private static void AssertForwardedOnce(IOutboxDispatchStore inner, string member, OutgoingMessage message)
+    private static void AssertForwardedOnce(IEachOutboxRole inner, string member, OutgoingMessage message)
     {
         var now = TestMessages.CreatedAtUtc;
         Assert.Single(inner.ReceivedCalls());
         switch (member)
         {
-            case nameof(IOutboxDispatchStore.ClaimDueAsync):
+            case nameof(IEachOutboxRole.ClaimDueAsync):
                 _ = inner.Received(1).ClaimDueAsync(TestChannel.Id, 1, now, TimeSpan.FromSeconds(30), Ct);
                 break;
-            case nameof(IOutboxDispatchStore.RecordTryAsync):
+            case nameof(IEachOutboxRole.RecordTryAsync):
                 _ = inner.Received(1).RecordTryAsync(message, ATry(message), null, Ct);
                 break;
-            case nameof(IOutboxDispatchStore.GetDownChannelsAsync):
+            case nameof(IEachOutboxRole.GetDownChannelsAsync):
                 _ = inner.Received(1).GetDownChannelsAsync(Ct);
                 break;
-            case nameof(IOutboxDispatchStore.SetChannelDownAsync):
+            case nameof(IEachOutboxRole.SetChannelDownAsync):
                 _ = inner.Received(1).SetChannelDownAsync(APause("note"), Ct);
                 break;
-            case nameof(IOutboxDispatchStore.SetChannelUpAsync):
+            case nameof(IEachOutboxRole.SetChannelUpAsync):
                 _ = inner.Received(1).SetChannelUpAsync(TestChannel.Id, null, now, Ct);
                 break;
-            case nameof(IOutboxDispatchStore.GetChannelStatesAsync):
+            case nameof(IEachOutboxRole.GetChannelStatesAsync):
                 _ = inner.Received(1).GetChannelStatesAsync(now, Ct);
                 break;
-            case nameof(IOutboxDispatchStore.TryStartChannelCheckAsync):
+            case nameof(IEachOutboxRole.TryStartChannelCheckAsync):
                 _ = inner.Received(1).TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct);
                 break;
-            case nameof(IOutboxDispatchStore.CountAsync):
+            case nameof(IEachOutboxRole.CountAsync):
                 _ = inner.Received(1).CountAsync(new TrafficQuery {  }, Ct);
                 break;
-            case nameof(IOutboxDispatchStore.CheckHealthAsync):
+            case nameof(IEachOutboxRole.CheckHealthAsync):
                 _ = inner.Received(1).CheckHealthAsync(Ct);
                 break;
-            case nameof(IOutboxDispatchStore.ReleaseAsync):
+            case nameof(IEachOutboxRole.ReleaseAsync):
                 _ = inner.Received(1).ReleaseAsync(Arg.Is<IReadOnlyList<OutgoingMessage>>(messages => messages.Count == 1 && messages[0] == message), now, Ct);
                 break;
             default:
@@ -534,9 +535,9 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         }
     }
 
-    private static IOutboxDispatchStore AStoreOf(Failure? error)
+    private static IEachOutboxRole AStoreOf(Failure? error)
     {
-        var store = Substitute.For<IOutboxDispatchStore>();
+        var store = Substitute.For<IEachOutboxRole>();
         store.ClaimDueAsync(default, default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(error is null
             ? FailureOr<ClaimResult<OutgoingMessage>>.ForValue(new ClaimResult<OutgoingMessage>([], null))
             : FailureOr<ClaimResult<OutgoingMessage>>.ForFailure(error)));
@@ -562,9 +563,9 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         return store;
     }
 
-    private static IOutboxDispatchStore AStore(FailureOr<int> result)
+    private static IEachOutboxRole AStore(FailureOr<int> result)
     {
-        var store = Substitute.For<IOutboxDispatchStore>();
+        var store = Substitute.For<IEachOutboxRole>();
         store.DeleteTestDataAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return store;
     }

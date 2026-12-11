@@ -194,7 +194,7 @@ Each test project builds its test data with factory methods with valid defaults.
 A domain interface with more than one implementation gets its use cases once, in a contract base class in `tests/MsgHatch.Tests.Unit/Contracts` (or the contracts folder of its package).
 
 1. The base class is `public abstract partial class {Interface}TestsBase<T>`, with the type parameter limited to the interface.
-2. The constructor of the base takes the implementation and an abstraction of its test data, for example `IInboxStoreTestData`. The base never names a concrete type.
+2. The constructor of the base takes the implementation and an abstraction of its test data, for example `IInboxStoreTestData`. A store with one interface for each role gives each role to the base, for example `StoreRoles.OfOutbox(store)`, so an internal implementation that a test resolves from the container runs the same tests (D551). The base never names a concrete type.
 3. Split the base into one partial file for each operation of the interface.
 4. A subclass has one constructor that builds the implementation, and no test of its own unless the behavior belongs only to that implementation.
 5. The subclass of an in-process implementation, or of an implementation on SQLite or the local file system, is a unit test. The subclass of an implementation on a service is an integration test.

@@ -99,9 +99,9 @@ public sealed class InboxProcessorLoggingWrapperUnitTests
         _ = store.Received(1).ClaimDueAsync(10, TestHost.Start.UtcDateTime, TimeSpan.FromSeconds(60), Ct);
     }
 
-    private static IInboxDispatchStore AStore(FailureOr<ClaimResult<ReceivedMessage>> claimed)
+    private static IEachInboxRole AStore(FailureOr<ClaimResult<ReceivedMessage>> claimed)
     {
-        var store = Substitute.For<IInboxDispatchStore>();
+        var store = Substitute.For<IEachInboxRole>();
         store.ClaimDueAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(claimed));
         return store;
     }

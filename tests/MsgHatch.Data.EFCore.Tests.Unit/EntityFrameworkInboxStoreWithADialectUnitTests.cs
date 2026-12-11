@@ -22,8 +22,8 @@ public sealed class EntityFrameworkInboxStoreWithADialectUnitTests : InboxStoreT
 
     private EntityFrameworkInboxStoreWithADialectUnitTests(SqliteTestDatabase database, SqliteTestDialect dialect)
         : base(
-            new EntityFrameworkInboxStore(
-                database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(dialect)), new MsgHatchJson(TestContentTypes.ARegistry())),
+            StoreRoles.OfInbox(new EntityFrameworkInboxStore(
+                database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(dialect)), new MsgHatchJson(TestContentTypes.ARegistry()))),
             static (store, key) => store.For(key),
             _ => new EntityFrameworkInboxStoreTestData(database))
     {

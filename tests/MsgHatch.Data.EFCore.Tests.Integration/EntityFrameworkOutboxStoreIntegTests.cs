@@ -11,7 +11,7 @@ namespace MsgHatch.Data.EFCore.Tests.Integration;
 
 public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server)
     : OutboxStoreTestsBase<EntityFrameworkOutboxStore>(
-        new EntityFrameworkOutboxStore(server.Database("outbox").Contexts, new MsgHatchJson(TestContentTypes.ARegistry())),
+        StoreRoles.OfOutbox(new EntityFrameworkOutboxStore(server.Database("outbox").Contexts, new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new EntityFrameworkOutboxStoreTestData(server.Database("outbox")))
 {

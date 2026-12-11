@@ -47,7 +47,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test | _laterFlag, nextTryAtUtc: due));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
+        var counts = await ChannelStates.CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
 
         // Assert
         Assert.Equal([new MessageCount
@@ -69,7 +69,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test | _laterFlag));
 
         // Act
-        var deleted = await Store.DeleteTestDataAsync(Ct);
+        var deleted = await Housekeeping.DeleteTestDataAsync(Ct);
 
         // Assert
         Assert.Equal(1, deleted.Value);

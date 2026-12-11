@@ -8,7 +8,7 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D565), architecture, and conventions.
+- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D566), architecture, and conventions.
 - `docs/roadmap.md` is the single source for the order of the phases, and for the items, tests, and commits of each phase.
 
 Read the current phase in the roadmap, and the design sections that it refers to, before you write code.
@@ -247,7 +247,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 - Only `AddMsgHatch` sets the root of the configuration sections, with `configSectionPath` (D328). Each other options class has a `const string SectionKey` under the root, and its setup method binds `builder.SectionPathOf(...)` with its own `BindConfiguration` call, with no path parameter (D329).
 - A logging wrapper never logs a channel address, a payload value, rendered text, or a domain event. A span attribute or a metric tag never holds them either, and the metrics have no tenant tag. The one exception: a log event of an error of the 9 store wrappers has the exception of the error, and the exception of a store error can hold a stored value (D497).
 - A log event holds the meaningless ids of the logged fact where the code has them, for example the tenant id, the user id, and the company id (D37). Such an id holds no personal data of its own, and an investigation needs it. A metric tag holds no id.
-- Each dispatch store implements `CheckHealthAsync` with a read of its storage that changes no message (D441). A result of a health check holds only names, states, error names, times, counts, and ages: no tenant id, no message id, no note of a pause, and no text of an exception (D433). A test of no provider check asserts right after the run, so it shows a break only when the background call comes first (section 4.27 of the design).
+- Each dispatch store implements each role of its side (D551): `IInboxDispatchStore`, `IInboxHousekeepingStore`, and `IStoreHealthCheck`, or `IOutboxDispatchStore`, `IOutboxHousekeepingStore`, `IChannelStateStore`, and `IStoreHealthCheck`. Each consumer takes the role that it uses. A new role of 1.x is a new interface (D552). Each dispatch store implements `CheckHealthAsync` with a read of its storage that changes no message (D441). A result of a health check holds only names, states, error names, times, counts, and ages: no tenant id, no message id, no note of a pause, and no text of an exception (D433). A test of no provider check asserts right after the run, so it shows a break only when the background call comes first (section 4.27 of the design).
 - `UserId`, `CompanyId`, and `TenantId` hold strings. Map a consumer id with `From<T>`, and check a string from outside with `Create`.
 - A user id and a company id are unique only inside one tenant. A tenant service is a keyed DI service with a `TenantKey` key, and its methods have no tenant parameter. The data keeps the tenant: the message context, the received message, and each outgoing message. Each cache key and SignalR name carries the tenant.
 - A test message carries `MessageFlags.Test` from the inbox to each outgoing message and each log record. Its default test delivery is `Suppress`.

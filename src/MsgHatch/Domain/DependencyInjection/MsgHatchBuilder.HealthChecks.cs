@@ -58,7 +58,7 @@ public sealed partial class MsgHatchBuilder
             OptionNames.Inbox, nameof(WithInboxStoreHealthCheck), typeof(IInboxDispatchStore), "inbox", configure,
             static services => services.GetService<TenantInboxDispatchStore>() is { } tenants
                 ? tenants.CheckEachStorageAsync
-                : CheckOneStorage(services.GetRequiredService<IInboxDispatchStore>().CheckHealthAsync));
+                : CheckOneStorage(((IStoreHealthCheck)services.GetRequiredService<IInboxDispatchStore>()).CheckHealthAsync));
 
     /// <summary>
     /// Adds the outbox store check to the health checks of the host (D430, D431, D434): whether the outbox dispatch store
@@ -75,7 +75,7 @@ public sealed partial class MsgHatchBuilder
             OptionNames.Outbox, nameof(WithOutboxStoreHealthCheck), typeof(IOutboxDispatchStore), "outbox", configure,
             static services => services.GetService<TenantOutboxDispatchStore>() is { } tenants
                 ? tenants.CheckEachStorageAsync
-                : CheckOneStorage(services.GetRequiredService<IOutboxDispatchStore>().CheckHealthAsync));
+                : CheckOneStorage(((IStoreHealthCheck)services.GetRequiredService<IOutboxDispatchStore>()).CheckHealthAsync));
 
     /// <summary>
     /// Adds the outbox backlog check to the health checks of the host (D430, D431, D434): whether a due message of a channel
@@ -98,7 +98,7 @@ public sealed partial class MsgHatchBuilder
             AddHealthCheckRegistration<BacklogCheckOptions>(Options.DefaultName, static (services, options) =>
             {
                 var check = new BacklogHealthCheck(
-                    services.GetRequiredService<IOutboxDispatchStore>(), options, services.GetRequiredService<TimeProvider>());
+                    services.GetRequiredService<IChannelStateStore>(), options, services.GetRequiredService<TimeProvider>());
                 return new HealthCheckRegistration(
                     options.Name, _ => check, HealthStatus.Degraded, HealthCheckTags.Of(options.Tags, "msghatch-backlog"), options.Timeout);
             });
@@ -135,7 +135,7 @@ public sealed partial class MsgHatchBuilder
             Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ChannelCheckOptions>, ChannelCheckOptionsValidator>());
             AddHealthCheckRegistration<ChannelCheckOptions>(channel.Name, (services, options) =>
             {
-                var store = services.GetRequiredService<IOutboxDispatchStore>();
+                var store = services.GetRequiredService<IChannelStateStore>();
                 var time = services.GetRequiredService<TimeProvider>();
                 var check = new ChannelHealthCheck(
                     channel, store, services.GetRequiredService<DispatchLoops>(), options, time,

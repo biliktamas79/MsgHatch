@@ -128,7 +128,7 @@ Subscription example, with the router of `MsgHatch.Subscriptions`. The tests and
 | Inbox | The durable store of received messages. |
 | Outbox | The durable store of outgoing messages and their publish tries. |
 | Tenant store | `IInboxStore` or `IOutboxStore`: a tenant service that adds, reads, counts, retries, and cancels the messages of one tenant (D127). |
-| Dispatch store | `IInboxDispatchStore` or `IOutboxDispatchStore`: one service for all tenants. It claims messages, records the tries, keeps the down states of the channels, and deletes test data and old messages (D127). |
+| Dispatch store | One service for all tenants (D127), with one interface for each role (D551). The dispatch role `IInboxDispatchStore` or `IOutboxDispatchStore` claims messages, records the tries, and releases the claims that did not start. The housekeeping role `IInboxHousekeepingStore` or `IOutboxHousekeepingStore` deletes test data and old messages. The channel state role `IChannelStateStore` of the outbox keeps the down states of the channels. The health role `IStoreHealthCheck` of both sides checks the store. |
 | Dispatcher | A component that claims due items from the inbox or the outbox and processes them with retry. |
 | Work queue | The bounded `Channel<T>` between the claim loop and the send workers of one dispatch loop (section 4.9). |
 | Event consumer | The role of a host that routes and composes the events, and writes the outgoing messages into the outbox. It does not send. `MsgHatchRoles.Consumer` selects it (D101, D105). The term "consumer" alone means the application that uses MsgHatch. |
@@ -714,6 +714,7 @@ Subscription example, with the router of `MsgHatch.Subscriptions`. The tests and
 | D563 | New optional member of an update request in 1.x | Recommended | A new optional member of an update request in 1.x is nullable, and null keeps the stored value. So an update from an older client, which does not send the member, changes no stored value of the member, and a newer client that does not use the member sends no value for it (D549). A member that a client must be able to clear needs its own explicit form, for example a separate member or a separate command that clears the value, and null never clears a stored value. The rule holds for each update request of the 3 contracts packages, for example the update of a subscription, of a channel entry, of a message type entry, of a tenant entry, and the save of a template. Section 4.13 of the design gets the rule with D549. Reason: during a rolling update, an older client omits a member that it does not know, and a server that reads the omitted member as a reset deletes a value that a newer client stored. The session that runs phase 81 gave this rule on 2026-12-11 for an open point of the review, and the owner reads it later (answer 38 of the fix plan). | Null resets the stored value, which makes each older client delete the values of a newer client. Or a version number in each update request, which each client must send. |
 | D564 | Tolerant converter of the traffic hub | Recommended | The converter `TolerantEnumConverter<PublishOutcome>` of `TrafficHubJson` is the attribute `[JsonConverter]` on the member `OutgoingTrafficBody.Outcome`, not an item of `Converters` of the context as D549 says. A source-generated context applies its `Converters` only when it serializes with its own options. The client of `UseTrafficApiClient` and a hub host with no reflection put `TrafficHubJson` first in the resolver chain of the JSON protocol of SignalR, which has other options, and a hub host with the default JSON protocol of SignalR reads the members with reflection. A probe showed that each of the 3 uses the attribute of the member: an unknown outcome gives -1, an integer gives a `JsonException`, and a write gives the name, also in a trimmed publish. So the hub writes the outcome as its name with each JSON protocol, and the JSON with the protocol of the client stays the same. The default JSON protocol of SignalR wrote the outcome as a number before, and the client of this version reads no number. The session that runs item 81.5 gave this rule on 2026-12-11, and the owner reads it later. | An item of `Converters`, as D549 says, which the client and the default protocol do not use: the client then reads an unknown outcome as an error, and the default protocol writes a number. Or a converter in the JSON options of the SignalR protocol of each host, which a host can forget. |
 | D565 | Unknown target kind in a routing check response | Recommended | `RoutingCheckResponse.ToCheck` accepts a target of an unknown kind with no `targetId`, and gives `new DeliveryTarget(kind, "")`, as for a `Tenant` or an `Addresses` target. Only a `User` or a `Company` target needs a `targetId`, and a `targetId` with no `targetKind` still gives `SerializationFailed`. Reason: D549 gives the value -1 to the domain type for an unknown name of `DeliveryTargetKind`, and a new kind of 1.x can have no id, as `Tenant` and `Addresses` have none. A refusal then fails the whole report on an admin host of an older version. The session that runs item 81.5 gave this rule on 2026-12-11, and the owner reads it later. | Refuse an unknown kind with no id, which fails the whole report for a new kind with no id. |
+| D566 | Type test of the store of a key of a storage for each tenant | Recommended | With `UseStorageForEachTenant`, the composite tests the store of each key at the first resolve of that key, which is the first store call that needs the key, for example the first claim. A missing role throws `InvalidOperationException` with the text of D551 out of that call, and the composite keeps no store of the key, so the next call tests again. The single storage of `UseInboxDispatchStore` and `UseOutboxDispatchStore` throws at the first resolve of the service, as D551 says. Reason: the composite creates the store of a key only at its first use, so the setup has no instance of a key before that use, and the factory can give another type for each key. The session that runs item 81.6 of phase 81 gave this rule on 2026-12-11, and the owner reads it later. | A type test of the store of `TenantKey.None` at the resolve of the composite, which creates a store at the start of the host that today waits for its first claim, and tests only one key. |
 The field name `LastTryAtUtc` follows the naming rule for UTC times (section 5.3).
 
 ## 4. Architecture
@@ -727,7 +728,7 @@ The field name `LastTryAtUtc` follows the naming rule for UTC times (section 5.3
 | 3 Templates | `ITemplateEngine<TPayload>` with `ITemplateEngineFactory`, the placeholder engine, the Liquid engine of `MsgHatch.Templates.Liquid` (D205, D216), the template selector, the template parser and cache, `EmbeddedResourceTemplateStore`, `FileSystemTemplateStore` | `ITemplateStore`, only for other storage, for example a database |
 | 4 Data | `IPayloadLoader<TEvent, TPayload>`, which the library composers call, and the event loader of `WithEventPayload` (D139) | Template payload types and their loaders, only for a payload that is not the event |
 | 5 Generate | `IEnvelopeComposer<TEvent, TEnvelope>`, one library composer for each channel, the generated placeholder writers, and the placeholder renderer | A composer, only for an own channel |
-| 6 Store | `NotificationPipeline`, `DeterministicId`, the content type registry, `MsgHatchJson`, and the stores | `IOutboxStore` and `IOutboxDispatchStore`, only for other storage |
+| 6 Store | `NotificationPipeline`, `DeterministicId`, the content type registry, `MsgHatchJson`, and the stores | `IOutboxStore` and the 4 roles of the outbox dispatch store (D551), only for other storage |
 | 7 Publish | `IOutboxDispatcher`, `PublishTry`, and one `ITransport` for each channel | A transport, only for an own channel |
 
 Steps 3 to 5 run inside the composer of each channel registration (D96). The pipeline knows only the router and the composers.
@@ -1522,7 +1523,7 @@ The outbox dispatch store also keeps the state of each channel as insert-only ro
 In-memory stores (D119). `InMemoryInboxStore` and `InMemoryOutboxStore` in `MsgHatch` keep the messages, the tries, and the state rows of the channels in dictionaries, with one lock for each store. They follow each rule of section 4.6 and pass the contract base classes, so they are also the reference for the other stores. `UseInMemoryStores()` selects them. They have the comment `ponytail: not durable and for one process, use a storage package for production`. `InMemoryInboxStore.GetMessages()` and `InMemoryOutboxStore.GetMessages()` give a copy of the stored messages of all tenants, in the order of their insert, for example for a test. `InMemoryOutboxStore.GetTries(Guid)` gives a copy of the publish tries of one outgoing message, in the order of their record, so that the test data abstraction of section 5.5 can read them.
 
 Store parts (D127, D130). Each library store class has the two parts of one storage:
-- The class implements the dispatch store, `IInboxDispatchStore` or `IOutboxDispatchStore`, for all tenants. Its setup method registers it as a thread-safe singleton.
+- The class implements each role of the dispatch store of its side, for all tenants (D551): `IInboxDispatchStore`, `IInboxHousekeepingStore`, and `IStoreHealthCheck`, or `IOutboxDispatchStore`, `IOutboxHousekeepingStore`, `IChannelStateStore`, and `IStoreHealthCheck`. Its setup method registers it as a thread-safe singleton.
 - `For(TenantKey key)` of the class gives the tenant store of one key, `IInboxStore` or `IOutboxStore`. It is a small view that keeps the key, and reads and writes only the messages of its tenant.
 - The setup method registers the tenant store with `KeyedService.AnyKey` through `For(key)`, and the unkeyed tenant store for `TenantKey.None` (D126).
 - So all parts share one storage, one lock or connection pool, and one schema setup. A consumer store can use the same form, or two classes on one storage.
@@ -1796,6 +1797,7 @@ public interface IInboxStore
     ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct);
 }
 
+// The roles of the inbox dispatch store (D551): a store of the inbox implements the 3 roles of its side.
 public interface IInboxDispatchStore
 {
     ValueTask<FailureOr<ClaimResult<ReceivedMessage>>> ClaimDueAsync(
@@ -1803,9 +1805,13 @@ public interface IInboxDispatchStore
     ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct);
     ValueTask<Failure?> FailAsync(
         ReceivedMessage message, string error, DateTime triedAtUtc, DateTime? nextTryAtUtc, CancellationToken ct);
+    ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct); // D457
+}
+
+public interface IInboxHousekeepingStore
+{
     ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct);
     ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);
-    ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<ReceivedMessage> messages, DateTime nowUtc, CancellationToken ct); // D457
 }
 
 public interface IInboxProcessor
@@ -1827,24 +1833,20 @@ public interface IOutboxStore
     ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct);
 }
 
+// The roles of the outbox dispatch store (D551): a store of the outbox implements the 4 roles of its side.
 public interface IOutboxDispatchStore
 {
     ValueTask<FailureOr<ClaimResult<OutgoingMessage>>> ClaimDueAsync(
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct);
     ValueTask<Failure?> RecordTryAsync(
         OutgoingMessage message, PublishTry publishTry, DateTime? nextTryAtUtc, CancellationToken ct);
-    ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct);
+    ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct); // D457
+}
+
+public interface IOutboxHousekeepingStore
+{
     ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct);
     ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct);
-    ValueTask<FailureOr<int>> ReleaseAsync(IReadOnlyList<OutgoingMessage> messages, DateTime nowUtc, CancellationToken ct); // D457
-
-    // State of a channel (D106, D277)
-    ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct);
-    ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct);
-    ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct);
-    ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct);
-    ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
-        ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct);
 }
 
 public interface IOutboxDispatcher
@@ -1854,6 +1856,24 @@ public interface IOutboxDispatcher
 }
 
 // MsgHatch.Domain.Dispatch
+// The channel state role of the outbox dispatch store (D106, D277, D551)
+public interface IChannelStateStore
+{
+    ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct);
+    ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct);
+    ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct);
+    ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
+        ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct);
+    ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct);
+}
+
+// The health role of both dispatch stores (D441, D551)
+public interface IStoreHealthCheck
+{
+    ValueTask<Failure?> CheckHealthAsync(CancellationToken ct);
+}
+
 public interface IDispatchSignal
 {
     ValueTask<Failure?> NotifyAsync(DispatchTopic topic, CancellationToken ct);
@@ -2061,9 +2081,9 @@ Contract rules of the core:
 - `RecordTryAsync` changes nothing when the stored `TryCount` is not the try number minus 1. So a dispatcher can repeat the call after a store failure, and a try is never recorded two times.
 - `IInboxDispatchStore.CompleteAsync` and `FailAsync` add 1 to `TryCount` of the stored message of `message`, set `LastTryAtUtc`, and end the lease. `FailAsync` with `nextTryAtUtc` null marks the message as failed permanently. Both change the message only when its stored `LeaseUntilUtc` equals the one of `message`, and else give `FailureTypes.Conflict` (D373).
 - `ReleaseAsync` of a dispatch store changes each given message whose stored `LeaseUntilUtc` equals the one of the given message, which is the check of D373. For each such message, one atomic operation sets `NextTryAtUtc` to `nowUtc` and `LeaseUntilUtc` to null, and subtracts 1 from `ClaimCount`, so a claim that did not start does not count (D515). It adds no try, and keeps `TryCount`, `LastTryAtUtc`, `LastError`, and the status. `DeliveryState.ReleasedAt` gives this state, so each store uses one rule. It returns the number of the released messages. A message with no lease end, a message with another lease end, and a message that is not stored count as not released, and give no error. An empty list gives 0 with no call of the storage, and a null list throws `ArgumentNullException` (D457).
-- `DeleteTestDataAsync` of a dispatch store deletes each stored message with `MessageFlags.Test` of all tenants, with its publish tries, and returns the number of deleted messages. It deletes no message without the flag.
-- `PurgeAsync` of a dispatch store deletes up to `maxCount` finished messages of all tenants, with their publish tries, and returns the number of deleted messages (D128). A finished message has the status `Done`, `Failed`, or `Cancelled`, and a finish time before `finishedBeforeUtc`. The finish time is `LastTryAtUtc`, or `CreatedAtUtc` for a message with no try, for example a received message that a person cancelled. It never deletes a pending message.
-- `CountAsync` of a tenant store counts the messages of its tenant. `IOutboxDispatchStore.CountAsync` counts the messages of all tenants, for the state of the channels (section 4.19).
+- `DeleteTestDataAsync` of the housekeeping role of a dispatch store deletes each stored message with `MessageFlags.Test` of all tenants, with its publish tries, and returns the number of deleted messages. It deletes no message without the flag.
+- `PurgeAsync` of the housekeeping role of a dispatch store deletes up to `maxCount` finished messages of all tenants, with their publish tries, and returns the number of deleted messages (D128). A finished message has the status `Done`, `Failed`, or `Cancelled`, and a finish time before `finishedBeforeUtc`. The finish time is `LastTryAtUtc`, or `CreatedAtUtc` for a message with no try, for example a received message that a person cancelled. It never deletes a pending message.
+- `CountAsync` of a tenant store counts the messages of its tenant. `IChannelStateStore.CountAsync` counts the messages of all tenants, for the state of the channels (section 4.19).
 - `RunAsync` runs until the token is cancelled, and then returns. It has no failure result, so it returns a plain `ValueTask`. It handles the error of each item inside the loop, and a store error only delays the next claim. It does not throw `OperationCanceledException`.
 - A caller must not await one `ValueTask` two times. The XML documentation of each interface says this.
 
@@ -2138,7 +2158,7 @@ Domain methods (`MsgHatch.Domain.DependencyInjection`):
 | `UseRouter(IOpenRouterFactory factory)` | Selects the factory of the router of each message type with no router of its own, for example the factory of `SubscriptionRouter<TEvent>` (D99, D245). The router packages call it. `IOpenRouterFactory.Create<TEvent>(tenantServices, key)` makes the router of one event type with a generic method, so no code closes an open generic type at run time (D237). The startup validation reports a message type whose router the factory cannot make. |
 | `AddExceptionClassifier<TClient, TClassifier>()` | Domain | Adds an `IExceptionClassifier<TClient>` as a singleton, with `TryAddEnumerable` (D141). A client can have many classifiers, for example one for each Wolverine transport of the host. A second call with the same classifier type adds nothing. |
 | `UseInMemoryStores()` | Selects `InMemoryInboxStore` and `InMemoryOutboxStore`, with their two parts and their logging wrappers, for a host with no database (D119). From phase 16, it also registers `InMemoryRegistrySettingsStore`, and from phase 66 `InMemoryTenantRegistryStore` (D391). |
-| `UseStorageForEachTenant<TTenantSource>(Func<IServiceProvider, TenantKey, IInboxStore> inbox, Func<IServiceProvider, TenantKey, IInboxDispatchStore> inboxDispatch, Func<IServiceProvider, TenantKey, IOutboxStore> outbox, Func<IServiceProvider, TenantKey, IOutboxDispatchStore> outboxDispatch, string? setupMethod)` | Registers the consumer's tenant source as a singleton with its logging wrapper. An overload takes a factory of the tenant source, `Func<IServiceProvider, ITenantSource>`, for example for a test substitute. Registers the tenant stores of each key from the functions, each with its logging wrapper and an internal wrapper that clears the next due time of its tenant in the dispatch composite after a successful `AddAsync` or `RetryAsync`. Registers `TenantInboxDispatchStore` and `TenantOutboxDispatchStore`, with their logging wrappers, as the dispatch stores (D125). The storage packages call it. From phase 66, an overload with no tenant source takes the source that a setup method selects, and the startup validation fails when no setup method selects one. The overloads with a tenant source call `UseTenantSource` with the name of their setup method (D393). |
+| `UseStorageForEachTenant<TTenantSource>(Func<IServiceProvider, TenantKey, IInboxStore> inbox, Func<IServiceProvider, TenantKey, IInboxDispatchStore> inboxDispatch, Func<IServiceProvider, TenantKey, IOutboxStore> outbox, Func<IServiceProvider, TenantKey, IOutboxDispatchStore> outboxDispatch, string? setupMethod)` | Registers the consumer's tenant source as a singleton with its logging wrapper. An overload takes a factory of the tenant source, `Func<IServiceProvider, ITenantSource>`, for example for a test substitute. Registers the tenant stores of each key from the functions, each with its logging wrapper and an internal wrapper that clears the next due time of its tenant in the dispatch composite after a successful `AddAsync` or `RetryAsync`. Registers `TenantInboxDispatchStore` and `TenantOutboxDispatchStore`, with their logging wrappers, as the dispatch stores (D125). Each dispatch store function gives a store with each role of its side, and the composite tests the store of each key at the first resolve of that key (D551, D566). The storage packages call it. From phase 66, an overload with no tenant source takes the source that a setup method selects, and the startup validation fails when no setup method selects one. The overloads with a tenant source call `UseTenantSource` with the name of their setup method (D393). |
 | `UseTenantSource<TTenantSource>()`, `UseTenantSource(Func<IServiceProvider, ITenantSource> factory, string? setupMethod)` | Selects the tenant source of the host as a singleton with its logging wrapper (D393). A storage for each tenant asks it for the tenants of the claims, and the management routes ask it for the tenant of a request (D370). A second selection of a tenant source gives the setup error of D62. |
 | `UseTenantQueries(factory, setupMethod?)`, `UseTenantCommands(factory, setupMethod?)` | Selects the implementation of `ITenantQueries` or `ITenantCommands`, for example an HTTP client, with `UseTenantService`, as a scoped tenant service with its logging wrapper (D231, D394). It replaces the in-process default of `AddMsgHatch` in each order of the calls. |
 | `UseTenantApiClient(Action<TenantApiClientOptions>?, Action<IHttpClientBuilder>?)`, `UseTenantApiClient(Uri, Action<IHttpClientBuilder>?)` | In `MsgHatch.Api.Client`: `TenantApiClientOptions`, a named HTTP client, and the HTTP client of `ITenantQueries` and `ITenantCommands` through `UseTenantQueries` and `UseTenantCommands` (D394, section 4.26). |
@@ -2153,7 +2173,7 @@ Domain methods (`MsgHatch.Domain.DependencyInjection`):
 | `UseRegistrySettingsStore<TStore>()` | Registers a registry settings store with its logging wrapper. The storage packages call it. |
 | `UseInboxStore<TStore>()`, `UseOutboxStore<TStore>()` | Register a tenant store as a tenant service, with its logging wrapper. |
 | `UseInboxStore(factory, setupMethod?, lifetime)` | Registers an inbox tenant store with a factory and a lifetime, by default `Singleton`, with its logging wrapper. A storage package selects `Scoped` for the inbox in the transaction of the host (D332). |
-| `UseInboxDispatchStore<TStore>()`, `UseOutboxDispatchStore<TStore>()` | Register a dispatch store as a singleton, with its logging wrapper. The storage packages call these methods and the tenant store methods, with the factory overloads. Each factory overload takes an optional `setupMethod`, and a storage package gives the name of its own setup method, so that the message of D62 names it, for example `UseFileStores`. A host calls them for its own store, or to use two different technologies for the inbox and the outbox. |
+| `UseInboxDispatchStore<TStore>()`, `UseOutboxDispatchStore<TStore>()` | Register a dispatch store as a singleton, with its logging wrapper, as the service of each role interface of its side, so that the roles share one instance (D551). `IStoreHealthCheck` gets no registration, because both sides share it. `TStore` is constrained to each role of its side. A factory overload keeps the return type of the dispatch role, and the setup tests the instance of the factory before its wrappers: a missing role throws `InvalidOperationException` at the first resolve, with the names of the missing roles (D397). The storage packages call these methods and the tenant store methods, with the factory overloads. Each factory overload takes an optional `setupMethod`, and a storage package gives the name of its own setup method, so that the message of D62 names it, for example `UseFileStores`. A host calls them for its own store, or to use two different technologies for the inbox and the outbox. |
 | `UseDispatchSignal<TSignal>()`, `UseDispatchSignal(Func<IServiceProvider, IDispatchSignal>, string? setupMethod)` | Selects another `IDispatchSignal`, for example one between processes (D102). A signal package calls the factory overload with the name of its own setup method, so that the message of D62 names it, for example `UseNamedPipeDispatchSignal`. |
 | `UseTransport<TTransport>()` | Registers the `ITransport` of one channel as a singleton, with its logging wrapper (D129). The channel packages call it, with the factory overload. A second transport for the same channel fails the startup validation. |
 | `ConfigureInboxDispatch(Action<InboxOptions>)`, `ConfigureOutboxDispatch(Action<OutboxOptions>)` | Change the dispatch options of the inbox or of the outbox (D479). |
@@ -2760,7 +2780,7 @@ These interfaces get a logging wrapper (D36):
 | `IDeliveryQueries` and `IDeliveryCommands` | Library or an HTTP client | `DeliveryQueriesLoggingWrapper` and `DeliveryCommandsLoggingWrapper`. The commands wrapper logs each change at the Information level (section 4.19). |
 | `IInboxProcessor` and `IOutboxDispatcher` | Library | `InboxProcessorLoggingWrapper` and `OutboxDispatcherLoggingWrapper` |
 | `ITransport` | Library or consumer | `TransportLoggingWrapper` |
-| `IInboxStore`, `IOutboxStore`, `IInboxDispatchStore`, and `IOutboxDispatchStore` | Library or consumer | `InboxStoreLoggingWrapper`, `OutboxStoreLoggingWrapper`, `InboxDispatchStoreLoggingWrapper`, and `OutboxDispatchStoreLoggingWrapper` |
+| `IInboxStore`, `IOutboxStore`, and each role of the dispatch stores (D551) | Library or consumer | `InboxStoreLoggingWrapper`, `OutboxStoreLoggingWrapper`, `InboxDispatchStoreLoggingWrapper`, and `OutboxDispatchStoreLoggingWrapper` |
 | `ISubscriptionStore` | `MsgHatch.Subscriptions` or consumer | `SubscriptionStoreLoggingWrapper` |
 | `IRecipientDirectory` | Consumer | `RecipientDirectoryLoggingWrapper` |
 | `ISubscriptionQueries` and `ISubscriptionCommands` | `MsgHatch.Subscriptions` or an HTTP client | `SubscriptionQueriesLoggingWrapper` and `SubscriptionCommandsLoggingWrapper` |
@@ -2975,7 +2995,7 @@ HTTP endpoints (D54). `MapMsgHatchSubscriptions(this IEndpointRouteBuilder route
 ### 4.18 Test messages and routing verification
 
 **Confirmed rule (D82):** an incoming message can be a test message. The caller gives `MessageFlags.Test` to `AcceptAsync` or `ProcessAsync`, for example when a test client or a header of the broker message marks the event as a test. The flag goes to each outgoing message, to the stores, and to each log record:
-- `IDeliveryCommands.DeleteTestDataAsync` calls `DeleteTestDataAsync` of the inbox dispatch store and of the outbox dispatch store, and returns the two counts. The route `DELETE {prefix}/test-data` calls it (D291). It deletes the test data of all tenants. A test run calls it at its end. Before phase 15, the tests call the dispatch stores directly.
+- `IDeliveryCommands.DeleteTestDataAsync` calls `DeleteTestDataAsync` of the housekeeping roles of the inbox and the outbox dispatch stores, and returns the two counts. The route `DELETE {prefix}/test-data` calls it (D291). It deletes the test data of all tenants. A test run calls it at its end. Before phase 15, the tests call the dispatch stores directly.
 - Analytics can leave test data out with the `Flags` field of the stores and the `MessageFlags` property of the log records.
 - A channel handles a test message as its `TestDeliveryOptions` say (section 4.8, D83). The default `Suppress` records a try and sends nothing, so that a test never reaches a real recipient by mistake.
 
@@ -3114,7 +3134,7 @@ Rules of the types:
 - `DeliveryActionResult.Matched` counts the messages that the query found. `Changed` counts the messages that the action changed. The difference is the messages that the rules of the action skip.
 
 Actions:
-- `GetChannelsAsync` returns one `ChannelStatus` for each registered channel, from `IMessageRegistry`. It calls `GetDownChannelsAsync`, and `CountAsync` of the outbox dispatch store with the status `Pending` and `IncludeTest` true, one time each (D164).
+- `GetChannelsAsync` returns one `ChannelStatus` for each registered channel, from `IMessageRegistry`. It calls `GetDownChannelsAsync`, and `CountAsync` of the channel state role `IChannelStateStore` with the status `Pending` and `IncludeTest` true, one time each (D164, D551).
 - `PauseChannelAsync(channel, note)` calls `SetChannelDownAsync` with the reason `Operator`, the time from `TimeProvider`, and the note. Each publisher instance of the channel stops at its next claim (D106). A pause of a paused channel adds no row, and keeps the first note (D277).
 - `ResumeChannelAsync(channel)` calls `SetChannelUpAsync` with no reason and the time from `TimeProvider`, so it ends a down state of each reason. Then it notifies the topic of the channel. If the provider still fails, the first transient error marks the channel down again (section 4.9).
 - `GetTrafficAsync(query)` calls `CountAsync` of the inbox tenant store and of the outbox tenant store, one time each.
@@ -3128,8 +3148,8 @@ Actions:
   3. After a retry with changes, it notifies the topic of each changed channel, or the inbox topic, so that the loops claim at once. It does this also when a later page gave an error (D484).
   4. It returns the sum of the matched messages and of the changed messages. An error of a page ends the loop, and the result is that error with no sum. The changes of the pages before stay, so the caller repeats the command (D484).
 - The manager has the comment `ponytail: a bulk action runs inside the call, a background job if a UI needs very large actions`.
-- `DeleteTestDataAsync()` calls `DeleteTestDataAsync` of the inbox dispatch store and of the outbox dispatch store, and returns the two counts (section 4.18).
-- `PurgeAsync(finishedBeforeUtc, maxCount)` calls `PurgeAsync` of the inbox dispatch store and of the outbox dispatch store, each with `maxCount`, so a large inbox never blocks the purge of the outbox. It returns the two counts (D128). A host calls it from a timer, for example each night with a retention of 30 days. The retention is also the window of the duplicate detection: a message id that comes again after the purge of its received message is a new message.
+- `DeleteTestDataAsync()` calls `DeleteTestDataAsync` of the housekeeping roles of the inbox and the outbox dispatch stores, and returns the two counts (section 4.18, D551).
+- `PurgeAsync(finishedBeforeUtc, maxCount)` calls `PurgeAsync` of the housekeeping roles of the inbox and the outbox dispatch stores, each with `maxCount`, so a large inbox never blocks the purge of the outbox. It returns the two counts (D128). A host calls it from a timer, for example each night with a retention of 30 days. The retention is also the window of the duplicate detection: a message id that comes again after the purge of its received message is a new message.
 
 Retry rules (D111). `RetryAsync(ids, nowUtc, addedTries)` changes each message in one atomic operation:
 - A `Failed` message gets the status `Pending`, `NextTryAtUtc` = `nowUtc`, and `MaxTryCount` = `TryCount` + `addedTries`. So it gets a new set of tries, and keeps its history. Its `ClaimCount` becomes its `TryCount`, so it also gets its 5 claims with no recorded try again, for example a message that the claim limit ended (D514, D515).
@@ -3326,7 +3346,7 @@ public sealed record ChannelCheck(ChannelId Channel, int? ErrorCode, string? Err
 - The types hold the values of `IMessageRegistry`, the revision of the stored entry, and from phase 35 the stored entry itself (D286). They have no settings type and no event type, so they can go over HTTP.
 - The names and the descriptions of the queries are the merged values. So an edit page reads the stored values from `Entry`: a null value of the entry is the value of the code, and an empty field saves null (D286, D287).
 - The internal `RegistryManager` joins `IMessageRegistry` with `IRegistryWriter.GetEntriesAsync`, and takes each entry and its revision from the entries of that one read. With no writer, for example with the in-memory reader of a setup in code, each revision is 0 and each entry is null. An error of the writer is the error of the query.
-- From phase 32 (D278), `RegistryManager` also reads `GetChannelStatesAsync` of the outbox dispatch store one time, from 30 days before now (`ChannelState.HistoryWindow`). `Current` of each channel is its latest row, with the kind and the duration of the previous state, and null for a channel with no row. `GetChannelHistoryAsync` gives the rows of one channel in the window and the row that was current at its start, newest first, and `FailureTypes.NotFound` for a channel that is not registered. An error of the store is the error of the query.
+- From phase 32 (D278), `RegistryManager` also reads `GetChannelStatesAsync` of the channel state role `IChannelStateStore` one time, from 30 days before now (`ChannelState.HistoryWindow`). `Current` of each channel is its latest row, with the kind and the duration of the previous state, and null for a channel with no row. `GetChannelHistoryAsync` gives the rows of one channel in the window and the row that was current at its start, newest first, and `FailureTypes.NotFound` for a channel that is not registered. An error of the store is the error of the query.
 - `AddMsgHatch` registers `RegistryManager` as the default tenant service of `AddDefaultTenantService`, with its logging wrapper. `UseRegistryQueries` selects another implementation, for example the HTTP client of section 4.23, and a second selection gives the setup error of D62.
 - The registry belongs to the whole system (D114), so each tenant key gives the same values. It is still a tenant service, so the pages keep the rule of D249, and the client uses the selection method of D231. From phase 64, each command of `IRegistryCommands` with a tenant key gives `FailureTypes.ValidationFailed` of `DeliveryRules.CheckGlobalAction` first, in `RegistryManager` and in `HttpRegistryCommands`, as the global commands of the delivery do (D106, D385).
 - The logging wrapper logs each call with the tenant of its key, the count or the error, and the duration, with the events 2909 to 2914 (D244). It never logs a display name or a description.
@@ -3869,7 +3889,7 @@ The results (D431, D433). A topic is `inbox` or `outbox:{Channel}`. Each descrip
 Rules of a result:
 - Each check shows only its own facts. Only a store check shows a store error.
 - A result holds only names, states, error names, times in UTC, counts, and ages in whole seconds. It holds no tenant id, no company id, no user id, no message id, no note of a pause, no error message, and no text of an exception. A result has no `Exception` (D433).
-- A store check calls `CheckHealthAsync` of its dispatch store, which changes no message (D441). With a storage for each tenant, it checks the store of each storage. A store that fails only in the storages of tenants gives `Degraded` with the counts, and the events 1505 and 1506 have the tenant ids (D431, D438, section 4.16). Section 1.13 of `docs/stores.md` has the check of each store.
+- A store check casts the registered dispatch store of its side to `IStoreHealthCheck`, and calls its `CheckHealthAsync`, which changes no message (D441, D551). With a storage for each tenant, it checks the store of each storage. A store that fails only in the storages of tenants gives `Degraded` with the counts, and the events 1505 and 1506 have the tenant ids (D431, D438, section 4.16). Section 1.13 of `docs/stores.md` has the check of each store.
 
 The result cache (D434):
 - A store check and a channel check first read the last claim of the loops of this process (section 4.9). A claim newer than `TrafficWindow` gives the result with no store call: a successful claim shows that its store answers, and the claim of the outbox loop of a channel gives the down state of that channel. A host with no poll shows a change of the stored state, for example a pause, at the next claim of the loop, or after `TrafficWindow`.
@@ -4287,7 +4307,7 @@ The pipeline itself is out of scope. A unit test never needs a database server o
 | `TemplateQueriesTestsBase<T>`, `TemplateCommandsTestsBase<T>` | `MsgHatch.Templates.Tests.Unit` | `IManagementTestHost<T>`; each test method uses a message type of its own | `TemplateManagerQueriesUnitTests`, `TemplateManagerCommandsUnitTests` (26), and the HTTP clients of phase 27 |
 
 Rules for a base class:
-1. The type parameter is constrained to the interface, for example `where TStore : class, IOutboxDispatchStore`. A store base class also takes a function that gives the tenant store of a key, so that it tests both parts of the store (D127).
+1. The type parameter is constrained to the interface, for example `where TStore : class, IOutboxDispatchStore`. A store base class also takes a function that gives the tenant store of a key, so that it tests both parts of the store (D127). The subclass of a store base class gives each role of the store to the base, for example with `StoreRoles.OfOutbox(store)`, so the tenant composite, which a test resolves from the container, runs the same tests (D551).
 2. The constructor takes the implementation under test and its test data abstraction. The base class never names a concrete type.
 3. The test data abstraction does what the interface cannot do. It resets the storage, seeds a scenario, and reads the stored state back, for example the publish tries of a message. A driver abstraction makes the provider behind a client or a transport succeed, fail, or wait.
 4. A real difference between implementations is a constructor parameter, not a reason to copy the tests.

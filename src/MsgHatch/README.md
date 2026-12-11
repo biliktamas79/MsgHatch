@@ -152,7 +152,7 @@ services.AddMsgHatch()
 | Setup method | Registration | Result |
 |---|---|---|
 | `WithDispatchHealthCheck` | `msghatch-dispatch` | Whether each dispatch loop of the process runs. A loop runs from the start of its `RunAsync` to its end, so a host that adds this check runs `IInboxProcessor.RunAsync` and `IOutboxDispatcher.RunAsync` in a worker. |
-| `WithInboxStoreHealthCheck`, `WithOutboxStoreHealthCheck` | `msghatch-inbox-store`, `msghatch-outbox-store` | Whether the dispatch store answers, with its `CheckHealthAsync` (D441). |
+| `WithInboxStoreHealthCheck`, `WithOutboxStoreHealthCheck` | `msghatch-inbox-store`, `msghatch-outbox-store` | Whether the dispatch store answers, with `CheckHealthAsync` of its health role `IStoreHealthCheck` (D441, D551). |
 | `WithOutboxBacklogHealthCheck` | `msghatch-outbox-backlog` | Whether a due message of a channel waits longer than `StuckAfter`, with the count and the age of each channel. |
 | `WithChannelHealthCheck(channel)` | `msghatch-channel-{Channel}` | The stored state of the channel: up, down for errors, or paused. |
 
@@ -308,7 +308,10 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IEnvelopeComposer<TEvent, TEnvelope>` | The envelope of one channel. | `AsChannel`, which a channel package calls |
 | `ITransport` | The send of the outgoing messages of one channel. | `UseTransport` |
 | `IInboxStore`, `IOutboxStore` | The messages of one tenant: add, read, count, retry, and cancel. | `UseInboxStore`, `UseOutboxStore` |
-| `IInboxDispatchStore`, `IOutboxDispatchStore` | The claims with their claim count (D515), the results, and the release of a claimed message that did not start (D457, D516) of the dispatch loops, for all tenants. | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
+| `IInboxDispatchStore`, `IOutboxDispatchStore` | The dispatch role: the claims with their claim count (D515), the results, and the release of a claimed message that did not start (D457, D516) of the dispatch loops, for all tenants. A store also implements each other role of its side (D551). | `UseInboxDispatchStore`, `UseOutboxDispatchStore` |
+| `IInboxHousekeepingStore`, `IOutboxHousekeepingStore` | The housekeeping role: the delete of the test data and the purge of the finished messages of all tenants. | The setup method of the dispatch store |
+| `IChannelStateStore` | The channel state role of the outbox: the state rows of the channels, and the counts of all tenants. | `UseOutboxDispatchStore` |
+| `IStoreHealthCheck` | The health role of both sides: the check of a dispatch store for the store checks. It has no registration of its own. | The setup method of the dispatch store |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
 | `ITenantRegistryStore` | The tenants of the tenant registry. | `UseTenantRegistryStore` |
 | `ITenantCacheBackend` | The cache of the stored tenants. | `UseTenantCache`, which `UseHybridTenantCache` and `UseFusionTenantCache` call |

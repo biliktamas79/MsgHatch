@@ -274,9 +274,9 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     /// <summary>A store that forwards to the in-memory store, and gives an error for each record of a try with the outcome <c>Succeeded</c>.</summary>
-    private static IOutboxDispatchStore AStoreThatRecordsNoSucceededTry(InMemoryOutboxStore inMemory)
+    private static IEachOutboxRole AStoreThatRecordsNoSucceededTry(InMemoryOutboxStore inMemory)
     {
-        var store = Substitute.For<IOutboxDispatchStore>();
+        var store = Substitute.For<IEachOutboxRole>();
         store.ClaimDueAsync(default, default, default, default, default).ReturnsForAnyArgs(call => inMemory.ClaimDueAsync(
             call.ArgAt<ChannelId>(0), call.ArgAt<int>(1), call.ArgAt<DateTime>(2), call.ArgAt<TimeSpan>(3), call.ArgAt<CancellationToken>(4)));
         store.RecordTryAsync(default!, default!, default, default).ReturnsForAnyArgs(call =>

@@ -5,7 +5,6 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
-using MsgHatch.Domain.Outbox;
 
 namespace MsgHatch.Domain.Health;
 
@@ -15,7 +14,7 @@ namespace MsgHatch.Domain.Health;
 /// groups the rows by channel. The age of a channel is the time of the count minus the earliest next try time of its
 /// pending messages, or 0. A store error keeps the last counts, and does not change their status (D431).
 /// </summary>
-internal sealed class BacklogHealthCheck(IOutboxDispatchStore store, BacklogCheckOptions options, TimeProvider time) : IHealthCheck
+internal sealed class BacklogHealthCheck(IChannelStateStore store, BacklogCheckOptions options, TimeProvider time) : IHealthCheck
 {
     private static readonly TrafficQuery _pending = new() { Status = DeliveryStatus.Pending, IncludeTest = true };
 
@@ -46,7 +45,7 @@ internal sealed class BacklogHealthCheck(IOutboxDispatchStore store, BacklogChec
         return new HealthCheckResult(stuck.Length == 0 ? HealthStatus.Healthy : HealthStatus.Degraded, description, data: data);
     }
 
-    private static async ValueTask<FailureOr<ChannelBacklog[]>> CountAsync(IOutboxDispatchStore store, CancellationToken ct)
+    private static async ValueTask<FailureOr<ChannelBacklog[]>> CountAsync(IChannelStateStore store, CancellationToken ct)
     {
         var rows = await store.CountAsync(_pending, ct);
         return rows.IsFailure ? rows.Failure : ChannelBacklog.Of(rows.Value);

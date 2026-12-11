@@ -15,7 +15,7 @@ namespace MsgHatch.Data.FileSystem;
 /// tenants, and <see cref="For"/> gives the tenant store of one key.
 /// </summary>
 // ponytail: rename-based claims suit one machine or a shared folder with atomic rename, use a database store for more throughput
-public sealed class FileSystemInboxStore : IInboxDispatchStore
+public sealed class FileSystemInboxStore : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     private readonly MsgHatchJson _json;
     private readonly MessageFiles _files = new();

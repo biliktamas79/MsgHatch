@@ -17,7 +17,8 @@ namespace MsgHatch.Domain.Management;
 
 /// <summary>
 /// The in-process delivery queries and commands of one tenant key (section 4.19, D289): the message members use the tenant
-/// stores of the key, and the channel members, the test data delete, and the purge use the dispatch stores of all tenants.
+/// stores of the key, the channel members use the channel state role of all tenants, and the test data delete and the purge
+/// use the housekeeping roles of all tenants (D551).
 /// The inbox store is optional. The content and the route trace are JSON text of the content type registry (D290).
 /// </summary>
 // ponytail: a bulk action runs inside the call, a background job if a UI needs very large actions
@@ -25,8 +26,9 @@ internal sealed class DeliveryManager(
     TenantKey key,
     IOutboxStore outbox,
     IInboxStore? inbox,
-    IOutboxDispatchStore outboxDispatch,
-    IInboxDispatchStore? inboxDispatch,
+    IChannelStateStore channelStates,
+    IOutboxHousekeepingStore outboxHousekeeping,
+    IInboxHousekeepingStore? inboxHousekeeping,
     IMessageRegistry registry,
     IDispatchSignal signal,
     IOptionsMonitor<RetryOptions> retryOptions,
@@ -41,8 +43,9 @@ internal sealed class DeliveryManager(
             key,
             tenantServices.GetRequiredService<IOutboxStore>(),
             tenantServices.GetService<IInboxStore>(),
-            tenantServices.GetRequiredService<IOutboxDispatchStore>(),
-            tenantServices.GetService<IInboxDispatchStore>(),
+            tenantServices.GetRequiredService<IChannelStateStore>(),
+            tenantServices.GetRequiredService<IOutboxHousekeepingStore>(),
+            tenantServices.GetService<IInboxHousekeepingStore>(),
             tenantServices.GetRequiredService<IMessageRegistry>(),
             tenantServices.GetRequiredService<IDispatchSignal>(),
             tenantServices.GetRequiredService<IOptionsMonitor<RetryOptions>>(),
@@ -52,13 +55,13 @@ internal sealed class DeliveryManager(
 
     public async ValueTask<FailureOr<IReadOnlyList<ChannelStatus>>> GetChannelsAsync(CancellationToken ct)
     {
-        var downs = await outboxDispatch.GetDownChannelsAsync(ct);
+        var downs = await channelStates.GetDownChannelsAsync(ct);
         if (downs.IsFailure)
         {
             return downs.Failure!;
         }
 
-        var counts = await outboxDispatch.CountAsync(new TrafficQuery { Status = DeliveryStatus.Pending, IncludeTest = true }, ct);
+        var counts = await channelStates.CountAsync(new TrafficQuery { Status = DeliveryStatus.Pending, IncludeTest = true }, ct);
         return counts.IsFailure
             ? counts.Failure!
             : FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([.. registry.Channels.Select(descriptor => StatusOf(descriptor, downs.Value, counts.Value))]);
@@ -81,7 +84,7 @@ internal sealed class DeliveryManager(
             ErrorName = null,
             Note = note,
         };
-        return (await outboxDispatch.SetChannelDownAsync(pause, ct)).Failure;
+        return (await channelStates.SetChannelDownAsync(pause, ct)).Failure;
     }
 
     public async ValueTask<Failure?> ResumeChannelAsync(ChannelId channel, CancellationToken ct)
@@ -91,7 +94,7 @@ internal sealed class DeliveryManager(
             return error;
         }
 
-        var resumed = await outboxDispatch.SetChannelUpAsync(channel, reason: null, time.GetUtcNowDateTime(), ct);
+        var resumed = await channelStates.SetChannelUpAsync(channel, reason: null, time.GetUtcNowDateTime(), ct);
         if (resumed.IsFailure)
         {
             return resumed.Failure;
@@ -237,13 +240,13 @@ internal sealed class DeliveryManager(
             return error;
         }
 
-        var inboxDeleted = inboxDispatch is null ? 0 : await inboxDispatch.DeleteTestDataAsync(ct);
+        var inboxDeleted = inboxHousekeeping is null ? 0 : await inboxHousekeeping.DeleteTestDataAsync(ct);
         if (inboxDeleted.IsFailure)
         {
             return inboxDeleted.Failure!;
         }
 
-        var outboxDeleted = await outboxDispatch.DeleteTestDataAsync(ct);
+        var outboxDeleted = await outboxHousekeeping.DeleteTestDataAsync(ct);
         return outboxDeleted.IsFailure ? outboxDeleted.Failure! : new DeletedMessages(inboxDeleted.Value, outboxDeleted.Value);
     }
 
@@ -254,13 +257,13 @@ internal sealed class DeliveryManager(
             return error;
         }
 
-        var inboxPurged = inboxDispatch is null ? 0 : await inboxDispatch.PurgeAsync(finishedBeforeUtc, maxCount, ct);
+        var inboxPurged = inboxHousekeeping is null ? 0 : await inboxHousekeeping.PurgeAsync(finishedBeforeUtc, maxCount, ct);
         if (inboxPurged.IsFailure)
         {
             return inboxPurged.Failure!;
         }
 
-        var outboxPurged = await outboxDispatch.PurgeAsync(finishedBeforeUtc, maxCount, ct);
+        var outboxPurged = await outboxHousekeeping.PurgeAsync(finishedBeforeUtc, maxCount, ct);
         return outboxPurged.IsFailure ? outboxPurged.Failure! : new DeletedMessages(inboxPurged.Value, outboxPurged.Value);
     }
 

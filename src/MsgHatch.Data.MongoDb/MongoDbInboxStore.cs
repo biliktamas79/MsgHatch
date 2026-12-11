@@ -17,7 +17,7 @@ namespace MsgHatch.Data.MongoDb;
 /// (D185). The key of a document is its tenant and its id, with a unique index. It is the dispatch store of all
 /// tenants, and <see cref="For"/> gives the tenant store of one key.
 /// </summary>
-public sealed class MongoDbInboxStore : IInboxDispatchStore
+public sealed class MongoDbInboxStore : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     /// <summary>The name of the collection.</summary>
     public const string CollectionName = "MsgHatchInbox";

@@ -81,9 +81,9 @@ public sealed class DeliveryTestServices
 
     public IInboxStore Inbox { get; } = Substitute.For<IInboxStore>();
 
-    public IOutboxDispatchStore OutboxDispatch { get; } = Substitute.For<IOutboxDispatchStore>();
+    public IEachOutboxRole OutboxDispatch { get; } = Substitute.For<IEachOutboxRole>();
 
-    public IInboxDispatchStore InboxDispatch { get; } = Substitute.For<IInboxDispatchStore>();
+    public IEachInboxRole InboxDispatch { get; } = Substitute.For<IEachInboxRole>();
 
     public IDispatchSignal Signal { get; } = Substitute.For<IDispatchSignal>();
 

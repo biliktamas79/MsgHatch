@@ -13,12 +13,26 @@ A store has two parts (D127):
 | Part | Interfaces | Lifetime | Scope of its data |
 |---|---|---|---|
 | Tenant store | `IInboxStore`, `IOutboxStore` | One view for each `TenantKey` | The messages of one tenant |
-| Dispatch store | `IInboxDispatchStore`, `IOutboxDispatchStore` | One thread-safe singleton | The messages of all tenants |
+| Dispatch store | The roles of the inbox or the outbox (D551) | One thread-safe singleton | The messages of all tenants |
 
 - The library store class implements the dispatch store. Its method `For(TenantKey key)` gives the tenant store of one key.
 - The tenant store is a small view that keeps its key. It reads and writes only the messages of its tenant.
 - The setup method registers the tenant store with `KeyedService.AnyKey` through `For(key)`, and the unkeyed tenant store for `TenantKey.None` (D126).
 - So the two parts share one storage, one lock or connection pool, and one schema setup.
+
+The dispatch store has one interface for each role (D551). Each role is required: a store of the inbox implements the 3 roles of its side, and a store of the outbox implements the 4 roles of its side.
+
+| Role | Inbox | Outbox | Members |
+|---|---|---|---|
+| Dispatch | `IInboxDispatchStore` | `IOutboxDispatchStore` | `ClaimDueAsync` and `ReleaseAsync` (section 1.5), `CompleteAsync` and `FailAsync` of the inbox, and `RecordTryAsync` of the outbox (section 1.4) |
+| Housekeeping | `IInboxHousekeepingStore` | `IOutboxHousekeepingStore` | `DeleteTestDataAsync` (section 1.6) and `PurgeAsync` (section 1.7) |
+| Channel state | none | `IChannelStateStore` | The state rows of the channels (section 1.10), and `CountAsync` of all tenants (section 1.7) |
+| Health | `IStoreHealthCheck` | `IStoreHealthCheck` | `CheckHealthAsync` (section 1.13) |
+
+- `UseInboxDispatchStore<TStore>()` and `UseOutboxDispatchStore<TStore>()` constrain `TStore` to each role of its side. A factory overload, and a function of `UseStorageForEachTenant`, gives the dispatch role. The setup tests the instance of the factory before its wrappers, and a missing role throws `InvalidOperationException` at the first resolve, with the names of the missing roles. With a storage for each tenant, the composite tests the store of each key at the first resolve of that key (D566).
+- The setup registers one singleton for each role interface of a side, so the roles share one wrapped instance. `IStoreHealthCheck` gets no registration, because both sides share it: each store check casts the registered dispatch store of its side.
+- The library takes the role that it uses. For example, the purge of the delivery commands takes the housekeeping role, and the outbox loop takes the dispatch role and the channel state role.
+- No role of D551 gets a member in 1.x. A role that a 1.x version adds is a new interface (D552). The setup finds the new role with a type test on the instance that the factory gives, before its wrappers, because each wrapper implements each role of D551. A store with no new role keeps working: the feature of the role is off, or its setup method fails the startup validation, as the role says. The new role gets its own logging wrapper, which the setup adds only when the store has the role.
 
 ### 1.2 The tenant field
 
@@ -82,7 +96,7 @@ The delivery management of section 4.19 of the design uses these members of the 
 - `CountAsync` of a tenant store counts only its tenant.
 
 - `PurgeAsync` deletes up to `maxCount` finished messages of all tenants, with their tries (D128). A finished message has the status `Done`, `Failed`, or `Cancelled`, and its finish time is `LastTryAtUtc`, or `CreatedAtUtc` for a message with no try. Each library store deletes the oldest messages first, and the EF Core stores do this for each status, one status after the other (D521). A purge also deletes what records the key of a message, so a purged id is a new message when it comes again.
-- `IOutboxDispatchStore.CountAsync` counts the messages of all tenants that match a `TrafficQuery`: one `MessageCount` for each message type, channel, status, and test flag (D164). `CreatedFromUtc` is included, and `CreatedToUtc` is not. With `IncludeTest` false, it gives no row of the test messages. `OldestDueAtUtc` is set only in a row of the status `Pending`.
+- `IChannelStateStore.CountAsync` counts the messages of all tenants that match a `TrafficQuery`: one `MessageCount` for each message type, channel, status, and test flag (D164). `CreatedFromUtc` is included, and `CreatedToUtc` is not. With `IncludeTest` false, it gives no row of the test messages. `OldestDueAtUtc` is set only in a row of the status `Pending`.
 - A store that reads the messages into memory can use `InboxQuery.Matches`, `OutboxQuery.Matches`, `TrafficQuery.Matches`, `MessagePage.Of`, `DeliveryState.FinishedBefore`, and `MessageCount.Of`, so it follows the same rules as the library stores. `MsgHatchJson.DeserializeTries` reads the JSON array of the tries.
 - A store builds each record that it returns, for example `DeliveryState`, `PublishTry`, `OutgoingMessageSummary`, `ReceivedMessageSummary`, `MessageCount`, `ChannelState`, and `TenantEntry`, with an object initializer (D548). Each member with no default is `required`, so a store sets each such member, also with the value null. A later version adds a member as an `init` property with a default, and breaks no store.
 
@@ -117,7 +131,7 @@ A registry settings store keeps the stored settings of the channels and the mess
 
 ### 1.10 Channel states
 
-The outbox dispatch store keeps the state of each channel as insert-only `ChannelState` rows (D106, D277):
+The channel state role `IChannelStateStore` of the outbox dispatch store keeps the state of each channel as insert-only `ChannelState` rows (D106, D277, D551):
 
 - A row is `Up`, or `Down` with the reason, `NextCheckAtUtc`, the error code, the error name, and the note. A channel with no row is up. The latest row is the current state.
 - Each row has `Version`: 1 for the first row of the channel, and the version of the latest row plus 1. The store keeps a unique key on the channel and the version.
@@ -171,7 +185,7 @@ A tenant registry store keeps the tenants of the whole system (D391, section 4.2
 
 ### 1.13 Health check
 
-`IInboxDispatchStore` and `IOutboxDispatchStore` each have `CheckHealthAsync`, with the shape of `ITransport.CheckHealthAsync` (D441). The store checks of the health checks call it (section 4.27 of the design):
+The health role `IStoreHealthCheck` has `CheckHealthAsync`, with the shape of `ITransport.CheckHealthAsync` (D441, D551). Each dispatch store of the inbox and of the outbox implements it. The store checks of the health checks cast the registered dispatch store of their side to it, and call it (section 4.27 of the design):
 
 - The check gives no error when the store can read its storage, and the error of `FailureType` when it cannot. It changes no message, and writes no row that a query or a claim reads.
 - The check reads as little as it can. A store check calls it only when no claim of the loops of the store is newer than `TrafficWindow`, and keeps its result for `CacheDuration` (D434).
@@ -880,14 +894,14 @@ A state row is one `insertOne`, and a duplicate key of the unique index means th
 
 A consumer can write a store for another storage. Do these steps:
 
-1. Implement the dispatch store and its method `For(TenantKey key)`, or two classes on one storage.
+1. Implement each role of the dispatch store of each side (section 1.1) and its method `For(TenantKey key)`, or two classes on one storage.
 2. Keep the tenant, the flags, the versions, and the tries of each message in fields that a query can read.
 3. Write and read each message with `MsgHatchJson`, and each subscription setting with `ChannelSettingsJson`.
 4. Make `ClaimDueAsync`, `RecordTryAsync`, `ReleaseAsync`, `RetryAsync`, and `CancelAsync` atomic in your storage. Add 1 to `ClaimCount` in the operation of the claim, subtract 1 in the operation of the release, and write the count of `DeliveryState.RetriedAt` in the retry (section 1.5, D515). A store that keeps the count 0 gives its messages no claim limit (D514). Keep the channel states as insert-only rows with a unique key on the channel and the version, and add each row with `ChannelState.Change` or `ChangeAsync` (section 1.10).
-5. Register the store with `UseInboxStore`, `UseOutboxStore`, `UseInboxDispatchStore`, and `UseOutboxDispatchStore`, with `UseSubscriptionStore`, or with `UseRegistrySettingsStore`.
-6. Add one subclass of each contract base class, for example `OutboxStoreTestsBase<TStore>`, `SubscriptionStoreTestsBase<TStore>`, `RegistrySettingsStoreTestsBase<TStore>`, and `TenantRegistryStoreTestsBase<TStore>` (section 5.5 of the design).
+5. Register the store with `UseInboxStore`, `UseOutboxStore`, `UseInboxDispatchStore`, and `UseOutboxDispatchStore`, with `UseSubscriptionStore`, or with `UseRegistrySettingsStore`. The first resolve of a dispatch store with a missing role throws `InvalidOperationException` (D551).
+6. Add one subclass of each contract base class, which gives each role of the store to the base, for example `OutboxStoreTestsBase<TStore>` with `StoreRoles.OfOutbox(store)`, `SubscriptionStoreTestsBase<TStore>`, `RegistrySettingsStoreTestsBase<TStore>`, and `TenantRegistryStoreTestsBase<TStore>` (section 5.5 of the design).
 7. Keep a schema version in your storage, and a golden-file sample for each released version of your own types.
-8. Implement `CheckHealthAsync` of the two dispatch stores, with a read of the storage that changes no message (section 1.13).
+8. Implement `CheckHealthAsync` of `IStoreHealthCheck` on the two dispatch stores, with a read of the storage that changes no message (section 1.13).
 9. For one storage for each tenant, call `UseStorageForEachTenant` with the four parts of the storage of each key, in place of the four methods of step 5 (section 1.11).
 
 The in-memory stores of `MsgHatch` follow each rule and pass each contract base class, so they are the reference implementation (D119).

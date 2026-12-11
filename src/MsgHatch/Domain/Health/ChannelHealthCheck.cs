@@ -5,7 +5,6 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
-using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Time;
 
 namespace MsgHatch.Domain.Health;
@@ -20,7 +19,7 @@ namespace MsgHatch.Domain.Health;
 /// </summary>
 // ponytail: one provider check for each process, a guard across processes with TryStartChannelCheckAsync if many publisher processes call the provider
 internal sealed class ChannelHealthCheck(
-    ChannelId channel, IOutboxDispatchStore store, DispatchLoops loops, ChannelCheckOptions options, TimeProvider time,
+    ChannelId channel, IChannelStateStore store, DispatchLoops loops, ChannelCheckOptions options, TimeProvider time,
     ITransport? transport, ProviderAnswer answer, ChannelMarks marks, ILogger logger) : IHealthCheck
 {
     private static readonly TimeSpan _providerCheckLimit = TimeSpan.FromSeconds(30);
@@ -115,7 +114,7 @@ internal sealed class ChannelHealthCheck(
         }
     }
 
-    private static async ValueTask<FailureOr<ChannelDown?>> ReadStateAsync(IOutboxDispatchStore store, ChannelId channel, CancellationToken ct)
+    private static async ValueTask<FailureOr<ChannelDown?>> ReadStateAsync(IChannelStateStore store, ChannelId channel, CancellationToken ct)
     {
         var downChannels = await store.GetDownChannelsAsync(ct);
         return downChannels.IsFailure ? downChannels.Failure : FailureOr<ChannelDown?>.ForValue(downChannels.Value.FirstOrDefault(down => down.Channel == channel));

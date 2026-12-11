@@ -9,8 +9,8 @@ namespace MsgHatch.Data.EFCore.SqlServer.Tests.Integration;
 /// <summary>The outbox contract on SQL Server with the option <c>JsonColumnType = "json"</c>, on a database of the migrations of the package (D323).</summary>
 public sealed class EntityFrameworkOutboxStoreWithJsonIntegTests(SqlServerFixture server)
     : OutboxStoreTestsBase<EntityFrameworkOutboxStore>(
-        new EntityFrameworkOutboxStore(
+        StoreRoles.OfOutbox(new EntityFrameworkOutboxStore(
             MigratedStores.ContextsOf(MigratedStores.Of(server, "outbox_json", MigratedStores.WithJson), MigratedStores.WithJson),
-            new MsgHatchJson(TestContentTypes.ARegistry())),
+            new MsgHatchJson(TestContentTypes.ARegistry()))),
         static (store, key) => store.For(key),
         _ => new EntityFrameworkOutboxStoreTestData(MigratedStores.Of(server, "outbox_json", MigratedStores.WithJson)));

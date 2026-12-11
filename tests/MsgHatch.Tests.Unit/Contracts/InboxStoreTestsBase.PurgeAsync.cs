@@ -10,7 +10,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
     public async Task PurgeAsync_MaxCountZero_ReturnsValidationFailed()
     {
         // Act
-        var result = await Store.PurgeAsync(Now, maxCount: 0, Ct);
+        var result = await Housekeeping.PurgeAsync(Now, maxCount: 0, Ct);
 
         // Assert
         Assert.Equal(FailureTypes.ValidationFailed, result.Failure?.Type);
@@ -26,7 +26,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(Finished(AMessage(T1), DeliveryStatus.Done, Now.AddSeconds(finishedSecondsLater)));
 
         // Act
-        var purged = await Store.PurgeAsync(Now, maxCount: 10, Ct);
+        var purged = await Housekeeping.PurgeAsync(Now, maxCount: 10, Ct);
 
         // Assert
         Assert.Equal((expected, 1 - expected), (purged.Value, (await TestData.GetStoredAsync(Ct)).Count));
@@ -43,7 +43,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(Finished(AMessage(T1), status, Now.AddDays(-1)));
 
         // Act
-        var purged = await Store.PurgeAsync(Now, maxCount: 10, Ct);
+        var purged = await Housekeeping.PurgeAsync(Now, maxCount: 10, Ct);
 
         // Assert
         Assert.Equal(expected, purged.Value);
@@ -60,7 +60,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(message with { Delivery = message.Delivery with { CreatedAtUtc = Now.AddSeconds(createdSecondsLater) } });
 
         // Act
-        var purged = await Store.PurgeAsync(Now, maxCount: 10, Ct);
+        var purged = await Housekeeping.PurgeAsync(Now, maxCount: 10, Ct);
 
         // Assert
         Assert.Equal(expected, purged.Value);
@@ -78,7 +78,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(Finished(AMessage(T2), DeliveryStatus.Done, Now.AddDays(-1)));
 
         // Act
-        var purged = await Store.PurgeAsync(Now, maxCount, Ct);
+        var purged = await Housekeeping.PurgeAsync(Now, maxCount, Ct);
 
         // Assert
         Assert.Equal((expected, 3 - expected), (purged.Value, (await TestData.GetStoredAsync(Ct)).Count));
@@ -92,7 +92,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(Finished(AMessage(T1), DeliveryStatus.Done, Now.AddDays(-2)));
 
         // Act
-        await Store.PurgeAsync(Now, maxCount: 1, Ct);
+        await Housekeeping.PurgeAsync(Now, maxCount: 1, Ct);
 
         // Assert
         Assert.Equal([later.Delivery.Id], (await TestData.GetStoredAsync(Ct)).Select(static message => message.Delivery.Id));
@@ -104,7 +104,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         // Arrange
         var message = AMessage(T1);
         await AddAsync(Finished(message, DeliveryStatus.Done, Now.AddDays(-1)));
-        await Store.PurgeAsync(Now, maxCount: 10, Ct);
+        await Housekeeping.PurgeAsync(Now, maxCount: 10, Ct);
 
         // Act
         await AddAsync(message);

@@ -18,8 +18,8 @@ public sealed class EntityFrameworkOutboxStoreWithADialectUnitTests : OutboxStor
 
     private EntityFrameworkOutboxStoreWithADialectUnitTests(SqliteTestDatabase database, SqliteTestDialect dialect)
         : base(
-            new EntityFrameworkOutboxStore(
-                database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(dialect)), new MsgHatchJson(TestContentTypes.ARegistry())),
+            StoreRoles.OfOutbox(new EntityFrameworkOutboxStore(
+                database.ContextsOf<MsgHatchDbContext>(o => o.UseEntityFrameworkStoreDialect(dialect)), new MsgHatchJson(TestContentTypes.ARegistry()))),
             static (store, key) => store.For(key),
             _ => new EntityFrameworkOutboxStoreTestData(database))
     {

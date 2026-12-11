@@ -137,7 +137,7 @@ public sealed partial class SqliteStoreExtensionsUnitTests
         };
 
         // Act
-        await provider.GetRequiredService<IOutboxDispatchStore>().SetChannelDownAsync(down, Ct);
+        await provider.GetRequiredService<IChannelStateStore>().SetChannelDownAsync(down, Ct);
         await provider.GetRequiredService<IRegistrySettingsStore>().SaveChannelEntryAsync(
             new ChannelEntry(TestChannel.Id, "Shop email", Description: null, Enabled: true, Revision: 1, Now), Ct);
 

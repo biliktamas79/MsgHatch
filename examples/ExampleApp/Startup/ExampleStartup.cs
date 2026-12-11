@@ -10,7 +10,6 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
-using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Subscriptions.Management;
@@ -120,7 +119,7 @@ public static class ExampleStartup
     }
 
     /// <summary>
-    /// Writes an example history of the channel states into the outbox dispatch store, so that the History dialog of the admin
+    /// Writes an example history of the channel states into the channel state store, so that the History dialog of the admin
     /// UI has data (D288). The times come before the current time of <see cref="TimeProvider"/>. Email gets four down states:
     /// one 40 days ago, before the 30-day window, a pause with the note "Example maintenance", and two down states for errors.
     /// SignalR gets one down state for errors, and Broker gets no row. Each down state ends with an up row, so each channel is
@@ -136,7 +135,7 @@ public static class ExampleStartup
         await using var scope = services.CreateAsyncScope();
         var channels = await scope.ServiceProvider.GetRequiredKeyedService<IRegistryQueries>(TenantKey.None).GetChannelsAsync(ct);
         ThrowIfFailed(channels.Failure);
-        var store = services.GetRequiredService<IOutboxDispatchStore>();
+        var store = services.GetRequiredService<IChannelStateStore>();
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         foreach (var channel in channels.Value.Where(static channel => channel.Current is null))
         {

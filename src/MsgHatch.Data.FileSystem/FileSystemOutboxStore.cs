@@ -18,7 +18,8 @@ namespace MsgHatch.Data.FileSystem;
 /// of all tenants, and <see cref="For"/> gives the tenant store of one key.
 /// </summary>
 // ponytail: rename-based claims suit one machine or a shared folder with atomic rename, use a database store for more throughput
-public sealed class FileSystemOutboxStore : IOutboxDispatchStore
+public sealed class FileSystemOutboxStore
+    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     private const string _statesFolderName = "states";
     private const string _checkLockName = "check.lock";

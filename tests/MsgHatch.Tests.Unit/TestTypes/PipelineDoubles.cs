@@ -59,7 +59,7 @@ public sealed class PipelineDoubles
             .AddSecondTestChannel()
             .AddThirdTestChannel()
             .UseOutboxStore((_, key) => Store(key))
-            .UseOutboxDispatchStore(static _ => Substitute.For<IOutboxDispatchStore>())
+            .UseOutboxDispatchStore(static _ => Substitute.For<IEachOutboxRole>())
             .UseInboxStore((_, key) => Inbox(key))
             .AddMessage("TestEvent", 2, TestJsonContext.Default.TestEvent, m => m
                 .WithRouter((_, key) => Router(key))

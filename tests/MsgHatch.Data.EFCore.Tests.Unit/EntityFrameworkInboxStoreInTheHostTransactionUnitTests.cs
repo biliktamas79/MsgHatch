@@ -19,7 +19,7 @@ public sealed class EntityFrameworkInboxStoreInTheHostTransactionUnitTests : Inb
 
     private EntityFrameworkInboxStoreInTheHostTransactionUnitTests(SqliteTestDatabase database)
         : base(
-            new EntityFrameworkInboxStore(database.Contexts, new MsgHatchJson(TestContentTypes.ARegistry())),
+            StoreRoles.OfInbox(new EntityFrameworkInboxStore(database.Contexts, new MsgHatchJson(TestContentTypes.ARegistry()))),
             (store, key) => new HostSavingInboxStore(store, key, database.NewHostContext),
             _ => new EntityFrameworkInboxStoreTestData(database))
     {
