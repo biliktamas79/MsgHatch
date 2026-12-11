@@ -56,7 +56,16 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
         // Arrange
         const int errorCode = 503;
         const string errorName = "Unavailable";
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, errorCode, errorName, Note: null);
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now,
+            ErrorCode = errorCode,
+            ErrorName = errorName,
+            Note = null,
+        };
 
         // Act
         await Store.SetChannelDownAsync(down, Ct);
@@ -73,7 +82,16 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
     public async Task SetChannelUpAsync_DownChannel_WritesTheDurationOfTheDownStateAsWholeMilliseconds()
     {
         // Arrange
-        await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct);
+        await Store.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now,
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        }, Ct);
 
         // Act
         await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now.AddMinutes(90), Ct);
@@ -104,8 +122,18 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
     {
         // Arrange
         var message = await AddAsync(AMessage(T1));
-        var publishTry = new PublishTry(
-            message.Delivery.Id, 1, Now, Now.AddSeconds(1), PublishOutcome.TransientError, ProviderMessageId: null, 429, "RateLimited", ErrorMessage: null);
+        var publishTry = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now.AddSeconds(1),
+            Outcome = PublishOutcome.TransientError,
+            ProviderMessageId = null,
+            ErrorCode = 429,
+            ErrorName = "RateLimited",
+            ErrorMessage = null,
+        };
         await Store.RecordTryAsync(message, publishTry, Now.AddMinutes(1), Ct);
         var row = await RowOfAsync(message);
 
@@ -173,7 +201,7 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
         await ClaimAsync();
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;

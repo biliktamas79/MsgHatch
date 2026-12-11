@@ -10,7 +10,16 @@ public sealed class ChannelStateUnitTests
     private static readonly DateTime _nowUtc = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private static readonly ChannelDown _down =
-        new(TestChannel.Id, ChannelDownReason.Errors, _nowUtc, _nowUtc.AddSeconds(30), 503, "Unavailable", Note: null);
+        new()
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = _nowUtc,
+            NextCheckAtUtc = _nowUtc.AddSeconds(30),
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        };
 
     private static readonly ChannelState _otherDown = ChannelState.AfterDown(null, _down with { ErrorCode = 429 })!;
 

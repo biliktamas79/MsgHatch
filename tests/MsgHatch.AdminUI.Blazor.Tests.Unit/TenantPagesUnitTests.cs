@@ -13,8 +13,22 @@ namespace MsgHatch.AdminUI.Blazor.Tests.Unit;
 /// <summary>The tenant list page with the pages of the cursor (D377, D394), on the substitutes of <see cref="RegistryPageContext"/>.</summary>
 public sealed class TenantListPageUnitTests : RegistryPageContext
 {
-    private static readonly TenantEntry _north = new(new TenantId("north"), "North shops", null, 2, new DateTime(2029, 12, 31, 0, 0, 0, DateTimeKind.Utc));
-    private static readonly TenantEntry _south = new(new TenantId("a/b"), null, "South", 1, new DateTime(2029, 12, 31, 0, 0, 0, DateTimeKind.Utc));
+    private static readonly TenantEntry _north = new()
+    {
+        Tenant = new TenantId("north"),
+        DisplayName = "North shops",
+        Description = null,
+        Revision = 2,
+        LastModifiedAtUtc = new DateTime(2029, 12, 31, 0, 0, 0, DateTimeKind.Utc),
+    };
+    private static readonly TenantEntry _south = new()
+    {
+        Tenant = new TenantId("a/b"),
+        DisplayName = null,
+        Description = "South",
+        Revision = 1,
+        LastModifiedAtUtc = new DateTime(2029, 12, 31, 0, 0, 0, DateTimeKind.Utc),
+    };
 
     [Fact]
     public void Render_TwoTenants_ShowsARowForEachTenantWithTheEscapedLinkOfItsEditPage()
@@ -30,15 +44,15 @@ public sealed class TenantListPageUnitTests : RegistryPageContext
             ["a/b", "north"],
             cut.FindAll("[data-cell=tenant]").Select(static cell => cell.TextContent)));
         Assert.Equal(["msghatch/tenants/a%2Fb/edit", "msghatch/tenants/north/edit"], cut.FindAll("[data-action=edit]").Select(static link => link.GetAttribute("href")));
-        TenantQueries.Received(1).GetTenantsAsync(new TenantQuery(25, null), Arg.Any<CancellationToken>());
+        TenantQueries.Received(1).GetTenantsAsync(new TenantQuery { Limit = 25, After = null }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public void ClickNextAndPrevious_PageWithACursor_ReadsThePageAfterTheCursorAndThenTheFirstPageAgain()
     {
         // Arrange
-        TenantQueries.GetTenantsAsync(new TenantQuery(25, null), Arg.Any<CancellationToken>()).Returns(Ok(new TenantPage([_north], new TenantId("north"))));
-        TenantQueries.GetTenantsAsync(new TenantQuery(25, new TenantId("north")), Arg.Any<CancellationToken>()).Returns(Ok(new TenantPage([_south], Next: null)));
+        TenantQueries.GetTenantsAsync(new TenantQuery { Limit = 25, After = null }, Arg.Any<CancellationToken>()).Returns(Ok(new TenantPage([_north], new TenantId("north"))));
+        TenantQueries.GetTenantsAsync(new TenantQuery { Limit = 25, After = new TenantId("north") }, Arg.Any<CancellationToken>()).Returns(Ok(new TenantPage([_south], Next: null)));
         var cut = Render<TenantListPage>();
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-row]")));
 
@@ -51,7 +65,7 @@ public sealed class TenantListPageUnitTests : RegistryPageContext
         // Assert
         cut.WaitForAssertion(() => Assert.Equal("north", cut.Find("[data-cell=tenant]").TextContent));
         Assert.Equal(((false, true), "Previous", "Next"), (nextPage, cut.Find("[data-page=newer]").TextContent, cut.Find("[data-page=older]").TextContent));
-        TenantQueries.Received(2).GetTenantsAsync(new TenantQuery(25, null), Arg.Any<CancellationToken>());
+        TenantQueries.Received(2).GetTenantsAsync(new TenantQuery { Limit = 25, After = null }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -71,7 +85,14 @@ public sealed class TenantListPageUnitTests : RegistryPageContext
 /// <summary>The page of a new tenant and the edit page of a tenant (D394, D395), on the substitutes of <see cref="RegistryPageContext"/>.</summary>
 public sealed class TenantEditPageUnitTests : RegistryPageContext
 {
-    private static readonly TenantEntry _stored = new(new TenantId("north"), "North shops", null, 2, new DateTime(2029, 12, 31, 0, 0, 0, DateTimeKind.Utc));
+    private static readonly TenantEntry _stored = new()
+    {
+        Tenant = new TenantId("north"),
+        DisplayName = "North shops",
+        Description = null,
+        Revision = 2,
+        LastModifiedAtUtc = new DateTime(2029, 12, 31, 0, 0, 0, DateTimeKind.Utc),
+    };
 
     public TenantEditPageUnitTests() =>
         TenantQueries.GetTenantAsync(_stored.Tenant, Arg.Any<CancellationToken>()).Returns(Ok(_stored));
@@ -147,7 +168,14 @@ public sealed class TenantEditPageUnitTests : RegistryPageContext
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(("http://localhost/msghatch/tenants/a%2Fb/edit", 0), (Navigation.Uri, question.Invocations.Count)));
-        TenantCommands.Received(1).SaveTenantAsync(new TenantEntry(new TenantId("a/b"), "Shops", null, 0, default), Arg.Any<CancellationToken>());
+        TenantCommands.Received(1).SaveTenantAsync(new TenantEntry
+        {
+            Tenant = new TenantId("a/b"),
+            DisplayName = "Shops",
+            Description = null,
+            Revision = 0,
+            LastModifiedAtUtc = default,
+        }, Arg.Any<CancellationToken>());
     }
 
     [Fact]

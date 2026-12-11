@@ -19,7 +19,7 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
 {
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
 
-    private static readonly RoutingVerificationRequest _request = new([new UserId("1")], ["en", "hu"]);
+    private static readonly RoutingVerificationRequest _request = new() { TestUsers = [new UserId("1")], Languages = ["en", "hu"] };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -153,7 +153,7 @@ public sealed class RoutingVerifierLoggingWrapperUnitTests
 
         // Act
         var report = await scope.ServiceProvider.GetRequiredService<IRoutingVerifier>()
-            .VerifyAsync(new RoutingVerificationRequest([new UserId("1"), new UserId("3")], ["en", "hu"]), Ct);
+            .VerifyAsync(new RoutingVerificationRequest { TestUsers = [new UserId("1"), new UserId("3")], Languages = ["en", "hu"] }, Ct);
 
         // Assert
         Assert.Equal((true, false), (report.Value.Passed > 0, provider.LogRecords().Any(static record => record.ContainsText("@"))));

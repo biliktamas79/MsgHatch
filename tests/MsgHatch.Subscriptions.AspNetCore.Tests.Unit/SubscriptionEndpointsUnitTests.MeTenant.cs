@@ -48,7 +48,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         // Arrange
         var source = ASourceWithOnly(EndpointHost.T2);
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser, services: services => services.AddSingleton(source));
-        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User);
+        var query = new SubscriptionQuery { User = new UserId("1"), Level = SubscriptionLevel.User };
         host.T2Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S6], Next: null)));
 
         // Act
@@ -67,7 +67,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         // Arrange
         var source = ASourceWithOnly(EndpointHost.T2);
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser, services: services => services.AddSingleton(source));
-        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User);
+        var query = new SubscriptionQuery { User = new UserId("1"), Level = SubscriptionLevel.User };
         host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S6], Next: null)));
 
         // Act
@@ -98,7 +98,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User);
+        var query = new SubscriptionQuery { User = new UserId("1"), Level = SubscriptionLevel.User };
         host.T2Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S6], Next: null)));
 
         // Act

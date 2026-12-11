@@ -154,17 +154,17 @@ public sealed class MsgHatchJson
     }
 
     private static PublishTry ReadTry(Guid outgoingMessageId, JsonElement publishTry) =>
-        new(
-            outgoingMessageId,
-            publishTry.GetProperty("tryNumber").GetInt32(),
-            publishTry.GetProperty("startedAtUtc").GetDateTime(),
-            publishTry.GetProperty("finishedAtUtc").GetDateTime(),
-            ValueOf<PublishOutcome>(publishTry.GetProperty("outcome").GetString()!),
-            publishTry.GetProperty("providerMessageId").GetString(),
-            publishTry.GetProperty("errorCode") is { ValueKind: JsonValueKind.Number } errorCode ? errorCode.GetInt32() : null,
-            publishTry.GetProperty("errorName").GetString(),
-            publishTry.GetProperty("errorMessage").GetString())
+        new()
         {
+            OutgoingMessageId = outgoingMessageId,
+            TryNumber = publishTry.GetProperty("tryNumber").GetInt32(),
+            StartedAtUtc = publishTry.GetProperty("startedAtUtc").GetDateTime(),
+            FinishedAtUtc = publishTry.GetProperty("finishedAtUtc").GetDateTime(),
+            Outcome = ValueOf<PublishOutcome>(publishTry.GetProperty("outcome").GetString()!),
+            ProviderMessageId = publishTry.GetProperty("providerMessageId").GetString(),
+            ErrorCode = publishTry.GetProperty("errorCode") is { ValueKind: JsonValueKind.Number } errorCode ? errorCode.GetInt32() : null,
+            ErrorName = publishTry.GetProperty("errorName").GetString(),
+            ErrorMessage = publishTry.GetProperty("errorMessage").GetString(),
             ProviderResponse = publishTry.TryGetProperty("providerResponse", out var providerResponse) ? providerResponse.GetString() : null,
         };
 
@@ -428,18 +428,20 @@ public sealed class MsgHatchJson
         writer.WriteString("tenant", tenant?.Value);
 
     private static DeliveryState ReadDelivery(JsonElement delivery) =>
-        new(
-            delivery.GetProperty("id").GetGuid(),
-            ValueOf<DeliveryStatus>(delivery.GetProperty("status").GetString()!),
-            delivery.GetProperty("tryCount").GetInt32(),
-            delivery.GetProperty("maxTryCount").GetInt32(),
-            delivery.GetProperty("createdAtUtc").GetDateTime(),
-            ReadTime(delivery.GetProperty("lastTryAtUtc")),
-            delivery.GetProperty("nextTryAtUtc").GetDateTime(),
-            ReadTime(delivery.GetProperty("leaseUntilUtc")),
-            ReadTime(delivery.GetProperty("expiresAtUtc")),
-            delivery.GetProperty("lastError").GetString(),
-            ClaimCountOf(delivery));
+        new()
+        {
+            Id = delivery.GetProperty("id").GetGuid(),
+            Status = ValueOf<DeliveryStatus>(delivery.GetProperty("status").GetString()!),
+            TryCount = delivery.GetProperty("tryCount").GetInt32(),
+            MaxTryCount = delivery.GetProperty("maxTryCount").GetInt32(),
+            CreatedAtUtc = delivery.GetProperty("createdAtUtc").GetDateTime(),
+            LastTryAtUtc = ReadTime(delivery.GetProperty("lastTryAtUtc")),
+            NextTryAtUtc = delivery.GetProperty("nextTryAtUtc").GetDateTime(),
+            LeaseUntilUtc = ReadTime(delivery.GetProperty("leaseUntilUtc")),
+            ExpiresAtUtc = ReadTime(delivery.GetProperty("expiresAtUtc")),
+            LastError = delivery.GetProperty("lastError").GetString(),
+            ClaimCount = ClaimCountOf(delivery),
+        };
 
     /// <summary>A document of an earlier version has no claim count, and reads as 0, so the schema version stays 1 (D515).</summary>
     private static int ClaimCountOf(JsonElement delivery) =>

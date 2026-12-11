@@ -81,7 +81,7 @@ public sealed class TenantApiClientExtensionsUnitTests
         var commands = scope.ServiceProvider.GetRequiredService<ITenantCommands>();
 
         // Act
-        await queries.GetTenantsAsync(new TenantQuery(Limit: 20, After: new TenantId("a/b")), Ct);
+        await queries.GetTenantsAsync(new TenantQuery { Limit = 20, After = new TenantId("a/b") }, Ct);
         await commands.DeleteTenantAsync(new TenantId("Zürich 1"), Ct);
 
         // Assert
@@ -105,7 +105,7 @@ public sealed class TenantApiClientExtensionsUnitTests
         // Act
         FailureType?[] errors =
         [
-            (await queries.GetTenantsAsync(new TenantQuery(Limit: 501), Ct)).Failure?.Type,
+            (await queries.GetTenantsAsync(new TenantQuery { Limit = 501 }, Ct)).Failure?.Type,
             (await queries.GetTenantAsync(default, Ct)).Failure?.Type,
             (await commands.SaveTenantAsync(TenantTestHost.AnEntry("north", revision: -1), Ct)).Failure?.Type,
             (await ofATenant.DeleteTenantAsync(new TenantId("north"), Ct))?.Type,

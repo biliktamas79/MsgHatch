@@ -250,10 +250,14 @@ public sealed class SqliteInboxStore : IInboxDispatchStore
     }
 
     private static ReceivedMessageSummary SummaryOf(SqliteDataReader row) =>
-        new(
-            SqliteValues.DeliveryOf(row), SqliteValues.ParseTenant(row.GetString(_firstSummaryColumn)),
-            new MessageType(row.GetString(_firstSummaryColumn + 1)), row.GetInt32(_firstSummaryColumn + 2),
-            (MessageFlags)row.GetInt64(_firstSummaryColumn + 3));
+        new()
+        {
+            Delivery = SqliteValues.DeliveryOf(row),
+            Tenant = SqliteValues.ParseTenant(row.GetString(_firstSummaryColumn)),
+            Type = new MessageType(row.GetString(_firstSummaryColumn + 1)),
+            ContentVersion = row.GetInt32(_firstSummaryColumn + 2),
+            Flags = (MessageFlags)row.GetInt64(_firstSummaryColumn + 3),
+        };
 
     private sealed class TenantStore(SqliteInboxStore store, TenantKey key) : IInboxStore
     {

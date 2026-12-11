@@ -11,9 +11,14 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         string row, string? type, string? company, SubscriptionLevel? level, int limit, int? after, string expected)
     {
         // Arrange
-        var query = new SubscriptionQuery(
-            type is null ? null : new MessageType(type), company is null ? null : new CompanyId(company), Level: level, Limit: limit,
-            After: after is { } label ? Scenario.LabelId(label) : null);
+        var query = new SubscriptionQuery
+        {
+            Type = type is null ? null : new MessageType(type),
+            Company = company is null ? null : new CompanyId(company),
+            Level = level,
+            Limit = limit,
+            After = after is { } label ? Scenario.LabelId(label) : null,
+        };
 
         // Act
         var counts = await SeededStore.CountAsync(query, Ct);

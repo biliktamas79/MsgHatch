@@ -34,7 +34,13 @@ internal static class DeliveryRequestValues
         var status = Optional(query, DeliveryApiRoutes.Query.Status, EnumOf<DeliveryStatus>);
         var includeTest = Optional(query, DeliveryApiRoutes.Query.IncludeTest, BoolOf);
         return from.Failure ?? to.Failure ?? status.Failure ?? includeTest.Failure
-            ?? (FailureOr<TrafficQuery>)new TrafficQuery(from.Value, to.Value, status.Value, includeTest.Value ?? false);
+            ?? (FailureOr<TrafficQuery>)new TrafficQuery
+            {
+                CreatedFromUtc = from.Value,
+                CreatedToUtc = to.Value,
+                Status = status.Value,
+                IncludeTest = includeTest.Value ?? false,
+            };
     }
 
     public static FailureOr<InboxQuery> InboxQueryOf(IQueryCollection query)
@@ -56,8 +62,16 @@ internal static class DeliveryRequestValues
     public static FailureOr<InboxQuery> InboxQueryOf(InboxFilterRequest body)
     {
         var type = Optional(body.MessageType, MessageTypeOf);
-        return type.Failure ?? (FailureOr<InboxQuery>)new InboxQuery(
-            body.Ids, body.Status, type.Value, Utc(body.CreatedFromUtc), Utc(body.CreatedToUtc), Utc(body.DueBeforeUtc), body.IncludeTest);
+        return type.Failure ?? (FailureOr<InboxQuery>)new InboxQuery
+        {
+            Ids = body.Ids,
+            Status = body.Status,
+            Type = type.Value,
+            CreatedFromUtc = Utc(body.CreatedFromUtc),
+            CreatedToUtc = Utc(body.CreatedToUtc),
+            DueBeforeUtc = Utc(body.DueBeforeUtc),
+            IncludeTest = body.IncludeTest,
+        };
     }
 
     public static FailureOr<OutboxQuery> OutboxQueryOf(OutboxFilterRequest body)
@@ -65,9 +79,19 @@ internal static class DeliveryRequestValues
         var type = Optional(body.MessageType, MessageTypeOf);
         var channel = Optional(body.Channel, ChannelOf);
         var target = TargetOf(body.TargetKind?.ToString(), body.TargetId);
-        return type.Failure ?? channel.Failure ?? target.Failure ?? (FailureOr<OutboxQuery>)new OutboxQuery(
-            body.Ids, body.Status, type.Value, channel.Value, target.Value, body.SourceMessageId, Utc(body.CreatedFromUtc),
-            Utc(body.CreatedToUtc), Utc(body.DueBeforeUtc), body.IncludeTest);
+        return type.Failure ?? channel.Failure ?? target.Failure ?? (FailureOr<OutboxQuery>)new OutboxQuery
+        {
+            Ids = body.Ids,
+            Status = body.Status,
+            Type = type.Value,
+            Channel = channel.Value,
+            Target = target.Value,
+            SourceMessageId = body.SourceMessageId,
+            CreatedFromUtc = Utc(body.CreatedFromUtc),
+            CreatedToUtc = Utc(body.CreatedToUtc),
+            DueBeforeUtc = Utc(body.DueBeforeUtc),
+            IncludeTest = body.IncludeTest,
+        };
     }
 
     /// <summary>A time of a body in UTC. A time with no zone is UTC.</summary>
@@ -182,9 +206,34 @@ internal static class DeliveryRequestValues
         IReadOnlyList<Guid>? Ids, DeliveryStatus? Status, MessageType? Type, DateTime? CreatedFromUtc, DateTime? CreatedToUtc,
         DateTime? DueBeforeUtc, bool IncludeTest, int Limit, MessageCursor? After)
     {
-        public InboxQuery ToInbox() => new(Ids, Status, Type, CreatedFromUtc, CreatedToUtc, DueBeforeUtc, IncludeTest, Limit, After);
+        public InboxQuery ToInbox() => new()
+        {
+            Ids = Ids,
+            Status = Status,
+            Type = Type,
+            CreatedFromUtc = CreatedFromUtc,
+            CreatedToUtc = CreatedToUtc,
+            DueBeforeUtc = DueBeforeUtc,
+            IncludeTest = IncludeTest,
+            Limit = Limit,
+            After = After,
+        };
 
         public OutboxQuery ToOutbox(ChannelId? channel, DeliveryTarget? target, Guid? sourceMessageId) =>
-            new(Ids, Status, Type, channel, target, sourceMessageId, CreatedFromUtc, CreatedToUtc, DueBeforeUtc, IncludeTest, Limit, After);
+            new()
+            {
+                Ids = Ids,
+                Status = Status,
+                Type = Type,
+                Channel = channel,
+                Target = target,
+                SourceMessageId = sourceMessageId,
+                CreatedFromUtc = CreatedFromUtc,
+                CreatedToUtc = CreatedToUtc,
+                DueBeforeUtc = DueBeforeUtc,
+                IncludeTest = IncludeTest,
+                Limit = Limit,
+                After = After,
+            };
     }
 }

@@ -60,7 +60,14 @@ public static class ExampleStartup
             var stored = await queries.GetTenantAsync(tenant, ct);
             if (stored.IsFailure && stored.Failure!.Type == FailureTypes.NotFound)
             {
-                ThrowIfFailed((await commands.SaveTenantAsync(new TenantEntry(tenant, $"Tenant {name}", "A tenant of the traffic simulator.", 0, default), ct)).Failure);
+                ThrowIfFailed((await commands.SaveTenantAsync(new TenantEntry
+                {
+                    Tenant = tenant,
+                    DisplayName = $"Tenant {name}",
+                    Description = "A tenant of the traffic simulator.",
+                    Revision = 0,
+                    LastModifiedAtUtc = default,
+                }, ct)).Failure);
             }
             else
             {
@@ -106,7 +113,7 @@ public static class ExampleStartup
         ArgumentNullException.ThrowIfNull(services);
         await using var scope = services.CreateAsyncScope();
         var report = await scope.ServiceProvider.GetRequiredService<IRoutingVerifier>()
-            .VerifyAsync(new RoutingVerificationRequest([UserId.From(1), UserId.From(3)], ["en", "hu"]), ct);
+            .VerifyAsync(new RoutingVerificationRequest { TestUsers = [UserId.From(1), UserId.From(3)], Languages = ["en", "hu"] }, ct);
         ThrowIfFailed(report.Failure);
         LogReport(services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(ExampleStartup).FullName!), report.Value);
         return report.Value;
@@ -181,7 +188,16 @@ public static class ExampleStartup
             [
                 (DownForErrors(channel, nowUtc.AddDays(-40)), TimeSpan.FromHours(2)),
                 (DownForErrors(channel, nowUtc.AddDays(-12)), TimeSpan.FromMinutes(45)),
-                (new ChannelDown(channel, ChannelDownReason.Operator, nowUtc.AddDays(-5), NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "Example maintenance"),
+                (new ChannelDown
+                {
+                    Channel = channel,
+                    Reason = ChannelDownReason.Operator,
+                    SinceUtc = nowUtc.AddDays(-5),
+                    NextCheckAtUtc = null,
+                    ErrorCode = null,
+                    ErrorName = null,
+                    Note = "Example maintenance",
+                },
                     TimeSpan.FromHours(3)),
                 (DownForErrors(channel, nowUtc.AddHours(-26)), TimeSpan.FromMinutes(7)),
             ]
@@ -189,7 +205,16 @@ public static class ExampleStartup
             : [];
 
     private static ChannelDown DownForErrors(ChannelId channel, DateTime sinceUtc) =>
-        new(channel, ChannelDownReason.Errors, sinceUtc, sinceUtc.AddSeconds(30), FailureTypes.Unavailable.Code, FailureTypes.Unavailable.Name, Note: null);
+        new()
+        {
+            Channel = channel,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = sinceUtc,
+            NextCheckAtUtc = sinceUtc.AddSeconds(30),
+            ErrorCode = FailureTypes.Unavailable.Code,
+            ErrorName = FailureTypes.Unavailable.Name,
+            Note = null,
+        };
 
     private static MessageContext NewContext() => new(Guid.NewGuid());
 

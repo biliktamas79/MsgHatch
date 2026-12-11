@@ -36,8 +36,6 @@ MsgHatch.Channels.Email.EmailMessage.Bcc.get -> System.Collections.Generic.IRead
 MsgHatch.Channels.Email.EmailMessage.Bcc.init -> void
 MsgHatch.Channels.Email.EmailMessage.Cc.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>?
 MsgHatch.Channels.Email.EmailMessage.Cc.init -> void
-MsgHatch.Channels.Email.EmailMessage.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>! To, out string! Subject, out string? HtmlBody, out string? TextBody, out MsgHatch.Channels.Email.EmailAddress? From, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Cc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Bcc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? ReplyTo) -> void
-MsgHatch.Channels.Email.EmailMessage.EmailMessage(System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>! To, string! Subject, string? HtmlBody, string? TextBody = null, MsgHatch.Channels.Email.EmailAddress? From = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Cc = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? Bcc = null, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAddress!>? ReplyTo = null) -> void
 MsgHatch.Channels.Email.EmailMessage.Equals(MsgHatch.Channels.Email.EmailMessage? other) -> bool
 MsgHatch.Channels.Email.EmailMessage.From.get -> MsgHatch.Channels.Email.EmailAddress?
 MsgHatch.Channels.Email.EmailMessage.From.init -> void
@@ -88,3 +86,4 @@ static MsgHatch.Channels.Email.EmailMessage.operator !=(MsgHatch.Channels.Email.
 static MsgHatch.Channels.Email.EmailMessage.operator ==(MsgHatch.Channels.Email.EmailMessage? left, MsgHatch.Channels.Email.EmailMessage? right) -> bool
 static readonly MsgHatch.Channels.Email.EmailChannel.Descriptor -> MsgHatch.Domain.Routing.ChannelDescriptor<MsgHatch.Channels.Email.EmailChannelSettings!>!
 static readonly MsgHatch.Channels.Email.EmailChannel.Id -> MsgHatch.Domain.Identity.ChannelId
+MsgHatch.Channels.Email.EmailMessage.EmailMessage() -> void

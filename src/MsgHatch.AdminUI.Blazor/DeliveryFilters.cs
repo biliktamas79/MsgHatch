@@ -59,9 +59,21 @@ internal sealed class DeliveryFilters
         var source = Optional<Guid>(Source, static text => Guid.TryParse(text, out var id) ? id : Invalid("The source message must be a GUID, the id of a received message."));
         return (status.Failure ?? type.Failure ?? channel.Failure ?? target.Failure ?? source.Failure) is { } invalid
             ? invalid
-            : new OutboxQuery(
-                Ids: null, status.Value, type.Value, channel.Value, target.Value, source.Value, CreatedFromUtc, CreatedToUtc,
-                DueBeforeUtc: null, IncludeTest, limit, after);
+            : new OutboxQuery
+            {
+                Ids = null,
+                Status = status.Value,
+                Type = type.Value,
+                Channel = channel.Value,
+                Target = target.Value,
+                SourceMessageId = source.Value,
+                CreatedFromUtc = CreatedFromUtc,
+                CreatedToUtc = CreatedToUtc,
+                DueBeforeUtc = null,
+                IncludeTest = IncludeTest,
+                Limit = limit,
+                After = after,
+            };
     }
 
     /// <summary>Gives the query of the inbox with a limit and a cursor, from the status, the message type, the times, and the test flag.</summary>
@@ -71,14 +83,31 @@ internal sealed class DeliveryFilters
         var type = Optional(Type, MessageType.Create);
         return (status.Failure ?? type.Failure) is { } invalid
             ? invalid
-            : new InboxQuery(Ids: null, status.Value, type.Value, CreatedFromUtc, CreatedToUtc, DueBeforeUtc: null, IncludeTest, limit, after);
+            : new InboxQuery
+            {
+                Ids = null,
+                Status = status.Value,
+                Type = type.Value,
+                CreatedFromUtc = CreatedFromUtc,
+                CreatedToUtc = CreatedToUtc,
+                DueBeforeUtc = null,
+                IncludeTest = IncludeTest,
+                Limit = limit,
+                After = after,
+            };
     }
 
     /// <summary>Gives the query of the traffic from the status, the times, and the test flag.</summary>
     public FailureOr<TrafficQuery> ToTrafficQuery()
     {
         var status = Optional(Status, StatusOf);
-        return status.Failure is { } invalid ? invalid : new TrafficQuery(CreatedFromUtc, CreatedToUtc, status.Value, IncludeTest);
+        return status.Failure is { } invalid ? invalid : new TrafficQuery
+        {
+            CreatedFromUtc = CreatedFromUtc,
+            CreatedToUtc = CreatedToUtc,
+            Status = status.Value,
+            IncludeTest = IncludeTest,
+        };
     }
 
     private static DateTime? TimeOf(string? text) =>

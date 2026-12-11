@@ -120,7 +120,7 @@ public sealed class NotificationHistoryUnitTests : IAsyncLifetime
         await using (var scope = _host.Provider.CreateAsyncScope())
         {
             var commands = scope.ServiceProvider.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.For(_north));
-            Assert.False((await commands.CancelOutgoingAsync(new OutboxQuery(Ids: [cancelled]), Ct)).IsFailure);
+            Assert.False((await commands.CancelOutgoingAsync(new OutboxQuery { Ids = [cancelled] }, Ct)).IsFailure);
         }
 
         // Act
@@ -170,7 +170,7 @@ public sealed class NotificationHistoryUnitTests : IAsyncLifetime
     {
         await using var scope = _host.Provider.CreateAsyncScope();
         var page = await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(TenantKey.For(_north)).GetOutgoingMessagesAsync(
-            new OutboxQuery(Type: new MessageType(messageType), Channel: SignalRChannel.Id, Target: target), Ct);
+            new OutboxQuery { Type = new MessageType(messageType), Channel = SignalRChannel.Id, Target = target }, Ct);
         return Assert.Single(page.Value.Items).Delivery.Id;
     }
 

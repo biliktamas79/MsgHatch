@@ -143,7 +143,13 @@ public sealed class TrafficHistoryUnitTests
     {
         // Arrange
         var history = new TrafficHistory();
-        Array.ForEach([.. Enumerable.Range(0, 7).Select(static second => ASecond(second, Tries(normal: 2), [new ReceivedTraffic("A", false, 1, 0)]))], history.Add);
+        Array.ForEach([.. Enumerable.Range(0, 7).Select(static second => ASecond(second, Tries(normal: 2), [new ReceivedTraffic
+        {
+            MessageType = "A",
+            Test = false,
+            Processed = 1,
+            FailedTries = 0,
+        }]))], history.Add);
 
         // Act
         var latest = history.Latest;
@@ -239,12 +245,12 @@ public sealed class TrafficHistoryUnitTests
 
     private static IReadOnlyList<OutgoingTraffic> Tries(int normal, int test = 0) =>
     [
-        new OutgoingTraffic("A", "Email", PublishOutcome.Succeeded, false, normal),
-        .. test > 0 ? [new OutgoingTraffic("A", "Email", PublishOutcome.Suppressed, true, test)] : Array.Empty<OutgoingTraffic>(),
+        new OutgoingTraffic { MessageType = "A", Channel = "Email", Outcome = PublishOutcome.Succeeded, Test = false, Tries = normal },
+        .. test > 0 ? [new OutgoingTraffic { MessageType = "A", Channel = "Email", Outcome = PublishOutcome.Suppressed, Test = true, Tries = test }] : Array.Empty<OutgoingTraffic>(),
     ];
 
     private static TrafficSecond ASecond(int second, IReadOnlyList<OutgoingTraffic>? outgoing = null, IReadOnlyList<ReceivedTraffic>? received = null) =>
-        new("north", Company: null, _start.AddSeconds(second), received ?? [], outgoing ?? []);
+        new() { Tenant = "north", Company = null, SecondUtc = _start.AddSeconds(second), Received = received ?? [], Outgoing = outgoing ?? [] };
 
     private static List<(double X, double Width, double NormalY, double NormalHeight, double TestY, double TestHeight)> Geometry(IReadOnlyList<TrafficBar> bars) =>
         [.. bars.Select(static bar => (bar.X, bar.Width, bar.NormalY, bar.NormalHeight, bar.TestY, bar.TestHeight))];

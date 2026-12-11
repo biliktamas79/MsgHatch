@@ -168,7 +168,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
             $"{Type.Name}..subject.txt", "1Bad.en.subject.txt", $"{Type.Name}.en%2.subject.txt");
 
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Scope: "junk"), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Scope = "junk" }, Ct);
 
         // Assert
         Assert.Equal([kept.Value], entries.Value);
@@ -183,7 +183,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         folder.Write($"{Type.Name}.en.subject.txt", "Junk", DateTime.UnixEpoch, Path.Combine(folder.Root, "Initech"));
 
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Type), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Type = Type }, Ct);
 
         // Assert
         Assert.Equal([company.Value], entries.Value);
@@ -196,7 +196,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         var store = new FileSystemTemplateStore(Path.Combine(folder.Parent, "missing"));
 
         // Act
-        var entries = await store.ListAsync(new TemplateQuery(), Ct);
+        var entries = await store.ListAsync(new TemplateQuery {  }, Ct);
 
         // Assert
         Assert.Empty(entries.Value);
@@ -209,7 +209,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         await Store.SaveAsync(ALookup(), "No company", 0, Ct);
 
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Type, string.Empty), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Type = Type, Scope = string.Empty }, Ct);
 
         // Assert
         Assert.Empty(entries.Value);
@@ -225,7 +225,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         using var denial = new ListingDenial(new DirectoryInfo(Path.Combine(folder.Root, "unlisted")));
 
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Scope: "unlisted"), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Scope = "unlisted" }, Ct);
 
         // Assert
         Assert.Equal(503, entries.Failure?.Type.Code);

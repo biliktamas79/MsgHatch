@@ -38,7 +38,14 @@ internal sealed record CachedTenant(string Tenant, string? DisplayName, string? 
     public static CachedTenant From(TenantEntry entry) =>
         new(entry.Tenant.Value, entry.DisplayName, entry.Description, entry.Revision, entry.LastModifiedAtUtc);
 
-    public TenantEntry ToEntry() => new(new TenantId(Tenant), DisplayName, Description, Revision, LastModifiedAtUtc);
+    public TenantEntry ToEntry() => new()
+    {
+        Tenant = new TenantId(Tenant),
+        DisplayName = DisplayName,
+        Description = Description,
+        Revision = Revision,
+        LastModifiedAtUtc = LastModifiedAtUtc,
+    };
 }
 
 /// <summary>The JSON type information of <see cref="TenantCacheFormat"/>. Names are camelCase (D23).</summary>

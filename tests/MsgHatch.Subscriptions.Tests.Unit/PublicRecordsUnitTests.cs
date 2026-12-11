@@ -15,7 +15,11 @@ public sealed class PublicRecordsUnitTests
         { "company", TestSubscriptions.ACompany(email: "admin@acme.example"), TestSubscriptions.ACompany(email: "admin@acme.example") },
         { "user", TestSubscriptions.AUser(email: "user@acme.example"), TestSubscriptions.AUser(email: "user@acme.example") },
         { "page", new SubscriptionPage([TestSubscriptions.A(_id)], null), new SubscriptionPage([TestSubscriptions.A(_id)], null) },
-        { "verification request", new RoutingVerificationRequest([new UserId("1")], ["en"]), new RoutingVerificationRequest([new UserId("1")], ["en"]) },
+        { "verification request", new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["en"] }, new RoutingVerificationRequest
+        {
+            TestUsers = [new UserId("1")],
+            Languages = ["en"],
+        } },
         { "recipients", SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]), SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]) },
     };
 

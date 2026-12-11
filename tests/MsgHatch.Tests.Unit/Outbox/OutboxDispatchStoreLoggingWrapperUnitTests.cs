@@ -214,8 +214,24 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         // Arrange
         IReadOnlyList<MessageCount> rows =
         [
-            new(new MessageType("TestEvent"), TestChannel.Id, DeliveryStatus.Pending, Test: false, 2, TestMessages.CreatedAtUtc),
-            new(new MessageType("TestEvent"), TestChannel.Id, DeliveryStatus.Done, Test: true, 1, null),
+            new()
+            {
+                Type = new MessageType("TestEvent"),
+                Channel = TestChannel.Id,
+                Status = DeliveryStatus.Pending,
+                Test = false,
+                Count = 2,
+                OldestDueAtUtc = TestMessages.CreatedAtUtc,
+            },
+            new()
+            {
+                Type = new MessageType("TestEvent"),
+                Channel = TestChannel.Id,
+                Status = DeliveryStatus.Done,
+                Test = true,
+                Count = 1,
+                OldestDueAtUtc = null,
+            },
         ];
         var inner = AStoreOf(error: null);
         inner.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue(rows)));
@@ -223,11 +239,11 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var store = provider.GetRequiredService<IOutboxDispatchStore>();
 
         // Act
-        var counts = await store.CountAsync(new TrafficQuery(), Ct);
+        var counts = await store.CountAsync(new TrafficQuery {  }, Ct);
 
         // Assert
         Assert.Same(rows, counts.Value);
-        _ = inner.Received(1).CountAsync(new TrafficQuery(), Ct);
+        _ = inner.Received(1).CountAsync(new TrafficQuery {  }, Ct);
     }
 
     [Fact]
@@ -431,10 +447,30 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         new(FailureTypes.Unavailable, "SqliteException (19)", new InvalidOperationException("The text of the provider."));
 
     private static ChannelDown APause(string note) =>
-        new(TestChannel.Id, ChannelDownReason.Operator, TestMessages.CreatedAtUtc, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);
+        new()
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = TestMessages.CreatedAtUtc,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = note,
+        };
 
     private static PublishTry ATry(OutgoingMessage message) =>
-        new(message.Delivery.Id, 1, TestMessages.CreatedAtUtc, TestMessages.CreatedAtUtc, PublishOutcome.Succeeded, "provider-1", null, null, null);
+        new()
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = TestMessages.CreatedAtUtc,
+            FinishedAtUtc = TestMessages.CreatedAtUtc,
+            Outcome = PublishOutcome.Succeeded,
+            ProviderMessageId = "provider-1",
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
 
     private static async Task<Failure?> CallAsync(IOutboxDispatchStore store, string member, OutgoingMessage message)
     {
@@ -448,7 +484,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             nameof(IOutboxDispatchStore.SetChannelUpAsync) => (await store.SetChannelUpAsync(TestChannel.Id, reason: null, now, Ct)).Failure,
             nameof(IOutboxDispatchStore.GetChannelStatesAsync) => (await store.GetChannelStatesAsync(now, Ct)).Failure,
             nameof(IOutboxDispatchStore.TryStartChannelCheckAsync) => (await store.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Failure,
-            nameof(IOutboxDispatchStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Failure,
+            nameof(IOutboxDispatchStore.CountAsync) => (await store.CountAsync(new TrafficQuery {  }, Ct)).Failure,
             nameof(IOutboxDispatchStore.CheckHealthAsync) => await store.CheckHealthAsync(Ct),
             nameof(IOutboxDispatchStore.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
             _ => (await store.PurgeAsync(now, 10, Ct)).Failure,
@@ -484,7 +520,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
                 _ = inner.Received(1).TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct);
                 break;
             case nameof(IOutboxDispatchStore.CountAsync):
-                _ = inner.Received(1).CountAsync(new TrafficQuery(), Ct);
+                _ = inner.Received(1).CountAsync(new TrafficQuery {  }, Ct);
                 break;
             case nameof(IOutboxDispatchStore.CheckHealthAsync):
                 _ = inner.Received(1).CheckHealthAsync(Ct);

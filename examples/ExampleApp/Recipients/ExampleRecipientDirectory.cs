@@ -60,7 +60,12 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
             command.Parameters.AddWithValue("$id", id);
             await using var reader = await command.ExecuteReaderAsync(ct);
             return await reader.ReadAsync(ct)
-                ? new CompanyProfile(CompanyId.From(reader.GetInt32(0)), reader.GetString(1), AddressesOf(reader, 2))
+                ? new CompanyProfile
+                {
+                    Id = CompanyId.From(reader.GetInt32(0)),
+                    DefaultLanguage = reader.GetString(1),
+                    Addresses = AddressesOf(reader, 2),
+                }
                 : null;
         }, ct);
     }
@@ -123,9 +128,13 @@ public sealed class ExampleRecipientDirectory(TenantKey key, IOptions<SqliteStor
             var users = new List<UserProfile>();
             while (await reader.ReadAsync(ct))
             {
-                users.Add(new UserProfile(
-                    UserId.From(reader.GetInt32(0)), reader.IsDBNull(1) ? null : CompanyId.From(reader.GetInt32(1)), reader.GetString(2),
-                    AddressesOf(reader, 3)));
+                users.Add(new UserProfile
+                {
+                    Id = UserId.From(reader.GetInt32(0)),
+                    Company = reader.IsDBNull(1) ? null : CompanyId.From(reader.GetInt32(1)),
+                    UiLanguage = reader.GetString(2),
+                    Addresses = AddressesOf(reader, 3),
+                });
             }
 
             return users;

@@ -8,24 +8,46 @@ namespace MsgHatch.Domain.Dispatch;
 /// state of the channel changes, and the latest row of a channel is its current state. A channel with no row is up. All times
 /// are UTC.
 /// </summary>
-/// <param name="Channel">The channel.</param>
-/// <param name="Version">The version of the row: 1 for the first row of the channel, and the version of the previous row plus 1.</param>
-/// <param name="Kind">Up or down.</param>
-/// <param name="SinceUtc">The start of the state.</param>
-/// <param name="PreviousKind">The kind of the previous row of the channel, or null for the version 1.</param>
-/// <param name="PreviousDuration">
-/// The time since the start of the previous row of the channel, in whole milliseconds, 0 for a negative difference, or null
-/// for the version 1.
-/// </param>
-/// <param name="Reason">Why the channel is down, only for <see cref="ChannelStateKind.Down"/>.</param>
-/// <param name="NextCheckAtUtc">The time of the next health check, only for the reason <see cref="ChannelDownReason.Errors"/>.</param>
-/// <param name="ErrorCode">The code of the last transient error, only for the reason <see cref="ChannelDownReason.Errors"/>.</param>
-/// <param name="ErrorName">The name of the last transient error, only for the reason <see cref="ChannelDownReason.Errors"/>.</param>
-/// <param name="Note">The text of the person, only for the reason <see cref="ChannelDownReason.Operator"/>.</param>
-public sealed record ChannelState(
-    ChannelId Channel, int Version, ChannelStateKind Kind, DateTime SinceUtc, ChannelStateKind? PreviousKind, TimeSpan? PreviousDuration,
-    ChannelDownReason? Reason, DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note)
+public sealed record ChannelState
 {
+    /// <summary>The channel.</summary>
+    public required ChannelId Channel { get; init; }
+
+    /// <summary>
+    /// The version of the row: 1 for the first row of the channel, and the version of the previous row plus 1.
+    /// </summary>
+    public required int Version { get; init; }
+
+    /// <summary>Up or down.</summary>
+    public required ChannelStateKind Kind { get; init; }
+
+    /// <summary>The start of the state.</summary>
+    public required DateTime SinceUtc { get; init; }
+
+    /// <summary>The kind of the previous row of the channel, or null for the version 1.</summary>
+    public required ChannelStateKind? PreviousKind { get; init; }
+
+    /// <summary>
+    /// The time since the start of the previous row of the channel, in whole milliseconds, 0 for a negative difference, or
+    /// null for the version 1.
+    /// </summary>
+    public required TimeSpan? PreviousDuration { get; init; }
+
+    /// <summary>Why the channel is down, only for <see cref="ChannelStateKind.Down"/>.</summary>
+    public required ChannelDownReason? Reason { get; init; }
+
+    /// <summary>The time of the next health check, only for the reason <see cref="ChannelDownReason.Errors"/>.</summary>
+    public required DateTime? NextCheckAtUtc { get; init; }
+
+    /// <summary>The code of the last transient error, only for the reason <see cref="ChannelDownReason.Errors"/>.</summary>
+    public required int? ErrorCode { get; init; }
+
+    /// <summary>The name of the last transient error, only for the reason <see cref="ChannelDownReason.Errors"/>.</summary>
+    public required string? ErrorName { get; init; }
+
+    /// <summary>The text of the person, only for the reason <see cref="ChannelDownReason.Operator"/>.</summary>
+    public required string? Note { get; init; }
+
     /// <summary>The window of the channel history of the registry queries and the admin pages (D278, D279).</summary>
     public static readonly TimeSpan HistoryWindow = TimeSpan.FromDays(30);
 
@@ -36,7 +58,16 @@ public sealed record ChannelState(
     /// <returns>The down state, or null for an <see cref="ChannelStateKind.Up"/> row.</returns>
     public ChannelDown? ToDown() =>
         Kind == ChannelStateKind.Down && Reason is { } reason
-            ? new ChannelDown(Channel, reason, SinceUtc, NextCheckAtUtc, ErrorCode, ErrorName, Note)
+            ? new ChannelDown
+            {
+                Channel = Channel,
+                Reason = reason,
+                SinceUtc = SinceUtc,
+                NextCheckAtUtc = NextCheckAtUtc,
+                ErrorCode = ErrorCode,
+                ErrorName = ErrorName,
+                Note = Note,
+            }
             : null;
 
     /// <summary>
@@ -52,9 +83,20 @@ public sealed record ChannelState(
         ArgumentNullException.ThrowIfNull(down);
         var unchanged = latest is { Kind: ChannelStateKind.Down }
             && (down.Reason == ChannelDownReason.Errors || latest.Reason == ChannelDownReason.Operator);
-        return unchanged ? null : new ChannelState(
-            down.Channel, VersionAfter(latest), ChannelStateKind.Down, down.SinceUtc, latest?.Kind, DurationSince(latest, down.SinceUtc),
-            down.Reason, down.NextCheckAtUtc, down.ErrorCode, down.ErrorName, down.Note);
+        return unchanged ? null : new ChannelState
+        {
+            Channel = down.Channel,
+            Version = VersionAfter(latest),
+            Kind = ChannelStateKind.Down,
+            SinceUtc = down.SinceUtc,
+            PreviousKind = latest?.Kind,
+            PreviousDuration = DurationSince(latest, down.SinceUtc),
+            Reason = down.Reason,
+            NextCheckAtUtc = down.NextCheckAtUtc,
+            ErrorCode = down.ErrorCode,
+            ErrorName = down.ErrorName,
+            Note = down.Note,
+        };
     }
 
     /// <summary>Gives the row that an up change adds after the latest row: only on a down channel with the given reason.</summary>
@@ -65,8 +107,20 @@ public sealed record ChannelState(
     /// <returns>The row to add, or null when the state does not change.</returns>
     public static ChannelState? AfterUp(ChannelState? latest, ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc) =>
         latest is { Kind: ChannelStateKind.Down } && (reason is null || latest.Reason == reason)
-            ? new ChannelState(
-                channel, VersionAfter(latest), ChannelStateKind.Up, upAtUtc, latest.Kind, DurationSince(latest, upAtUtc), null, null, null, null, null)
+            ? new ChannelState
+            {
+                Channel = channel,
+                Version = VersionAfter(latest),
+                Kind = ChannelStateKind.Up,
+                SinceUtc = upAtUtc,
+                PreviousKind = latest.Kind,
+                PreviousDuration = DurationSince(latest, upAtUtc),
+                Reason = null,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = null,
+            }
             : null;
 
     /// <summary>

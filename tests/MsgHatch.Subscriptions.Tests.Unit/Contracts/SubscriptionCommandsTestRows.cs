@@ -19,7 +19,16 @@ public static class SubscriptionCommandsTestRows
         SubscriptionKind kind = SubscriptionKind.Channel,
         SubscriptionRecipients? recipients = null,
         bool mandatory = false) =>
-        new(owner, new MessageType(type), kind, channel, settings, recipients, mandatory);
+        new()
+        {
+            Owner = owner,
+            Type = new MessageType(type),
+            Kind = kind,
+            Channel = channel,
+            Settings = settings,
+            Recipients = recipients,
+            Mandatory = mandatory,
+        };
 
     public static SubscriptionOwner User(string id) => SubscriptionOwner.ForUser(new UserId(id));
 

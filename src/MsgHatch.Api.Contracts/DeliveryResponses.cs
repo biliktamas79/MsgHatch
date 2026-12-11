@@ -45,9 +45,14 @@ public sealed record ChannelStatusResponse(
         var id = WireValues.ChannelOf(Id);
         return id.IsFailure ? id.Failure
             : Name is null ? WireValues.Invalid($"The channel {Id} of the response must have a name, not null.")
-            : new ChannelStatus(
-                new ChannelDescriptor<ChannelSettings>(id.Value, Name, Features, Description, Enabled), Down?.ToDown(id.Value), Pending,
-                PendingTest, OldestDueAtUtc);
+            : new ChannelStatus
+            {
+                Descriptor = new ChannelDescriptor<ChannelSettings>(id.Value, Name, Features, Description, Enabled),
+                Down = Down?.ToDown(id.Value),
+                Pending = Pending,
+                PendingTest = PendingTest,
+                OldestDueAtUtc = OldestDueAtUtc,
+            };
     }
 }
 
@@ -78,7 +83,15 @@ public sealed record MessageCountResponse(string Type, string? Channel, Delivery
         var status = Enum.IsDefined(Status) ? (Failure?)null : WireValues.Invalid($"The status of a message count must be a known DeliveryStatus. It is {Status}.");
         return (type.Failure ?? channel.Failure ?? status) is { } invalid
             ? invalid
-            : new MessageCount(type.Value, channel.Value, Status, Test, Count, OldestDueAtUtc);
+            : new MessageCount
+            {
+                Type = type.Value,
+                Channel = channel.Value,
+                Status = Status,
+                Test = Test,
+                Count = Count,
+                OldestDueAtUtc = OldestDueAtUtc,
+            };
     }
 }
 
@@ -159,7 +172,14 @@ public sealed record ReceivedMessageSummaryResponse(DeliveryState Delivery, stri
         var type = WireValues.MessageTypeOf(Type);
         return (tenant.Failure ?? type.Failure) is { } invalid
             ? invalid
-            : new ReceivedMessageSummary(Delivery, tenant.Value, type.Value, ContentVersion, Flags);
+            : new ReceivedMessageSummary
+            {
+                Delivery = Delivery,
+                Tenant = tenant.Value,
+                Type = type.Value,
+                ContentVersion = ContentVersion,
+                Flags = Flags,
+            };
     }
 }
 
@@ -202,7 +222,18 @@ public sealed record OutgoingMessageSummaryResponse(
         return (tenant.Failure ?? type.Failure ?? channel.Failure) is { } invalid ? invalid
             : Target.Id is null ? WireValues.Invalid($"The target of the outgoing message {Delivery.Id} must have an id. It is null.")
             : ContentType is null ? WireValues.Invalid($"The outgoing message {Delivery.Id} of the response must have a content type. It is null.")
-            : new OutgoingMessageSummary(Delivery, SourceMessageId, tenant.Value, type.Value, channel.Value, Target, ContentType, ContentVersion, Flags);
+            : new OutgoingMessageSummary
+            {
+                Delivery = Delivery,
+                SourceMessageId = SourceMessageId,
+                Tenant = tenant.Value,
+                Type = type.Value,
+                Channel = channel.Value,
+                Target = Target,
+                ContentType = ContentType,
+                ContentVersion = ContentVersion,
+                Flags = Flags,
+            };
     }
 }
 

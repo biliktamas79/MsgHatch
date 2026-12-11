@@ -377,18 +377,20 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
             .With("@note", row.Note)) > 0;
 
     private static ChannelState StateOf(SqliteDataReader row) =>
-        new(
-            new ChannelId(row.GetString(0)),
-            row.GetInt32(1),
-            Enum.Parse<ChannelStateKind>(row.GetString(2)),
-            SqliteValues.ParseTime(row.GetString(3)),
-            row.IsDBNull(4) ? null : Enum.Parse<ChannelStateKind>(row.GetString(4)),
-            row.IsDBNull(5) ? null : TimeSpan.FromMilliseconds(row.GetInt64(5)),
-            row.IsDBNull(6) ? null : Enum.Parse<ChannelDownReason>(row.GetString(6)),
-            row.IsDBNull(7) ? null : SqliteValues.ParseTime(row.GetString(7)),
-            row.IsDBNull(8) ? null : row.GetInt32(8),
-            row.IsDBNull(9) ? null : row.GetString(9),
-            row.IsDBNull(10) ? null : row.GetString(10));
+        new()
+        {
+            Channel = new ChannelId(row.GetString(0)),
+            Version = row.GetInt32(1),
+            Kind = Enum.Parse<ChannelStateKind>(row.GetString(2)),
+            SinceUtc = SqliteValues.ParseTime(row.GetString(3)),
+            PreviousKind = row.IsDBNull(4) ? null : Enum.Parse<ChannelStateKind>(row.GetString(4)),
+            PreviousDuration = row.IsDBNull(5) ? null : TimeSpan.FromMilliseconds(row.GetInt64(5)),
+            Reason = row.IsDBNull(6) ? null : Enum.Parse<ChannelDownReason>(row.GetString(6)),
+            NextCheckAtUtc = row.IsDBNull(7) ? null : SqliteValues.ParseTime(row.GetString(7)),
+            ErrorCode = row.IsDBNull(8) ? null : row.GetInt32(8),
+            ErrorName = row.IsDBNull(9) ? null : row.GetString(9),
+            Note = row.IsDBNull(10) ? null : row.GetString(10),
+        };
 
     private MessagePage<OutgoingMessageSummary> Query(TenantKey key, OutboxQuery query)
     {
@@ -419,14 +421,19 @@ public sealed class SqliteOutboxStore : IOutboxDispatchStore
     }
 
     private static OutgoingMessageSummary SummaryOf(SqliteDataReader row) =>
-        new(
-            SqliteValues.DeliveryOf(row), Guid.Parse(row.GetString(_firstSummaryColumn)),
-            SqliteValues.ParseTenant(row.GetString(_firstSummaryColumn + 1)), new MessageType(row.GetString(_firstSummaryColumn + 2)),
-            new ChannelId(row.GetString(_firstSummaryColumn + 3)),
-            new DeliveryTarget(
+        new()
+        {
+            Delivery = SqliteValues.DeliveryOf(row),
+            SourceMessageId = Guid.Parse(row.GetString(_firstSummaryColumn)),
+            Tenant = SqliteValues.ParseTenant(row.GetString(_firstSummaryColumn + 1)),
+            Type = new MessageType(row.GetString(_firstSummaryColumn + 2)),
+            Channel = new ChannelId(row.GetString(_firstSummaryColumn + 3)),
+            Target = new DeliveryTarget(
                 Enum.Parse<DeliveryTargetKind>(row.GetString(_firstSummaryColumn + 4)), row.GetString(_firstSummaryColumn + 5)),
-            row.GetString(_firstSummaryColumn + 6), row.GetInt32(_firstSummaryColumn + 7),
-            (MessageFlags)row.GetInt64(_firstSummaryColumn + 8));
+            ContentType = row.GetString(_firstSummaryColumn + 6),
+            ContentVersion = row.GetInt32(_firstSummaryColumn + 7),
+            Flags = (MessageFlags)row.GetInt64(_firstSummaryColumn + 8),
+        };
 
     private sealed class TenantStore(SqliteOutboxStore store, TenantKey key) : IOutboxStore
     {

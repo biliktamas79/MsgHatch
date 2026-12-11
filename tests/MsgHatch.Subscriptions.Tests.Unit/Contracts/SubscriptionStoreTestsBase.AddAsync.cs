@@ -204,7 +204,7 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         await Store.AddAsync(Scenario.S5 with { Owner = SubscriptionOwner.ForCompany(company) }, Ct);
 
         // Act
-        var found = (await Store.QueryAsync(new SubscriptionQuery(User: user), Ct), await Store.QueryAsync(new SubscriptionQuery(Company: company), Ct));
+        var found = (await Store.QueryAsync(new SubscriptionQuery { User = user }, Ct), await Store.QueryAsync(new SubscriptionQuery { Company = company }, Ct));
 
         // Assert
         Assert.Equal(

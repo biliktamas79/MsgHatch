@@ -55,9 +55,17 @@ internal sealed class RegistryManager(
         return FailureOr<IReadOnlyList<RegistryChannel>>.ForValue([.. registry.Channels.Select(channel =>
         {
             var entry = entries.Value.Channels.GetValueOrDefault(channel.Id);
-            return new RegistryChannel(
-                channel.Id, channel.Name, channel.Description, channel.Features, channel.Enabled, entry?.Revision ?? 0,
-                latest.GetValueOrDefault(channel.Id), entry);
+            return new RegistryChannel
+            {
+                Id = channel.Id,
+                Name = channel.Name,
+                Description = channel.Description,
+                Features = channel.Features,
+                Enabled = channel.Enabled,
+                Revision = entry?.Revision ?? 0,
+                Current = latest.GetValueOrDefault(channel.Id),
+                Entry = entry,
+            };
         })]);
     }
 
@@ -69,9 +77,17 @@ internal sealed class RegistryManager(
             : FailureOr<IReadOnlyList<RegistryMessageType>>.ForValue([.. registry.MessageTypes.Select(type =>
             {
                 var entry = entries.Value.MessageTypes.GetValueOrDefault(type.Type);
-                return new RegistryMessageType(
-                    type.Type, type.DisplayName, type.Description, type.Channels, type.Enabled, type.DisabledChannels ?? [], entry?.Revision ?? 0,
-                    entry);
+                return new RegistryMessageType
+                {
+                    Type = type.Type,
+                    DisplayName = type.DisplayName,
+                    Description = type.Description,
+                    Channels = type.Channels,
+                    Enabled = type.Enabled,
+                    DisabledChannels = type.DisabledChannels ?? [],
+                    Revision = entry?.Revision ?? 0,
+                    Entry = entry,
+                };
             })]);
     }
 

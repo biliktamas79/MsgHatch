@@ -62,9 +62,18 @@ public sealed class DeliveryResponsesUnitTests
     public void ToStatus_BodyOfAPausedChannel_GivesTheStateWithTheSettingsTypeChannelSettings()
     {
         // Arrange
-        var down = new ChannelDown(_email, ChannelDownReason.Operator, _time, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "ticket 42");
+        var down = new ChannelDown
+        {
+            Channel = _email,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = _time,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "ticket 42",
+        };
         var descriptor = new ChannelDescriptor<ChannelSettings>(_email, "Email", ChannelFeatures.Languages, "Sends emails", Enabled: false);
-        var status = new ChannelStatus(descriptor, down, Pending: 3, PendingTest: 1, _time.AddMinutes(-5));
+        var status = new ChannelStatus { Descriptor = descriptor, Down = down, Pending = 3, PendingTest = 1, OldestDueAtUtc = _time.AddMinutes(-5) };
 
         // Act
         var mapped = ChannelStatusResponse.From(status).ToStatus();
@@ -89,8 +98,8 @@ public sealed class DeliveryResponsesUnitTests
     {
         // Arrange
         var report = new TrafficReport(
-            [new MessageCount(_type, null, DeliveryStatus.Failed, Test: true, 3, null)],
-            [new MessageCount(_type, _email, DeliveryStatus.Pending, Test: false, 5, _time)]);
+            [new MessageCount { Type = _type, Channel = null, Status = DeliveryStatus.Failed, Test = true, Count = 3, OldestDueAtUtc = null }],
+            [new MessageCount { Type = _type, Channel = _email, Status = DeliveryStatus.Pending, Test = false, Count = 5, OldestDueAtUtc = _time }]);
 
         // Act
         var mapped = TrafficReportResponse.From(report).ToReport();
@@ -115,7 +124,14 @@ public sealed class DeliveryResponsesUnitTests
     public void ToSummary_BodyOfAReceivedMessageOfATenant_GivesTheSummary()
     {
         // Arrange
-        var summary = new ReceivedMessageSummary(ADeliveryState(), new TenantId("north"), _type, ContentVersion: 2, MessageFlags.Test);
+        var summary = new ReceivedMessageSummary
+        {
+            Delivery = ADeliveryState(),
+            Tenant = new TenantId("north"),
+            Type = _type,
+            ContentVersion = 2,
+            Flags = MessageFlags.Test,
+        };
 
         // Act
         var mapped = ReceivedMessageSummaryResponse.From(summary).ToSummary();
@@ -181,8 +197,17 @@ public sealed class DeliveryResponsesUnitTests
     public void DeliveryEndpointJson_DetailWithAProviderResponse_WritesTheResponseAndReadsItBack_D409()
     {
         // Arrange
-        var publishTry = new PublishTry(_id, 1, _time, _time.AddSeconds(1), PublishOutcome.Succeeded, "4FQX2", null, null, null)
+        var publishTry = new PublishTry
         {
+            OutgoingMessageId = _id,
+            TryNumber = 1,
+            StartedAtUtc = _time,
+            FinishedAtUtc = _time.AddSeconds(1),
+            Outcome = PublishOutcome.Succeeded,
+            ProviderMessageId = "4FQX2",
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
             ProviderResponse = "2.0.0 Ok: queued as 4FQX2",
         };
         var body = ADetailResponse() with { Tries = [publishTry] };
@@ -216,14 +241,36 @@ public sealed class DeliveryResponsesUnitTests
     private static TrafficReportResponse AReport(IReadOnlyList<MessageCountResponse> outbox) => new([], outbox);
 
     private static DeliveryState ADeliveryState() =>
-        new(_id, DeliveryStatus.Failed, TryCount: 8, MaxTryCount: 8, _time, _time.AddMinutes(31), _time.AddMinutes(32), LeaseUntilUtc: null,
-            ExpiresAtUtc: null, "Unavailable: Sending is paused for this account.");
+        new()
+        {
+            Id = _id,
+            Status = DeliveryStatus.Failed,
+            TryCount = 8,
+            MaxTryCount = 8,
+            CreatedAtUtc = _time,
+            LastTryAtUtc = _time.AddMinutes(31),
+            NextTryAtUtc = _time.AddMinutes(32),
+            LeaseUntilUtc = null,
+            ExpiresAtUtc = null,
+            LastError = "Unavailable: Sending is paused for this account.",
+        };
 
     private static ReceivedMessageSummaryResponse AReceivedResponse() =>
         new(ADeliveryState(), Tenant: null, "OrderShipped", ContentVersion: 1, MessageFlags.None);
 
     private static OutgoingMessageSummary AnOutgoingSummary() =>
-        new(ADeliveryState(), Guid.NewGuid(), Tenant: null, _type, _email, new DeliveryTarget(DeliveryTargetKind.User, "1"), "Email:OrderShippedEmail", 1, MessageFlags.None);
+        new()
+        {
+            Delivery = ADeliveryState(),
+            SourceMessageId = Guid.NewGuid(),
+            Tenant = null,
+            Type = _type,
+            Channel = _email,
+            Target = new DeliveryTarget(DeliveryTargetKind.User, "1"),
+            ContentType = "Email:OrderShippedEmail",
+            ContentVersion = 1,
+            Flags = MessageFlags.None,
+        };
 
     private static OutgoingMessageSummaryResponse AnOutgoingResponse() => OutgoingMessageSummaryResponse.From(AnOutgoingSummary());
 

@@ -76,8 +76,14 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
         // Arrange
         await using var example = ExampleWebApp.Build(_configuration);
         await example.App.Services.SeedScenarioAsync(TenantKey.None);
-        var broker = new SubscriptionDraft(
-            SubscriptionOwner.Default, new MessageType("D"), SubscriptionKind.Channel, BrokerChannel.Id, new BrokerChannelSettings());
+        var broker = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = new MessageType("D"),
+            Kind = SubscriptionKind.Channel,
+            Channel = BrokerChannel.Id,
+            Settings = new BrokerChannelSettings(),
+        };
         await using (var scope = example.App.Services.CreateAsyncScope())
         {
             Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(broker, Ct)).IsFailure);
@@ -123,7 +129,14 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
         await ExampleStartup.RunAsync(example.App.Services, Ct);
         var north = TenantKey.For(new TenantId("north"));
         await example.App.Services.SeedScenarioAsync(north);
-        var optOutOfA = new SubscriptionDraft(SubscriptionOwner.ForUser(new UserId("1")), new MessageType("A"), SubscriptionKind.OptOut, Channel: null, Settings: null);
+        var optOutOfA = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(new UserId("1")),
+            Type = new MessageType("A"),
+            Kind = SubscriptionKind.OptOut,
+            Channel = null,
+            Settings = null,
+        };
         await using (var scope = example.App.Services.CreateAsyncScope())
         {
             Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, north).CreateAsync(optOutOfA, Ct)).IsFailure);

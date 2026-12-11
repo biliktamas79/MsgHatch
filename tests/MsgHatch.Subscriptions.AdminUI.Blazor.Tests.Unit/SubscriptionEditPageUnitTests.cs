@@ -431,5 +431,14 @@ public sealed class SubscriptionEditPageUnitTests : SubscriptionPageContext
     private IRenderedComponent<SubscriptionEditPage> RenderEdit() => Render<SubscriptionEditPage>(p => p.Add(x => x.Id, Id));
 
     private SubscriptionDraft DraftOfTheStoredSubscription() =>
-        new(_stored.Owner, _stored.Type, _stored.Kind, _stored.Channel, _stored.Settings, _stored.Recipients, _stored.Mandatory);
+        new()
+        {
+            Owner = _stored.Owner,
+            Type = _stored.Type,
+            Kind = _stored.Kind,
+            Channel = _stored.Channel,
+            Settings = _stored.Settings,
+            Recipients = _stored.Recipients,
+            Mandatory = _stored.Mandatory,
+        };
 }

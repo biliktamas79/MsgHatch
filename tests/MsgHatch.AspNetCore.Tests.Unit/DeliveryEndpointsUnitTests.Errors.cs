@@ -44,7 +44,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal((1, 0), (_host.T2Commands.ReceivedCalls().Count(), _host.Calls.Count()));
-        await _host.T2Commands.Received(1).RetryOutgoingAsync(new OutboxQuery(Channel: TestChannel.Id), Arg.Any<CancellationToken>());
+        await _host.T2Commands.Received(1).RetryOutgoingAsync(new OutboxQuery { Channel = TestChannel.Id }, Arg.Any<CancellationToken>());
     }
 
     [Theory]

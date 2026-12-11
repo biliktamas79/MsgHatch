@@ -10,9 +10,19 @@ public static class TestMessages
     public static readonly DateTime CreatedAtUtc = new(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public static DeliveryState ADeliveryState(Guid? id = null, string? lastError = null) =>
-        new(
-            id ?? Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 0, MaxTryCount: 8, CreatedAtUtc, LastTryAtUtc: null,
-            NextTryAtUtc: CreatedAtUtc, LeaseUntilUtc: null, ExpiresAtUtc: null, lastError);
+        new()
+        {
+            Id = id ?? Guid.NewGuid(),
+            Status = DeliveryStatus.Pending,
+            TryCount = 0,
+            MaxTryCount = 8,
+            CreatedAtUtc = CreatedAtUtc,
+            LastTryAtUtc = null,
+            NextTryAtUtc = CreatedAtUtc,
+            LeaseUntilUtc = null,
+            ExpiresAtUtc = null,
+            LastError = lastError,
+        };
 
     public static OutgoingMessage<TestEnvelope> AnOutgoingMessage(
         TestEnvelope? envelope = null,

@@ -143,7 +143,7 @@ public sealed class UseSubscriptionsUnitTests
 
         // Act
         var states = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>()
-            .GetMessageTypesAsync(new MessageTypeQuery(), TestContext.Current.CancellationToken);
+            .GetMessageTypesAsync(new MessageTypeQuery {  }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(["A"], states.Value.Select(static state => state.Type.Name));

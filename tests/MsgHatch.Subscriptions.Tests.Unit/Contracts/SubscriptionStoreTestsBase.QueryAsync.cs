@@ -12,8 +12,13 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         string row, string? type, string? company, string? user, SubscriptionLevel? level, string expected)
     {
         // Arrange
-        var query = new SubscriptionQuery(
-            type is null ? null : new MessageType(type), company is null ? null : new CompanyId(company), user is null ? null : new UserId(user), level);
+        var query = new SubscriptionQuery
+        {
+            Type = type is null ? null : new MessageType(type),
+            Company = company is null ? null : new CompanyId(company),
+            User = user is null ? null : new UserId(user),
+            Level = level,
+        };
 
         // Act
         var subscriptions = await SeededStore.QueryAsync(query, Ct);
@@ -27,7 +32,7 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
     public async Task QueryAsync_Limit_GivesTheFirstSubscriptionsInTheOrderOfTheIdAndACursorForAFullPage(string row, int limit, string expected)
     {
         // Arrange
-        var query = new SubscriptionQuery(Limit: limit);
+        var query = new SubscriptionQuery { Limit = limit };
 
         // Act
         var page = await SeededStore.QueryAsync(query, Ct);
@@ -41,7 +46,7 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
     public async Task QueryAsync_Cursor_GivesTheSubscriptionsAfterTheCursor(string row, string? type, int after, int limit, string expected)
     {
         // Arrange
-        var query = new SubscriptionQuery(type is null ? null : new MessageType(type), Limit: limit, After: Scenario.LabelId(after));
+        var query = new SubscriptionQuery { Type = type is null ? null : new MessageType(type), Limit = limit, After = Scenario.LabelId(after) };
 
         // Act
         var page = await SeededStore.QueryAsync(query, Ct);
@@ -62,8 +67,8 @@ public abstract partial class SubscriptionStoreTestsBase<TStore>
         ];
 
         // Act
-        var first = await Store.QueryAsync(new SubscriptionQuery(Limit: 2), Ct);
-        var second = await Store.QueryAsync(new SubscriptionQuery(Limit: 2, After: first.Value.Next), Ct);
+        var first = await Store.QueryAsync(new SubscriptionQuery { Limit = 2 }, Ct);
+        var second = await Store.QueryAsync(new SubscriptionQuery { Limit = 2, After = first.Value.Next }, Ct);
 
         // Assert
         Assert.Equal(

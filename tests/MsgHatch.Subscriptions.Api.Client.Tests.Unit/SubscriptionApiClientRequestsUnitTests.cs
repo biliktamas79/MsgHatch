@@ -43,12 +43,20 @@ public sealed class SubscriptionApiClientRequestsUnitTests
             (await Commands(services).UpdateAsync(
                 Guid.NewGuid(), 1, Draft(AcmeOwner, "D", EmailChannel.Id, new EmailChannelSettings(), recipients: NamedUsers("2", "2")), Ct)).Failure,
         ["a verification with an empty language"] = static async services =>
-            (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(new RoutingVerificationRequest([new UserId("1")], [""]), Ct)).Failure,
+            (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(new RoutingVerificationRequest
+            {
+                TestUsers = [new UserId("1")],
+                Languages = [""],
+            }, Ct)).Failure,
         ["a verification with 101 test users"] = static async services =>
             (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(
-                new RoutingVerificationRequest([.. Enumerable.Range(1, 101).Select(static n => new UserId($"u{n}"))], ["en"]), Ct)).Failure,
+                new RoutingVerificationRequest
+                {
+                    TestUsers = [.. Enumerable.Range(1, 101).Select(static n => new UserId($"u{n}"))],
+                    Languages = ["en"],
+                }, Ct)).Failure,
         ["a page limit of 501"] = static async services =>
-            (await services.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(Limit: 501), Ct)).Failure,
+            (await services.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery { Limit = 501 }, Ct)).Failure,
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -96,7 +104,7 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         // Act
         await scope.ServiceProvider.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).GetChannelsAsync(Ct);
         await scope.ServiceProvider.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.For(new TenantId("t2"))).GetSubscriptionsAsync(
-            new SubscriptionQuery(new MessageType("B"), Level: SubscriptionLevel.User), Ct);
+            new SubscriptionQuery { Type = new MessageType("B"), Level = SubscriptionLevel.User }, Ct);
 
         // Assert
         Assert.Equal(
@@ -114,8 +122,8 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         var queries = scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>();
 
         // Act
-        await queries.GetSubscriptionsAsync(new SubscriptionQuery(Company: new CompanyId("100"), Limit: 2, After: Scenario.S6.Id), Ct);
-        await queries.CountSubscriptionsAsync(new SubscriptionQuery(new MessageType("B"), Level: SubscriptionLevel.Company, Limit: 2), Ct);
+        await queries.GetSubscriptionsAsync(new SubscriptionQuery { Company = new CompanyId("100"), Limit = 2, After = Scenario.S6.Id }, Ct);
+        await queries.CountSubscriptionsAsync(new SubscriptionQuery { Type = new MessageType("B"), Level = SubscriptionLevel.Company, Limit = 2 }, Ct);
 
         // Assert
         Assert.Equal(
@@ -204,12 +212,12 @@ public sealed class SubscriptionApiClientRequestsUnitTests
         const string userId = "user-secret";
         await using var host = await HttpManagementHost.StartAsync<ISubscriptionQueries>(ManagerHost.Services(TestHost.NewFakeTime()));
         var queries = host.Service(TenantKey.None);
-        var query = new SubscriptionQuery(Company: new CompanyId(companyId), User: new UserId(userId));
+        var query = new SubscriptionQuery { Company = new CompanyId(companyId), User = new UserId(userId) };
 
         // Act
         await queries.GetSubscriptionsAsync(query, Ct);
-        await queries.GetMessageTypesAsync(new MessageTypeQuery(Company: new CompanyId(companyId)), Ct);
-        await queries.GetMessageTypesAsync(new MessageTypeQuery(User: new UserId(userId)), Ct);
+        await queries.GetMessageTypesAsync(new MessageTypeQuery { Company = new CompanyId(companyId) }, Ct);
+        await queries.GetMessageTypesAsync(new MessageTypeQuery { User = new UserId(userId) }, Ct);
         await ((HttpManagementHost<ISubscriptionQueries>)host).Client.GetRequiredService<ISubscriptionCommands>().CreateAsync(
             Draft(SubscriptionOwner.ForUser(new UserId(userId)), "A", EmailChannel.Id, new EmailChannelSettings()), Ct);
 

@@ -54,16 +54,51 @@ public abstract class RegistryPageContext : BunitContext
 
     public static IReadOnlyList<RegistryChannel> Channels { get; } =
     [
-        new(Email, "Email channel", "Sends emails", ChannelFeatures.Languages | ChannelFeatures.RichText, Enabled: true, Revision: 2),
-        new(Sms, "Text messages", null, ChannelFeatures.None, Enabled: false, Revision: 0),
-        new(Fax, "Fax", null, ChannelFeatures.GroupDelivery, Enabled: true, Revision: 0),
+        new()
+        {
+            Id = Email,
+            Name = "Email channel",
+            Description = "Sends emails",
+            Features = ChannelFeatures.Languages | ChannelFeatures.RichText,
+            Enabled = true,
+            Revision = 2,
+        },
+        new() { Id = Sms, Name = "Text messages", Description = null, Features = ChannelFeatures.None, Enabled = false, Revision = 0 },
+        new() { Id = Fax, Name = "Fax", Description = null, Features = ChannelFeatures.GroupDelivery, Enabled = true, Revision = 0 },
     ];
 
     public static IReadOnlyList<RegistryMessageType> MessageTypes { get; } =
     [
-        new(new MessageType("Requests"), "Requests of a client", null, [Email, Sms], Enabled: true, [], Revision: 0),
-        new(new MessageType("Notices"), null, null, [Email], Enabled: false, [], Revision: 1),
-        new(new MessageType("Invoices"), "Invoices", null, [Email], Enabled: true, [Email], Revision: 3),
+        new()
+        {
+            Type = new MessageType("Requests"),
+            DisplayName = "Requests of a client",
+            Description = null,
+            Channels = [Email, Sms],
+            Enabled = true,
+            DisabledChannels = [],
+            Revision = 0,
+        },
+        new()
+        {
+            Type = new MessageType("Notices"),
+            DisplayName = null,
+            Description = null,
+            Channels = [Email],
+            Enabled = false,
+            DisabledChannels = [],
+            Revision = 1,
+        },
+        new()
+        {
+            Type = new MessageType("Invoices"),
+            DisplayName = "Invoices",
+            Description = null,
+            Channels = [Email],
+            Enabled = true,
+            DisabledChannels = [Email],
+            Revision = 3,
+        },
     ];
 
     /// <summary>

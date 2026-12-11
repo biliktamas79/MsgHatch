@@ -21,8 +21,6 @@ MsgHatch.Subscriptions.CompanyProfile
 MsgHatch.Subscriptions.CompanyProfile.<Clone>$() -> MsgHatch.Subscriptions.CompanyProfile!
 MsgHatch.Subscriptions.CompanyProfile.Addresses.get -> System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>!
 MsgHatch.Subscriptions.CompanyProfile.Addresses.init -> void
-MsgHatch.Subscriptions.CompanyProfile.CompanyProfile(MsgHatch.Domain.Identity.CompanyId Id, string? DefaultLanguage, System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
-MsgHatch.Subscriptions.CompanyProfile.Deconstruct(out MsgHatch.Domain.Identity.CompanyId Id, out string? DefaultLanguage, out System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
 MsgHatch.Subscriptions.CompanyProfile.DefaultLanguage.get -> string?
 MsgHatch.Subscriptions.CompanyProfile.DefaultLanguage.init -> void
 MsgHatch.Subscriptions.CompanyProfile.Equals(MsgHatch.Subscriptions.CompanyProfile? other) -> bool
@@ -64,9 +62,7 @@ MsgHatch.Subscriptions.Management.MessageTypeQuery
 MsgHatch.Subscriptions.Management.MessageTypeQuery.<Clone>$() -> MsgHatch.Subscriptions.Management.MessageTypeQuery!
 MsgHatch.Subscriptions.Management.MessageTypeQuery.Company.get -> MsgHatch.Domain.Identity.CompanyId?
 MsgHatch.Subscriptions.Management.MessageTypeQuery.Company.init -> void
-MsgHatch.Subscriptions.Management.MessageTypeQuery.Deconstruct(out MsgHatch.Domain.Identity.MessageType? Type, out MsgHatch.Domain.Identity.CompanyId? Company, out MsgHatch.Domain.Identity.UserId? User) -> void
 MsgHatch.Subscriptions.Management.MessageTypeQuery.Equals(MsgHatch.Subscriptions.Management.MessageTypeQuery? other) -> bool
-MsgHatch.Subscriptions.Management.MessageTypeQuery.MessageTypeQuery(MsgHatch.Domain.Identity.MessageType? Type = null, MsgHatch.Domain.Identity.CompanyId? Company = null, MsgHatch.Domain.Identity.UserId? User = null) -> void
 MsgHatch.Subscriptions.Management.MessageTypeQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
 MsgHatch.Subscriptions.Management.MessageTypeQuery.Type.init -> void
 MsgHatch.Subscriptions.Management.MessageTypeQuery.User.get -> MsgHatch.Domain.Identity.UserId?
@@ -226,7 +222,6 @@ MsgHatch.Subscriptions.SubscriptionDraft
 MsgHatch.Subscriptions.SubscriptionDraft.<Clone>$() -> MsgHatch.Subscriptions.SubscriptionDraft!
 MsgHatch.Subscriptions.SubscriptionDraft.Channel.get -> MsgHatch.Domain.Identity.ChannelId?
 MsgHatch.Subscriptions.SubscriptionDraft.Channel.init -> void
-MsgHatch.Subscriptions.SubscriptionDraft.Deconstruct(out MsgHatch.Subscriptions.SubscriptionOwner Owner, out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Subscriptions.SubscriptionKind Kind, out MsgHatch.Domain.Identity.ChannelId? Channel, out MsgHatch.Domain.Routing.ChannelSettings? Settings, out MsgHatch.Subscriptions.SubscriptionRecipients? Recipients, out bool Mandatory) -> void
 MsgHatch.Subscriptions.SubscriptionDraft.Equals(MsgHatch.Subscriptions.SubscriptionDraft? other) -> bool
 MsgHatch.Subscriptions.SubscriptionDraft.Kind.get -> MsgHatch.Subscriptions.SubscriptionKind
 MsgHatch.Subscriptions.SubscriptionDraft.Kind.init -> void
@@ -238,7 +233,6 @@ MsgHatch.Subscriptions.SubscriptionDraft.Recipients.get -> MsgHatch.Subscription
 MsgHatch.Subscriptions.SubscriptionDraft.Recipients.init -> void
 MsgHatch.Subscriptions.SubscriptionDraft.Settings.get -> MsgHatch.Domain.Routing.ChannelSettings?
 MsgHatch.Subscriptions.SubscriptionDraft.Settings.init -> void
-MsgHatch.Subscriptions.SubscriptionDraft.SubscriptionDraft(MsgHatch.Subscriptions.SubscriptionOwner Owner, MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Subscriptions.SubscriptionKind Kind, MsgHatch.Domain.Identity.ChannelId? Channel, MsgHatch.Domain.Routing.ChannelSettings? Settings, MsgHatch.Subscriptions.SubscriptionRecipients? Recipients = null, bool Mandatory = false) -> void
 MsgHatch.Subscriptions.SubscriptionDraft.Type.get -> MsgHatch.Domain.Identity.MessageType
 MsgHatch.Subscriptions.SubscriptionDraft.Type.init -> void
 MsgHatch.Subscriptions.SubscriptionKind
@@ -269,14 +263,12 @@ MsgHatch.Subscriptions.SubscriptionQuery.After.get -> System.Guid?
 MsgHatch.Subscriptions.SubscriptionQuery.After.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Company.get -> MsgHatch.Domain.Identity.CompanyId?
 MsgHatch.Subscriptions.SubscriptionQuery.Company.init -> void
-MsgHatch.Subscriptions.SubscriptionQuery.Deconstruct(out MsgHatch.Domain.Identity.MessageType? Type, out MsgHatch.Domain.Identity.CompanyId? Company, out MsgHatch.Domain.Identity.UserId? User, out MsgHatch.Subscriptions.SubscriptionLevel? Level, out int Limit, out System.Guid? After) -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Equals(MsgHatch.Subscriptions.SubscriptionQuery? other) -> bool
 MsgHatch.Subscriptions.SubscriptionQuery.Level.get -> MsgHatch.Subscriptions.SubscriptionLevel?
 MsgHatch.Subscriptions.SubscriptionQuery.Level.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Limit.get -> int
 MsgHatch.Subscriptions.SubscriptionQuery.Limit.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Matches(MsgHatch.Subscriptions.Subscription! subscription) -> bool
-MsgHatch.Subscriptions.SubscriptionQuery.SubscriptionQuery(MsgHatch.Domain.Identity.MessageType? Type = null, MsgHatch.Domain.Identity.CompanyId? Company = null, MsgHatch.Domain.Identity.UserId? User = null, MsgHatch.Subscriptions.SubscriptionLevel? Level = null, int Limit = 100, System.Guid? After = null) -> void
 MsgHatch.Subscriptions.SubscriptionQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
 MsgHatch.Subscriptions.SubscriptionQuery.Type.init -> void
 MsgHatch.Subscriptions.SubscriptionQuery.User.get -> MsgHatch.Domain.Identity.UserId?
@@ -296,13 +288,11 @@ MsgHatch.Subscriptions.UserProfile.Addresses.get -> System.Collections.Generic.I
 MsgHatch.Subscriptions.UserProfile.Addresses.init -> void
 MsgHatch.Subscriptions.UserProfile.Company.get -> MsgHatch.Domain.Identity.CompanyId?
 MsgHatch.Subscriptions.UserProfile.Company.init -> void
-MsgHatch.Subscriptions.UserProfile.Deconstruct(out MsgHatch.Domain.Identity.UserId Id, out MsgHatch.Domain.Identity.CompanyId? Company, out string? UiLanguage, out System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
 MsgHatch.Subscriptions.UserProfile.Equals(MsgHatch.Subscriptions.UserProfile? other) -> bool
 MsgHatch.Subscriptions.UserProfile.Id.get -> MsgHatch.Domain.Identity.UserId
 MsgHatch.Subscriptions.UserProfile.Id.init -> void
 MsgHatch.Subscriptions.UserProfile.UiLanguage.get -> string?
 MsgHatch.Subscriptions.UserProfile.UiLanguage.init -> void
-MsgHatch.Subscriptions.UserProfile.UserProfile(MsgHatch.Domain.Identity.UserId Id, MsgHatch.Domain.Identity.CompanyId? Company, string? UiLanguage, System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.ChannelId, string!>! Addresses) -> void
 MsgHatch.Subscriptions.Verification.IRoutingVerifier
 MsgHatch.Subscriptions.Verification.IRoutingVerifier.VerifyAsync(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest! request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Subscriptions.Verification.RoutingVerificationReport!>>
 MsgHatch.Subscriptions.Verification.RoutingCheck
@@ -346,11 +336,9 @@ MsgHatch.Subscriptions.Verification.RoutingVerificationReport.RoutingVerificatio
 MsgHatch.Subscriptions.Verification.RoutingVerificationReport.Skipped.get -> int
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.<Clone>$() -> MsgHatch.Subscriptions.Verification.RoutingVerificationRequest!
-MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! TestUsers, out System.Collections.Generic.IReadOnlyList<string!>! Languages, out MsgHatch.Domain.Identity.MessageType? Type) -> void
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Equals(MsgHatch.Subscriptions.Verification.RoutingVerificationRequest? other) -> bool
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Languages.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Languages.init -> void
-MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.RoutingVerificationRequest(System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>! TestUsers, System.Collections.Generic.IReadOnlyList<string!>! Languages, MsgHatch.Domain.Identity.MessageType? Type = null) -> void
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.TestUsers.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.UserId>!
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.TestUsers.init -> void
 MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.Type.get -> MsgHatch.Domain.Identity.MessageType?
@@ -487,3 +475,9 @@ static MsgHatch.Subscriptions.Verification.RoutingVerificationRules.Check(MsgHat
 ~override MsgHatch.Subscriptions.Resolution.SubscriptionSource.ToString() -> string
 ~override MsgHatch.Subscriptions.SubscriptionOwner.Equals(object obj) -> bool
 ~override MsgHatch.Subscriptions.SubscriptionOwner.ToString() -> string
+MsgHatch.Subscriptions.CompanyProfile.CompanyProfile() -> void
+MsgHatch.Subscriptions.Management.MessageTypeQuery.MessageTypeQuery() -> void
+MsgHatch.Subscriptions.SubscriptionDraft.SubscriptionDraft() -> void
+MsgHatch.Subscriptions.SubscriptionQuery.SubscriptionQuery() -> void
+MsgHatch.Subscriptions.UserProfile.UserProfile() -> void
+MsgHatch.Subscriptions.Verification.RoutingVerificationRequest.RoutingVerificationRequest() -> void

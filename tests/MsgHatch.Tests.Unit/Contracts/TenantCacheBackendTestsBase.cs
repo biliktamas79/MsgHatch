@@ -26,8 +26,22 @@ public abstract class TenantCacheBackendTestsBase<TBackend> : IAsyncDisposable
 
     protected static readonly IReadOnlyList<TenantEntry> TwoTenants =
     [
-        new(new TenantId("north"), "North shops", "The shops of the north", 3, TestHost.Start.UtcDateTime),
-        new(new TenantId("södra"), DisplayName: null, Description: null, 1, TestHost.Start.UtcDateTime.AddDays(-1)),
+        new()
+        {
+            Tenant = new TenantId("north"),
+            DisplayName = "North shops",
+            Description = "The shops of the north",
+            Revision = 3,
+            LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+        },
+        new()
+        {
+            Tenant = new TenantId("södra"),
+            DisplayName = null,
+            Description = null,
+            Revision = 1,
+            LastModifiedAtUtc = TestHost.Start.UtcDateTime.AddDays(-1),
+        },
     ];
 
     protected TenantCacheBackendTestsBase(TBackend backend, ITenantCacheBackendTestData testData)

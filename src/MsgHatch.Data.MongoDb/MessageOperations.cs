@@ -100,18 +100,20 @@ internal static class MessageOperations
     public static DeliveryState DeliveryOf(BsonDocument document)
     {
         var delivery = document["delivery"].AsBsonDocument;
-        return new DeliveryState(
-            Guid.Parse(delivery["id"].AsString),
-            Enum.Parse<DeliveryStatus>(delivery["status"].AsString),
-            delivery["tryCount"].AsInt32,
-            delivery["maxTryCount"].AsInt32,
-            BsonDocuments.TimeOf(delivery["createdAtUtc"]),
-            BsonDocuments.NullableTimeOf(delivery["lastTryAtUtc"]),
-            BsonDocuments.TimeOf(delivery["nextTryAtUtc"]),
-            BsonDocuments.NullableTimeOf(delivery["leaseUntilUtc"]),
-            BsonDocuments.NullableTimeOf(delivery["expiresAtUtc"]),
-            BsonDocuments.NullableTextOf(delivery["lastError"]),
-            ClaimCountOf(delivery));
+        return new DeliveryState
+        {
+            Id = Guid.Parse(delivery["id"].AsString),
+            Status = Enum.Parse<DeliveryStatus>(delivery["status"].AsString),
+            TryCount = delivery["tryCount"].AsInt32,
+            MaxTryCount = delivery["maxTryCount"].AsInt32,
+            CreatedAtUtc = BsonDocuments.TimeOf(delivery["createdAtUtc"]),
+            LastTryAtUtc = BsonDocuments.NullableTimeOf(delivery["lastTryAtUtc"]),
+            NextTryAtUtc = BsonDocuments.TimeOf(delivery["nextTryAtUtc"]),
+            LeaseUntilUtc = BsonDocuments.NullableTimeOf(delivery["leaseUntilUtc"]),
+            ExpiresAtUtc = BsonDocuments.NullableTimeOf(delivery["expiresAtUtc"]),
+            LastError = BsonDocuments.NullableTextOf(delivery["lastError"]),
+            ClaimCount = ClaimCountOf(delivery),
+        };
     }
 
     /// <summary>A document of an earlier version has no claim count, and reads as 0 (D515).</summary>

@@ -20,7 +20,20 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         // Assert
         Assert.True(added.Value);
         Assert.Equal(
-            [new ChannelState(TestChannel.Id, 1, ChannelStateKind.Down, Now, null, null, reason, down.NextCheckAtUtc, down.ErrorCode, down.ErrorName, down.Note)],
+            [new ChannelState
+            {
+                Channel = TestChannel.Id,
+                Version = 1,
+                Kind = ChannelStateKind.Down,
+                SinceUtc = Now,
+                PreviousKind = null,
+                PreviousDuration = null,
+                Reason = reason,
+                NextCheckAtUtc = down.NextCheckAtUtc,
+                ErrorCode = down.ErrorCode,
+                ErrorName = down.ErrorName,
+                Note = down.Note,
+            }],
             await RowsAsync());
     }
 
@@ -71,12 +84,34 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         // Assert
         Assert.Equal(
             [
-                new ChannelState(
-                    TestChannel.Id, 2, ChannelStateKind.Down, Now, ChannelStateKind.Down, TimeSpan.FromMinutes(1), ChannelDownReason.Operator, null, null, null,
-                    paused.Note),
-                new ChannelState(
-                    TestChannel.Id, 1, ChannelStateKind.Down, Now.AddMinutes(-1), null, null, ChannelDownReason.Errors, errors.NextCheckAtUtc, 503, "Unavailable",
-                    null),
+                new ChannelState
+                {
+                    Channel = TestChannel.Id,
+                    Version = 2,
+                    Kind = ChannelStateKind.Down,
+                    SinceUtc = Now,
+                    PreviousKind = ChannelStateKind.Down,
+                    PreviousDuration = TimeSpan.FromMinutes(1),
+                    Reason = ChannelDownReason.Operator,
+                    NextCheckAtUtc = null,
+                    ErrorCode = null,
+                    ErrorName = null,
+                    Note = paused.Note,
+                },
+                new ChannelState
+                {
+                    Channel = TestChannel.Id,
+                    Version = 1,
+                    Kind = ChannelStateKind.Down,
+                    SinceUtc = Now.AddMinutes(-1),
+                    PreviousKind = null,
+                    PreviousDuration = null,
+                    Reason = ChannelDownReason.Errors,
+                    NextCheckAtUtc = errors.NextCheckAtUtc,
+                    ErrorCode = 503,
+                    ErrorName = "Unavailable",
+                    Note = null,
+                },
             ],
             await RowsAsync());
     }
@@ -97,7 +132,20 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         // Assert
         Assert.True(added.Value);
         Assert.Equal(
-            new ChannelState(TestChannel.Id, 2, ChannelStateKind.Up, Now, ChannelStateKind.Down, downDuration, null, null, null, null, null),
+            new ChannelState
+            {
+                Channel = TestChannel.Id,
+                Version = 2,
+                Kind = ChannelStateKind.Up,
+                SinceUtc = Now,
+                PreviousKind = ChannelStateKind.Down,
+                PreviousDuration = downDuration,
+                Reason = null,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = null,
+            },
             (await RowsAsync())[0]);
         Assert.Empty((await Store.GetDownChannelsAsync(Ct)).Value);
     }

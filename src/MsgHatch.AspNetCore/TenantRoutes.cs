@@ -64,7 +64,14 @@ internal static class TenantRoutes
             }
 
             var saved = await Commands(context).SaveTenantAsync(
-                new TenantEntry(id.Value, body.DisplayName, body.Description, body.Revision, default), context.RequestAborted);
+                new TenantEntry
+                {
+                    Tenant = id.Value,
+                    DisplayName = body.DisplayName,
+                    Description = body.Description,
+                    Revision = body.Revision,
+                    LastModifiedAtUtc = default,
+                }, context.RequestAborted);
             return saved.IsFailure ? Problem(saved.Failure!) : TypedResults.Json(TenantEntryResponse.From(saved.Value), _json.TenantEntryResponse);
         });
 
@@ -104,7 +111,7 @@ internal static class TenantRoutes
             return new Failure(FailureTypes.ValidationFailed, "A request must have at most one limit and at most one after.");
         }
 
-        var limitValue = new TenantQuery().Limit;
+        var limitValue = new TenantQuery {  }.Limit;
         if (limit.Count == 1 && !int.TryParse(limit[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out limitValue))
         {
             return new Failure(FailureTypes.ValidationFailed, "limit must be a whole number.");
@@ -112,11 +119,11 @@ internal static class TenantRoutes
 
         if (after.Count == 0)
         {
-            return new TenantQuery(limitValue);
+            return new TenantQuery { Limit = limitValue };
         }
 
         var cursor = TenantId.Create(after[0]);
-        return cursor.IsFailure ? cursor.Failure! : new TenantQuery(limitValue, cursor.Value);
+        return cursor.IsFailure ? cursor.Failure! : new TenantQuery { Limit = limitValue, After = cursor.Value };
     }
 
     private static ITenantQueries Queries(HttpContext context) => context.RequestServices.GetRequiredKeyedService<ITenantQueries>(TenantKey.None);

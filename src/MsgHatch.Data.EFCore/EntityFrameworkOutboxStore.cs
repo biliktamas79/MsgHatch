@@ -254,11 +254,20 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
 
     /// <exception cref="ArgumentException">The row has an invalid channel name, kind, or reason.</exception>
     private static ChannelState StateOf(ChannelStateRow row) =>
-        new(
-            new ChannelId(row.Channel), row.Version, Enum.Parse<ChannelStateKind>(row.Kind), row.SinceUtc,
-            row.PreviousKind is { } previousKind ? Enum.Parse<ChannelStateKind>(previousKind) : null,
-            row.PreviousDurationMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null,
-            row.Reason is { } reason ? Enum.Parse<ChannelDownReason>(reason) : null, row.NextCheckAtUtc, row.ErrorCode, row.ErrorName, row.Note);
+        new()
+        {
+            Channel = new ChannelId(row.Channel),
+            Version = row.Version,
+            Kind = Enum.Parse<ChannelStateKind>(row.Kind),
+            SinceUtc = row.SinceUtc,
+            PreviousKind = row.PreviousKind is { } previousKind ? Enum.Parse<ChannelStateKind>(previousKind) : null,
+            PreviousDuration = row.PreviousDurationMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null,
+            Reason = row.Reason is { } reason ? Enum.Parse<ChannelDownReason>(reason) : null,
+            NextCheckAtUtc = row.NextCheckAtUtc,
+            ErrorCode = row.ErrorCode,
+            ErrorName = row.ErrorName,
+            Note = row.Note,
+        };
 
     private async ValueTask<Failure?> AddAsync(TenantKey key, IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
     {
@@ -438,9 +447,15 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
                         OldestDueAtUtc = group.Min(static row => row.Status == MessageQueries.Pending ? (DateTime?)row.NextTryAtUtc : null),
                     })
                     .ToListAsync(ct);
-                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount(
-                    new MessageType(group.MessageType), new ChannelId(group.Channel), Enum.Parse<DeliveryStatus>(group.Status), group.Test,
-                    group.Count, group.OldestDueAtUtc))];
+                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount
+                {
+                    Type = new MessageType(group.MessageType),
+                    Channel = new ChannelId(group.Channel),
+                    Status = Enum.Parse<DeliveryStatus>(group.Status),
+                    Test = group.Test,
+                    Count = group.Count,
+                    OldestDueAtUtc = group.OldestDueAtUtc,
+                })];
                 return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
@@ -492,10 +507,18 @@ public sealed class EntityFrameworkOutboxStore : IOutboxDispatchStore
     }
 
     private static OutgoingMessageSummary SummaryOf(OutboxRow row) =>
-        new(
-            MessageQueries.DeliveryOf(row), Guid.Parse(row.SourceMessageId), MessageQueries.TenantOf(row.TenantId), new MessageType(row.MessageType),
-            new ChannelId(row.Channel), new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(row.TargetKind), row.TargetId), row.ContentType,
-            row.ContentVersion, (MessageFlags)row.Flags);
+        new()
+        {
+            Delivery = MessageQueries.DeliveryOf(row),
+            SourceMessageId = Guid.Parse(row.SourceMessageId),
+            Tenant = MessageQueries.TenantOf(row.TenantId),
+            Type = new MessageType(row.MessageType),
+            Channel = new ChannelId(row.Channel),
+            Target = new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(row.TargetKind), row.TargetId),
+            ContentType = row.ContentType,
+            ContentVersion = row.ContentVersion,
+            Flags = (MessageFlags)row.Flags,
+        };
 
     private sealed record StoredTries(int TryCount, string Tries);
 

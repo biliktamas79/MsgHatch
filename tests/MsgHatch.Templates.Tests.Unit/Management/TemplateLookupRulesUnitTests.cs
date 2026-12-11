@@ -59,7 +59,7 @@ public sealed class TemplateLookupRulesUnitTests
     public void Check_Query_GivesTheCodeOfTheRuleOfTheScope(string? scope, int? expected)
     {
         // Act
-        var error = TemplateLookupRules.Check(new TemplateQuery(Scope: scope));
+        var error = TemplateLookupRules.Check(new TemplateQuery { Scope = scope });
 
         // Assert
         Assert.Equal(expected, error?.Type.Code);

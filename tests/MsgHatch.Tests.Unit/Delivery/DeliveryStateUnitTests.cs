@@ -71,8 +71,18 @@ public sealed class DeliveryStateUnitTests
     }
 
     private static DeliveryState AClaimedState(DateTime? leaseUntilUtc) =>
-        new(
-            Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 2, MaxTryCount: 8, TestMessages.CreatedAtUtc,
-            LastTryAtUtc: TestMessages.CreatedAtUtc.AddSeconds(5), NextTryAtUtc: _leaseUntilUtc, leaseUntilUtc,
-            ExpiresAtUtc: TestMessages.CreatedAtUtc.AddDays(1), LastError: "Unavailable: text", ClaimCount: 4);
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Status = DeliveryStatus.Pending,
+            TryCount = 2,
+            MaxTryCount = 8,
+            CreatedAtUtc = TestMessages.CreatedAtUtc,
+            LastTryAtUtc = TestMessages.CreatedAtUtc.AddSeconds(5),
+            NextTryAtUtc = _leaseUntilUtc,
+            LeaseUntilUtc = leaseUntilUtc,
+            ExpiresAtUtc = TestMessages.CreatedAtUtc.AddDays(1),
+            LastError = "Unavailable: text",
+            ClaimCount = 4,
+        };
 }

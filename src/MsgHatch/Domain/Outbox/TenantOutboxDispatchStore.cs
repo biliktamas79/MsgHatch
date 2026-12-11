@@ -107,9 +107,15 @@ internal sealed class TenantOutboxDispatchStore : IOutboxDispatchStore
     [
         .. counts
             .GroupBy(static count => (count.Type, count.Channel, count.Status, count.Test))
-            .Select(static group => new MessageCount(
-                group.Key.Type, group.Key.Channel, group.Key.Status, group.Key.Test, group.Sum(static count => count.Count),
-                group.Min(static count => count.OldestDueAtUtc))),
+            .Select(static group => new MessageCount
+            {
+                Type = group.Key.Type,
+                Channel = group.Key.Channel,
+                Status = group.Key.Status,
+                Test = group.Key.Test,
+                Count = group.Sum(static count => count.Count),
+                OldestDueAtUtc = group.Min(static count => count.OldestDueAtUtc),
+            }),
     ];
 
     private sealed class NewMessagesTeller(IOutboxStore inner, TenantKey key, TenantDispatch<IOutboxDispatchStore> dispatch) : IOutboxStore

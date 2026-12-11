@@ -14,7 +14,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
     private static readonly MessageType _requests = new("Requests");
     private static readonly DateTime _created = new(2030, 1, 1, 10, 0, 5, DateTimeKind.Utc);
     private static readonly MessageCursor _next = new(_created, IdOf(9));
-    private static readonly InboxQuery _failed = new(Status: DeliveryStatus.Failed);
+    private static readonly InboxQuery _failed = new() { Status = DeliveryStatus.Failed };
 
     [Fact]
     public void Render_TestMessage_ShowsTheColumnsOfTheMessageWithTheBadgeTest()
@@ -31,7 +31,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
             ["2030-01-01 10:00:05 UTC", "Requests", "3 / 8", "Timeout of the handler", "View"],
             cells.Where(static (_, index) => index != 1).Select(SpacedTextOf));
         Assert.Equal(["Failed", "Test"], cells[1].QuerySelectorAll(".badge").Select(static badge => badge.TextContent));
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal("msghatch/inbox/00000000-0000-0000-0000-000000000001", cut.Find("[data-action=view]").GetAttribute("href"));
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
         Assert.Equal(
             ("There are no received messages.", true),
             (cut.Find("[data-state=empty]").TextContent, cut.Find("[data-list-pager]").QuerySelector("[data-page=older]") is not null));
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(AdminErrors.UnavailableText, cut.Find(".alert-danger").TextContent);
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find(".alert-danger").TextContent);
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
         Render<InboxListPage>();
 
         // Assert
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -110,7 +110,15 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
 
         // Assert
         DeliveryQueries.Received(1).GetReceivedMessagesAsync(
-            new InboxQuery(null, DeliveryStatus.Failed, _requests, _created, _created.AddDays(1), IncludeTest: true), Arg.Any<CancellationToken>());
+            new InboxQuery
+            {
+                Ids = null,
+                Status = DeliveryStatus.Failed,
+                Type = _requests,
+                CreatedFromUtc = _created,
+                CreatedToUtc = _created.AddDays(1),
+                IncludeTest = true,
+            }, Arg.Any<CancellationToken>());
         Assert.Equal(
             ("Failed", "Requests", true),
             (cut.Find("#msghatch-inbox-status").GetAttribute("value"), cut.Find("#msghatch-inbox-type").GetAttribute("value"),
@@ -144,12 +152,12 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
         // Assert
         var query = DeliveryQueries.ReceivedCalls().Select(static call => (InboxQuery)call.GetArguments()[0]!).Last();
         Assert.Equal(
-            (new InboxQuery(CreatedFromUtc: _created, CreatedToUtc: _created.AddDays(1), IncludeTest: true), DateTimeKind.Utc, DateTimeKind.Utc),
+            (new InboxQuery { CreatedFromUtc = _created, CreatedToUtc = _created.AddDays(1), IncludeTest = true }, DateTimeKind.Utc, DateTimeKind.Utc),
             (query, query.CreatedFromUtc!.Value.Kind, query.CreatedToUtc!.Value.Kind));
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(CreatedFromUtc: _created), Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(CreatedFromUtc: _created, CreatedToUtc: _created.AddDays(1)), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery { CreatedFromUtc = _created }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery { CreatedFromUtc = _created, CreatedToUtc = _created.AddDays(1) }, Arg.Any<CancellationToken>());
         DeliveryQueries.Received(1).GetReceivedMessagesAsync(
-            new InboxQuery(CreatedFromUtc: _created, CreatedToUtc: _created.AddDays(1), IncludeTest: true), Arg.Any<CancellationToken>());
+            new InboxQuery { CreatedFromUtc = _created, CreatedToUtc = _created.AddDays(1), IncludeTest = true }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -157,7 +165,7 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
     {
         // Arrange
         var cut = Render<InboxListPage>();
-        var withType = new InboxQuery(Type: _requests);
+        var withType = new InboxQuery { Type = _requests };
 
         // Act
         cut.Find("#msghatch-inbox-type").Input("Requests");
@@ -198,8 +206,8 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
         cut.Find("[data-page=newer]").Click();
 
         // Assert
-        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery(After: _next), Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(2).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetReceivedMessagesAsync(new InboxQuery { After = _next }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(2).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
         Assert.True(cut.Find("[data-page=newer]").HasAttribute("disabled"));
     }
 
@@ -312,7 +320,26 @@ public sealed class InboxListPageUnitTests : RegistryPageContext
     private static Guid IdOf(int index) => Guid.Parse($"00000000-0000-0000-0000-{index:D12}");
 
     private static ReceivedMessageSummary Received(int index, MessageFlags flags = MessageFlags.None) =>
-        new(new DeliveryState(IdOf(index), DeliveryStatus.Failed, 3, 8, _created, _created, _created, null, null, "Timeout of the handler"), null, _requests, 1, flags);
+        new()
+        {
+            Delivery = new DeliveryState
+        {
+            Id = IdOf(index),
+            Status = DeliveryStatus.Failed,
+            TryCount = 3,
+            MaxTryCount = 8,
+            CreatedAtUtc = _created,
+            LastTryAtUtc = _created,
+            NextTryAtUtc = _created,
+            LeaseUntilUtc = null,
+            ExpiresAtUtc = null,
+            LastError = "Timeout of the handler",
+        },
+            Tenant = null,
+            Type = _requests,
+            ContentVersion = 1,
+            Flags = flags,
+        };
 
     private void GivenInbox(MessageCursor? next, params ReceivedMessageSummary[] items) =>
         DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new MessagePage<ReceivedMessageSummary>(items, next)));

@@ -125,7 +125,16 @@ public sealed partial class SqliteStoreExtensionsUnitTests
         // Arrange
         await using var provider = BuildForEachTenant("t1");
         await provider.GetRequiredKeyedService<IOutboxStore>(_t1).AddAsync([TestMessages.AnOutgoingMessage(tenant: _t1.Tenant, channel: TestChannel.Id)], Ct);
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
 
         // Act
         await provider.GetRequiredService<IOutboxDispatchStore>().SetChannelDownAsync(down, Ct);
@@ -144,7 +153,14 @@ public sealed partial class SqliteStoreExtensionsUnitTests
         // Arrange
         await using var provider = BuildForEachTenant("t1");
         await provider.GetRequiredKeyedService<IOutboxStore>(_t1).AddAsync([TestMessages.AnOutgoingMessage(tenant: _t1.Tenant, channel: TestChannel.Id)], Ct);
-        var entry = new TenantEntry(_t1.Tenant!.Value, "Tenant 1", Description: null, Revision: 1, Now);
+        var entry = new TenantEntry
+        {
+            Tenant = _t1.Tenant!.Value,
+            DisplayName = "Tenant 1",
+            Description = null,
+            Revision = 1,
+            LastModifiedAtUtc = Now,
+        };
 
         // Act
         await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(entry, Ct);
@@ -160,7 +176,14 @@ public sealed partial class SqliteStoreExtensionsUnitTests
         var services = TestHost.CreateServices(configuration: _folder.Section);
         services.AddMsgHatch().AddTestChannel().UseStoredTenants().UseSqliteTenantStores();
         await using var provider = services.Build();
-        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry(_t2.Tenant!.Value, null, null, 1, Now), Ct);
+        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry
+        {
+            Tenant = _t2.Tenant!.Value,
+            DisplayName = null,
+            Description = null,
+            Revision = 1,
+            LastModifiedAtUtc = Now,
+        }, Ct);
 
         // Act
         await provider.GetRequiredService<IOutboxDispatchStore>().ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);

@@ -17,10 +17,18 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
     public TrafficPageUnitTests()
     {
         DeliveryQueries.GetTrafficAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new TrafficReport(
-            [new MessageCount(_requests, null, DeliveryStatus.Failed, Test: true, 4, null)],
+            [new MessageCount { Type = _requests, Channel = null, Status = DeliveryStatus.Failed, Test = true, Count = 4, OldestDueAtUtc = null }],
             [
-                new MessageCount(_requests, Email, DeliveryStatus.Pending, Test: true, 7, new DateTime(2029, 12, 31, 23, 55, 0, DateTimeKind.Utc)),
-                new MessageCount(_requests, Sms, DeliveryStatus.Done, Test: false, 12, null),
+                new MessageCount
+                {
+                    Type = _requests,
+                    Channel = Email,
+                    Status = DeliveryStatus.Pending,
+                    Test = true,
+                    Count = 7,
+                    OldestDueAtUtc = new DateTime(2029, 12, 31, 23, 55, 0, DateTimeKind.Utc),
+                },
+                new MessageCount { Type = _requests, Channel = Sms, Status = DeliveryStatus.Done, Test = false, Count = 12, OldestDueAtUtc = null },
             ])));
     }
 
@@ -31,7 +39,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         Render<TrafficPage>();
 
         // Assert
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -45,7 +53,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         Assert.Equal(
             ["Requests Email Pending Yes 7 2029-12-31 23:55:00 UTC", "Requests Sms Done No 12"],
             cut.FindAll("tr[data-outbox-row]").Select(SpacedTextOf));
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -65,7 +73,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
                 DeliveryAdminRoutes.OutboxOf(DeliveryStatus.Done, _requests, Sms, createdFromUtc: _from).TrimStart('/'),
             ],
             cut.FindAll("a[data-count]").Select(static link => link.GetAttribute("href")));
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(CreatedFromUtc: _from), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery { CreatedFromUtc = _from }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -78,7 +86,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         cut.Find("#msghatch-traffic-status").Change("Failed");
 
         // Assert
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(Status: DeliveryStatus.Failed), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery { Status = DeliveryStatus.Failed }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -96,12 +104,23 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         // Assert
         var query = DeliveryQueries.ReceivedCalls().Select(static call => (TrafficQuery)call.GetArguments()[0]!).Last();
         Assert.Equal(
-            (new TrafficQuery(_from, _from.AddDays(1), DeliveryStatus.Failed, IncludeTest: true), DateTimeKind.Utc),
+            (new TrafficQuery { CreatedFromUtc = _from, CreatedToUtc = _from.AddDays(1), Status = DeliveryStatus.Failed, IncludeTest = true }, DateTimeKind.Utc),
             (query, query.CreatedFromUtc!.Value.Kind));
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(Status: DeliveryStatus.Failed), Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(_from, Status: DeliveryStatus.Failed), Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(_from, _from.AddDays(1), DeliveryStatus.Failed), Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(_from, _from.AddDays(1), DeliveryStatus.Failed, IncludeTest: true), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery { Status = DeliveryStatus.Failed }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery { CreatedFromUtc = _from, Status = DeliveryStatus.Failed }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery
+        {
+            CreatedFromUtc = _from,
+            CreatedToUtc = _from.AddDays(1),
+            Status = DeliveryStatus.Failed,
+        }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery
+        {
+            CreatedFromUtc = _from,
+            CreatedToUtc = _from.AddDays(1),
+            Status = DeliveryStatus.Failed,
+            IncludeTest = true,
+        }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -115,7 +134,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal((AdminErrors.UnavailableText, 0), (cut.Find(".alert-danger").TextContent, cut.FindAll("[data-section]").Count));
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -130,7 +149,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(2, cut.FindAll("[data-state=loading]").Count);
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -144,7 +163,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(["There are no received messages.", "There are no outgoing messages."], cut.FindAll("[data-state=empty]").Select(static text => text.TextContent));
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -174,7 +193,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
 
         // Assert
         DeliveryCommands.Received(1).DeleteTestDataAsync(Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(2).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(2).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
         Assert.Equal(
             ("Deleted 3 received messages and 5 outgoing messages.", 0),
             (cut.Find("[data-deleted-result].alert-success").TextContent, cut.FindAll("[data-dialog]").Count));
@@ -209,7 +228,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find("[data-deleted-result].alert-danger").TextContent);
         DeliveryCommands.Received(1).DeleteTestDataAsync(Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(2).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(2).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -258,7 +277,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         // Assert
         DeliveryCommands.Received(1).PurgeAsync(
             Arg.Is<DateTime>(time => time == new DateTime(2029, 12, 1, 0, 0, 0, DateTimeKind.Utc) && time.Kind == DateTimeKind.Utc), 50, Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(2).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(2).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
         Assert.Equal(
             ("Deleted 10 received messages and 20 outgoing messages.", 0),
             (cut.Find("[data-deleted-result]").TextContent, cut.FindAll("[data-dialog]").Count));
@@ -345,7 +364,7 @@ public sealed class TrafficPageUnitTests : RegistryPageContext
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find("[data-dialog] .alert-danger").TextContent);
         DeliveryCommands.Received(1).PurgeAsync(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), 1000, Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]

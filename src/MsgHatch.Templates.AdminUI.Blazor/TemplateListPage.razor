@@ -197,7 +197,7 @@
             type = parsed.Value;
         }
 
-        var found = await Queries.GetTemplatesAsync(new TemplateQuery(type, OptionalOf(_companyFilter)), _life.Token);
+        var found = await Queries.GetTemplatesAsync(new TemplateQuery { Type = type, Scope = OptionalOf(_companyFilter) }, _life.Token);
         if (load != _lastLoad)
         {
             return;

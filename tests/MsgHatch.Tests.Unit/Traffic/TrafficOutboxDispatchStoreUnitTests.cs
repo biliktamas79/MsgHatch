@@ -84,11 +84,20 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     {
         // Arrange
         var inner = Substitute.For<IOutboxDispatchStore>();
-        var query = new TrafficQuery();
+        var query = new TrafficQuery {  };
         IReadOnlyList<MessageCount> counts = [];
         IReadOnlyList<ChannelDown> downs = [];
         IReadOnlyList<ChannelState> states = [];
-        var down = new ChannelDown(_channel, ChannelDownReason.Errors, _now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, Note: null);
+        var down = new ChannelDown
+        {
+            Channel = _channel,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = _now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = null,
+        };
         inner.DeleteTestDataAsync(Ct).Returns(2);
         inner.CountAsync(query, Ct).Returns(FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts));
         inner.PurgeAsync(_now, 10, Ct).Returns(3);

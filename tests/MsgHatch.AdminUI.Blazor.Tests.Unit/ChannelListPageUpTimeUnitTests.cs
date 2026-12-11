@@ -90,10 +90,36 @@ public sealed class ChannelListPageUpTimeUnitTests : RegistryPageContext
                 .Select(static row => string.Join(' ', row.Children.Select(static button => button.GetAttribute("data-action")))));
     }
 
-    private static ChannelState Up(DateTime sinceUtc) => new(Email, 0, ChannelStateKind.Up, sinceUtc, null, null, null, null, null, null, null);
+    private static ChannelState Up(DateTime sinceUtc) => new()
+    {
+        Channel = Email,
+        Version = 0,
+        Kind = ChannelStateKind.Up,
+        SinceUtc = sinceUtc,
+        PreviousKind = null,
+        PreviousDuration = null,
+        Reason = null,
+        NextCheckAtUtc = null,
+        ErrorCode = null,
+        ErrorName = null,
+        Note = null,
+    };
 
     private static ChannelState Down(DateTime sinceUtc) =>
-        new(Email, 0, ChannelStateKind.Down, sinceUtc, null, null, ChannelDownReason.Operator, null, null, null, null);
+        new()
+        {
+            Channel = Email,
+            Version = 0,
+            Kind = ChannelStateKind.Down,
+            SinceUtc = sinceUtc,
+            PreviousKind = null,
+            PreviousDuration = null,
+            Reason = ChannelDownReason.Operator,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = null,
+        };
 
     private void GivenHistory(ChannelId channel, params ChannelState[] newestFirst) =>
         Queries.GetChannelHistoryAsync(channel, Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<ChannelState>>(newestFirst));

@@ -43,7 +43,7 @@ public sealed class EntityFrameworkInboxStoreIntegTests(SqlServerFixture server)
         await Store.CompleteAsync(message, Now, Ct);
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new InboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery {  }, Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;

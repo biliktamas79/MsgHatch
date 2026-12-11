@@ -125,9 +125,15 @@ public abstract class BrokerClientTestsBase<TClient>(TClient client, IBrokerClie
     protected static BrokerPublish APublish(object? payload = null, TenantId? tenant = null, IReadOnlyDictionary<string, string>? headers = null)
     {
         payload ??= new TestPayload("text");
-        return new(
-            Guid.NewGuid(), tenant, BrokerMessages.ContentType, payload, BrokerTestJsonContext.Default.Options.GetTypeInfo(payload.GetType()),
-            headers ?? HeadersOfTheTransport(tenant));
+        return new()
+        {
+            MessageId = Guid.NewGuid(),
+            Tenant = tenant,
+            ContentType = BrokerMessages.ContentType,
+            Payload = payload,
+            PayloadJson = BrokerTestJsonContext.Default.Options.GetTypeInfo(payload.GetType()),
+            Headers = headers ?? HeadersOfTheTransport(tenant),
+        };
     }
 
     private static Dictionary<string, string> HeadersOfTheTransport(TenantId? tenant) =>

@@ -211,7 +211,7 @@
         }
 
         var channels = await Queries.GetChannelsAsync(_life.Token);
-        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
+        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery {  }, _life.Token);
         _loadError = channels.Failure ?? types.Failure;
         if (_loadError is not null)
         {

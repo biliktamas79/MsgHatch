@@ -4,9 +4,14 @@ using MsgHatch.Domain.Persistence;
 namespace MsgHatch.Domain.Management;
 
 /// <summary>The page of a list of the tenants of the tenant registry (D377, D394), in the ordinal order of the ids.</summary>
-/// <param name="Limit">The maximum number of tenants of a page, 1 to 500.</param>
-/// <param name="After">The id of the last tenant of the page before, or null for the first page.</param>
-public sealed record TenantQuery(int Limit = 100, TenantId? After = null);
+public sealed record TenantQuery
+{
+    /// <summary>The maximum number of tenants of a page, 1 to 500.</summary>
+    public int Limit { get; init; } = 100;
+
+    /// <summary>The id of the last tenant of the page before, or null for the first page.</summary>
+    public TenantId? After { get; init; }
+}
 
 /// <summary>One page of the tenants of the tenant registry, in the ordinal order of the ids (D377, D394).</summary>
 /// <param name="Items">The tenants of the page.</param>

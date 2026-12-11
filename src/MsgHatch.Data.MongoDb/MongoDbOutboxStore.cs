@@ -261,15 +261,20 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     /// <exception cref="ArgumentException">The document has an invalid channel name, kind, or reason.</exception>
     /// <exception cref="InvalidCastException">A field has another BSON type.</exception>
     private static ChannelState StateOf(BsonDocument document) =>
-        new(
-            new ChannelId(document[_channel].AsString), document[_version].AsInt32, Enum.Parse<ChannelStateKind>(document[_kind].AsString),
-            BsonDocuments.TimeOf(document[_sinceUtc]),
-            BsonDocuments.NullableTextOf(document[_previousKind]) is { } previousKind ? Enum.Parse<ChannelStateKind>(previousKind) : null,
-            document[_previousDurationMs].IsBsonNull ? null : TimeSpan.FromMilliseconds(document[_previousDurationMs].AsInt64),
-            BsonDocuments.NullableTextOf(document[_reason]) is { } reason ? Enum.Parse<ChannelDownReason>(reason) : null,
-            BsonDocuments.NullableTimeOf(document[_nextCheckAtUtc]),
-            document[_errorCode].IsBsonNull ? null : document[_errorCode].AsInt32, BsonDocuments.NullableTextOf(document[_errorName]),
-            BsonDocuments.NullableTextOf(document[_note]));
+        new()
+        {
+            Channel = new ChannelId(document[_channel].AsString),
+            Version = document[_version].AsInt32,
+            Kind = Enum.Parse<ChannelStateKind>(document[_kind].AsString),
+            SinceUtc = BsonDocuments.TimeOf(document[_sinceUtc]),
+            PreviousKind = BsonDocuments.NullableTextOf(document[_previousKind]) is { } previousKind ? Enum.Parse<ChannelStateKind>(previousKind) : null,
+            PreviousDuration = document[_previousDurationMs].IsBsonNull ? null : TimeSpan.FromMilliseconds(document[_previousDurationMs].AsInt64),
+            Reason = BsonDocuments.NullableTextOf(document[_reason]) is { } reason ? Enum.Parse<ChannelDownReason>(reason) : null,
+            NextCheckAtUtc = BsonDocuments.NullableTimeOf(document[_nextCheckAtUtc]),
+            ErrorCode = document[_errorCode].IsBsonNull ? null : document[_errorCode].AsInt32,
+            ErrorName = BsonDocuments.NullableTextOf(document[_errorName]),
+            Note = BsonDocuments.NullableTextOf(document[_note]),
+        };
 
     /// <summary>A publish try as one document of the array <c>tries</c>, with the names of section 4.5.</summary>
     private static BsonDocument TryDocument(PublishTry publishTry) =>
@@ -388,10 +393,15 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
                         { "type", "$type" }, { _channel, "$channel" }, { "status", "$delivery.status" }, { "test", IsTestExpression },
                     }))
                     .ToListAsync(ct);
-                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount(
-                    new MessageType(group["_id"]["type"].AsString), new ChannelId(group["_id"][_channel].AsString),
-                    Enum.Parse<DeliveryStatus>(group["_id"]["status"].AsString), group["_id"]["test"].AsBoolean, group["count"].AsInt32,
-                    OldestOf(group)))];
+                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount
+                {
+                    Type = new MessageType(group["_id"]["type"].AsString),
+                    Channel = new ChannelId(group["_id"][_channel].AsString),
+                    Status = Enum.Parse<DeliveryStatus>(group["_id"]["status"].AsString),
+                    Test = group["_id"]["test"].AsBoolean,
+                    Count = group["count"].AsInt32,
+                    OldestDueAtUtc = OldestOf(group),
+                })];
                 return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
@@ -425,11 +435,18 @@ public sealed class MongoDbOutboxStore : IOutboxDispatchStore
     }
 
     private static OutgoingMessageSummary SummaryOf(BsonDocument document) =>
-        new(
-            DeliveryOf(document), Guid.Parse(document["sourceMessageId"].AsString), TenantOf(document[Tenant]), new MessageType(document[MessageTypeField].AsString),
-            new ChannelId(document[_channel].AsString),
-            new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(document["target"]["kind"].AsString), document["target"]["id"].AsString),
-            document["contentType"].AsString, document["contentVersion"].AsInt32, (MessageFlags)document[Flags].ToInt64());
+        new()
+        {
+            Delivery = DeliveryOf(document),
+            SourceMessageId = Guid.Parse(document["sourceMessageId"].AsString),
+            Tenant = TenantOf(document[Tenant]),
+            Type = new MessageType(document[MessageTypeField].AsString),
+            Channel = new ChannelId(document[_channel].AsString),
+            Target = new DeliveryTarget(Enum.Parse<DeliveryTargetKind>(document["target"]["kind"].AsString), document["target"]["id"].AsString),
+            ContentType = document["contentType"].AsString,
+            ContentVersion = document["contentVersion"].AsInt32,
+            Flags = (MessageFlags)document[Flags].ToInt64(),
+        };
 
     private sealed class TenantStore(MongoDbOutboxStore store, TenantKey key) : IOutboxStore
     {

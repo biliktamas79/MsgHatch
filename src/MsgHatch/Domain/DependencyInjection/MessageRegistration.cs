@@ -91,9 +91,19 @@ internal sealed class MessageRegistration<TEvent>(MessageType type, int version)
         TEvent domainEvent, MessageContext context, DateTime nowUtc, int maxTryCount, string? traceParent) =>
         new(
             _schemaVersion,
-            new DeliveryState(
-                context.MessageId, DeliveryStatus.Pending, TryCount: 0, maxTryCount, nowUtc, LastTryAtUtc: null,
-                NextTryAtUtc: nowUtc, LeaseUntilUtc: null, ExpiresAtUtc: null, LastError: null),
+            new DeliveryState
+            {
+                Id = context.MessageId,
+                Status = DeliveryStatus.Pending,
+                TryCount = 0,
+                MaxTryCount = maxTryCount,
+                CreatedAtUtc = nowUtc,
+                LastTryAtUtc = null,
+                NextTryAtUtc = nowUtc,
+                LeaseUntilUtc = null,
+                ExpiresAtUtc = null,
+                LastError = null,
+            },
             context.Tenant, Type, Version, context.Flags, traceParent, domainEvent);
 
     public string? RouterFailure(IServiceProvider scopedServices)

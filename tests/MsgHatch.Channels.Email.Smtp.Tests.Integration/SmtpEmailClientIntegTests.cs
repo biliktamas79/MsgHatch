@@ -31,7 +31,13 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         // Arrange
         await using var client = ClientOf(OptionsFor(plain));
         var id = Guid.NewGuid();
-        var email = new EmailMessage([An("Zoë Ábel <zoe@example.com>")], "Árvíztűrő tükörfúrógép", "<p>Ödön Űr</p>", "Ödön Űr");
+        var email = new EmailMessage
+        {
+            To = [An("Zoë Ábel <zoe@example.com>")],
+            Subject = "Árvíztűrő tükörfúrógép",
+            HtmlBody = "<p>Ödön Űr</p>",
+            TextBody = "Ödön Űr",
+        };
 
         // Act
         var result = await client.SendAsync(id, email, Ct);

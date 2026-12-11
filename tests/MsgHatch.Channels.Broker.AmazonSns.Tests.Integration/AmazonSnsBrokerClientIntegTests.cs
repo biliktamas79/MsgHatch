@@ -99,9 +99,15 @@ public sealed class AmazonSnsBrokerClientIntegTests
     }
 
     private static BrokerPublish APublish(string id) =>
-        new(
-            Guid.NewGuid(), Tenant: null, BrokerMessages.ContentType, new TestPayload("order 1001"), BrokerTestJsonContext.Default.TestPayload,
-            new Dictionary<string, string> { ["msghatch-id"] = id, ["x-source"] = "orders" });
+        new()
+        {
+            MessageId = Guid.NewGuid(),
+            Tenant = null,
+            ContentType = BrokerMessages.ContentType,
+            Payload = new TestPayload("order 1001"),
+            PayloadJson = BrokerTestJsonContext.Default.TestPayload,
+            Headers = new Dictionary<string, string> { ["msghatch-id"] = id, ["x-source"] = "orders" },
+        };
 
     private static async Task<Message> ReceiveAsync(IAmazonSQS sqs, string id)
     {

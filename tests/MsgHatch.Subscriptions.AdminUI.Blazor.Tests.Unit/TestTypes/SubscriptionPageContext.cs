@@ -24,7 +24,7 @@ public abstract class SubscriptionPageContext : BunitContext
         Caller.SetPolicies("MsgHatchAdmin");
         Registry.Entries.Returns([FaxSettingsEntry]);
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok(Channels));
-        Queries.GetMessageTypesAsync(new MessageTypeQuery(), Arg.Any<CancellationToken>())
+        Queries.GetMessageTypesAsync(new MessageTypeQuery {  }, Arg.Any<CancellationToken>())
             .Returns(Ok<IReadOnlyList<MessageTypeState>>([new MessageTypeState(Requests, [Fax, Pager], []), new MessageTypeState(Notices, [Pager], [])]));
         Services.AddKeyedSingleton(TenantKey.None, Queries);
         Services.AddKeyedSingleton(TenantKey.None, Commands);

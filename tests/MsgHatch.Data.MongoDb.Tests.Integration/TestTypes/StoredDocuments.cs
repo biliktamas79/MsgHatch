@@ -27,10 +27,18 @@ public static class StoredDocuments
     public static DateTime? TimeOf(BsonValue time) => time.IsBsonNull ? null : new DateTime(time["t"].AsInt64, DateTimeKind.Utc);
 
     public static PublishTry TryOf(Guid outgoingMessageId, BsonDocument publishTry) =>
-        new(
-            outgoingMessageId, publishTry["tryNumber"].AsInt32, TimeOf(publishTry["startedAtUtc"])!.Value, TimeOf(publishTry["finishedAtUtc"])!.Value,
-            Enum.Parse<PublishOutcome>(publishTry["outcome"].AsString), Text(publishTry["providerMessageId"]),
-            publishTry["errorCode"].IsBsonNull ? null : publishTry["errorCode"].AsInt32, Text(publishTry["errorName"]), Text(publishTry["errorMessage"]));
+        new()
+        {
+            OutgoingMessageId = outgoingMessageId,
+            TryNumber = publishTry["tryNumber"].AsInt32,
+            StartedAtUtc = TimeOf(publishTry["startedAtUtc"])!.Value,
+            FinishedAtUtc = TimeOf(publishTry["finishedAtUtc"])!.Value,
+            Outcome = Enum.Parse<PublishOutcome>(publishTry["outcome"].AsString),
+            ProviderMessageId = Text(publishTry["providerMessageId"]),
+            ErrorCode = publishTry["errorCode"].IsBsonNull ? null : publishTry["errorCode"].AsInt32,
+            ErrorName = Text(publishTry["errorName"]),
+            ErrorMessage = Text(publishTry["errorMessage"]),
+        };
 
     private static string? Text(BsonValue value) => value.IsBsonNull ? null : value.AsString;
 

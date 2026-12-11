@@ -13,14 +13,53 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
 {
     public static TheoryData<string, SubscriptionDraft> DraftRows => new()
     {
-        { "a user subscription with typed settings", new SubscriptionDraft(SubscriptionOwner.ForUser(new UserId("1")), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, new EmailChannelSettings("hu", EmailFormat.Html)) },
-        { "a default opt-out for all channels", new SubscriptionDraft(SubscriptionOwner.Default, new MessageType("A"), SubscriptionKind.OptOut, null, null) },
+        { "a user subscription with typed settings", new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(new UserId("1")),
+            Type = new MessageType("B"),
+            Kind = SubscriptionKind.Channel,
+            Channel = EmailChannel.Id,
+            Settings = new EmailChannelSettings("hu", EmailFormat.Html),
+        } },
+        { "a default opt-out for all channels", new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = new MessageType("A"),
+            Kind = SubscriptionKind.OptOut,
+            Channel = null,
+            Settings = null,
+        } },
         {
             "a mandatory company subscription for named users",
-            new SubscriptionDraft(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("D"), SubscriptionKind.Channel, EmailChannel.Id, new EmailChannelSettings(), SubscriptionRecipients.ForUsers([new UserId("2"), new UserId("3")]), Mandatory: true)
+            new SubscriptionDraft
+            {
+                Owner = SubscriptionOwner.ForCompany(Scenario.Acme),
+                Type = new MessageType("D"),
+                Kind = SubscriptionKind.Channel,
+                Channel = EmailChannel.Id,
+                Settings = new EmailChannelSettings(),
+                Recipients = SubscriptionRecipients.ForUsers([new UserId("2"), new UserId("3")]),
+                Mandatory = true,
+            }
         },
-        { "a company subscription for the company", new SubscriptionDraft(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, new EmailChannelSettings(), SubscriptionRecipients.Company) },
-        { "a company subscription for addresses, with the lists", new SubscriptionDraft(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, Scenario.S13.Settings, SubscriptionRecipients.Addresses) },
+        { "a company subscription for the company", new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForCompany(Scenario.Acme),
+            Type = new MessageType("B"),
+            Kind = SubscriptionKind.Channel,
+            Channel = EmailChannel.Id,
+            Settings = new EmailChannelSettings(),
+            Recipients = SubscriptionRecipients.Company,
+        } },
+        { "a company subscription for addresses, with the lists", new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForCompany(Scenario.Acme),
+            Type = new MessageType("B"),
+            Kind = SubscriptionKind.Channel,
+            Channel = EmailChannel.Id,
+            Settings = Scenario.S13.Settings,
+            Recipients = SubscriptionRecipients.Addresses,
+        } },
     };
 
     [Theory]
@@ -38,8 +77,14 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
     public void FromAndToDraft_SettingsOfTheTypeOfAnotherChannel_NameTheirSettingsTypeAndGiveAnEqualDraft_D247()
     {
         // Arrange
-        var draft = new SubscriptionDraft(
-            SubscriptionOwner.ForUser(new UserId("1")), new MessageType("C"), SubscriptionKind.Channel, EmailChannel.Id, new SignalRChannelSettings("hu"));
+        var draft = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(new UserId("1")),
+            Type = new MessageType("C"),
+            Kind = SubscriptionKind.Channel,
+            Channel = EmailChannel.Id,
+            Settings = new SignalRChannelSettings("hu"),
+        };
 
         // Act
         var request = SubscriptionRequest.From(draft, scenario.Registry);
@@ -56,7 +101,14 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
         using var document = JsonDocument.Parse("""{"language":"hu"}""");
         var request = new SubscriptionRequest(
             "C", SubscriptionKind.Channel, SubscriptionLevel.User, UserId: "1", Channel: "Email", Settings: document.RootElement, SettingsType: "Settings:Fax");
-        var optOut = new SubscriptionDraft(SubscriptionOwner.Default, new MessageType("A"), SubscriptionKind.OptOut, null, null);
+        var optOut = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = new MessageType("A"),
+            Kind = SubscriptionKind.OptOut,
+            Channel = null,
+            Settings = null,
+        };
 
         // Act
         var draft = request.ToDraft(scenario.Registry);
@@ -72,8 +124,14 @@ public sealed class SubscriptionRequestUnitTests(ScenarioRegistry scenario) : IC
         const string property = "phone";
         const string phone = "+3612345678";
         using var document = JsonDocument.Parse($$"""{"{{property}}":"{{phone}}"}""");
-        var draft = new SubscriptionDraft(
-            SubscriptionOwner.ForUser(new UserId("1")), new MessageType("A"), SubscriptionKind.Channel, new ChannelId("Sms"), new JsonChannelSettings(document.RootElement));
+        var draft = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(new UserId("1")),
+            Type = new MessageType("A"),
+            Kind = SubscriptionKind.Channel,
+            Channel = new ChannelId("Sms"),
+            Settings = new JsonChannelSettings(document.RootElement),
+        };
 
         // Act
         var request = SubscriptionRequest.From(draft, scenario.Registry);

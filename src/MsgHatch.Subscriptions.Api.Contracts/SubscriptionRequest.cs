@@ -84,7 +84,16 @@ public sealed record SubscriptionRequest(
         var settings = SettingsOf(registry, channel.Value);
         return settings.IsFailure
             ? settings.Failure
-            : new SubscriptionDraft(owner.Value, type.Value, Kind, channel.Value, settings.Value, recipients?.Value, Mandatory);
+            : new SubscriptionDraft
+            {
+                Owner = owner.Value,
+                Type = type.Value,
+                Kind = Kind,
+                Channel = channel.Value,
+                Settings = settings.Value,
+                Recipients = recipients?.Value,
+                Mandatory = Mandatory,
+            };
     }
 
     private FailureOr<ChannelSettings?> SettingsOf(IContentTypeRegistry registry, Domain.Identity.ChannelId? channel)

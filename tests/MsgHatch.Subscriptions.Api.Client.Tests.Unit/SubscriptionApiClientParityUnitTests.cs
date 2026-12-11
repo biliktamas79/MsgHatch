@@ -40,9 +40,13 @@ public sealed class SubscriptionApiClientParityUnitTests
             (await Commands(services).UpdateAsync(Scenario.S6.Id, 1, Draft(User("2"), "B", EmailChannel.Id, new EmailChannelSettings()), Ct)).Failure,
         ["a read of an unknown id"] = static async services => (await Queries(services).GetSubscriptionAsync(Scenario.LabelId(50), Ct)).Failure,
         ["the message types of an unknown user"] = static async services =>
-            (await Queries(services).GetMessageTypesAsync(new MessageTypeQuery(User: new UserId("99")), Ct)).Failure,
+            (await Queries(services).GetMessageTypesAsync(new MessageTypeQuery { User = new UserId("99") }, Ct)).Failure,
         ["a verification with an empty language"] = static async services =>
-            (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en", " "]), Ct)).Failure,
+            (await services.GetRequiredService<IRoutingVerifier>().VerifyAsync(new RoutingVerificationRequest
+            {
+                TestUsers = [new UserId("1")],
+                Languages = ["en", " "],
+            }, Ct)).Failure,
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -17,7 +17,14 @@ public sealed class ReadmeUnitTests
     public void Serialize_ReadmeTraffic_WritesTheSecondWithCamelCaseNames()
     {
         // Arrange
-        var second = new TrafficSecond("north", Company: null, new DateTime(2030, 1, 1, 0, 0, 5, DateTimeKind.Utc), [], []);
+        var second = new TrafficSecond
+        {
+            Tenant = "north",
+            Company = null,
+            SecondUtc = new DateTime(2030, 1, 1, 0, 0, 5, DateTimeKind.Utc),
+            Received = [],
+            Outgoing = [],
+        };
 
         // Act
         #region readme:traffic

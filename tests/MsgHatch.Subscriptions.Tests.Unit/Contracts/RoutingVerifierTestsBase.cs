@@ -237,10 +237,12 @@ public abstract class RoutingVerifierTestsBase<T>
         var (store, directory) = (ScenarioDoubles.AScenarioStore(), ScenarioDoubles.AScenarioDirectory());
         await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
             _ => store, _ => directory, "ABCDE", SubscriptionHost.TemplatePrefix));
-        var request = new RoutingVerificationRequest(
-            [.. Enumerable.Range(1, users).Select(static id => new UserId(id.ToString(CultureInfo.InvariantCulture)))],
-            [.. Enumerable.Range(1, languages).Select(static index => string.Create(CultureInfo.InvariantCulture, $"l{index}"))],
-            new MessageType("A")); // 1 test case times 77 users times 13 languages is 1,001 variations, and 50 times 20 is 1,000
+        var request = new RoutingVerificationRequest
+        {
+            TestUsers = [.. Enumerable.Range(1, users).Select(static id => new UserId(id.ToString(CultureInfo.InvariantCulture)))],
+            Languages = [.. Enumerable.Range(1, languages).Select(static index => string.Create(CultureInfo.InvariantCulture, $"l{index}"))],
+            Type = new MessageType("A"),
+        }; // 1 test case times 77 users times 13 languages is 1,001 variations, and 50 times 20 is 1,000
 
         // Act
         var report = await host.Service(TenantKey.None).VerifyAsync(request, Ct);
@@ -278,8 +280,11 @@ public abstract class RoutingVerifierTestsBase<T>
         var store = Substitute.For<ISubscriptionStore>();
         await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
             _ => store, static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
-        var request = new RoutingVerificationRequest(
-            [.. Enumerable.Range(1, 101).Select(static id => new UserId(id.ToString(CultureInfo.InvariantCulture)))], ["en"]); // more than 100 test users
+        var request = new RoutingVerificationRequest
+        {
+            TestUsers = [.. Enumerable.Range(1, 101).Select(static id => new UserId(id.ToString(CultureInfo.InvariantCulture)))],
+            Languages = ["en"],
+        }; // more than 100 test users
 
         // Act
         var report = await host.Service(TenantKey.None).VerifyAsync(request, Ct);
@@ -297,7 +302,7 @@ public abstract class RoutingVerifierTestsBase<T>
         var store = Substitute.For<ISubscriptionStore>();
         await using var host = await StartAsync(services => services.AddTestServices().AddScenarioHost(
             _ => store, static _ => ScenarioDoubles.AScenarioDirectory(), "ABCDE", SubscriptionHost.TemplatePrefix));
-        var request = new RoutingVerificationRequest([new UserId("1")], ["en", language]);
+        var request = new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["en", language] };
 
         // Act
         var report = await host.Service(TenantKey.None).VerifyAsync(request, Ct);
@@ -353,8 +358,12 @@ public abstract class RoutingVerifierTestsBase<T>
     private static async Task<FailureOr<RoutingVerificationReport>> VerifyAsync(
         IManagementTestHost<T> host, string[] testUsers, string? type, string[]? languages = null)
     {
-        var request = new RoutingVerificationRequest(
-            [.. testUsers.Select(static user => new UserId(user))], languages ?? ["en", "hu"], type is null ? null : new MessageType(type));
+        var request = new RoutingVerificationRequest
+        {
+            TestUsers = [.. testUsers.Select(static user => new UserId(user))],
+            Languages = languages ?? ["en", "hu"],
+            Type = type is null ? null : new MessageType(type),
+        };
         return await host.Service(TenantKey.None).VerifyAsync(request, Ct);
     }
 

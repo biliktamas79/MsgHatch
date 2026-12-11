@@ -32,12 +32,12 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(CreatedMinutesAgo(ids[3], 4));
         await AddAsync(CreatedMinutesAgo(ids[1], 2));
         await AddAsync(CreatedMinutesAgo(ids[2], 3));
-        var first = await TenantStore(T1).QueryAsync(new InboxQuery(Limit: 2), Ct);
+        var first = await TenantStore(T1).QueryAsync(new InboxQuery { Limit = 2 }, Ct);
         await TenantStore(T1).CancelAsync([ids[2]], Now, Ct);
 
         // Act
-        var second = await TenantStore(T1).QueryAsync(new InboxQuery(Limit: 2, After: first.Value.Next), Ct);
-        var third = await TenantStore(T1).QueryAsync(new InboxQuery(Limit: 2, After: second.Value.Next), Ct);
+        var second = await TenantStore(T1).QueryAsync(new InboxQuery { Limit = 2, After = first.Value.Next }, Ct);
+        var third = await TenantStore(T1).QueryAsync(new InboxQuery { Limit = 2, After = second.Value.Next }, Ct);
 
         // Assert
         Assert.Equal(ids, first.Value.Items.Concat(second.Value.Items).Concat(third.Value.Items).Select(static summary => summary.Delivery.Id));
@@ -51,7 +51,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         var message = await AddAsync(AMessage(T1, flags: MessageFlags.Test));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new InboxQuery(IncludeTest: true), Ct);
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery { IncludeTest = true }, Ct);
 
         // Assert
         Assert.Equal(ReceivedMessageSummary.Of(message), Assert.Single(page.Value.Items));

@@ -102,8 +102,12 @@ public sealed class MongoDbTenantRegistryStore : ITenantRegistryStore
     /// <exception cref="ArgumentException">The document has an invalid tenant id.</exception>
     /// <exception cref="InvalidCastException">A field has another BSON type.</exception>
     private static TenantEntry EntryOf(BsonDocument document) =>
-        new(
-            new TenantId(document[_id].AsString), BsonDocuments.NullableTextOf(document["displayName"]),
-            BsonDocuments.NullableTextOf(document["description"]), document[_revision].AsInt32,
-            BsonDocuments.TimeOf(document["lastModifiedAtUtc"]));
+        new()
+        {
+            Tenant = new TenantId(document[_id].AsString),
+            DisplayName = BsonDocuments.NullableTextOf(document["displayName"]),
+            Description = BsonDocuments.NullableTextOf(document["description"]),
+            Revision = document[_revision].AsInt32,
+            LastModifiedAtUtc = BsonDocuments.TimeOf(document["lastModifiedAtUtc"]),
+        };
 }

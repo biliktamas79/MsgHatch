@@ -175,7 +175,7 @@ public sealed class TrafficSimulatorUnitTests : IDisposable
     {
         await using var scope = _services.CreateAsyncScope();
         var queries = scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(TenantKey.For(tenant));
-        var traffic = await queries.GetTrafficAsync(new TrafficQuery(IncludeTest: includeTest), Ct);
+        var traffic = await queries.GetTrafficAsync(new TrafficQuery { IncludeTest = includeTest }, Ct);
         return traffic.Value.Inbox.Sum(static count => count.Count);
     }
 }

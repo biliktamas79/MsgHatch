@@ -36,7 +36,15 @@ public sealed class RegistryResponsesUnitTests
     public void ToChannel_BodyOfAChannel_GivesTheChannel()
     {
         // Arrange
-        var channel = new RegistryChannel(_email, "Email", "Sends emails", ChannelFeatures.Languages | ChannelFeatures.RichText, Enabled: false, Revision: 3);
+        var channel = new RegistryChannel
+        {
+            Id = _email,
+            Name = "Email",
+            Description = "Sends emails",
+            Features = ChannelFeatures.Languages | ChannelFeatures.RichText,
+            Enabled = false,
+            Revision = 3,
+        };
 
         // Act
         var mapped = RegistryChannelResponse.From(channel).ToChannel();
@@ -49,7 +57,16 @@ public sealed class RegistryResponsesUnitTests
     public void ToMessageType_BodyOfAMessageType_GivesTheMessageType()
     {
         // Arrange
-        var type = new RegistryMessageType(new MessageType("Invoices"), "Invoices", "Sent invoices", [_email, _sms], Enabled: true, [_sms], Revision: 2);
+        var type = new RegistryMessageType
+        {
+            Type = new MessageType("Invoices"),
+            DisplayName = "Invoices",
+            Description = "Sent invoices",
+            Channels = [_email, _sms],
+            Enabled = true,
+            DisabledChannels = [_sms],
+            Revision = 2,
+        };
 
         // Act
         var mapped = RegistryMessageTypeResponse.From(type).ToMessageType();
@@ -88,7 +105,16 @@ public sealed class RegistryResponsesUnitTests
     public void ToChannel_BodyOfAChannelWithACurrentRow_GivesTheChannelWithThatRow(ChannelState current)
     {
         // Arrange
-        var channel = new RegistryChannel(_sms, "Text messages", null, ChannelFeatures.None, Enabled: true, Revision: 0, current);
+        var channel = new RegistryChannel
+        {
+            Id = _sms,
+            Name = "Text messages",
+            Description = null,
+            Features = ChannelFeatures.None,
+            Enabled = true,
+            Revision = 0,
+            Current = current,
+        };
 
         // Act
         var mapped = RegistryChannelResponse.From(channel).ToChannel();
@@ -117,8 +143,26 @@ public sealed class RegistryResponsesUnitTests
     {
         // Arrange
         var down = reason == ChannelDownReason.Errors
-            ? new ChannelDown(_email, reason, _sinceUtc, _sinceUtc.AddSeconds(30), 503, "Unavailable", Note: null)
-            : new ChannelDown(_email, reason, _sinceUtc, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "Ősz-űr maintenance");
+            ? new ChannelDown
+            {
+                Channel = _email,
+                Reason = reason,
+                SinceUtc = _sinceUtc,
+                NextCheckAtUtc = _sinceUtc.AddSeconds(30),
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            }
+            : new ChannelDown
+            {
+                Channel = _email,
+                Reason = reason,
+                SinceUtc = _sinceUtc,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = "Ősz-űr maintenance",
+            };
 
         // Act
         var mapped = ChannelDownResponse.From(down).ToDown(_email);
@@ -129,9 +173,48 @@ public sealed class RegistryResponsesUnitTests
 
     public static TheoryData<ChannelState> StateRows => new()
     {
-        new ChannelState(_sms, 1, ChannelStateKind.Down, _sinceUtc, null, null, ChannelDownReason.Errors, _sinceUtc.AddSeconds(30), 503, "Unavailable", null),
-        new ChannelState(_sms, 2, ChannelStateKind.Up, _sinceUtc, ChannelStateKind.Down, TimeSpan.FromMilliseconds(5_400_250), null, null, null, null, null),
-        new ChannelState(_sms, 3, ChannelStateKind.Down, _sinceUtc, ChannelStateKind.Up, TimeSpan.Zero, ChannelDownReason.Operator, null, null, null, "Ősz-űr maintenance"),
+        new ChannelState
+        {
+            Channel = _sms,
+            Version = 1,
+            Kind = ChannelStateKind.Down,
+            SinceUtc = _sinceUtc,
+            PreviousKind = null,
+            PreviousDuration = null,
+            Reason = ChannelDownReason.Errors,
+            NextCheckAtUtc = _sinceUtc.AddSeconds(30),
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        },
+        new ChannelState
+        {
+            Channel = _sms,
+            Version = 2,
+            Kind = ChannelStateKind.Up,
+            SinceUtc = _sinceUtc,
+            PreviousKind = ChannelStateKind.Down,
+            PreviousDuration = TimeSpan.FromMilliseconds(5_400_250),
+            Reason = null,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = null,
+        },
+        new ChannelState
+        {
+            Channel = _sms,
+            Version = 3,
+            Kind = ChannelStateKind.Down,
+            SinceUtc = _sinceUtc,
+            PreviousKind = ChannelStateKind.Up,
+            PreviousDuration = TimeSpan.Zero,
+            Reason = ChannelDownReason.Operator,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "Ősz-űr maintenance",
+        },
     };
 
     [Theory]
@@ -150,7 +233,20 @@ public sealed class RegistryResponsesUnitTests
     {
         // Act
         var body = ChannelStateResponse.From(
-            new ChannelState(_sms, 2, ChannelStateKind.Up, _sinceUtc, ChannelStateKind.Down, TimeSpan.FromMinutes(90), null, null, null, null, null));
+            new ChannelState
+            {
+                Channel = _sms,
+                Version = 2,
+                Kind = ChannelStateKind.Up,
+                SinceUtc = _sinceUtc,
+                PreviousKind = ChannelStateKind.Down,
+                PreviousDuration = TimeSpan.FromMinutes(90),
+                Reason = null,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = null,
+            });
 
         // Assert
         Assert.Equal(5_400_000, body.PreviousDurationMs);
@@ -271,7 +367,16 @@ public sealed class RegistryResponsesUnitTests
     {
         // Arrange
         var entry = new ChannelEntry(_email, "Shop email", null, Enabled: true, Revision: 2, _sinceUtc);
-        var channel = new RegistryChannel(_email, "Shop email", null, ChannelFeatures.None, Enabled: true, Revision: 2, Entry: entry);
+        var channel = new RegistryChannel
+        {
+            Id = _email,
+            Name = "Shop email",
+            Description = null,
+            Features = ChannelFeatures.None,
+            Enabled = true,
+            Revision = 2,
+            Entry = entry,
+        };
 
         // Act
         var mapped = RegistryChannelResponse.From(channel).ToChannel();
@@ -285,7 +390,17 @@ public sealed class RegistryResponsesUnitTests
     {
         // Arrange
         var entry = new MessageTypeEntry(new MessageType("Invoices"), "Invoices", null, Enabled: false, [_sms], Revision: 5, _sinceUtc);
-        var type = new RegistryMessageType(entry.Type, "Invoices", null, [_email, _sms], Enabled: false, [_sms], Revision: 5, entry);
+        var type = new RegistryMessageType
+        {
+            Type = entry.Type,
+            DisplayName = "Invoices",
+            Description = null,
+            Channels = [_email, _sms],
+            Enabled = false,
+            DisabledChannels = [_sms],
+            Revision = 5,
+            Entry = entry,
+        };
 
         // Act
         var mapped = RegistryMessageTypeResponse.From(type).ToMessageType();

@@ -82,7 +82,7 @@
 
     private IDeliveryCommands Commands => Services.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None);
 
-    private InboxQuery OneMessage => new(Ids: [Id], IncludeTest: true, Limit: 1);
+    private InboxQuery OneMessage => new() { Ids = [Id], IncludeTest = true, Limit = 1 };
 
     /// <inheritdoc />
     protected override Task OnParametersSetAsync()

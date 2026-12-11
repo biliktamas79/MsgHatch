@@ -22,13 +22,17 @@ public static class PerfSubscriptions
     ];
 
     public static IReadOnlyList<CompanyProfile> Companies { get; } =
-        [new(Acme, "hu", new Dictionary<ChannelId, string> { [EmailChannel.Id] = "admin@acme.example" })];
+        [new() { Id = Acme, DefaultLanguage = "hu", Addresses = new Dictionary<ChannelId, string> { [EmailChannel.Id] = "admin@acme.example" } }];
 
     /// <summary>The users 1 to <paramref name="count"/> of Acme, each with a UI language and an email address.</summary>
     public static UserProfile[] UsersOf(int count) =>
-        [.. Enumerable.Range(1, count).Select(static user => new UserProfile(
-            new UserId($"{user}"), Acme, user % 2 == 0 ? "hu" : "en",
-            new Dictionary<ChannelId, string> { [EmailChannel.Id] = $"client{user}@acme.example" }))];
+        [.. Enumerable.Range(1, count).Select(static user => new UserProfile
+        {
+            Id = new UserId($"{user}"),
+            Company = Acme,
+            UiLanguage = user % 2 == 0 ? "hu" : "en",
+            Addresses = new Dictionary<ChannelId, string> { [EmailChannel.Id] = $"client{user}@acme.example" },
+        })];
 
     /// <summary>The subscriptions of <see cref="Subscriptions"/>, and an email subscription in English of each of <paramref name="users"/>.</summary>
     public static IReadOnlyList<Subscription> WithASubscriptionOfEachUser(IEnumerable<UserProfile> users) =>

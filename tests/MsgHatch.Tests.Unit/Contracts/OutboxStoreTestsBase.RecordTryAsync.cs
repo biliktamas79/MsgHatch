@@ -154,9 +154,17 @@ public abstract partial class OutboxStoreTestsBase<TStore>
     private PublishTry ATry(OutgoingMessage message, int tryNumber, PublishOutcome outcome, string? errorMessage = null)
     {
         var isError = outcome is PublishOutcome.TransientError or PublishOutcome.PermanentError or PublishOutcome.Expired;
-        return new PublishTry(
-            message.Delivery.Id, tryNumber, Now, Now.AddSeconds(1), outcome,
-            ProviderMessageId: outcome == PublishOutcome.Succeeded ? "provider-1" : null,
-            ErrorCode: isError ? 429 : null, ErrorName: isError ? "RateLimited" : null, errorMessage);
+        return new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = tryNumber,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now.AddSeconds(1),
+            Outcome = outcome,
+            ProviderMessageId = outcome == PublishOutcome.Succeeded ? "provider-1" : null,
+            ErrorCode = isError ? 429 : null,
+            ErrorName = isError ? "RateLimited" : null,
+            ErrorMessage = errorMessage,
+        };
     }
 }

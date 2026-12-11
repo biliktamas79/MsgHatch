@@ -157,7 +157,7 @@ public sealed class TrafficHubUnitTests
     public async Task Watch_TransientError_SkipsItAndStreamsTheNextSecond()
     {
         // Arrange
-        var second = new TrafficSecond("north", null, TestHost.Start.UtcDateTime, [], []);
+        var second = new TrafficSecond { Tenant = "north", Company = null, SecondUtc = TestHost.Start.UtcDateTime, Received = [], Outgoing = [] };
         var queries = Substitute.For<ITrafficQueries>();
         queries.WatchAsync("north", null, Arg.Any<CancellationToken>()).Returns(ItemsOf(new Failure(FailureTypes.Unavailable), second, Ct));
         await using var host = await StartAsync(queries: queries);

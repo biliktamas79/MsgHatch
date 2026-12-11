@@ -17,7 +17,14 @@ namespace MsgHatch.Tests.Unit.Traffic;
 /// </summary>
 public sealed class TrafficQueriesLoggingWrapperUnitTests
 {
-    private static readonly TrafficSecond _second = new("north", null, TestHost.Start.UtcDateTime, [], []);
+    private static readonly TrafficSecond _second = new()
+    {
+        Tenant = "north",
+        Company = null,
+        SecondUtc = TestHost.Start.UtcDateTime,
+        Received = [],
+        Outgoing = [],
+    };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -25,7 +32,12 @@ public sealed class TrafficQueriesLoggingWrapperUnitTests
     public async Task GetScopesAsync_InnerScopes_ReturnsTheSameScopesAndLogsTheCount()
     {
         // Arrange
-        IReadOnlyList<TrafficScope> expected = [new TrafficScope("north", true, []), new TrafficScope("south", true, [])];
+        IReadOnlyList<TrafficScope> expected = [new TrafficScope { Tenant = "north", CanWatchTenant = true, Companies = [] }, new TrafficScope
+        {
+            Tenant = "south",
+            CanWatchTenant = true,
+            Companies = [],
+        }];
         var inner = Substitute.For<ITrafficQueries>();
         inner.GetScopesAsync(Ct).Returns(FailureOr<IReadOnlyList<TrafficScope>>.ForValue(expected));
         await using var provider = BuildWith(inner);

@@ -229,10 +229,28 @@ public sealed partial class ChannelHealthCheckUnitTests
     }
 
     private static ChannelDown DownForErrors(ChannelId channel) =>
-        new(channel, ChannelDownReason.Errors, TestHost.Start.UtcDateTime, TestHost.Start.UtcDateTime.AddMinutes(1), FailureTypes.Unavailable.Code, FailureTypes.Unavailable.Name, Note: null);
+        new()
+        {
+            Channel = channel,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = TestHost.Start.UtcDateTime,
+            NextCheckAtUtc = TestHost.Start.UtcDateTime.AddMinutes(1),
+            ErrorCode = FailureTypes.Unavailable.Code,
+            ErrorName = FailureTypes.Unavailable.Name,
+            Note = null,
+        };
 
     private static ChannelDown Paused(ChannelId channel) =>
-        new(channel, ChannelDownReason.Operator, TestHost.Start.UtcDateTime, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, Note: "secret@example.com");
+        new()
+        {
+            Channel = channel,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = TestHost.Start.UtcDateTime,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "secret@example.com",
+        };
 
     /// <summary>Runs the outbox loop until its first claim, and stops it, so its last claim is in place.</summary>
     private async Task AClaimOfTheLoopAsync(ServiceProvider provider)

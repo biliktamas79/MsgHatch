@@ -21,15 +21,47 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T2, flags: MessageFlags.Test, nextTryAtUtc: due));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery(IncludeTest: true), Ct);
+        var counts = await Store.CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
 
         // Assert
         Assert.Equal(
             [
-                new MessageCount(_type, TestChannel.SecondId, DeliveryStatus.Pending, Test: false, 1, due),
-                new MessageCount(_type, TestChannel.Id, DeliveryStatus.Pending, Test: false, 2, Now),
-                new MessageCount(_type, TestChannel.Id, DeliveryStatus.Pending, Test: true, 1, due),
-                new MessageCount(_type, TestChannel.Id, DeliveryStatus.Done, Test: false, 1, null),
+                new MessageCount
+                {
+                    Type = _type,
+                    Channel = TestChannel.SecondId,
+                    Status = DeliveryStatus.Pending,
+                    Test = false,
+                    Count = 1,
+                    OldestDueAtUtc = due,
+                },
+                new MessageCount
+                {
+                    Type = _type,
+                    Channel = TestChannel.Id,
+                    Status = DeliveryStatus.Pending,
+                    Test = false,
+                    Count = 2,
+                    OldestDueAtUtc = Now,
+                },
+                new MessageCount
+                {
+                    Type = _type,
+                    Channel = TestChannel.Id,
+                    Status = DeliveryStatus.Pending,
+                    Test = true,
+                    Count = 1,
+                    OldestDueAtUtc = due,
+                },
+                new MessageCount
+                {
+                    Type = _type,
+                    Channel = TestChannel.Id,
+                    Status = DeliveryStatus.Done,
+                    Test = false,
+                    Count = 1,
+                    OldestDueAtUtc = null,
+                },
             ],
             Sorted(counts.Value));
     }
@@ -42,10 +74,18 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery(), Ct);
+        var counts = await Store.CountAsync(new TrafficQuery {  }, Ct);
 
         // Assert
-        Assert.Equal([new MessageCount(_type, TestChannel.Id, DeliveryStatus.Pending, Test: false, 1, Now)], counts.Value);
+        Assert.Equal([new MessageCount
+        {
+            Type = _type,
+            Channel = TestChannel.Id,
+            Status = DeliveryStatus.Pending,
+            Test = false,
+            Count = 1,
+            OldestDueAtUtc = Now,
+        }], counts.Value);
     }
 
     [Fact]
@@ -57,10 +97,18 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(Finished(AMessage(T2), DeliveryStatus.Failed, Now));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery(Status: DeliveryStatus.Failed), Ct);
+        var counts = await Store.CountAsync(new TrafficQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
-        Assert.Equal([new MessageCount(_type, TestChannel.Id, DeliveryStatus.Failed, Test: false, 2, null)], counts.Value);
+        Assert.Equal([new MessageCount
+        {
+            Type = _type,
+            Channel = TestChannel.Id,
+            Status = DeliveryStatus.Failed,
+            Test = false,
+            Count = 2,
+            OldestDueAtUtc = null,
+        }], counts.Value);
     }
 
     [Theory]
@@ -73,7 +121,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(Created(AMessage(T1), Now.AddSeconds(-1)));
         await AddAsync(Created(AMessage(T1), Now));
         await AddAsync(Created(AMessage(T1), Now.AddSeconds(1)));
-        var query = new TrafficQuery(CreatedFromUtc: SecondsLater(fromSeconds), CreatedToUtc: SecondsLater(toSeconds));
+        var query = new TrafficQuery { CreatedFromUtc = SecondsLater(fromSeconds), CreatedToUtc = SecondsLater(toSeconds) };
 
         // Act
         var counts = await Store.CountAsync(query, Ct);
@@ -91,10 +139,18 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T2));
 
         // Act
-        var counts = await TenantStore(T1).CountAsync(new TrafficQuery(), Ct);
+        var counts = await TenantStore(T1).CountAsync(new TrafficQuery {  }, Ct);
 
         // Assert
-        Assert.Equal([new MessageCount(_type, TestChannel.Id, DeliveryStatus.Pending, Test: false, 2, Now)], counts.Value);
+        Assert.Equal([new MessageCount
+        {
+            Type = _type,
+            Channel = TestChannel.Id,
+            Status = DeliveryStatus.Pending,
+            Test = false,
+            Count = 2,
+            OldestDueAtUtc = Now,
+        }], counts.Value);
     }
 
     protected static OutgoingMessage<TestEnvelope> Finished(OutgoingMessage<TestEnvelope> message, DeliveryStatus status, DateTime? lastTryAtUtc) =>

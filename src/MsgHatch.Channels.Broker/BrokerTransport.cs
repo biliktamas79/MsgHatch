@@ -39,8 +39,15 @@ internal sealed class BrokerTransport(IBrokerClient client, IContentTypeRegistry
         }
 
         return client.PublishAsync(
-            new BrokerPublish(
-                message.Delivery.Id, message.Tenant, message.ContentType, envelope.Payload, payloadJson, HeadersOf(message, envelope, redirectTo)),
+            new BrokerPublish
+            {
+                MessageId = message.Delivery.Id,
+                Tenant = message.Tenant,
+                ContentType = message.ContentType,
+                Payload = envelope.Payload,
+                PayloadJson = payloadJson,
+                Headers = HeadersOf(message, envelope, redirectTo),
+            },
             ct);
     }
 

@@ -221,14 +221,29 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
     }
 
     private static bool IsOneMessage(InboxQuery query) =>
-        query.Ids is [var id] && id == _id && query with { Ids = null } == new InboxQuery(IncludeTest: true, Limit: 1);
+        query.Ids is [var id] && id == _id && query with { Ids = null } == new InboxQuery { IncludeTest = true, Limit = 1 };
 
     private static ReceivedMessageSummary Summary(MessageFlags flags = MessageFlags.None) =>
-        new(
-            new DeliveryState(
-                _id, DeliveryStatus.Pending, 1, 5, _created, _created.AddMinutes(1), _created.AddMinutes(2), _created.AddMinutes(3), null,
-                "Timeout of the handler"),
-            new TenantId("Tenant1"), new MessageType("Requests"), 3, flags);
+        new()
+        {
+            Delivery = new DeliveryState
+            {
+                Id = _id,
+                Status = DeliveryStatus.Pending,
+                TryCount = 1,
+                MaxTryCount = 5,
+                CreatedAtUtc = _created,
+                LastTryAtUtc = _created.AddMinutes(1),
+                NextTryAtUtc = _created.AddMinutes(2),
+                LeaseUntilUtc = _created.AddMinutes(3),
+                ExpiresAtUtc = null,
+                LastError = "Timeout of the handler",
+            },
+            Tenant = new TenantId("Tenant1"),
+            Type = new MessageType("Requests"),
+            ContentVersion = 3,
+            Flags = flags,
+        };
 
     private void GivenMessage(ReceivedMessageSummary summary) =>
         DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new MessagePage<ReceivedMessageSummary>([summary], null)));

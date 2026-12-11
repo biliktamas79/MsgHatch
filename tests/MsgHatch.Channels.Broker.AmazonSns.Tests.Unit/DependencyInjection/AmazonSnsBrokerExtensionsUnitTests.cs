@@ -276,9 +276,15 @@ public sealed class AmazonSnsBrokerExtensionsUnitTests : IDisposable
         [.. validation.Failures.Select(static failure => failure[..failure.IndexOf(':', StringComparison.Ordinal)])];
 
     private static BrokerPublish APublish() =>
-        new(
-            Guid.NewGuid(), Tenant: null, BrokerMessages.ContentType, new TestPayload("text"), BrokerTestJsonContext.Default.TestPayload,
-            new Dictionary<string, string> { ["msghatch-id"] = "id-1" });
+        new()
+        {
+            MessageId = Guid.NewGuid(),
+            Tenant = null,
+            ContentType = BrokerMessages.ContentType,
+            Payload = new TestPayload("text"),
+            PayloadJson = BrokerTestJsonContext.Default.TestPayload,
+            Headers = new Dictionary<string, string> { ["msghatch-id"] = "id-1" },
+        };
 
     private static void UseTheRegionOfTheAwsSdk(string? region)
     {

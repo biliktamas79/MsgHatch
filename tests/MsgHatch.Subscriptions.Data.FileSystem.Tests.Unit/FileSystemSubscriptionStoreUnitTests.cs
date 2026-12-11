@@ -136,7 +136,7 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         var dotsStore = StoreOf(TenantKey.For(new TenantId(tenantId)));
 
         // Act
-        var found = await dotsStore.QueryAsync(new SubscriptionQuery(), Ct);
+        var found = await dotsStore.QueryAsync(new SubscriptionQuery {  }, Ct);
 
         // Assert
         Assert.Empty(found.Value.Items);

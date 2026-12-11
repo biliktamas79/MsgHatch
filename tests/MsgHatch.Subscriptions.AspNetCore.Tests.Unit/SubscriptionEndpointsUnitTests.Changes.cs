@@ -18,52 +18,115 @@ public sealed partial class SubscriptionEndpointsUnitTests
         {
             "M14: user email in Hungarian plain text",
             """{"level":"User","userId":"2","messageType":"C","kind":"Channel","channel":"Email","settings":{"language":"hu","format":"PlainText"}}""",
-            new(SubscriptionOwner.ForUser(new UserId("2")), new MessageType("C"), SubscriptionKind.Channel, EmailChannel.Id,
-                new EmailChannelSettings("hu", EmailFormat.PlainText))
+            new()
+            {
+                Owner = SubscriptionOwner.ForUser(new UserId("2")),
+                Type = new MessageType("C"),
+                Kind = SubscriptionKind.Channel,
+                Channel = EmailChannel.Id,
+                Settings = new EmailChannelSettings("hu", EmailFormat.PlainText),
+            }
         },
         {
             "SignalR settings",
             """{"level":"User","userId":"1","messageType":"C","kind":"Channel","channel":"SignalR","settings":{"language":"hu"}}""",
-            new(SubscriptionOwner.ForUser(new UserId("1")), new MessageType("C"), SubscriptionKind.Channel, SignalRChannel.Id,
-                new SignalRChannelSettings("hu"))
+            new()
+            {
+                Owner = SubscriptionOwner.ForUser(new UserId("1")),
+                Type = new MessageType("C"),
+                Kind = SubscriptionKind.Channel,
+                Channel = SignalRChannel.Id,
+                Settings = new SignalRChannelSettings("hu"),
+            }
         },
         {
             "company subscription for named users, mandatory",
             """{"level":"Company","companyId":"100","messageType":"D","kind":"Channel","channel":"Email","settings":{},"recipients":{"kind":"NamedUsers","users":["2","5"]},"mandatory":true}""",
-            new(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("D"), SubscriptionKind.Channel, EmailChannel.Id,
-                new EmailChannelSettings(), SubscriptionRecipients.ForUsers([new UserId("2"), new UserId("5")]), Mandatory: true)
+            new()
+            {
+                Owner = SubscriptionOwner.ForCompany(Scenario.Acme),
+                Type = new MessageType("D"),
+                Kind = SubscriptionKind.Channel,
+                Channel = EmailChannel.Id,
+                Settings = new EmailChannelSettings(),
+                Recipients = SubscriptionRecipients.ForUsers([new UserId("2"), new UserId("5")]),
+                Mandatory = true,
+            }
         },
         {
             "company subscription for the company",
             """{"level":"Company","companyId":"100","messageType":"B","kind":"Channel","channel":"Email","settings":{"format":"Html"},"recipients":{"kind":"Company"}}""",
-            new(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id,
-                new EmailChannelSettings(), SubscriptionRecipients.Company)
+            new()
+            {
+                Owner = SubscriptionOwner.ForCompany(Scenario.Acme),
+                Type = new MessageType("B"),
+                Kind = SubscriptionKind.Channel,
+                Channel = EmailChannel.Id,
+                Settings = new EmailChannelSettings(),
+                Recipients = SubscriptionRecipients.Company,
+            }
         },
         {
             "company subscription for addresses, with the lists in the settings",
             """{"level":"Company","companyId":"100","messageType":"B","kind":"Channel","channel":"Email","settings":{"to":["orders@acme.example","Acme Sales <sales@acme.example>"],"bcc":["archive@acme.example"]},"recipients":{"kind":"Addresses"}}""",
-            new(SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, Scenario.S13.Settings,
-                SubscriptionRecipients.Addresses)
+            new()
+            {
+                Owner = SubscriptionOwner.ForCompany(Scenario.Acme),
+                Type = new MessageType("B"),
+                Kind = SubscriptionKind.Channel,
+                Channel = EmailChannel.Id,
+                Settings = Scenario.S13.Settings,
+                Recipients = SubscriptionRecipients.Addresses,
+            }
         },
         {
             "default opt-out for all channels, with the scope users",
             """{"level":"Default","messageType":"B","kind":"OptOut","recipients":{"kind":"ScopeUsers","users":[]}}""",
-            new(SubscriptionOwner.Default, new MessageType("B"), SubscriptionKind.OptOut, null, null, SubscriptionRecipients.ScopeUsers)
+            new()
+            {
+                Owner = SubscriptionOwner.Default,
+                Type = new MessageType("B"),
+                Kind = SubscriptionKind.OptOut,
+                Channel = null,
+                Settings = null,
+                Recipients = SubscriptionRecipients.ScopeUsers,
+            }
         },
         {
             "opt-out for one channel with the settings null",
             """{"level":"User","userId":"2","messageType":"E","kind":"OptOut","channel":"Email","settings":null}""",
-            new(SubscriptionOwner.ForUser(new UserId("2")), new MessageType("E"), SubscriptionKind.OptOut, EmailChannel.Id, null)
+            new()
+            {
+                Owner = SubscriptionOwner.ForUser(new UserId("2")),
+                Type = new MessageType("E"),
+                Kind = SubscriptionKind.OptOut,
+                Channel = EmailChannel.Id,
+                Settings = null,
+            }
         },
         {
             "SignalR settings on the channel Email with their settings type",
             """{"level":"User","userId":"1","messageType":"C","kind":"Channel","channel":"Email","settings":{"language":"hu"},"settingsType":"Settings:SignalR"}""",
-            new(SubscriptionOwner.ForUser(new UserId("1")), new MessageType("C"), SubscriptionKind.Channel, EmailChannel.Id, new SignalRChannelSettings("hu"))
+            new()
+            {
+                Owner = SubscriptionOwner.ForUser(new UserId("1")),
+                Type = new MessageType("C"),
+                Kind = SubscriptionKind.Channel,
+                Channel = EmailChannel.Id,
+                Settings = new SignalRChannelSettings("hu"),
+            }
         },
         {
             "opt-out for all channels with the settings null",
             """{"level":"User","userId":"2","messageType":"E","kind":"OptOut","channel":null,"settings":null}""",
-            new(SubscriptionOwner.ForUser(new UserId("2")), new MessageType("E"), SubscriptionKind.OptOut, null, null)
+            new()
+            {
+                Owner = SubscriptionOwner.ForUser(new UserId("2")),
+                Type = new MessageType("E"),
+                Kind = SubscriptionKind.OptOut,
+                Channel = null,
+                Settings = null,
+            }
         },
     };
 
@@ -204,9 +267,14 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        var draft = new SubscriptionDraft(
-            SubscriptionOwner.ForUser(new UserId("1")), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id,
-            new EmailChannelSettings("en", EmailFormat.Html));
+        var draft = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(new UserId("1")),
+            Type = new MessageType("B"),
+            Kind = SubscriptionKind.Channel,
+            Channel = EmailChannel.Id,
+            Settings = new EmailChannelSettings("en", EmailFormat.Html),
+        };
         host.Manager.UpdateAsync(Scenario.S6.Id, 3, draft, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(Scenario.S6));
 
         // Act

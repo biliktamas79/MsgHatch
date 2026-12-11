@@ -236,7 +236,7 @@ public sealed partial class OutboxDispatcherUnitTests
         var commands = scope.ServiceProvider.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None);
 
         // Act
-        var retried = await commands.RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var retried = await commands.RetryOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         var delivery = Assert.Single(inMemory.GetMessages()).Delivery;

@@ -20,9 +20,21 @@ public sealed class DeliveryRequestsUnitTests
         const string targetId = "acme";
         Guid[] ids = [Guid.NewGuid()];
         var source = Guid.NewGuid();
-        var query = new OutboxQuery(
-            ids, DeliveryStatus.Failed, new MessageType(messageType), new ChannelId(channel), new DeliveryTarget(DeliveryTargetKind.Company, targetId),
-            source, _time.AddHours(-1), _time, _time.AddMinutes(-5), IncludeTest: true, Limit: 7, new MessageCursor(_time, Guid.NewGuid()));
+        var query = new OutboxQuery
+        {
+            Ids = ids,
+            Status = DeliveryStatus.Failed,
+            Type = new MessageType(messageType),
+            Channel = new ChannelId(channel),
+            Target = new DeliveryTarget(DeliveryTargetKind.Company, targetId),
+            SourceMessageId = source,
+            CreatedFromUtc = _time.AddHours(-1),
+            CreatedToUtc = _time,
+            DueBeforeUtc = _time.AddMinutes(-5),
+            IncludeTest = true,
+            Limit = 7,
+            After = new MessageCursor(_time, Guid.NewGuid()),
+        };
 
         // Act
         var body = OutboxFilterRequest.From(query);
@@ -39,7 +51,7 @@ public sealed class DeliveryRequestsUnitTests
     public void From_OutboxQueryWithNoFilter_GivesTheBodyWithNoValue()
     {
         // Act
-        var body = OutboxFilterRequest.From(new OutboxQuery());
+        var body = OutboxFilterRequest.From(new OutboxQuery {  });
 
         // Assert
         Assert.Equal(new OutboxFilterRequest(), body);
@@ -51,9 +63,18 @@ public sealed class DeliveryRequestsUnitTests
         // Arrange
         const string messageType = "OrderShipped";
         Guid[] ids = [Guid.NewGuid(), Guid.NewGuid()];
-        var query = new InboxQuery(
-            ids, DeliveryStatus.Pending, new MessageType(messageType), _time.AddHours(-1), _time, _time.AddMinutes(-5), IncludeTest: true,
-            Limit: 3, new MessageCursor(_time, Guid.NewGuid()));
+        var query = new InboxQuery
+        {
+            Ids = ids,
+            Status = DeliveryStatus.Pending,
+            Type = new MessageType(messageType),
+            CreatedFromUtc = _time.AddHours(-1),
+            CreatedToUtc = _time,
+            DueBeforeUtc = _time.AddMinutes(-5),
+            IncludeTest = true,
+            Limit = 3,
+            After = new MessageCursor(_time, Guid.NewGuid()),
+        };
 
         // Act
         var body = InboxFilterRequest.From(query);

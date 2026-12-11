@@ -50,7 +50,7 @@ public abstract partial class TenantRegistryStoreTestsBase<TStore> : IAsyncLifet
     }
 
     protected TenantEntry ATenantEntry(TenantId? tenant = null, int revision = 1, string? displayName = "North shops", string? description = null) =>
-        new(tenant ?? North, displayName, description, revision, Now);
+        new() { Tenant = tenant ?? North, DisplayName = displayName, Description = description, Revision = revision, LastModifiedAtUtc = Now };
 
     protected async Task SaveEntriesOfAsync(params string[] ids)
     {

@@ -24,7 +24,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
 
     private static readonly Dictionary<string, Func<ITemplateQueries, ITemplateCommands, Task<Failure?>>> _brokenRules = new()
     {
-        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery(Scope: ""), Ct)).Failure,
+        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery { Scope = "" }, Ct)).Failure,
         ["a read with a part with a space"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(part: "sub ject"), Ct)).Failure,
         ["a read with an empty language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(language: ""), Ct)).Failure,
         ["a check with a company id with a control character"] = static async (queries, _) =>
@@ -116,7 +116,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        var entries = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatesAsync(new TemplateQuery(), Ct);
+        var entries = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatesAsync(new TemplateQuery {  }, Ct);
 
         // Assert
         Assert.Equal((row, FailureTypes.SerializationFailed), (row, entries.Failure?.Type));
@@ -188,7 +188,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
 
         // Act
         await commands.SaveTemplateAsync(lookup, "Secret text", 0, Ct);
-        await queries.GetTemplatesAsync(new TemplateQuery(_type, companyId), Ct);
+        await queries.GetTemplatesAsync(new TemplateQuery { Type = _type, Scope = companyId }, Ct);
         await queries.GetTemplateAsync(lookup, Ct);
         await queries.CheckTemplateAsync(lookup, "Secret {{Nmae}}", Ct);
         await queries.PreviewTemplateAsync(lookup, "Secret {{Name}}", Ct);

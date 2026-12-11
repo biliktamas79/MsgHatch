@@ -93,9 +93,14 @@ public sealed class SqliteTenantRegistryStore : ITenantRegistryStore
         var entries = new List<TenantEntry>();
         while (reader.Read())
         {
-            entries.Add(new TenantEntry(
-                new TenantId(reader.GetString(0)), TextOrNull(reader, 1), TextOrNull(reader, 2), reader.GetInt32(3),
-                SqliteValues.ParseTime(reader.GetString(4))));
+            entries.Add(new TenantEntry
+            {
+                Tenant = new TenantId(reader.GetString(0)),
+                DisplayName = TextOrNull(reader, 1),
+                Description = TextOrNull(reader, 2),
+                Revision = reader.GetInt32(3),
+                LastModifiedAtUtc = SqliteValues.ParseTime(reader.GetString(4)),
+            });
         }
 
         return entries;

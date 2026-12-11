@@ -7,21 +7,37 @@ namespace MsgHatch.Domain.Management;
 /// The filters of a query of the received messages of one tenant (section 4.19). A null filter matches each value. A
 /// message matches when it matches all given filters.
 /// </summary>
-/// <param name="Ids">The ids, or null for each id.</param>
-/// <param name="Status">The status, or null for each status.</param>
-/// <param name="Type">The message type, or null for each message type.</param>
-/// <param name="CreatedFromUtc">The earliest creation time, included, or null.</param>
-/// <param name="CreatedToUtc">The creation time that ends the range, not included, or null.</param>
-/// <param name="DueBeforeUtc">Matches only the pending messages whose next try time is before it, or null.</param>
-/// <param name="IncludeTest">False leaves out the messages with <see cref="MessageFlags.Test"/>.</param>
-/// <param name="Limit">The maximum number of messages of a page, 1 to 500.</param>
-/// <param name="After">The cursor of the last message of the previous page, or null for the first page.</param>
 [Equatable]
-public sealed partial record InboxQuery(
-    [property: SequenceEquality] IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, MessageType? Type = null,
-    DateTime? CreatedFromUtc = null, DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null,
-    bool IncludeTest = false, int Limit = 50, MessageCursor? After = null)
+public sealed partial record InboxQuery
 {
+    /// <summary>The ids, or null for each id.</summary>
+    [SequenceEquality]
+    public IReadOnlyList<Guid>? Ids { get; init; }
+
+    /// <summary>The status, or null for each status.</summary>
+    public DeliveryStatus? Status { get; init; }
+
+    /// <summary>The message type, or null for each message type.</summary>
+    public MessageType? Type { get; init; }
+
+    /// <summary>The earliest creation time, included, or null.</summary>
+    public DateTime? CreatedFromUtc { get; init; }
+
+    /// <summary>The creation time that ends the range, not included, or null.</summary>
+    public DateTime? CreatedToUtc { get; init; }
+
+    /// <summary>Matches only the pending messages whose next try time is before it, or null.</summary>
+    public DateTime? DueBeforeUtc { get; init; }
+
+    /// <summary>False leaves out the messages with <see cref="MessageFlags.Test"/>.</summary>
+    public bool IncludeTest { get; init; }
+
+    /// <summary>The maximum number of messages of a page, 1 to 500.</summary>
+    public int Limit { get; init; } = 50;
+
+    /// <summary>The cursor of the last message of the previous page, or null for the first page.</summary>
+    public MessageCursor? After { get; init; }
+
     /// <summary>Tells whether a received message matches the filters, for a store that reads the messages into memory. It does not check the cursor.</summary>
     /// <param name="message">The message.</param>
     /// <returns>True when the message matches.</returns>

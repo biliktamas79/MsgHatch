@@ -312,9 +312,14 @@ public sealed class OutboxStoreLoggingWrapperUnitTests
         var inner = AManagedStore(error: null);
         await using var provider = BuildWith(inner);
         var store = provider.GetRequiredKeyedService<IOutboxStore>(_t1);
-        var query = new OutboxQuery(
-            Ids: [Guid.NewGuid()], Type: new MessageType("TestEvent"), Channel: TestChannel.Id,
-            Target: new DeliveryTarget(DeliveryTargetKind.User, "u7"), SourceMessageId: Guid.NewGuid());
+        var query = new OutboxQuery
+        {
+            Ids = [Guid.NewGuid()],
+            Type = new MessageType("TestEvent"),
+            Channel = TestChannel.Id,
+            Target = new DeliveryTarget(DeliveryTargetKind.User, "u7"),
+            SourceMessageId = Guid.NewGuid(),
+        };
 
         // Act
         await store.QueryAsync(query, Ct);
@@ -488,9 +493,9 @@ public sealed class OutboxStoreLoggingWrapperUnitTests
 
     private static async Task<Failure?> CallAsync(IOutboxStore store, string member, Guid[] ids) => member switch
     {
-        nameof(IOutboxStore.QueryAsync) => (await store.QueryAsync(new OutboxQuery(), Ct)).Failure,
+        nameof(IOutboxStore.QueryAsync) => (await store.QueryAsync(new OutboxQuery {  }, Ct)).Failure,
         nameof(IOutboxStore.GetAsync) => (await store.GetAsync(ids[0], Ct)).Failure,
-        nameof(IOutboxStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Failure,
+        nameof(IOutboxStore.CountAsync) => (await store.CountAsync(new TrafficQuery {  }, Ct)).Failure,
         nameof(IOutboxStore.RetryAsync) => (await store.RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct)).Failure,
         _ => (await store.CancelAsync(ids, TestMessages.CreatedAtUtc, Ct)).Failure,
     };
@@ -502,13 +507,13 @@ public sealed class OutboxStoreLoggingWrapperUnitTests
         switch (member)
         {
             case nameof(IOutboxStore.QueryAsync):
-                _ = inner.Received(1).QueryAsync(new OutboxQuery(), Ct);
+                _ = inner.Received(1).QueryAsync(new OutboxQuery {  }, Ct);
                 break;
             case nameof(IOutboxStore.GetAsync):
                 _ = inner.Received(1).GetAsync(ids[0], Ct);
                 break;
             case nameof(IOutboxStore.CountAsync):
-                _ = inner.Received(1).CountAsync(new TrafficQuery(), Ct);
+                _ = inner.Received(1).CountAsync(new TrafficQuery {  }, Ct);
                 break;
             case nameof(IOutboxStore.RetryAsync):
                 _ = inner.Received(1).RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct);

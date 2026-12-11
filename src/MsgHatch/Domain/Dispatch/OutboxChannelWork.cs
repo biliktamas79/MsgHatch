@@ -222,9 +222,18 @@ internal sealed class OutboxChannelWork(
         OutgoingMessage message, int tryNumber, bool hasKeptTries, CancellationToken recordCt)
     {
         var atUtc = time.GetUtcNowDateTime();
-        var ended = new PublishTry(
-            message.Delivery.Id, tryNumber, atUtc, atUtc, PublishOutcome.PermanentError, ProviderMessageId: null,
-            FailureTypes.TooManyClaims.Code, FailureTypes.TooManyClaims.Name, ClaimLimit.TextOf(message.Delivery));
+        var ended = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = tryNumber,
+            StartedAtUtc = atUtc,
+            FinishedAtUtc = atUtc,
+            Outcome = PublishOutcome.PermanentError,
+            ProviderMessageId = null,
+            ErrorCode = FailureTypes.TooManyClaims.Code,
+            ErrorName = FailureTypes.TooManyClaims.Name,
+            ErrorMessage = ClaimLimit.TextOf(message.Delivery),
+        };
         var result = await RecordAsync(message, ended, nextTryAtUtc: null, recordCt);
         if (result.Outcome != ItemOutcome.Failed)
         {
@@ -304,7 +313,18 @@ internal sealed class OutboxChannelWork(
         : null;
 
     private static PublishTry NoSendTry(OutgoingMessage message, int tryNumber, DateTime atUtc, PublishOutcome outcome, FailureType? error) =>
-        new(message.Delivery.Id, tryNumber, atUtc, atUtc, outcome, ProviderMessageId: null, error?.Code, error?.Name, ErrorMessage: null);
+        new()
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = tryNumber,
+            StartedAtUtc = atUtc,
+            FinishedAtUtc = atUtc,
+            Outcome = outcome,
+            ProviderMessageId = null,
+            ErrorCode = error?.Code,
+            ErrorName = error?.Name,
+            ErrorMessage = null,
+        };
 
     private FailureOr<OutgoingMessage> CurrentVersionOf(OutgoingMessage message) =>
         upgrades.TryGetValue(message.ContentType, out var upgrade) ? upgrade.Upgrade(message) : message;
@@ -393,15 +413,31 @@ internal sealed class OutboxChannelWork(
         if (sent.IsFailure)
         {
             var outcome = sent.Failure.Type.IsTransient ? PublishOutcome.TransientError : PublishOutcome.PermanentError;
-            return new PublishTry(
-                message.Delivery.Id, tryNumber, startedAtUtc, finishedAtUtc, outcome, ProviderMessageId: null, sent.Failure.Type.Code,
-                sent.Failure.Type.Name, sent.Failure.Message);
+            return new PublishTry
+            {
+                OutgoingMessageId = message.Delivery.Id,
+                TryNumber = tryNumber,
+                StartedAtUtc = startedAtUtc,
+                FinishedAtUtc = finishedAtUtc,
+                Outcome = outcome,
+                ProviderMessageId = null,
+                ErrorCode = sent.Failure.Type.Code,
+                ErrorName = sent.Failure.Type.Name,
+                ErrorMessage = sent.Failure.Message,
+            };
         }
 
-        return new PublishTry(
-            message.Delivery.Id, tryNumber, startedAtUtc, finishedAtUtc, PublishOutcome.Succeeded, sent.Value.ProviderMessageId,
-            ErrorCode: null, ErrorName: null, ErrorMessage: null)
+        return new PublishTry
         {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = tryNumber,
+            StartedAtUtc = startedAtUtc,
+            FinishedAtUtc = finishedAtUtc,
+            Outcome = PublishOutcome.Succeeded,
+            ProviderMessageId = sent.Value.ProviderMessageId,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
             ProviderResponse = sent.Value.ProviderResponse,
         };
     }
@@ -463,9 +499,16 @@ internal sealed class OutboxChannelWork(
 
     private async ValueTask MarkDownAsync(PublishTry lastTry, CancellationToken ct)
     {
-        var down = new ChannelDown(
-            transport.Channel, ChannelDownReason.Errors, lastTry.FinishedAtUtc, lastTry.FinishedAtUtc + downOptions.CheckInterval,
-            lastTry.ErrorCode, lastTry.ErrorName, Note: null);
+        var down = new ChannelDown
+        {
+            Channel = transport.Channel,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = lastTry.FinishedAtUtc,
+            NextCheckAtUtc = lastTry.FinishedAtUtc + downOptions.CheckInterval,
+            ErrorCode = lastTry.ErrorCode,
+            ErrorName = lastTry.ErrorName,
+            Note = null,
+        };
         var wrote = await store.SetChannelDownAsync(down, ct);
         if (wrote.IsFailure)
         {

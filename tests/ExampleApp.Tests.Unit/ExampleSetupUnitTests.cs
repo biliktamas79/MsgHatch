@@ -85,8 +85,14 @@ public sealed class ExampleSetupUnitTests : IDisposable
         await provider.SeedScenarioAsync(TenantKey.None);
         var before = await provider.ProcessAsync(new EventE([2], null, "e"));
         await using var scope = provider.CreateAsyncScope();
-        var optOut = new SubscriptionDraft(
-            SubscriptionOwner.ForUser(UserId.From(2)), new MessageType("E"), SubscriptionKind.OptOut, Channel: null, Settings: null);
+        var optOut = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(UserId.From(2)),
+            Type = new MessageType("E"),
+            Kind = SubscriptionKind.OptOut,
+            Channel = null,
+            Settings = null,
+        };
         Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(optOut, Ct)).IsFailure);
 
         // Act
@@ -103,8 +109,14 @@ public sealed class ExampleSetupUnitTests : IDisposable
         await using var provider = BuildConsumer();
         await provider.SeedScenarioAsync(TenantKey.None);
         await using var scope = provider.CreateAsyncScope();
-        var subscription = new SubscriptionDraft(SubscriptionOwner.ForCompany(CompanyId.From(ExampleScenario.Acme)), new MessageType("A"),
-            SubscriptionKind.Channel, SignalRChannel.Id, new SignalRChannelSettings());
+        var subscription = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForCompany(CompanyId.From(ExampleScenario.Acme)),
+            Type = new MessageType("A"),
+            Kind = SubscriptionKind.Channel,
+            Channel = SignalRChannel.Id,
+            Settings = new SignalRChannelSettings(),
+        };
         Assert.False((await ExampleProcess.CommandsOf(scope.ServiceProvider, TenantKey.None).CreateAsync(subscription, Ct)).IsFailure);
 
         // Act

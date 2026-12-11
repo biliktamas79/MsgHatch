@@ -43,7 +43,16 @@ public sealed class PublishTryUnitTests
         Assert.Equal(expected, text);
     }
 
-    private static PublishTry APublishTry(PublishOutcome outcome) => new(
-        Guid.NewGuid(), TryNumber: 1, StartedAtUtc: _nextTryAtUtc, FinishedAtUtc: _nextTryAtUtc, outcome,
-        ProviderMessageId: null, ErrorCode: null, ErrorName: null, ErrorMessage: null);
+    private static PublishTry APublishTry(PublishOutcome outcome) => new()
+    {
+        OutgoingMessageId = Guid.NewGuid(),
+        TryNumber = 1,
+        StartedAtUtc = _nextTryAtUtc,
+        FinishedAtUtc = _nextTryAtUtc,
+        Outcome = outcome,
+        ProviderMessageId = null,
+        ErrorCode = null,
+        ErrorName = null,
+        ErrorMessage = null,
+    };
 }

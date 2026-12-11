@@ -24,9 +24,18 @@ public static class TrafficMessages
         TestMessages.AReceivedMessage(new TestEvent("text"), tenant: TenantOf(tenant), flags: flags) with { Type = new MessageType(type) };
 
     public static PublishTry ATry(OutgoingMessage message, PublishOutcome outcome = PublishOutcome.Succeeded) =>
-        new(
-            message.Delivery.Id, TryNumber: 1, TestHost.Start.UtcDateTime, TestHost.Start.UtcDateTime, outcome,
-            ProviderMessageId: null, ErrorCode: null, ErrorName: null, ErrorMessage: null);
+        new()
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = TestHost.Start.UtcDateTime,
+            FinishedAtUtc = TestHost.Start.UtcDateTime,
+            Outcome = outcome,
+            ProviderMessageId = null,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
 
     private static TenantId? TenantOf(string? tenant) => tenant is null ? null : new TenantId(tenant);
 }

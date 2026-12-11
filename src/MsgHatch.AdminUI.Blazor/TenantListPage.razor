@@ -48,7 +48,7 @@
 
     private async Task ReadAsync()
     {
-        var page = await Queries.GetTenantsAsync(new TenantQuery(PageSize, _cursors[^1]), _life.Token);
+        var page = await Queries.GetTenantsAsync(new TenantQuery { Limit = PageSize, After = _cursors[^1] }, _life.Token);
         (_tenants, _next) = page.IsFailure
             ? (FailureOr<IReadOnlyList<TenantEntry>>.ForFailure(page.Failure!), null)
             : (FailureOr<IReadOnlyList<TenantEntry>>.ForValue(page.Value.Items), page.Value.Next);

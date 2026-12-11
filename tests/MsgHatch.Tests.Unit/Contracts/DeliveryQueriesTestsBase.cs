@@ -37,17 +37,50 @@ public abstract class DeliveryQueriesTestsBase<T>
     {
         // Arrange
         await using var host = await StartHostAsync();
-        var pause = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "note");
+        var pause = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "note",
+        };
         _services.OutboxDispatch.GetDownChannelsAsync(Ct)
             .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelDown>>.ForValue([pause])));
         IReadOnlyList<MessageCount> counts =
         [
-            new(_type, TestChannel.Id, DeliveryStatus.Pending, Test: false, 2, Now.AddMinutes(-5)),
-            new(_type, TestChannel.Id, DeliveryStatus.Pending, Test: true, 1, Now.AddMinutes(-9)),
-            new(new MessageType("OtherTestEvent"), TestChannel.Id, DeliveryStatus.Pending, Test: false, 4, Now.AddMinutes(-1)),
-            new(_type, TestChannel.ThirdId, DeliveryStatus.Pending, Test: false, 7, Now),
+            new()
+            {
+                Type = _type,
+                Channel = TestChannel.Id,
+                Status = DeliveryStatus.Pending,
+                Test = false,
+                Count = 2,
+                OldestDueAtUtc = Now.AddMinutes(-5),
+            },
+            new()
+            {
+                Type = _type,
+                Channel = TestChannel.Id,
+                Status = DeliveryStatus.Pending,
+                Test = true,
+                Count = 1,
+                OldestDueAtUtc = Now.AddMinutes(-9),
+            },
+            new()
+            {
+                Type = new MessageType("OtherTestEvent"),
+                Channel = TestChannel.Id,
+                Status = DeliveryStatus.Pending,
+                Test = false,
+                Count = 4,
+                OldestDueAtUtc = Now.AddMinutes(-1),
+            },
+            new() { Type = _type, Channel = TestChannel.ThirdId, Status = DeliveryStatus.Pending, Test = false, Count = 7, OldestDueAtUtc = Now },
         ];
-        _services.OutboxDispatch.CountAsync(new TrafficQuery(Status: DeliveryStatus.Pending, IncludeTest: true), Arg.Any<CancellationToken>())
+        _services.OutboxDispatch.CountAsync(new TrafficQuery { Status = DeliveryStatus.Pending, IncludeTest = true }, Arg.Any<CancellationToken>())
             .Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts)));
 
         // Act
@@ -70,9 +103,25 @@ public abstract class DeliveryQueriesTestsBase<T>
     {
         // Arrange
         await using var host = await StartHostAsync();
-        var query = new TrafficQuery(Now.AddHours(-1), Now, DeliveryStatus.Failed, IncludeTest: true);
-        IReadOnlyList<MessageCount> inbox = [new(_type, null, DeliveryStatus.Failed, Test: true, 1, null)];
-        IReadOnlyList<MessageCount> outbox = [new(_type, TestChannel.Id, DeliveryStatus.Failed, Test: false, 3, null)];
+        var query = new TrafficQuery { CreatedFromUtc = Now.AddHours(-1), CreatedToUtc = Now, Status = DeliveryStatus.Failed, IncludeTest = true };
+        IReadOnlyList<MessageCount> inbox = [new()
+        {
+            Type = _type,
+            Channel = null,
+            Status = DeliveryStatus.Failed,
+            Test = true,
+            Count = 1,
+            OldestDueAtUtc = null,
+        }];
+        IReadOnlyList<MessageCount> outbox = [new()
+        {
+            Type = _type,
+            Channel = TestChannel.Id,
+            Status = DeliveryStatus.Failed,
+            Test = false,
+            Count = 3,
+            OldestDueAtUtc = null,
+        }];
         _services.Inbox.CountAsync(query, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue(inbox)));
         _services.Outbox.CountAsync(query, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue(outbox)));
 
@@ -93,7 +142,7 @@ public abstract class DeliveryQueriesTestsBase<T>
         _services.Outbox.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue([])));
 
         // Act
-        var report = await host.Service(TenantKey.None).GetTrafficAsync(new TrafficQuery(), Ct);
+        var report = await host.Service(TenantKey.None).GetTrafficAsync(new TrafficQuery {  }, Ct);
 
         // Assert
         Assert.Empty(report.Value.Inbox);
@@ -105,9 +154,21 @@ public abstract class DeliveryQueriesTestsBase<T>
         // Arrange
         await using var host = await StartHostAsync();
         Guid[] ids = [Guid.NewGuid(), Guid.NewGuid()];
-        var query = new OutboxQuery(
-            ids, DeliveryStatus.Failed, _type, TestChannel.Id, new DeliveryTarget(DeliveryTargetKind.User, "user 1"), Guid.NewGuid(),
-            Now.AddHours(-2), Now, Now.AddMinutes(-5), IncludeTest: true, Limit: 10, new MessageCursor(Now.AddTicks(1234567), Guid.NewGuid()));
+        var query = new OutboxQuery
+        {
+            Ids = ids,
+            Status = DeliveryStatus.Failed,
+            Type = _type,
+            Channel = TestChannel.Id,
+            Target = new DeliveryTarget(DeliveryTargetKind.User, "user 1"),
+            SourceMessageId = Guid.NewGuid(),
+            CreatedFromUtc = Now.AddHours(-2),
+            CreatedToUtc = Now,
+            DueBeforeUtc = Now.AddMinutes(-5),
+            IncludeTest = true,
+            Limit = 10,
+            After = new MessageCursor(Now.AddTicks(1234567), Guid.NewGuid()),
+        };
         var summary = OutgoingMessageSummary.Of(TestMessages.AnOutgoingMessage(tenant: DeliveryTestServices.T1.Tenant, flags: MessageFlags.Test));
         var next = new MessageCursor(Now.AddTicks(-7), summary.Delivery.Id);
         _services.Outbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(DeliveryTestServices.Page(next, summary));
@@ -130,7 +191,7 @@ public abstract class DeliveryQueriesTestsBase<T>
         // Arrange
         await using var host = await StartHostAsync();
         var tenantTarget = new DeliveryTarget(DeliveryTargetKind.Tenant, "");
-        var query = new OutboxQuery(Target: tenantTarget);
+        var query = new OutboxQuery { Target = tenantTarget };
         var summary = OutgoingMessageSummary.Of(TestMessages.AnOutgoingMessage(tenant: DeliveryTestServices.T1.Tenant)) with { Target = tenantTarget };
         _services.Outbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(DeliveryTestServices.Page(null, summary));
 
@@ -150,9 +211,18 @@ public abstract class DeliveryQueriesTestsBase<T>
         // Arrange
         await using var host = await StartHostAsync();
         Guid[] ids = [Guid.NewGuid()];
-        var query = new InboxQuery(
-            ids, DeliveryStatus.Pending, _type, Now.AddHours(-2), Now, Now.AddMinutes(-5), IncludeTest: false, Limit: 500,
-            new MessageCursor(Now.AddTicks(-1), Guid.NewGuid()));
+        var query = new InboxQuery
+        {
+            Ids = ids,
+            Status = DeliveryStatus.Pending,
+            Type = _type,
+            CreatedFromUtc = Now.AddHours(-2),
+            CreatedToUtc = Now,
+            DueBeforeUtc = Now.AddMinutes(-5),
+            IncludeTest = false,
+            Limit = 500,
+            After = new MessageCursor(Now.AddTicks(-1), Guid.NewGuid()),
+        };
         var summary = DeliveryTestServices.AReceivedSummary();
         var next = new MessageCursor(Now.AddMinutes(-3), summary.Delivery.Id);
         _services.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(DeliveryTestServices.Page(next, summary));
@@ -175,7 +245,7 @@ public abstract class DeliveryQueriesTestsBase<T>
         await using var host = await StartHostAsync(withInbox: false);
 
         // Act
-        var page = await host.Service(TenantKey.None).GetReceivedMessagesAsync(new InboxQuery(), Ct);
+        var page = await host.Service(TenantKey.None).GetReceivedMessagesAsync(new InboxQuery {  }, Ct);
 
         // Assert
         Assert.Equal((0, (MessageCursor?)null), (page.Value.Items.Count, page.Value.Next));
@@ -360,16 +430,16 @@ public abstract class DeliveryQueriesTestsBase<T>
 
     private async Task<Failure?> QueryAsync(IDeliveryQueries queries, string row) => row switch
     {
-        "limit 0" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(Limit: 0), Ct)).Failure,
-        "limit 1" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(Limit: 1), Ct)).Failure,
-        "limit 500" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(Limit: 500), Ct)).Failure,
-        "limit 501" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(Limit: 501), Ct)).Failure,
-        "ids 0" => (await queries.GetReceivedMessagesAsync(new InboxQuery(Ids: DeliveryTestServices.Ids(0)), Ct)).Failure,
-        "ids 1" => (await queries.GetReceivedMessagesAsync(new InboxQuery(Ids: DeliveryTestServices.Ids(1)), Ct)).Failure,
-        "ids 1000" => (await queries.GetReceivedMessagesAsync(new InboxQuery(Ids: DeliveryTestServices.Ids(1000)), Ct)).Failure,
-        "ids 1001" => (await queries.GetReceivedMessagesAsync(new InboxQuery(Ids: DeliveryTestServices.Ids(1001)), Ct)).Failure,
-        "created from at created to" => (await queries.GetTrafficAsync(new TrafficQuery(Now, Now), Ct)).Failure,
-        "created from before created to" => (await queries.GetTrafficAsync(new TrafficQuery(Now.AddTicks(-1), Now), Ct)).Failure,
+        "limit 0" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery { Limit = 0 }, Ct)).Failure,
+        "limit 1" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery { Limit = 1 }, Ct)).Failure,
+        "limit 500" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery { Limit = 500 }, Ct)).Failure,
+        "limit 501" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery { Limit = 501 }, Ct)).Failure,
+        "ids 0" => (await queries.GetReceivedMessagesAsync(new InboxQuery { Ids = DeliveryTestServices.Ids(0) }, Ct)).Failure,
+        "ids 1" => (await queries.GetReceivedMessagesAsync(new InboxQuery { Ids = DeliveryTestServices.Ids(1) }, Ct)).Failure,
+        "ids 1000" => (await queries.GetReceivedMessagesAsync(new InboxQuery { Ids = DeliveryTestServices.Ids(1000) }, Ct)).Failure,
+        "ids 1001" => (await queries.GetReceivedMessagesAsync(new InboxQuery { Ids = DeliveryTestServices.Ids(1001) }, Ct)).Failure,
+        "created from at created to" => (await queries.GetTrafficAsync(new TrafficQuery { CreatedFromUtc = Now, CreatedToUtc = Now }, Ct)).Failure,
+        "created from before created to" => (await queries.GetTrafficAsync(new TrafficQuery { CreatedFromUtc = Now.AddTicks(-1), CreatedToUtc = Now }, Ct)).Failure,
         _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No query has this row."),
     };
 

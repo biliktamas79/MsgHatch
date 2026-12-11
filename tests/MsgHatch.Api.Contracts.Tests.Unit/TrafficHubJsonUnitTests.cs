@@ -13,9 +13,14 @@ public sealed class TrafficHubJsonUnitTests
     public void Serialize_Second_WritesCamelCaseNamesAndTheOutcomeAsText()
     {
         // Arrange
-        var second = new TrafficSecond(
-            "north", "100", _second, [new ReceivedTraffic("A", Test: false, Processed: 2, FailedTries: 1)],
-            [new OutgoingTraffic("A", "Email", PublishOutcome.Suppressed, Test: true, Tries: 3)]);
+        var second = new TrafficSecond
+        {
+            Tenant = "north",
+            Company = "100",
+            SecondUtc = _second,
+            Received = [new ReceivedTraffic { MessageType = "A", Test = false, Processed = 2, FailedTries = 1 }],
+            Outgoing = [new OutgoingTraffic { MessageType = "A", Channel = "Email", Outcome = PublishOutcome.Suppressed, Test = true, Tries = 3 }],
+        };
 
         // Act
         var json = JsonSerializer.Serialize(second, TrafficHubJson.Default.TrafficSecond);

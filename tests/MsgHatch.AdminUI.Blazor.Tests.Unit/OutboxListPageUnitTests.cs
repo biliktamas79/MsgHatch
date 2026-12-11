@@ -16,7 +16,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     private static readonly Guid _source = Guid.Parse("00000000-0000-0000-0000-0000000000aa");
     private static readonly DateTime _created = new(2030, 1, 1, 10, 0, 5, DateTimeKind.Utc);
     private static readonly MessageCursor _next = new(_created, IdOf(9));
-    private static readonly OutboxQuery _failed = new(Status: DeliveryStatus.Failed);
+    private static readonly OutboxQuery _failed = new() { Status = DeliveryStatus.Failed };
 
     [Fact]
     public void Render_TestMessage_ShowsTheColumnsOfTheMessageWithTheBadgeTest()
@@ -33,7 +33,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
             ["2030-01-01 10:00:05 UTC", "Requests", "Email", "User 1", "3 / 8", "Timeout of the provider", "View"],
             cells.Where(static (_, index) => index != 1).Select(SpacedTextOf));
         Assert.Equal(["Failed", "Test"], cells[1].QuerySelectorAll(".badge").Select(static badge => badge.TextContent));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -51,7 +51,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.True(cut.Find("[data-status]").ClassList.Contains(badgeClass));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(("Failed", 0), (cut.Find("[data-status]").TextContent, cut.FindAll("[data-test]").Count));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal("msghatch/outbox/00000000-0000-0000-0000-000000000001", cut.Find("[data-action=view]").GetAttribute("href"));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         Assert.Equal(
             ("There are no outgoing messages.", true),
             (cut.Find("[data-state=empty]").TextContent, cut.Find("[data-list-pager]").QuerySelector("[data-page=older]") is not null));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(AdminErrors.UnavailableText, cut.Find(".alert-danger").TextContent);
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find(".alert-danger").TextContent);
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         Render<OutboxListPage>();
 
         // Assert
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -146,7 +146,18 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         DeliveryQueries.Received(1).GetOutgoingMessagesAsync(
-            new OutboxQuery(null, DeliveryStatus.Failed, _requests, Email, target, _source, _created, _created.AddDays(1), IncludeTest: true),
+            new OutboxQuery
+            {
+                Ids = null,
+                Status = DeliveryStatus.Failed,
+                Type = _requests,
+                Channel = Email,
+                Target = target,
+                SourceMessageId = _source,
+                CreatedFromUtc = _created,
+                CreatedToUtc = _created.AddDays(1),
+                IncludeTest = true,
+            },
             Arg.Any<CancellationToken>());
         Assert.Equal(
             ("Failed", "Company", target.Id, true),
@@ -180,10 +191,10 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         // Assert
         var query = DeliveryQueries.ReceivedCalls().Select(static call => (OutboxQuery)call.GetArguments()[0]!).Last();
         Assert.Equal(
-            (new OutboxQuery(CreatedFromUtc: _created, CreatedToUtc: _created.AddDays(1)), DateTimeKind.Utc, DateTimeKind.Utc),
+            (new OutboxQuery { CreatedFromUtc = _created, CreatedToUtc = _created.AddDays(1) }, DateTimeKind.Utc, DateTimeKind.Utc),
             (query, query.CreatedFromUtc!.Value.Kind, query.CreatedToUtc!.Value.Kind));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(CreatedFromUtc: _created), Arg.Any<CancellationToken>());
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(CreatedFromUtc: _created, CreatedToUtc: _created.AddDays(1)), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery { CreatedFromUtc = _created }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery { CreatedFromUtc = _created, CreatedToUtc = _created.AddDays(1) }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -196,7 +207,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         cut.Find("#msghatch-outbox-test").Change(true);
 
         // Assert
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(IncludeTest: true), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery { IncludeTest = true }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -215,7 +226,13 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         cut.WaitForAssertion(() => DeliveryQueries.Received(1).GetOutgoingMessagesAsync(
-            new OutboxQuery(Type: _requests, Channel: Email, Target: new DeliveryTarget(DeliveryTargetKind.User, "1"), SourceMessageId: _source),
+            new OutboxQuery
+            {
+                Type = _requests,
+                Channel = Email,
+                Target = new DeliveryTarget(DeliveryTargetKind.User, "1"),
+                SourceMessageId = _source,
+            },
             Arg.Any<CancellationToken>()));
     }
 
@@ -224,7 +241,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     {
         // Arrange
         var cut = Render<OutboxListPage>();
-        var withType = new OutboxQuery(Type: _requests);
+        var withType = new OutboxQuery { Type = _requests };
 
         // Act
         cut.Find("#msghatch-outbox-type").Input("Requests");
@@ -248,7 +265,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         DeliveryQueries.Received(1).GetOutgoingMessagesAsync(
-            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Tenant, "")), Arg.Any<CancellationToken>());
+            new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.Tenant, "") }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -262,7 +279,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         DeliveryQueries.Received(1).GetOutgoingMessagesAsync(
-            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Addresses, "")), Arg.Any<CancellationToken>());
+            new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.Addresses, "") }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -279,7 +296,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         cut.WaitForAssertion(() => DeliveryQueries.Received(1).GetOutgoingMessagesAsync(
-            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Addresses, "100")), Arg.Any<CancellationToken>()));
+            new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.Addresses, "100") }, Arg.Any<CancellationToken>()));
     }
 
     [Fact]
@@ -336,7 +353,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     {
         // Arrange
         var earlier = new TaskCompletionSource<FailureOr<MessagePage<OutgoingMessageSummary>>>();
-        DeliveryQueries.GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>())
+        DeliveryQueries.GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>())
             .Returns(new ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>>(earlier.Task));
         DeliveryQueries.GetOutgoingMessagesAsync(_failed, Arg.Any<CancellationToken>()).Returns(Ok(new MessagePage<OutgoingMessageSummary>([Outgoing(2)], null)));
         var cut = Render<OutboxListPage>();
@@ -360,7 +377,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal((true, true), (cut.Find("[data-page=newer]").HasAttribute("disabled"), cut.Find("[data-page=older]").HasAttribute("disabled")));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -374,7 +391,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         cut.Find("[data-page=older]").Click();
 
         // Assert
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(After: _next), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery { After = _next }, Arg.Any<CancellationToken>());
         Assert.False(cut.Find("[data-page=newer]").HasAttribute("disabled"));
     }
 
@@ -390,7 +407,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         cut.Find("[data-page=newer]").Click();
 
         // Assert
-        DeliveryQueries.Received(2).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(2).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
         Assert.True(cut.Find("[data-page=newer]").HasAttribute("disabled"));
     }
 
@@ -548,7 +565,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Empty(cut.FindAll("[data-action-result]"));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(Status: DeliveryStatus.Pending), Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery { Status = DeliveryStatus.Pending }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -584,9 +601,30 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     private static Guid IdOf(int index) => Guid.Parse($"00000000-0000-0000-0000-{index:D12}");
 
     private static OutgoingMessageSummary Outgoing(int index, DeliveryStatus status = DeliveryStatus.Failed, MessageFlags flags = MessageFlags.None) =>
-        new(
-            new DeliveryState(IdOf(index), status, 3, 8, _created, _created, _created, null, null, "Timeout of the provider"),
-            _source, null, _requests, Email, new DeliveryTarget(DeliveryTargetKind.User, "1"), "application/json", 1, flags);
+        new()
+        {
+            Delivery = new DeliveryState
+            {
+                Id = IdOf(index),
+                Status = status,
+                TryCount = 3,
+                MaxTryCount = 8,
+                CreatedAtUtc = _created,
+                LastTryAtUtc = _created,
+                NextTryAtUtc = _created,
+                LeaseUntilUtc = null,
+                ExpiresAtUtc = null,
+                LastError = "Timeout of the provider",
+            },
+            SourceMessageId = _source,
+            Tenant = null,
+            Type = _requests,
+            Channel = Email,
+            Target = new DeliveryTarget(DeliveryTargetKind.User, "1"),
+            ContentType = "application/json",
+            ContentVersion = 1,
+            Flags = flags,
+        };
 
     private void GivenOutbox(MessageCursor? next, params OutgoingMessageSummary[] items) =>
         DeliveryQueries.GetOutgoingMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new MessagePage<OutgoingMessageSummary>(items, next)));

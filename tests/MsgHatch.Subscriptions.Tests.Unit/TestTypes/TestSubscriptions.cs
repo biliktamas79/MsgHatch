@@ -26,14 +26,21 @@ public static class TestSubscriptions
             recipients ?? SubscriptionRecipients.ScopeUsers, mandatory, CreatedAtUtc, CreatedAtUtc);
 
     public static UserProfile AUser(string id = "1", string? company = "100", string? uiLanguage = "en", string? email = null) =>
-        new(
-            new UserId(id), company is null ? null : new CompanyId(company), uiLanguage,
-            email is null ? new Dictionary<ChannelId, string>() : new Dictionary<ChannelId, string> { [new ChannelId("Email")] = email });
+        new()
+        {
+            Id = new UserId(id),
+            Company = company is null ? null : new CompanyId(company),
+            UiLanguage = uiLanguage,
+            Addresses = email is null ? new Dictionary<ChannelId, string>() : new Dictionary<ChannelId, string> { [new ChannelId("Email")] = email },
+        };
 
     public static CompanyProfile ACompany(string id = "100", string? defaultLanguage = "hu", string? email = null) =>
-        new(
-            new CompanyId(id), defaultLanguage,
-            email is null ? new Dictionary<ChannelId, string>() : new Dictionary<ChannelId, string> { [new ChannelId("Email")] = email });
+        new()
+        {
+            Id = new CompanyId(id),
+            DefaultLanguage = defaultLanguage,
+            Addresses = email is null ? new Dictionary<ChannelId, string>() : new Dictionary<ChannelId, string> { [new ChannelId("Email")] = email },
+        };
 }
 
 /// <summary>The settings of the test channel of <see cref="TestSubscriptions.TestChannel"/>.</summary>

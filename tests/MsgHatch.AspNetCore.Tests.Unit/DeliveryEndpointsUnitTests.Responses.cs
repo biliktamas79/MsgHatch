@@ -19,9 +19,25 @@ public sealed partial class DeliveryEndpointsUnitTests
         const string note = "ticket 42";
         const int pending = 2;
         const int pendingTest = 1;
-        var pause = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, _time, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);
+        var pause = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = _time,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = note,
+        };
         _host.Queries.GetChannelsAsync(Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<ChannelStatus>>.ForValue(
-            [new ChannelStatus(TestChannel.Descriptor, pause, pending, pendingTest, _time)])));
+            [new ChannelStatus
+            {
+                Descriptor = TestChannel.Descriptor,
+                Down = pause,
+                Pending = pending,
+                PendingTest = pendingTest,
+                OldestDueAtUtc = _time,
+            }])));
 
         // Act
         var text = await _host.Client.GetStringAsync(new Uri("/delivery/channels", UriKind.Relative), Ct);
@@ -45,8 +61,16 @@ public sealed partial class DeliveryEndpointsUnitTests
         const int pendingCount = 5;
         var type = new MessageType("OrderShipped");
         var report = new TrafficReport(
-            [new MessageCount(type, null, DeliveryStatus.Failed, Test: true, failedCount, null)],
-            [new MessageCount(type, TestChannel.Id, DeliveryStatus.Pending, Test: false, pendingCount, _time)]);
+            [new MessageCount { Type = type, Channel = null, Status = DeliveryStatus.Failed, Test = true, Count = failedCount, OldestDueAtUtc = null }],
+            [new MessageCount
+            {
+                Type = type,
+                Channel = TestChannel.Id,
+                Status = DeliveryStatus.Pending,
+                Test = false,
+                Count = pendingCount,
+                OldestDueAtUtc = _time,
+            }]);
         _host.Queries.GetTrafficAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TrafficReport>.ForValue(report)));
 
         // Act
@@ -58,7 +82,7 @@ public sealed partial class DeliveryEndpointsUnitTests
             {"inbox":[{"type":"{{type.Name}}","channel":null,"status":"Failed","test":true,"count":{{failedCount}},"oldestDueAtUtc":null}],"outbox":[{"type":"{{type.Name}}","channel":"{{TestChannel.Id.Name}}","status":"Pending","test":false,"count":{{pendingCount}},"oldestDueAtUtc":"2030-01-01T10:00:00Z"}]}
             """,
             text);
-        await _host.Queries.Received(1).GetTrafficAsync(new TrafficQuery(), Arg.Any<CancellationToken>());
+        await _host.Queries.Received(1).GetTrafficAsync(new TrafficQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -80,7 +104,7 @@ public sealed partial class DeliveryEndpointsUnitTests
             (DeliveryHost.T2.Value, message.Type.Name, "Test", JsonValueKind.Null, false),
             (item.GetProperty("tenant").GetString(), item.GetProperty("type").GetString(), item.GetProperty("flags").GetString(),
                 json.RootElement.GetProperty("next").ValueKind, text.Contains(eventText, StringComparison.Ordinal)));
-        await _host.T2Queries.Received(1).GetReceivedMessagesAsync(new InboxQuery(), Arg.Any<CancellationToken>());
+        await _host.T2Queries.Received(1).GetReceivedMessagesAsync(new InboxQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]

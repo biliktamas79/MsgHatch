@@ -41,7 +41,14 @@ public static class ExampleProcess
         var commands = scope.ServiceProvider.GetRequiredService<ITenantCommands>();
         foreach (var tenant in tenants)
         {
-            Assert.Null((await commands.SaveTenantAsync(new TenantEntry(new TenantId(tenant), tenant, "A tenant of the test.", 0, default), Ct)).Failure);
+            Assert.Null((await commands.SaveTenantAsync(new TenantEntry
+            {
+                Tenant = new TenantId(tenant),
+                DisplayName = tenant,
+                Description = "A tenant of the test.",
+                Revision = 0,
+                LastModifiedAtUtc = default,
+            }, Ct)).Failure);
         }
     }
 

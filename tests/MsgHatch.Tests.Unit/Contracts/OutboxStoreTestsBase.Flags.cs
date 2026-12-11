@@ -31,7 +31,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test | _laterFlag));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(IncludeTest: false), Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery { IncludeTest = false }, Ct);
 
         // Assert
         Assert.Equal(
@@ -47,10 +47,18 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test | _laterFlag, nextTryAtUtc: due));
 
         // Act
-        var counts = await Store.CountAsync(new TrafficQuery(IncludeTest: true), Ct);
+        var counts = await Store.CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
 
         // Assert
-        Assert.Equal([new MessageCount(_type, TestChannel.Id, DeliveryStatus.Pending, Test: true, 1, due)], counts.Value);
+        Assert.Equal([new MessageCount
+        {
+            Type = _type,
+            Channel = TestChannel.Id,
+            Status = DeliveryStatus.Pending,
+            Test = true,
+            Count = 1,
+            OldestDueAtUtc = due,
+        }], counts.Value);
     }
 
     [Fact]

@@ -82,7 +82,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
         // Arrange
         var t3 = new TenantId("t3");
         var t3Manager = Substitute.For<ISubscriptionManagement>();
-        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User);
+        var query = new SubscriptionQuery { User = new UserId("1"), Level = SubscriptionLevel.User };
         t3Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S11], Next: null)));
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser, services: services =>
         {

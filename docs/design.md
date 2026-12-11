@@ -420,7 +420,7 @@ Subscription example, with the router of `MsgHatch.Subscriptions`. The tests and
 | D265 | Filter bar of a list | Confirmed | The filters of `AdminListPage` are in a bar with the background `--bs-tertiary-bg`, a border, and round corners, and each label over an input is small, uppercase, and gray. A list with no filters has no bar. The owner: "Separate the list filter inputs above the list by a border or other style", and "Add labels above the list filter inputs". | The filters with no frame, as before. |
 | D266 | Dark mode | Confirmed | The admin parts use only the color variables of Bootstrap 5.3, so they follow the attribute `data-bs-theme` of the host. The host selects the mode. `AdminUiExample` sets it before the first paint from the choice in the local storage of the browser, or from the system setting, and its navigation bar has the button "Light or dark". The iframe of an html preview keeps a white background and the light color scheme, because an email renders on white. The owner: "Add the dark mode if it's not big of a task". | A switch of the mode in the admin packages, which then decide the look of each host. |
 | D267 | Text of a template version | Confirmed | `ITemplateStore.RenderVersion(long version)` gives the text of a version for a user, because only the store knows the format of its versions, and each other part treats a version as an opaque number. The default is the number. The file store gives the last write time in UTC, and the embedded store "Built in". The logging wrappers give the text of the inner store. The template manager sets `VersionText` on each `TemplateEntry` and `TemplateSource` that it gives, and the HTTP bodies carry it as the optional `versionText`, so an admin UI with the HTTP client shows the text of the server store. The owner: "Add a Render or GetVersionStringForUi method to the raw version value so the owner knowing the format is responsible to format it before showing to the user". | A date made from each version in the admin UI, which is wrong for the embedded store and for a store with a counter. Or a typed version struct in place of `long`, which changes `TemplateKey` and each engine cache. |
-| D268 | Registry query interface | Confirmed | `IRegistryQueries` of `MsgHatch.Domain.Management` gives the registry to a management client. `GetChannelsAsync(CancellationToken ct)` gives `FailureOr<IReadOnlyList<RegistryChannel>>`, and `GetMessageTypesAsync(CancellationToken ct)` gives `FailureOr<IReadOnlyList<RegistryMessageType>>`. `RegistryChannel(ChannelId Id, string Name, string? Description, ChannelFeatures Features, bool Enabled, int Revision)` and `RegistryMessageType(MessageType Type, string? DisplayName, string? Description, IReadOnlyList<ChannelId> Channels, bool Enabled, IReadOnlyList<ChannelId> DisabledChannels, int Revision)` hold the values of `IMessageRegistry` and the revision of the stored entry. The revision is 0 with no entry or no writer. `RegistryManager` implements the interface with the join that the GET routes of section 4.20 do now. The types do not use `ChannelDescriptor`, because its settings type cannot go over HTTP. The phase adds no command interface, because the pages are read-only. The owner chose "Core admin UI + registry API". | The channel list of `ISubscriptionQueries` (A1) in the subscription admin UI. It has no revision, and a host with no subscriptions does not have it. |
+| D268 | Registry query interface | Confirmed | `IRegistryQueries` of `MsgHatch.Domain.Management` gives the registry to a management client. `GetChannelsAsync(CancellationToken ct)` gives `FailureOr<IReadOnlyList<RegistryChannel>>`, and `GetMessageTypesAsync(CancellationToken ct)` gives `FailureOr<IReadOnlyList<RegistryMessageType>>`. `RegistryChannel` with the members `Id`, `Name`, `Description`, `Features`, `Enabled`, and `Revision`, and `RegistryMessageType` with the members `Type`, `DisplayName`, `Description`, `Channels`, `Enabled`, `DisabledChannels`, and `Revision`, hold the values of `IMessageRegistry` and the revision of the stored entry. The revision is 0 with no entry or no writer. `RegistryManager` implements the interface with the join that the GET routes of section 4.20 do now. The types do not use `ChannelDescriptor`, because its settings type cannot go over HTTP. The phase adds no command interface, because the pages are read-only. The owner chose "Core admin UI + registry API". | The channel list of `ISubscriptionQueries` (A1) in the subscription admin UI. It has no revision, and a host with no subscriptions does not have it. |
 | D269 | Tenant of the registry queries | Recommended | The registry belongs to the whole system (D114). `IRegistryQueries` is still a tenant service of `AddDefaultTenantService`, and each key gives the same values. So the pages keep the rule of D249, and the client uses the selection methods of D231, with the setup error of a second selection and the logging wrapper of D244. The registry routes have no `tenantId`, so the client sends none. | A plain singleton, and pages that make an exception to D249. |
 | D270 | Registry contracts and errors | Recommended | The six registry bodies and `RegistryEndpointJson` move from `MsgHatch.AspNetCore` to `MsgHatch.Api.Contracts`, so the bodies of one API are in one package (D228). `RegistryChannelResponse` and `RegistryMessageTypeResponse` get `From` and the mappings back to `RegistryChannel` and `RegistryMessageType`. A name that is not valid gives `FailureTypes.SerializationFailed`. `RegistryApiRoutes` in `src/Shared` holds the route paths. Each registry route writes its errors with `ErrorProblems` (D233), so that a client reads the error type. The GET routes call `IRegistryQueries` of `TenantKey.None`. | Only the two GET bodies in the contracts package, and the request bodies in `MsgHatch.AspNetCore` until the command interface. |
 | D271 | Registry API client | Recommended | The new package `MsgHatch.Api.Client` implements `IRegistryQueries` over HTTP (D227, D236). It is the client of the core APIs, next to `MsgHatch.Api.Contracts`. It has the internal `IRegistryApi` with `[HttpApi]`, the adapter `HttpRegistryQueries`, and `RegistryApiClientOptions` in the section `MsgHatch:RegistryApiClient` with the default prefix `/registry`. It also has the source-generated validator of the options, and `UseRegistryApiClient` with an overload with `Uri baseAddress`. The options and the HTTP client follow section 4.23. A query has no input, so the adapter runs no rule. | A package for each API, for example `MsgHatch.Registry.Api.Client`, which a later delivery client repeats. |
@@ -1019,9 +1019,16 @@ public sealed record Subscription(
     public bool IsFixed { get; }
 }
 
-public sealed record SubscriptionDraft(
-    SubscriptionOwner Owner, MessageType Type, SubscriptionKind Kind, ChannelId? Channel, ChannelSettings? Settings,
-    SubscriptionRecipients? Recipients = null, bool Mandatory = false);
+public sealed record SubscriptionDraft
+{
+    public required SubscriptionOwner Owner { get; init; }
+    public required MessageType Type { get; init; }
+    public required SubscriptionKind Kind { get; init; }
+    public required ChannelId? Channel { get; init; }
+    public required ChannelSettings? Settings { get; init; }
+    public SubscriptionRecipients? Recipients { get; init; }
+    public bool Mandatory { get; init; }
+}
 
 public readonly struct NotificationScope
 {
@@ -1053,22 +1060,41 @@ public readonly record struct OptOutDecision(
 public sealed record SubscriptionResolution(
     IReadOnlyList<MessageRoute> Deliveries, IReadOnlyList<OptOutDecision> OptOuts);
 
-public sealed record UserProfile(
-    UserId Id, CompanyId? Company, string? UiLanguage, IReadOnlyDictionary<ChannelId, string> Addresses);
+public sealed record UserProfile
+{
+    public required UserId Id { get; init; }
+    public required CompanyId? Company { get; init; }
+    public required string? UiLanguage { get; init; }
+    public required IReadOnlyDictionary<ChannelId, string> Addresses { get; init; }
+}
 
-public sealed record CompanyProfile(
-    CompanyId Id, string? DefaultLanguage, IReadOnlyDictionary<ChannelId, string> Addresses);
+public sealed record CompanyProfile
+{
+    public required CompanyId Id { get; init; }
+    public required string? DefaultLanguage { get; init; }
+    public required IReadOnlyDictionary<ChannelId, string> Addresses { get; init; }
+}
 
-public sealed record SubscriptionQuery(
-    MessageType? Type = null, CompanyId? Company = null, UserId? User = null, SubscriptionLevel? Level = null, int Limit = 100,
-    Guid? After = null);
+public sealed record SubscriptionQuery
+{
+    public MessageType? Type { get; init; }
+    public CompanyId? Company { get; init; }
+    public UserId? User { get; init; }
+    public SubscriptionLevel? Level { get; init; }
+    public int Limit { get; init; } = 100;
+    public Guid? After { get; init; }
+}
 
 public sealed record SubscriptionPage(IReadOnlyList<Subscription> Items, Guid? Next);
 
 public sealed record SubscriptionCount(MessageType Type, SubscriptionLevel Level, int Count);
 
-public sealed record MessageTypeQuery(
-    MessageType? Type = null, CompanyId? Company = null, UserId? User = null);
+public sealed record MessageTypeQuery
+{
+    public MessageType? Type { get; init; }
+    public CompanyId? Company { get; init; }
+    public UserId? User { get; init; }
+}
 
 public sealed record MessageTypeState(
     MessageType Type, IReadOnlyList<ChannelId> Channels, IReadOnlyList<Subscription> AppliedSubscriptions);
@@ -1110,18 +1136,20 @@ Delivery (`MsgHatch.Domain.Delivery`):
 ```csharp
 public enum DeliveryStatus { Pending, Done, Failed, Cancelled }
 
-public readonly record struct DeliveryState(
-    Guid Id,
-    DeliveryStatus Status,
-    int TryCount,
-    int MaxTryCount,
-    DateTime CreatedAtUtc,
-    DateTime? LastTryAtUtc,
-    DateTime NextTryAtUtc,
-    DateTime? LeaseUntilUtc,
-    DateTime? ExpiresAtUtc,
-    string? LastError,
-    int ClaimCount = 0);
+public readonly record struct DeliveryState
+{
+    public required Guid Id { get; init; }
+    public required DeliveryStatus Status { get; init; }
+    public required int TryCount { get; init; }
+    public required int MaxTryCount { get; init; }
+    public required DateTime CreatedAtUtc { get; init; }
+    public required DateTime? LastTryAtUtc { get; init; }
+    public required DateTime NextTryAtUtc { get; init; }
+    public required DateTime? LeaseUntilUtc { get; init; }
+    public required DateTime? ExpiresAtUtc { get; init; }
+    public required string? LastError { get; init; }
+    public int ClaimCount { get; init; }
+}
 
 [Flags]
 public enum MessageFlags : long { None = 0, Test = 1 }
@@ -1159,10 +1187,17 @@ public sealed record OutgoingMessage<TEnvelope>(
 
 public enum PublishOutcome { Succeeded, TransientError, PermanentError, Expired, Suppressed, Cancelled }
 
-public sealed record PublishTry(
-    Guid OutgoingMessageId, int TryNumber, DateTime StartedAtUtc, DateTime FinishedAtUtc,
-    PublishOutcome Outcome, string? ProviderMessageId, int? ErrorCode, string? ErrorName, string? ErrorMessage)
+public sealed record PublishTry
 {
+    public required Guid OutgoingMessageId { get; init; }
+    public required int TryNumber { get; init; }
+    public required DateTime StartedAtUtc { get; init; }
+    public required DateTime FinishedAtUtc { get; init; }
+    public required PublishOutcome Outcome { get; init; }
+    public required string? ProviderMessageId { get; init; }
+    public required int? ErrorCode { get; init; }
+    public required string? ErrorName { get; init; }
+    public required string? ErrorMessage { get; init; }
     public string? ProviderResponse { get; init; } // the text of the reply of the provider for a success (D409)
 }
 
@@ -1198,9 +1233,16 @@ public sealed record ClaimResult<T>(IReadOnlyList<T> Messages, DateTime? NextDue
 
 public enum ChannelDownReason { FailureTypes, Operator }
 
-public sealed record ChannelDown(
-    ChannelId Channel, ChannelDownReason Reason, DateTime SinceUtc, DateTime? NextCheckAtUtc,
-    int? ErrorCode, string? ErrorName, string? Note);
+public sealed record ChannelDown
+{
+    public required ChannelId Channel { get; init; }
+    public required ChannelDownReason Reason { get; init; }
+    public required DateTime SinceUtc { get; init; }
+    public required DateTime? NextCheckAtUtc { get; init; }
+    public required int? ErrorCode { get; init; }
+    public required string? ErrorName { get; init; }
+    public required string? Note { get; init; }
+}
 
 public readonly record struct DispatchTopic(string Name)
 {
@@ -1230,8 +1272,12 @@ Test messages (D82 to D84):
 Routing verification (D85, `MsgHatch.Subscriptions.Verification`):
 
 ```csharp
-public sealed record RoutingVerificationRequest(
-    IReadOnlyList<UserId> TestUsers, IReadOnlyList<string> Languages, MessageType? Type = null);
+public sealed record RoutingVerificationRequest
+{
+    public required IReadOnlyList<UserId> TestUsers { get; init; }
+    public required IReadOnlyList<string> Languages { get; init; }
+    public MessageType? Type { get; init; }
+}
 
 public enum RoutingCheckOutcome { Passed, Failed, Skipped }
 
@@ -1264,10 +1310,17 @@ public sealed record EmailChannelSettings(
     IReadOnlyList<string>? Cc = null, IReadOnlyList<string>? Bcc = null, IReadOnlyList<string>? ReplyTo = null)
     : ChannelSettings, ILanguageSettings, IAddressListSettings;
 
-public sealed record EmailMessage(
-    IReadOnlyList<string> To, string Subject, string? HtmlBody, string? TextBody = null,
-    string? From = null, IReadOnlyList<string>? Cc = null, IReadOnlyList<string>? Bcc = null,
-    IReadOnlyList<string>? ReplyTo = null);
+public sealed record EmailMessage
+{
+    public required IReadOnlyList<EmailAddress> To { get; init; }
+    public required string Subject { get; init; }
+    public required string? HtmlBody { get; init; }
+    public string? TextBody { get; init; }
+    public EmailAddress? From { get; init; }
+    public IReadOnlyList<EmailAddress>? Cc { get; init; }
+    public IReadOnlyList<EmailAddress>? Bcc { get; init; }
+    public IReadOnlyList<EmailAddress>? ReplyTo { get; init; }
+}
 
 public sealed class EmailSenderOptions
 {
@@ -1870,9 +1923,15 @@ public interface ITemplateEngineFactory
 }
 
 // MsgHatch.Channels.Broker
-public readonly record struct BrokerPublish(
-    Guid MessageId, TenantId? Tenant, string ContentType, object Payload, JsonTypeInfo PayloadJson,
-    IReadOnlyDictionary<string, string> Headers);
+public readonly record struct BrokerPublish
+{
+    public required Guid MessageId { get; init; }
+    public required TenantId? Tenant { get; init; }
+    public required string ContentType { get; init; }
+    public required object Payload { get; init; }
+    public required JsonTypeInfo PayloadJson { get; init; }
+    public required IReadOnlyDictionary<string, string> Headers { get; init; }
+}
 
 public interface IBrokerClient
 {
@@ -2436,7 +2495,11 @@ public readonly record struct TemplateLookup(MessageType Type, string Language, 
 public enum TemplatePartKind { PlainText, Html }
 public sealed record TemplateSource(TemplateKey Key, string Text);
 public sealed record TemplateEntry(TemplateLookup Lookup, long Version);
-public sealed record TemplateQuery(MessageType? Type = null, string? Scope = null);
+public sealed record TemplateQuery
+{
+    public MessageType? Type { get; init; }
+    public string? Scope { get; init; }
+}
 ```
 
 A lookup and a source are one part (D214). The kind gives the file extension: `.txt` for `PlainText` and `.html` for `Html`.
@@ -2625,6 +2688,7 @@ A backward-compatible change obeys all of these rules. They apply to the library
 - Do not remove a property. Do not change its type or its meaning.
 - Fix the stored name of each property with the attribute of each serializer that the consumer uses, for example `[JsonPropertyName]` and `[BsonElement]`. Then a C# rename does not change a stored record.
 - Do not put `required` or `[JsonRequired]` on a property that a later version adds.
+- A record that a host or a store builds has `init` properties and no primary constructor (D548). In 1.x, add a member of such a record as an `init` property with a default, never as a new parameter of a primary constructor, and never as a `required` property. A member that the record has with no default is `required`. A stored JSON with no such member gives `FailureTypes.SerializationFailed`, also for a member of a nullable type, because the contexts of the stored formats set no `RespectRequiredConstructorParameters`. The library writes each null member, so the records that it stored read as before.
 - Add an enum member only at the end. Enum values are stored as strings (D23).
 - The reader ignores unknown properties. So an older reader can read a newer record with the same version.
 
@@ -2933,23 +2997,56 @@ public readonly record struct MessageCursor(DateTime CreatedAtUtc, Guid Id);
 
 public sealed record MessagePage<T>(IReadOnlyList<T> Items, MessageCursor? Next);
 
-public sealed record InboxQuery(
-    IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, MessageType? Type = null,
-    DateTime? CreatedFromUtc = null, DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null,
-    bool IncludeTest = false, int Limit = 50, MessageCursor? After = null);
+public sealed record InboxQuery
+{
+    public IReadOnlyList<Guid>? Ids { get; init; }
+    public DeliveryStatus? Status { get; init; }
+    public MessageType? Type { get; init; }
+    public DateTime? CreatedFromUtc { get; init; }
+    public DateTime? CreatedToUtc { get; init; }
+    public DateTime? DueBeforeUtc { get; init; }
+    public bool IncludeTest { get; init; }
+    public int Limit { get; init; } = 50;
+    public MessageCursor? After { get; init; }
+}
 
-public sealed record OutboxQuery(
-    IReadOnlyList<Guid>? Ids = null, DeliveryStatus? Status = null, MessageType? Type = null,
-    ChannelId? Channel = null, DeliveryTarget? Target = null, Guid? SourceMessageId = null,
-    DateTime? CreatedFromUtc = null, DateTime? CreatedToUtc = null, DateTime? DueBeforeUtc = null,
-    bool IncludeTest = false, int Limit = 50, MessageCursor? After = null);
+public sealed record OutboxQuery
+{
+    public IReadOnlyList<Guid>? Ids { get; init; }
+    public DeliveryStatus? Status { get; init; }
+    public MessageType? Type { get; init; }
+    public ChannelId? Channel { get; init; }
+    public DeliveryTarget? Target { get; init; }
+    public Guid? SourceMessageId { get; init; }
+    public DateTime? CreatedFromUtc { get; init; }
+    public DateTime? CreatedToUtc { get; init; }
+    public DateTime? DueBeforeUtc { get; init; }
+    public bool IncludeTest { get; init; }
+    public int Limit { get; init; } = 50;
+    public MessageCursor? After { get; init; }
+}
 
-public sealed record ReceivedMessageSummary(
-    DeliveryState Delivery, TenantId? Tenant, MessageType Type, int ContentVersion, MessageFlags Flags);
+public sealed record ReceivedMessageSummary
+{
+    public required DeliveryState Delivery { get; init; }
+    public required TenantId? Tenant { get; init; }
+    public required MessageType Type { get; init; }
+    public required int ContentVersion { get; init; }
+    public required MessageFlags Flags { get; init; }
+}
 
-public sealed record OutgoingMessageSummary(
-    DeliveryState Delivery, Guid SourceMessageId, TenantId? Tenant, MessageType Type, ChannelId Channel,
-    DeliveryTarget Target, string ContentType, int ContentVersion, MessageFlags Flags);
+public sealed record OutgoingMessageSummary
+{
+    public required DeliveryState Delivery { get; init; }
+    public required Guid SourceMessageId { get; init; }
+    public required TenantId? Tenant { get; init; }
+    public required MessageType Type { get; init; }
+    public required ChannelId Channel { get; init; }
+    public required DeliveryTarget Target { get; init; }
+    public required string ContentType { get; init; }
+    public required int ContentVersion { get; init; }
+    public required MessageFlags Flags { get; init; }
+}
 
 public sealed record OutgoingMessageHistory(OutgoingMessage Message, IReadOnlyList<PublishTry> Tries);
 
@@ -2958,17 +3055,34 @@ public sealed record OutgoingMessageDetail(
 
 public sealed record MessageContent(Guid Id, string Json);
 
-public sealed record TrafficQuery(
-    DateTime? CreatedFromUtc = null, DateTime? CreatedToUtc = null, DeliveryStatus? Status = null,
-    bool IncludeTest = false);
+public sealed record TrafficQuery
+{
+    public DateTime? CreatedFromUtc { get; init; }
+    public DateTime? CreatedToUtc { get; init; }
+    public DeliveryStatus? Status { get; init; }
+    public bool IncludeTest { get; init; }
+}
 
-public readonly record struct MessageCount(
-    MessageType Type, ChannelId? Channel, DeliveryStatus Status, bool Test, int Count, DateTime? OldestDueAtUtc);
+public readonly record struct MessageCount
+{
+    public required MessageType Type { get; init; }
+    public required ChannelId? Channel { get; init; }
+    public required DeliveryStatus Status { get; init; }
+    public required bool Test { get; init; }
+    public required int Count { get; init; }
+    public required DateTime? OldestDueAtUtc { get; init; }
+}
 
 public sealed record TrafficReport(IReadOnlyList<MessageCount> Inbox, IReadOnlyList<MessageCount> Outbox);
 
-public sealed record ChannelStatus(
-    ChannelDescriptor Descriptor, ChannelDown? Down, int Pending, int PendingTest, DateTime? OldestDueAtUtc);
+public sealed record ChannelStatus
+{
+    public required ChannelDescriptor Descriptor { get; init; }
+    public required ChannelDown? Down { get; init; }
+    public required int Pending { get; init; }
+    public required int PendingTest { get; init; }
+    public required DateTime? OldestDueAtUtc { get; init; }
+}
 
 public readonly record struct DeliveryActionResult(int Matched, int Changed);
 ```
@@ -3155,13 +3269,29 @@ public interface IRegistryQueries
     ValueTask<FailureOr<IReadOnlyList<RegistryMessageType>>> GetMessageTypesAsync(CancellationToken ct);
 }
 
-public sealed record RegistryChannel(
-    ChannelId Id, string Name, string? Description, ChannelFeatures Features, bool Enabled, int Revision, ChannelState? Current = null,
-    ChannelEntry? Entry = null);
+public sealed record RegistryChannel
+{
+    public required ChannelId Id { get; init; }
+    public required string Name { get; init; }
+    public required string? Description { get; init; }
+    public required ChannelFeatures Features { get; init; }
+    public required bool Enabled { get; init; }
+    public required int Revision { get; init; }
+    public ChannelState? Current { get; init; }
+    public ChannelEntry? Entry { get; init; }
+}
 
-public sealed record RegistryMessageType(
-    MessageType Type, string? DisplayName, string? Description, IReadOnlyList<ChannelId> Channels, bool Enabled,
-    IReadOnlyList<ChannelId> DisabledChannels, int Revision, MessageTypeEntry? Entry = null);
+public sealed record RegistryMessageType
+{
+    public required MessageType Type { get; init; }
+    public required string? DisplayName { get; init; }
+    public required string? Description { get; init; }
+    public required IReadOnlyList<ChannelId> Channels { get; init; }
+    public required bool Enabled { get; init; }
+    public required IReadOnlyList<ChannelId> DisabledChannels { get; init; }
+    public required int Revision { get; init; }
+    public MessageTypeEntry? Entry { get; init; }
+}
 
 public interface IRegistryCommands
 {
@@ -3625,7 +3755,7 @@ Configured list (D392):
 Stored tenants (D391):
 - `ITenantRegistryStore` of `MsgHatch.Domain.Persistence` keeps the tenants of the whole system, as `IRegistrySettingsStore` keeps the registry settings (D114). It is a singleton with its logging wrapper, and each `Use{Technology}Stores` method registers its implementation through `UseTenantRegistryStore`. `UseSqliteTenantStores` registers it on the system file.
 - `GetTenantsAsync` gives each `TenantEntry` in the ordinal order of the id. `GetTenantAsync(TenantId)` gives one entry or null, with a lookup by the key in the storage. `SaveTenantAsync(TenantEntry)` writes with the revision rule of D79, and `DeleteTenantAsync(TenantId)` deletes, also an unknown tenant. Two ids that differ only in case are two entries.
-- `TenantEntry(TenantId Tenant, string? DisplayName, string? Description, int Revision, DateTime LastModifiedAtUtc)`. The public static `TenantEntryRules` checks an entry: the tenant is not `default(TenantId)` (D385), `DisplayName` has at most 200 characters and `Description` at most 2,000, a text with only white space is invalid, and `Revision` is 0 or more (D171).
+- `TenantEntry` has the `required` `init` properties `Tenant`, `DisplayName`, `Description`, `Revision`, and `LastModifiedAtUtc` (D548). The public static `TenantEntryRules` checks an entry: the tenant is not `default(TenantId)` (D385), `DisplayName` has at most 200 characters and `Description` at most 2,000, a text with only white space is invalid, and `Revision` is 0 or more (D171).
 - `TenantRegistryStoreLoggingWrapper` logs a read with the events 2919 and 2920, a lookup with the tenant id and the result with the events 2921 and 2922, and a save or a delete with the tenant id and the revision with the events 2923 and 2924. It never logs a display name or a description.
 - `UseStoredTenants()` selects the internal `StoredTenantSource`, which reads the store through the tenant cache of D412. Its `GetTenantsAsync` gives the ids in their ordinal order, so the turns of the dispatch composites keep that order, and its `ContainsAsync` calls `GetTenantAsync`, which searches the cached list. The backends of D413 add a distributed level and a backplane. A host with `UseStoredTenants` or `UseTenantCache` and no tenant registry store fails at startup.
 - `InMemoryTenantRegistryStore`, which `UseInMemoryStores()` registers, keeps the entries in a dictionary under a lock. It is not durable.
@@ -3651,7 +3781,11 @@ public interface ITenantCommands
     ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct);
 }
 
-public sealed record TenantQuery(int Limit = 100, TenantId? After = null);
+public sealed record TenantQuery
+{
+    public int Limit { get; init; } = 100;
+    public TenantId? After { get; init; }
+}
 
 public sealed record TenantPage(IReadOnlyList<TenantEntry> Items, TenantId? Next);
 ```

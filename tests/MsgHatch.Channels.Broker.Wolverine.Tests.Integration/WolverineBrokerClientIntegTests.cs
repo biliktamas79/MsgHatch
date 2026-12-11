@@ -64,7 +64,13 @@ public sealed class WolverineBrokerClientIntegTests
     private static string NewName() => $"msghatch-test-{Guid.NewGuid():N}";
 
     private static BrokerPublish APublish(string messageId) =>
-        new(
-            Guid.NewGuid(), null, BrokerMessages.ContentType, new TestPayload("text"), BrokerTestJsonContext.Default.TestPayload,
-            new Dictionary<string, string> { ["msghatch-id"] = messageId });
+        new()
+        {
+            MessageId = Guid.NewGuid(),
+            Tenant = null,
+            ContentType = BrokerMessages.ContentType,
+            Payload = new TestPayload("text"),
+            PayloadJson = BrokerTestJsonContext.Default.TestPayload,
+            Headers = new Dictionary<string, string> { ["msghatch-id"] = messageId },
+        };
 }

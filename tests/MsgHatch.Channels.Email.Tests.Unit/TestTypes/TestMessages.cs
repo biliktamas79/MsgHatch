@@ -26,7 +26,17 @@ public static class TestMessages
         IReadOnlyList<EmailAddress>? bcc = null,
         IReadOnlyList<EmailAddress>? replyTo = null,
         EmailAddress? from = null) =>
-        new(to ?? [new EmailAddress("client1@example.com")], subject, "<p>Order 1001</p>", "Order 1001", from, cc, bcc, replyTo);
+        new()
+        {
+            To = to ?? [new EmailAddress("client1@example.com")],
+            Subject = subject,
+            HtmlBody = "<p>Order 1001</p>",
+            TextBody = "Order 1001",
+            From = from,
+            Cc = cc,
+            Bcc = bcc,
+            ReplyTo = replyTo,
+        };
 
     public static OutgoingMessage<EmailMessage> AnOutgoingEmail(
         EmailMessage? email = null, Guid? id = null, TenantId? tenant = null, MessageFlags flags = MessageFlags.None) =>
@@ -36,7 +46,17 @@ public static class TestMessages
             Trace: null, email ?? AnEmail());
 
     private static DeliveryState ADeliveryState(Guid? id = null) =>
-        new(
-            id ?? Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 0, MaxTryCount: 8, CreatedAtUtc, LastTryAtUtc: null,
-            NextTryAtUtc: CreatedAtUtc, LeaseUntilUtc: null, ExpiresAtUtc: null, LastError: null);
+        new()
+        {
+            Id = id ?? Guid.NewGuid(),
+            Status = DeliveryStatus.Pending,
+            TryCount = 0,
+            MaxTryCount = 8,
+            CreatedAtUtc = CreatedAtUtc,
+            LastTryAtUtc = null,
+            NextTryAtUtc = CreatedAtUtc,
+            LeaseUntilUtc = null,
+            ExpiresAtUtc = null,
+            LastError = null,
+        };
 }

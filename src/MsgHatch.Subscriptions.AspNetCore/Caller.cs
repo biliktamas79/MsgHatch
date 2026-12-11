@@ -38,12 +38,17 @@ internal sealed record Caller(
 
         if (SignedInUser is { } user)
         {
-            return new MessageTypeQuery(type.Value, User: user);
+            return new MessageTypeQuery { Type = type.Value, User = user };
         }
 
         var company = RequestValues.Optional(companyId, CompanyId.Create);
         var owner = RequestValues.Optional(userId, UserId.Create);
-        return company.Failure ?? owner.Failure ?? (FailureOr<MessageTypeQuery>)new MessageTypeQuery(type.Value, company.Value, owner.Value);
+        return company.Failure ?? owner.Failure ?? (FailureOr<MessageTypeQuery>)new MessageTypeQuery
+        {
+            Type = type.Value,
+            Company = company.Value,
+            User = owner.Value,
+        };
     }
 
     public FailureOr<SubscriptionQuery> SubscriptionQueryOf(
@@ -58,7 +63,7 @@ internal sealed record Caller(
         }
 
         var query = SignedInUser is { } user
-            ? new SubscriptionQuery(type.Value, User: user, Level: SubscriptionLevel.User)
+            ? new SubscriptionQuery { Type = type.Value, User = user, Level = SubscriptionLevel.User }
             : OwnersQueryOf(type.Value, companyId, userId, level);
         return query.IsFailure ? query.Failure : query.Value with { Limit = pageLimit.Value ?? query.Value.Limit, After = cursor.Value };
     }
@@ -69,7 +74,13 @@ internal sealed record Caller(
         var owner = RequestValues.Optional(userId, UserId.Create);
         var ownerLevel = RequestValues.Optional(level, RequestValues.LevelOf);
         return company.Failure ?? owner.Failure ?? ownerLevel.Failure
-            ?? (FailureOr<SubscriptionQuery>)new SubscriptionQuery(type, company.Value, owner.Value, ownerLevel.Value);
+            ?? (FailureOr<SubscriptionQuery>)new SubscriptionQuery
+            {
+                Type = type,
+                Company = company.Value,
+                User = owner.Value,
+                Level = ownerLevel.Value,
+            };
     }
 
     public FailureOr<SubscriptionDraft> DraftOf(FailureOr<SubscriptionRequest> read)
@@ -94,7 +105,16 @@ internal sealed record Caller(
         var settings = SettingsOf(request, channel.Value);
         return settings.IsFailure
             ? settings.Failure
-            : new SubscriptionDraft(owner.Value, type.Value, request.Kind, channel.Value, settings.Value, recipients.Value, request.Mandatory);
+            : new SubscriptionDraft
+            {
+                Owner = owner.Value,
+                Type = type.Value,
+                Kind = request.Kind,
+                Channel = channel.Value,
+                Settings = settings.Value,
+                Recipients = recipients.Value,
+                Mandatory = request.Mandatory,
+            };
     }
 
     public bool Allows(ChannelId channel) => AllowedChannels is null || AllowedChannels.Contains(channel);

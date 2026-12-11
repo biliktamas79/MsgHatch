@@ -110,12 +110,33 @@ internal static class TrafficHistoryProbe
             TraceParent: null, Trace: null, new PerfEnvelope("text"));
 
     private static PublishTry TryOf(OutgoingMessage message) =>
-        new(message.Delivery.Id, 1, DateTime.UnixEpoch, DateTime.UnixEpoch, PublishOutcome.Succeeded, null, null, null, null);
+        new()
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = DateTime.UnixEpoch,
+            FinishedAtUtc = DateTime.UnixEpoch,
+            Outcome = PublishOutcome.Succeeded,
+            ProviderMessageId = null,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
 
     private static DeliveryState StateOf() =>
-        new(
-            Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 0, MaxTryCount: 8, DateTime.UnixEpoch, LastTryAtUtc: null,
-            NextTryAtUtc: DateTime.UnixEpoch, LeaseUntilUtc: null, ExpiresAtUtc: null, LastError: null);
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Status = DeliveryStatus.Pending,
+            TryCount = 0,
+            MaxTryCount = 8,
+            CreatedAtUtc = DateTime.UnixEpoch,
+            LastTryAtUtc = null,
+            NextTryAtUtc = DateTime.UnixEpoch,
+            LeaseUntilUtc = null,
+            ExpiresAtUtc = null,
+            LastError = null,
+        };
 }
 
 /// <summary>An inbox dispatch store that accepts each call with no error.</summary>

@@ -63,7 +63,7 @@ internal sealed class TrafficHub(ITrafficQueries queries, IOptions<TrafficHubOpt
 
             if (canWatchTenant || companies.Count > 0)
             {
-                allowed.Add(new TrafficScope(scope.Tenant, canWatchTenant, companies));
+                allowed.Add(new TrafficScope { Tenant = scope.Tenant, CanWatchTenant = canWatchTenant, Companies = companies });
             }
         }
 

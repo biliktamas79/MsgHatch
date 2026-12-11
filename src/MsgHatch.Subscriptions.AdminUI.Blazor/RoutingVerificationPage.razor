@@ -82,7 +82,7 @@
             return;
         }
 
-        var types = await Services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
+        var types = await Services.GetRequiredKeyedService<ISubscriptionQueries>(TenantKey.None).GetMessageTypesAsync(new MessageTypeQuery {  }, _life.Token);
         _types = types.IsSuccess ? [.. types.Value.Select(static state => state.Type.Name)] : [];
     }
 
@@ -98,7 +98,12 @@
         }
 
         _busy = true;
-        var request = new RoutingVerificationRequest(users.Value, [.. SubscriptionTexts.LinesOf(_languages)], type?.Value);
+        var request = new RoutingVerificationRequest
+        {
+            TestUsers = users.Value,
+            Languages = [.. SubscriptionTexts.LinesOf(_languages)],
+            Type = type?.Value,
+        };
         var report = await Verifier.VerifyAsync(request, _life.Token);
         _busy = false;
         if (report.IsFailure)

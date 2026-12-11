@@ -19,7 +19,12 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
     public void ToRequest_BodyOfARequest_GivesTheSameValues()
     {
         // Arrange
-        var request = new RoutingVerificationRequest([new UserId("1"), new UserId("3")], ["en", "hu"], new MessageType("B"));
+        var request = new RoutingVerificationRequest
+        {
+            TestUsers = [new UserId("1"), new UserId("3")],
+            Languages = ["en", "hu"],
+            Type = new MessageType("B"),
+        };
 
         // Act
         var roundTrip = RoutingVerificationBody.From(request).ToRequest().Value;
@@ -115,7 +120,7 @@ public sealed class RoutingVerificationContractsUnitTests(ScenarioRegistry scena
         await scope.ServiceProvider.SeedScenarioAsync();
         await AddEachAsync(scope.ServiceProvider.GetRequiredService<ISubscriptionStore>(), added);
         var report = await scope.ServiceProvider.GetRequiredService<IRoutingVerifier>()
-            .VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en", "hu"], type), Ct);
+            .VerifyAsync(new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["en", "hu"], Type = type }, Ct);
         Assert.NotEmpty(report.Value.Checks);
         return report.Value;
     }

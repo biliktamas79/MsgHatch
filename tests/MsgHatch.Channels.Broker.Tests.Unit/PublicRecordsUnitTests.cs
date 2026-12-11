@@ -68,5 +68,13 @@ public sealed class PublicRecordsUnitTests
         headers.ToDictionary(static header => header.Name, static header => header.Value, StringComparer.Ordinal);
 
     private static BrokerPublish Publish(Dictionary<string, string> headers) =>
-        new(_messageId, null, "application/json", "payload", JsonSerializerOptions.Default.GetTypeInfo(typeof(string)), headers);
+        new()
+        {
+            MessageId = _messageId,
+            Tenant = null,
+            ContentType = "application/json",
+            Payload = "payload",
+            PayloadJson = JsonSerializerOptions.Default.GetTypeInfo(typeof(string)),
+            Headers = headers,
+        };
 }

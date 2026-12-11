@@ -21,7 +21,7 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
     private const string _scope = "100";
     private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", _scope, "subject", TemplatePartKind.PlainText);
-    private static readonly TemplateQuery _query = new(_lookup.Type, _scope);
+    private static readonly TemplateQuery _query = new() { Type = _lookup.Type, Scope = _scope };
     private static readonly TemplateEntry _entry = new(_lookup, 638_000_000_000_000_001);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

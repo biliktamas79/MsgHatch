@@ -1,33 +1,44 @@
 namespace MsgHatch.Domain.Delivery;
 
 /// <summary>The retry summary of one inbox or outbox item (D19). All times are UTC.</summary>
-/// <param name="Id">The id of the item.</param>
-/// <param name="Status">The status.</param>
-/// <param name="TryCount">The number of tries so far.</param>
-/// <param name="MaxTryCount">The maximum number of tries.</param>
-/// <param name="CreatedAtUtc">The time when the item was made.</param>
-/// <param name="LastTryAtUtc">The finish time of the last try, or null.</param>
-/// <param name="NextTryAtUtc">The time when the item is due.</param>
-/// <param name="LeaseUntilUtc">The end of the lease of a claimed item, or null.</param>
-/// <param name="ExpiresAtUtc">The expiry, or null for no expiry.</param>
-/// <param name="LastError">The text of the last error, or null.</param>
-/// <param name="ClaimCount">
-/// The number of the claims of the item that no release gave back (D515). A claim adds 1, and a release of a claimed item
-/// that did not start subtracts 1. A recorded try does not change it.
-/// </param>
-public readonly record struct DeliveryState(
-    Guid Id,
-    DeliveryStatus Status,
-    int TryCount,
-    int MaxTryCount,
-    DateTime CreatedAtUtc,
-    DateTime? LastTryAtUtc,
-    DateTime NextTryAtUtc,
-    DateTime? LeaseUntilUtc,
-    DateTime? ExpiresAtUtc,
-    string? LastError,
-    int ClaimCount = 0)
+public readonly record struct DeliveryState
 {
+    /// <summary>The id of the item.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>The status.</summary>
+    public required DeliveryStatus Status { get; init; }
+
+    /// <summary>The number of tries so far.</summary>
+    public required int TryCount { get; init; }
+
+    /// <summary>The maximum number of tries.</summary>
+    public required int MaxTryCount { get; init; }
+
+    /// <summary>The time when the item was made.</summary>
+    public required DateTime CreatedAtUtc { get; init; }
+
+    /// <summary>The finish time of the last try, or null.</summary>
+    public required DateTime? LastTryAtUtc { get; init; }
+
+    /// <summary>The time when the item is due.</summary>
+    public required DateTime NextTryAtUtc { get; init; }
+
+    /// <summary>The end of the lease of a claimed item, or null.</summary>
+    public required DateTime? LeaseUntilUtc { get; init; }
+
+    /// <summary>The expiry, or null for no expiry.</summary>
+    public required DateTime? ExpiresAtUtc { get; init; }
+
+    /// <summary>The text of the last error, or null.</summary>
+    public required string? LastError { get; init; }
+
+    /// <summary>
+    /// The number of the claims of the item that no release gave back (D515). A claim adds 1, and a release of a claimed item
+    /// that did not start subtracts 1. A recorded try does not change it.
+    /// </summary>
+    public int ClaimCount { get; init; }
+
     /// <summary>
     /// Tells whether the item finished before a time, so that a purge can delete it (D128): its status is
     /// <see cref="DeliveryStatus.Done"/>, <see cref="DeliveryStatus.Failed"/>, or <see cref="DeliveryStatus.Cancelled"/>,

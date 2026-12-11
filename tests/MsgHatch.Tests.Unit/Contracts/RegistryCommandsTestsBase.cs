@@ -83,7 +83,16 @@ public abstract class RegistryCommandsTestsBase<T>
             ((int?)503, "Unavailable", false, true),
             (check.Value.ErrorCode, check.Value.ErrorName, check.Value.Healthy, check.Value.Changed));
         Assert.Equal(
-            new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, NowUtc, NowUtc.AddSeconds(30), 503, "Unavailable", Note: null),
+            new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Errors,
+                SinceUtc = NowUtc,
+                NextCheckAtUtc = NowUtc.AddSeconds(30),
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            },
             down);
     }
 
@@ -450,6 +459,24 @@ public abstract class RegistryCommandsTestsBase<T>
 
     private static ChannelDown ADown(ChannelDownReason reason) =>
         reason == ChannelDownReason.Errors
-            ? new ChannelDown(TestChannel.Id, reason, NowUtc.AddMinutes(-1), NowUtc.AddSeconds(30), 500, "Exception", Note: null)
-            : new ChannelDown(TestChannel.Id, reason, NowUtc.AddMinutes(-1), NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+            ? new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = reason,
+                SinceUtc = NowUtc.AddMinutes(-1),
+                NextCheckAtUtc = NowUtc.AddSeconds(30),
+                ErrorCode = 500,
+                ErrorName = "Exception",
+                Note = null,
+            }
+            : new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = reason,
+                SinceUtc = NowUtc.AddMinutes(-1),
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = "maintenance",
+            };
 }

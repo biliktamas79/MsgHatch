@@ -34,9 +34,20 @@ internal static class MessageQueries
     /// <exception cref="FormatException">The row has an invalid id.</exception>
     /// <exception cref="ArgumentException">The row has an invalid status.</exception>
     public static DeliveryState DeliveryOf(MessageRow row) =>
-        new(
-            Guid.Parse(row.Id), Enum.Parse<DeliveryStatus>(row.Status), row.TryCount, row.MaxTryCount, row.CreatedAtUtc, row.LastTryAtUtc,
-            row.NextTryAtUtc, row.LeaseUntilUtc, row.ExpiresAtUtc, row.LastError, row.ClaimCount);
+        new()
+        {
+            Id = Guid.Parse(row.Id),
+            Status = Enum.Parse<DeliveryStatus>(row.Status),
+            TryCount = row.TryCount,
+            MaxTryCount = row.MaxTryCount,
+            CreatedAtUtc = row.CreatedAtUtc,
+            LastTryAtUtc = row.LastTryAtUtc,
+            NextTryAtUtc = row.NextTryAtUtc,
+            LeaseUntilUtc = row.LeaseUntilUtc,
+            ExpiresAtUtc = row.ExpiresAtUtc,
+            LastError = row.LastError,
+            ClaimCount = row.ClaimCount,
+        };
 
     /// <summary>
     /// Claims the due rows (D318), and returns their messages in the claim order: the due time before the lease, then

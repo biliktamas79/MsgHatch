@@ -144,7 +144,14 @@
         }
 
         (_busy, _saved, _formError) = (true, false, null);
-        var entry = new TenantEntry(id.Value, StoredValueOf(_displayName), StoredValueOf(_description), _tenant?.Revision ?? 0, default);
+        var entry = new TenantEntry
+        {
+            Tenant = id.Value,
+            DisplayName = StoredValueOf(_displayName),
+            Description = StoredValueOf(_description),
+            Revision = _tenant?.Revision ?? 0,
+            LastModifiedAtUtc = default,
+        };
         var saved = await Commands.SaveTenantAsync(entry, _life.Token);
         _formError = saved.Failure;
         if (saved.IsSuccess && IsNew)

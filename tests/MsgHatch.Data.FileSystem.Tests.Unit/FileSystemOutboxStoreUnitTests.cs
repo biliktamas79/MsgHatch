@@ -331,8 +331,18 @@ public sealed class FileSystemOutboxStoreUnitTests()
         // Arrange
         var message = await AddAsync(AMessage(T1));
         await AddAsync(AMessage(T1, channel: TestChannel.SecondId));
-        var publishTry = new PublishTry(
-            message.Delivery.Id, 1, Now, Now.AddSeconds(1), PublishOutcome.PermanentError, ProviderMessageId: null, 403, "Rejected", ErrorMessage: null);
+        var publishTry = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now.AddSeconds(1),
+            Outcome = PublishOutcome.PermanentError,
+            ProviderMessageId = null,
+            ErrorCode = 403,
+            ErrorName = "Rejected",
+            ErrorMessage = null,
+        };
 
         // Act
         await Store.RecordTryAsync(message, publishTry, nextTryAtUtc: null, Ct);
@@ -409,7 +419,16 @@ public sealed class FileSystemOutboxStoreUnitTests()
     public async Task GetDownChannelsAsync_SecondStoreOnTheSameFolder_ReturnsTheDownStateOfTheFirstStore()
     {
         // Arrange
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
         await Store.SetChannelDownAsync(down, Ct);
         var second = new FileSystemOutboxStore(Store.RootPath, new MsgHatchJson(TestContentTypes.ARegistry()));
 
@@ -470,7 +489,16 @@ public sealed class FileSystemOutboxStoreUnitTests()
     {
         // Arrange
         await Store.SetChannelDownAsync(
-            new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct);
+            new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Errors,
+                SinceUtc = Now,
+                NextCheckAtUtc = Now,
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            }, Ct);
         using var held = HoldTheFirstStateFileOpen();
 
         // Act
@@ -485,7 +513,16 @@ public sealed class FileSystemOutboxStoreUnitTests()
     {
         // Arrange
         await Store.SetChannelDownAsync(
-            new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct);
+            new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Errors,
+                SinceUtc = Now,
+                NextCheckAtUtc = Now,
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            }, Ct);
         await using var checkLock = new FileStream(
             Path.Combine(Store.RootPath, "outbox", "^test", "states", "check.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
@@ -567,7 +604,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         await using var holder = StoreFolders.HoldMessageFile(Store.RootPath, "outbox", held.Delivery.Id, FileShare.None);
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         Assert.Equal([free.Delivery.Id], page.Value.Items.Select(static summary => summary.Delivery.Id));
@@ -612,7 +649,7 @@ public sealed class FileSystemOutboxStoreUnitTests()
         WriteChannelFile($"failed/20300101000000000_0000000000_{Guid.NewGuid():D}.json", "not json");
 
         // Act
-        var page = await Store.For(TenantKey.None).QueryAsync(new OutboxQuery(), Ct);
+        var page = await Store.For(TenantKey.None).QueryAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         Assert.Equal([message.Delivery.Id], page.Value.Items.Select(static summary => summary.Delivery.Id));
@@ -662,10 +699,19 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     [Fact]
-    public async Task SetChannelDownAsync_ThirdRowOfTheGoldenSample_WritesTheFileOfItsVersionInTheFormatOfTheSample()
+    public async Task Serialize_ChannelStateOfTheGoldenSample_GivesTheSameJson()
     {
         // Arrange
-        await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now.AddSeconds(30), 503, "Unavailable", Note: null), Ct);
+        await Store.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now.AddSeconds(30),
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        }, Ct);
         await Store.SetChannelUpAsync(TestChannel.Id, ChannelDownReason.Errors, Now.AddMinutes(10), Ct);
         Time.Advance(TimeSpan.FromHours(1));
 
@@ -711,8 +757,20 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     private ChannelState TheRowOfTheSample() =>
-        new(TestChannel.Id, 3, ChannelStateKind.Down, Now.AddHours(1), ChannelStateKind.Up, TimeSpan.FromMinutes(50), ChannelDownReason.Operator, null, null, null,
-            "maintenance");
+        new()
+        {
+            Channel = TestChannel.Id,
+            Version = 3,
+            Kind = ChannelStateKind.Down,
+            SinceUtc = Now.AddHours(1),
+            PreviousKind = ChannelStateKind.Up,
+            PreviousDuration = TimeSpan.FromMinutes(50),
+            Reason = ChannelDownReason.Operator,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
 
     private static string ReadSample(string fileName)
     {
@@ -723,7 +781,16 @@ public sealed class FileSystemOutboxStoreUnitTests()
     }
 
     private ChannelDown ADownOfAPerson() =>
-        new(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+        new()
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
 
     private FileStream HoldTheFirstStateFileOpen() =>
         new(Path.Combine(Store.RootPath, "outbox", "^test", _firstStateFile), FileMode.Open, FileAccess.ReadWrite, FileShare.None);

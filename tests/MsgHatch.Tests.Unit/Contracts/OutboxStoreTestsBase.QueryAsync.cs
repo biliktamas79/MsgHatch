@@ -32,12 +32,12 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await TenantStore(T1).AddAsync(
             [.. ids.Zip(minutesAgo, (id, minutes) => With(AMessage(T1, id: id), delivery => delivery with { CreatedAtUtc = Now.AddMinutes(-minutes) }))],
             Ct);
-        var first = await TenantStore(T1).QueryAsync(new OutboxQuery(Limit: 2), Ct);
+        var first = await TenantStore(T1).QueryAsync(new OutboxQuery { Limit = 2 }, Ct);
         await TenantStore(T1).CancelAsync([ids[2]], Now, Ct);
 
         // Act
-        var second = await TenantStore(T1).QueryAsync(new OutboxQuery(Limit: 2, After: first.Value.Next), Ct);
-        var third = await TenantStore(T1).QueryAsync(new OutboxQuery(Limit: 2, After: second.Value.Next), Ct);
+        var second = await TenantStore(T1).QueryAsync(new OutboxQuery { Limit = 2, After = first.Value.Next }, Ct);
+        var third = await TenantStore(T1).QueryAsync(new OutboxQuery { Limit = 2, After = second.Value.Next }, Ct);
 
         // Assert
         Assert.Equal(ids, first.Value.Items.Concat(second.Value.Items).Concat(third.Value.Items).Select(static summary => summary.Delivery.Id));
@@ -52,7 +52,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(Limit: 2), Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery { Limit = 2 }, Ct);
 
         // Assert
         Assert.Equal(new MessageCursor(older.Delivery.CreatedAtUtc, older.Delivery.Id), page.Value.Next);
@@ -65,7 +65,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         var message = await AddAsync(AMessage(T1, flags: MessageFlags.Test));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(IncludeTest: true), Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery { IncludeTest = true }, Ct);
 
         // Assert
         Assert.Equal(OutgoingMessageSummary.Of(message), Assert.Single(page.Value.Items));

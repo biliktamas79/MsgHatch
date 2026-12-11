@@ -192,7 +192,7 @@ public sealed class SubscriptionSelectionsUnitTests
                 _queries => (await services.GetRequiredService<ISubscriptionQueries>().GetChannelsAsync(Ct)).Failure,
                 _commands => await services.GetRequiredService<ISubscriptionCommands>().DeleteAsync(Guid.Empty, Ct),
                 _ => (await services.GetRequiredService<IRoutingVerifier>()
-                    .VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en"], new MessageType("A")), Ct)).Failure,
+                    .VerifyAsync(new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["en"], Type = new MessageType("A") }, Ct)).Failure,
             };
     }
 }

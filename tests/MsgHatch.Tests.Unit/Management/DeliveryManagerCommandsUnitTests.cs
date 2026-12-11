@@ -106,7 +106,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
             _ => throw new InvalidOperationException("signal"), _ => ValueTask.FromResult<Failure?>(null));
 
         // Act
-        var result = await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var result = await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         string[] topics = [DispatchTopic.ForChannel(TestChannel.Id).Name, DispatchTopic.ForChannel(TestChannel.SecondId).Name];
@@ -124,7 +124,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         _doubles.Signal.NotifyAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(new Failure(FailureTypes.Unavailable)));
 
         // Act
-        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         var record = Assert.Single(host.Server.LogRecords(), static r => r.Id.Id == _notifyFailed);
@@ -143,7 +143,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         _doubles.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(1));
 
         // Act
-        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
@@ -158,7 +158,7 @@ public sealed class DeliveryManagerCommandsUnitTests : DeliveryCommandsTestsBase
         _doubles.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(UnavailablePage());
 
         // Act
-        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var result = await host.Service(T1).RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Equal((FailureTypes.Unavailable, 0), (result.Failure?.Type, _doubles.Signal.ReceivedCalls().Count()));

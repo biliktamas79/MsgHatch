@@ -205,9 +205,15 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
                     .Match(filter)
                     .Group(CountGroup(new BsonDocument { { "type", "$type" }, { "status", "$delivery.status" }, { "test", IsTestExpression } }))
                     .ToListAsync(ct);
-                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount(
-                    new MessageType(group["_id"]["type"].AsString), Channel: null, Enum.Parse<DeliveryStatus>(group["_id"]["status"].AsString),
-                    group["_id"]["test"].AsBoolean, group["count"].AsInt32, OldestOf(group)))];
+                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount
+                {
+                    Type = new MessageType(group["_id"]["type"].AsString),
+                    Channel = null,
+                    Status = Enum.Parse<DeliveryStatus>(group["_id"]["status"].AsString),
+                    Test = group["_id"]["test"].AsBoolean,
+                    Count = group["count"].AsInt32,
+                    OldestDueAtUtc = OldestOf(group),
+                })];
                 return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
@@ -232,8 +238,14 @@ public sealed class MongoDbInboxStore : IInboxDispatchStore
     }
 
     private static ReceivedMessageSummary SummaryOf(BsonDocument document) =>
-        new(DeliveryOf(document), TenantOf(document[Tenant]), new MessageType(document[MessageTypeField].AsString), document["contentVersion"].AsInt32,
-            (MessageFlags)document[Flags].ToInt64());
+        new()
+        {
+            Delivery = DeliveryOf(document),
+            Tenant = TenantOf(document[Tenant]),
+            Type = new MessageType(document[MessageTypeField].AsString),
+            ContentVersion = document["contentVersion"].AsInt32,
+            Flags = (MessageFlags)document[Flags].ToInt64(),
+        };
 
     private sealed class TenantStore(MongoDbInboxStore store, TenantKey key) : IInboxStore
     {

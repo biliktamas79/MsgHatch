@@ -208,7 +208,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         await Store.CompleteAsync(message, Now, Ct);
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new InboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery {  }, Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;
@@ -282,7 +282,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
     {
         // Arrange
         await AddAsync(AMessage(T1));
-        var query = new InboxQuery(Limit: limit); // F-6: MongoDB reads each document for the limit 0
+        var query = new InboxQuery { Limit = limit }; // F-6: MongoDB reads each document for the limit 0
 
         // Act
         var page = await TenantStore(T1).QueryAsync(query, Ct);
@@ -344,7 +344,7 @@ public sealed class MongoDbInboxStoreIntegTests(MongoDbFixture server)
         await ChangeAsync(message, new BsonDocument("$unset", new BsonDocument("delivery.claimCount", string.Empty)));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new InboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery {  }, Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;

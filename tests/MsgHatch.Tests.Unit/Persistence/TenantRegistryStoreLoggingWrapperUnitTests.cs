@@ -158,7 +158,14 @@ public sealed class TenantRegistryStoreLoggingWrapperUnitTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static TenantEntry AnEntry() => new(_north, "North shops", "Secret plan", 3, TestHost.Start.UtcDateTime);
+    private static TenantEntry AnEntry() => new()
+    {
+        Tenant = _north,
+        DisplayName = "North shops",
+        Description = "Secret plan",
+        Revision = 3,
+        LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+    };
 
     private static async Task<Failure?> CallAsync(ITenantRegistryStore store, string member) => member switch
     {

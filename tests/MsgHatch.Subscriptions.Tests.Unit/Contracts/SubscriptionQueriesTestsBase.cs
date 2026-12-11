@@ -61,8 +61,12 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
         string example, string? type, string? company, string? user, string expected)
     {
         // Arrange
-        var query = new MessageTypeQuery(
-            type is null ? null : new MessageType(type), company is null ? null : new CompanyId(company), user is null ? null : new UserId(user));
+        var query = new MessageTypeQuery
+        {
+            Type = type is null ? null : new MessageType(type),
+            Company = company is null ? null : new CompanyId(company),
+            User = user is null ? null : new UserId(user),
+        };
 
         // Act
         var states = await Queries.GetMessageTypesAsync(query, Ct);
@@ -75,7 +79,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
     public async Task GetMessageTypesAsync_UnknownUser_GivesNotFound_M6()
     {
         // Arrange
-        var query = new MessageTypeQuery(User: new UserId("99"));
+        var query = new MessageTypeQuery { User = new UserId("99") };
 
         // Act
         var states = await Queries.GetMessageTypesAsync(query, Ct);
@@ -88,7 +92,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
     public async Task GetMessageTypesAsync_MessageTypeD_GivesItsRegisteredChannels()
     {
         // Arrange
-        var query = new MessageTypeQuery(new MessageType("D"));
+        var query = new MessageTypeQuery { Type = new MessageType("D") };
 
         // Act
         var states = await Queries.GetMessageTypesAsync(query, Ct);
@@ -103,7 +107,12 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
         string example, string? type, string? company, SubscriptionLevel? level, string expected)
     {
         // Arrange
-        var query = new SubscriptionQuery(type is null ? null : new MessageType(type), company is null ? null : new CompanyId(company), Level: level);
+        var query = new SubscriptionQuery
+        {
+            Type = type is null ? null : new MessageType(type),
+            Company = company is null ? null : new CompanyId(company),
+            Level = level,
+        };
 
         // Act
         var subscriptions = await Queries.GetSubscriptionsAsync(query, Ct);
@@ -117,7 +126,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
     public async Task GetSubscriptionsAsync_LimitThatIsNot1To500_GivesValidationFailed(string example, int limit)
     {
         // Arrange
-        var query = new SubscriptionQuery(Limit: limit); // the limit is not 1 to 500
+        var query = new SubscriptionQuery { Limit = limit }; // the limit is not 1 to 500
 
         // Act
         var page = await Queries.GetSubscriptionsAsync(query, Ct);
@@ -131,7 +140,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
     public async Task GetSubscriptionsAsync_LimitAtTheEndsOfTheRange_GivesAPageInTheOrderOfTheId(string example, int limit, string expected)
     {
         // Arrange
-        var query = new SubscriptionQuery(Limit: limit);
+        var query = new SubscriptionQuery { Limit = limit };
 
         // Act
         var page = await Queries.GetSubscriptionsAsync(query, Ct);
@@ -144,7 +153,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
     public async Task GetSubscriptionsAsync_FilterLimitAndCursor_GivesTheNextSubscriptionsThatMatch_M30()
     {
         // Arrange
-        var query = new SubscriptionQuery(Company: Scenario.Acme, Limit: 2, After: Scenario.S4.Id);
+        var query = new SubscriptionQuery { Company = Scenario.Acme, Limit = 2, After = Scenario.S4.Id };
 
         // Act
         var page = await Queries.GetSubscriptionsAsync(query, Ct);
@@ -157,7 +166,7 @@ public abstract class SubscriptionQueriesTestsBase<T> : IAsyncLifetime
     public async Task CountSubscriptionsAsync_MessageType_GivesTheCountOfEachLevel_M31()
     {
         // Arrange
-        var query = new SubscriptionQuery(new MessageType("B"));
+        var query = new SubscriptionQuery { Type = new MessageType("B") };
 
         // Act
         var counts = await Queries.CountSubscriptionsAsync(query, Ct);

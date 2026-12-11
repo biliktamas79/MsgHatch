@@ -1,9 +1,11 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
@@ -49,6 +51,61 @@ public sealed class MsgHatchJsonUnitTests
 
         // Assert
         Assert.Equal(AddressTextsOf(sample), AddressTextsOf(written.Value));
+    }
+
+    [Fact]
+    public async Task Serialize_EmailMessageOfTheGoldenSample_GivesTheSameJson()
+    {
+        // Arrange
+        await using var provider = AnEmailRegistration();
+        var json = provider.GetRequiredService<MsgHatchJson>();
+        var sample = Sample("OutgoingEmailMessage.v1.json");
+        var message = json.DeserializeOutgoing(sample).Value;
+
+        // Act
+        var written = json.Serialize(message);
+
+        // Assert
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(sample)!["envelope"], JsonNode.Parse(written.Value)!["envelope"]));
+    }
+
+    [Fact]
+    public async Task Deserialize_EmailMessageWithNoTo_GivesSerializationFailed()
+    {
+        // Arrange
+        await using var provider = AnEmailRegistration();
+        var json = provider.GetRequiredService<MsgHatchJson>();
+        var sample = JsonNode.Parse(Sample("OutgoingEmailMessage.v1.json"))!.AsObject();
+        sample["envelope"]!.AsObject().Remove("to");
+
+        // Act
+        var message = json.DeserializeOutgoing(JsonSerializer.SerializeToUtf8Bytes(sample));
+
+        // Assert
+        Assert.Equal(FailureTypes.SerializationFailed, message.Failure?.Type);
+    }
+
+    [Fact]
+    public async Task Deserialize_EmailMessageWithNoHtmlBody_GivesSerializationFailed()
+    {
+        // Arrange
+        await using var provider = AnEmailRegistration();
+        var json = provider.GetRequiredService<MsgHatchJson>();
+        var sample = JsonNode.Parse(Sample("OutgoingEmailMessage.v1.json"))!.AsObject();
+        sample["envelope"]!.AsObject().Remove("htmlBody");
+
+        // Act
+        var message = json.DeserializeOutgoing(JsonSerializer.SerializeToUtf8Bytes(sample));
+
+        // Assert
+        Assert.Equal(FailureTypes.SerializationFailed, message.Failure?.Type);
+    }
+
+    private static ServiceProvider AnEmailRegistration()
+    {
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail("OrderEmail")));
+        return services.Build();
     }
 
     private static string AddressTextsOf(byte[] utf8Json)

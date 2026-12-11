@@ -39,11 +39,11 @@ public sealed partial class TrafficMonitorUnitTests
         // Assert
         Assert.Equal([SecondUtc(-1), SecondUtc(0)], seconds.Select(static second => second.SecondUtc));
         Assert.Equal(("north", (string?)null), (seconds[1].Tenant, seconds[1].Company));
-        Assert.Equal([new ReceivedTraffic("A", Test: false, Processed: 2, FailedTries: 1)], seconds[1].Received);
+        Assert.Equal([new ReceivedTraffic { MessageType = "A", Test = false, Processed = 2, FailedTries = 1 }], seconds[1].Received);
         Assert.Equal(
             [
-                new OutgoingTraffic("A", "Test", PublishOutcome.Succeeded, Test: false, Tries: 1),
-                new OutgoingTraffic("A", "Test", PublishOutcome.Suppressed, Test: true, Tries: 1),
+                new OutgoingTraffic { MessageType = "A", Channel = "Test", Outcome = PublishOutcome.Succeeded, Test = false, Tries = 1 },
+                new OutgoingTraffic { MessageType = "A", Channel = "Test", Outcome = PublishOutcome.Suppressed, Test = true, Tries = 1 },
             ],
             seconds[1].Outgoing);
     }

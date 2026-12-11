@@ -56,7 +56,7 @@ public sealed class NotificationHistory(IServiceProvider services, TimeProvider 
         foreach (var target in targets)
         {
             var page = await queries.GetOutgoingMessagesAsync(
-                new OutboxQuery(Channel: SignalRChannel.Id, Target: target, CreatedFromUtc: from.Value, Limit: _limit), ct);
+                new OutboxQuery { Channel = SignalRChannel.Id, Target = target, CreatedFromUtc = from.Value, Limit = _limit }, ct);
             if (page.IsFailure)
             {
                 return page.Failure;

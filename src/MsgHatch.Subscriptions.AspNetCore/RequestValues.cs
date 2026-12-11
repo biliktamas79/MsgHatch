@@ -93,7 +93,12 @@ internal static class RequestValues
 
         var users = UsersOf(body.TestUsers);
         var type = Optional(body.MessageType, MessageTypeOf);
-        return users.Failure ?? type.Failure ?? (FailureOr<RoutingVerificationRequest>)new RoutingVerificationRequest(users.Value, body.Languages, type.Value);
+        return users.Failure ?? type.Failure ?? (FailureOr<RoutingVerificationRequest>)new RoutingVerificationRequest
+        {
+            TestUsers = users.Value,
+            Languages = body.Languages,
+            Type = type.Value,
+        };
     }
 
     private static string MissingVerificationListText(RoutingVerificationBody body) =>

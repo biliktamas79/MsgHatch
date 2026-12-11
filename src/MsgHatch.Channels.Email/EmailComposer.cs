@@ -149,9 +149,17 @@ internal sealed class EmailComposer<TEvent, TPayload>(
             ? new Failure(
                 FailureTypes.TemplateInvalid,
                 $"An email of the format PlainText must have a text body. The templates of {template.Html.Lookup.Type.Name} have no PlainText part {_bodyPart} in the language {template.Html.Lookup.Language}. Add it, or use the format Html.")
-            : new EmailMessage(
-                addresses.Value.To, OneLine(subject.Value), html.Value, text.Value, _from, addresses.Value.Cc, addresses.Value.Bcc,
-                addresses.Value.ReplyTo);
+            : new EmailMessage
+            {
+                To = addresses.Value.To,
+                Subject = OneLine(subject.Value),
+                HtmlBody = html.Value,
+                TextBody = text.Value,
+                From = _from,
+                Cc = addresses.Value.Cc,
+                Bcc = addresses.Value.Bcc,
+                ReplyTo = addresses.Value.ReplyTo,
+            };
     }
 
     /// <summary>

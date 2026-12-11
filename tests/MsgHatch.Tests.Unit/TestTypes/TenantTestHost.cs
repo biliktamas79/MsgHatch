@@ -26,7 +26,7 @@ public static class TenantTestHost
     public static MsgHatchBuilder AddNoStore(IServiceCollection services) => AddClock(services).AddMsgHatch();
 
     public static TenantEntry AnEntry(string id, int revision = 1, string? displayName = "Shops", string? description = null) =>
-        new(new TenantId(id), displayName, description, revision, Now);
+        new() { Tenant = new TenantId(id), DisplayName = displayName, Description = description, Revision = revision, LastModifiedAtUtc = Now };
 
     /// <summary>Saves a tenant with the revision 1 for each id into the tenant registry store of the server.</summary>
     public static async Task SaveAsync(IServiceProvider server, params string[] ids)

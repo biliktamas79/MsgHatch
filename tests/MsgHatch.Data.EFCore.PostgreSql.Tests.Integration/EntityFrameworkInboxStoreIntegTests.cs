@@ -40,7 +40,7 @@ public sealed class EntityFrameworkInboxStoreIntegTests(PostgreSqlFixture server
         await AddAsync(AMessage(T1, nextTryAtUtc: Now.AddTicks(19)));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new InboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery {  }, Ct);
 
         // Assert
         Assert.Equal(Now.AddTicks(10), Assert.Single(page.Value.Items).Delivery.NextTryAtUtc);

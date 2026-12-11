@@ -109,7 +109,7 @@ public sealed partial class MsgHatchBuilderUnitTests
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseInMemoryStores().UseStoredTenants();
         await using var provider = services.Build();
-        var entry = new TenantEntry(_t1.Tenant!.Value, DisplayName: null, Description: null, 1, Now);
+        var entry = new TenantEntry { Tenant = _t1.Tenant!.Value, DisplayName = null, Description = null, Revision = 1, LastModifiedAtUtc = Now };
         await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(entry, Ct);
 
         // Act
@@ -129,7 +129,14 @@ public sealed partial class MsgHatchBuilderUnitTests
         await using var provider = services.Build();
         var source = provider.GetRequiredService<ITenantSource>();
         var before = await source.GetTenantsAsync(Ct);
-        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry(_t1.Tenant!.Value, null, null, 1, Now), Ct);
+        await provider.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry
+        {
+            Tenant = _t1.Tenant!.Value,
+            DisplayName = null,
+            Description = null,
+            Revision = 1,
+            LastModifiedAtUtc = Now,
+        }, Ct);
 
         // Act
         var after = await source.GetTenantsAsync(Ct);

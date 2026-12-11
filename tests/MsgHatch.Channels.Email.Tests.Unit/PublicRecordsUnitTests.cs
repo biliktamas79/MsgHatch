@@ -8,7 +8,19 @@ public sealed class PublicRecordsUnitTests
 {
     public static TheoryData<string, object, object> EqualRecordRows => new()
     {
-        { "message", new EmailMessage([TestAddresses.An("user@acme.example")], "Subject", "<p>Body</p>", Cc: [TestAddresses.An("copy@acme.example")]), new EmailMessage([TestAddresses.An("user@acme.example")], "Subject", "<p>Body</p>", Cc: [TestAddresses.An("copy@acme.example")]) },
+        { "message", new EmailMessage
+        {
+            To = [TestAddresses.An("user@acme.example")],
+            Subject = "Subject",
+            HtmlBody = "<p>Body</p>",
+            Cc = [TestAddresses.An("copy@acme.example")],
+        }, new EmailMessage
+        {
+            To = [TestAddresses.An("user@acme.example")],
+            Subject = "Subject",
+            HtmlBody = "<p>Body</p>",
+            Cc = [TestAddresses.An("copy@acme.example")],
+        } },
         { "settings", new EmailChannelSettings(To: [TestAddresses.An("user@acme.example")], ReplyTo: [TestAddresses.An("reply@acme.example")]), new EmailChannelSettings(To: [TestAddresses.An("user@acme.example")], ReplyTo: [TestAddresses.An("reply@acme.example")]) },
     };
 

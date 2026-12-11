@@ -29,7 +29,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         Assert.Equal(["Edit", "Delete"], rows[0].Children[^1].Children.Select(static button => button.TextContent));
         Assert.Equal(["User 7", "Notices", "OptOut", "All channels"], rows[1].Children.Take(4).Select(static cell => cell.TextContent));
         Assert.Equal("msghatch/subscriptions/3f2c6b1e-7a40-4c1d-9a7e-1b2c3d4e5f60", rows[0].QuerySelector("a")!.GetAttribute("href"));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal(["Company", "2 named users", "Addresses"], cut.FindAll("tr[data-row]").Select(static row => row.Children[4].TextContent));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal("There are no subscriptions.", cut.Find("[data-state=empty]").TextContent);
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal(AdminErrors.UnavailableText, cut.Find(".alert-danger").TextContent);
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find(".alert-danger").TextContent);
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         // Assert
         var row = Assert.Single(cut.FindAll("tr[data-row]"));
         Assert.Equal((kind, mandatory), (row.Children[2].TextContent, row.Children[5].TextContent));
-        Queries.Received(3).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(3).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         cut.Find("#msghatch-subscription-type").Change("Requests");
 
         // Assert
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(Type: Requests, Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { Type = Requests, Level = SubscriptionLevel.Company }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         var cut = Render<SubscriptionListPage>();
 
         // Assert
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(Type: Requests, Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { Type = Requests, Level = SubscriptionLevel.Company }, Arg.Any<CancellationToken>());
         Assert.Equal(
             ("Company", "Requests"),
             (cut.Find("#msghatch-subscription-level").GetAttribute("value"), cut.Find("#msghatch-subscription-type").GetAttribute("value")));
@@ -214,7 +214,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         Render<SubscriptionListPage>();
 
         // Assert
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal("400", cut.Find(".alert-danger").GetAttribute("data-error-code"));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -238,9 +238,9 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         // Arrange
         var earlier = new TaskCompletionSource<FailureOr<SubscriptionPage>>();
         GivenSubscriptions();
-        Queries.GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>())
+        Queries.GetSubscriptionsAsync(new SubscriptionQuery { Level = SubscriptionLevel.Company }, Arg.Any<CancellationToken>())
             .Returns(new ValueTask<FailureOr<SubscriptionPage>>(earlier.Task));
-        Queries.GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.User), Arg.Any<CancellationToken>())
+        Queries.GetSubscriptionsAsync(new SubscriptionQuery { Level = SubscriptionLevel.User }, Arg.Any<CancellationToken>())
             .Returns(Ok(new SubscriptionPage([Subscription(channel: Pager)], Next: null)));
         var cut = Render<SubscriptionListPage>();
 
@@ -251,8 +251,8 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal(["Pager"], cut.FindAll("tr[data-row]").Select(static row => row.Children[3].TextContent));
-        await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>());
-        await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.User), Arg.Any<CancellationToken>());
+        await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { Level = SubscriptionLevel.Company }, Arg.Any<CancellationToken>());
+        await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { Level = SubscriptionLevel.User }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         // Assert
         var row = Assert.Single(cut.FindAll("tr[data-row]"));
         Assert.Equal(Pager.Name, row.Children[3].TextContent);
-        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -338,10 +338,17 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         cut.Find(".modal [data-action=save]").Click();
 
         // Assert
-        var expected = new SubscriptionDraft(SubscriptionOwner.Default, Requests, SubscriptionKind.Channel, Fax, new FaxSettings("1"),
-            SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]));
+        var expected = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = Requests,
+            Kind = SubscriptionKind.Channel,
+            Channel = Fax,
+            Settings = new FaxSettings("1"),
+            Recipients = SubscriptionRecipients.ForUsers([new UserId("1"), new UserId("2")]),
+        };
         Commands.Received(1).CreateAsync(expected, Arg.Any<CancellationToken>());
-        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
         Assert.Equal((0, "http://localhost/"), (cut.FindAll(".modal").Count, Navigation.Uri));
     }
 
@@ -360,7 +367,15 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         cut.Find(".modal [data-action=save]").Click();
 
         // Assert
-        var expected = new SubscriptionDraft(SubscriptionOwner.Default, Requests, SubscriptionKind.Channel, Fax, new FaxSettings("1"), SubscriptionRecipients.Addresses);
+        var expected = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = Requests,
+            Kind = SubscriptionKind.Channel,
+            Channel = Fax,
+            Settings = new FaxSettings("1"),
+            Recipients = SubscriptionRecipients.Addresses,
+        };
         Commands.Received(1).CreateAsync(expected, Arg.Any<CancellationToken>());
     }
 
@@ -378,7 +393,15 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         cut.Find(".modal [data-action=save]").Click();
 
         // Assert
-        var expected = new SubscriptionDraft(SubscriptionOwner.Default, Requests, SubscriptionKind.OptOut, Fax, Settings: null, SubscriptionRecipients.ScopeUsers);
+        var expected = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = Requests,
+            Kind = SubscriptionKind.OptOut,
+            Channel = Fax,
+            Settings = null,
+            Recipients = SubscriptionRecipients.ScopeUsers,
+        };
         Commands.Received(1).CreateAsync(expected, Arg.Any<CancellationToken>());
     }
 
@@ -400,9 +423,17 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         // Assert
         var alert = cut.Find(".modal [data-actions-middle] .alert-danger");
         Assert.Equal((duplicate, "409", 1, 1), (alert.TextContent, alert.GetAttribute("data-error-code"), cut.FindAll(".modal").Count, cut.FindAll(".alert-danger").Count));
-        var expected = new SubscriptionDraft(SubscriptionOwner.Default, Requests, SubscriptionKind.OptOut, Fax, Settings: null, SubscriptionRecipients.ScopeUsers);
+        var expected = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = Requests,
+            Kind = SubscriptionKind.OptOut,
+            Channel = Fax,
+            Settings = null,
+            Recipients = SubscriptionRecipients.ScopeUsers,
+        };
         Commands.Received(1).CreateAsync(expected, Arg.Any<CancellationToken>());
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -451,9 +482,17 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal((AdminErrors.RejectedText, 1), (cut.Find(".modal .alert-danger").TextContent, cut.FindAll(".modal").Count));
-        var expected = new SubscriptionDraft(SubscriptionOwner.Default, Requests, SubscriptionKind.Channel, Fax, new FaxSettings("1"), SubscriptionRecipients.ScopeUsers);
+        var expected = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = Requests,
+            Kind = SubscriptionKind.Channel,
+            Channel = Fax,
+            Settings = new FaxSettings("1"),
+            Recipients = SubscriptionRecipients.ScopeUsers,
+        };
         Commands.Received(1).CreateAsync(expected, Arg.Any<CancellationToken>());
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -504,7 +543,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
             "owner: Company 42, type: Requests, kind: Channel, channel: Fax, recipients: Scope users, mandatory: No, revision: 3",
             string.Join(", ", cut.FindAll(".modal [data-delete-details] [data-detail]").Select(static dd => $"{dd.GetAttribute("data-detail")}: {dd.TextContent}")));
         Assert.Single(cut.FindAll(".modal [data-delete-effect]"));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
         Commands.DidNotReceiveWithAnyArgs().DeleteAsync(default, Arg.Any<CancellationToken>());
     }
 
@@ -522,7 +561,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Commands.Received(1).DeleteAsync(Id, Arg.Any<CancellationToken>());
-        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
         Assert.Empty(cut.FindAll(".modal"));
     }
 
@@ -556,7 +595,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.Equal((AdminErrors.RejectedText, 1), (cut.Find("[data-list-body] > .alert-danger").TextContent, cut.FindAll("tr[data-row]").Count));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -589,7 +628,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         cut.WaitForAssertion(() => Assert.Equal(
             (_onSecondPage.Owner.Company?.Value, false, true),
             (OwnerCompanyOf(cut), IsDisabled(cut, "previous"), IsDisabled(cut, "next"))));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(After: _onFirstPage.Id), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { After = _onFirstPage.Id }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -609,7 +648,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
         cut.WaitForAssertion(() => Assert.Equal(
             (_onFirstPage.Owner.Company?.Value, true, false),
             (OwnerCompanyOf(cut), IsDisabled(cut, "previous"), IsDisabled(cut, "next"))));
-        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(2).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -627,7 +666,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         cut.WaitForAssertion(() => Assert.True(IsDisabled(cut, "previous")));
-        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(Level: SubscriptionLevel.Company), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery { Level = SubscriptionLevel.Company }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -662,7 +701,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
 
         // Assert
         Assert.True(create.Token?.IsCancellationRequested);
-        await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
+        await Queries.Received(1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -688,7 +727,7 @@ public sealed class SubscriptionListPageUnitTests : SubscriptionPageContext
     {
         Queries.GetSubscriptionsAsync(Arg.Any<SubscriptionQuery>(), Arg.Any<CancellationToken>())
             .Returns(Ok(new SubscriptionPage([_onFirstPage], Next: _onFirstPage.Id)));
-        Queries.GetSubscriptionsAsync(new SubscriptionQuery(After: _onFirstPage.Id), Arg.Any<CancellationToken>())
+        Queries.GetSubscriptionsAsync(new SubscriptionQuery { After = _onFirstPage.Id }, Arg.Any<CancellationToken>())
             .Returns(Ok(new SubscriptionPage([_onSecondPage], Next: null)));
     }
 

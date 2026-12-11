@@ -112,46 +112,46 @@ public sealed class DeliveryRulesUnitTests
 
     private static Failure? Check(string row) => row switch
     {
-        "inbox limit 0" => DeliveryRules.Check(new InboxQuery(Limit: 0)),
-        "inbox limit 1" => DeliveryRules.Check(new InboxQuery(Limit: 1)),
-        "inbox limit 500" => DeliveryRules.Check(new InboxQuery(Limit: 500)),
-        "inbox limit 501" => DeliveryRules.Check(new InboxQuery(Limit: 501)),
-        "outbox limit 0" => DeliveryRules.Check(new OutboxQuery(Limit: 0)),
-        "outbox limit 500" => DeliveryRules.Check(new OutboxQuery(Limit: 500)),
-        "outbox limit 501" => DeliveryRules.Check(new OutboxQuery(Limit: 501)),
-        "inbox ids 0" => DeliveryRules.Check(new InboxQuery(Ids: Ids(0))),
-        "inbox ids 1" => DeliveryRules.Check(new InboxQuery(Ids: Ids(1))),
-        "inbox ids 1000" => DeliveryRules.Check(new InboxQuery(Ids: Ids(1000))),
-        "inbox ids 1001" => DeliveryRules.Check(new InboxQuery(Ids: Ids(1001))),
-        "outbox ids 0" => DeliveryRules.Check(new OutboxQuery(Ids: Ids(0))),
-        "outbox ids 1000" => DeliveryRules.Check(new OutboxQuery(Ids: Ids(1000))),
-        "outbox ids 1001" => DeliveryRules.Check(new OutboxQuery(Ids: Ids(1001))),
-        "traffic created from at created to" => DeliveryRules.Check(new TrafficQuery(_now, _now)),
-        "traffic created from before created to" => DeliveryRules.Check(new TrafficQuery(_now.AddTicks(-1), _now)),
-        "traffic created from only" => DeliveryRules.Check(new TrafficQuery(CreatedFromUtc: _now)),
-        "inbox created from after created to" => DeliveryRules.Check(new InboxQuery(CreatedFromUtc: _now, CreatedToUtc: _now.AddTicks(-1))),
-        "outbox created from at created to" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _now, CreatedToUtc: _now)),
-        "outbox created from before created to" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _now.AddTicks(-1), CreatedToUtc: _now)),
-        "inbox created from local" => DeliveryRules.Check(new InboxQuery(CreatedFromUtc: _local)), // B-12: a local time
-        "inbox created to local" => DeliveryRules.Check(new InboxQuery(CreatedToUtc: _local)), // B-12: a local time
-        "inbox due before local" => DeliveryRules.Check(new InboxQuery(DueBeforeUtc: _local)), // B-12: a local time
-        "outbox created from local" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _local)), // B-12: a local time
-        "outbox created to local" => DeliveryRules.Check(new OutboxQuery(CreatedToUtc: _local)), // B-12: a local time
-        "outbox due before local" => DeliveryRules.Check(new OutboxQuery(DueBeforeUtc: _local)), // B-12: a local time
-        "outbox created from unspecified" => DeliveryRules.Check(new OutboxQuery(CreatedFromUtc: _unspecified)),
-        "traffic created from local" => DeliveryRules.Check(new TrafficQuery(CreatedFromUtc: _local)), // B-12: a local time
-        "traffic created to local" => DeliveryRules.Check(new TrafficQuery(CreatedToUtc: _local)), // B-12: a local time
-        "inbox type default" => DeliveryRules.Check(new InboxQuery(Type: default(MessageType))), // B-13: a default id
-        "outbox type default" => DeliveryRules.Check(new OutboxQuery(Type: default(MessageType))), // B-13: a default id
-        "outbox channel default" => DeliveryRules.Check(new OutboxQuery(Channel: default(ChannelId))), // B-13: a default id
+        "inbox limit 0" => DeliveryRules.Check(new InboxQuery { Limit = 0 }),
+        "inbox limit 1" => DeliveryRules.Check(new InboxQuery { Limit = 1 }),
+        "inbox limit 500" => DeliveryRules.Check(new InboxQuery { Limit = 500 }),
+        "inbox limit 501" => DeliveryRules.Check(new InboxQuery { Limit = 501 }),
+        "outbox limit 0" => DeliveryRules.Check(new OutboxQuery { Limit = 0 }),
+        "outbox limit 500" => DeliveryRules.Check(new OutboxQuery { Limit = 500 }),
+        "outbox limit 501" => DeliveryRules.Check(new OutboxQuery { Limit = 501 }),
+        "inbox ids 0" => DeliveryRules.Check(new InboxQuery { Ids = Ids(0) }),
+        "inbox ids 1" => DeliveryRules.Check(new InboxQuery { Ids = Ids(1) }),
+        "inbox ids 1000" => DeliveryRules.Check(new InboxQuery { Ids = Ids(1000) }),
+        "inbox ids 1001" => DeliveryRules.Check(new InboxQuery { Ids = Ids(1001) }),
+        "outbox ids 0" => DeliveryRules.Check(new OutboxQuery { Ids = Ids(0) }),
+        "outbox ids 1000" => DeliveryRules.Check(new OutboxQuery { Ids = Ids(1000) }),
+        "outbox ids 1001" => DeliveryRules.Check(new OutboxQuery { Ids = Ids(1001) }),
+        "traffic created from at created to" => DeliveryRules.Check(new TrafficQuery { CreatedFromUtc = _now, CreatedToUtc = _now }),
+        "traffic created from before created to" => DeliveryRules.Check(new TrafficQuery { CreatedFromUtc = _now.AddTicks(-1), CreatedToUtc = _now }),
+        "traffic created from only" => DeliveryRules.Check(new TrafficQuery { CreatedFromUtc = _now }),
+        "inbox created from after created to" => DeliveryRules.Check(new InboxQuery { CreatedFromUtc = _now, CreatedToUtc = _now.AddTicks(-1) }),
+        "outbox created from at created to" => DeliveryRules.Check(new OutboxQuery { CreatedFromUtc = _now, CreatedToUtc = _now }),
+        "outbox created from before created to" => DeliveryRules.Check(new OutboxQuery { CreatedFromUtc = _now.AddTicks(-1), CreatedToUtc = _now }),
+        "inbox created from local" => DeliveryRules.Check(new InboxQuery { CreatedFromUtc = _local }), // B-12: a local time
+        "inbox created to local" => DeliveryRules.Check(new InboxQuery { CreatedToUtc = _local }), // B-12: a local time
+        "inbox due before local" => DeliveryRules.Check(new InboxQuery { DueBeforeUtc = _local }), // B-12: a local time
+        "outbox created from local" => DeliveryRules.Check(new OutboxQuery { CreatedFromUtc = _local }), // B-12: a local time
+        "outbox created to local" => DeliveryRules.Check(new OutboxQuery { CreatedToUtc = _local }), // B-12: a local time
+        "outbox due before local" => DeliveryRules.Check(new OutboxQuery { DueBeforeUtc = _local }), // B-12: a local time
+        "outbox created from unspecified" => DeliveryRules.Check(new OutboxQuery { CreatedFromUtc = _unspecified }),
+        "traffic created from local" => DeliveryRules.Check(new TrafficQuery { CreatedFromUtc = _local }), // B-12: a local time
+        "traffic created to local" => DeliveryRules.Check(new TrafficQuery { CreatedToUtc = _local }), // B-12: a local time
+        "inbox type default" => DeliveryRules.Check(new InboxQuery { Type = default(MessageType) }), // B-13: a default id
+        "outbox type default" => DeliveryRules.Check(new OutboxQuery { Type = default(MessageType) }), // B-13: a default id
+        "outbox channel default" => DeliveryRules.Check(new OutboxQuery { Channel = default(ChannelId) }), // B-13: a default id
         "inbox bulk action with only limit, cursor, and test flag" =>
-            DeliveryRules.CheckBulkAction(new InboxQuery(IncludeTest: true, Limit: 10, After: new MessageCursor(_now, Guid.NewGuid()))),
-        "inbox bulk action with a status" => DeliveryRules.CheckBulkAction(new InboxQuery(Status: DeliveryStatus.Failed)),
-        "inbox bulk action with limit 0" => DeliveryRules.CheckBulkAction(new InboxQuery(Status: DeliveryStatus.Failed, Limit: 0)),
+            DeliveryRules.CheckBulkAction(new InboxQuery { IncludeTest = true, Limit = 10, After = new MessageCursor(_now, Guid.NewGuid()) }),
+        "inbox bulk action with a status" => DeliveryRules.CheckBulkAction(new InboxQuery { Status = DeliveryStatus.Failed }),
+        "inbox bulk action with limit 0" => DeliveryRules.CheckBulkAction(new InboxQuery { Status = DeliveryStatus.Failed, Limit = 0 }),
         "outbox bulk action with only limit, cursor, and test flag" =>
-            DeliveryRules.CheckBulkAction(new OutboxQuery(IncludeTest: true, Limit: 10, After: new MessageCursor(_now, Guid.NewGuid()))),
-        "outbox bulk action with a channel" => DeliveryRules.CheckBulkAction(new OutboxQuery(Channel: TestChannel.Id)),
-        "outbox bulk action with ids 0" => DeliveryRules.CheckBulkAction(new OutboxQuery(Ids: Ids(0))),
+            DeliveryRules.CheckBulkAction(new OutboxQuery { IncludeTest = true, Limit = 10, After = new MessageCursor(_now, Guid.NewGuid()) }),
+        "outbox bulk action with a channel" => DeliveryRules.CheckBulkAction(new OutboxQuery { Channel = TestChannel.Id }),
+        "outbox bulk action with ids 0" => DeliveryRules.CheckBulkAction(new OutboxQuery { Ids = Ids(0) }),
         "pause with no note" => DeliveryRules.CheckPause(TenantKey.None, note: null),
         "pause note 500" => DeliveryRules.CheckPause(TenantKey.None, new string('n', 500)),
         "pause note 501" => DeliveryRules.CheckPause(TenantKey.None, new string('n', 501)),
@@ -170,25 +170,25 @@ public sealed class DeliveryRulesUnitTests
 
     private static OutboxQuery OutboxQueryWith(string filter) => filter switch
     {
-        "ids" => new OutboxQuery(Ids: Ids(1)),
-        "status" => new OutboxQuery(Status: DeliveryStatus.Pending),
-        "type" => new OutboxQuery(Type: new MessageType("TestEvent")),
-        "channel" => new OutboxQuery(Channel: TestChannel.Id),
-        "target" => new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.User, "1")),
-        "source message" => new OutboxQuery(SourceMessageId: Guid.NewGuid()),
-        "created from" => new OutboxQuery(CreatedFromUtc: _now),
-        "created to" => new OutboxQuery(CreatedToUtc: _now),
-        _ => new OutboxQuery(DueBeforeUtc: _now),
+        "ids" => new OutboxQuery { Ids = Ids(1) },
+        "status" => new OutboxQuery { Status = DeliveryStatus.Pending },
+        "type" => new OutboxQuery { Type = new MessageType("TestEvent") },
+        "channel" => new OutboxQuery { Channel = TestChannel.Id },
+        "target" => new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.User, "1") },
+        "source message" => new OutboxQuery { SourceMessageId = Guid.NewGuid() },
+        "created from" => new OutboxQuery { CreatedFromUtc = _now },
+        "created to" => new OutboxQuery { CreatedToUtc = _now },
+        _ => new OutboxQuery { DueBeforeUtc = _now },
     };
 
     private static InboxQuery InboxQueryWith(string filter) => filter switch
     {
-        "ids" => new InboxQuery(Ids: Ids(1)),
-        "status" => new InboxQuery(Status: DeliveryStatus.Pending),
-        "type" => new InboxQuery(Type: new MessageType("TestEvent")),
-        "created from" => new InboxQuery(CreatedFromUtc: _now),
-        "created to" => new InboxQuery(CreatedToUtc: _now),
-        _ => new InboxQuery(DueBeforeUtc: _now),
+        "ids" => new InboxQuery { Ids = Ids(1) },
+        "status" => new InboxQuery { Status = DeliveryStatus.Pending },
+        "type" => new InboxQuery { Type = new MessageType("TestEvent") },
+        "created from" => new InboxQuery { CreatedFromUtc = _now },
+        "created to" => new InboxQuery { CreatedToUtc = _now },
+        _ => new InboxQuery { DueBeforeUtc = _now },
     };
 
     private static Guid[] Ids(int count) => [.. Enumerable.Range(0, count).Select(static _ => Guid.NewGuid())];

@@ -15,7 +15,14 @@ public sealed class TenantBodiesUnitTests
     public void ToEntry_BodyOfAnEntry_GivesTheSameEntry()
     {
         // Arrange
-        var entry = new TenantEntry(new TenantId("Zürich"), "Zürich shops", "The shops of the city", 3, _now);
+        var entry = new TenantEntry
+        {
+            Tenant = new TenantId("Zürich"),
+            DisplayName = "Zürich shops",
+            Description = "The shops of the city",
+            Revision = 3,
+            LastModifiedAtUtc = _now,
+        };
 
         // Act
         var mapped = TenantEntryResponse.From(entry).ToEntry();
@@ -41,7 +48,21 @@ public sealed class TenantBodiesUnitTests
     public void ToPage_BodyOfAPage_GivesTheSamePage()
     {
         // Arrange
-        var page = new TenantPage([new TenantEntry(new TenantId("a"), null, null, 1, _now), new TenantEntry(new TenantId("b"), "B", null, 2, _now)], new TenantId("b"));
+        var page = new TenantPage([new TenantEntry
+        {
+            Tenant = new TenantId("a"),
+            DisplayName = null,
+            Description = null,
+            Revision = 1,
+            LastModifiedAtUtc = _now,
+        }, new TenantEntry
+        {
+            Tenant = new TenantId("b"),
+            DisplayName = "B",
+            Description = null,
+            Revision = 2,
+            LastModifiedAtUtc = _now,
+        }], new TenantId("b"));
 
         // Act
         var mapped = TenantPageResponse.From(page).ToPage();
@@ -74,7 +95,14 @@ public sealed class TenantBodiesUnitTests
     public void From_EntryWithTheExpectedRevision_GivesTheBodyOfThePutWithCamelCaseNames()
     {
         // Arrange
-        var entry = new TenantEntry(new TenantId("north"), "North", null, 2, _now);
+        var entry = new TenantEntry
+        {
+            Tenant = new TenantId("north"),
+            DisplayName = "North",
+            Description = null,
+            Revision = 2,
+            LastModifiedAtUtc = _now,
+        };
 
         // Act
         var json = JsonSerializer.Serialize(TenantEntryRequest.From(entry), TenantEndpointJson.Default.TenantEntryRequest);

@@ -9,18 +9,23 @@ public sealed class RoutingVerificationRulesUnitTests
 {
     public static TheoryData<string, RoutingVerificationRequest, int?> RequestRows => new()
     {
-        { "a valid request", new RoutingVerificationRequest([new UserId("1")], ["en", "hu"]), null },
-        { "no test users and no languages", new RoutingVerificationRequest([], []), null },
-        { "an empty language", new RoutingVerificationRequest([new UserId("1")], ["en", ""]), 400 },
-        { "a language of white space", new RoutingVerificationRequest([new UserId("1")], ["\t"]), 400 },
-        { "a null language", new RoutingVerificationRequest([new UserId("1")], [null!]), 400 },
-        { "no list of languages", new RoutingVerificationRequest([new UserId("1")], null!), 400 },
-        { "no list of test users", new RoutingVerificationRequest(null!, ["en"]), 400 },
-        { "X8: 100 test users and 20 languages", new RoutingVerificationRequest(Users(100), Languages(20)), null },
-        { "X8: 101 test users", new RoutingVerificationRequest(Users(101), ["en"]), 400 },
-        { "X8: 21 languages", new RoutingVerificationRequest([new UserId("1")], Languages(21)), 400 },
-        { "B-13: a default test user", new RoutingVerificationRequest([new UserId("1"), default], ["en"]), 400 },
-        { "B-13: the default message type", new RoutingVerificationRequest([new UserId("1")], ["en"], default(MessageType)), 400 },
+        { "a valid request", new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["en", "hu"] }, null },
+        { "no test users and no languages", new RoutingVerificationRequest { TestUsers = [], Languages = [] }, null },
+        { "an empty language", new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["en", ""] }, 400 },
+        { "a language of white space", new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["\t"] }, 400 },
+        { "a null language", new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = [null!] }, 400 },
+        { "no list of languages", new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = null! }, 400 },
+        { "no list of test users", new RoutingVerificationRequest { TestUsers = null!, Languages = ["en"] }, 400 },
+        { "X8: 100 test users and 20 languages", new RoutingVerificationRequest { TestUsers = Users(100), Languages = Languages(20) }, null },
+        { "X8: 101 test users", new RoutingVerificationRequest { TestUsers = Users(101), Languages = ["en"] }, 400 },
+        { "X8: 21 languages", new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = Languages(21) }, 400 },
+        { "B-13: a default test user", new RoutingVerificationRequest { TestUsers = [new UserId("1"), default], Languages = ["en"] }, 400 },
+        { "B-13: the default message type", new RoutingVerificationRequest
+        {
+            TestUsers = [new UserId("1")],
+            Languages = ["en"],
+            Type = default(MessageType),
+        }, 400 },
     };
 
     [Theory]

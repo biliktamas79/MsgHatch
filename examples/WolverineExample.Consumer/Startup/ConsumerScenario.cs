@@ -48,7 +48,23 @@ public static class ConsumerScenario
 
     private static SubscriptionDraft[] SignalRAndAdminEmail(string type) =>
     [
-        new(SubscriptionOwner.Default, new MessageType(type), SubscriptionKind.Channel, SignalRChannel.Id, new SignalRChannelSettings(), SubscriptionRecipients.ScopeUsers),
-        new(SubscriptionOwner.Default, new MessageType(type), SubscriptionKind.Channel, EmailChannel.Id, new EmailChannelSettings(), SubscriptionRecipients.Company),
+        new()
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = new MessageType(type),
+            Kind = SubscriptionKind.Channel,
+            Channel = SignalRChannel.Id,
+            Settings = new SignalRChannelSettings(),
+            Recipients = SubscriptionRecipients.ScopeUsers,
+        },
+        new()
+        {
+            Owner = SubscriptionOwner.Default,
+            Type = new MessageType(type),
+            Kind = SubscriptionKind.Channel,
+            Channel = EmailChannel.Id,
+            Settings = new EmailChannelSettings(),
+            Recipients = SubscriptionRecipients.Company,
+        },
     ];
 }

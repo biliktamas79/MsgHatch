@@ -46,9 +46,19 @@ public class InMemoryOutboxStorePerfTests
     private static OutgoingMessage<PerfEnvelope> MessageOf(int user, DeliveryStatus status) =>
         new(
             SchemaVersion: 1,
-            new DeliveryState(
-                Guid.NewGuid(), status, TryCount: 0, MaxTryCount: 8, _nowUtc, LastTryAtUtc: null,
-                NextTryAtUtc: _nowUtc, LeaseUntilUtc: null, ExpiresAtUtc: null, LastError: null),
+            new DeliveryState
+            {
+                Id = Guid.NewGuid(),
+                Status = status,
+                TryCount = 0,
+                MaxTryCount = 8,
+                CreatedAtUtc = _nowUtc,
+                LastTryAtUtc = null,
+                NextTryAtUtc = _nowUtc,
+                LeaseUntilUtc = null,
+                ExpiresAtUtc = null,
+                LastError = null,
+            },
             SourceMessageId: Guid.NewGuid(), Tenant: null, PerfChannel.Type, PerfChannel.Id, new DeliveryTarget(DeliveryTargetKind.User, $"u{user}"),
             "Perf:PerfEnvelope", ContentVersion: 1, MessageFlags.None, TraceParent: null, Trace: null, new PerfEnvelope("Your order is on its way."));
 }

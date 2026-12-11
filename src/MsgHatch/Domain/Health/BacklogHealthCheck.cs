@@ -17,7 +17,7 @@ namespace MsgHatch.Domain.Health;
 /// </summary>
 internal sealed class BacklogHealthCheck(IOutboxDispatchStore store, BacklogCheckOptions options, TimeProvider time) : IHealthCheck
 {
-    private static readonly TrafficQuery _pending = new(Status: DeliveryStatus.Pending, IncludeTest: true);
+    private static readonly TrafficQuery _pending = new() { Status = DeliveryStatus.Pending, IncludeTest = true };
 
     private readonly KeptRefresh<ChannelBacklog[]> _counts = new(
         ct => CountAsync(store, ct), options.CacheDuration, waitForEachRefresh: false, time);

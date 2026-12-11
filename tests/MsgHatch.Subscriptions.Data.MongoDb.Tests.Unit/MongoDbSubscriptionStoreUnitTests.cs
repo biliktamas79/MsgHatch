@@ -48,13 +48,13 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
 
     public static TheoryData<string, SubscriptionQuery, string> QueryFilterRows => new()
     {
-        { "no filter", new SubscriptionQuery(), "{ tenant: null }" },
-        { "a message type", new SubscriptionQuery(Type: new MessageType("EventA")), "{ tenant: null, type: 'EventA' }" },
-        { "a company", new SubscriptionQuery(Company: new CompanyId("c1")), "{ tenant: null, company: 'c1' }" },
-        { "a user", new SubscriptionQuery(User: new UserId("u1")), "{ tenant: null, user: 'u1' }" },
-        { "a level", new SubscriptionQuery(Level: SubscriptionLevel.Company), "{ tenant: null, level: 'Company' }" },
+        { "no filter", new SubscriptionQuery {  }, "{ tenant: null }" },
+        { "a message type", new SubscriptionQuery { Type = new MessageType("EventA") }, "{ tenant: null, type: 'EventA' }" },
+        { "a company", new SubscriptionQuery { Company = new CompanyId("c1") }, "{ tenant: null, company: 'c1' }" },
+        { "a user", new SubscriptionQuery { User = new UserId("u1") }, "{ tenant: null, user: 'u1' }" },
+        { "a level", new SubscriptionQuery { Level = SubscriptionLevel.Company }, "{ tenant: null, level: 'Company' }" },
         {
-            "a cursor", new SubscriptionQuery(After: new Guid("00000000-0000-0000-0000-000000000005")),
+            "a cursor", new SubscriptionQuery { After = new Guid("00000000-0000-0000-0000-000000000005") },
             "{ tenant: null, _id: { $gt: '00000000-0000-0000-0000-000000000005' } }"
         },
     };
@@ -135,7 +135,7 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
         _database.Finds(_subscriptions);
 
         // Act
-        await Store().QueryAsync(new SubscriptionQuery(Limit: 2), Ct);
+        await Store().QueryAsync(new SubscriptionQuery { Limit = 2 }, Ct);
 
         // Assert
         var find = Assert.Single(_database.FindsOf(_subscriptions));
@@ -149,7 +149,7 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
         _database.Aggregates(_subscriptions, BsonDocument.Parse("{ _id: { type: 'EventA', level: 'Company' }, count: 2 }"));
 
         // Act
-        var counts = await Store().CountAsync(new SubscriptionQuery(Type: new MessageType("EventA")), Ct);
+        var counts = await Store().CountAsync(new SubscriptionQuery { Type = new MessageType("EventA") }, Ct);
 
         // Assert
         Assert.Equal(

@@ -158,11 +158,13 @@ internal sealed class SqliteManagement(string table, string typeColumn, string c
         command.With("@tenantId", SqliteValues.Tenant(key.Tenant)).With("@ids", SqliteValues.Ids(ids));
 
     private static MessageCount CountOf(SqliteDataReader row) =>
-        new(
-            new MessageType(row.GetString(0)),
-            row.IsDBNull(1) ? null : new ChannelId(row.GetString(1)),
-            Enum.Parse<DeliveryStatus>(row.GetString(2)),
-            row.GetBoolean(3),
-            row.GetInt32(4),
-            row.IsDBNull(5) ? null : SqliteValues.ParseTime(row.GetString(5)));
+        new()
+        {
+            Type = new MessageType(row.GetString(0)),
+            Channel = row.IsDBNull(1) ? null : new ChannelId(row.GetString(1)),
+            Status = Enum.Parse<DeliveryStatus>(row.GetString(2)),
+            Test = row.GetBoolean(3),
+            Count = row.GetInt32(4),
+            OldestDueAtUtc = row.IsDBNull(5) ? null : SqliteValues.ParseTime(row.GetString(5)),
+        };
 }

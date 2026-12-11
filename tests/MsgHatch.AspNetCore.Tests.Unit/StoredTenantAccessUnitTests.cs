@@ -37,7 +37,14 @@ public sealed class StoredTenantAccessUnitTests : IAsyncLifetime
         _app.MapMsgHatchDelivery(configure: static options => options.CanAccess = static (_, _, _) => ValueTask.FromResult(true));
         await _app.StartAsync(Ct);
         _client = _app.GetTestClient();
-        await _app.Services.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry(new TenantId("north"), null, null, 1, TestHost.Start.UtcDateTime), Ct);
+        await _app.Services.GetRequiredService<ITenantRegistryStore>().SaveTenantAsync(new TenantEntry
+        {
+            Tenant = new TenantId("north"),
+            DisplayName = null,
+            Description = null,
+            Revision = 1,
+            LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+        }, Ct);
     }
 
     public async ValueTask DisposeAsync()

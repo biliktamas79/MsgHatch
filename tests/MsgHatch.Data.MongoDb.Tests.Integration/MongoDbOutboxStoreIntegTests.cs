@@ -108,7 +108,16 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         // Arrange
         const int errorCode = 503;
         const string errorName = "Unavailable";
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, errorCode, errorName, Note: null);
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now,
+            ErrorCode = errorCode,
+            ErrorName = errorName,
+            Note = null,
+        };
 
         // Act
         await Store.SetChannelDownAsync(down, Ct);
@@ -131,7 +140,16 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     public async Task SetChannelUpAsync_DownChannel_WritesTheDurationOfTheDownStateAsWholeMilliseconds()
     {
         // Arrange
-        await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct);
+        await Store.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now,
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        }, Ct);
 
         // Act
         await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now.AddMinutes(90), Ct);
@@ -147,12 +165,30 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     public async Task SetChannelDownAsync_VersionThatIsStored_KeepsTheStoredDocumentAndAddsTheNextVersion()
     {
         // Arrange
-        await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, null, null, null, "first"), Ct);
+        await Store.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "first",
+        }, Ct);
         await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now, Ct);
         var second = new MongoDbOutboxStore(Database.Database, TestDatabase.WriteTimeout, new MsgHatchJson(TestContentTypes.ARegistry()));
 
         // Act
-        var added = await second.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, null, null, null, "second"), Ct);
+        var added = await second.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "second",
+        }, Ct);
 
         // Assert
         Assert.Equal(
@@ -297,7 +333,16 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         // Arrange
         await AddAsync(AMessage(T1));
         await Store.SetChannelDownAsync(
-            new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance"), Ct);
+            new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Operator,
+                SinceUtc = Now,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = "maintenance",
+            }, Ct);
         await Database.Collection(MongoDbOutboxStore.ChannelStateCollectionName).UpdateOneAsync(
             FilterDefinition<BsonDocument>.Empty, new BsonDocument("$set", new BsonDocument("reason", "Unknown")), cancellationToken: Ct);
 
@@ -329,7 +374,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         await ClaimAsync();
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;
@@ -366,7 +411,18 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     private static BsonDocument TimeOf(DateTime time) => new() { { "d", new BsonDateTime(time) }, { "t", time.Ticks } };
 
     private PublishTry ATransientErrorTry(OutgoingMessage message) =>
-        new(message.Delivery.Id, 1, Now, Now.AddSeconds(1), PublishOutcome.TransientError, ProviderMessageId: null, 429, "RateLimited", ErrorMessage: null);
+        new()
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now.AddSeconds(1),
+            Outcome = PublishOutcome.TransientError,
+            ProviderMessageId = null,
+            ErrorCode = 429,
+            ErrorName = "RateLimited",
+            ErrorMessage = null,
+        };
 
     [Theory]
     [InlineData(0)]
@@ -375,7 +431,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     {
         // Arrange
         await AddAsync(AMessage(T1));
-        var query = new OutboxQuery(Limit: limit); // F-6: MongoDB reads each document for the limit 0
+        var query = new OutboxQuery { Limit = limit }; // F-6: MongoDB reads each document for the limit 0
 
         // Act
         var page = await TenantStore(T1).QueryAsync(query, Ct);
@@ -430,7 +486,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         await ChangeAsync(message, new BsonDocument("$unset", new BsonDocument("delivery.claimCount", string.Empty)));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;

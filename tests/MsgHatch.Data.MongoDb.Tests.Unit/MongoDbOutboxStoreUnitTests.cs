@@ -52,16 +52,16 @@ public sealed class MongoDbOutboxStoreUnitTests
 
     public static TheoryData<string, OutboxQuery, string> QueryFilterRows => new()
     {
-        { "a channel", new OutboxQuery(Channel: new ChannelId("Email")), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, channel: 'Email' }" },
+        { "a channel", new OutboxQuery { Channel = new ChannelId("Email") }, "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, channel: 'Email' }" },
         {
-            "a target", new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.User, "u1")),
+            "a target", new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.User, "u1") },
             "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, 'target.kind': 'User', 'target.id': 'u1' }"
         },
         {
-            "a source message", new OutboxQuery(SourceMessageId: new Guid("11111111-1111-1111-1111-111111111111")),
+            "a source message", new OutboxQuery { SourceMessageId = new Guid("11111111-1111-1111-1111-111111111111") },
             "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, sourceMessageId: '11111111-1111-1111-1111-111111111111' }"
         },
-        { "a message type", new OutboxQuery(Type: new MessageType("TestEvent")), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, type: 'TestEvent' }" },
+        { "a message type", new OutboxQuery { Type = new MessageType("TestEvent") }, "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) }, type: 'TestEvent' }" },
     };
 
     public static TheoryData<string, PublishOutcome, DateTime?, string, BsonValue> RecordedFinishTimeRows => new()
@@ -134,11 +134,19 @@ public sealed class MongoDbOutboxStoreUnitTests
             BsonDocument.Parse("{ _id: { type: 'TestEvent', channel: 'Email', status: 'Failed', test: false }, count: 3, oldest: null }"));
 
         // Act
-        var counts = await Store().For(_t1).CountAsync(new TrafficQuery(), Ct);
+        var counts = await Store().For(_t1).CountAsync(new TrafficQuery {  }, Ct);
 
         // Assert
         Assert.Equal(
-            [new MessageCount(new MessageType("TestEvent"), _email, DeliveryStatus.Failed, Test: false, Count: 3, OldestDueAtUtc: null)],
+            [new MessageCount
+            {
+                Type = new MessageType("TestEvent"),
+                Channel = _email,
+                Status = DeliveryStatus.Failed,
+                Test = false,
+                Count = 3,
+                OldestDueAtUtc = null,
+            }],
             counts.Value);
     }
 
@@ -146,7 +154,16 @@ public sealed class MongoDbOutboxStoreUnitTests
     public async Task SetChannelDownAsync_ChannelWithNoState_InsertsTheDownDocumentWithEachField()
     {
         // Arrange
-        var down = new ChannelDown(_email, ChannelDownReason.Errors, _from, NextCheckAtUtc: _to, ErrorCode: 503, ErrorName: "Unavailable", Note: "note");
+        var down = new ChannelDown
+        {
+            Channel = _email,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = _from,
+            NextCheckAtUtc = _to,
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = "note",
+        };
 
         // Act
         await Store().SetChannelDownAsync(down, Ct);
@@ -179,7 +196,20 @@ public sealed class MongoDbOutboxStoreUnitTests
 
         // Assert
         Assert.Equal(
-            [new ChannelState(_email, 2, ChannelStateKind.Up, _to, ChannelStateKind.Down, TimeSpan.FromDays(1), null, null, null, null, null)],
+            [new ChannelState
+            {
+                Channel = _email,
+                Version = 2,
+                Kind = ChannelStateKind.Up,
+                SinceUtc = _to,
+                PreviousKind = ChannelStateKind.Down,
+                PreviousDuration = TimeSpan.FromDays(1),
+                Reason = null,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = null,
+            }],
             states.Value);
     }
 
@@ -194,7 +224,16 @@ public sealed class MongoDbOutboxStoreUnitTests
 
         // Assert
         Assert.Equal(
-            [new ChannelDown(_email, ChannelDownReason.Errors, _from, NextCheckAtUtc: _to, ErrorCode: 503, ErrorName: "Unavailable", Note: "note")],
+            [new ChannelDown
+            {
+                Channel = _email,
+                Reason = ChannelDownReason.Errors,
+                SinceUtc = _from,
+                NextCheckAtUtc = _to,
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = "note",
+            }],
             downs.Value);
     }
 
@@ -202,7 +241,7 @@ public sealed class MongoDbOutboxStoreUnitTests
     public async Task QueryAsync_FirstCall_CreatesTheFinishIndexOfTheStatusTheFinishTimeAndTheId_D520()
     {
         // Act
-        await Store().For(_t1).QueryAsync(new OutboxQuery(), Ct);
+        await Store().For(_t1).QueryAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         var finished = Assert.Single(IndexesCreated(), static index => index.Options.Name == "IX_MsgHatchOutbox_Finished");
@@ -218,7 +257,18 @@ public sealed class MongoDbOutboxStoreUnitTests
     {
         // Arrange
         var message = TestMessages.AnOutgoingMessage(tenant: _t1.Tenant);
-        var publishTry = new PublishTry(message.Delivery.Id, 1, _from, _finishedAtUtc, outcome, ProviderMessageId: null, ErrorCode: null, ErrorName: null, ErrorMessage: null);
+        var publishTry = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = _from,
+            FinishedAtUtc = _finishedAtUtc,
+            Outcome = outcome,
+            ProviderMessageId = null,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
 
         // Act
         await Store().RecordTryAsync(message, publishTry, nextTryAtUtc, Ct);
@@ -272,7 +322,18 @@ public sealed class MongoDbOutboxStoreUnitTests
     {
         // Arrange
         var message = TestMessages.AnOutgoingMessage(tenant: _t1.Tenant);
-        var publishTry = new PublishTry(message.Delivery.Id, 1, _from, _finishedAtUtc, PublishOutcome.Succeeded, ProviderMessageId: null, ErrorCode: null, ErrorName: null, ErrorMessage: null);
+        var publishTry = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = _from,
+            FinishedAtUtc = _finishedAtUtc,
+            Outcome = PublishOutcome.Succeeded,
+            ProviderMessageId = null,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
         _database.Collection(_outbox)
             .UpdateOneAsync(Arg.Any<FilterDefinition<BsonDocument>>(), Arg.Any<UpdateDefinition<BsonDocument>>(), Arg.Any<UpdateOptions>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<UpdateResult>(DoubledDatabase.WriteConcernException(64)));
@@ -325,7 +386,7 @@ public sealed class MongoDbOutboxStoreUnitTests
     public async Task QueryAsync_FirstCall_CreatesTheIndexesOfTheOutboxWithNoIndexOnTheFlags_D375()
     {
         // Act
-        await Store().For(_t1).QueryAsync(new OutboxQuery(), Ct);
+        await Store().For(_t1).QueryAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         Assert.Equal(

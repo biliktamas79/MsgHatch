@@ -41,7 +41,19 @@ public class LiquidTemplateEnginePerfTests
         TemplateScope: null, Trace: null);
 
     private static readonly ReceivedMessage<string> _message = new(
-        1, new DeliveryState(Guid.NewGuid(), DeliveryStatus.Pending, 0, 8, DateTime.UnixEpoch, null, DateTime.UnixEpoch, null, null, null),
+        1, new DeliveryState
+        {
+            Id = Guid.NewGuid(),
+            Status = DeliveryStatus.Pending,
+            TryCount = 0,
+            MaxTryCount = 8,
+            CreatedAtUtc = DateTime.UnixEpoch,
+            LastTryAtUtc = null,
+            NextTryAtUtc = DateTime.UnixEpoch,
+            LeaseUntilUtc = null,
+            ExpiresAtUtc = null,
+            LastError = null,
+        },
         Tenant: null, PerfTemplateStore.Type, 1, MessageFlags.None, TraceParent: null, "event");
 
     private static readonly MessageRoute[] _routes = [_route];

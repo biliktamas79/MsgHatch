@@ -567,9 +567,19 @@ public sealed class MsgHatchJsonUnitTests
         var sample = ReadSample("ReceivedMessage.v1.json");
         var expected = new ReceivedMessage<TestEvent>(
             1,
-            new DeliveryState(
-                Guid.Parse("0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9"), DeliveryStatus.Pending, 0, 8,
-                TestMessages.CreatedAtUtc, null, TestMessages.CreatedAtUtc, null, null, null),
+            new DeliveryState
+            {
+                Id = Guid.Parse("0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9"),
+                Status = DeliveryStatus.Pending,
+                TryCount = 0,
+                MaxTryCount = 8,
+                CreatedAtUtc = TestMessages.CreatedAtUtc,
+                LastTryAtUtc = null,
+                NextTryAtUtc = TestMessages.CreatedAtUtc,
+                LeaseUntilUtc = null,
+                ExpiresAtUtc = null,
+                LastError = null,
+            },
             new TenantId("t1"), new MessageType("TestEvent"), 2, MessageFlags.Test,
             "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", new TestEvent("Order 1001"));
 
@@ -587,10 +597,19 @@ public sealed class MsgHatchJsonUnitTests
         var sample = ReadSample("OutgoingMessage.v1.json");
         var expected = new OutgoingMessage<TestEnvelope>(
             1,
-            new DeliveryState(
-                Guid.Parse("7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31"), DeliveryStatus.Pending, 1, 8,
-                TestMessages.CreatedAtUtc, TestMessages.CreatedAtUtc.AddSeconds(1), TestMessages.CreatedAtUtc.AddSeconds(6),
-                null, null, "RateLimited: Maximum sending rate exceeded."),
+            new DeliveryState
+            {
+                Id = Guid.Parse("7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31"),
+                Status = DeliveryStatus.Pending,
+                TryCount = 1,
+                MaxTryCount = 8,
+                CreatedAtUtc = TestMessages.CreatedAtUtc,
+                LastTryAtUtc = TestMessages.CreatedAtUtc.AddSeconds(1),
+                NextTryAtUtc = TestMessages.CreatedAtUtc.AddSeconds(6),
+                LeaseUntilUtc = null,
+                ExpiresAtUtc = null,
+                LastError = "RateLimited: Maximum sending rate exceeded.",
+            },
             Guid.Parse("0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9"), null, new MessageType("TestEvent"), new ChannelId("Test"),
             new DeliveryTarget(DeliveryTargetKind.User, "1"), "Test:TestEnvelope", 1, MessageFlags.None,
             "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", new TestTrace("TestRouter"),
@@ -604,11 +623,20 @@ public sealed class MsgHatchJsonUnitTests
     }
 
     private static DeliveryState AFullDeliveryState() =>
-        new(
-            Guid.NewGuid(), DeliveryStatus.Failed, TryCount: 2, MaxTryCount: 3, TestMessages.CreatedAtUtc,
-            LastTryAtUtc: TestMessages.CreatedAtUtc.AddSeconds(2), NextTryAtUtc: TestMessages.CreatedAtUtc.AddSeconds(7),
-            LeaseUntilUtc: TestMessages.CreatedAtUtc.AddSeconds(60), ExpiresAtUtc: TestMessages.CreatedAtUtc.AddDays(1),
-            LastError: _specialText, ClaimCount: 4);
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Status = DeliveryStatus.Failed,
+            TryCount = 2,
+            MaxTryCount = 3,
+            CreatedAtUtc = TestMessages.CreatedAtUtc,
+            LastTryAtUtc = TestMessages.CreatedAtUtc.AddSeconds(2),
+            NextTryAtUtc = TestMessages.CreatedAtUtc.AddSeconds(7),
+            LeaseUntilUtc = TestMessages.CreatedAtUtc.AddSeconds(60),
+            ExpiresAtUtc = TestMessages.CreatedAtUtc.AddDays(1),
+            LastError = _specialText,
+            ClaimCount = 4,
+        };
 
     private static byte[] WithNoClaimCount(byte[] json)
     {

@@ -269,9 +269,15 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
                         OldestDueAtUtc = group.Min(static row => row.Status == MessageQueries.Pending ? (DateTime?)row.NextTryAtUtc : null),
                     })
                     .ToListAsync(ct);
-                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount(
-                    new MessageType(group.ContentType), Channel: null, Enum.Parse<DeliveryStatus>(group.Status), group.Test, group.Count,
-                    group.OldestDueAtUtc))];
+                IReadOnlyList<MessageCount> counts = [.. groups.Select(static group => new MessageCount
+                {
+                    Type = new MessageType(group.ContentType),
+                    Channel = null,
+                    Status = Enum.Parse<DeliveryStatus>(group.Status),
+                    Test = group.Test,
+                    Count = group.Count,
+                    OldestDueAtUtc = group.OldestDueAtUtc,
+                })];
                 return FailureOr<IReadOnlyList<MessageCount>>.ForValue(counts);
             },
             ct);
@@ -316,8 +322,14 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore
     }
 
     private static ReceivedMessageSummary SummaryOf(InboxRow row) =>
-        new(MessageQueries.DeliveryOf(row), MessageQueries.TenantOf(row.TenantId), new MessageType(row.ContentType), row.ContentVersion,
-            (MessageFlags)row.Flags);
+        new()
+        {
+            Delivery = MessageQueries.DeliveryOf(row),
+            Tenant = MessageQueries.TenantOf(row.TenantId),
+            Type = new MessageType(row.ContentType),
+            ContentVersion = row.ContentVersion,
+            Flags = (MessageFlags)row.Flags,
+        };
 
     private sealed class TenantStore(EntityFrameworkInboxStore store, TenantKey key, DbContext? hostContext) : IInboxStore
     {

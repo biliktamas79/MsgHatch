@@ -24,7 +24,11 @@ public sealed class TemplateApiClientParityUnitTests
         ["a read with an unknown language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup("xx"), Ct)).Failure,
         ["a read with an empty language"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(""), Ct)).Failure,
         ["a read with a part that is not a name"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup(part: "sub ject"), Ct)).Failure,
-        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery(_type, ""), Ct)).Failure,
+        ["a list with an empty company id"] = static async (queries, _) => (await queries.GetTemplatesAsync(new TemplateQuery
+        {
+            Type = _type,
+            Scope = "",
+        }, Ct)).Failure,
         ["a check of a message type with no registration"] = static async (queries, _) =>
             (await queries.CheckTemplateAsync(ALookup() with { Type = new("Unregistered") }, "Text", Ct)).Failure,
         ["a check of a part that no registration declares"] = static async (queries, _) => (await queries.CheckTemplateAsync(ALookup(part: "footer"), "Text", Ct)).Failure,

@@ -38,7 +38,7 @@ internal static class TemplateRoutes
         {
             var type = Optional(messageType, MessageTypeOf);
             return type.IsFailure ? Problem(type.Failure) : Json(
-                await queries.GetTemplatesAsync(new TemplateQuery(type.Value, companyId), context.RequestAborted),
+                await queries.GetTemplatesAsync(new TemplateQuery { Type = type.Value, Scope = companyId }, context.RequestAborted),
                 static entries => [.. entries.Select(TemplateEntryResponse.From)],
                 _json.IReadOnlyListTemplateEntryResponse);
         });

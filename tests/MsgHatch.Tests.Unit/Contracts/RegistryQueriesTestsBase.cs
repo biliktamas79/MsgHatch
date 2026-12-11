@@ -346,8 +346,26 @@ public abstract class RegistryQueriesTestsBase<T>
 
     private static ChannelDown ADown(TimeProvider clock, ChannelDownReason reason, ChannelId? channel = null) =>
         reason == ChannelDownReason.Errors
-            ? new ChannelDown(channel ?? TestChannel.Id, reason, Now(clock), Now(clock).AddSeconds(30), 503, "Unavailable", Note: null)
-            : new ChannelDown(channel ?? TestChannel.Id, reason, Now(clock), NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+            ? new ChannelDown
+            {
+                Channel = channel ?? TestChannel.Id,
+                Reason = reason,
+                SinceUtc = Now(clock),
+                NextCheckAtUtc = Now(clock).AddSeconds(30),
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            }
+            : new ChannelDown
+            {
+                Channel = channel ?? TestChannel.Id,
+                Reason = reason,
+                SinceUtc = Now(clock),
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = "maintenance",
+            };
 
     private static string EntryTextOf(MessageTypeEntry entry) =>
         $"{entry.Type.Name} name={entry.DisplayName} description={entry.Description} enabled={entry.Enabled} "

@@ -24,7 +24,14 @@ public abstract class TenantCommandsTestsBase<T>
     {
         // Arrange
         await using var host = await StartAsync(static services => TenantTestHost.AddTenants(services));
-        var entry = new TenantEntry(new TenantId("Zürich"), "Zürich shops", "The shops of the city", Revision: 0, DateTime.MinValue);
+        var entry = new TenantEntry
+        {
+            Tenant = new TenantId("Zürich"),
+            DisplayName = "Zürich shops",
+            Description = "The shops of the city",
+            Revision = 0,
+            LastModifiedAtUtc = DateTime.MinValue,
+        };
 
         // Act
         var saved = await host.Service(TenantKey.None).SaveTenantAsync(entry, Ct);

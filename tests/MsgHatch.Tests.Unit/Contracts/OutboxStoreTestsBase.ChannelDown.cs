@@ -188,6 +188,24 @@ public abstract partial class OutboxStoreTestsBase<TStore>
 
     private ChannelDown ADown(ChannelDownReason reason, ChannelId? channel = null, int? errorCode = null, string? note = null) =>
         reason == ChannelDownReason.Errors
-            ? new ChannelDown(channel ?? TestChannel.Id, reason, Now, Now.AddSeconds(30), errorCode ?? 503, "Unavailable", Note: null)
-            : new ChannelDown(channel ?? TestChannel.Id, reason, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note ?? "maintenance");
+            ? new ChannelDown
+            {
+                Channel = channel ?? TestChannel.Id,
+                Reason = reason,
+                SinceUtc = Now,
+                NextCheckAtUtc = Now.AddSeconds(30),
+                ErrorCode = errorCode ?? 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            }
+            : new ChannelDown
+            {
+                Channel = channel ?? TestChannel.Id,
+                Reason = reason,
+                SinceUtc = Now,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = note ?? "maintenance",
+            };
 }

@@ -211,7 +211,13 @@ public sealed partial class SubscriptionResolverUnitTests
     {
         // Arrange
         var forTheCompany = Scenario.S10 with { Owner = SubscriptionOwner.Default };
-        UserProfile[] users = [new(new UserId("7"), new CompanyId("999"), "en", new Dictionary<ChannelId, string>())];
+        UserProfile[] users = [new()
+        {
+            Id = new UserId("7"),
+            Company = new CompanyId("999"),
+            UiLanguage = "en",
+            Addresses = new Dictionary<ChannelId, string>(),
+        }];
 
         // Act
         var resolution = SubscriptionResolver.Resolve(

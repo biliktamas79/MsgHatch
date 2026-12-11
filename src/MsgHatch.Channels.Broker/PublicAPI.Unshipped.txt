@@ -16,10 +16,8 @@ MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Payload.get -> TPayload!
 MsgHatch.Channels.Broker.BrokerEnvelope<TPayload>.Payload.init -> void
 MsgHatch.Channels.Broker.BrokerPublish
 MsgHatch.Channels.Broker.BrokerPublish.BrokerPublish() -> void
-MsgHatch.Channels.Broker.BrokerPublish.BrokerPublish(System.Guid MessageId, MsgHatch.Domain.Identity.TenantId? Tenant, string! ContentType, object! Payload, System.Text.Json.Serialization.Metadata.JsonTypeInfo! PayloadJson, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Headers) -> void
 MsgHatch.Channels.Broker.BrokerPublish.ContentType.get -> string!
 MsgHatch.Channels.Broker.BrokerPublish.ContentType.init -> void
-MsgHatch.Channels.Broker.BrokerPublish.Deconstruct(out System.Guid MessageId, out MsgHatch.Domain.Identity.TenantId? Tenant, out string! ContentType, out object! Payload, out System.Text.Json.Serialization.Metadata.JsonTypeInfo! PayloadJson, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Headers) -> void
 MsgHatch.Channels.Broker.BrokerPublish.Equals(MsgHatch.Channels.Broker.BrokerPublish other) -> bool
 MsgHatch.Channels.Broker.BrokerPublish.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 MsgHatch.Channels.Broker.BrokerPublish.Headers.init -> void

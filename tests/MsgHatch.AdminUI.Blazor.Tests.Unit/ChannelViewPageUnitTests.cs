@@ -27,7 +27,20 @@ public sealed class ChannelViewPageUnitTests : RegistryPageContext
     public void Render_PausedChannel_ShowsTheFieldsStateAndSince()
     {
         // Arrange
-        var paused = new ChannelState(Email, 1, ChannelStateKind.Down, Now.AddDays(-2), null, null, ChannelDownReason.Operator, null, null, null, "maintenance");
+        var paused = new ChannelState
+        {
+            Channel = Email,
+            Version = 1,
+            Kind = ChannelStateKind.Down,
+            SinceUtc = Now.AddDays(-2),
+            PreviousKind = null,
+            PreviousDuration = null,
+            Reason = ChannelDownReason.Operator,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<RegistryChannel>>([Channels[0] with { Current = paused }]));
 
         // Act

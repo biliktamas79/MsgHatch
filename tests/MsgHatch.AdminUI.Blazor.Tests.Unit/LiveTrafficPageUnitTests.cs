@@ -35,7 +35,12 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         caller.SetAuthorized("admin");
         caller.SetPolicies("MsgHatchAdmin");
         _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(Scopes(
-            new TrafficScope("north", CanWatchTenant: true, ["100", "200"]), new TrafficScope("south", CanWatchTenant: true, [])));
+            new TrafficScope { Tenant = "north", CanWatchTenant = true, Companies = ["100", "200"] }, new TrafficScope
+            {
+                Tenant = "south",
+                CanWatchTenant = true,
+                Companies = [],
+            }));
         _queries.WatchAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(call => WatchOf(call.ArgAt<string?>(0), call.ArgAt<string?>(1)).ItemsAsync(call.ArgAt<CancellationToken>(2)));
         Services.AddKeyedSingleton(TenantKey.None, _queries);
@@ -50,7 +55,7 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         var cut = Render<LiveTrafficPage>();
 
         // Act
-        WatchOf("north", null).Send(ASecond(0, received: [new ReceivedTraffic("A", Test: false, 2, 0)], outgoing: [Tries(4)]));
+        WatchOf("north", null).Send(ASecond(0, received: [new ReceivedTraffic { MessageType = "A", Test = false, Processed = 2, FailedTries = 0 }], outgoing: [Tries(4)]));
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(
@@ -79,7 +84,12 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     public void Render_CompanyAdmin_WatchesItsCompanyWithNoChoiceOfAllCompanies()
     {
         // Arrange
-        _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(Scopes(new TrafficScope("north", CanWatchTenant: false, ["100"])));
+        _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(Scopes(new TrafficScope
+        {
+            Tenant = "north",
+            CanWatchTenant = false,
+            Companies = ["100"],
+        }));
 
         // Act
         var cut = Render<LiveTrafficPage>();
@@ -187,7 +197,12 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     public void Render_NoScope_ReadsTheScopesAgainAfterFiveSeconds_I11()
     {
         // Arrange
-        _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(Scopes(), Scopes(new TrafficScope("north", CanWatchTenant: true, [])));
+        _queries.GetScopesAsync(Arg.Any<CancellationToken>()).Returns(Scopes(), Scopes(new TrafficScope
+        {
+            Tenant = "north",
+            CanWatchTenant = true,
+            Companies = [],
+        }));
         var cut = Render<LiveTrafficPage>();
         cut.WaitForAssertion(() => _queries.Received(1).GetScopesAsync(Arg.Any<CancellationToken>()));
 
@@ -203,7 +218,12 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
     {
         // Arrange
         var scopes = CallUntilTheClose.Of(
-            _queries.GetScopesAsync(Arg.Any<CancellationToken>()), FailureOr<IReadOnlyList<TrafficScope>>.ForValue([new TrafficScope("north", CanWatchTenant: true, [])]));
+            _queries.GetScopesAsync(Arg.Any<CancellationToken>()), FailureOr<IReadOnlyList<TrafficScope>>.ForValue([new TrafficScope
+            {
+                Tenant = "north",
+                CanWatchTenant = true,
+                Companies = [],
+            }]));
         var cut = Render<LiveTrafficPage>();
         cut.WaitForAssertion(() => Assert.NotNull(scopes.Token));
 
@@ -219,10 +239,17 @@ public sealed class LiveTrafficPageUnitTests : BunitContext
         ValueTask.FromResult(FailureOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
 
     private static TrafficSecond ASecond(int second, IReadOnlyList<ReceivedTraffic>? received = null, IReadOnlyList<OutgoingTraffic>? outgoing = null) =>
-        new("north", null, _start.AddSeconds(second), received ?? [], outgoing ?? []);
+        new() { Tenant = "north", Company = null, SecondUtc = _start.AddSeconds(second), Received = received ?? [], Outgoing = outgoing ?? [] };
 
     private static OutgoingTraffic Tries(long tries, bool test = false) =>
-        new("A", "Email", test ? PublishOutcome.Suppressed : PublishOutcome.Succeeded, test, tries);
+        new()
+        {
+            MessageType = "A",
+            Channel = "Email",
+            Outcome = test ? PublishOutcome.Suppressed : PublishOutcome.Succeeded,
+            Test = test,
+            Tries = tries,
+        };
 
     private static IEnumerable<string> TimesOfTheBars(IRenderedComponent<LiveTrafficPage> cut) =>
         cut.FindAll("[data-tooltip] > div:first-child").Select(static line => line.TextContent);

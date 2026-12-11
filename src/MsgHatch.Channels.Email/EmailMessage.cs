@@ -4,16 +4,34 @@ namespace MsgHatch.Channels.Email;
 /// The channel envelope of an email: the rendered email, with no copy of the payload (D17). It has at least one body.
 /// Each address is an <see cref="EmailAddress"/> (D355, D389).
 /// </summary>
-/// <param name="To">The addresses of the recipients, at least one (D353).</param>
-/// <param name="Subject">The subject.</param>
-/// <param name="HtmlBody">The html body, or null.</param>
-/// <param name="TextBody">The text body, or null.</param>
-/// <param name="From">The sender address, or null for the sender of the email client.</param>
-/// <param name="Cc">The copy addresses, or null.</param>
-/// <param name="Bcc">The blind copy addresses, or null.</param>
-/// <param name="ReplyTo">The addresses of a reply, or null for the sender.</param>
 [Equatable]
-public sealed partial record EmailMessage(
-    [property: SequenceEquality] IReadOnlyList<EmailAddress> To, string Subject, string? HtmlBody, string? TextBody = null,
-    EmailAddress? From = null, [property: SequenceEquality] IReadOnlyList<EmailAddress>? Cc = null, [property: SequenceEquality] IReadOnlyList<EmailAddress>? Bcc = null,
-    [property: SequenceEquality] IReadOnlyList<EmailAddress>? ReplyTo = null);
+public sealed partial record EmailMessage
+{
+    /// <summary>The addresses of the recipients, at least one (D353).</summary>
+    [SequenceEquality]
+    public required IReadOnlyList<EmailAddress> To { get; init; }
+
+    /// <summary>The subject.</summary>
+    public required string Subject { get; init; }
+
+    /// <summary>The html body, or null.</summary>
+    public required string? HtmlBody { get; init; }
+
+    /// <summary>The text body, or null.</summary>
+    public string? TextBody { get; init; }
+
+    /// <summary>The sender address, or null for the sender of the email client.</summary>
+    public EmailAddress? From { get; init; }
+
+    /// <summary>The copy addresses, or null.</summary>
+    [SequenceEquality]
+    public IReadOnlyList<EmailAddress>? Cc { get; init; }
+
+    /// <summary>The blind copy addresses, or null.</summary>
+    [SequenceEquality]
+    public IReadOnlyList<EmailAddress>? Bcc { get; init; }
+
+    /// <summary>The addresses of a reply, or null for the sender.</summary>
+    [SequenceEquality]
+    public IReadOnlyList<EmailAddress>? ReplyTo { get; init; }
+}

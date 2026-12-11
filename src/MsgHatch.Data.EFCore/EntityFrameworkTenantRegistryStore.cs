@@ -121,5 +121,12 @@ public sealed class EntityFrameworkTenantRegistryStore : ITenantRegistryStore
 
     /// <exception cref="ArgumentException">The row has an invalid tenant id.</exception>
     private static TenantEntry EntryOf(TenantEntryRow row) =>
-        new(new TenantId(row.Tenant), row.DisplayName, row.Description, row.Revision, row.LastModifiedAtUtc);
+        new()
+        {
+            Tenant = new TenantId(row.Tenant),
+            DisplayName = row.DisplayName,
+            Description = row.Description,
+            Revision = row.Revision,
+            LastModifiedAtUtc = row.LastModifiedAtUtc,
+        };
 }

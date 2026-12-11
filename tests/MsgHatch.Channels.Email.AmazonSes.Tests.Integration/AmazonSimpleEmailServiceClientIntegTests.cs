@@ -27,7 +27,13 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith(senderName: "MsgHatch");
-        var email = new EmailMessage([An(SesAccount.Settings.Recipient!)], "MsgHatch test: Árvíztűrő tükörfúrógép", "<p>Ödön Űr</p>", "Ödön Űr");
+        var email = new EmailMessage
+        {
+            To = [An(SesAccount.Settings.Recipient!)],
+            Subject = "MsgHatch test: Árvíztűrő tükörfúrógép",
+            HtmlBody = "<p>Ödön Űr</p>",
+            TextBody = "Ödön Űr",
+        };
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -42,7 +48,12 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith(senderName: "Példa Kft. Árvíztűrő");
-        var email = new EmailMessage([An(SesAccount.Settings.Recipient!)], "MsgHatch test: sender name", "<p>Sender name</p>");
+        var email = new EmailMessage
+        {
+            To = [An(SesAccount.Settings.Recipient!)],
+            Subject = "MsgHatch test: sender name",
+            HtmlBody = "<p>Sender name</p>",
+        };
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -57,9 +68,15 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith();
-        var email = new EmailMessage(
-            [An(SesAccount.Settings.Recipient!), An($"Ödön Űr <{Labeled("to2")}>")], "MsgHatch test: address lists", "<p>Address lists</p>",
-            Cc: [An(Labeled("cc"))], Bcc: [An(Labeled("bcc"))], ReplyTo: [An($"Válasz Kft. <{Labeled("reply")}>")]);
+        var email = new EmailMessage
+        {
+            To = [An(SesAccount.Settings.Recipient!), An($"Ödön Űr <{Labeled("to2")}>")],
+            Subject = "MsgHatch test: address lists",
+            HtmlBody = "<p>Address lists</p>",
+            Cc = [An(Labeled("cc"))],
+            Bcc = [An(Labeled("bcc"))],
+            ReplyTo = [An($"Válasz Kft. <{Labeled("reply")}>")],
+        };
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -74,7 +91,13 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith();
-        var email = new EmailMessage([An(SesAccount.Settings.Recipient!)], "MsgHatch test: sender outside ASCII", "<p>Refused</p>", From: An($"példa@{SesAccount.SenderDomain}"));
+        var email = new EmailMessage
+        {
+            To = [An(SesAccount.Settings.Recipient!)],
+            Subject = "MsgHatch test: sender outside ASCII",
+            HtmlBody = "<p>Refused</p>",
+            From = An($"példa@{SesAccount.SenderDomain}"),
+        };
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
@@ -101,7 +124,12 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     {
         // Arrange
         await using var provider = HostWith(credentials: SesAccount.ExampleKeyOfTheAwsDocs);
-        var email = new EmailMessage([An(SesAccount.Settings.Recipient!)], "MsgHatch test: refused credentials", "<p>Refused</p>");
+        var email = new EmailMessage
+        {
+            To = [An(SesAccount.Settings.Recipient!)],
+            Subject = "MsgHatch test: refused credentials",
+            HtmlBody = "<p>Refused</p>",
+        };
 
         // Act
         var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);

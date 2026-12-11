@@ -79,7 +79,13 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
     public async Task CreateAsync_NamedUsersOfTheCompany_AcceptsAtMost100(int count, int? expected)
     {
         // Arrange
-        var users = Enumerable.Range(1, 101).Select(static n => new UserProfile(new UserId($"n{n}"), Scenario.Acme, "en", new Dictionary<ChannelId, string>()));
+        var users = Enumerable.Range(1, 101).Select(static n => new UserProfile
+        {
+            Id = new UserId($"n{n}"),
+            Company = Scenario.Acme,
+            UiLanguage = "en",
+            Addresses = new Dictionary<ChannelId, string>(),
+        });
         await using var host = await StartAsync(ManagerHost.Services(Time, ScenarioDoubles.ADirectory([.. users], Scenario.Companies)));
         var named = SubscriptionRecipients.ForUsers([.. Enumerable.Range(1, count).Select(static n => new UserId($"n{n}"))]);
 
@@ -385,11 +391,11 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
 
     private async Task<string> ResolveAsync(string type, string scope)
     {
-        var subscriptions = await Store.QueryAsync(new SubscriptionQuery(new MessageType(type)), Ct);
+        var subscriptions = await Store.QueryAsync(new SubscriptionQuery { Type = new MessageType(type) }, Ct);
         var resolution = SubscriptionResolver.Resolve(
             Scenario.ChannelsOf(type), Scenario.ScopeOf(scope), subscriptions.Value.Items, Scenario.Users, Scenario.Companies, "en");
         return string.Join("; ", resolution.Deliveries.Select(Scenario.Describe).Order(StringComparer.Ordinal));
     }
 
-    private async Task<int> StoredCountAsync() => (await Store.QueryAsync(new SubscriptionQuery(), Ct)).Value.Items.Count;
+    private async Task<int> StoredCountAsync() => (await Store.QueryAsync(new SubscriptionQuery {  }, Ct)).Value.Items.Count;
 }

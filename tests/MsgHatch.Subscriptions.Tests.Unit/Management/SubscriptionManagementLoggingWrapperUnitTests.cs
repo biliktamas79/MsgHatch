@@ -17,9 +17,14 @@ namespace MsgHatch.Subscriptions.Tests.Unit.Management;
 public sealed class SubscriptionManagementLoggingWrapperUnitTests
 {
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
-    private static readonly SubscriptionDraft _draft = new(
-        SubscriptionOwner.ForUser(new UserId("1")), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id,
-        new EmailChannelSettings("en", EmailFormat.Html));
+    private static readonly SubscriptionDraft _draft = new()
+    {
+        Owner = SubscriptionOwner.ForUser(new UserId("1")),
+        Type = new MessageType("B"),
+        Kind = SubscriptionKind.Channel,
+        Channel = EmailChannel.Id,
+        Settings = new EmailChannelSettings("en", EmailFormat.Html),
+    };
 
     private static readonly (MessageType Type, CompanyId Company, UserId User) _filters = (new("A"), new("100"), new("1"));
 
@@ -202,7 +207,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await scope.ServiceProvider.GetRequiredKeyedService<ISubscriptionQueries>(_t1).GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
+        await scope.ServiceProvider.GetRequiredKeyedService<ISubscriptionQueries>(_t1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct);
 
         // Assert
         Assert.Equal("t1", Assert.Single(ManagerRecords(provider)).GetStructuredStateValue("Tenant"));
@@ -216,7 +221,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
+        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct);
 
         // Assert
         Assert.Empty(ManagerRecords(provider));
@@ -233,11 +238,17 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         var commands = scope.ServiceProvider.GetRequiredService<ISubscriptionCommands>();
 
         // Act
-        await queries.GetMessageTypesAsync(new MessageTypeQuery(User: new UserId("1")), Ct);
+        await queries.GetMessageTypesAsync(new MessageTypeQuery { User = new UserId("1") }, Ct);
         await commands.CreateAsync(
-            new SubscriptionDraft(
-                SubscriptionOwner.ForCompany(Scenario.Acme), new MessageType("A"), SubscriptionKind.Channel, EmailChannel.Id,
-                new EmailChannelSettings(), SubscriptionRecipients.ForUsers([new UserId("2")])),
+            new SubscriptionDraft
+            {
+                Owner = SubscriptionOwner.ForCompany(Scenario.Acme),
+                Type = new MessageType("A"),
+                Kind = SubscriptionKind.Channel,
+                Channel = EmailChannel.Id,
+                Settings = new EmailChannelSettings(),
+                Recipients = SubscriptionRecipients.ForUsers([new UserId("2")]),
+            },
             Ct);
 
         // Assert
@@ -261,10 +272,15 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
     private static async Task CallWithFiltersAsync(IServiceProvider services, string operation)
     {
         var queries = services.GetRequiredService<ISubscriptionQueries>();
-        var query = new SubscriptionQuery(_filters.Type, _filters.Company, _filters.User);
+        var query = new SubscriptionQuery { Type = _filters.Type, Company = _filters.Company, User = _filters.User };
         _ = operation switch
         {
-            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(_filters.Type, _filters.Company, _filters.User), Ct)).Failure,
+            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery
+            {
+                Type = _filters.Type,
+                Company = _filters.Company,
+                User = _filters.User,
+            }, Ct)).Failure,
             "GetSubscriptions" => (await queries.GetSubscriptionsAsync(query, Ct)).Failure,
             _ => (await queries.CountSubscriptionsAsync(query, Ct)).Failure,
         };
@@ -294,9 +310,9 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         return operation switch
         {
             "GetChannels" => (await queries.GetChannelsAsync(Ct)).Failure,
-            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(), Ct)).Failure,
-            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(new SubscriptionQuery(), Ct)).Failure,
-            "CountSubscriptions" => (await queries.CountSubscriptionsAsync(new SubscriptionQuery(), Ct)).Failure,
+            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery {  }, Ct)).Failure,
+            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct)).Failure,
+            "CountSubscriptions" => (await queries.CountSubscriptionsAsync(new SubscriptionQuery {  }, Ct)).Failure,
             "GetSubscription" => (await queries.GetSubscriptionAsync(Scenario.S6.Id, Ct)).Failure,
             "Create" => (await commands.CreateAsync(draft with { Type = new MessageType("A") }, Ct)).Failure,
             "Update" => (await commands.UpdateAsync(Scenario.S6.Id, 1, draft, Ct)).Failure,

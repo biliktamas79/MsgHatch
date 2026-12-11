@@ -33,7 +33,18 @@ public abstract partial class OutboxStoreTestsBase<TStore>
 
         // Assert
         var delivery = (await StoredAsync(message.Delivery.Id)).Delivery;
-        var cancelled = new PublishTry(message.Delivery.Id, 2, Now, Now, PublishOutcome.Cancelled, null, null, null, null);
+        var cancelled = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 2,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now,
+            Outcome = PublishOutcome.Cancelled,
+            ProviderMessageId = null,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
         Assert.Equal(
             (DeliveryStatus.Cancelled, 2, (DateTime?)Now, "RateLimited: Too many"),
             (delivery.Status, delivery.TryCount, delivery.LastTryAtUtc, delivery.LastError));

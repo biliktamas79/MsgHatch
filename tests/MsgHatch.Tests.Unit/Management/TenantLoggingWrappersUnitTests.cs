@@ -14,7 +14,14 @@ namespace MsgHatch.Tests.Unit.Management;
 /// <summary>The logging wrappers of the tenant queries and commands (events 2925 to 2930, D394), with the tenant of the key.</summary>
 public sealed class TenantLoggingWrappersUnitTests
 {
-    private static readonly TenantEntry _entry = new(new TenantId("north"), "North shops", "Secret plan", 2, TestHost.Start.UtcDateTime);
+    private static readonly TenantEntry _entry = new()
+    {
+        Tenant = new TenantId("north"),
+        DisplayName = "North shops",
+        Description = "Secret plan",
+        Revision = 2,
+        LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+    };
 
     public static TheoryData<string, bool, int, LogLevel> CallRows => new()
     {
@@ -70,7 +77,7 @@ public sealed class TenantLoggingWrappersUnitTests
         var commands = services.GetRequiredKeyedService<ITenantCommands>(TenantTestHost.T1);
         _ = member switch
         {
-            nameof(ITenantQueries.GetTenantsAsync) => (await queries.GetTenantsAsync(new TenantQuery(), Ct)).IsFailure,
+            nameof(ITenantQueries.GetTenantsAsync) => (await queries.GetTenantsAsync(new TenantQuery {  }, Ct)).IsFailure,
             nameof(ITenantQueries.GetTenantAsync) => (await queries.GetTenantAsync(_entry.Tenant, Ct)).IsFailure,
             nameof(ITenantCommands.SaveTenantAsync) => (await commands.SaveTenantAsync(_entry, Ct)).IsFailure,
             _ => await commands.DeleteTenantAsync(_entry.Tenant, Ct) is not null,

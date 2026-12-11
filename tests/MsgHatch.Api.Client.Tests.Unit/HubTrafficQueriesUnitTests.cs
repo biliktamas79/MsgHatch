@@ -47,7 +47,7 @@ public sealed class HubTrafficQueriesUnitTests
 
         // Assert
         Assert.Equal([SecondOf(0), SecondOf(1), SecondOf(2)], backfill.Append(next).Select(static second => second.SecondUtc));
-        Assert.Equal([new OutgoingTraffic("A", "Test", PublishOutcome.Succeeded, Test: false, Tries: 1)], backfill[0].Outgoing);
+        Assert.Equal([new OutgoingTraffic { MessageType = "A", Channel = "Test", Outcome = PublishOutcome.Succeeded, Test = false, Tries = 1 }], backfill[0].Outgoing);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class HubTrafficQueriesUnitTests
     public static TheoryData<string, TrafficScope?[]?> ScopesThatTheContractDoesNotAllowRows => new()
     {
         { "the JSON null", null },
-        { "a list with a null item", [new TrafficScope("north", CanWatchTenant: true, []), null] },
+        { "a list with a null item", [new TrafficScope { Tenant = "north", CanWatchTenant = true, Companies = [] }, null] },
     };
 
     [Theory]
@@ -206,7 +206,7 @@ public sealed class HubTrafficQueriesUnitTests
     {
         foreach (var second in seconds)
         {
-            yield return new TrafficSecond("north", null, SecondOf(second), [], []);
+            yield return new TrafficSecond { Tenant = "north", Company = null, SecondUtc = SecondOf(second), Received = [], Outgoing = [] };
         }
 
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, ct);

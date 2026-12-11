@@ -41,9 +41,21 @@ public sealed class NotificationServiceUnitTests
         Assert.Equal(
             [
                 ((TenantId?)_tenant, new MessageType(type), new DeliveryTarget(DeliveryTargetKind.User, "u1"), $"Email:{emailName}",
-                    (RouteTrace?)new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage([An("client1@example.com")], "Order 3 for u1", "<p>Total: 1234.5</p>", "Total: 1234.5"))),
+                    (RouteTrace?)new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage
+                    {
+                        To = [An("client1@example.com")],
+                        Subject = "Order 3 for u1",
+                        HtmlBody = "<p>Total: 1234.5</p>",
+                        TextBody = "Total: 1234.5",
+                    })),
                 (_tenant, new MessageType(type), new DeliveryTarget(DeliveryTargetKind.User, "u2"), $"Email:{emailName}",
-                    new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage([An("client2@example.com")], "u2 rendelése: 3", "<p>Összeg: 1234,5</p>", null))),
+                    new TestTrace("TestRouter"), EmailValue.Of(new EmailMessage
+                    {
+                        To = [An("client2@example.com")],
+                        Subject = "u2 rendelése: 3",
+                        HtmlBody = "<p>Összeg: 1234,5</p>",
+                        TextBody = null,
+                    })),
             ],
             provider.GetRequiredService<InMemoryOutboxStore>().GetMessages()
                 .Select(static message => (message.Tenant, message.Type, message.Target, message.ContentType, message.Trace, EmailValue.Of(((OutgoingMessage<EmailMessage>)message).Envelope))));

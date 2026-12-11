@@ -98,7 +98,14 @@ public sealed class StoredTenantSourceUnitTests
         Assert.Same(expected, known.Failure);
     }
 
-    private static TenantEntry AnEntry(TenantId tenant) => new(tenant, DisplayName: null, Description: null, 1, TestHost.Start.UtcDateTime);
+    private static TenantEntry AnEntry(TenantId tenant) => new()
+    {
+        Tenant = tenant,
+        DisplayName = null,
+        Description = null,
+        Revision = 1,
+        LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+    };
 
     private static ITenantRegistryStore AStoreOf(params TenantId[] tenants)
     {

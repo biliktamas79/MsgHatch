@@ -179,7 +179,16 @@ public sealed class SqliteOutboxStoreUnitTests()
         // Arrange
         const int errorCode = 503;
         const string errorName = "Unavailable";
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, errorCode, errorName, Note: null);
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now,
+            ErrorCode = errorCode,
+            ErrorName = errorName,
+            Note = null,
+        };
 
         // Act
         await Store.SetChannelDownAsync(down, Ct);
@@ -194,7 +203,16 @@ public sealed class SqliteOutboxStoreUnitTests()
     public async Task SetChannelUpAsync_DownChannel_WritesTheDurationOfTheDownStateAsWholeMilliseconds()
     {
         // Arrange
-        await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct);
+        await Store.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now,
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        }, Ct);
 
         // Act
         await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now.AddMinutes(90), Ct);
@@ -217,7 +235,16 @@ public sealed class SqliteOutboxStoreUnitTests()
                 Channel TEXT PRIMARY KEY, Reason TEXT, SinceUtc TEXT, NextCheckAtUtc TEXT, ErrorCode INTEGER, ErrorName TEXT, Note TEXT);
             INSERT INTO MsgHatchChannelDown VALUES ('{TestChannel.Id.Name}', 'Operator', '{_isoTime}', NULL, NULL, NULL, 'maintenance');
             """);
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = note,
+        };
 
         // Act
         var before = await Store.GetDownChannelsAsync(Ct);
@@ -247,7 +274,16 @@ public sealed class SqliteOutboxStoreUnitTests()
     public async Task GetDownChannelsAsync_SecondStoreOnTheSameDatabase_ReturnsTheDownStateOfTheFirstStore()
     {
         // Arrange
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
         await Store.SetChannelDownAsync(down, Ct);
         var second = new SqliteOutboxStore(Store.ConnectionString, new MsgHatchJson(TestContentTypes.ARegistry()));
 
@@ -282,7 +318,16 @@ public sealed class SqliteOutboxStoreUnitTests()
             Store.ConnectionString,
             $"INSERT INTO MsgHatchChannelState VALUES ('Test', 1, 'Down', '{_isoTime}', NULL, NULL, 'Operator', NULL, NULL, NULL, 'first writer')");
         var change = Task.Run(
-            () => Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct).AsTask(), Ct);
+            () => Store.SetChannelDownAsync(new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Errors,
+                SinceUtc = Now,
+                NextCheckAtUtc = Now,
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            }, Ct).AsTask(), Ct);
         await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
 
         // Act
@@ -334,8 +379,18 @@ public sealed class SqliteOutboxStoreUnitTests()
     {
         // Arrange
         var message = await AddAsync(AMessage(T1));
-        var publishTry = new PublishTry(
-            message.Delivery.Id, 1, Now, Now.AddSeconds(1), PublishOutcome.TransientError, ProviderMessageId: null, 429, "RateLimited", ErrorMessage: null);
+        var publishTry = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now.AddSeconds(1),
+            Outcome = PublishOutcome.TransientError,
+            ProviderMessageId = null,
+            ErrorCode = 429,
+            ErrorName = "RateLimited",
+            ErrorMessage = null,
+        };
         await Store.RecordTryAsync(message, publishTry, Now.AddMinutes(1), Ct);
         var row = RowOf(message);
 
@@ -416,7 +471,16 @@ public sealed class SqliteOutboxStoreUnitTests()
     {
         // Arrange
         await AddAsync(AMessage(T1));
-        await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance"), Ct);
+        await Store.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        }, Ct);
         TestDatabases.Execute(Store.ConnectionString, "UPDATE MsgHatchChannelState SET Reason = 'Unknown'");
 
         // Act

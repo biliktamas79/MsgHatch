@@ -223,7 +223,14 @@ public sealed class ChannelListPageDeliveryUnitTests : RegistryPageContext
     }
 
     private static ChannelStatus Status(ChannelId channel, int pending, int pendingTest, DateTime? oldestDue) =>
-        new(new ChannelDescriptor<TestChannelSettings>(channel, channel.Name, ChannelFeatures.None), null, pending, pendingTest, oldestDue);
+        new()
+        {
+            Descriptor = new ChannelDescriptor<TestChannelSettings>(channel, channel.Name, ChannelFeatures.None),
+            Down = null,
+            Pending = pending,
+            PendingTest = pendingTest,
+            OldestDueAtUtc = oldestDue,
+        };
 
     private void GivenStatuses(params ChannelStatus[] statuses) =>
         DeliveryQueries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<ChannelStatus>>(statuses));
@@ -232,7 +239,20 @@ public sealed class ChannelListPageDeliveryUnitTests : RegistryPageContext
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<RegistryChannel>>(
         [
             Channels[0],
-            Channels[1] with { Current = new(Sms, 4, ChannelStateKind.Down, Now.AddMinutes(-5), null, null, ChannelDownReason.Operator, null, null, null, "maintenance") },
+            Channels[1] with { Current = new()
+            {
+                Channel = Sms,
+                Version = 4,
+                Kind = ChannelStateKind.Down,
+                SinceUtc = Now.AddMinutes(-5),
+                PreviousKind = null,
+                PreviousDuration = null,
+                Reason = ChannelDownReason.Operator,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = "maintenance",
+            } },
             Channels[2],
         ]));
 

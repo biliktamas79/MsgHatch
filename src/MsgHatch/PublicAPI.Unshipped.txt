@@ -42,9 +42,7 @@ MsgHatch.Domain.Delivery.DeliveryState.ClaimCount.get -> int
 MsgHatch.Domain.Delivery.DeliveryState.ClaimCount.init -> void
 MsgHatch.Domain.Delivery.DeliveryState.CreatedAtUtc.get -> System.DateTime
 MsgHatch.Domain.Delivery.DeliveryState.CreatedAtUtc.init -> void
-MsgHatch.Domain.Delivery.DeliveryState.Deconstruct(out System.Guid Id, out MsgHatch.Domain.Delivery.DeliveryStatus Status, out int TryCount, out int MaxTryCount, out System.DateTime CreatedAtUtc, out System.DateTime? LastTryAtUtc, out System.DateTime NextTryAtUtc, out System.DateTime? LeaseUntilUtc, out System.DateTime? ExpiresAtUtc, out string? LastError, out int ClaimCount) -> void
 MsgHatch.Domain.Delivery.DeliveryState.DeliveryState() -> void
-MsgHatch.Domain.Delivery.DeliveryState.DeliveryState(System.Guid Id, MsgHatch.Domain.Delivery.DeliveryStatus Status, int TryCount, int MaxTryCount, System.DateTime CreatedAtUtc, System.DateTime? LastTryAtUtc, System.DateTime NextTryAtUtc, System.DateTime? LeaseUntilUtc, System.DateTime? ExpiresAtUtc, string? LastError, int ClaimCount = 0) -> void
 MsgHatch.Domain.Delivery.DeliveryState.Equals(MsgHatch.Domain.Delivery.DeliveryState other) -> bool
 MsgHatch.Domain.Delivery.DeliveryState.ExpiresAtUtc.get -> System.DateTime?
 MsgHatch.Domain.Delivery.DeliveryState.ExpiresAtUtc.init -> void
@@ -143,7 +141,6 @@ MsgHatch.Domain.Delivery.PublishReceipt.PublishReceipt() -> void
 MsgHatch.Domain.Delivery.PublishReceipt.PublishReceipt(string? ProviderMessageId) -> void
 MsgHatch.Domain.Delivery.PublishTry
 MsgHatch.Domain.Delivery.PublishTry.<Clone>$() -> MsgHatch.Domain.Delivery.PublishTry!
-MsgHatch.Domain.Delivery.PublishTry.Deconstruct(out System.Guid OutgoingMessageId, out int TryNumber, out System.DateTime StartedAtUtc, out System.DateTime FinishedAtUtc, out MsgHatch.Domain.Delivery.PublishOutcome Outcome, out string? ProviderMessageId, out int? ErrorCode, out string? ErrorName, out string? ErrorMessage) -> void
 MsgHatch.Domain.Delivery.PublishTry.Equals(MsgHatch.Domain.Delivery.PublishTry? other) -> bool
 MsgHatch.Domain.Delivery.PublishTry.ErrorCode.get -> int?
 MsgHatch.Domain.Delivery.PublishTry.ErrorCode.init -> void
@@ -162,7 +159,6 @@ MsgHatch.Domain.Delivery.PublishTry.ProviderMessageId.get -> string?
 MsgHatch.Domain.Delivery.PublishTry.ProviderMessageId.init -> void
 MsgHatch.Domain.Delivery.PublishTry.ProviderResponse.get -> string?
 MsgHatch.Domain.Delivery.PublishTry.ProviderResponse.init -> void
-MsgHatch.Domain.Delivery.PublishTry.PublishTry(System.Guid OutgoingMessageId, int TryNumber, System.DateTime StartedAtUtc, System.DateTime FinishedAtUtc, MsgHatch.Domain.Delivery.PublishOutcome Outcome, string? ProviderMessageId, int? ErrorCode, string? ErrorName, string? ErrorMessage) -> void
 MsgHatch.Domain.Delivery.PublishTry.StartedAtUtc.get -> System.DateTime
 MsgHatch.Domain.Delivery.PublishTry.StartedAtUtc.init -> void
 MsgHatch.Domain.Delivery.PublishTry.StatusAfter(System.DateTime? nextTryAtUtc) -> MsgHatch.Domain.Delivery.DeliveryStatus
@@ -311,8 +307,6 @@ MsgHatch.Domain.Dispatch.ChannelDown
 MsgHatch.Domain.Dispatch.ChannelDown.<Clone>$() -> MsgHatch.Domain.Dispatch.ChannelDown!
 MsgHatch.Domain.Dispatch.ChannelDown.Channel.get -> MsgHatch.Domain.Identity.ChannelId
 MsgHatch.Domain.Dispatch.ChannelDown.Channel.init -> void
-MsgHatch.Domain.Dispatch.ChannelDown.ChannelDown(MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Domain.Dispatch.ChannelDownReason Reason, System.DateTime SinceUtc, System.DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note) -> void
-MsgHatch.Domain.Dispatch.ChannelDown.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Domain.Dispatch.ChannelDownReason Reason, out System.DateTime SinceUtc, out System.DateTime? NextCheckAtUtc, out int? ErrorCode, out string? ErrorName, out string? Note) -> void
 MsgHatch.Domain.Dispatch.ChannelDown.Equals(MsgHatch.Domain.Dispatch.ChannelDown? other) -> bool
 MsgHatch.Domain.Dispatch.ChannelDown.ErrorCode.get -> int?
 MsgHatch.Domain.Dispatch.ChannelDown.ErrorCode.init -> void
@@ -339,8 +333,6 @@ MsgHatch.Domain.Dispatch.ChannelState
 MsgHatch.Domain.Dispatch.ChannelState.<Clone>$() -> MsgHatch.Domain.Dispatch.ChannelState!
 MsgHatch.Domain.Dispatch.ChannelState.Channel.get -> MsgHatch.Domain.Identity.ChannelId
 MsgHatch.Domain.Dispatch.ChannelState.Channel.init -> void
-MsgHatch.Domain.Dispatch.ChannelState.ChannelState(MsgHatch.Domain.Identity.ChannelId Channel, int Version, MsgHatch.Domain.Dispatch.ChannelStateKind Kind, System.DateTime SinceUtc, MsgHatch.Domain.Dispatch.ChannelStateKind? PreviousKind, System.TimeSpan? PreviousDuration, MsgHatch.Domain.Dispatch.ChannelDownReason? Reason, System.DateTime? NextCheckAtUtc, int? ErrorCode, string? ErrorName, string? Note) -> void
-MsgHatch.Domain.Dispatch.ChannelState.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Channel, out int Version, out MsgHatch.Domain.Dispatch.ChannelStateKind Kind, out System.DateTime SinceUtc, out MsgHatch.Domain.Dispatch.ChannelStateKind? PreviousKind, out System.TimeSpan? PreviousDuration, out MsgHatch.Domain.Dispatch.ChannelDownReason? Reason, out System.DateTime? NextCheckAtUtc, out int? ErrorCode, out string? ErrorName, out string? Note) -> void
 MsgHatch.Domain.Dispatch.ChannelState.Equals(MsgHatch.Domain.Dispatch.ChannelState? other) -> bool
 MsgHatch.Domain.Dispatch.ChannelState.ErrorCode.get -> int?
 MsgHatch.Domain.Dispatch.ChannelState.ErrorCode.init -> void
@@ -598,8 +590,6 @@ MsgHatch.Domain.Management.ChannelCheck.ErrorName.init -> void
 MsgHatch.Domain.Management.ChannelCheck.Healthy.get -> bool
 MsgHatch.Domain.Management.ChannelStatus
 MsgHatch.Domain.Management.ChannelStatus.<Clone>$() -> MsgHatch.Domain.Management.ChannelStatus!
-MsgHatch.Domain.Management.ChannelStatus.ChannelStatus(MsgHatch.Domain.Routing.ChannelDescriptor! Descriptor, MsgHatch.Domain.Dispatch.ChannelDown? Down, int Pending, int PendingTest, System.DateTime? OldestDueAtUtc) -> void
-MsgHatch.Domain.Management.ChannelStatus.Deconstruct(out MsgHatch.Domain.Routing.ChannelDescriptor! Descriptor, out MsgHatch.Domain.Dispatch.ChannelDown? Down, out int Pending, out int PendingTest, out System.DateTime? OldestDueAtUtc) -> void
 MsgHatch.Domain.Management.ChannelStatus.Descriptor.get -> MsgHatch.Domain.Routing.ChannelDescriptor!
 MsgHatch.Domain.Management.ChannelStatus.Descriptor.init -> void
 MsgHatch.Domain.Management.ChannelStatus.Down.get -> MsgHatch.Domain.Dispatch.ChannelDown?
@@ -655,13 +645,11 @@ MsgHatch.Domain.Management.InboxQuery.CreatedFromUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.InboxQuery.CreatedFromUtc.init -> void
 MsgHatch.Domain.Management.InboxQuery.CreatedToUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.InboxQuery.CreatedToUtc.init -> void
-MsgHatch.Domain.Management.InboxQuery.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Guid>? Ids, out MsgHatch.Domain.Delivery.DeliveryStatus? Status, out MsgHatch.Domain.Identity.MessageType? Type, out System.DateTime? CreatedFromUtc, out System.DateTime? CreatedToUtc, out System.DateTime? DueBeforeUtc, out bool IncludeTest, out int Limit, out MsgHatch.Domain.Management.MessageCursor? After) -> void
 MsgHatch.Domain.Management.InboxQuery.DueBeforeUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.InboxQuery.DueBeforeUtc.init -> void
 MsgHatch.Domain.Management.InboxQuery.Equals(MsgHatch.Domain.Management.InboxQuery? other) -> bool
 MsgHatch.Domain.Management.InboxQuery.Ids.get -> System.Collections.Generic.IReadOnlyList<System.Guid>?
 MsgHatch.Domain.Management.InboxQuery.Ids.init -> void
-MsgHatch.Domain.Management.InboxQuery.InboxQuery(System.Collections.Generic.IReadOnlyList<System.Guid>? Ids = null, MsgHatch.Domain.Delivery.DeliveryStatus? Status = null, MsgHatch.Domain.Identity.MessageType? Type = null, System.DateTime? CreatedFromUtc = null, System.DateTime? CreatedToUtc = null, System.DateTime? DueBeforeUtc = null, bool IncludeTest = false, int Limit = 50, MsgHatch.Domain.Management.MessageCursor? After = null) -> void
 MsgHatch.Domain.Management.InboxQuery.IncludeTest.get -> bool
 MsgHatch.Domain.Management.InboxQuery.IncludeTest.init -> void
 MsgHatch.Domain.Management.InboxQuery.Limit.get -> int
@@ -701,10 +689,8 @@ MsgHatch.Domain.Management.MessageCount.Channel.get -> MsgHatch.Domain.Identity.
 MsgHatch.Domain.Management.MessageCount.Channel.init -> void
 MsgHatch.Domain.Management.MessageCount.Count.get -> int
 MsgHatch.Domain.Management.MessageCount.Count.init -> void
-MsgHatch.Domain.Management.MessageCount.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Domain.Identity.ChannelId? Channel, out MsgHatch.Domain.Delivery.DeliveryStatus Status, out bool Test, out int Count, out System.DateTime? OldestDueAtUtc) -> void
 MsgHatch.Domain.Management.MessageCount.Equals(MsgHatch.Domain.Management.MessageCount other) -> bool
 MsgHatch.Domain.Management.MessageCount.MessageCount() -> void
-MsgHatch.Domain.Management.MessageCount.MessageCount(MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Domain.Identity.ChannelId? Channel, MsgHatch.Domain.Delivery.DeliveryStatus Status, bool Test, int Count, System.DateTime? OldestDueAtUtc) -> void
 MsgHatch.Domain.Management.MessageCount.OldestDueAtUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.MessageCount.OldestDueAtUtc.init -> void
 MsgHatch.Domain.Management.MessageCount.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus
@@ -743,7 +729,6 @@ MsgHatch.Domain.Management.OutboxQuery.CreatedFromUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.OutboxQuery.CreatedFromUtc.init -> void
 MsgHatch.Domain.Management.OutboxQuery.CreatedToUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.OutboxQuery.CreatedToUtc.init -> void
-MsgHatch.Domain.Management.OutboxQuery.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Guid>? Ids, out MsgHatch.Domain.Delivery.DeliveryStatus? Status, out MsgHatch.Domain.Identity.MessageType? Type, out MsgHatch.Domain.Identity.ChannelId? Channel, out MsgHatch.Domain.Routing.DeliveryTarget? Target, out System.Guid? SourceMessageId, out System.DateTime? CreatedFromUtc, out System.DateTime? CreatedToUtc, out System.DateTime? DueBeforeUtc, out bool IncludeTest, out int Limit, out MsgHatch.Domain.Management.MessageCursor? After) -> void
 MsgHatch.Domain.Management.OutboxQuery.DueBeforeUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.OutboxQuery.DueBeforeUtc.init -> void
 MsgHatch.Domain.Management.OutboxQuery.Equals(MsgHatch.Domain.Management.OutboxQuery? other) -> bool
@@ -754,7 +739,6 @@ MsgHatch.Domain.Management.OutboxQuery.IncludeTest.init -> void
 MsgHatch.Domain.Management.OutboxQuery.Limit.get -> int
 MsgHatch.Domain.Management.OutboxQuery.Limit.init -> void
 MsgHatch.Domain.Management.OutboxQuery.Matches(MsgHatch.Domain.Delivery.OutgoingMessage! message) -> bool
-MsgHatch.Domain.Management.OutboxQuery.OutboxQuery(System.Collections.Generic.IReadOnlyList<System.Guid>? Ids = null, MsgHatch.Domain.Delivery.DeliveryStatus? Status = null, MsgHatch.Domain.Identity.MessageType? Type = null, MsgHatch.Domain.Identity.ChannelId? Channel = null, MsgHatch.Domain.Routing.DeliveryTarget? Target = null, System.Guid? SourceMessageId = null, System.DateTime? CreatedFromUtc = null, System.DateTime? CreatedToUtc = null, System.DateTime? DueBeforeUtc = null, bool IncludeTest = false, int Limit = 50, MsgHatch.Domain.Management.MessageCursor? After = null) -> void
 MsgHatch.Domain.Management.OutboxQuery.SourceMessageId.get -> System.Guid?
 MsgHatch.Domain.Management.OutboxQuery.SourceMessageId.init -> void
 MsgHatch.Domain.Management.OutboxQuery.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus?
@@ -791,13 +775,11 @@ MsgHatch.Domain.Management.OutgoingMessageSummary.ContentType.get -> string!
 MsgHatch.Domain.Management.OutgoingMessageSummary.ContentType.init -> void
 MsgHatch.Domain.Management.OutgoingMessageSummary.ContentVersion.get -> int
 MsgHatch.Domain.Management.OutgoingMessageSummary.ContentVersion.init -> void
-MsgHatch.Domain.Management.OutgoingMessageSummary.Deconstruct(out MsgHatch.Domain.Delivery.DeliveryState Delivery, out System.Guid SourceMessageId, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out MsgHatch.Domain.Identity.ChannelId Channel, out MsgHatch.Domain.Routing.DeliveryTarget Target, out string! ContentType, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
 MsgHatch.Domain.Management.OutgoingMessageSummary.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
 MsgHatch.Domain.Management.OutgoingMessageSummary.Delivery.init -> void
 MsgHatch.Domain.Management.OutgoingMessageSummary.Equals(MsgHatch.Domain.Management.OutgoingMessageSummary? other) -> bool
 MsgHatch.Domain.Management.OutgoingMessageSummary.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
 MsgHatch.Domain.Management.OutgoingMessageSummary.Flags.init -> void
-MsgHatch.Domain.Management.OutgoingMessageSummary.OutgoingMessageSummary(MsgHatch.Domain.Delivery.DeliveryState Delivery, System.Guid SourceMessageId, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, MsgHatch.Domain.Identity.ChannelId Channel, MsgHatch.Domain.Routing.DeliveryTarget Target, string! ContentType, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
 MsgHatch.Domain.Management.OutgoingMessageSummary.SourceMessageId.get -> System.Guid
 MsgHatch.Domain.Management.OutgoingMessageSummary.SourceMessageId.init -> void
 MsgHatch.Domain.Management.OutgoingMessageSummary.Target.get -> MsgHatch.Domain.Routing.DeliveryTarget
@@ -810,13 +792,11 @@ MsgHatch.Domain.Management.ReceivedMessageSummary
 MsgHatch.Domain.Management.ReceivedMessageSummary.<Clone>$() -> MsgHatch.Domain.Management.ReceivedMessageSummary!
 MsgHatch.Domain.Management.ReceivedMessageSummary.ContentVersion.get -> int
 MsgHatch.Domain.Management.ReceivedMessageSummary.ContentVersion.init -> void
-MsgHatch.Domain.Management.ReceivedMessageSummary.Deconstruct(out MsgHatch.Domain.Delivery.DeliveryState Delivery, out MsgHatch.Domain.Identity.TenantId? Tenant, out MsgHatch.Domain.Identity.MessageType Type, out int ContentVersion, out MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
 MsgHatch.Domain.Management.ReceivedMessageSummary.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
 MsgHatch.Domain.Management.ReceivedMessageSummary.Delivery.init -> void
 MsgHatch.Domain.Management.ReceivedMessageSummary.Equals(MsgHatch.Domain.Management.ReceivedMessageSummary? other) -> bool
 MsgHatch.Domain.Management.ReceivedMessageSummary.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
 MsgHatch.Domain.Management.ReceivedMessageSummary.Flags.init -> void
-MsgHatch.Domain.Management.ReceivedMessageSummary.ReceivedMessageSummary(MsgHatch.Domain.Delivery.DeliveryState Delivery, MsgHatch.Domain.Identity.TenantId? Tenant, MsgHatch.Domain.Identity.MessageType Type, int ContentVersion, MsgHatch.Domain.Delivery.MessageFlags Flags) -> void
 MsgHatch.Domain.Management.ReceivedMessageSummary.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
 MsgHatch.Domain.Management.ReceivedMessageSummary.Tenant.init -> void
 MsgHatch.Domain.Management.ReceivedMessageSummary.Type.get -> MsgHatch.Domain.Identity.MessageType
@@ -825,7 +805,6 @@ MsgHatch.Domain.Management.RegistryChannel
 MsgHatch.Domain.Management.RegistryChannel.<Clone>$() -> MsgHatch.Domain.Management.RegistryChannel!
 MsgHatch.Domain.Management.RegistryChannel.Current.get -> MsgHatch.Domain.Dispatch.ChannelState?
 MsgHatch.Domain.Management.RegistryChannel.Current.init -> void
-MsgHatch.Domain.Management.RegistryChannel.Deconstruct(out MsgHatch.Domain.Identity.ChannelId Id, out string! Name, out string? Description, out MsgHatch.Domain.Routing.ChannelFeatures Features, out bool Enabled, out int Revision, out MsgHatch.Domain.Dispatch.ChannelState? Current, out MsgHatch.Domain.Routing.ChannelEntry? Entry) -> void
 MsgHatch.Domain.Management.RegistryChannel.Description.get -> string?
 MsgHatch.Domain.Management.RegistryChannel.Description.init -> void
 MsgHatch.Domain.Management.RegistryChannel.Enabled.get -> bool
@@ -839,14 +818,12 @@ MsgHatch.Domain.Management.RegistryChannel.Id.get -> MsgHatch.Domain.Identity.Ch
 MsgHatch.Domain.Management.RegistryChannel.Id.init -> void
 MsgHatch.Domain.Management.RegistryChannel.Name.get -> string!
 MsgHatch.Domain.Management.RegistryChannel.Name.init -> void
-MsgHatch.Domain.Management.RegistryChannel.RegistryChannel(MsgHatch.Domain.Identity.ChannelId Id, string! Name, string? Description, MsgHatch.Domain.Routing.ChannelFeatures Features, bool Enabled, int Revision, MsgHatch.Domain.Dispatch.ChannelState? Current = null, MsgHatch.Domain.Routing.ChannelEntry? Entry = null) -> void
 MsgHatch.Domain.Management.RegistryChannel.Revision.get -> int
 MsgHatch.Domain.Management.RegistryChannel.Revision.init -> void
 MsgHatch.Domain.Management.RegistryMessageType
 MsgHatch.Domain.Management.RegistryMessageType.<Clone>$() -> MsgHatch.Domain.Management.RegistryMessageType!
 MsgHatch.Domain.Management.RegistryMessageType.Channels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>!
 MsgHatch.Domain.Management.RegistryMessageType.Channels.init -> void
-MsgHatch.Domain.Management.RegistryMessageType.Deconstruct(out MsgHatch.Domain.Identity.MessageType Type, out string? DisplayName, out string? Description, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, out bool Enabled, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! DisabledChannels, out int Revision, out MsgHatch.Domain.Routing.MessageTypeEntry? Entry) -> void
 MsgHatch.Domain.Management.RegistryMessageType.Description.get -> string?
 MsgHatch.Domain.Management.RegistryMessageType.Description.init -> void
 MsgHatch.Domain.Management.RegistryMessageType.DisabledChannels.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>!
@@ -858,7 +835,6 @@ MsgHatch.Domain.Management.RegistryMessageType.Enabled.init -> void
 MsgHatch.Domain.Management.RegistryMessageType.Entry.get -> MsgHatch.Domain.Routing.MessageTypeEntry?
 MsgHatch.Domain.Management.RegistryMessageType.Entry.init -> void
 MsgHatch.Domain.Management.RegistryMessageType.Equals(MsgHatch.Domain.Management.RegistryMessageType? other) -> bool
-MsgHatch.Domain.Management.RegistryMessageType.RegistryMessageType(MsgHatch.Domain.Identity.MessageType Type, string? DisplayName, string? Description, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! Channels, bool Enabled, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Identity.ChannelId>! DisabledChannels, int Revision, MsgHatch.Domain.Routing.MessageTypeEntry? Entry = null) -> void
 MsgHatch.Domain.Management.RegistryMessageType.Revision.get -> int
 MsgHatch.Domain.Management.RegistryMessageType.Revision.init -> void
 MsgHatch.Domain.Management.RegistryMessageType.Type.get -> MsgHatch.Domain.Identity.MessageType
@@ -876,25 +852,21 @@ MsgHatch.Domain.Management.TenantQuery
 MsgHatch.Domain.Management.TenantQuery.<Clone>$() -> MsgHatch.Domain.Management.TenantQuery!
 MsgHatch.Domain.Management.TenantQuery.After.get -> MsgHatch.Domain.Identity.TenantId?
 MsgHatch.Domain.Management.TenantQuery.After.init -> void
-MsgHatch.Domain.Management.TenantQuery.Deconstruct(out int Limit, out MsgHatch.Domain.Identity.TenantId? After) -> void
 MsgHatch.Domain.Management.TenantQuery.Equals(MsgHatch.Domain.Management.TenantQuery? other) -> bool
 MsgHatch.Domain.Management.TenantQuery.Limit.get -> int
 MsgHatch.Domain.Management.TenantQuery.Limit.init -> void
-MsgHatch.Domain.Management.TenantQuery.TenantQuery(int Limit = 100, MsgHatch.Domain.Identity.TenantId? After = null) -> void
 MsgHatch.Domain.Management.TrafficQuery
 MsgHatch.Domain.Management.TrafficQuery.<Clone>$() -> MsgHatch.Domain.Management.TrafficQuery!
 MsgHatch.Domain.Management.TrafficQuery.CreatedFromUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.TrafficQuery.CreatedFromUtc.init -> void
 MsgHatch.Domain.Management.TrafficQuery.CreatedToUtc.get -> System.DateTime?
 MsgHatch.Domain.Management.TrafficQuery.CreatedToUtc.init -> void
-MsgHatch.Domain.Management.TrafficQuery.Deconstruct(out System.DateTime? CreatedFromUtc, out System.DateTime? CreatedToUtc, out MsgHatch.Domain.Delivery.DeliveryStatus? Status, out bool IncludeTest) -> void
 MsgHatch.Domain.Management.TrafficQuery.Equals(MsgHatch.Domain.Management.TrafficQuery? other) -> bool
 MsgHatch.Domain.Management.TrafficQuery.IncludeTest.get -> bool
 MsgHatch.Domain.Management.TrafficQuery.IncludeTest.init -> void
 MsgHatch.Domain.Management.TrafficQuery.Matches(MsgHatch.Domain.Delivery.DeliveryState delivery, MsgHatch.Domain.Delivery.MessageFlags flags) -> bool
 MsgHatch.Domain.Management.TrafficQuery.Status.get -> MsgHatch.Domain.Delivery.DeliveryStatus?
 MsgHatch.Domain.Management.TrafficQuery.Status.init -> void
-MsgHatch.Domain.Management.TrafficQuery.TrafficQuery(System.DateTime? CreatedFromUtc = null, System.DateTime? CreatedToUtc = null, MsgHatch.Domain.Delivery.DeliveryStatus? Status = null, bool IncludeTest = false) -> void
 MsgHatch.Domain.Management.TrafficReport
 MsgHatch.Domain.Management.TrafficReport.<Clone>$() -> MsgHatch.Domain.Management.TrafficReport!
 MsgHatch.Domain.Management.TrafficReport.Deconstruct(out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>! Inbox, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Management.MessageCount>! Outbox) -> void
@@ -988,7 +960,6 @@ MsgHatch.Domain.Persistence.MsgHatchJson.Serialize(MsgHatch.Domain.Delivery.Outg
 MsgHatch.Domain.Persistence.MsgHatchJson.Serialize(MsgHatch.Domain.Delivery.ReceivedMessage! message) -> MsgHatch.Domain.Failures.FailureOr<byte[]!>
 MsgHatch.Domain.Persistence.TenantEntry
 MsgHatch.Domain.Persistence.TenantEntry.<Clone>$() -> MsgHatch.Domain.Persistence.TenantEntry!
-MsgHatch.Domain.Persistence.TenantEntry.Deconstruct(out MsgHatch.Domain.Identity.TenantId Tenant, out string? DisplayName, out string? Description, out int Revision, out System.DateTime LastModifiedAtUtc) -> void
 MsgHatch.Domain.Persistence.TenantEntry.Description.get -> string?
 MsgHatch.Domain.Persistence.TenantEntry.Description.init -> void
 MsgHatch.Domain.Persistence.TenantEntry.DisplayName.get -> string?
@@ -1000,7 +971,6 @@ MsgHatch.Domain.Persistence.TenantEntry.Revision.get -> int
 MsgHatch.Domain.Persistence.TenantEntry.Revision.init -> void
 MsgHatch.Domain.Persistence.TenantEntry.Tenant.get -> MsgHatch.Domain.Identity.TenantId
 MsgHatch.Domain.Persistence.TenantEntry.Tenant.init -> void
-MsgHatch.Domain.Persistence.TenantEntry.TenantEntry(MsgHatch.Domain.Identity.TenantId Tenant, string? DisplayName, string? Description, int Revision, System.DateTime LastModifiedAtUtc) -> void
 MsgHatch.Domain.Persistence.TenantEntryRules
 MsgHatch.Domain.Pipeline.IEnvelopeComposer<TEvent, TEnvelope>
 MsgHatch.Domain.Pipeline.IEnvelopeComposer<TEvent, TEnvelope>.ComposeAsync(MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>! message, System.ReadOnlyMemory<MsgHatch.Domain.Routing.MessageRoute> routes, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Failures.FailureOr<TEnvelope>>!>>
@@ -1233,20 +1203,17 @@ MsgHatch.Domain.Traffic.OutgoingTraffic
 MsgHatch.Domain.Traffic.OutgoingTraffic.<Clone>$() -> MsgHatch.Domain.Traffic.OutgoingTraffic!
 MsgHatch.Domain.Traffic.OutgoingTraffic.Channel.get -> string!
 MsgHatch.Domain.Traffic.OutgoingTraffic.Channel.init -> void
-MsgHatch.Domain.Traffic.OutgoingTraffic.Deconstruct(out string! MessageType, out string! Channel, out MsgHatch.Domain.Delivery.PublishOutcome Outcome, out bool Test, out long Tries) -> void
 MsgHatch.Domain.Traffic.OutgoingTraffic.Equals(MsgHatch.Domain.Traffic.OutgoingTraffic? other) -> bool
 MsgHatch.Domain.Traffic.OutgoingTraffic.MessageType.get -> string!
 MsgHatch.Domain.Traffic.OutgoingTraffic.MessageType.init -> void
 MsgHatch.Domain.Traffic.OutgoingTraffic.Outcome.get -> MsgHatch.Domain.Delivery.PublishOutcome
 MsgHatch.Domain.Traffic.OutgoingTraffic.Outcome.init -> void
-MsgHatch.Domain.Traffic.OutgoingTraffic.OutgoingTraffic(string! MessageType, string! Channel, MsgHatch.Domain.Delivery.PublishOutcome Outcome, bool Test, long Tries) -> void
 MsgHatch.Domain.Traffic.OutgoingTraffic.Test.get -> bool
 MsgHatch.Domain.Traffic.OutgoingTraffic.Test.init -> void
 MsgHatch.Domain.Traffic.OutgoingTraffic.Tries.get -> long
 MsgHatch.Domain.Traffic.OutgoingTraffic.Tries.init -> void
 MsgHatch.Domain.Traffic.ReceivedTraffic
 MsgHatch.Domain.Traffic.ReceivedTraffic.<Clone>$() -> MsgHatch.Domain.Traffic.ReceivedTraffic!
-MsgHatch.Domain.Traffic.ReceivedTraffic.Deconstruct(out string! MessageType, out bool Test, out long Processed, out long FailedTries) -> void
 MsgHatch.Domain.Traffic.ReceivedTraffic.Equals(MsgHatch.Domain.Traffic.ReceivedTraffic? other) -> bool
 MsgHatch.Domain.Traffic.ReceivedTraffic.FailedTries.get -> long
 MsgHatch.Domain.Traffic.ReceivedTraffic.FailedTries.init -> void
@@ -1254,7 +1221,6 @@ MsgHatch.Domain.Traffic.ReceivedTraffic.MessageType.get -> string!
 MsgHatch.Domain.Traffic.ReceivedTraffic.MessageType.init -> void
 MsgHatch.Domain.Traffic.ReceivedTraffic.Processed.get -> long
 MsgHatch.Domain.Traffic.ReceivedTraffic.Processed.init -> void
-MsgHatch.Domain.Traffic.ReceivedTraffic.ReceivedTraffic(string! MessageType, bool Test, long Processed, long FailedTries) -> void
 MsgHatch.Domain.Traffic.ReceivedTraffic.Test.get -> bool
 MsgHatch.Domain.Traffic.ReceivedTraffic.Test.init -> void
 MsgHatch.Domain.Traffic.TrafficOptions
@@ -1268,16 +1234,13 @@ MsgHatch.Domain.Traffic.TrafficScope.CanWatchTenant.get -> bool
 MsgHatch.Domain.Traffic.TrafficScope.CanWatchTenant.init -> void
 MsgHatch.Domain.Traffic.TrafficScope.Companies.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MsgHatch.Domain.Traffic.TrafficScope.Companies.init -> void
-MsgHatch.Domain.Traffic.TrafficScope.Deconstruct(out string? Tenant, out bool CanWatchTenant, out System.Collections.Generic.IReadOnlyList<string!>! Companies) -> void
 MsgHatch.Domain.Traffic.TrafficScope.Equals(MsgHatch.Domain.Traffic.TrafficScope? other) -> bool
 MsgHatch.Domain.Traffic.TrafficScope.Tenant.get -> string?
 MsgHatch.Domain.Traffic.TrafficScope.Tenant.init -> void
-MsgHatch.Domain.Traffic.TrafficScope.TrafficScope(string? Tenant, bool CanWatchTenant, System.Collections.Generic.IReadOnlyList<string!>! Companies) -> void
 MsgHatch.Domain.Traffic.TrafficSecond
 MsgHatch.Domain.Traffic.TrafficSecond.<Clone>$() -> MsgHatch.Domain.Traffic.TrafficSecond!
 MsgHatch.Domain.Traffic.TrafficSecond.Company.get -> string?
 MsgHatch.Domain.Traffic.TrafficSecond.Company.init -> void
-MsgHatch.Domain.Traffic.TrafficSecond.Deconstruct(out string? Tenant, out string? Company, out System.DateTime SecondUtc, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.ReceivedTraffic!>! Received, out System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.OutgoingTraffic!>! Outgoing) -> void
 MsgHatch.Domain.Traffic.TrafficSecond.Equals(MsgHatch.Domain.Traffic.TrafficSecond? other) -> bool
 MsgHatch.Domain.Traffic.TrafficSecond.Outgoing.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.OutgoingTraffic!>!
 MsgHatch.Domain.Traffic.TrafficSecond.Outgoing.init -> void
@@ -1287,7 +1250,6 @@ MsgHatch.Domain.Traffic.TrafficSecond.SecondUtc.get -> System.DateTime
 MsgHatch.Domain.Traffic.TrafficSecond.SecondUtc.init -> void
 MsgHatch.Domain.Traffic.TrafficSecond.Tenant.get -> string?
 MsgHatch.Domain.Traffic.TrafficSecond.Tenant.init -> void
-MsgHatch.Domain.Traffic.TrafficSecond.TrafficSecond(string? Tenant, string? Company, System.DateTime SecondUtc, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.ReceivedTraffic!>! Received, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Traffic.OutgoingTraffic!>! Outgoing) -> void
 override MsgHatch.Domain.Delivery.DeliveryState.GetHashCode() -> int
 override MsgHatch.Domain.Delivery.MessageContext.GetHashCode() -> int
 override MsgHatch.Domain.Delivery.OutgoingMessage.Equals(object? obj) -> bool
@@ -1683,3 +1645,20 @@ virtual MsgHatch.Domain.Routing.RouteTrace.PrintMembers(System.Text.StringBuilde
 ~static MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.operator ==(MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? left, MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? right) -> bool
 ~static MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.operator !=(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? left, MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? right) -> bool
 ~static MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.operator ==(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? left, MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? right) -> bool
+MsgHatch.Domain.Delivery.PublishTry.PublishTry() -> void
+MsgHatch.Domain.Dispatch.ChannelDown.ChannelDown() -> void
+MsgHatch.Domain.Dispatch.ChannelState.ChannelState() -> void
+MsgHatch.Domain.Management.ChannelStatus.ChannelStatus() -> void
+MsgHatch.Domain.Management.InboxQuery.InboxQuery() -> void
+MsgHatch.Domain.Management.OutboxQuery.OutboxQuery() -> void
+MsgHatch.Domain.Management.OutgoingMessageSummary.OutgoingMessageSummary() -> void
+MsgHatch.Domain.Management.ReceivedMessageSummary.ReceivedMessageSummary() -> void
+MsgHatch.Domain.Management.RegistryChannel.RegistryChannel() -> void
+MsgHatch.Domain.Management.RegistryMessageType.RegistryMessageType() -> void
+MsgHatch.Domain.Management.TenantQuery.TenantQuery() -> void
+MsgHatch.Domain.Management.TrafficQuery.TrafficQuery() -> void
+MsgHatch.Domain.Persistence.TenantEntry.TenantEntry() -> void
+MsgHatch.Domain.Traffic.OutgoingTraffic.OutgoingTraffic() -> void
+MsgHatch.Domain.Traffic.ReceivedTraffic.ReceivedTraffic() -> void
+MsgHatch.Domain.Traffic.TrafficScope.TrafficScope() -> void
+MsgHatch.Domain.Traffic.TrafficSecond.TrafficSecond() -> void

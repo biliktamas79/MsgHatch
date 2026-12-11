@@ -50,14 +50,16 @@ public sealed class EntityFrameworkOutboxStoreTestData(SqliteTestDatabase databa
     }
 
     private static PublishTry TryOf(Guid outgoingMessageId, JsonElement element) =>
-        new(
-            outgoingMessageId,
-            element.GetProperty("tryNumber").GetInt32(),
-            element.GetProperty("startedAtUtc").GetDateTime(),
-            element.GetProperty("finishedAtUtc").GetDateTime(),
-            Enum.Parse<PublishOutcome>(element.GetProperty("outcome").GetString()!),
-            element.GetProperty("providerMessageId").GetString(),
-            element.GetProperty("errorCode").ValueKind == JsonValueKind.Null ? null : element.GetProperty("errorCode").GetInt32(),
-            element.GetProperty("errorName").GetString(),
-            element.GetProperty("errorMessage").GetString());
+        new()
+        {
+            OutgoingMessageId = outgoingMessageId,
+            TryNumber = element.GetProperty("tryNumber").GetInt32(),
+            StartedAtUtc = element.GetProperty("startedAtUtc").GetDateTime(),
+            FinishedAtUtc = element.GetProperty("finishedAtUtc").GetDateTime(),
+            Outcome = Enum.Parse<PublishOutcome>(element.GetProperty("outcome").GetString()!),
+            ProviderMessageId = element.GetProperty("providerMessageId").GetString(),
+            ErrorCode = element.GetProperty("errorCode").ValueKind == JsonValueKind.Null ? null : element.GetProperty("errorCode").GetInt32(),
+            ErrorName = element.GetProperty("errorName").GetString(),
+            ErrorMessage = element.GetProperty("errorMessage").GetString(),
+        };
 }

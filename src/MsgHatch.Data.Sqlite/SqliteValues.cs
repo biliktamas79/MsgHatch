@@ -49,18 +49,20 @@ internal static class SqliteValues
 
     /// <summary>Reads the delivery state from the first <see cref="DeliveryColumnCount"/> columns, in the order of <see cref="DeliveryColumns"/>.</summary>
     public static DeliveryState DeliveryOf(SqliteDataReader row) =>
-        new(
-            Guid.Parse(row.GetString(0)),
-            Enum.Parse<DeliveryStatus>(row.GetString(1)),
-            row.GetInt32(2),
-            row.GetInt32(3),
-            ParseTime(row.GetString(4)),
-            TimeOrNull(row, 5),
-            ParseTime(row.GetString(6)),
-            TimeOrNull(row, 7),
-            TimeOrNull(row, 8),
-            row.IsDBNull(9) ? null : row.GetString(9),
-            row.GetInt32(10));
+        new()
+        {
+            Id = Guid.Parse(row.GetString(0)),
+            Status = Enum.Parse<DeliveryStatus>(row.GetString(1)),
+            TryCount = row.GetInt32(2),
+            MaxTryCount = row.GetInt32(3),
+            CreatedAtUtc = ParseTime(row.GetString(4)),
+            LastTryAtUtc = TimeOrNull(row, 5),
+            NextTryAtUtc = ParseTime(row.GetString(6)),
+            LeaseUntilUtc = TimeOrNull(row, 7),
+            ExpiresAtUtc = TimeOrNull(row, 8),
+            LastError = row.IsDBNull(9) ? null : row.GetString(9),
+            ClaimCount = row.GetInt32(10),
+        };
 
     private static DateTime? TimeOrNull(SqliteDataReader row, int column) => row.IsDBNull(column) ? null : ParseTime(row.GetString(column));
 

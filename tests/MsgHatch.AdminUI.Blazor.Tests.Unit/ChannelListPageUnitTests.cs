@@ -37,14 +37,51 @@ public sealed class ChannelListPageUnitTests : RegistryPageContext
         // Arrange
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<RegistryChannel>>(
         [
-            Channels[0] with { Current = new(Email, 1, ChannelStateKind.Down, Now.AddHours(-76), null, null, ChannelDownReason.Errors, Now, 503, "Unavailable", null) },
+            Channels[0] with { Current = new()
+            {
+                Channel = Email,
+                Version = 1,
+                Kind = ChannelStateKind.Down,
+                SinceUtc = Now.AddHours(-76),
+                PreviousKind = null,
+                PreviousDuration = null,
+                Reason = ChannelDownReason.Errors,
+                NextCheckAtUtc = Now,
+                ErrorCode = 503,
+                ErrorName = "Unavailable",
+                Note = null,
+            } },
             Channels[1] with
             {
-                Current = new(
-                    Sms, 4, ChannelStateKind.Down, Now.AddMinutes(-125), ChannelStateKind.Up, TimeSpan.FromHours(2), ChannelDownReason.Operator, null, null, null,
-                    "maintenance"),
+                Current = new()
+                {
+                    Channel = Sms,
+                    Version = 4,
+                    Kind = ChannelStateKind.Down,
+                    SinceUtc = Now.AddMinutes(-125),
+                    PreviousKind = ChannelStateKind.Up,
+                    PreviousDuration = TimeSpan.FromHours(2),
+                    Reason = ChannelDownReason.Operator,
+                    NextCheckAtUtc = null,
+                    ErrorCode = null,
+                    ErrorName = null,
+                    Note = "maintenance",
+                },
             },
-            Channels[2] with { Current = new(Fax, 2, ChannelStateKind.Up, Now.AddMinutes(-12), ChannelStateKind.Down, TimeSpan.FromMinutes(4), null, null, null, null, null) },
+            Channels[2] with { Current = new()
+            {
+                Channel = Fax,
+                Version = 2,
+                Kind = ChannelStateKind.Up,
+                SinceUtc = Now.AddMinutes(-12),
+                PreviousKind = ChannelStateKind.Down,
+                PreviousDuration = TimeSpan.FromMinutes(4),
+                Reason = null,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = null,
+            } },
         ]));
 
         // Act

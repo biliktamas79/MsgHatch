@@ -60,8 +60,24 @@ public static class ExampleScenario
     private static SubscriptionOwner User(int id) => SubscriptionOwner.ForUser(UserId.From(id));
 
     private static SubscriptionDraft Draft(SubscriptionOwner owner, string type, ChannelId channel, MsgHatch.Domain.Routing.ChannelSettings settings) =>
-        new(owner, new MessageType(type), SubscriptionKind.Channel, channel, settings, SubscriptionRecipients.ScopeUsers);
+        new()
+        {
+            Owner = owner,
+            Type = new MessageType(type),
+            Kind = SubscriptionKind.Channel,
+            Channel = channel,
+            Settings = settings,
+            Recipients = SubscriptionRecipients.ScopeUsers,
+        };
 
     private static SubscriptionDraft OptOut(SubscriptionOwner owner, string type) =>
-        new(owner, new MessageType(type), SubscriptionKind.OptOut, Channel: null, Settings: null, SubscriptionRecipients.ScopeUsers);
+        new()
+        {
+            Owner = owner,
+            Type = new MessageType(type),
+            Kind = SubscriptionKind.OptOut,
+            Channel = null,
+            Settings = null,
+            Recipients = SubscriptionRecipients.ScopeUsers,
+        };
 }

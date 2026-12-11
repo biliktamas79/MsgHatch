@@ -325,19 +325,62 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
 
     private static OutgoingMessageDetail Detail(Guid? id = null) =>
         new(
-            new OutgoingMessageSummary(
-                new DeliveryState(
-                    id ?? _id, DeliveryStatus.Failed, 2, 8, _created, _created.AddMinutes(1), _created.AddMinutes(2), null, _created.AddDays(1),
-                    "Timeout: The provider did not answer."),
-                _source, new TenantId("Tenant1"), new MessageType("Requests"), Email, new DeliveryTarget(DeliveryTargetKind.User, "1"),
-                "application/json", 2, MessageFlags.None),
+            new OutgoingMessageSummary
+            {
+                Delivery = new DeliveryState
+                {
+                    Id = id ?? _id,
+                    Status = DeliveryStatus.Failed,
+                    TryCount = 2,
+                    MaxTryCount = 8,
+                    CreatedAtUtc = _created,
+                    LastTryAtUtc = _created.AddMinutes(1),
+                    NextTryAtUtc = _created.AddMinutes(2),
+                    LeaseUntilUtc = null,
+                    ExpiresAtUtc = _created.AddDays(1),
+                    LastError = "Timeout: The provider did not answer.",
+                },
+                SourceMessageId = _source,
+                Tenant = new TenantId("Tenant1"),
+                Type = new MessageType("Requests"),
+                Channel = Email,
+                Target = new DeliveryTarget(DeliveryTargetKind.User, "1"),
+                ContentType = "application/json",
+                ContentVersion = 2,
+                Flags = MessageFlags.None,
+            },
             "{\"rule\":\"Requests\",\"names\":[\"Zoé\"]}",
             [
-                new PublishTry(id ?? _id, 1, _created.AddSeconds(5), _created.AddSeconds(6), PublishOutcome.TransientError, null, 503, "Timeout", "The provider did not answer."),
-                new PublishTry(id ?? _id, 2, _created.AddSeconds(59), _created.AddMinutes(1), PublishOutcome.Succeeded, "provider-7", null, null, null),
+                new PublishTry
+                {
+                    OutgoingMessageId = id ?? _id,
+                    TryNumber = 1,
+                    StartedAtUtc = _created.AddSeconds(5),
+                    FinishedAtUtc = _created.AddSeconds(6),
+                    Outcome = PublishOutcome.TransientError,
+                    ProviderMessageId = null,
+                    ErrorCode = 503,
+                    ErrorName = "Timeout",
+                    ErrorMessage = "The provider did not answer.",
+                },
+                new PublishTry
+                {
+                    OutgoingMessageId = id ?? _id,
+                    TryNumber = 2,
+                    StartedAtUtc = _created.AddSeconds(59),
+                    FinishedAtUtc = _created.AddMinutes(1),
+                    Outcome = PublishOutcome.Succeeded,
+                    ProviderMessageId = "provider-7",
+                    ErrorCode = null,
+                    ErrorName = null,
+                    ErrorMessage = null,
+                },
             ]);
 
-    private static bool IsOneMessage(OutboxQuery query) => query.Ids is [var id] && id == _id && query with { Ids = null } == new OutboxQuery(IncludeTest: true);
+    private static bool IsOneMessage(OutboxQuery query) => query.Ids is [var id] && id == _id && query with { Ids = null } == new OutboxQuery
+    {
+        IncludeTest = true,
+    };
 
     private void GivenMessage(OutgoingMessageDetail detail) =>
         DeliveryQueries.GetOutgoingMessageAsync(_id, Arg.Any<CancellationToken>()).Returns(Ok(detail));

@@ -52,7 +52,14 @@ public sealed record TenantEntryResponse(string Tenant, string? DisplayName, str
         var tenant = WireValues.TenantOf(Tenant);
         return tenant.IsFailure ? tenant.Failure
             : tenant.Value is not { } id ? WireValues.Invalid("A tenant of the response must have a tenant id, not null.")
-            : new TenantEntry(id, DisplayName, Description, Revision, LastModifiedAtUtc);
+            : new TenantEntry
+            {
+                Tenant = id,
+                DisplayName = DisplayName,
+                Description = Description,
+                Revision = Revision,
+                LastModifiedAtUtc = LastModifiedAtUtc,
+            };
     }
 }
 

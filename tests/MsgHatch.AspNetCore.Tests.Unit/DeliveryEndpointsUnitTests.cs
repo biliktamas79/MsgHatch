@@ -71,9 +71,21 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         var path = $"/delivery/outbox?ids={ids[0]}&ids={ids[1]}&status=Failed&messageType=OrderShipped&channel=Email&targetKind=User"
             + $"&targetId=user%201&sourceMessageId={source}&createdFromUtc=2030-01-01T00:00:00Z&createdToUtc=2030-01-02T00:00:00Z"
             + "&dueBeforeUtc=2030-01-01T09:00:00Z&includeTest=true&limit=10&after=2030-01-01T10:00:00.1234567Z_7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31";
-        var expected = new OutboxQuery(
-            null, DeliveryStatus.Failed, new MessageType("OrderShipped"), new ChannelId("Email"), new DeliveryTarget(DeliveryTargetKind.User, "user 1"),
-            source, _time.AddHours(-10), _time.AddHours(14), _time.AddHours(-1), IncludeTest: true, Limit: 10, after);
+        var expected = new OutboxQuery
+        {
+            Ids = null,
+            Status = DeliveryStatus.Failed,
+            Type = new MessageType("OrderShipped"),
+            Channel = new ChannelId("Email"),
+            Target = new DeliveryTarget(DeliveryTargetKind.User, "user 1"),
+            SourceMessageId = source,
+            CreatedFromUtc = _time.AddHours(-10),
+            CreatedToUtc = _time.AddHours(14),
+            DueBeforeUtc = _time.AddHours(-1),
+            IncludeTest = true,
+            Limit = 10,
+            After = after,
+        };
 
         // Act
         await _host.Client.GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -93,7 +105,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         await _host.Queries.Received(1).GetOutgoingMessagesAsync(
-            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Tenant, "")), Arg.Any<CancellationToken>());
+            new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.Tenant, "") }, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -107,7 +119,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         await _host.Queries.Received(1).GetOutgoingMessagesAsync(
-            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Addresses, id)), Arg.Any<CancellationToken>());
+            new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.Addresses, id) }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -117,9 +129,17 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
         var id = Guid.NewGuid();
         var path = $"/delivery/inbox?ids={id}&status=Pending&messageType=OrderShipped&createdFromUtc=2030-01-01T00:00:00Z"
             + "&createdToUtc=2030-01-02T00:00:00Z&dueBeforeUtc=2030-01-01T09:00:00Z&includeTest=false&limit=500";
-        var expected = new InboxQuery(
-            null, DeliveryStatus.Pending, new MessageType("OrderShipped"), _time.AddHours(-10), _time.AddHours(14), _time.AddHours(-1),
-            IncludeTest: false, Limit: 500);
+        var expected = new InboxQuery
+        {
+            Ids = null,
+            Status = DeliveryStatus.Pending,
+            Type = new MessageType("OrderShipped"),
+            CreatedFromUtc = _time.AddHours(-10),
+            CreatedToUtc = _time.AddHours(14),
+            DueBeforeUtc = _time.AddHours(-1),
+            IncludeTest = false,
+            Limit = 500,
+        };
 
         // Act
         await _host.Client.GetAsync(new Uri(path, UriKind.Relative), Ct);
@@ -138,7 +158,13 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         await _host.Queries.Received(1).GetTrafficAsync(
-            new TrafficQuery(_time.AddHours(-10), _time.AddHours(14), DeliveryStatus.Cancelled, IncludeTest: true), Arg.Any<CancellationToken>());
+            new TrafficQuery
+            {
+                CreatedFromUtc = _time.AddHours(-10),
+                CreatedToUtc = _time.AddHours(14),
+                Status = DeliveryStatus.Cancelled,
+                IncludeTest = true,
+            }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -192,9 +218,14 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         await _host.Commands.Received(1).RetryOutgoingAsync(
-            new OutboxQuery(
-                Status: DeliveryStatus.Failed, Channel: new ChannelId(channel), Target: new DeliveryTarget(DeliveryTargetKind.User, userId),
-                CreatedFromUtc: _time.AddHours(-10), IncludeTest: true),
+            new OutboxQuery
+            {
+                Status = DeliveryStatus.Failed,
+                Channel = new ChannelId(channel),
+                Target = new DeliveryTarget(DeliveryTargetKind.User, userId),
+                CreatedFromUtc = _time.AddHours(-10),
+                IncludeTest = true,
+            },
             Arg.Any<CancellationToken>());
         Assert.Equal($$"""{"matched":{{matched}},"changed":{{changed}}}""", await response.Content.ReadAsStringAsync(Ct));
     }
@@ -211,7 +242,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         await _host.Commands.Received(1).CancelOutgoingAsync(
-            new OutboxQuery(Target: new DeliveryTarget(DeliveryTargetKind.Tenant, "")), Arg.Any<CancellationToken>());
+            new OutboxQuery { Target = new DeliveryTarget(DeliveryTargetKind.Tenant, "") }, Arg.Any<CancellationToken>());
     }
 
     [Fact]

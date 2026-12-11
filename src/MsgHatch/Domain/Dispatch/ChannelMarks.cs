@@ -34,9 +34,16 @@ internal sealed class ChannelMarks(
     private ValueTask<FailureOr<bool>> MarkDownAsync(ChannelId channel, Failure health, CancellationToken ct)
     {
         var nowUtc = time.GetUtcNowDateTime();
-        var down = new ChannelDown(
-            channel, ChannelDownReason.Errors, nowUtc, nowUtc + downOptions.Get(channel.Name).CheckInterval, health.Type.Code,
-            health.Type.Name, Note: null);
+        var down = new ChannelDown
+        {
+            Channel = channel,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = nowUtc,
+            NextCheckAtUtc = nowUtc + downOptions.Get(channel.Name).CheckInterval,
+            ErrorCode = health.Type.Code,
+            ErrorName = health.Type.Name,
+            Note = null,
+        };
         return outbox.SetChannelDownAsync(down, ct);
     }
 }

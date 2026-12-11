@@ -107,12 +107,32 @@ public sealed class ChannelViewPageDeliveryUnitTests : RegistryPageContext
     }
 
     private static ChannelStatus Status(ChannelId channel, int pending, int pendingTest, DateTime? oldestDue) =>
-        new(new ChannelDescriptor<TestChannelSettings>(channel, channel.Name, ChannelFeatures.None), null, pending, pendingTest, oldestDue);
+        new()
+        {
+            Descriptor = new ChannelDescriptor<TestChannelSettings>(channel, channel.Name, ChannelFeatures.None),
+            Down = null,
+            Pending = pending,
+            PendingTest = pendingTest,
+            OldestDueAtUtc = oldestDue,
+        };
 
     private void GivenEmailDown() =>
         Queries.GetChannelsAsync(Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<RegistryChannel>>(
         [
-            Channels[0] with { Current = new(Email, 1, ChannelStateKind.Down, Now.AddMinutes(-5), null, null, ChannelDownReason.Operator, null, null, null, null) },
+            Channels[0] with { Current = new()
+            {
+                Channel = Email,
+                Version = 1,
+                Kind = ChannelStateKind.Down,
+                SinceUtc = Now.AddMinutes(-5),
+                PreviousKind = null,
+                PreviousDuration = null,
+                Reason = ChannelDownReason.Operator,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = null,
+            } },
             Channels[1],
             Channels[2],
         ]));

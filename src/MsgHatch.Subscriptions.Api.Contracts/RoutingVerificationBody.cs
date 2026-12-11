@@ -47,10 +47,10 @@ public sealed partial record RoutingVerificationBody([property: SequenceEquality
 
         if (MessageType is null)
         {
-            return new RoutingVerificationRequest(users, [.. Languages]);
+            return new RoutingVerificationRequest { TestUsers = users, Languages = [.. Languages] };
         }
 
         var type = WireValues.MessageTypeOf(MessageType);
-        return type.IsFailure ? type.Failure : new RoutingVerificationRequest(users, [.. Languages], type.Value);
+        return type.IsFailure ? type.Failure : new RoutingVerificationRequest { TestUsers = users, Languages = [.. Languages], Type = type.Value };
     }
 }

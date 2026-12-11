@@ -474,7 +474,14 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
             static failure => failure.StartsWith("UseSharedCache needs a tenant registry store", StringComparison.Ordinal));
     }
 
-    private static TenantEntry AnEntry(string id) => new(new TenantId(id), DisplayName: null, Description: null, 1, TestHost.Start.UtcDateTime);
+    private static TenantEntry AnEntry(string id) => new()
+    {
+        Tenant = new TenantId(id),
+        DisplayName = null,
+        Description = null,
+        Revision = 1,
+        LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+    };
 
     private static ITenantRegistryStore StoreOf(IServiceProvider provider) => provider.GetRequiredService<ITenantRegistryStore>();
 

@@ -158,11 +158,9 @@ MsgHatch.Templates.TemplatePartKind.Html = 1 -> MsgHatch.Templates.TemplatePartK
 MsgHatch.Templates.TemplatePartKind.PlainText = 0 -> MsgHatch.Templates.TemplatePartKind
 MsgHatch.Templates.TemplateQuery
 MsgHatch.Templates.TemplateQuery.<Clone>$() -> MsgHatch.Templates.TemplateQuery!
-MsgHatch.Templates.TemplateQuery.Deconstruct(out MsgHatch.Domain.Identity.MessageType? Type, out string? Scope) -> void
 MsgHatch.Templates.TemplateQuery.Equals(MsgHatch.Templates.TemplateQuery? other) -> bool
 MsgHatch.Templates.TemplateQuery.Scope.get -> string?
 MsgHatch.Templates.TemplateQuery.Scope.init -> void
-MsgHatch.Templates.TemplateQuery.TemplateQuery(MsgHatch.Domain.Identity.MessageType? Type = null, string? Scope = null) -> void
 MsgHatch.Templates.TemplateQuery.Type.get -> MsgHatch.Domain.Identity.MessageType?
 MsgHatch.Templates.TemplateQuery.Type.init -> void
 MsgHatch.Templates.TemplateRequest
@@ -273,3 +271,4 @@ static MsgHatch.Templates.TemplateSource.operator ==(MsgHatch.Templates.Template
 ~override MsgHatch.Templates.TemplatePart.ToString() -> string
 ~override MsgHatch.Templates.TemplateRequest.Equals(object obj) -> bool
 ~override MsgHatch.Templates.TemplateRequest.ToString() -> string
+MsgHatch.Templates.TemplateQuery.TemplateQuery() -> void

@@ -58,7 +58,7 @@ internal sealed class DeliveryManager(
             return downs.Failure!;
         }
 
-        var counts = await outboxDispatch.CountAsync(new TrafficQuery(Status: DeliveryStatus.Pending, IncludeTest: true), ct);
+        var counts = await outboxDispatch.CountAsync(new TrafficQuery { Status = DeliveryStatus.Pending, IncludeTest = true }, ct);
         return counts.IsFailure
             ? counts.Failure!
             : FailureOr<IReadOnlyList<ChannelStatus>>.ForValue([.. registry.Channels.Select(descriptor => StatusOf(descriptor, downs.Value, counts.Value))]);
@@ -71,7 +71,16 @@ internal sealed class DeliveryManager(
             return error;
         }
 
-        var pause = new ChannelDown(channel, ChannelDownReason.Operator, time.GetUtcNowDateTime(), NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note);
+        var pause = new ChannelDown
+        {
+            Channel = channel,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = time.GetUtcNowDateTime(),
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = note,
+        };
         return (await outboxDispatch.SetChannelDownAsync(pause, ct)).Failure;
     }
 
@@ -327,12 +336,14 @@ internal sealed class DeliveryManager(
     private static ChannelStatus StatusOf(ChannelDescriptor descriptor, IReadOnlyList<ChannelDown> downs, IReadOnlyList<MessageCount> counts)
     {
         MessageCount[] pending = [.. counts.Where(count => count.Channel == descriptor.Id)];
-        return new ChannelStatus(
-            descriptor,
-            downs.FirstOrDefault(down => down.Channel == descriptor.Id),
-            pending.Where(static count => !count.Test).Sum(static count => count.Count),
-            pending.Where(static count => count.Test).Sum(static count => count.Count),
-            pending.Min(static count => count.OldestDueAtUtc));
+        return new ChannelStatus
+        {
+            Descriptor = descriptor,
+            Down = downs.FirstOrDefault(down => down.Channel == descriptor.Id),
+            Pending = pending.Where(static count => !count.Test).Sum(static count => count.Count),
+            PendingTest = pending.Where(static count => count.Test).Sum(static count => count.Count),
+            OldestDueAtUtc = pending.Min(static count => count.OldestDueAtUtc),
+        };
     }
 
     private FailureOr<string?> TraceTextOf(RouteTrace? trace) =>

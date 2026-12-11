@@ -178,9 +178,20 @@ public sealed class ChannelHistoryDialogUnitTests : RegistryPageContext
 
     private ChannelState ARow(
         int version, ChannelStateKind kind, int days, ChannelDownReason? reason = null, ChannelStateKind? previousKind = null, int? previousDays = null) =>
-        new(
-            Email, version, kind, Now.AddDays(days), previousKind, previousDays is { } previous ? TimeSpan.FromDays(previous) : null,
-            kind == ChannelStateKind.Down ? reason ?? ChannelDownReason.Operator : null, null, null, null, null);
+        new()
+        {
+            Channel = Email,
+            Version = version,
+            Kind = kind,
+            SinceUtc = Now.AddDays(days),
+            PreviousKind = previousKind,
+            PreviousDuration = previousDays is { } previous ? TimeSpan.FromDays(previous) : null,
+            Reason = kind == ChannelStateKind.Down ? reason ?? ChannelDownReason.Operator : null,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = null,
+        };
 
     private void GivesHistory(params ChannelState[] newestFirst) =>
         Queries.GetChannelHistoryAsync(Email, Arg.Any<CancellationToken>()).Returns(Ok<IReadOnlyList<ChannelState>>(newestFirst));

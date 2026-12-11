@@ -86,7 +86,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         ConfigureSuccess();
 
         // Act
-        await Queries(T1).GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
+        await Queries(T1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         Assert.Equal("t1", Assert.Single(ManagementRecords()).GetStructuredStateValue("Tenant"));
@@ -101,7 +101,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
             .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForFailure(expected)));
 
         // Act
-        var page = await Queries().GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
+        var page = await Queries().GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         var record = Assert.Single(ManagementRecords());
@@ -115,8 +115,8 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     {
         // Act
         _ = kind == "query"
-            ? (await Queries().GetOutgoingMessagesAsync(new OutboxQuery(Limit: 0), Ct)).Failure
-            : (await Commands().RetryOutgoingAsync(new OutboxQuery(), Ct)).Failure;
+            ? (await Queries().GetOutgoingMessagesAsync(new OutboxQuery { Limit = 0 }, Ct)).Failure
+            : (await Commands().RetryOutgoingAsync(new OutboxQuery {  }, Ct)).Failure;
 
         // Assert
         var record = Assert.Single(ManagementRecords());
@@ -129,7 +129,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         // Arrange
         const string targetId = "user-42";
         ConfigureSuccess();
-        var query = new OutboxQuery(Status: DeliveryStatus.Failed, Channel: TestChannel.Id, Target: new(DeliveryTargetKind.User, targetId));
+        var query = new OutboxQuery { Status = DeliveryStatus.Failed, Channel = TestChannel.Id, Target = new(DeliveryTargetKind.User, targetId) };
 
         // Act
         await Commands().RetryOutgoingAsync(query, Ct);
@@ -147,7 +147,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     {
         // Arrange
         ConfigureSuccess();
-        var query = new InboxQuery(Ids: [Guid.NewGuid()], Type: new MessageType("TestEvent"));
+        var query = new InboxQuery { Ids = [Guid.NewGuid()], Type = new MessageType("TestEvent") };
 
         // Act
         await Commands(T1).RetryReceivedAsync(query, Ct);
@@ -165,7 +165,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         // Arrange
         _services.Outbox.QueryAsync(default!, Ct)
             .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForFailure(new Failure(FailureTypes.Unavailable))));
-        var query = new OutboxQuery(Ids: [Guid.NewGuid()]);
+        var query = new OutboxQuery { Ids = [Guid.NewGuid()] };
 
         // Act
         await Commands(T1).RetryOutgoingAsync(query, Ct);
@@ -196,9 +196,13 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     {
         // Arrange
         ConfigureSuccess();
-        var query = new OutboxQuery(
-            Type: new MessageType("TestEvent"), Channel: TestChannel.Id, Target: new(DeliveryTargetKind.Company, "c7"),
-            SourceMessageId: Guid.NewGuid());
+        var query = new OutboxQuery
+        {
+            Type = new MessageType("TestEvent"),
+            Channel = TestChannel.Id,
+            Target = new(DeliveryTargetKind.Company, "c7"),
+            SourceMessageId = Guid.NewGuid(),
+        };
 
         // Act
         await Queries(T1).GetOutgoingMessagesAsync(query, Ct);
@@ -219,7 +223,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         // Arrange
         _services.Inbox.QueryAsync(default!, Ct)
             .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<ReceivedMessageSummary>>.ForFailure(new Failure(FailureTypes.Unavailable))));
-        var query = new InboxQuery(Type: new MessageType("TestEvent"));
+        var query = new InboxQuery { Type = new MessageType("TestEvent") };
 
         // Act
         await Queries(T1).GetReceivedMessagesAsync(query, Ct);
@@ -308,8 +312,8 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery(Limit: 0), Ct);
-        await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().RetryOutgoingAsync(new OutboxQuery(), Ct);
+        await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery { Limit = 0 }, Ct);
+        await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().RetryOutgoingAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         Assert.Empty(provider.LogRecords());
@@ -355,18 +359,18 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         return call switch
         {
             nameof(IDeliveryQueries.GetChannelsAsync) => (await queries.GetChannelsAsync(Ct)).Failure,
-            nameof(IDeliveryQueries.GetTrafficAsync) => (await queries.GetTrafficAsync(new TrafficQuery(), Ct)).Failure,
-            nameof(IDeliveryQueries.GetReceivedMessagesAsync) => (await queries.GetReceivedMessagesAsync(new InboxQuery(), Ct)).Failure,
-            nameof(IDeliveryQueries.GetOutgoingMessagesAsync) => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(), Ct)).Failure,
+            nameof(IDeliveryQueries.GetTrafficAsync) => (await queries.GetTrafficAsync(new TrafficQuery {  }, Ct)).Failure,
+            nameof(IDeliveryQueries.GetReceivedMessagesAsync) => (await queries.GetReceivedMessagesAsync(new InboxQuery {  }, Ct)).Failure,
+            nameof(IDeliveryQueries.GetOutgoingMessagesAsync) => (await queries.GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct)).Failure,
             nameof(IDeliveryQueries.GetOutgoingMessageAsync) => (await queries.GetOutgoingMessageAsync(id, Ct)).Failure,
             nameof(IDeliveryQueries.GetReceivedContentAsync) => (await queries.GetReceivedContentAsync(id, Ct)).Failure,
             nameof(IDeliveryQueries.GetOutgoingContentAsync) => (await queries.GetOutgoingContentAsync(id, Ct)).Failure,
             nameof(IDeliveryCommands.PauseChannelAsync) => await commands.PauseChannelAsync(TestChannel.Id, note: null, Ct),
             nameof(IDeliveryCommands.ResumeChannelAsync) => await commands.ResumeChannelAsync(TestChannel.Id, Ct),
-            nameof(IDeliveryCommands.RetryReceivedAsync) => (await commands.RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct)).Failure,
-            nameof(IDeliveryCommands.CancelReceivedAsync) => (await commands.CancelReceivedAsync(new InboxQuery(Status: DeliveryStatus.Pending), Ct)).Failure,
-            nameof(IDeliveryCommands.RetryOutgoingAsync) => (await commands.RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct)).Failure,
-            nameof(IDeliveryCommands.CancelOutgoingAsync) => (await commands.CancelOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Pending), Ct)).Failure,
+            nameof(IDeliveryCommands.RetryReceivedAsync) => (await commands.RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct)).Failure,
+            nameof(IDeliveryCommands.CancelReceivedAsync) => (await commands.CancelReceivedAsync(new InboxQuery { Status = DeliveryStatus.Pending }, Ct)).Failure,
+            nameof(IDeliveryCommands.RetryOutgoingAsync) => (await commands.RetryOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Failed }, Ct)).Failure,
+            nameof(IDeliveryCommands.CancelOutgoingAsync) => (await commands.CancelOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Pending }, Ct)).Failure,
             nameof(IDeliveryCommands.DeleteTestDataAsync) => (await commands.DeleteTestDataAsync(Ct)).Failure,
             nameof(IDeliveryCommands.PurgeAsync) => (await commands.PurgeAsync(Now, 10, Ct)).Failure,
             _ => throw new ArgumentOutOfRangeException(nameof(call), call, "No delivery call has this name."),

@@ -42,7 +42,16 @@ public abstract class DeliveryCommandsTestsBase<T>
         // Assert
         Assert.Null(error);
         await _services.OutboxDispatch.Received(1).SetChannelDownAsync(
-            new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, note),
+            new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Operator,
+                SinceUtc = Now,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = note,
+            },
             Arg.Any<CancellationToken>());
     }
 
@@ -93,7 +102,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(2), Changed(1), Changed(0));
 
         // Act
-        var result = await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var result = await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Equal(new DeliveryActionResult(5, 3), result.Value);
@@ -112,7 +121,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(1));
 
         // Act
-        await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery(Channel: TestChannel.Id), Ct);
+        await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery { Channel = TestChannel.Id }, Ct);
 
         // Assert
         await _services.Outbox.Received(1).RetryAsync(
@@ -131,7 +140,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(1), Changed(0));
 
         // Act
-        await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct);
+        await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Equal(
@@ -148,7 +157,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Outbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(0));
 
         // Act
-        await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed), Ct);
+        await host.Service(TenantKey.None).RetryOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Empty(_services.Signal.ReceivedCalls());
@@ -160,9 +169,19 @@ public abstract class DeliveryCommandsTestsBase<T>
         // Arrange
         await using var host = await StartHostAsync();
         Guid[] ids = [Guid.NewGuid()];
-        var query = new OutboxQuery(
-            ids, DeliveryStatus.Pending, new MessageType("TestEvent"), TestChannel.Id, new DeliveryTarget(DeliveryTargetKind.Company, "acme 1"),
-            Guid.NewGuid(), Now.AddHours(-2), Now, Now.AddMinutes(-5), IncludeTest: true);
+        var query = new OutboxQuery
+        {
+            Ids = ids,
+            Status = DeliveryStatus.Pending,
+            Type = new MessageType("TestEvent"),
+            Channel = TestChannel.Id,
+            Target = new DeliveryTarget(DeliveryTargetKind.Company, "acme 1"),
+            SourceMessageId = Guid.NewGuid(),
+            CreatedFromUtc = Now.AddHours(-2),
+            CreatedToUtc = Now,
+            DueBeforeUtc = Now.AddMinutes(-5),
+            IncludeTest = true,
+        };
         _services.Outbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, ASummary()));
         _services.Outbox.CancelAsync(default!, default, Ct).ReturnsForAnyArgs(Changed(1));
 
@@ -184,7 +203,16 @@ public abstract class DeliveryCommandsTestsBase<T>
         // Arrange
         await using var host = await StartHostAsync();
         Guid[] ids = [Guid.NewGuid(), Guid.NewGuid()];
-        var query = new InboxQuery(ids, DeliveryStatus.Failed, new MessageType("TestEvent"), Now.AddHours(-2), Now, Now.AddMinutes(-5), IncludeTest: true);
+        var query = new InboxQuery
+        {
+            Ids = ids,
+            Status = DeliveryStatus.Failed,
+            Type = new MessageType("TestEvent"),
+            CreatedFromUtc = Now.AddHours(-2),
+            CreatedToUtc = Now,
+            DueBeforeUtc = Now.AddMinutes(-5),
+            IncludeTest = true,
+        };
         _services.Inbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, AReceivedSummary()));
         _services.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(0));
 
@@ -209,7 +237,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(1));
 
         // Act
-        var result = await host.Service(TenantKey.None).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var result = await host.Service(TenantKey.None).RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Equal(new DeliveryActionResult(1, 1), result.Value);
@@ -227,7 +255,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Inbox.RetryAsync(default!, default, default, Ct).ReturnsForAnyArgs(Changed(0));
 
         // Act
-        await host.Service(TenantKey.None).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+        await host.Service(TenantKey.None).RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Empty(_services.Signal.ReceivedCalls());
@@ -243,7 +271,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Inbox.CancelAsync(default!, default, Ct).ReturnsForAnyArgs(Changed(1));
 
         // Act
-        var result = await host.Service(TenantKey.None).CancelReceivedAsync(new InboxQuery(Status: DeliveryStatus.Pending), Ct);
+        var result = await host.Service(TenantKey.None).CancelReceivedAsync(new InboxQuery { Status = DeliveryStatus.Pending }, Ct);
 
         // Assert
         Assert.Equal(new DeliveryActionResult(1, 1), result.Value);
@@ -260,7 +288,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         _services.Outbox.CancelAsync(default!, default, Ct).ReturnsForAnyArgs(Changed(1), Changed(0));
 
         // Act
-        var result = await host.Service(TenantKey.None).CancelOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Pending), Ct);
+        var result = await host.Service(TenantKey.None).CancelOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Pending }, Ct);
 
         // Assert
         Assert.Equal((new DeliveryActionResult(2, 1), 0), (result.Value, _services.Signal.ReceivedCalls().Count()));
@@ -273,7 +301,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         await using var host = await StartHostAsync(withInbox: false);
 
         // Act
-        var result = await host.Service(TenantKey.None).RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
+        var result = await host.Service(TenantKey.None).RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct);
 
         // Assert
         Assert.Equal(new DeliveryActionResult(0, 0), result.Value);
@@ -331,7 +359,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         // Arrange
         await using var host = await StartHostAsync();
         var commands = host.Service(TenantKey.None);
-        var failed = new OutboxQuery(Status: DeliveryStatus.Failed);
+        var failed = new OutboxQuery { Status = DeliveryStatus.Failed };
         _services.Outbox.QueryAsync(default!, Ct).ReturnsForAnyArgs(Page(null, ASummary()));
         _services.InboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(Changed(0));
 
@@ -389,14 +417,14 @@ public abstract class DeliveryCommandsTestsBase<T>
             "note 500" => await commands.PauseChannelAsync(TestChannel.Id, new string('n', 500), Ct),
             "note 501" => await commands.PauseChannelAsync(TestChannel.Id, new string('n', 501), Ct),
             "outbox retry with only limit and include test" =>
-                (await commands.RetryOutgoingAsync(new OutboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
+                (await commands.RetryOutgoingAsync(new OutboxQuery { IncludeTest = true, Limit = 10 }, Ct)).Failure,
             "outbox cancel with only limit and include test" =>
-                (await commands.CancelOutgoingAsync(new OutboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
+                (await commands.CancelOutgoingAsync(new OutboxQuery { IncludeTest = true, Limit = 10 }, Ct)).Failure,
             "inbox retry with only limit and include test" =>
-                (await commands.RetryReceivedAsync(new InboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
+                (await commands.RetryReceivedAsync(new InboxQuery { IncludeTest = true, Limit = 10 }, Ct)).Failure,
             "inbox cancel with only limit and include test" =>
-                (await commands.CancelReceivedAsync(new InboxQuery(IncludeTest: true, Limit: 10), Ct)).Failure,
-            "outbox retry with limit 0" => (await commands.RetryOutgoingAsync(new OutboxQuery(Status: DeliveryStatus.Failed, Limit: 0), Ct)).Failure,
+                (await commands.CancelReceivedAsync(new InboxQuery { IncludeTest = true, Limit = 10 }, Ct)).Failure,
+            "outbox retry with limit 0" => (await commands.RetryOutgoingAsync(new OutboxQuery { Status = DeliveryStatus.Failed, Limit = 0 }, Ct)).Failure,
             "purge max count 0" => (await commands.PurgeAsync(Now, 0, Ct)).Failure,
             "purge max count 1" => (await commands.PurgeAsync(Now, 1, Ct)).Failure,
             "purge before now" => (await commands.PurgeAsync(Now, 10, Ct)).Failure,

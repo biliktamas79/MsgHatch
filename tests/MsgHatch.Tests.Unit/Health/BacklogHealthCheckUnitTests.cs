@@ -18,7 +18,7 @@ public sealed class BacklogHealthCheckUnitTests
 
     private static readonly MessageType _type = new("TestEvent");
     private static readonly MessageType _otherType = new("OtherTestEvent");
-    private static readonly TrafficQuery _pending = new(Status: DeliveryStatus.Pending, IncludeTest: true);
+    private static readonly TrafficQuery _pending = new() { Status = DeliveryStatus.Pending, IncludeTest = true };
 
     private readonly OutboxDispatchDoubles _doubles = new();
 
@@ -197,5 +197,13 @@ public sealed class BacklogHealthCheckUnitTests
     }
 
     private static MessageCount APendingRow(MessageType type, ChannelId? channel, int count, int dueSecondsAgo, bool test = false) =>
-        new(type, channel, DeliveryStatus.Pending, test, count, TestHost.Start.UtcDateTime.AddSeconds(-dueSecondsAgo));
+        new()
+        {
+            Type = type,
+            Channel = channel,
+            Status = DeliveryStatus.Pending,
+            Test = test,
+            Count = count,
+            OldestDueAtUtc = TestHost.Start.UtcDateTime.AddSeconds(-dueSecondsAgo),
+        };
 }

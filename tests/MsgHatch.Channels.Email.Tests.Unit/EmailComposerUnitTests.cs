@@ -109,8 +109,8 @@ public sealed class EmailComposerUnitTests
         // Assert
         Assert.Equal(
             [
-                EmailValue.Of(new EmailMessage([An(firstAddress)], "Subject u1", "<p>u1</p>", "Text u1")),
-                EmailValue.Of(new EmailMessage([An(secondAddress)], "Subject u2", "<p>u2</p>", "Text u2")),
+                EmailValue.Of(new EmailMessage { To = [An(firstAddress)], Subject = "Subject u1", HtmlBody = "<p>u1</p>", TextBody = "Text u1" }),
+                EmailValue.Of(new EmailMessage { To = [An(secondAddress)], Subject = "Subject u2", HtmlBody = "<p>u2</p>", TextBody = "Text u2" }),
             ],
             result.Value.Select(static email => EmailValue.Of(email.Value)));
     }
@@ -434,7 +434,13 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(route);
 
         // Assert
-        Assert.Equal(EmailValue.Of(new EmailMessage([An("client1@example.com")], "Subject u1", null, "Text u1")), EmailValue.Of(Assert.Single(result.Value).Value));
+        Assert.Equal(EmailValue.Of(new EmailMessage
+        {
+            To = [An("client1@example.com")],
+            Subject = "Subject u1",
+            HtmlBody = null,
+            TextBody = "Text u1",
+        }), EmailValue.Of(Assert.Single(result.Value).Value));
         Assert.DoesNotContain(_doubles.Renders, static render => render.Request.Kind == TemplatePartKind.Html);
     }
 
@@ -448,7 +454,13 @@ public sealed class EmailComposerUnitTests
         var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
 
         // Assert
-        Assert.Equal(EmailValue.Of(new EmailMessage([An("client1@example.com")], "Subject u1", "<p>u1</p>", null)), EmailValue.Of(Assert.Single(result.Value).Value));
+        Assert.Equal(EmailValue.Of(new EmailMessage
+        {
+            To = [An("client1@example.com")],
+            Subject = "Subject u1",
+            HtmlBody = "<p>u1</p>",
+            TextBody = null,
+        }), EmailValue.Of(Assert.Single(result.Value).Value));
     }
 
     [Fact]

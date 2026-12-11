@@ -115,7 +115,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        var query = new MessageTypeQuery(new MessageType("B"), User: new UserId("1"));
+        var query = new MessageTypeQuery { Type = new MessageType("B"), User = new UserId("1") };
         host.Manager.GetMessageTypesAsync(query, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success<IReadOnlyList<MessageTypeState>>([]));
 
         // Act
@@ -144,7 +144,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User, Limit: 1, After: Scenario.S2.Id);
+        var query = new SubscriptionQuery { User = new UserId("1"), Level = SubscriptionLevel.User, Limit = 1, After = Scenario.S2.Id };
         host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>())
             .Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S6], Next: Scenario.S6.Id)));
 
@@ -162,7 +162,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        var query = new SubscriptionQuery(User: new UserId("1"), Level: SubscriptionLevel.User);
+        var query = new SubscriptionQuery { User = new UserId("1"), Level = SubscriptionLevel.User };
         host.Manager.CountSubscriptionsAsync(query, Arg.Any<CancellationToken>())
             .Returns(EndpointHost.Success<IReadOnlyList<SubscriptionCount>>([new SubscriptionCount(new MessageType("B"), SubscriptionLevel.User, 1)]));
 
@@ -180,7 +180,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        var query = new SubscriptionQuery(new MessageType("B"), User: new UserId("1"), Level: SubscriptionLevel.User);
+        var query = new SubscriptionQuery { Type = new MessageType("B"), User = new UserId("1"), Level = SubscriptionLevel.User };
         host.Manager.GetSubscriptionsAsync(query, Arg.Any<CancellationToken>())
             .Returns(EndpointHost.Success(new SubscriptionPage([Scenario.S6, Scenario.S6], Next: null)));
 
@@ -275,7 +275,14 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        var draft = new SubscriptionDraft(SubscriptionOwner.ForUser(new UserId("1")), new MessageType("B"), SubscriptionKind.OptOut, null, null);
+        var draft = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(new UserId("1")),
+            Type = new MessageType("B"),
+            Kind = SubscriptionKind.OptOut,
+            Channel = null,
+            Settings = null,
+        };
         host.Manager.CreateAsync(draft, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(Scenario.S6));
 
         // Act
@@ -293,8 +300,14 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync(EndpointHost.WithSignedInUser);
-        var draft = new SubscriptionDraft(
-            SubscriptionOwner.ForUser(new UserId("1")), new MessageType("B"), SubscriptionKind.Channel, EmailChannel.Id, new EmailChannelSettings());
+        var draft = new SubscriptionDraft
+        {
+            Owner = SubscriptionOwner.ForUser(new UserId("1")),
+            Type = new MessageType("B"),
+            Kind = SubscriptionKind.Channel,
+            Channel = EmailChannel.Id,
+            Settings = new EmailChannelSettings(),
+        };
         host.Manager.GetSubscriptionAsync(Scenario.S6.Id, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(Scenario.S6));
         host.Manager.UpdateAsync(Scenario.S6.Id, 1, draft, Arg.Any<CancellationToken>()).Returns(EndpointHost.Success(Scenario.S6));
 

@@ -50,18 +50,18 @@ public sealed class DeliveryApiClientRequestsUnitTests
         await using var scope = provider.CreateAsyncScope();
         var queries = scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(_t1);
         var commands = scope.ServiceProvider.GetRequiredKeyedService<IDeliveryCommands>(_t1);
-        var failed = new OutboxQuery(Status: DeliveryStatus.Failed);
+        var failed = new OutboxQuery { Status = DeliveryStatus.Failed };
 
         // Act
         await queries.GetChannelsAsync(Ct);
-        await queries.GetTrafficAsync(new TrafficQuery(), Ct);
-        await queries.GetReceivedMessagesAsync(new InboxQuery(), Ct);
-        await queries.GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
+        await queries.GetTrafficAsync(new TrafficQuery {  }, Ct);
+        await queries.GetReceivedMessagesAsync(new InboxQuery {  }, Ct);
+        await queries.GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
         await queries.GetOutgoingMessageAsync(_id, Ct);
         await queries.GetReceivedContentAsync(_id, Ct);
         await queries.GetOutgoingContentAsync(_id, Ct);
-        await commands.RetryReceivedAsync(new InboxQuery(Status: DeliveryStatus.Failed), Ct);
-        await commands.CancelReceivedAsync(new InboxQuery(Status: DeliveryStatus.Pending), Ct);
+        await commands.RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct);
+        await commands.CancelReceivedAsync(new InboxQuery { Status = DeliveryStatus.Pending }, Ct);
         await commands.RetryOutgoingAsync(failed, Ct);
         await commands.CancelOutgoingAsync(failed, Ct);
 
@@ -95,9 +95,9 @@ public sealed class DeliveryApiClientRequestsUnitTests
         var due = _time.AddHours(9);
 
         // Act
-        await queries.GetTrafficAsync(new TrafficQuery(CreatedFromUtc: _time, CreatedToUtc: to), Ct);
-        await queries.GetReceivedMessagesAsync(new InboxQuery(CreatedFromUtc: _time, CreatedToUtc: to, DueBeforeUtc: due), Ct);
-        await queries.GetOutgoingMessagesAsync(new OutboxQuery(CreatedFromUtc: _time, CreatedToUtc: to, DueBeforeUtc: due), Ct);
+        await queries.GetTrafficAsync(new TrafficQuery { CreatedFromUtc = _time, CreatedToUtc = to }, Ct);
+        await queries.GetReceivedMessagesAsync(new InboxQuery { CreatedFromUtc = _time, CreatedToUtc = to, DueBeforeUtc = due }, Ct);
+        await queries.GetOutgoingMessagesAsync(new OutboxQuery { CreatedFromUtc = _time, CreatedToUtc = to, DueBeforeUtc = due }, Ct);
 
         // Assert
         Assert.Equal(
@@ -161,11 +161,11 @@ public sealed class DeliveryApiClientRequestsUnitTests
         // Act
         var error = row switch
         {
-            "traffic created from at created to" => (await queries.GetTrafficAsync(new TrafficQuery(_time, _time), Ct)).Failure,
-            "inbox limit 0" => (await queries.GetReceivedMessagesAsync(new InboxQuery(Limit: 0), Ct)).Failure,
-            "outbox ids 1001" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(Ids: DeliveryTestServices.Ids(1001)), Ct)).Failure,
-            "inbox retry with no filter" => (await commands.RetryReceivedAsync(new InboxQuery(IncludeTest: true), Ct)).Failure,
-            "outbox cancel with no filter" => (await commands.CancelOutgoingAsync(new OutboxQuery(Limit: 10), Ct)).Failure,
+            "traffic created from at created to" => (await queries.GetTrafficAsync(new TrafficQuery { CreatedFromUtc = _time, CreatedToUtc = _time }, Ct)).Failure,
+            "inbox limit 0" => (await queries.GetReceivedMessagesAsync(new InboxQuery { Limit = 0 }, Ct)).Failure,
+            "outbox ids 1001" => (await queries.GetOutgoingMessagesAsync(new OutboxQuery { Ids = DeliveryTestServices.Ids(1001) }, Ct)).Failure,
+            "inbox retry with no filter" => (await commands.RetryReceivedAsync(new InboxQuery { IncludeTest = true }, Ct)).Failure,
+            "outbox cancel with no filter" => (await commands.CancelOutgoingAsync(new OutboxQuery { Limit = 10 }, Ct)).Failure,
             "pause note 501" => await commands.PauseChannelAsync(TestChannel.Id, new string('n', 501), Ct),
             "pause of a tenant" => await tenant.PauseChannelAsync(TestChannel.Id, note: null, Ct),
             "resume of a tenant" => await tenant.ResumeChannelAsync(TestChannel.Id, Ct),
@@ -252,7 +252,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        var page = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
+        var page = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
 
         // Assert
         Assert.Equal((row, FailureTypes.SerializationFailed), (row, page.Failure?.Type));

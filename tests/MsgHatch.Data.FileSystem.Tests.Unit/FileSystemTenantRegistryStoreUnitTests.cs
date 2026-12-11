@@ -28,6 +28,21 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
             await File.ReadAllTextAsync(TenantFile("^north%2Ecom.json"), Ct));
     }
 
+    [Fact]
+    public async Task Serialize_TenantEntryOfTheGoldenSample_GivesTheSameJson()
+    {
+        // Arrange
+        var entry = ATenantEntry(North, displayName: "North shops", description: "The shops of the north");
+
+        // Act
+        await Store.SaveTenantAsync(entry, Ct);
+
+        // Assert
+        Assert.Equal(
+            """{"schemaVersion":1,"tenant":"north","displayName":"North shops","description":"The shops of the north","revision":1,"lastModifiedAtUtc":"2030-01-01T00:00:00Z"}""",
+            await File.ReadAllTextAsync(TenantFile("north.json"), Ct));
+    }
+
     [Theory]
     [MemberData(nameof(DeviceNameRows.EscapedNames), MemberType = typeof(DeviceNameRows))]
     public async Task SaveTenantAsync_TenantIdOfAWindowsDeviceName_WritesTheFileOfTheEscapedName_D493(string tenant, string expectedName)

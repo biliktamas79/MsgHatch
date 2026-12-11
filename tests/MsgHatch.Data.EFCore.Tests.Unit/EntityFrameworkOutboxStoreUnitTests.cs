@@ -137,7 +137,18 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         // Arrange
         var message = await AddAsync(AMessage(T1));
         _database.Execute($"UPDATE Outbox SET Tries = '[not json' WHERE Id = '{message.Delivery.Id:D}'");
-        var publishTry = new PublishTry(message.Delivery.Id, 1, Now, Now, PublishOutcome.Succeeded, "provider-1", null, null, null);
+        var publishTry = new PublishTry
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now,
+            Outcome = PublishOutcome.Succeeded,
+            ProviderMessageId = "provider-1",
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
 
         // Act
         var error = await Store.RecordTryAsync(message, publishTry, nextTryAtUtc: null, Ct);
@@ -186,7 +197,16 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
         // Arrange
         await AddAsync(AMessage(T1));
         await Store.SetChannelDownAsync(
-            new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance"), Ct);
+            new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Operator,
+                SinceUtc = Now,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = "maintenance",
+            }, Ct);
         _database.Execute("UPDATE ChannelState SET Reason = 'Unknown'");
 
         // Act
@@ -200,7 +220,16 @@ public sealed class EntityFrameworkOutboxStoreUnitTests : OutboxStoreTestsBase<E
     public async Task SetChannelUpAsync_DownChannel_WritesTheDurationOfTheDownStateAsWholeMilliseconds()
     {
         // Arrange
-        await Store.SetChannelDownAsync(new ChannelDown(TestChannel.Id, ChannelDownReason.Errors, Now, Now, 503, "Unavailable", Note: null), Ct);
+        await Store.SetChannelDownAsync(new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = Now,
+            NextCheckAtUtc = Now,
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        }, Ct);
 
         // Act
         await Store.SetChannelUpAsync(TestChannel.Id, reason: null, Now.AddMinutes(90), Ct);

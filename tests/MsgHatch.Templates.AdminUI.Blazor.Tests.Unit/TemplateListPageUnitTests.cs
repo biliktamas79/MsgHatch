@@ -167,7 +167,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Assert
         var row = Assert.Single(cut.FindAll("tr[data-row]"));
         Assert.Equal(["Requests", "en", "All companies", part, "Html", "1"], row.Children.SkipLast(1).Select(static cell => cell.TextContent));
-        Queries.Received(3).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(3).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         cut.Find("#msghatch-template-type").Change("Requests");
 
         // Assert
-        Queries.Received(1).GetTemplatesAsync(new TemplateQuery(Requests, "42"), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetTemplatesAsync(new TemplateQuery { Type = Requests, Scope = "42" }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -201,8 +201,8 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         Clock.Advance(TimeSpan.FromMilliseconds(500));
 
         // Assert
-        cut.WaitForAssertion(() => Queries.Received(1).GetTemplatesAsync(new TemplateQuery(null, lastText), Arg.Any<CancellationToken>()));
-        Queries.DidNotReceive().GetTemplatesAsync(new TemplateQuery(null, firstText), Arg.Any<CancellationToken>());
+        cut.WaitForAssertion(() => Queries.Received(1).GetTemplatesAsync(new TemplateQuery { Type = null, Scope = lastText }, Arg.Any<CancellationToken>()));
+        Queries.DidNotReceive().GetTemplatesAsync(new TemplateQuery { Type = null, Scope = firstText }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(("en hu", "hu"), (beforeThePause, LanguagesOf(cut))));
-        _ = Queries.Received(2).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
+        _ = Queries.Received(2).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -231,15 +231,15 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         const string lastCompany = "42";
         var earlier = new TaskCompletionSource<FailureOr<IReadOnlyList<TemplateEntry>>>();
         GivenTemplates();
-        Queries.GetTemplatesAsync(new TemplateQuery(null, earlierCompany), Arg.Any<CancellationToken>()).Returns(new ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>>(earlier.Task));
-        Queries.GetTemplatesAsync(new TemplateQuery(null, lastCompany), Arg.Any<CancellationToken>())
+        Queries.GetTemplatesAsync(new TemplateQuery { Type = null, Scope = earlierCompany }, Arg.Any<CancellationToken>()).Returns(new ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>>(earlier.Task));
+        Queries.GetTemplatesAsync(new TemplateQuery { Type = null, Scope = lastCompany }, Arg.Any<CancellationToken>())
             .Returns(Ok<IReadOnlyList<TemplateEntry>>([new TemplateEntry(Lookup(scope: lastCompany), 2)]));
         var cut = Render<TemplateListPage>();
 
         // Act
         cut.Find("#msghatch-template-company").Input(earlierCompany);
         Clock.Advance(TimeSpan.FromMilliseconds(500));
-        cut.WaitForAssertion(() => Queries.Received(1).GetTemplatesAsync(new TemplateQuery(null, earlierCompany), Arg.Any<CancellationToken>()));
+        cut.WaitForAssertion(() => Queries.Received(1).GetTemplatesAsync(new TemplateQuery { Type = null, Scope = earlierCompany }, Arg.Any<CancellationToken>()));
         cut.Find("#msghatch-template-company").Input(lastCompany);
         Clock.Advance(TimeSpan.FromMilliseconds(500));
         cut.WaitForAssertion(() => Assert.Equal([lastCompany], cut.FindAll("tr[data-row]").Select(static row => row.Children[2].TextContent)));
@@ -247,7 +247,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
 
         // Assert
         Assert.Equal([lastCompany], cut.FindAll("tr[data-row]").Select(static row => row.Children[2].TextContent));
-        _ = Queries.Received(1).GetTemplatesAsync(new TemplateQuery(null, lastCompany), Arg.Any<CancellationToken>());
+        _ = Queries.Received(1).GetTemplatesAsync(new TemplateQuery { Type = null, Scope = lastCompany }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -405,7 +405,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Assert
         Assert.Empty(cut.FindAll(".modal"));
         Commands.Received(1).DeleteTemplateAsync(company, Arg.Any<CancellationToken>());
-        Queries.Received(2).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(2).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -439,7 +439,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Assert
         Assert.Equal((AdminErrors.RejectedText, 1), (cut.Find("[data-list-body] > .alert-danger").TextContent, cut.FindAll("tr[data-row]").Count));
         Commands.Received(1).DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>());
-        Queries.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -472,7 +472,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
     private void AssertReadThePartsAndAllTemplatesOnce()
     {
         Queries.Received(1).GetTemplatePartsAsync(null, Arg.Any<CancellationToken>());
-        Queries.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
+        Queries.Received(1).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
     }
 
     private static string LanguagesOf(IRenderedComponent<TemplateListPage> cut) =>

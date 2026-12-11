@@ -249,7 +249,16 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     {
         // Arrange
         var message = await AddAsync(AMessage(T1));
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
         await Store.SetChannelDownAsync(down, Ct);
 
         // Act
@@ -266,7 +275,16 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     public async Task SetChannelDownAsync_Composite_AddsTheRowOnlyInTheStoreOfNoTenant()
     {
         // Arrange
-        var down = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+        var down = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
 
         // Act
         await Store.SetChannelDownAsync(down, Ct);
@@ -377,7 +395,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         Stores.TenantsError = new Failure(FailureTypes.Unavailable);
 
         // Act
-        var result = await Store.CountAsync(new TrafficQuery(), Ct);
+        var result = await Store.CountAsync(new TrafficQuery {  }, Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
@@ -406,11 +424,11 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         Stores.OutboxDispatchStores[T1] = failing;
 
         // Act
-        var result = await Store.CountAsync(new TrafficQuery(), Ct);
+        var result = await Store.CountAsync(new TrafficQuery {  }, Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
-        _ = failing.Received(1).CountAsync(new TrafficQuery(), Ct);
+        _ = failing.Received(1).CountAsync(new TrafficQuery {  }, Ct);
     }
 
     [Fact]
@@ -630,8 +648,18 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
     }
 
     private PublishTry ATry(OutgoingMessage message, PublishOutcome outcome) =>
-        new(message.Delivery.Id, message.Delivery.TryCount + 1, Now, Now, outcome, ProviderMessageId: null,
-            ErrorCode: outcome == PublishOutcome.Succeeded ? null : 503, ErrorName: outcome == PublishOutcome.Succeeded ? null : "Unavailable", ErrorMessage: null);
+        new()
+        {
+            OutgoingMessageId = message.Delivery.Id,
+            TryNumber = message.Delivery.TryCount + 1,
+            StartedAtUtc = Now,
+            FinishedAtUtc = Now,
+            Outcome = outcome,
+            ProviderMessageId = null,
+            ErrorCode = outcome == PublishOutcome.Succeeded ? null : 503,
+            ErrorName = outcome == PublishOutcome.Succeeded ? null : "Unavailable",
+            ErrorMessage = null,
+        };
 
     [Fact]
     public async Task CheckHealthAsync_FailedStoreOfATenant_GivesItsError()

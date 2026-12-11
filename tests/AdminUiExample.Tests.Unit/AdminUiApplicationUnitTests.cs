@@ -41,8 +41,8 @@ public sealed class AdminUiApplicationUnitTests
         // Act
         await Service<ISubscriptionQueries>(scope).GetChannelsAsync(ct);
         await Service<ISubscriptionCommands>(scope).DeleteAsync(id, ct);
-        await Service<IRoutingVerifier>(scope).VerifyAsync(new RoutingVerificationRequest([new UserId("1")], ["en"]), ct);
-        await Service<ITemplateQueries>(scope).GetTemplatesAsync(new TemplateQuery(), ct);
+        await Service<IRoutingVerifier>(scope).VerifyAsync(new RoutingVerificationRequest { TestUsers = [new UserId("1")], Languages = ["en"] }, ct);
+        await Service<ITemplateQueries>(scope).GetTemplatesAsync(new TemplateQuery {  }, ct);
         await Service<ITemplateCommands>(scope).DeleteTemplateAsync(new TemplateLookup(new MessageType("Requests"), "en", null, "subject", TemplatePartKind.PlainText), ct);
 
         // Assert
@@ -68,7 +68,7 @@ public sealed class AdminUiApplicationUnitTests
         var ct = TestContext.Current.CancellationToken;
 
         // Act
-        await Service<ITenantQueries>(scope).GetTenantsAsync(new TenantQuery(), ct);
+        await Service<ITenantQueries>(scope).GetTenantsAsync(new TenantQuery {  }, ct);
 
         // Assert
         Assert.Equal([("GET http://127.0.0.1:5080/api/tenants?limit=100", "Bearer " + _testToken)], handler.Requests);
@@ -315,7 +315,7 @@ public sealed class AdminUiApplicationUnitTests
         var ct = TestContext.Current.CancellationToken;
         await Service<ISubscriptionQueries>(scope).GetChannelsAsync(ct);
         await Service<ISubscriptionCommands>(scope).DeleteAsync(Guid.Parse("00000000-0000-0000-0000-000000000001"), ct);
-        await Service<ITemplateQueries>(scope).GetTemplatesAsync(new TemplateQuery(), ct);
+        await Service<ITemplateQueries>(scope).GetTemplatesAsync(new TemplateQuery {  }, ct);
         await Service<IRegistryQueries>(scope).GetMessageTypesAsync(ct);
         await Service<IDeliveryQueries>(scope).GetChannelsAsync(ct);
     }

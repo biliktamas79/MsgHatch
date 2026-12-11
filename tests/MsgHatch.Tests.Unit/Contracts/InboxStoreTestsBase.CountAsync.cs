@@ -20,14 +20,14 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T2));
 
         // Act
-        var counts = await TenantStore(T1).CountAsync(new TrafficQuery(IncludeTest: true), Ct);
+        var counts = await TenantStore(T1).CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
 
         // Assert
         Assert.Equal(
             [
-                new MessageCount(_type, Channel: null, DeliveryStatus.Pending, Test: false, 2, due),
-                new MessageCount(_type, Channel: null, DeliveryStatus.Pending, Test: true, 1, due),
-                new MessageCount(_type, Channel: null, DeliveryStatus.Done, Test: false, 1, null),
+                new MessageCount { Type = _type, Channel = null, Status = DeliveryStatus.Pending, Test = false, Count = 2, OldestDueAtUtc = due },
+                new MessageCount { Type = _type, Channel = null, Status = DeliveryStatus.Pending, Test = true, Count = 1, OldestDueAtUtc = due },
+                new MessageCount { Type = _type, Channel = null, Status = DeliveryStatus.Done, Test = false, Count = 1, OldestDueAtUtc = null },
             ],
             counts.Value.OrderBy(static count => count.Status).ThenBy(static count => count.Test));
     }
@@ -45,7 +45,12 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(With(AMessage(T1), delivery => delivery with { CreatedAtUtc = Now.AddDays(-2) }));
 
         // Act
-        var counts = await TenantStore(T1).CountAsync(new TrafficQuery(CreatedFromUtc: Now.AddDays(-1), Status: status, IncludeTest: includeTest), Ct);
+        var counts = await TenantStore(T1).CountAsync(new TrafficQuery
+        {
+            CreatedFromUtc = Now.AddDays(-1),
+            Status = status,
+            IncludeTest = includeTest,
+        }, Ct);
 
         // Assert
         Assert.Equal(expected, counts.Value.Sum(static count => count.Count));

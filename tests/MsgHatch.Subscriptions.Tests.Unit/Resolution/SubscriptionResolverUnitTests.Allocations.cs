@@ -25,11 +25,16 @@ public sealed partial class SubscriptionResolverUnitTests
             ASubscription(SubscriptionOwner.Default, SubscriptionKind.Channel, new EmailChannelSettings()),
             ASubscription(SubscriptionOwner.ForCompany(acme), SubscriptionKind.OptOut, settings: null),
         ];
-        IReadOnlyList<CompanyProfile> companies = [new(acme, "hu", new Dictionary<ChannelId, string>())];
+        IReadOnlyList<CompanyProfile> companies = [new() { Id = acme, DefaultLanguage = "hu", Addresses = new Dictionary<ChannelId, string>() }];
         UserProfile[] users =
         [
-            .. Enumerable.Range(1, 100).Select(user => new UserProfile(
-                new UserId($"{user}"), acme, "en", new Dictionary<ChannelId, string> { [EmailChannel.Id] = $"client{user}@example.com" })),
+            .. Enumerable.Range(1, 100).Select(user => new UserProfile
+            {
+                Id = new UserId($"{user}"),
+                Company = acme,
+                UiLanguage = "en",
+                Addresses = new Dictionary<ChannelId, string> { [EmailChannel.Id] = $"client{user}@example.com" },
+            }),
         ];
         var oneUser = NotificationScope.ForUsers((UserId[])[users[0].Id]);
         var hundredUsers = NotificationScope.ForUsers((UserId[])[.. users.Select(static user => user.Id)]);

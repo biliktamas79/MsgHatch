@@ -18,9 +18,9 @@ public sealed class PublicRecordsUnitTests
     {
         { "message page", new MessagePage<string>(["a", "b"], null), new MessagePage<string>(["a", "b"], null) },
         { "claim result", new ClaimResult<string>(["a"], null), new ClaimResult<string>(["a"], null) },
-        { "inbox query", new InboxQuery(Ids: [_id]), new InboxQuery(Ids: [_id]) },
+        { "inbox query", new InboxQuery { Ids = [_id] }, new InboxQuery { Ids = [_id] } },
         { "notification result", new NotificationResult(1, 1, [new Failure(FailureTypes.Conflict, "conflict")]), new NotificationResult(1, 1, [new Failure(FailureTypes.Conflict, "conflict")]) },
-        { "traffic scope", new TrafficScope("t", true, ["c"]), new TrafficScope("t", true, ["c"]) },
+        { "traffic scope", new TrafficScope { Tenant = "t", CanWatchTenant = true, Companies = ["c"] }, new TrafficScope { Tenant = "t", CanWatchTenant = true, Companies = ["c"] } },
         { "traffic second", Second(), Second() },
     };
 
@@ -49,5 +49,19 @@ public sealed class PublicRecordsUnitTests
     }
 
     private static TrafficSecond Second() =>
-        new("t", null, TestHost.Start.UtcDateTime, [new ReceivedTraffic("A", false, 1, 0)], [new OutgoingTraffic("A", "Email", PublishOutcome.Succeeded, false, 1)]);
+        new()
+        {
+            Tenant = "t",
+            Company = null,
+            SecondUtc = TestHost.Start.UtcDateTime,
+            Received = [new ReceivedTraffic { MessageType = "A", Test = false, Processed = 1, FailedTries = 0 }],
+            Outgoing = [new OutgoingTraffic
+        {
+            MessageType = "A",
+            Channel = "Email",
+            Outcome = PublishOutcome.Succeeded,
+            Test = false,
+            Tries = 1,
+        }],
+        };
 }

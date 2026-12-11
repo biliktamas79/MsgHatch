@@ -63,7 +63,12 @@ public sealed class ConsumerDirectory(TenantKey key, IOptions<SqliteStoreOptions
             await using var command = Command(connection, "SELECT Id, DefaultLanguage, AdminEmail FROM Companies WHERE TenantId = $tenant AND Id = $id");
             command.Parameters.AddWithValue("$id", id);
             await using var reader = await command.ExecuteReaderAsync(ct);
-            return await reader.ReadAsync(ct) ? new CompanyProfile(CompanyId.From(reader.GetInt32(0)), reader.GetString(1), AddressesOf(reader, 2)) : null;
+            return await reader.ReadAsync(ct) ? new CompanyProfile
+            {
+                Id = CompanyId.From(reader.GetInt32(0)),
+                DefaultLanguage = reader.GetString(1),
+                Addresses = AddressesOf(reader, 2),
+            } : null;
         }, ct);
     }
 
@@ -141,7 +146,13 @@ public sealed class ConsumerDirectory(TenantKey key, IOptions<SqliteStoreOptions
             while (await reader.ReadAsync(ct))
             {
                 var companyId = reader.IsDBNull(1) ? (CompanyId?)null : CompanyId.From(reader.GetInt32(1));
-                users.Add(new UserProfile(UserId.From(reader.GetInt32(0)), companyId, UiLanguage: null, ReadOnlyDictionary<ChannelId, string>.Empty));
+                users.Add(new UserProfile
+                {
+                    Id = UserId.From(reader.GetInt32(0)),
+                    Company = companyId,
+                    UiLanguage = null,
+                    Addresses = ReadOnlyDictionary<ChannelId, string>.Empty,
+                });
             }
 
             return users;

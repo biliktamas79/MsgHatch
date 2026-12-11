@@ -270,7 +270,16 @@ public sealed partial class OutboxDispatcherUnitTests
     public async Task RunAsync_DownStateOfTheReasonOperator_ChecksNothingWhileAnHourPassesAndClaimsAtOnceOnASignal()
     {
         // Arrange
-        var paused = new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, _doubles.Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, "maintenance");
+        var paused = new ChannelDown
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Operator,
+            SinceUtc = _doubles.Now,
+            NextCheckAtUtc = null,
+            ErrorCode = null,
+            ErrorName = null,
+            Note = "maintenance",
+        };
         _doubles.ClaimsGive(TestChannel.Id, ClaimDown(paused));
         await using var provider = BuildWithTheDownOptions(TestTransports.For(TestChannel.Id));
         await using var running = new RunningLoop(provider.GetRequiredService<IOutboxDispatcher>().RunAsync);
@@ -319,7 +328,16 @@ public sealed partial class OutboxDispatcherUnitTests
         var message = TestMessages.AnOutgoingMessage(delivery: TestMessages.ADeliveryState() with { ExpiresAtUtc = _doubles.Now.AddMinutes(5) });
         await store.For(TenantKey.None).AddAsync([message], Ct);
         await store.SetChannelDownAsync(
-            new ChannelDown(TestChannel.Id, ChannelDownReason.Operator, _doubles.Now, NextCheckAtUtc: null, ErrorCode: null, ErrorName: null, Note: null), Ct);
+            new ChannelDown
+            {
+                Channel = TestChannel.Id,
+                Reason = ChannelDownReason.Operator,
+                SinceUtc = _doubles.Now,
+                NextCheckAtUtc = null,
+                ErrorCode = null,
+                ErrorName = null,
+                Note = null,
+            }, Ct);
         var transport = TestTransports.For(TestChannel.Id);
         var services = TestHost.CreateServices(_doubles.Time);
         services.AddMsgHatch().AddTestChannel().UseOutboxStore((_, key) => store.For(key)).UseOutboxDispatchStore(_ => store).UseTransport(_ => transport);
@@ -339,7 +357,16 @@ public sealed partial class OutboxDispatcherUnitTests
     }
 
     private ChannelDown ADownState(DateTime nextCheckAtUtc) =>
-        new(TestChannel.Id, ChannelDownReason.Errors, _doubles.Now, nextCheckAtUtc, 503, "Unavailable", Note: null);
+        new()
+        {
+            Channel = TestChannel.Id,
+            Reason = ChannelDownReason.Errors,
+            SinceUtc = _doubles.Now,
+            NextCheckAtUtc = nextCheckAtUtc,
+            ErrorCode = 503,
+            ErrorName = "Unavailable",
+            Note = null,
+        };
 
     private ChannelDown[] SetDownStates() =>
         [.. _doubles.Store.ReceivedCalls()

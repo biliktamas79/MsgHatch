@@ -30,7 +30,18 @@ public class TrafficPerfTests
     [GlobalSetup]
     public void Setup()
     {
-        _try = new PublishTry(_message.Delivery.Id, 1, DateTime.UnixEpoch, DateTime.UnixEpoch, PublishOutcome.Succeeded, null, null, null, null);
+        _try = new PublishTry
+        {
+            OutgoingMessageId = _message.Delivery.Id,
+            TryNumber = 1,
+            StartedAtUtc = DateTime.UnixEpoch,
+            FinishedAtUtc = DateTime.UnixEpoch,
+            Outcome = PublishOutcome.Succeeded,
+            ProviderMessageId = null,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
         _withTraffic = Build(traffic: true);
         _withNoTraffic = Build(traffic: false);
         _counted = _withTraffic.GetRequiredService<IOutboxDispatchStore>();
@@ -71,9 +82,19 @@ public class TrafficPerfTests
     private static OutgoingMessage<PerfEnvelope> MessageOf() =>
         new(
             SchemaVersion: 1,
-            new DeliveryState(
-                Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 0, MaxTryCount: 8, DateTime.UnixEpoch, LastTryAtUtc: null,
-                NextTryAtUtc: DateTime.UnixEpoch, LeaseUntilUtc: null, ExpiresAtUtc: null, LastError: null),
+            new DeliveryState
+            {
+                Id = Guid.NewGuid(),
+                Status = DeliveryStatus.Pending,
+                TryCount = 0,
+                MaxTryCount = 8,
+                CreatedAtUtc = DateTime.UnixEpoch,
+                LastTryAtUtc = null,
+                NextTryAtUtc = DateTime.UnixEpoch,
+                LeaseUntilUtc = null,
+                ExpiresAtUtc = null,
+                LastError = null,
+            },
             SourceMessageId: Guid.NewGuid(), Tenant: new TenantId("north"), PerfChannel.Type, PerfChannel.Id,
             new DeliveryTarget(DeliveryTargetKind.Company, "100"), "Perf:PerfEnvelope", ContentVersion: 1, MessageFlags.None,
             TraceParent: null, Trace: null, new PerfEnvelope("Your order is on its way."));

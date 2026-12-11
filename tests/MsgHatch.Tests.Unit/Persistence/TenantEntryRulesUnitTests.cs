@@ -30,7 +30,14 @@ public sealed class TenantEntryRulesUnitTests
     public void Check_Entry_GivesValidationFailedOnlyForAnEntryThatBreaksARule(string row, string? displayName, string? description, int revision, bool valid)
     {
         // Arrange
-        var entry = new TenantEntry(new TenantId("north"), displayName, description, revision, TestHost.Start.UtcDateTime);
+        var entry = new TenantEntry
+        {
+            Tenant = new TenantId("north"),
+            DisplayName = displayName,
+            Description = description,
+            Revision = revision,
+            LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+        };
 
         // Act
         var error = TenantEntryRules.Check(entry);
@@ -43,7 +50,14 @@ public sealed class TenantEntryRulesUnitTests
     public void Check_EntryOfTheDefaultTenant_GivesValidationFailed()
     {
         // Arrange
-        var entry = new TenantEntry(default, "North", null, 0, TestHost.Start.UtcDateTime); // default(TenantId)
+        var entry = new TenantEntry
+        {
+            Tenant = default,
+            DisplayName = "North",
+            Description = null,
+            Revision = 0,
+            LastModifiedAtUtc = TestHost.Start.UtcDateTime,
+        }; // default(TenantId)
 
         // Act
         var error = TenantEntryRules.Check(entry);
@@ -75,7 +89,7 @@ public sealed class TenantEntryRulesUnitTests
     public void Check_QueryLimit_GivesValidationFailedOutside1To500(int limit, bool valid)
     {
         // Arrange
-        var query = new TenantQuery(limit);
+        var query = new TenantQuery { Limit = limit };
 
         // Act
         var error = TenantEntryRules.Check(query);
@@ -88,7 +102,7 @@ public sealed class TenantEntryRulesUnitTests
     public void Check_QueryAfterTheDefaultId_GivesValidationFailed()
     {
         // Arrange
-        var query = new TenantQuery(After: default(TenantId)); // an id with no text
+        var query = new TenantQuery { After = default(TenantId) }; // an id with no text
 
         // Act
         var error = TenantEntryRules.Check(query);

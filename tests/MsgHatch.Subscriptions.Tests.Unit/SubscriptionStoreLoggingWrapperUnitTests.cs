@@ -149,7 +149,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         // Arrange
         var inner = AStore(error: null);
         await using var provider = BuildWith(inner);
-        var query = new SubscriptionQuery(new MessageType("A"), new CompanyId("100"), new UserId("1"));
+        var query = new SubscriptionQuery { Type = new MessageType("A"), Company = new CompanyId("100"), User = new UserId("1") };
 
         // Act
         await CallWithQueryAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation, query);
@@ -166,7 +166,7 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
         // Arrange
         var inner = AStore(new Failure(FailureTypes.Unavailable));
         await using var provider = BuildWith(inner);
-        var query = new SubscriptionQuery(new MessageType("A"), new CompanyId("100"), new UserId("1"));
+        var query = new SubscriptionQuery { Type = new MessageType("A"), Company = new CompanyId("100"), User = new UserId("1") };
 
         // Act
         await CallWithQueryAsync(provider.GetRequiredKeyedService<ISubscriptionStore>(_t1), operation, query);
@@ -319,8 +319,8 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
     private static async Task<(object? Value, Failure? Failure)> CallAsync(ISubscriptionStore store, string operation) => operation switch
     {
         "FindForDelivery" => Of(await store.FindForDeliveryAsync(new MessageType("A"), _companies, _users, Ct)),
-        "Query" => Of(await store.QueryAsync(new SubscriptionQuery(), Ct)),
-        "Count" => Of(await store.CountAsync(new SubscriptionQuery(), Ct)),
+        "Query" => Of(await store.QueryAsync(new SubscriptionQuery {  }, Ct)),
+        "Count" => Of(await store.CountAsync(new SubscriptionQuery {  }, Ct)),
         "Get" => Of(await store.GetAsync(_subscription.Id, Ct)),
         "Add" => (null, await store.AddAsync(_subscription, Ct)),
         "Update" => (null, await store.UpdateAsync(_subscription with { Revision = 2 }, 1, Ct)),
@@ -335,10 +335,10 @@ public sealed class SubscriptionStoreLoggingWrapperUnitTests
                 await inner.Received(1).FindForDeliveryAsync(new MessageType("A"), _companies, _users, Ct);
                 break;
             case "Query":
-                await inner.Received(1).QueryAsync(new SubscriptionQuery(), Ct);
+                await inner.Received(1).QueryAsync(new SubscriptionQuery {  }, Ct);
                 break;
             case "Count":
-                await inner.Received(1).CountAsync(new SubscriptionQuery(), Ct);
+                await inner.Received(1).CountAsync(new SubscriptionQuery {  }, Ct);
                 break;
             case "Get":
                 await inner.Received(1).GetAsync(_subscription.Id, Ct);

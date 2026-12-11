@@ -1,19 +1,35 @@
 namespace MsgHatch.Domain.Delivery;
 
 /// <summary>One try to publish an outgoing message, with its outcome. All times are UTC.</summary>
-/// <param name="OutgoingMessageId">The id of the outgoing message.</param>
-/// <param name="TryNumber">The number of the try. The first try has the number 1.</param>
-/// <param name="StartedAtUtc">The start time of the try.</param>
-/// <param name="FinishedAtUtc">The finish time of the try.</param>
-/// <param name="Outcome">The outcome.</param>
-/// <param name="ProviderMessageId">The message id of the provider for a success, or null.</param>
-/// <param name="ErrorCode">The code of the error type, or null.</param>
-/// <param name="ErrorName">The name of the error type, or null.</param>
-/// <param name="ErrorMessage">The text of the error, or null.</param>
-public sealed record PublishTry(
-    Guid OutgoingMessageId, int TryNumber, DateTime StartedAtUtc, DateTime FinishedAtUtc,
-    PublishOutcome Outcome, string? ProviderMessageId, int? ErrorCode, string? ErrorName, string? ErrorMessage)
+public sealed record PublishTry
 {
+    /// <summary>The id of the outgoing message.</summary>
+    public required Guid OutgoingMessageId { get; init; }
+
+    /// <summary>The number of the try. The first try has the number 1.</summary>
+    public required int TryNumber { get; init; }
+
+    /// <summary>The start time of the try.</summary>
+    public required DateTime StartedAtUtc { get; init; }
+
+    /// <summary>The finish time of the try.</summary>
+    public required DateTime FinishedAtUtc { get; init; }
+
+    /// <summary>The outcome.</summary>
+    public required PublishOutcome Outcome { get; init; }
+
+    /// <summary>The message id of the provider for a success, or null.</summary>
+    public required string? ProviderMessageId { get; init; }
+
+    /// <summary>The code of the error type, or null.</summary>
+    public required int? ErrorCode { get; init; }
+
+    /// <summary>The name of the error type, or null.</summary>
+    public required string? ErrorName { get; init; }
+
+    /// <summary>The text of the error, or null.</summary>
+    public required string? ErrorMessage { get; init; }
+
     /// <summary>The text of the reply of the provider for a success, with no status code, or null (D409).</summary>
     public string? ProviderResponse { get; init; }
 
@@ -43,7 +59,18 @@ public sealed record PublishTry(
     /// <param name="nowUtc">The time of the cancel.</param>
     /// <returns>The try.</returns>
     public static PublishTry Cancel(Guid outgoingMessageId, int tryNumber, DateTime nowUtc) =>
-        new(outgoingMessageId, tryNumber, nowUtc, nowUtc, PublishOutcome.Cancelled, ProviderMessageId: null, ErrorCode: null, ErrorName: null, ErrorMessage: null);
+        new()
+        {
+            OutgoingMessageId = outgoingMessageId,
+            TryNumber = tryNumber,
+            StartedAtUtc = nowUtc,
+            FinishedAtUtc = nowUtc,
+            Outcome = PublishOutcome.Cancelled,
+            ProviderMessageId = null,
+            ErrorCode = null,
+            ErrorName = null,
+            ErrorMessage = null,
+        };
 
     /// <summary>
     /// Gives the <c>LastError</c> text of this try: <c>{ErrorName}: {ErrorMessage}</c>, only the error name when the try

@@ -96,9 +96,19 @@ public sealed class PerfOutboxStore : IOutboxStore, IOutboxDispatchStore
     private static OutgoingMessage<PerfEnvelope> MessageOf(int user, DateTime leaseUntilUtc, string? traceParent) =>
         new(
             SchemaVersion: 1,
-            new DeliveryState(
-                Guid.NewGuid(), DeliveryStatus.Pending, TryCount: 0, MaxTryCount: 8, DateTime.UnixEpoch, LastTryAtUtc: null,
-                NextTryAtUtc: leaseUntilUtc, leaseUntilUtc, ExpiresAtUtc: null, LastError: null),
+            new DeliveryState
+            {
+                Id = Guid.NewGuid(),
+                Status = DeliveryStatus.Pending,
+                TryCount = 0,
+                MaxTryCount = 8,
+                CreatedAtUtc = DateTime.UnixEpoch,
+                LastTryAtUtc = null,
+                NextTryAtUtc = leaseUntilUtc,
+                LeaseUntilUtc = leaseUntilUtc,
+                ExpiresAtUtc = null,
+                LastError = null,
+            },
             SourceMessageId: Guid.NewGuid(), Tenant: null, PerfChannel.Type, PerfChannel.Id, new DeliveryTarget(DeliveryTargetKind.User, $"u{user}"),
             "Perf:PerfEnvelope", ContentVersion: 1, MessageFlags.None, traceParent, Trace: null, new PerfEnvelope("Your order is on its way."));
 }

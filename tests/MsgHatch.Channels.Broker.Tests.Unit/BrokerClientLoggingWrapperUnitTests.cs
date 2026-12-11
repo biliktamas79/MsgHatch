@@ -234,9 +234,15 @@ public sealed class BrokerClientLoggingWrapperUnitTests
     }
 
     private static BrokerPublish APublish() =>
-        new(
-            Guid.NewGuid(), Tenant: null, BrokerMessages.ContentType, new TestPayload(_payloadText), BrokerTestJsonContext.Default.TestPayload,
-            new Dictionary<string, string> { ["x-copy-to"] = _headerValue });
+        new()
+        {
+            MessageId = Guid.NewGuid(),
+            Tenant = null,
+            ContentType = BrokerMessages.ContentType,
+            Payload = new TestPayload(_payloadText),
+            PayloadJson = BrokerTestJsonContext.Default.TestPayload,
+            Headers = new Dictionary<string, string> { ["x-copy-to"] = _headerValue },
+        };
 
     private static IBrokerClient AClient(FailureOr<PublishReceipt> result)
     {

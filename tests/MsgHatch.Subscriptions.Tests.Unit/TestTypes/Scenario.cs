@@ -18,8 +18,8 @@ public static class Scenario
 
     public static readonly IReadOnlyList<CompanyProfile> Companies =
     [
-        new(Acme, "hu", new Dictionary<ChannelId, string> { [EmailChannel.Id] = "admin@acme.example" }),
-        new(Globex, "en", new Dictionary<ChannelId, string>()),
+        new() { Id = Acme, DefaultLanguage = "hu", Addresses = new Dictionary<ChannelId, string> { [EmailChannel.Id] = "admin@acme.example" } },
+        new() { Id = Globex, DefaultLanguage = "en", Addresses = new Dictionary<ChannelId, string>() },
     ];
 
     public static readonly IReadOnlyList<UserProfile> Users =
@@ -112,9 +112,13 @@ public static class Scenario
     }
 
     private static UserProfile User(string id, CompanyId? company, string uiLanguage, string? email) =>
-        new(
-            new UserId(id), company, uiLanguage,
-            email is null ? new Dictionary<ChannelId, string>() : new Dictionary<ChannelId, string> { [EmailChannel.Id] = email });
+        new()
+        {
+            Id = new UserId(id),
+            Company = company,
+            UiLanguage = uiLanguage,
+            Addresses = email is null ? new Dictionary<ChannelId, string>() : new Dictionary<ChannelId, string> { [EmailChannel.Id] = email },
+        };
 
     private static Subscription Default(int label, string type, ChannelId channel, ChannelSettings settings) =>
         Of(label, SubscriptionOwner.Default, type, channel, settings);

@@ -30,7 +30,7 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test | _laterFlag));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new InboxQuery(IncludeTest: false), Ct);
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery { IncludeTest = false }, Ct);
 
         // Assert
         Assert.Equal(
@@ -46,10 +46,10 @@ public abstract partial class InboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test | _laterFlag, nextTryAtUtc: due));
 
         // Act
-        var counts = await TenantStore(T1).CountAsync(new TrafficQuery(IncludeTest: true), Ct);
+        var counts = await TenantStore(T1).CountAsync(new TrafficQuery { IncludeTest = true }, Ct);
 
         // Assert
-        Assert.Equal([new MessageCount(_type, Channel: null, DeliveryStatus.Pending, Test: true, 1, due)], counts.Value);
+        Assert.Equal([new MessageCount { Type = _type, Channel = null, Status = DeliveryStatus.Pending, Test = true, Count = 1, OldestDueAtUtc = due }], counts.Value);
     }
 
     [Fact]

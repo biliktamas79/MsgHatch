@@ -46,7 +46,17 @@ public sealed record RegistryChannelResponse(
             : Name is null ? WireValues.Invalid($"The channel {Id} of the response must have a name, not null.")
             : current is { IsFailure: true } ? current.Value.Failure
             : entry is { IsFailure: true } ? entry.Value.Failure
-            : new RegistryChannel(id.Value, Name, Description, Features, Enabled, Revision, current?.Value, entry?.Value);
+            : new RegistryChannel
+            {
+                Id = id.Value,
+                Name = Name,
+                Description = Description,
+                Features = Features,
+                Enabled = Enabled,
+                Revision = Revision,
+                Current = current?.Value,
+                Entry = entry?.Value,
+            };
     }
 }
 
@@ -75,7 +85,16 @@ public sealed record ChannelDownResponse(
     /// <summary>Gives the down state of the body for its channel.</summary>
     /// <param name="channel">The channel of the body that holds this body.</param>
     /// <returns>The down state.</returns>
-    public ChannelDown ToDown(ChannelId channel) => new(channel, Reason, SinceUtc, NextCheckAtUtc, ErrorCode, ErrorName, Note);
+    public ChannelDown ToDown(ChannelId channel) => new()
+    {
+        Channel = channel,
+        Reason = Reason,
+        SinceUtc = SinceUtc,
+        NextCheckAtUtc = NextCheckAtUtc,
+        ErrorCode = ErrorCode,
+        ErrorName = ErrorName,
+        Note = Note,
+    };
 }
 
 /// <summary>One state row in the body of <c>GET {prefix}/channels/{channel}/history</c> (D277, D278).</summary>
@@ -116,9 +135,20 @@ public sealed record ChannelStateResponse(
         var channel = WireValues.ChannelOf(Channel);
         return channel.IsFailure ? channel.Failure
             : Kind == ChannelStateKind.Down && Reason is null ? WireValues.Invalid($"A Down state row must have a reason, not null. The row {Version} of the channel {Channel} has none.")
-            : new ChannelState(
-                channel.Value, Version, Kind, SinceUtc, PreviousKind,
-                PreviousDurationMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null, Reason, NextCheckAtUtc, ErrorCode, ErrorName, Note);
+            : new ChannelState
+            {
+                Channel = channel.Value,
+                Version = Version,
+                Kind = Kind,
+                SinceUtc = SinceUtc,
+                PreviousKind = PreviousKind,
+                PreviousDuration = PreviousDurationMs is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : null,
+                Reason = Reason,
+                NextCheckAtUtc = NextCheckAtUtc,
+                ErrorCode = ErrorCode,
+                ErrorName = ErrorName,
+                Note = Note,
+            };
     }
 }
 
@@ -190,7 +220,17 @@ public sealed partial record RegistryMessageTypeResponse(
         var entry = Entry?.ToEntry();
         return (type.Failure ?? channels.Failure ?? disabled.Failure ?? entry?.Failure) is { } invalid
             ? invalid
-            : new RegistryMessageType(type.Value, DisplayName, Description, channels.Value, Enabled, disabled.Value, Revision, entry?.Value);
+            : new RegistryMessageType
+            {
+                Type = type.Value,
+                DisplayName = DisplayName,
+                Description = Description,
+                Channels = channels.Value,
+                Enabled = Enabled,
+                DisabledChannels = disabled.Value,
+                Revision = Revision,
+                Entry = entry?.Value,
+            };
     }
 }
 

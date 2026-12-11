@@ -126,7 +126,7 @@
 
     private IDeliveryCommands Commands => Services.GetRequiredKeyedService<IDeliveryCommands>(TenantKey.None);
 
-    private OutboxQuery OneMessage => new(Ids: [Id], IncludeTest: true);
+    private OutboxQuery OneMessage => new() { Ids = [Id], IncludeTest = true };
 
     /// <inheritdoc />
     protected override Task OnParametersSetAsync()

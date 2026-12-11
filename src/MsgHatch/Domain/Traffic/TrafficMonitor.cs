@@ -62,8 +62,12 @@ internal sealed class TrafficMonitor(
                 .. _tenants
                     .OrderBy(static pair => pair.Key.Tenant is null)
                     .ThenBy(static pair => pair.Key.Tenant?.Value, StringComparer.Ordinal)
-                    .Select(static pair => new TrafficScope(
-                        pair.Key.Tenant?.Value, CanWatchTenant: true, [.. pair.Value.Companies.Order(StringComparer.Ordinal)])),
+                    .Select(static pair => new TrafficScope
+                    {
+                        Tenant = pair.Key.Tenant?.Value,
+                        CanWatchTenant = true,
+                        Companies = [.. pair.Value.Companies.Order(StringComparer.Ordinal)],
+                    }),
             ];
             return ValueTask.FromResult<FailureOr<IReadOnlyList<TrafficScope>>>(FailureOr<IReadOnlyList<TrafficScope>>.ForValue(scopes));
         }
@@ -225,16 +229,27 @@ internal sealed class TrafficMonitor(
     }
 
     private static TrafficSecond ScopeSecond(TenantKey tenant, string? company, TenantSecond second) =>
-        new(tenant.Tenant?.Value, company, second.SecondUtc, company is null ? second.Received : [],
-            OutgoingOf(company is null ? second.Tries : second.Tries.Where(row => row.Company == company)));
+        new()
+        {
+            Tenant = tenant.Tenant?.Value,
+            Company = company,
+            SecondUtc = second.SecondUtc,
+            Received = company is null ? second.Received : [],
+            Outgoing = OutgoingOf(company is null ? second.Tries : second.Tries.Where(row => row.Company == company)),
+        };
 
     private static ReceivedTraffic[] ReceivedOf(TrafficSnapshot snapshot, TenantKey tenant) =>
     [
         .. snapshot.Received
             .Where(count => count.Key.Tenant == tenant)
             .GroupBy(static count => (count.Key.MessageType, count.Key.Test))
-            .Select(static group => new ReceivedTraffic(
-                group.Key.MessageType, group.Key.Test, group.Sum(static count => count.Processed), group.Sum(static count => count.FailedTries)))
+            .Select(static group => new ReceivedTraffic
+            {
+                MessageType = group.Key.MessageType,
+                Test = group.Key.Test,
+                Processed = group.Sum(static count => count.Processed),
+                FailedTries = group.Sum(static count => count.FailedTries),
+            })
             .OrderBy(static row => row.MessageType, StringComparer.Ordinal).ThenBy(static row => row.Test),
     ];
 
@@ -242,7 +257,14 @@ internal sealed class TrafficMonitor(
     [
         .. tries
             .GroupBy(static row => (row.MessageType, row.Channel, row.Outcome, row.Test))
-            .Select(static group => new OutgoingTraffic(group.Key.MessageType, group.Key.Channel, group.Key.Outcome, group.Key.Test, group.Sum(static row => row.Tries)))
+            .Select(static group => new OutgoingTraffic
+            {
+                MessageType = group.Key.MessageType,
+                Channel = group.Key.Channel,
+                Outcome = group.Key.Outcome,
+                Test = group.Key.Test,
+                Tries = group.Sum(static row => row.Tries),
+            })
             .OrderBy(static row => row.MessageType, StringComparer.Ordinal)
             .ThenBy(static row => row.Channel, StringComparer.Ordinal)
             .ThenBy(static row => row.Outcome)

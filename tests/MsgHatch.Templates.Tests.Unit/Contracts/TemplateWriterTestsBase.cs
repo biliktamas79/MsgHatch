@@ -186,7 +186,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
         ];
 
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Type), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Type = Type }, Ct);
 
         // Assert
         Assert.Equal([saved[2], saved[3], saved[1], saved[0]], entries.Value);
@@ -201,7 +201,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
         await Store.SaveAsync(ALookup(), "No company", 0, Ct);
 
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Type, "acme"), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Type = Type, Scope = "acme" }, Ct);
 
         // Assert
         Assert.Equal([company.Value], entries.Value);
@@ -216,7 +216,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
         await Store.DeleteAsync(ALookup("hu"), Ct);
 
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Type), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Type = Type }, Ct);
 
         // Assert
         Assert.Equal([kept.Value], entries.Value);
@@ -226,7 +226,7 @@ public abstract class TemplateWriterTestsBase<TStore>(TStore store)
     public async Task ListAsync_TypeWithNoTemplate_GivesNoEntry()
     {
         // Act
-        var entries = await Store.ListAsync(new TemplateQuery(Type), Ct);
+        var entries = await Store.ListAsync(new TemplateQuery { Type = Type }, Ct);
 
         // Assert
         Assert.Empty(entries.Value);
