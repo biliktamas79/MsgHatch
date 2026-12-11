@@ -33,7 +33,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
             ["2030-01-01 10:00:05 UTC", "Requests", "Email", "User 1", "3 / 8", "Timeout of the provider", "View"],
             cells.Where(static (_, index) => index != 1).Select(SpacedTextOf));
         Assert.Equal(["Failed", "Test"], cells[1].QuerySelectorAll(".badge").Select(static badge => badge.TextContent));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -51,7 +51,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.True(cut.Find("[data-status]").ClassList.Contains(badgeClass));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(("Failed", 0), (cut.Find("[data-status]").TextContent, cut.FindAll("[data-test]").Count));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal("msghatch/outbox/00000000-0000-0000-0000-000000000001", cut.Find("[data-action=view]").GetAttribute("href"));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         Assert.Equal(
             ("There are no outgoing messages.", true),
             (cut.Find("[data-state=empty]").TextContent, cut.Find("[data-list-pager]").QuerySelector("[data-page=older]") is not null));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(AdminErrors.UnavailableText, cut.Find(".alert-danger").TextContent);
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find(".alert-danger").TextContent);
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         Render<OutboxListPage>();
 
         // Assert
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -353,7 +353,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
     {
         // Arrange
         var earlier = new TaskCompletionSource<FailureOr<MessagePage<OutgoingMessageSummary>>>();
-        DeliveryQueries.GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>())
+        DeliveryQueries.GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>())
             .Returns(new ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>>(earlier.Task));
         DeliveryQueries.GetOutgoingMessagesAsync(_failed, Arg.Any<CancellationToken>()).Returns(Ok(new MessagePage<OutgoingMessageSummary>([Outgoing(2)], null)));
         var cut = Render<OutboxListPage>();
@@ -377,7 +377,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
 
         // Assert
         Assert.Equal((true, true), (cut.Find("[data-page=newer]").HasAttribute("disabled"), cut.Find("[data-page=older]").HasAttribute("disabled")));
-        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(1).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -407,7 +407,7 @@ public sealed class OutboxListPageUnitTests : RegistryPageContext
         cut.Find("[data-page=newer]").Click();
 
         // Assert
-        DeliveryQueries.Received(2).GetOutgoingMessagesAsync(new OutboxQuery {  }, Arg.Any<CancellationToken>());
+        DeliveryQueries.Received(2).GetOutgoingMessagesAsync(new OutboxQuery(), Arg.Any<CancellationToken>());
         Assert.True(cut.Find("[data-page=newer]").HasAttribute("disabled"));
     }
 

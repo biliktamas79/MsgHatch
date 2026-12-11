@@ -239,11 +239,11 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
         var store = provider.GetRequiredService<IChannelStateStore>();
 
         // Act
-        var counts = await store.CountAsync(new TrafficQuery {  }, Ct);
+        var counts = await store.CountAsync(new TrafficQuery(), Ct);
 
         // Assert
         Assert.Same(rows, counts.Value);
-        _ = inner.Received(1).CountAsync(new TrafficQuery {  }, Ct);
+        _ = inner.Received(1).CountAsync(new TrafficQuery(), Ct);
     }
 
     [Fact]
@@ -485,7 +485,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
             nameof(IEachOutboxRole.SetChannelUpAsync) => (await channelStates.SetChannelUpAsync(TestChannel.Id, reason: null, now, Ct)).Failure,
             nameof(IEachOutboxRole.GetChannelStatesAsync) => (await channelStates.GetChannelStatesAsync(now, Ct)).Failure,
             nameof(IEachOutboxRole.TryStartChannelCheckAsync) => (await channelStates.TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct)).Failure,
-            nameof(IEachOutboxRole.CountAsync) => (await channelStates.CountAsync(new TrafficQuery {  }, Ct)).Failure,
+            nameof(IEachOutboxRole.CountAsync) => (await channelStates.CountAsync(new TrafficQuery(), Ct)).Failure,
             nameof(IEachOutboxRole.CheckHealthAsync) => await ((IStoreHealthCheck)store).CheckHealthAsync(Ct),
             nameof(IEachOutboxRole.ReleaseAsync) => (await store.ReleaseAsync([message], now, Ct)).Failure,
             _ => (await housekeeping.PurgeAsync(now, 10, Ct)).Failure,
@@ -521,7 +521,7 @@ public sealed class OutboxDispatchStoreLoggingWrapperUnitTests
                 _ = inner.Received(1).TryStartChannelCheckAsync(TestChannel.Id, now, now.AddSeconds(30), Ct);
                 break;
             case nameof(IEachOutboxRole.CountAsync):
-                _ = inner.Received(1).CountAsync(new TrafficQuery {  }, Ct);
+                _ = inner.Received(1).CountAsync(new TrafficQuery(), Ct);
                 break;
             case nameof(IEachOutboxRole.CheckHealthAsync):
                 _ = inner.Received(1).CheckHealthAsync(Ct);

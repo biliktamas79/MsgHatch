@@ -168,7 +168,7 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
             (HttpStatusCode.OK,
                 """[{"messageType":"A","language":"en","companyId":null,"part":"subject","kind":"PlainText","version":"5","versionText":"Version five"},{"messageType":"A","language":"hu","companyId":"42","part":"body","kind":"Html","version":"6","versionText":null}]"""),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct)));
-        await _host.Manager.Received(1).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
+        await _host.Manager.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -462,7 +462,7 @@ public sealed partial class TemplateEndpointsUnitTests : IAsyncLifetime
         Assert.Equal(
             (expected, expected, expected, expected, expected, expected),
             (list.StatusCode, read.StatusCode, delete.StatusCode, parts.StatusCode, check.StatusCode, preview.StatusCode));
-        await _host.Manager.Received(1).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
+        await _host.Manager.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
         await _host.Manager.Received(1).GetTemplateAsync(_lookup, Arg.Any<CancellationToken>());
         await _host.Manager.Received(1).DeleteTemplateAsync(_lookup, Arg.Any<CancellationToken>());
         await _host.Manager.Received(1).GetTemplatePartsAsync(null, Arg.Any<CancellationToken>());

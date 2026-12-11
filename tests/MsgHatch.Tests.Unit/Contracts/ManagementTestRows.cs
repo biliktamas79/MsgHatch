@@ -30,7 +30,7 @@ public static class ManagementTestRows
 
     private static readonly Dictionary<string, (OutboxQuery Query, Guid[] Expected)> _outbox = new()
     {
-        ["no filter"] = (new OutboxQuery {  }, [B, A]),
+        ["no filter"] = (new OutboxQuery(), [B, A]),
         ["ids"] = (new OutboxQuery { Ids = [A, D] }, [A]),
         ["status"] = (new OutboxQuery { Status = DeliveryStatus.Failed }, [B]),
         ["type"] = (new OutboxQuery { Type = OtherType }, [B]),
@@ -46,7 +46,7 @@ public static class ManagementTestRows
 
     private static readonly Dictionary<string, (InboxQuery Query, Guid[] Expected)> _inbox = new()
     {
-        ["no filter"] = (new InboxQuery {  }, [B, A]),
+        ["no filter"] = (new InboxQuery(), [B, A]),
         ["ids"] = (new InboxQuery { Ids = [A, D] }, [A]),
         ["status"] = (new InboxQuery { Status = DeliveryStatus.Failed }, [B]),
         ["type"] = (new InboxQuery { Type = new MessageType("TestEvent") }, [B, A]),

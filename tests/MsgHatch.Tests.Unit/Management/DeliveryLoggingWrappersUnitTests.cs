@@ -86,7 +86,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         ConfigureSuccess();
 
         // Act
-        await Queries(T1).GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
+        await Queries(T1).GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
 
         // Assert
         Assert.Equal("t1", Assert.Single(ManagementRecords()).GetStructuredStateValue("Tenant"));
@@ -101,7 +101,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
             .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<MessagePage<OutgoingMessageSummary>>.ForFailure(expected)));
 
         // Act
-        var page = await Queries().GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
+        var page = await Queries().GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
 
         // Assert
         var record = Assert.Single(ManagementRecords());
@@ -116,7 +116,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         // Act
         _ = kind == "query"
             ? (await Queries().GetOutgoingMessagesAsync(new OutboxQuery { Limit = 0 }, Ct)).Failure
-            : (await Commands().RetryOutgoingAsync(new OutboxQuery {  }, Ct)).Failure;
+            : (await Commands().RetryOutgoingAsync(new OutboxQuery(), Ct)).Failure;
 
         // Assert
         var record = Assert.Single(ManagementRecords());
@@ -313,7 +313,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
 
         // Act
         await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery { Limit = 0 }, Ct);
-        await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().RetryOutgoingAsync(new OutboxQuery {  }, Ct);
+        await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().RetryOutgoingAsync(new OutboxQuery(), Ct);
 
         // Assert
         Assert.Empty(provider.LogRecords());
@@ -359,9 +359,9 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
         return call switch
         {
             nameof(IDeliveryQueries.GetChannelsAsync) => (await queries.GetChannelsAsync(Ct)).Failure,
-            nameof(IDeliveryQueries.GetTrafficAsync) => (await queries.GetTrafficAsync(new TrafficQuery {  }, Ct)).Failure,
-            nameof(IDeliveryQueries.GetReceivedMessagesAsync) => (await queries.GetReceivedMessagesAsync(new InboxQuery {  }, Ct)).Failure,
-            nameof(IDeliveryQueries.GetOutgoingMessagesAsync) => (await queries.GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct)).Failure,
+            nameof(IDeliveryQueries.GetTrafficAsync) => (await queries.GetTrafficAsync(new TrafficQuery(), Ct)).Failure,
+            nameof(IDeliveryQueries.GetReceivedMessagesAsync) => (await queries.GetReceivedMessagesAsync(new InboxQuery(), Ct)).Failure,
+            nameof(IDeliveryQueries.GetOutgoingMessagesAsync) => (await queries.GetOutgoingMessagesAsync(new OutboxQuery(), Ct)).Failure,
             nameof(IDeliveryQueries.GetOutgoingMessageAsync) => (await queries.GetOutgoingMessageAsync(id, Ct)).Failure,
             nameof(IDeliveryQueries.GetReceivedContentAsync) => (await queries.GetReceivedContentAsync(id, Ct)).Failure,
             nameof(IDeliveryQueries.GetOutgoingContentAsync) => (await queries.GetOutgoingContentAsync(id, Ct)).Failure,

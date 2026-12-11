@@ -58,7 +58,7 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
         Assert.Equal(
             ["Default 0|Company 2|User 1", "Default 0|Company 0|User 0"],
             cut.FindAll("tr[data-row]").Select(static row => string.Join('|', row.QuerySelectorAll("td[data-column=Subscriptions] [data-item]").Select(static item => item.TextContent))));
-        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
         Queries.DidNotReceiveWithAnyArgs().GetSubscriptionsAsync(default!, Arg.Any<CancellationToken>());
     }
 
@@ -79,7 +79,7 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
                 "msghatch/subscriptions?type=Requests&level=User",
             ],
             cut.FindAll("tr[data-row]")[0].QuerySelectorAll("td[data-column=Subscriptions] a[data-item]").Select(static link => link.GetAttribute("href")));
-        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class SubscriptionCountColumnUnitTests : SubscriptionPageContext
         Assert.Equal(
             ($"Subscriptions: {AdminErrors.UnavailableText}", 2),
             (cut.Find("[data-column-error=Subscriptions]").TextContent, cut.FindAll("tr[data-row]").Count));
-        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(1).CountSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

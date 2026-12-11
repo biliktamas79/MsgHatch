@@ -172,7 +172,7 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        var subscriptions = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct);
+        var subscriptions = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
 
         // Assert
         Assert.Equal((0, "https://api.example.com/api/admin/subscriptions?limit=100"), (subscriptions.Value.Items.Count, Assert.Single(handler.Uris).AbsoluteUri));
@@ -196,7 +196,7 @@ public sealed class SubscriptionApiClientExtensionsUnitTests
     private static async Task SendAQueryAndACommandAsync(ServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct);
+        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
         await scope.ServiceProvider.GetRequiredService<ISubscriptionCommands>().DeleteAsync(Guid.Parse(_anId), Ct);
     }
 

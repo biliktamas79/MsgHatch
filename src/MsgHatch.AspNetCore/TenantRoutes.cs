@@ -112,7 +112,7 @@ internal static class TenantRoutes
             return new Failure(FailureTypes.ValidationFailed, "A request must have at most one limit and at most one after.");
         }
 
-        var limitValue = new TenantQuery {  }.Limit;
+        var limitValue = new TenantQuery().Limit;
         if (limit.Count == 1 && !int.TryParse(limit[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out limitValue))
         {
             return new Failure(FailureTypes.ValidationFailed, "limit must be a whole number.");

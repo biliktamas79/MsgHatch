@@ -134,7 +134,7 @@ public sealed class MongoDbOutboxStoreUnitTests
             BsonDocument.Parse("{ _id: { type: 'TestEvent', channel: 'Email', status: 'Failed', test: false }, count: 3, oldest: null }"));
 
         // Act
-        var counts = await Store().For(_t1).CountAsync(new TrafficQuery {  }, Ct);
+        var counts = await Store().For(_t1).CountAsync(new TrafficQuery(), Ct);
 
         // Assert
         Assert.Equal(
@@ -241,7 +241,7 @@ public sealed class MongoDbOutboxStoreUnitTests
     public async Task QueryAsync_FirstCall_CreatesTheFinishIndexOfTheStatusTheFinishTimeAndTheId_D520()
     {
         // Act
-        await Store().For(_t1).QueryAsync(new OutboxQuery {  }, Ct);
+        await Store().For(_t1).QueryAsync(new OutboxQuery(), Ct);
 
         // Assert
         var finished = Assert.Single(IndexesCreated(), static index => index.Options.Name == "IX_MsgHatchOutbox_Finished");
@@ -386,7 +386,7 @@ public sealed class MongoDbOutboxStoreUnitTests
     public async Task QueryAsync_FirstCall_CreatesTheIndexesOfTheOutboxWithNoIndexOnTheFlags_D375()
     {
         // Act
-        await Store().For(_t1).QueryAsync(new OutboxQuery {  }, Ct);
+        await Store().For(_t1).QueryAsync(new OutboxQuery(), Ct);
 
         // Assert
         Assert.Equal(

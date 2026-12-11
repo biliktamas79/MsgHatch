@@ -20,7 +20,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
 
     public static TheoryData<string, InboxQuery, string> QueryFilterRows => new()
     {
-        { "no filter", new InboxQuery {  }, "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) } }" },
+        { "no filter", new InboxQuery(), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) } }" },
         { "the test messages too", new InboxQuery { IncludeTest = true }, "{ tenant: 't1' }" },
         {
             "two ids", new InboxQuery { Ids = [_first, _second] },
@@ -45,7 +45,7 @@ public sealed partial class MongoDbInboxStoreUnitTests
 
     public static TheoryData<string, TrafficQuery, string> TrafficFilterRows => new()
     {
-        { "no filter", new TrafficQuery {  }, "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) } }" },
+        { "no filter", new TrafficQuery(), "{ tenant: 't1', flags: { $bitsAllClear: NumberLong(1) } }" },
         { "the test messages too", new TrafficQuery { IncludeTest = true }, "{ tenant: 't1' }" },
         {
             "a created range", new TrafficQuery { CreatedFromUtc = _from, CreatedToUtc = _to },

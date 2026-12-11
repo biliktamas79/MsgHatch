@@ -57,7 +57,7 @@ public abstract class TenantQueriesTestsBase<T>
         await TenantTestHost.SaveAsync(host.Server, "north", "south");
 
         // Act
-        var page = await host.Service(TenantTestHost.T1).GetTenantsAsync(new TenantQuery {  }, Ct);
+        var page = await host.Service(TenantTestHost.T1).GetTenantsAsync(new TenantQuery(), Ct);
 
         // Assert
         Assert.Equal(new TenantPage([TenantTestHost.AnEntry("north"), TenantTestHost.AnEntry("south")], Next: null), page.Value);
@@ -101,7 +101,7 @@ public abstract class TenantQueriesTestsBase<T>
         await using var host = await StartAsync(static services => TenantTestHost.AddNoStore(services));
 
         // Act
-        var page = await host.Service(TenantKey.None).GetTenantsAsync(new TenantQuery {  }, Ct);
+        var page = await host.Service(TenantKey.None).GetTenantsAsync(new TenantQuery(), Ct);
 
         // Assert
         Assert.Equal(FailureTypes.NotFound.Code, page.Failure?.Type.Code);
@@ -115,7 +115,7 @@ public abstract class TenantQueriesTestsBase<T>
         await using var host = await StartAsync(services => TenantTestHost.AddTenantsOn(services, store));
 
         // Act
-        var page = await host.Service(TenantKey.None).GetTenantsAsync(new TenantQuery {  }, Ct);
+        var page = await host.Service(TenantKey.None).GetTenantsAsync(new TenantQuery(), Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable.Code, page.Failure?.Type.Code);

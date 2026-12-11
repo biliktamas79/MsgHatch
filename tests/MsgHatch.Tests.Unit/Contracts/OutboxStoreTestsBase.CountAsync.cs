@@ -74,7 +74,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T1, flags: MessageFlags.Test));
 
         // Act
-        var counts = await ChannelStates.CountAsync(new TrafficQuery {  }, Ct);
+        var counts = await ChannelStates.CountAsync(new TrafficQuery(), Ct);
 
         // Assert
         Assert.Equal([new MessageCount
@@ -139,7 +139,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         await AddAsync(AMessage(T2));
 
         // Act
-        var counts = await TenantStore(T1).CountAsync(new TrafficQuery {  }, Ct);
+        var counts = await TenantStore(T1).CountAsync(new TrafficQuery(), Ct);
 
         // Assert
         Assert.Equal([new MessageCount

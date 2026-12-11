@@ -48,7 +48,7 @@ public sealed partial class MongoDbSubscriptionStoreUnitTests
 
     public static TheoryData<string, SubscriptionQuery, string> QueryFilterRows => new()
     {
-        { "no filter", new SubscriptionQuery {  }, "{ tenant: null }" },
+        { "no filter", new SubscriptionQuery(), "{ tenant: null }" },
         { "a message type", new SubscriptionQuery { Type = new MessageType("EventA") }, "{ tenant: null, type: 'EventA' }" },
         { "a company", new SubscriptionQuery { Company = new CompanyId("c1") }, "{ tenant: null, company: 'c1' }" },
         { "a user", new SubscriptionQuery { User = new UserId("u1") }, "{ tenant: null, user: 'u1' }" },

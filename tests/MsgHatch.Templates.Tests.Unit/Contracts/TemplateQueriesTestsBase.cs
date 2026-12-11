@@ -151,7 +151,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
 
         // Act
         var read = await queries.GetTemplateAsync(lookup, Ct);
-        var list = await queries.GetTemplatesAsync(new TemplateQuery {  }, Ct);
+        var list = await queries.GetTemplatesAsync(new TemplateQuery(), Ct);
 
         // Assert
         Assert.Equal(("Order {{OrderNumber}} shipped", 400), (read.Value?.Text, list.Failure?.Type.Code));
@@ -182,7 +182,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
         var queries = host.Service(_t1);
 
         // Act
-        var list = await queries.GetTemplatesAsync(new TemplateQuery {  }, Ct);
+        var list = await queries.GetTemplatesAsync(new TemplateQuery(), Ct);
         var read = await queries.GetTemplateAsync(ALookup(), Ct);
 
         // Assert

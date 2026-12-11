@@ -374,7 +374,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         await ClaimAsync();
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery {  }, Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;
@@ -486,7 +486,7 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
         await ChangeAsync(message, new BsonDocument("$unset", new BsonDocument("delivery.claimCount", string.Empty)));
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery {  }, Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;

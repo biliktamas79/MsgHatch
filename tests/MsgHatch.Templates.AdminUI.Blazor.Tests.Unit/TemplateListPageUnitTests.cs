@@ -167,7 +167,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Assert
         var row = Assert.Single(cut.FindAll("tr[data-row]"));
         Assert.Equal(["Requests", "en", "All companies", part, "Html", "1"], row.Children.SkipLast(1).Select(static cell => cell.TextContent));
-        Queries.Received(3).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(3).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(("en hu", "hu"), (beforeThePause, LanguagesOf(cut))));
-        _ = Queries.Received(2).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
+        _ = Queries.Received(2).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -405,7 +405,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Assert
         Assert.Empty(cut.FindAll(".modal"));
         Commands.Received(1).DeleteTemplateAsync(company, Arg.Any<CancellationToken>());
-        Queries.Received(2).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(2).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -439,7 +439,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
         // Assert
         Assert.Equal((AdminErrors.RejectedText, 1), (cut.Find("[data-list-body] > .alert-danger").TextContent, cut.FindAll("tr[data-row]").Count));
         Commands.Received(1).DeleteTemplateAsync(Lookup(), Arg.Any<CancellationToken>());
-        Queries.Received(1).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -472,7 +472,7 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
     private void AssertReadThePartsAndAllTemplatesOnce()
     {
         Queries.Received(1).GetTemplatePartsAsync(null, Arg.Any<CancellationToken>());
-        Queries.Received(1).GetTemplatesAsync(new TemplateQuery {  }, Arg.Any<CancellationToken>());
+        Queries.Received(1).GetTemplatesAsync(new TemplateQuery(), Arg.Any<CancellationToken>());
     }
 
     private static string LanguagesOf(IRenderedComponent<TemplateListPage> cut) =>

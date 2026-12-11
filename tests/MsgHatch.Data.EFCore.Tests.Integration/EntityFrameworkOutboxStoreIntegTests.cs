@@ -201,7 +201,7 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
         await ClaimAsync();
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery {  }, Ct);
+        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
 
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;

@@ -561,13 +561,13 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var store = StoreOf(provider);
 
         // Act
-        var counts = await store.CountAsync(new SubscriptionQuery {  }, Ct);
+        var counts = await store.CountAsync(new SubscriptionQuery(), Ct);
 
         // Assert
         Assert.Equal(
             ($"{_user1.Type.Name} {_user1.Owner.Level} 1", 0),
             (string.Join(", ", counts.Value.Select(static count => $"{count.Type.Name} {count.Level} {count.Count}")), backend.Calls.Count));
-        await inner.Received(1).CountAsync(new SubscriptionQuery {  }, Ct);
+        await inner.Received(1).CountAsync(new SubscriptionQuery(), Ct);
     }
 
     private static ISubscriptionStore StoreOf(IServiceProvider provider) => provider.GetRequiredKeyedService<ISubscriptionStore>(_keyT1);
@@ -627,7 +627,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
 
     private static async Task<string> ReadNamesAsync(ISubscriptionStore store, string operation) => operation switch
     {
-        "Query" => Names((await store.QueryAsync(new SubscriptionQuery {  }, Ct)).Value.Items),
+        "Query" => Names((await store.QueryAsync(new SubscriptionQuery(), Ct)).Value.Items),
         _ => Names([(await store.GetAsync(_user1.Id, Ct)).Value!]),
     };
 
@@ -659,7 +659,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
     {
         if (operation == "Query")
         {
-            await store.Received(1).QueryAsync(new SubscriptionQuery {  }, Ct);
+            await store.Received(1).QueryAsync(new SubscriptionQuery(), Ct);
         }
         else
         {

@@ -366,9 +366,9 @@ public sealed class InboxStoreLoggingWrapperUnitTests
 
     private static async Task<Failure?> CallAsync(IInboxStore store, string member, Guid[] ids) => member switch
     {
-        nameof(IInboxStore.QueryAsync) => (await store.QueryAsync(new InboxQuery {  }, Ct)).Failure,
+        nameof(IInboxStore.QueryAsync) => (await store.QueryAsync(new InboxQuery(), Ct)).Failure,
         nameof(IInboxStore.GetAsync) => (await store.GetAsync(ids[0], Ct)).Failure,
-        nameof(IInboxStore.CountAsync) => (await store.CountAsync(new TrafficQuery {  }, Ct)).Failure,
+        nameof(IInboxStore.CountAsync) => (await store.CountAsync(new TrafficQuery(), Ct)).Failure,
         nameof(IInboxStore.RetryAsync) => (await store.RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct)).Failure,
         _ => (await store.CancelAsync(ids, TestMessages.CreatedAtUtc, Ct)).Failure,
     };
@@ -380,13 +380,13 @@ public sealed class InboxStoreLoggingWrapperUnitTests
         switch (member)
         {
             case nameof(IInboxStore.QueryAsync):
-                _ = inner.Received(1).QueryAsync(new InboxQuery {  }, Ct);
+                _ = inner.Received(1).QueryAsync(new InboxQuery(), Ct);
                 break;
             case nameof(IInboxStore.GetAsync):
                 _ = inner.Received(1).GetAsync(ids[0], Ct);
                 break;
             case nameof(IInboxStore.CountAsync):
-                _ = inner.Received(1).CountAsync(new TrafficQuery {  }, Ct);
+                _ = inner.Received(1).CountAsync(new TrafficQuery(), Ct);
                 break;
             case nameof(IInboxStore.RetryAsync):
                 _ = inner.Received(1).RetryAsync(ids, TestMessages.CreatedAtUtc, 3, Ct);

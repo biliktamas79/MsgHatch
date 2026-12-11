@@ -144,7 +144,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.GetMessageTypesAsync(new MessageTypeQuery {  }, Arg.Any<CancellationToken>())
+        host.Manager.GetMessageTypesAsync(new MessageTypeQuery(), Arg.Any<CancellationToken>())
             .Returns(EndpointHost.Success<IReadOnlyList<MessageTypeState>>([]));
 
         // Act
@@ -215,7 +215,7 @@ public sealed partial class SubscriptionEndpointsUnitTests
     {
         // Arrange
         await using var host = await EndpointHost.StartAsync();
-        host.Manager.GetSubscriptionsAsync(new SubscriptionQuery {  }, Arg.Any<CancellationToken>())
+        host.Manager.GetSubscriptionsAsync(new SubscriptionQuery(), Arg.Any<CancellationToken>())
             .Returns(EndpointHost.Success(new SubscriptionPage([], Next: null)));
 
         // Act

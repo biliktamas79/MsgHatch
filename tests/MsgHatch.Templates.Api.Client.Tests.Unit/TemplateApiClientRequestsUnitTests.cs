@@ -116,7 +116,7 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        var entries = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatesAsync(new TemplateQuery {  }, Ct);
+        var entries = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatesAsync(new TemplateQuery(), Ct);
 
         // Assert
         Assert.Equal((row, FailureTypes.SerializationFailed), (row, entries.Failure?.Type));

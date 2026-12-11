@@ -297,7 +297,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         Assert.Single(queries.ReceivedCalls().Concat(commands.ReceivedCalls()));
         return operation switch
         {
-            "GetTemplates" => queries.Received(1).GetTemplatesAsync(new TemplateQuery {  }, Ct).AsTask(),
+            "GetTemplates" => queries.Received(1).GetTemplatesAsync(new TemplateQuery(), Ct).AsTask(),
             "GetTemplate" => queries.Received(1).GetTemplateAsync(_lookup, Ct).AsTask(),
             "GetTemplateParts" => queries.Received(1).GetTemplatePartsAsync(type: null, Ct).AsTask(),
             "CheckTemplate" => queries.Received(1).CheckTemplateAsync(_lookup, "Text", Ct).AsTask(),
@@ -363,7 +363,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         var commands = services.GetRequiredKeyedService<ITemplateCommands>(key);
         return operation switch
         {
-            "GetTemplates" => (await queries.GetTemplatesAsync(new TemplateQuery {  }, Ct)).Failure,
+            "GetTemplates" => (await queries.GetTemplatesAsync(new TemplateQuery(), Ct)).Failure,
             "GetTemplate" => (await queries.GetTemplateAsync(_lookup, Ct)).Failure,
             "GetTemplateParts" => (await queries.GetTemplatePartsAsync(type: null, Ct)).Failure,
             "CheckTemplate" => (await queries.CheckTemplateAsync(_lookup, "Text", Ct)).Failure,

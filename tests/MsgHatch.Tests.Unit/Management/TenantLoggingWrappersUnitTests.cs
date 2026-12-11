@@ -77,7 +77,7 @@ public sealed class TenantLoggingWrappersUnitTests
         var commands = services.GetRequiredKeyedService<ITenantCommands>(TenantTestHost.T1);
         _ = member switch
         {
-            nameof(ITenantQueries.GetTenantsAsync) => (await queries.GetTenantsAsync(new TenantQuery {  }, Ct)).IsFailure,
+            nameof(ITenantQueries.GetTenantsAsync) => (await queries.GetTenantsAsync(new TenantQuery(), Ct)).IsFailure,
             nameof(ITenantQueries.GetTenantAsync) => (await queries.GetTenantAsync(_entry.Tenant, Ct)).IsFailure,
             nameof(ITenantCommands.SaveTenantAsync) => (await commands.SaveTenantAsync(_entry, Ct)).IsFailure,
             _ => await commands.DeleteTenantAsync(_entry.Tenant, Ct) is not null,

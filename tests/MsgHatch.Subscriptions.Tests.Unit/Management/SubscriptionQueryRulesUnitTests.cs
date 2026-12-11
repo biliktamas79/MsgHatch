@@ -10,7 +10,7 @@ public sealed class SubscriptionQueryRulesUnitTests
     public static TheoryData<string, SubscriptionQuery, int?> QueryRows => new()
     {
         { "filters of each id", new SubscriptionQuery { Type = new MessageType("A"), Company = new CompanyId("100"), User = new UserId("1") }, null },
-        { "no filter", new SubscriptionQuery {  }, null },
+        { "no filter", new SubscriptionQuery(), null },
         { "B-13: the default message type", new SubscriptionQuery { Type = default(MessageType) }, 400 },
         { "B-13: the default company", new SubscriptionQuery { Company = default(CompanyId) }, 400 },
         { "B-13: the default user", new SubscriptionQuery { User = default(UserId) }, 400 },

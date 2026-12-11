@@ -173,7 +173,7 @@ public sealed class TemplateApiClientExtensionsUnitTests
 
         // Act
         var parts = await queries.GetTemplatePartsAsync(type: null, Ct);
-        var entries = await queries.GetTemplatesAsync(new TemplateQuery {  }, Ct);
+        var entries = await queries.GetTemplatesAsync(new TemplateQuery(), Ct);
 
         // Assert
         Assert.Equal(

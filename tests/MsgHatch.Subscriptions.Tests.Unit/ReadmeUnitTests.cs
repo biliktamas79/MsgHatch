@@ -40,7 +40,7 @@ public sealed class ReadmeUnitTests
 
         // Assert
         await using var scope = provider.CreateAsyncScope();
-        var subscriptions = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct);
+        var subscriptions = await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
         Assert.Empty(subscriptions.Value.Items);
     }
 

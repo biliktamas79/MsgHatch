@@ -51,7 +51,7 @@ public sealed class DeliveryRequestsUnitTests
     public void From_OutboxQueryWithNoFilter_GivesTheBodyWithNoValue()
     {
         // Act
-        var body = OutboxFilterRequest.From(new OutboxQuery {  });
+        var body = OutboxFilterRequest.From(new OutboxQuery());
 
         // Assert
         Assert.Equal(new OutboxFilterRequest(), body);

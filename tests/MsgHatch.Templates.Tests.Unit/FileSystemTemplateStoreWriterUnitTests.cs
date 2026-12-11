@@ -196,7 +196,7 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         var store = new FileSystemTemplateStore(Path.Combine(folder.Parent, "missing"));
 
         // Act
-        var entries = await store.ListAsync(new TemplateQuery {  }, Ct);
+        var entries = await store.ListAsync(new TemplateQuery(), Ct);
 
         // Assert
         Assert.Empty(entries.Value);

@@ -54,9 +54,9 @@ public sealed class DeliveryApiClientRequestsUnitTests
 
         // Act
         await queries.GetChannelsAsync(Ct);
-        await queries.GetTrafficAsync(new TrafficQuery {  }, Ct);
-        await queries.GetReceivedMessagesAsync(new InboxQuery {  }, Ct);
-        await queries.GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
+        await queries.GetTrafficAsync(new TrafficQuery(), Ct);
+        await queries.GetReceivedMessagesAsync(new InboxQuery(), Ct);
+        await queries.GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
         await queries.GetOutgoingMessageAsync(_id, Ct);
         await queries.GetReceivedContentAsync(_id, Ct);
         await queries.GetOutgoingContentAsync(_id, Ct);
@@ -252,7 +252,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        var page = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery {  }, Ct);
+        var page = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingMessagesAsync(new OutboxQuery(), Ct);
 
         // Assert
         Assert.Equal((row, FailureTypes.SerializationFailed), (row, page.Failure?.Type));

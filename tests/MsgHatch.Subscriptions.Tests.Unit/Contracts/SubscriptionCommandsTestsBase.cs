@@ -397,5 +397,5 @@ public abstract class SubscriptionCommandsTestsBase<T> : IAsyncLifetime
         return string.Join("; ", resolution.Deliveries.Select(Scenario.Describe).Order(StringComparer.Ordinal));
     }
 
-    private async Task<int> StoredCountAsync() => (await Store.QueryAsync(new SubscriptionQuery {  }, Ct)).Value.Items.Count;
+    private async Task<int> StoredCountAsync() => (await Store.QueryAsync(new SubscriptionQuery(), Ct)).Value.Items.Count;
 }

@@ -155,7 +155,7 @@
             return;
         }
 
-        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery {  }, _life.Token);
+        var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
         var channels = await Queries.GetChannelsAsync(_life.Token);
         _types = types.IsSuccess ? [.. types.Value.Select(static state => state.Type.Name)] : [];
         _channels = channels.IsSuccess ? [.. channels.Value.Select(static channel => channel.Id.Name)] : [];

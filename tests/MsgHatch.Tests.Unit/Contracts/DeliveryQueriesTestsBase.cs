@@ -142,7 +142,7 @@ public abstract class DeliveryQueriesTestsBase<T>
         _services.Outbox.CountAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<MessageCount>>.ForValue([])));
 
         // Act
-        var report = await host.Service(TenantKey.None).GetTrafficAsync(new TrafficQuery {  }, Ct);
+        var report = await host.Service(TenantKey.None).GetTrafficAsync(new TrafficQuery(), Ct);
 
         // Assert
         Assert.Empty(report.Value.Inbox);
@@ -245,7 +245,7 @@ public abstract class DeliveryQueriesTestsBase<T>
         await using var host = await StartHostAsync(withInbox: false);
 
         // Act
-        var page = await host.Service(TenantKey.None).GetReceivedMessagesAsync(new InboxQuery {  }, Ct);
+        var page = await host.Service(TenantKey.None).GetReceivedMessagesAsync(new InboxQuery(), Ct);
 
         // Assert
         Assert.Equal((0, (MessageCursor?)null), (page.Value.Items.Count, page.Value.Next));

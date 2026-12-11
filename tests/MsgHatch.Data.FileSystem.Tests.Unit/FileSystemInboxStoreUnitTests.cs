@@ -522,7 +522,7 @@ public sealed class FileSystemInboxStoreUnitTests()
         await using var holder = StoreFolders.HoldMessageFile(Store.RootPath, "inbox", held.Delivery.Id, FileShare.None);
 
         // Act
-        var page = await TenantStore(T1).QueryAsync(new InboxQuery {  }, Ct);
+        var page = await TenantStore(T1).QueryAsync(new InboxQuery(), Ct);
 
         // Assert
         Assert.Equal([free.Delivery.Id], page.Value.Items.Select(static summary => summary.Delivery.Id));

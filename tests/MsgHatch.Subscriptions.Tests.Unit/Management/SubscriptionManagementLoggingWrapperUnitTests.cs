@@ -207,7 +207,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await scope.ServiceProvider.GetRequiredKeyedService<ISubscriptionQueries>(_t1).GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct);
+        await scope.ServiceProvider.GetRequiredKeyedService<ISubscriptionQueries>(_t1).GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
 
         // Assert
         Assert.Equal("t1", Assert.Single(ManagerRecords(provider)).GetStructuredStateValue("Tenant"));
@@ -221,7 +221,7 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         await using var scope = provider.CreateAsyncScope();
 
         // Act
-        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct);
+        await scope.ServiceProvider.GetRequiredService<ISubscriptionQueries>().GetSubscriptionsAsync(new SubscriptionQuery(), Ct);
 
         // Assert
         Assert.Empty(ManagerRecords(provider));
@@ -310,9 +310,9 @@ public sealed class SubscriptionManagementLoggingWrapperUnitTests
         return operation switch
         {
             "GetChannels" => (await queries.GetChannelsAsync(Ct)).Failure,
-            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery {  }, Ct)).Failure,
-            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(new SubscriptionQuery {  }, Ct)).Failure,
-            "CountSubscriptions" => (await queries.CountSubscriptionsAsync(new SubscriptionQuery {  }, Ct)).Failure,
+            "GetMessageTypes" => (await queries.GetMessageTypesAsync(new MessageTypeQuery(), Ct)).Failure,
+            "GetSubscriptions" => (await queries.GetSubscriptionsAsync(new SubscriptionQuery(), Ct)).Failure,
+            "CountSubscriptions" => (await queries.CountSubscriptionsAsync(new SubscriptionQuery(), Ct)).Failure,
             "GetSubscription" => (await queries.GetSubscriptionAsync(Scenario.S6.Id, Ct)).Failure,
             "Create" => (await commands.CreateAsync(draft with { Type = new MessageType("A") }, Ct)).Failure,
             "Update" => (await commands.UpdateAsync(Scenario.S6.Id, 1, draft, Ct)).Failure,

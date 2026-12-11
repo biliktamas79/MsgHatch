@@ -84,7 +84,7 @@ public sealed class TrafficOutboxDispatchStoreUnitTests
     {
         // Arrange
         var inner = Substitute.For<IEachOutboxRole>();
-        var query = new TrafficQuery {  };
+        var query = new TrafficQuery();
         IReadOnlyList<MessageCount> counts = [];
         IReadOnlyList<ChannelDown> downs = [];
         IReadOnlyList<ChannelState> states = [];

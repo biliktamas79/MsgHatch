@@ -395,7 +395,7 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         Stores.TenantsError = new Failure(FailureTypes.Unavailable);
 
         // Act
-        var result = await ChannelStates.CountAsync(new TrafficQuery {  }, Ct);
+        var result = await ChannelStates.CountAsync(new TrafficQuery(), Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
@@ -424,11 +424,11 @@ public sealed partial class TenantOutboxDispatchStoreUnitTests
         Stores.OutboxDispatchStores[T1] = failing;
 
         // Act
-        var result = await ChannelStates.CountAsync(new TrafficQuery {  }, Ct);
+        var result = await ChannelStates.CountAsync(new TrafficQuery(), Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
-        _ = failing.Received(1).CountAsync(new TrafficQuery {  }, Ct);
+        _ = failing.Received(1).CountAsync(new TrafficQuery(), Ct);
     }
 
     [Fact]
