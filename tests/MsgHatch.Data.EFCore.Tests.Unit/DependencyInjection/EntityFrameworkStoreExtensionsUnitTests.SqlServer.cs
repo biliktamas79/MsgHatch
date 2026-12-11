@@ -7,7 +7,7 @@ using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using NSubstitute;
 

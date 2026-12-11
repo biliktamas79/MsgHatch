@@ -7,7 +7,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Pipeline;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using NSubstitute;
 
 namespace MsgHatch.Channels.Broker.Tests.Unit;

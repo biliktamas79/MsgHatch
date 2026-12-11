@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Broker.AmazonSns.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Broker.AmazonSns.Tests.Unit;
 

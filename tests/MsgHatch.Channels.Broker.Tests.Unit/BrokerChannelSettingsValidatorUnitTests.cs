@@ -1,6 +1,6 @@
 using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Domain.Routing;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using NSubstitute;
 
 namespace MsgHatch.Channels.Broker.Tests.Unit;

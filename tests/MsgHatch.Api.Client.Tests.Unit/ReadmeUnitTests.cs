@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Api.Client.DependencyInjection;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Traffic;

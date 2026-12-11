@@ -1,6 +1,6 @@
 # MsgHatch.Api.Client
 
-The HTTP client of the registry API and of the delivery API of [MsgHatch](https://github.com/biliktamas79/MsgHatch), and the client of its traffic hub. The package implements `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, and `IDeliveryCommands` of `MsgHatch.Domain` over HTTP, against the endpoints of `MsgHatch.AspNetCore` on another host, and `ITrafficQueries` over the SignalR traffic hub of that host. An admin UI host uses it with `MsgHatchRoles.None`.
+The HTTP client of the registry API and of the delivery API of [MsgHatch](https://github.com/biliktamas79/MsgHatch), and the client of its traffic hub. The package implements `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, and `IDeliveryCommands` of `MsgHatch` over HTTP, against the endpoints of `MsgHatch.AspNetCore` on another host, and `ITrafficQueries` over the SignalR traffic hub of that host. An admin UI host uses it with `MsgHatchRoles.None`.
 
 The client runs the rules of each call first, so an input that breaks a rule gives the error of the rule with no HTTP call. A create is not idempotent, so a host does not add a retry handler.
 

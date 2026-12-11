@@ -1,6 +1,6 @@
 # MsgHatch.Data.Sqlite
 
-The SQLite stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` in one SQLite database file, or in one file for each tenant. The stores create their tables at the first use of a connection string. At that time, a database file of the schema version 1 gets the column `ClaimCount` in both message tables, and the schema version 2, in one transaction (D515).
+The SQLite stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch` in one SQLite database file, or in one file for each tenant. The stores create their tables at the first use of a connection string. At that time, a database file of the schema version 1 gets the column `ClaimCount` in both message tables, and the schema version 2, in one transaction (D515).
 
 SQLite allows one writer at a time, so the claims and the try records of all dispatchers wait for each other. The stores suit one machine and a moderate volume. The database file must be on a local disk.
 
@@ -48,7 +48,7 @@ A call of a store with a cancelled token gives `Errors.OperationCancelled`, and 
 
 ## One database file for each tenant
 
-`UseSqliteTenantStores` keeps the messages of each tenant in a file of its own. The selected tenant source gives the tenants that the dispatch loops ask (D393). `UseTenantSource<TTenantSource>()` of `MsgHatch.Domain` selects a source of the host. With no selected source, the startup validation fails. The management routes ask the source with `ContainsAsync` for one tenant, so a source that reads a database overrides it with a query of one tenant. The system file keeps the messages with no tenant, the down states of the channels, and the registry settings.
+`UseSqliteTenantStores` keeps the messages of each tenant in a file of its own. The selected tenant source gives the tenants that the dispatch loops ask (D393). `UseTenantSource<TTenantSource>()` of `MsgHatch` selects a source of the host. With no selected source, the startup validation fails. The management routes ask the source with `ContainsAsync` for one tenant, so a source that reads a database overrides it with a query of one tenant. The system file keeps the messages with no tenant, the down states of the channels, and the registry settings.
 
 [//]: # (snippet: tenants)
 ```csharp
@@ -79,4 +79,4 @@ services.AddMsgHatch()
 
 ## Health check
 
-The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It reads no row of its table, so a missing file or a missing table gives an error. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch.Domain` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It reads no row of its table, so a missing file or a missing table gives an error. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).

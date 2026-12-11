@@ -1,7 +1,7 @@
 using System.Text.Json;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.Contracts;
 using NSubstitute;
 
 namespace MsgHatch.Channels.SignalR.Tests.Unit.TestTypes;

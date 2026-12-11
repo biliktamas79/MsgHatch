@@ -12,7 +12,7 @@ using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Telemetry;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using NSubstitute;
 using Wolverine;
 using Wolverine.Runtime.Routing;

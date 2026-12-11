@@ -1,6 +1,6 @@
 # MsgHatch.Dispatch.NamedPipes
 
-The dispatch signal of [MsgHatch](https://github.com/biliktamas79/MsgHatch) between the processes of one OS user on one machine. The package implements `IDispatchSignal` of `MsgHatch.Domain` with named pipes: a publisher process wakes the dispatch loops of the other processes at once, so a send does not wait for the next poll.
+The dispatch signal of [MsgHatch](https://github.com/biliktamas79/MsgHatch) between the processes of one OS user on one machine. The package implements `IDispatchSignal` of `MsgHatch` with named pipes: a publisher process wakes the dispatch loops of the other processes at once, so a send does not wait for the next poll.
 
 A lost signal only delays a send until the next poll, so the dispatch loops must poll.
 

@@ -1,6 +1,6 @@
 using MsgHatch.Dispatch.RabbitMq.Tests.Integration.TestTypes;
 using MsgHatch.Domain.Dispatch;
-using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.Contracts;
 
 namespace MsgHatch.Dispatch.RabbitMq.Tests.Integration;
 

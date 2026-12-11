@@ -5,7 +5,7 @@ using MsgHatch.Channels.Email.Smtp.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
-using OptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
+using OptionsFailures = MsgHatch.Tests.Unit.TestTypes.OptionsFailures;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.Smtp.Tests.Unit.DependencyInjection;

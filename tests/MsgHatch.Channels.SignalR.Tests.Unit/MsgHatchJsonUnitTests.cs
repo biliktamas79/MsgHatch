@@ -3,7 +3,7 @@ using MsgHatch.Channels.SignalR.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Persistence;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.SignalR.Tests.Unit;
 

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Identity;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Channels.SignalR.DependencyInjection;
 using MsgHatch.Tests.Shared;
 using NSubstitute;

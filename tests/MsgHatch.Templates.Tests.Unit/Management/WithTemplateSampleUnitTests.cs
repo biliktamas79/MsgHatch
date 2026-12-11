@@ -6,8 +6,8 @@ using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Templates.Placeholders;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 using NSubstitute;
-using TestEvent = MsgHatch.Domain.Tests.Unit.TestTypes.TestEvent;
-using TestJsonContext = MsgHatch.Domain.Tests.Unit.TestTypes.TestJsonContext;
+using TestEvent = MsgHatch.Tests.Unit.TestTypes.TestEvent;
+using TestJsonContext = MsgHatch.Tests.Unit.TestTypes.TestJsonContext;
 
 namespace MsgHatch.Templates.Tests.Unit.Management;
 

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email.AmazonSes.DependencyInjection;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
-using DomainOptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
+using DomainOptionsFailures = MsgHatch.Tests.Unit.TestTypes.OptionsFailures;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.AmazonSes.Tests.Unit;

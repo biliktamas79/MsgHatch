@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\MsgHatch.Domain\MsgHatch.Domain.csproj" />
+    <ProjectReference Include="..\MsgHatch\MsgHatch.csproj" />
     <ProjectReference Include="..\MsgHatch.Api.Contracts\MsgHatch.Api.Contracts.csproj" />
   </ItemGroup>
 

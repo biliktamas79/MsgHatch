@@ -14,7 +14,7 @@
     <Project Path="src/MsgHatch.Api.Client/MsgHatch.Api.Client.csproj" />
     <Project Path="src/MsgHatch.Api.Contracts/MsgHatch.Api.Contracts.csproj" />
     <Project Path="src/MsgHatch.AspNetCore/MsgHatch.AspNetCore.csproj" />
-    <Project Path="src/MsgHatch.Domain/MsgHatch.Domain.csproj" />
+    <Project Path="src/MsgHatch/MsgHatch.csproj" />
     <Project Path="src/MsgHatch.SourceGeneration/MsgHatch.SourceGeneration.csproj" />
     <Project Path="src/MsgHatch.SourceGeneration.Http/MsgHatch.SourceGeneration.Http.csproj" />
   </Folder>
@@ -81,8 +81,8 @@
     <Project Path="tests/MsgHatch.Api.Client.Tests.Unit/MsgHatch.Api.Client.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.Api.Contracts.Tests.Unit/MsgHatch.Api.Contracts.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.AspNetCore.Tests.Unit/MsgHatch.AspNetCore.Tests.Unit.csproj" />
-    <Project Path="tests/MsgHatch.Domain.Tests.Performance/MsgHatch.Domain.Tests.Performance.csproj" />
-    <Project Path="tests/MsgHatch.Domain.Tests.Unit/MsgHatch.Domain.Tests.Unit.csproj" />
+    <Project Path="tests/MsgHatch.Tests.Performance/MsgHatch.Tests.Performance.csproj" />
+    <Project Path="tests/MsgHatch.Tests.Unit/MsgHatch.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.SourceGeneration.Tests.Unit/MsgHatch.SourceGeneration.Tests.Unit.csproj" />
     <Project Path="tests/MsgHatch.SourceGeneration.Http.Tests.Unit/MsgHatch.SourceGeneration.Http.Tests.Unit.csproj" />
     <Project Path="tests/SchemaMigrator.Tests.Integration/SchemaMigrator.Tests.Integration.csproj" />

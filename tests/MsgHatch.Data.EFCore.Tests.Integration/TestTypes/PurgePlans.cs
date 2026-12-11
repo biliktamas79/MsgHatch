@@ -4,7 +4,7 @@ using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using MsgHatch.Domain.Delivery;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MySqlConnector;
 using Npgsql;
 

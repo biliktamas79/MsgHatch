@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Templates.Placeholders;
 using MsgHatch.Tests.Shared;

@@ -2,7 +2,7 @@ using System.Text;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Routing;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;

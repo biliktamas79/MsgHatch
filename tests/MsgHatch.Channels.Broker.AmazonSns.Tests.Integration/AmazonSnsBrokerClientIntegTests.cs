@@ -8,7 +8,7 @@ using MsgHatch.Channels.Broker.AmazonSns.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Broker.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 [assembly: AssemblyFixture(typeof(NoAwsCredentials))]
 

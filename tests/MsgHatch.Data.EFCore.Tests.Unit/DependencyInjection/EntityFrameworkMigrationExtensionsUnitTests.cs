@@ -6,7 +6,7 @@ using MsgHatch.Data.EFCore.DependencyInjection;
 using MsgHatch.Data.EFCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Inbox;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.EFCore.Tests.Unit.DependencyInjection;

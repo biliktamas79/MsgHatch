@@ -3,7 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Inbox;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using WolverineExample.Consumer.Startup;
 
 namespace WolverineExample.Consumer.Tests.Unit.TestTypes;

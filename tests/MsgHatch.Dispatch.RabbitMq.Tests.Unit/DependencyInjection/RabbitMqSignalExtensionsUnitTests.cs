@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Dispatch.RabbitMq.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Dispatch.RabbitMq.Tests.Unit.DependencyInjection;
 

@@ -6,7 +6,7 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Routing;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using NSubstitute;
 using static MsgHatch.Data.MongoDb.Tests.Integration.TestTypes.SignalWatch;
 

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
-using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.Contracts;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.FileSystem.Tests.Unit;

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 using MsgHatch.Channels.Email.Smtp.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.Smtp.Tests.Unit;
 

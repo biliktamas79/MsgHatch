@@ -3,8 +3,8 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
-using MsgHatch.Domain.Tests.Unit.Contracts;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Data.EFCore.Tests.Unit;
 

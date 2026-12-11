@@ -1,8 +1,8 @@
 using System.Text.Json;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Persistence;
-using MsgHatch.Domain.Tests.Unit.Contracts;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 

@@ -1,6 +1,6 @@
 # MsgHatch.Caching.FusionCache
 
-The FusionCache backend of the tenant cache of [MsgHatch](https://github.com/biliktamas79/MsgHatch) (D412, D413). `MsgHatch.Domain` keeps the list of the stored tenants in the process by default. This package keeps it in the named FusionCache `MsgHatch.Tenants`, so the host can add a distributed level such as Redis and a backplane. With the backplane, a save or a delete in one process removes the list in each process.
+The FusionCache backend of the tenant cache of [MsgHatch](https://github.com/biliktamas79/MsgHatch) (D412, D413). `MsgHatch` keeps the list of the stored tenants in the process by default. This package keeps it in the named FusionCache `MsgHatch.Tenants`, so the host can add a distributed level such as Redis and a backplane. With the backplane, a save or a delete in one process removes the list in each process.
 
 ## Install
 

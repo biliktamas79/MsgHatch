@@ -9,8 +9,8 @@ using MsgHatch.Channels.Email.Tests.Unit.Contracts;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using NSubstitute;
-using DomainTestHost = MsgHatch.Domain.Tests.Unit.TestTypes.TestHost;
-using SmtpConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Smtp.SmtpEmailClient>;
+using DomainTestHost = MsgHatch.Tests.Unit.TestTypes.TestHost;
+using SmtpConflictClassifier = MsgHatch.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Smtp.SmtpEmailClient>;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Smtp.Tests.Unit;

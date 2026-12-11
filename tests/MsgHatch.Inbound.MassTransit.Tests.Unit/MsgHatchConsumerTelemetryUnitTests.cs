@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using MassTransit;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Inbound.MassTransit.Tests.Unit;
@@ -13,7 +13,7 @@ namespace MsgHatch.Inbound.MassTransit.Tests.Unit;
 [Collection(SequentialTelemetry.Name)]
 public sealed class MsgHatchConsumerTelemetryUnitTests
 {
-    private const string _producerSource = "MsgHatch.Domain.Tests.Unit.Telemetry";
+    private const string _producerSource = "MsgHatch.Tests.Unit.Telemetry";
 
     public static TheoryData<string, string[], bool> ListenerRows => new()
     {

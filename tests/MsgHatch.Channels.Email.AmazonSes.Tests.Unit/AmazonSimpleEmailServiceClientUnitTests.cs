@@ -13,7 +13,7 @@ using MsgHatch.Domain.Failures;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using AwsErrorType = Amazon.Runtime.ErrorType;
-using SesConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient>;
+using SesConflictClassifier = MsgHatch.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient>;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.AmazonSes.Tests.Unit;

@@ -2,8 +2,8 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Time.Testing;
-using MsgHatch.Domain.Tests.Unit.Contracts;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.TestTypes;
 using ZiggyCreatures.Caching.Fusion;
 
 namespace MsgHatch.Caching.FusionCache.Tests.Unit.TestTypes;

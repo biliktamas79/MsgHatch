@@ -16,8 +16,8 @@ using MsgHatch.Templates;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using NSubstitute;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
-using OptionsFailures = MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures;
-using HealthReports = MsgHatch.Domain.Tests.Unit.TestTypes.HealthReports;
+using OptionsFailures = MsgHatch.Tests.Unit.TestTypes.OptionsFailures;
+using HealthReports = MsgHatch.Tests.Unit.TestTypes.HealthReports;
 
 namespace MsgHatch.Channels.Email.Tests.Unit.DependencyInjection;
 

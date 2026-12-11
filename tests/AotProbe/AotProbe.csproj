@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\MsgHatch.Domain\MsgHatch.Domain.csproj" />
+    <ProjectReference Include="..\..\src\MsgHatch\MsgHatch.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.Subscriptions\MsgHatch.Subscriptions.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.Templates\MsgHatch.Templates.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.Api.Contracts\MsgHatch.Api.Contracts.csproj" />
@@ -47,7 +47,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <TrimmerRootAssembly Include="MsgHatch.Domain" />
+    <TrimmerRootAssembly Include="MsgHatch" />
     <TrimmerRootAssembly Include="MsgHatch.Subscriptions" />
     <TrimmerRootAssembly Include="MsgHatch.Templates" />
     <TrimmerRootAssembly Include="MsgHatch.Api.Contracts" />

@@ -47,3 +47,6 @@ dotnet_diagnostic.RS0027.severity = none
 
 [src/*.Api.Client/**.cs]
 dotnet_diagnostic.CA2007.severity = error
+
+[src/MsgHatch/**.cs]
+dotnet_diagnostic.IDE0130.severity = warning

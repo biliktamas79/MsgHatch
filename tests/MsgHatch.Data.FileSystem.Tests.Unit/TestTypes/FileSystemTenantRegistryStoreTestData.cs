@@ -1,4 +1,4 @@
-using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.Contracts;
 
 namespace MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 

@@ -9,7 +9,7 @@ namespace MsgHatch.Templates.Tests.Unit;
 public sealed class TemplateCacheOptionsValidatorUnitTests
 {
     private static readonly IValidateOptions<TemplateCacheOptions> _validator =
-        MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures.ValidatorOf<TemplateCacheOptions>(
+        MsgHatch.Tests.Unit.TestTypes.OptionsFailures.ValidatorOf<TemplateCacheOptions>(
             static builder => builder.AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>));
 
     private const string _maxEntries = nameof(TemplateCacheOptions.MaxEntries);

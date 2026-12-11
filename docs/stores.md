@@ -101,7 +101,7 @@ Each persisted contract is backward compatible and has a version number (D24, se
 - A version that is newer than the code gives `Errors.UnsupportedVersion`. This error is transient, so a newer instance reads the record during a rolling deployment.
 - A person can edit a stored record. The edit must obey the same rules. An invalid edit fails at read time with `Errors.SerializationFailed`.
 - A new optional property of a message comes with no new `SchemaVersion`: `providerResponse` of a try (D409), and `claimCount` of the delivery state (D515). A stored message with no `claimCount` reads as the count 0 in each store, so its first claim gives the count 1. No store has a step for a message that an earlier version claimed.
-- A golden-file test keeps one JSON sample for each released version of each persisted type. `tests/MsgHatch.Domain.Tests.Unit/Samples/` holds the samples of the library, and `tests/ExampleApp.Tests.Unit/Samples/` shows the same pattern for consumer types.
+- A golden-file test keeps one JSON sample for each released version of each persisted type. `tests/MsgHatch.Tests.Unit/Samples/` holds the samples of the library, and `tests/ExampleApp.Tests.Unit/Samples/` shows the same pattern for consumer types.
 
 ### 1.9 Registry settings
 
@@ -889,4 +889,4 @@ A consumer can write a store for another storage. Do these steps:
 8. Implement `CheckHealthAsync` of the two dispatch stores, with a read of the storage that changes no message (section 1.13).
 9. For one storage for each tenant, call `UseStorageForEachTenant` with the four parts of the storage of each key, in place of the four methods of step 5 (section 1.11).
 
-The in-memory stores of `MsgHatch.Domain` follow each rule and pass each contract base class, so they are the reference implementation (D119).
+The in-memory stores of `MsgHatch` follow each rule and pass each contract base class, so they are the reference implementation (D119).

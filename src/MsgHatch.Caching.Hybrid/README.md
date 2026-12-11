@@ -1,6 +1,6 @@
 # MsgHatch.Caching.Hybrid
 
-The HybridCache backend of the tenant cache of [MsgHatch](https://github.com/biliktamas79/MsgHatch) (D412, D413). `MsgHatch.Domain` keeps the list of the stored tenants in the process by default. This package keeps it in HybridCache, so the host can add a distributed level such as Redis, and each process reads the list of that level after a miss.
+The HybridCache backend of the tenant cache of [MsgHatch](https://github.com/biliktamas79/MsgHatch) (D412, D413). `MsgHatch` keeps the list of the stored tenants in the process by default. This package keeps it in HybridCache, so the host can add a distributed level such as Redis, and each process reads the list of that level after a miss.
 
 ## Install
 

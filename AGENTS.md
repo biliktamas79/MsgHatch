@@ -25,7 +25,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 
 | Area | Projects in `src/` |
 |---|---|
-| Core | `MsgHatch.Domain`, `MsgHatch.SourceGeneration`, `MsgHatch.SourceGeneration.Http`, `MsgHatch.AspNetCore` |
+| Core | `MsgHatch`, `MsgHatch.SourceGeneration`, `MsgHatch.SourceGeneration.Http`, `MsgHatch.AspNetCore` |
 | Templates | `MsgHatch.Templates`, `MsgHatch.Templates.Liquid`, `MsgHatch.Templates.AspNetCore` |
 | Channels | `MsgHatch.Channels.Email`, `MsgHatch.Channels.Email.AmazonSes`, `MsgHatch.Channels.Email.Resend`, `MsgHatch.Channels.Email.Smtp`, `MsgHatch.Channels.SignalR`, `MsgHatch.Channels.Broker`, `MsgHatch.Channels.Broker.Wolverine`, `MsgHatch.Channels.Broker.AmazonSns` |
 | Stores | `MsgHatch.Data.FileSystem`, `MsgHatch.Data.Sqlite`, `MsgHatch.Data.EFCore`, `MsgHatch.Data.EFCore.SqlServer`, `MsgHatch.Data.EFCore.PostgreSql`, `MsgHatch.Data.EFCore.MySql`, `MsgHatch.Data.MongoDb` |
@@ -46,7 +46,7 @@ From phase 1 on:
 ```bash
 dotnet build MsgHatch.slnx
 dotnet test MsgHatch.slnx
-dotnet test tests/MsgHatch.Domain.Tests.Unit --filter "FullyQualifiedName~ErrorOrUnitTests"
+dotnet test tests/MsgHatch.Tests.Unit --filter "FullyQualifiedName~ErrorOrUnitTests"
 ```
 
 The coverage report of the unit tests (PowerShell 7). It builds `MsgHatch.slnx` one time, and then runs each test project with `--no-build`, so each project builds only one time. It writes `artifacts/coverage/index.html`, and fails when the line coverage of the production code is less than 90 %:
@@ -107,7 +107,7 @@ dotnet test tests/MsgHatch.Channels.Broker.Wolverine.Tests.Integration
 From phase 13 on, the benchmarks run in the Release configuration. Run one project at a time, because each run builds the project again. Section 4.11 of the design records the results:
 
 ```bash
-dotnet run -c Release --project tests/MsgHatch.Domain.Tests.Performance
+dotnet run -c Release --project tests/MsgHatch.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Channels.Email.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Subscriptions.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Templates.Liquid.Tests.Performance
@@ -116,7 +116,7 @@ dotnet run -c Release --project tests/MsgHatch.Templates.Liquid.Tests.Performanc
 From phase 59 on, a probe measures the bytes that the history of the traffic monitor keeps for an idle and for a busy tenant-second. BenchmarkDotNet counts allocated bytes and not kept bytes, so the probe runs apart from it:
 
 ```bash
-dotnet run -c Release --project tests/MsgHatch.Domain.Tests.Performance -- --traffic-history
+dotnet run -c Release --project tests/MsgHatch.Tests.Performance -- --traffic-history
 ```
 
 The example app needs no server, no cloud account, and no network. Its SQLite file `msghatch-example.db` is in the working folder of the app, and git ignores it. Its email templates are in the folder `Templates` of its build output (D221), so a write of the template endpoints never changes the files of the repository. A token for the user `"1"` comes from `dotnet user-jwts` (D158). The delivery endpoints need the roles `DeliveryAdmin` and `DeliveryContent` (D165), the registry endpoints need the role `RegistryAdmin` (D170), the template endpoints need the role `TemplateAdmin` (D225), and the administrator routes of the subscriptions need the role `SubscriptionAdmin`. The `/me` routes of the subscriptions need no role.
@@ -254,7 +254,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 - Each implementation package has one `Use<Technology>` setup method for each layout. One call registers all parts of the package. It calls the generic domain `Use` methods, so that the wrappers and the validation are the same for each package.
 - The library stores, transports, template stores, and registries are thread-safe singletons. Only a received message gets a DI scope.
 - The core packages never reference `MsgHatch.Subscriptions`. The core knows only the router contract `IMessageRouter<TEvent>` and the composer contract `IEnvelopeComposer<TEvent, TEnvelope>`.
-- The 34 AOT packages set `IsAotCompatible` (D237, D399, section 5.2 of the design): the packages of the API boundary (`MsgHatch.Domain`, `MsgHatch.Subscriptions`, `MsgHatch.Templates`, the contracts packages, the client packages, the two management `.AspNetCore` packages, and the admin UI packages), `MsgHatch.AspNetCore`, the channel packages, the file and SQLite store packages, the dispatch signal packages, and the 4 cache packages. Each warning of the trim and AOT analyzers is an error. Use no `MakeGenericType`, `Activator.CreateInstance`, assembly scan, or dynamic proxy in them, and give each type parameter that reaches `ActivatorUtilities` the attribute `DynamicallyAccessedMembers(PublicConstructors)`. A new package that its dependencies allow sets the flag, and goes into the list of `aot-check.ps1` and the references and trimmer roots of `tests/AotProbe` in the same commit.
+- The 34 AOT packages set `IsAotCompatible` (D237, D399, section 5.2 of the design): the packages of the API boundary (`MsgHatch`, `MsgHatch.Subscriptions`, `MsgHatch.Templates`, the contracts packages, the client packages, the two management `.AspNetCore` packages, and the admin UI packages), `MsgHatch.AspNetCore`, the channel packages, the file and SQLite store packages, the dispatch signal packages, and the 4 cache packages. Each warning of the trim and AOT analyzers is an error. Use no `MakeGenericType`, `Activator.CreateInstance`, assembly scan, or dynamic proxy in them, and give each type parameter that reaches `ActivatorUtilities` the attribute `DynamicallyAccessedMembers(PublicConstructors)`. A new package that its dependencies allow sets the flag, and goes into the list of `aot-check.ps1` and the references and trimmer roots of `tests/AotProbe` in the same commit.
 - The 8 EF Core packages, the 2 MongoDB packages, `MsgHatch.Templates.Liquid`, and `MsgHatch.Inbound.MassTransit` set no `IsAotCompatible`, because a dependency blocks them (D400, D423). Each public method of their setup classes gets `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` with a text of `NotTrimSafe` (`src/Shared/NotTrimSafe.cs`), and the unit test `AotAttributesUnitTests` of each package checks both attributes.
 - An admin page resolves only the query and command interfaces of `TenantKey.None` (D235, D249). The one exception is `MessageTypeListPage`, which also resolves the registered `IMessageTypeColumn` services, and a column resolves only the query interfaces of `TenantKey.None` (D275). An admin page sets no render mode, and uses the CSS classes of Bootstrap 5 (D239). A list page uses `AdminListPage`, an edit page or a view page uses `AdminEditPage`, a dialog uses `AdminDialog`, and the buttons of a page or a dialog go into `AdminActions`: Cancel or Back on the left, and the main action on the right (D259 to D261, D264). A page uses only the color variables of Bootstrap, so the host selects the dark mode (D266). The setup method of an admin UI package keeps its pages in a trimmed host with `DynamicDependency` (D250). A template editor derives from `TemplateEditorBase`, and a package registers it with `AddTemplateEditor<TEditor>(engine)` (D240).
 - The management APIs have a query interface and a command interface each (D231). An implementation runs the stateless rules first, `SubscriptionDraftRules`, `RoutingVerificationRules`, `TemplateLookupRules`, or `DeliveryRules` (D234, D248, D292). The HTTP bodies and their mappings are in the contracts packages, and the route paths and `ErrorProblems` are internal sources in `src/Shared` (D228, D233). A client package declares its routes in an internal interface with `[HttpApi]`, and the generator writes its HTTP calls (D236). Its adapters run the same rules first, so a client gives the error of a rule with no HTTP call.

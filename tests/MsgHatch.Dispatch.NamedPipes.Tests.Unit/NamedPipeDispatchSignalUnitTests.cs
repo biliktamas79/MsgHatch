@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 using MsgHatch.Dispatch.NamedPipes.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.Contracts;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Dispatch.NamedPipes.Tests.Unit;
 

@@ -9,9 +9,9 @@ using MsgHatch.Domain.Routing;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using NSubstitute;
-using SetupParts = MsgHatch.Domain.Tests.Unit.TestTypes.SetupParts;
+using SetupParts = MsgHatch.Tests.Unit.TestTypes.SetupParts;
 using OrderLoader = MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestOrderLoader;
-using TestHost = MsgHatch.Domain.Tests.Unit.TestTypes.TestHost;
+using TestHost = MsgHatch.Tests.Unit.TestTypes.TestHost;
 
 namespace MsgHatch.Channels.Email.Tests.Unit;
 

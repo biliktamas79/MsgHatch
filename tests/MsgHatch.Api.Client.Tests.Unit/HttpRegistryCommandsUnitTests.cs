@@ -2,8 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Api.Client.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
-using MsgHatch.Domain.Tests.Unit.Contracts;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Api.Client.Tests.Unit;
 

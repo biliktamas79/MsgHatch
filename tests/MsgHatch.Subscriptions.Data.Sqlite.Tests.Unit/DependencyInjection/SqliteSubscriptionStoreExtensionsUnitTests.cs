@@ -6,8 +6,8 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Subscriptions.Data.Sqlite.DependencyInjection;
 using MsgHatch.Subscriptions.Tests.Unit.TestTypes;
-using FixedTenants = MsgHatch.Domain.Tests.Unit.TestTypes.FixedTenants;
-using FixedTenantSource = MsgHatch.Domain.Tests.Unit.TestTypes.FixedTenantSource;
+using FixedTenants = MsgHatch.Tests.Unit.TestTypes.FixedTenants;
+using FixedTenantSource = MsgHatch.Tests.Unit.TestTypes.FixedTenantSource;
 
 namespace MsgHatch.Subscriptions.Data.Sqlite.Tests.Unit.DependencyInjection;
 

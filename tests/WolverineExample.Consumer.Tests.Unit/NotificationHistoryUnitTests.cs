@@ -3,7 +3,7 @@ using MsgHatch.Channels.SignalR;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Routing;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using Wolverine;
 using WolverineExample.Consumer.Notifications;
 using WolverineExample.Consumer.Tests.Unit.TestTypes;

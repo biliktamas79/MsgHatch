@@ -5,7 +5,7 @@ using MsgHatch.Channels.Broker.Wolverine.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using NSubstitute;
 using Wolverine;
 using Wolverine.Runtime;

@@ -4,8 +4,8 @@ using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Time.Testing;
 using MsgHatch.Caching.Hybrid.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.Contracts;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Caching.Hybrid.Tests.Unit.TestTypes;
 

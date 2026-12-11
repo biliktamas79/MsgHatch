@@ -15,7 +15,7 @@ using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Channels.SignalR;
 using MsgHatch.Subscriptions;

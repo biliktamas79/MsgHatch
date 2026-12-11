@@ -11,7 +11,7 @@ namespace MsgHatch;
 /// the name and its position, because System.Text.Json quotes the token that it cannot read (D498). The position is only
 /// in the text when the exception comes from a read of the stored bytes themselves. A read of a parsed part marks its
 /// exception, and the text is then only the name, because that position counts from the start of the part (D529). Each
-/// store package that makes an error from an exception compiles this file, and <c>MsgHatch.Domain</c> and
+/// store package that makes an error from an exception compiles this file, and <c>MsgHatch</c> and
 /// <c>MsgHatch.Subscriptions</c> compile it for their JSON errors.
 /// </summary>
 internal static class StoreErrorTexts

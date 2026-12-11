@@ -1,6 +1,6 @@
 # MsgHatch.Data.EFCore
 
-The EF Core stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch), on each relational EF Core provider. The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` on the tables of `MsgHatchDbContext`, through a pooled `IDbContextFactory`. It has no SQL text and no provider name: the claim, the adds, and the writes of the publish tries are LINQ queries and EF Core writes.
+The EF Core stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch), on each relational EF Core provider. The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch` on the tables of `MsgHatchDbContext`, through a pooled `IDbContextFactory`. It has no SQL text and no provider name: the claim, the adds, and the writes of the publish tries are LINQ queries and EF Core writes.
 
 For SQL Server, use the package `MsgHatch.Data.EFCore.SqlServer`. It adds the claim with `READPAST`, the binary collation, the schema migrations, and a setup with one call. For PostgreSQL, use the package `MsgHatch.Data.EFCore.PostgreSql`, with the claim with `SKIP LOCKED` and the collation `C`. For MySQL, use the package `MsgHatch.Data.EFCore.MySql`, with the collation `utf8mb4_bin` and the tables with the prefix `MsgHatch`. For another provider, add the EF Core provider and the migrations of the host.
 
@@ -104,7 +104,7 @@ With no save, nothing is stored. An event id that is stored fails the save with 
 
 A claim takes the due messages in the order of their due time, and then in the order of their add. The store reads the due candidates with a LINQ query, and claims those that are still pending and due with one `ExecuteUpdate` and a new claim token. When another dispatcher took a candidate first, the store reads the next candidates, until it has the maximum count or no due message is left.
 
-Each claim adds 1 to the column `ClaimCount` of a claimed message, in the statement of the claim, and a release subtracts 1 (D515). The dispatch loops of `MsgHatch.Domain` read the count: a message with more than 5 claims with no recorded try ends with `Errors.TooManyClaims`, with no send and no pipeline run (D514).
+Each claim adds 1 to the column `ClaimCount` of a claimed message, in the statement of the claim, and a release subtracts 1 (D515). The dispatch loops of `MsgHatch` read the count: a message with more than 5 claims with no recorded try ends with `Errors.TooManyClaims`, with no send and no pipeline run (D514).
 
 ## Collation
 
@@ -188,4 +188,4 @@ A database with no schemas inside it, for example MySQL, where a schema is a dat
 
 ## Health check
 
-The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It runs a query of no row on its table on each provider, so a missing table gives an error. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch.Domain` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It runs a query of no row on its table on each provider, so a missing table gives an error. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).

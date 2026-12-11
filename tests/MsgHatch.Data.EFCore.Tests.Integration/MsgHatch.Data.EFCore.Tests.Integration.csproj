@@ -5,7 +5,7 @@
     <ProjectReference Include="..\..\src\MsgHatch.Data.EFCore.SqlServer\MsgHatch.Data.EFCore.SqlServer.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.Data.EFCore.PostgreSql\MsgHatch.Data.EFCore.PostgreSql.csproj" />
     <ProjectReference Include="..\..\src\MsgHatch.Data.EFCore.MySql\MsgHatch.Data.EFCore.MySql.csproj" />
-    <ProjectReference Include="..\MsgHatch.Domain.Tests.Unit\MsgHatch.Domain.Tests.Unit.csproj" />
+    <ProjectReference Include="..\MsgHatch.Tests.Unit\MsgHatch.Tests.Unit.csproj" />
   </ItemGroup>
 
   <ItemGroup>

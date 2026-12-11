@@ -5,11 +5,11 @@ using Microsoft.AspNetCore.SignalR.Client;
 using MsgHatch.AspNetCore.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Routing;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Traffic;
 using NSubstitute;
 using static MsgHatch.AspNetCore.Tests.Unit.TestTypes.TrafficHubHost;
-using static MsgHatch.Domain.Tests.Unit.TestTypes.TrafficMessages;
+using static MsgHatch.Tests.Unit.TestTypes.TrafficMessages;
 
 namespace MsgHatch.AspNetCore.Tests.Unit;
 

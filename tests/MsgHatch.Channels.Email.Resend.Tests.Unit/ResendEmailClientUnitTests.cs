@@ -8,7 +8,7 @@ using MsgHatch.Channels.Email.Resend.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Email.Tests.Unit.Contracts;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
-using ResendConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Resend.ResendEmailClient>;
+using ResendConflictClassifier = MsgHatch.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.Resend.ResendEmailClient>;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 
 namespace MsgHatch.Channels.Email.Resend.Tests.Unit;

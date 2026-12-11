@@ -1,5 +1,5 @@
 using MsgHatch.Channels.Email.Resend.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.Resend.Tests.Unit;
 

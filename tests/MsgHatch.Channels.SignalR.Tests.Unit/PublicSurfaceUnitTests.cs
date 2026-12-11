@@ -1,5 +1,5 @@
 using MsgHatch.Channels.SignalR.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.SignalR.Tests.Unit;
 

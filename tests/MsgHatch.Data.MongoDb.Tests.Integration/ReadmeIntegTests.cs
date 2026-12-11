@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Data.MongoDb.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Outbox;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Data.MongoDb.Tests.Integration;

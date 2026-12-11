@@ -2,7 +2,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using MsgHatch.Data.MongoDb.Tests.Integration.TestTypes;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.Contracts;
 
 namespace MsgHatch.Data.MongoDb.Tests.Integration;
 

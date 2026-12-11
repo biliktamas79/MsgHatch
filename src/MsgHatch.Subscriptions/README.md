@@ -1,6 +1,6 @@
 # MsgHatch.Subscriptions
 
-The subscription router of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IMessageRouter<TEvent>` of `MsgHatch.Domain` from managed subscriptions on three owner levels: the tenant, the company, and the user. It also has the subscription management API (`ISubscriptionQueries` and `ISubscriptionCommands`), the routing verifier (`IRoutingVerifier`), and the subscription cache wrapper.
+The subscription router of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IMessageRouter<TEvent>` of `MsgHatch` from managed subscriptions on three owner levels: the tenant, the company, and the user. It also has the subscription management API (`ISubscriptionQueries` and `ISubscriptionCommands`), the routing verifier (`IRoutingVerifier`), and the subscription cache wrapper.
 
 The consumer gives the recipients through `IRecipientDirectory`: the users, the companies, their languages, and their addresses. A store package keeps the subscriptions.
 
@@ -53,7 +53,7 @@ flowchart TB
 
 ## Traffic monitoring
 
-With the traffic monitoring of `MsgHatch.Domain`, `UseSubscriptions` also selects the company of a user for the seconds of a company, in each order of the setup calls:
+With the traffic monitoring of `MsgHatch`, `UseSubscriptions` also selects the company of a user for the seconds of a company, in each order of the setup calls:
 
 [//]: # (snippet: traffic)
 ```csharp
@@ -67,7 +67,7 @@ The monitor then reads `UserProfile.Company` of a user from the recipient direct
 
 ## Subscriptions for addresses
 
-A default or company subscription with the recipients `SubscriptionRecipients.Addresses` sends one message to the fixed address lists of its settings, with no address from the directory (D351). Its settings implement `IAddressListSettings` of `MsgHatch.Domain`, for example `EmailChannelSettings`, with at least one `To` address. A subscription with other recipients has no address in `To`, `Cc`, or `Bcc`, because each user would get a copy. A company subscription sends for each event that concerns the company, and a default subscription for each event. The route has the target `Addresses` with the id of the owner company, or an empty id for a default subscription, no address, and the template scope of the owner company (D352). `docs/subscription-domain.md` of the repository has the rules and the examples.
+A default or company subscription with the recipients `SubscriptionRecipients.Addresses` sends one message to the fixed address lists of its settings, with no address from the directory (D351). Its settings implement `IAddressListSettings` of `MsgHatch`, for example `EmailChannelSettings`, with at least one `To` address. A subscription with other recipients has no address in `To`, `Cc`, or `Bcc`, because each user would get a copy. A company subscription sends for each event that concerns the company, and a default subscription for each event. The route has the target `Addresses` with the id of the owner company, or an empty id for a default subscription, no address, and the template scope of the owner company (D352). `docs/subscription-domain.md` of the repository has the rules and the examples.
 
 ## Performance
 

@@ -1,6 +1,6 @@
 using MsgHatch.Data.EFCore.MySql.Tests.Integration.TestTypes;
 using MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
-using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.Contracts;
 
 namespace MsgHatch.Data.EFCore.MySql.Tests.Integration;
 

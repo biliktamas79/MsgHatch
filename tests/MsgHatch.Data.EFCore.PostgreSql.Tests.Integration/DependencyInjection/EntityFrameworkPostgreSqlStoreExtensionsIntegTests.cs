@@ -7,7 +7,7 @@ using MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Persistence;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using Npgsql;
 
 namespace MsgHatch.Data.EFCore.PostgreSql.Tests.Integration.DependencyInjection;

@@ -8,7 +8,7 @@ using MsgHatch.Channels.Email.DependencyInjection;
 using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using static ExampleApp.Tests.Unit.TestTypes.ExampleHost;
 using static ExampleApp.Tests.Unit.TestTypes.TrafficTenants;
 using ExampleApp.Tests.Unit.TestTypes;

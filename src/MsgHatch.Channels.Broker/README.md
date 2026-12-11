@@ -20,7 +20,7 @@ services.AddMsgHatch()
     .UseBrokerClient<KafkaBrokerClient>();
 ```
 
-`UseBrokerClient` also selects the broker transport, with a logging wrapper for the client and the transport. The package has no options of its own. The retries, the down state, and the test delivery of the channel `Broker` come from the options of `MsgHatch.Domain`.
+`UseBrokerClient` also selects the broker transport, with a logging wrapper for the client and the transport. The package has no options of its own. The retries, the down state, and the test delivery of the channel `Broker` come from the options of `MsgHatch`.
 
 ## Register a message type on the broker channel
 
@@ -28,4 +28,4 @@ In the payload builder of a message type, `AsBroker(name, version, json)` regist
 
 ## Health check
 
-`WithBrokerHealthCheck` adds the health check of the broker channel with `WithChannelHealthCheck` of `MsgHatch.Domain` (D432): the registration `msghatch-channel-Broker` with the options of the section `ChannelCheck:Broker` under the root. Call it after the setup method of the broker client, for example `UseWolverineBroker`, so the options of the check are next to the setup of the channel, for example `WithBrokerHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch.Domain` has the results and the options.
+`WithBrokerHealthCheck` adds the health check of the broker channel with `WithChannelHealthCheck` of `MsgHatch` (D432): the registration `msghatch-channel-Broker` with the options of the section `ChannelCheck:Broker` under the root. Call it after the setup method of the broker client, for example `UseWolverineBroker`, so the options of the check are next to the setup of the channel, for example `WithBrokerHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch` has the results and the options.

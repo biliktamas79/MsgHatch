@@ -2,7 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MsgHatch.AspNetCore\MsgHatch.AspNetCore.csproj" />
-    <ProjectReference Include="..\MsgHatch.Domain.Tests.Unit\MsgHatch.Domain.Tests.Unit.csproj" />
+    <ProjectReference Include="..\MsgHatch.Tests.Unit\MsgHatch.Tests.Unit.csproj" />
     <ProjectReference Include="..\MsgHatch.Data.Sqlite.Tests.Unit\MsgHatch.Data.Sqlite.Tests.Unit.csproj" />
   </ItemGroup>
 

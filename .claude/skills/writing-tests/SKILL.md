@@ -191,7 +191,7 @@ Each test project builds its test data with factory methods with valid defaults.
 
 ## 9. One test set for many implementations
 
-A domain interface with more than one implementation gets its use cases once, in a contract base class in `tests/MsgHatch.Domain.Tests.Unit/Contracts` (or the contracts folder of its package).
+A domain interface with more than one implementation gets its use cases once, in a contract base class in `tests/MsgHatch.Tests.Unit/Contracts` (or the contracts folder of its package).
 
 1. The base class is `public abstract partial class {Interface}TestsBase<T>`, with the type parameter limited to the interface.
 2. The constructor of the base takes the implementation and an abstraction of its test data, for example `IInboxStoreTestData`. The base never names a concrete type.

@@ -3,7 +3,7 @@ using MassTransit.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Pipeline;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.DependencyInjection;
 using MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
 using NSubstitute;

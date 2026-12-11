@@ -1,6 +1,6 @@
 using MsgHatch.Data.Sqlite.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.Contracts;
 
 namespace MsgHatch.Data.Sqlite.Tests.Unit;
 

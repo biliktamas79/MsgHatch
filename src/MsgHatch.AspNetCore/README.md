@@ -1,6 +1,6 @@
 # MsgHatch.AspNetCore
 
-The ASP.NET Core HTTP endpoints of the delivery management API and of the registry administration of [MsgHatch](https://github.com/biliktamas79/MsgHatch), and the SignalR hub of its live traffic. The endpoints call `IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands` of `MsgHatch.Domain`, and the hub calls `ITrafficQueries`.
+The ASP.NET Core HTTP endpoints of the delivery management API and of the registry administration of [MsgHatch](https://github.com/biliktamas79/MsgHatch), and the SignalR hub of its live traffic. The endpoints call `IDeliveryQueries`, `IDeliveryCommands`, `IRegistryQueries`, and `IRegistryCommands` of `MsgHatch`, and the hub calls `ITrafficQueries`.
 
 The delivery endpoints can retry, cancel, and pause for the whole outbox, and the error texts of a provider can contain an address. Protect each group with an authorization policy, and the content group with a stricter one.
 
@@ -12,7 +12,7 @@ dotnet add package MsgHatch.AspNetCore
 
 ## Setup
 
-The host registers MsgHatch with `AddMsgHatch` of `MsgHatch.Domain`, and then maps the five route groups:
+The host registers MsgHatch with `AddMsgHatch` of `MsgHatch`, and then maps the five route groups:
 
 [//]: # (snippet: setup)
 ```csharp

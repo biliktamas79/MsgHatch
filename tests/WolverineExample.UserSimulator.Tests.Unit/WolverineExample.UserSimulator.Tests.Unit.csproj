@@ -2,7 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\examples\WolverineExample.UserSimulator\WolverineExample.UserSimulator.csproj" />
-    <ProjectReference Include="..\MsgHatch.Domain.Tests.Unit\MsgHatch.Domain.Tests.Unit.csproj" />
+    <ProjectReference Include="..\MsgHatch.Tests.Unit\MsgHatch.Tests.Unit.csproj" />
   </ItemGroup>
 
 </Project>

@@ -93,7 +93,7 @@ public sealed class AddTemplateEngineUnitTests
 
         // Act
         TestHost.CreateServices().AddMsgHatch().AddMessage(
-            messageName, 1, Domain.Tests.Unit.TestTypes.TestJsonContext.Default.TestEvent,
+            messageName, 1, MsgHatch.Tests.Unit.TestTypes.TestJsonContext.Default.TestEvent,
             m => m.WithPayload<OrderEmail>(static (_, _) => null!, p => type = p.Type));
 
         // Assert

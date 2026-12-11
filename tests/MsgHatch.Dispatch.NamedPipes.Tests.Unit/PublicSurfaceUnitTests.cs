@@ -1,5 +1,5 @@
 using MsgHatch.Dispatch.NamedPipes.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Dispatch.NamedPipes.Tests.Unit;
 

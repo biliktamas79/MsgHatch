@@ -8,7 +8,7 @@ namespace MsgHatch.Templates.Tests.Unit;
 public sealed class FileTemplateOptionsValidatorUnitTests
 {
     private static readonly IValidateOptions<FileTemplateOptions> _validator =
-        MsgHatch.Domain.Tests.Unit.TestTypes.OptionsFailures.ValidatorOf<FileTemplateOptions>(static builder => builder.UseFileTemplates());
+        MsgHatch.Tests.Unit.TestTypes.OptionsFailures.ValidatorOf<FileTemplateOptions>(static builder => builder.UseFileTemplates());
 
     private const string _rootPath = nameof(FileTemplateOptions.RootPath);
 

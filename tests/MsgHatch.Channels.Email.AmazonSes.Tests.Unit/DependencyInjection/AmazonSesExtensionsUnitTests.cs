@@ -11,7 +11,7 @@ using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using SesConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient>;
+using SesConflictClassifier = MsgHatch.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient>;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Channels.Email.AmazonSes.Tests.Unit.DependencyInjection;

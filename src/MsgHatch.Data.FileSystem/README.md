@@ -1,6 +1,6 @@
 # MsgHatch.Data.FileSystem
 
-The JSON file stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch.Domain` as JSON files in one folder: the inbox under `{RootPath}/inbox`, the outbox under `{RootPath}/outbox`, the registry settings under `{RootPath}/registry`, and the tenants under `{RootPath}/registry/tenants`. With `UseStoredTenants` of `MsgHatch.Domain`, the tenants of the files are the tenant source.
+The JSON file stores of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The package implements `IInboxStore`, `IOutboxStore`, `IRegistrySettingsStore`, and `ITenantRegistryStore` of `MsgHatch` as JSON files in one folder: the inbox under `{RootPath}/inbox`, the outbox under `{RootPath}/outbox`, the registry settings under `{RootPath}/registry`, and the tenants under `{RootPath}/registry/tenants`. With `UseStoredTenants` of `MsgHatch`, the tenants of the files are the tenant source.
 
 Each id in a file or folder name is escaped, so two ids never give one name: each capital letter becomes `^` and the small letter, each `.` becomes `%2E`, and a character that a file name cannot have becomes its percent escape. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1` (D481, D493). So a store on Windows keeps the data of such an id.
 
@@ -48,7 +48,7 @@ services.AddMsgHatch()
 
 ## Health check
 
-The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It checks that the root folder exists, and that the process can create, read, and delete a probe file with the extension `.probe` in the folder of the store. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch.Domain` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
+The inbox store and the outbox store implement `CheckHealthAsync` of their dispatch store (D441). It checks that the root folder exists, and that the process can create, read, and delete a probe file with the extension `.probe` in the folder of the store. The check changes no message. `WithInboxStoreHealthCheck` and `WithOutboxStoreHealthCheck` of `MsgHatch` call it, and a successful claim of a dispatch loop within `TrafficWindow` saves the call (D434).
 
 ## A stop of the process
 

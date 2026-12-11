@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 using MsgHatch.Data.EFCore.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Data.EFCore.Tests.Unit;
 

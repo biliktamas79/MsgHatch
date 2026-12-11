@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 using MassTransit;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
 

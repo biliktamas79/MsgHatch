@@ -20,7 +20,7 @@ The [architecture overview](docs/architecture.md) draws these stages and the flo
 
 ## Caching
 
-MsgHatch caches the data that each request or each event reads, and that changes rarely: the subscriptions of `MsgHatch.Subscriptions`, and the stored tenants of `MsgHatch.Domain`. Each cache uses one pattern:
+MsgHatch caches the data that each request or each event reads, and that changes rarely: the subscriptions of `MsgHatch.Subscriptions`, and the stored tenants of `MsgHatch`. Each cache uses one pattern:
 
 - A caching wrapper sits between the logging wrapper and the store. A read goes through the cache, and a miss reads the store and sets the entry.
 - A write goes to the store, and then removes the cached entries that the write changes. A read that started before a change removes the entry that it set, so the cache keeps no entry from before the change.
@@ -61,7 +61,7 @@ flowchart LR
 ## Packages
 | Package | Content | Phase |
 |---|---|---|
-| [`MsgHatch.Domain`](src/MsgHatch.Domain/README.md) | The routing contract, the pipeline, the inbox, the outbox, the dispatch loops, the dispatch composites for a storage for each tenant, the state rows of the channels, and the delivery queries and commands with their rules | 1, done; 17, 32, and 36, done |
+| [`MsgHatch`](src/MsgHatch/README.md) | The routing contract, the pipeline, the inbox, the outbox, the dispatch loops, the dispatch composites for a storage for each tenant, the state rows of the channels, and the delivery queries and commands with their rules | 1, done; 17, 32, and 36, done |
 | [`MsgHatch.Templates`](src/MsgHatch.Templates/README.md) | The template library, which knows no channel: the template engine contract, the template stores, the placeholder engine, the template queries and commands, and the preview with sample payloads | 24 and 25, done; 29 and 30, done |
 | [`MsgHatch.Channels.Email`](src/MsgHatch.Channels.Email/README.md) | The email channel, as a thin layer on `MsgHatch.Templates` | 3, done; 22 and 24, done; 51, done |
 | [`MsgHatch.Channels.Email.AmazonSes`](src/MsgHatch.Channels.Email.AmazonSes/README.md) | The Amazon SES email client | 4 and 20, done; 51, done |
@@ -140,7 +140,7 @@ dotnet build MsgHatch.slnx
 ```
 
 ```bash
-dotnet test tests/MsgHatch.Domain.Tests.Unit
+dotnet test tests/MsgHatch.Tests.Unit
 ```
 
 The coverage report of all unit tests, with PowerShell 7. It fails when the line coverage is less than 90 %:
@@ -152,7 +152,7 @@ pwsh ./coverage.ps1
 The benchmarks, in the Release configuration, one project at a time:
 
 ```bash
-dotnet run -c Release --project tests/MsgHatch.Domain.Tests.Performance
+dotnet run -c Release --project tests/MsgHatch.Tests.Performance
 ```
 
 ```bash

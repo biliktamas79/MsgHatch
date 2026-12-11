@@ -19,7 +19,7 @@ using MsgHatch.Api.Contracts;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Outbox;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Traffic;
 
 namespace MsgHatch.AspNetCore.Tests.Unit.TestTypes;

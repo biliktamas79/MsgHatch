@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Caching.Hybrid.DependencyInjection;
 using MsgHatch.Domain.Caching;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Caching.Hybrid.Tests.Unit;

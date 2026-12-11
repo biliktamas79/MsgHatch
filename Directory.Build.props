@@ -107,7 +107,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/DispatchSignalHost.cs" Link="Shared/DispatchSignalHost.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Data.EFCore.PostgreSql.Tests')) Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/TestCultures.cs" Link="Shared/TestCultures.cs"
-      Condition="'$(MSBuildProjectName)' == 'MsgHatch.Domain.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.SqlServer.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.MySql.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Unit'" />
+      Condition="'$(MSBuildProjectName)' == 'MsgHatch.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.SqlServer.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.MySql.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Unit'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/DeviceNameRows.cs" Link="Shared/DeviceNameRows.cs"
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.Data.FileSystem.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.Sqlite.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Templates.Tests.Unit'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ContractBodyTypes.cs" Link="Shared/ContractBodyTypes.cs"

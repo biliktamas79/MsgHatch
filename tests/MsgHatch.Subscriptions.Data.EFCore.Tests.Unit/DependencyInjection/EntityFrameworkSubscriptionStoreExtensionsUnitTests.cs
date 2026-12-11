@@ -209,7 +209,7 @@ public sealed class EntityFrameworkSubscriptionStoreExtensionsUnitTests : IDispo
         var services = EntityFrameworkTestHost.CreateServices();
         services.AddMsgHatch().AddScenarioMessages()
             .UseEntityFrameworkSubscriptionStore(o => o.UseSqlite(_database.ConnectionString))
-            .AddExceptionClassifier<MsgHatchSubscriptionDbContext, Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatchSubscriptionDbContext>>();
+            .AddExceptionClassifier<MsgHatchSubscriptionDbContext, MsgHatch.Tests.Unit.TestTypes.ConflictClassifier<MsgHatchSubscriptionDbContext>>();
         await using var provider = services.Build();
         var store = provider.GetRequiredKeyedService<ISubscriptionStore>(TenantKey.For(new TenantId("t1")));
 

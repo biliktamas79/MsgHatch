@@ -1,8 +1,8 @@
 using System.Text;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Persistence;
-using MsgHatch.Domain.Tests.Unit.Contracts;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.Contracts;
+using MsgHatch.Tests.Unit.TestTypes;
 using static MsgHatch.Data.EFCore.Tests.Unit.TestTypes.SqliteTestDatabase;
 
 namespace MsgHatch.Data.EFCore.Tests.Unit.TestTypes;

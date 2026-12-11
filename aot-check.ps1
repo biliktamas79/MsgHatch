@@ -8,6 +8,7 @@ $probeProject = Join-Path $PSScriptRoot 'tests/AotProbe/AotProbe.csproj'
 $output = Join-Path $PSScriptRoot 'artifacts/aot-probe'
 
 $aotPackages = @(
+    'MsgHatch'
     'MsgHatch.AdminUI'
     'MsgHatch.Api.Client'
     'MsgHatch.Api.Contracts'
@@ -26,7 +27,6 @@ $aotPackages = @(
     'MsgHatch.Data.Sqlite'
     'MsgHatch.Dispatch.NamedPipes'
     'MsgHatch.Dispatch.RabbitMq'
-    'MsgHatch.Domain'
     'MsgHatch.Subscriptions'
     'MsgHatch.Subscriptions.AdminUI'
     'MsgHatch.Subscriptions.Api.Client'

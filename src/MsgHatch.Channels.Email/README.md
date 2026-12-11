@@ -10,7 +10,7 @@ dotnet add package MsgHatch.Channels.Email
 
 A host that sends the emails also adds a client package, for example `MsgHatch.Channels.Email.AmazonSes`.
 
-The composer renders an email in the culture of its language, so the host needs the ICU culture data of .NET. Set `InvariantGlobalization` to false in the project of the host, as the README of `MsgHatch.Domain` describes (G-15).
+The composer renders an email in the culture of its language, so the host needs the ICU culture data of .NET. Set `InvariantGlobalization` to false in the project of the host, as the README of `MsgHatch` describes (G-15).
 
 ## Setup
 
@@ -22,7 +22,7 @@ services.AddMsgHatch()
     .UseEmailClient<SmtpEmailClient>();
 ```
 
-`UseEmailClient` also selects the email transport, with a logging wrapper for the client and the transport. The retries, the down state, and the test delivery of the channel `Email` come from the options of `MsgHatch.Domain`.
+`UseEmailClient` also selects the email transport, with a logging wrapper for the client and the transport. The retries, the down state, and the test delivery of the channel `Email` come from the options of `MsgHatch`.
 
 ## Register a message type on the email channel
 
@@ -98,7 +98,7 @@ The settings of a subscription have no `From`, so a person with the right to wri
 
 ## Health check
 
-`WithEmailHealthCheck` adds the health check of the email channel with `WithChannelHealthCheck` of `MsgHatch.Domain` (D432): the registration `msghatch-channel-Email` with the options of the section `ChannelCheck:Email` under the root. Call it after the setup method of the email client, for example `UseAmazonSes`, so the options of the check are next to the setup of the channel, for example `WithEmailHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch.Domain` has the results and the options.
+`WithEmailHealthCheck` adds the health check of the email channel with `WithChannelHealthCheck` of `MsgHatch` (D432): the registration `msghatch-channel-Email` with the options of the section `ChannelCheck:Email` under the root. Call it after the setup method of the email client, for example `UseAmazonSes`, so the options of the check are next to the setup of the channel, for example `WithEmailHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch` has the results and the options.
 
 ## Performance
 

@@ -3,7 +3,7 @@ using MsgHatch.Channels.Broker.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Channels.Broker.Tests.Unit;

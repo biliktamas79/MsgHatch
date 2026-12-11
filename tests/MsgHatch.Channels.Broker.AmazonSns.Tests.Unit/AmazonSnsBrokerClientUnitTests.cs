@@ -12,11 +12,11 @@ using MsgHatch.Channels.Broker.AmazonSns.Tests.Unit.TestTypes;
 using MsgHatch.Channels.Broker.Tests.Unit.Contracts;
 using MsgHatch.Channels.Broker.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Failures;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using AwsErrorType = Amazon.Runtime.ErrorType;
-using SnsConflictClassifier = MsgHatch.Domain.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient>;
+using SnsConflictClassifier = MsgHatch.Tests.Unit.TestTypes.ConflictClassifier<MsgHatch.Channels.Broker.AmazonSns.AmazonSnsBrokerClient>;
 
 namespace MsgHatch.Channels.Broker.AmazonSns.Tests.Unit;
 

@@ -32,7 +32,7 @@ public override async Task OnConnectedAsync()
 }
 ```
 
-A router of the host sends a message to all connected users of the tenant of the message with the target kind `Tenant` and an empty target id. A host with no tenant uses `SignalRGroups.ForTenant(null)`, the group of all users. The package has no options of its own. The retries, the down state, and the test delivery of the channel `SignalR` come from the options of `MsgHatch.Domain`.
+A router of the host sends a message to all connected users of the tenant of the message with the target kind `Tenant` and an empty target id. A host with no tenant uses `SignalRGroups.ForTenant(null)`, the group of all users. The package has no options of its own. The retries, the down state, and the test delivery of the channel `SignalR` come from the options of `MsgHatch`.
 
 ## Register a message type on the SignalR channel
 
@@ -40,4 +40,4 @@ In the payload builder of a message type, `AsSignalR(name, version, json)` regis
 
 ## Health check
 
-`WithSignalRHealthCheck` adds the health check of the SignalR channel with `WithChannelHealthCheck` of `MsgHatch.Domain` (D432): the registration `msghatch-channel-SignalR` with the options of the section `ChannelCheck:SignalR` under the root. Call it after `UseSignalR<THub>`, so the options of the check are next to the setup of the channel, for example `WithSignalRHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch.Domain` has the results and the options.
+`WithSignalRHealthCheck` adds the health check of the SignalR channel with `WithChannelHealthCheck` of `MsgHatch` (D432): the registration `msghatch-channel-SignalR` with the options of the section `ChannelCheck:SignalR` under the root. Call it after `UseSignalR<THub>`, so the options of the check are next to the setup of the channel, for example `WithSignalRHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch` has the results and the options.

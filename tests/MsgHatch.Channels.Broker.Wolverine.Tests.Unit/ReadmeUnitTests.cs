@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Broker.Wolverine.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Channels.Broker.Wolverine.Tests.Unit;

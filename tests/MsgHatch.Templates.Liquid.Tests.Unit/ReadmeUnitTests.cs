@@ -5,7 +5,7 @@ using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using OrderEmail = MsgHatch.Templates.Tests.Unit.TestTypes.OrderEmail;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Templates.Management;

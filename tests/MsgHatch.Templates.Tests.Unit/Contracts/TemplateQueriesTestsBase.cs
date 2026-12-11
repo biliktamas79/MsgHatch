@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Pipeline;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Templates;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Templates.Management;

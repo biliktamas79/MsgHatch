@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microting.EntityFrameworkCore.MySql.Infrastructure;
 using MsgHatch.Data.EFCore.DependencyInjection;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MySqlConnector;
 
 namespace MsgHatch.Data.EFCore.Tests.Integration.TestTypes;

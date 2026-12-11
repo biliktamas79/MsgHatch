@@ -1,4 +1,4 @@
-using MsgHatch.Domain.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.DependencyInjection;
 
 namespace MsgHatch.Inbound.MassTransit.Tests.Unit;
