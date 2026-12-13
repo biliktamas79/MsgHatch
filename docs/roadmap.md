@@ -8468,11 +8468,22 @@ Open points of phase 81 (2026-12-11), with no change of the code:
 - D564 to D568 are Recommended, and the owner reads them later. D569 is Confirmed. After the phase, the owner reads the diff of the `PublicAPI` files as the last check of the freeze.
 - The test name `RunAsync_SecondWith1000TriesTo1000UsersOf10Companies_KeepsOneRowForEachCompanyAndCallsTheResolverOneTime` claims a row merge that no test shows (break run B15). This is a follow-up candidate.
 - `SubscriptionCacheBatch` starts the next batch after a failed batch, so a slow failing backend makes 7 batches for 100 owners. This is a follow-up candidate.
-- The test `CheckHealthAsync_RunAtTheAgeOfProviderCheckAfter_StartsASecondProviderCheck_D437` is flaky (see the facts). This is a follow-up candidate.
+- The test `CheckHealthAsync_RunAtTheAgeOfProviderCheckAfter_StartsASecondProviderCheck_D437` is flaky (see the facts). This is a follow-up candidate. `5b58e904` fixes its cause after the tag (see below).
 - Item 81.8 changed tests: 2 null-argument tests are gone, the equality of `HybridCacheSubscriptionEntry` has no test, one Hybrid subscription assert is weaker, and the 600-second cap of `TrafficHistory` has no page test. The SMTP integration test changed and did not run.
 - Nit 3 of the final review: the bounded poll of a test helper stays.
 - The benchmark rows of section 4.11 that differ from the runs of phases 80 and 81 stay as before. A later phase measures them again, and decides the row of `RunAsync` and its target of 190 B.
 - The SMTP, MassTransit, SES, Resend, and SNS integration projects did not run in phase 81.
+
+After the tag `phase-81`, these commits fixed the cause of the flaky test of the open points, as version 0.28.1:
+- `5b58e904` "Refresh the state of a channel check again after a mark during a read": the cause was in `KeptRefresh<T>`, not in the test. A call of `Refresh()` while a refresh ran started nothing. So a store read that started before the provider check marked the channel up kept the old state `Errors` as fresh for `CacheDuration` (5 seconds by default for a channel). Now such a call sets a flag, and the refresh that runs starts one more refresh at its end. The channel check, the backlog check, and the store check use `KeptRefresh<T>`. Section 4.27 of the design states the rule (D437). The new test `CheckHealthAsync_ProviderCheckThatMarksTheChannelUpDuringARead_GivesUpAfterTheRead_D437` holds the read with a signal, and failed at the hang guard before the fix.
+- `abf09899` "Raise the version to 0.28.1": `VersionPrefix`, and the version in the entry 1.0.0 of `CHANGELOG.md` in step 1 of the release plan.
+
+Checked facts of the fix (2026-12-13):
+- A break run with a delay of 300 ms before the first provider check clears its flag passed. So the late clear was not the cause.
+- A break run with a delay of 300 ms between the read of a refresh and its end gave the reported failure each time: `TaskCanceledException` after 30 seconds, at the wait for the state `Up`. With the fix, both tests pass with this delay.
+- `tests/MsgHatch.Tests.Unit` passed 5 full runs, with 2,801 tests each and 0 failed.
+- On `abf09899`, `pwsh ./coverage.ps1` passed: 54 projects, 11,196 passed, 0 failed, 2 skipped, and a line coverage of 96.9 % (25,324 of 26,114 lines). `pwsh ./pack.ps1` passed with 46 packages of 0.28.1, and `pwsh ./aot-check.ps1` passed with 34 packages.
+- `main` was pushed at `abf09899` on 2026-12-13, with no tag. The fix plan gave the version 0.28.1 to phase 82, so phase 82 raises the version from 0.28.1.
 
 ### Later phases
 
