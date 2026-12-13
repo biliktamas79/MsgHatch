@@ -21,9 +21,21 @@ public sealed class FakeHybridCache : HybridCache
     private readonly ConcurrentQueue<FakeHybridCacheCall> _calls = new();
     private readonly Exception? _exception;
     private readonly CacheReadGate? _gate;
+    private readonly int _onlyFailingCall;
+    private int _started;
 
     /// <summary>Creates a cache whose each operation throws <paramref name="exception"/>.</summary>
     public FakeHybridCache(Exception exception) => _exception = exception;
+
+    /// <summary>
+    /// Creates a cache whose call with the number <paramref name="onlyFailingCall"/> in the order of the starts, counted from 1,
+    /// throws <paramref name="exception"/>, and whose other calls succeed with no value.
+    /// </summary>
+    public FakeHybridCache(Exception exception, int onlyFailingCall)
+    {
+        _exception = exception;
+        _onlyFailingCall = onlyFailingCall;
+    }
 
     /// <summary>Creates a cache whose each read waits for <paramref name="gate"/>.</summary>
     public FakeHybridCache(CacheReadGate gate) => _gate = gate;
@@ -36,32 +48,35 @@ public sealed class FakeHybridCache : HybridCache
         string key, TState state, Func<TState, CancellationToken, ValueTask<T>> factory, HybridCacheEntryOptions? options = null,
         IEnumerable<string>? tags = null, CancellationToken cancellationToken = default)
     {
-        Record(nameof(GetOrCreateAsync), key, options, tags, cancellationToken);
-        return _gate is null ? ValueTask.FromException<T>(_exception!) : new ValueTask<T>(_gate.ReadAsync<T>(cancellationToken));
+        var fails = Record(nameof(GetOrCreateAsync), key, options, tags, cancellationToken);
+        return _gate is not null ? new ValueTask<T>(_gate.ReadAsync<T>(cancellationToken))
+            : fails ? ValueTask.FromException<T>(_exception!) : default;
     }
 
     /// <inheritdoc />
     public override ValueTask SetAsync<T>(
         string key, T value, HybridCacheEntryOptions? options = null, IEnumerable<string>? tags = null, CancellationToken cancellationToken = default)
     {
-        Record(nameof(SetAsync), key, options, tags, cancellationToken);
-        return ValueTask.FromException(_exception!);
+        return Record(nameof(SetAsync), key, options, tags, cancellationToken) ? ValueTask.FromException(_exception!) : default;
     }
 
     /// <inheritdoc />
     public override ValueTask RemoveAsync(string key, CancellationToken cancellationToken = default)
     {
-        Record(nameof(RemoveAsync), key, null, null, cancellationToken);
-        return ValueTask.FromException(_exception!);
+        return Record(nameof(RemoveAsync), key, null, null, cancellationToken) ? ValueTask.FromException(_exception!) : default;
     }
 
     /// <inheritdoc />
     public override ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default)
     {
-        Record(nameof(RemoveByTagAsync), tag, null, null, cancellationToken);
-        return ValueTask.FromException(_exception!);
+        return Record(nameof(RemoveByTagAsync), tag, null, null, cancellationToken) ? ValueTask.FromException(_exception!) : default;
     }
 
-    private void Record(string operation, string key, HybridCacheEntryOptions? options, IEnumerable<string>? tags, CancellationToken token) =>
+    /// <summary>Keeps the call, and tells if it throws the exception.</summary>
+    private bool Record(string operation, string key, HybridCacheEntryOptions? options, IEnumerable<string>? tags, CancellationToken token)
+    {
         _calls.Enqueue(new FakeHybridCacheCall(operation, key, options, tags is null ? null : [.. tags], token));
+        var number = Interlocked.Increment(ref _started);
+        return _onlyFailingCall == 0 || number == _onlyFailingCall;
+    }
 }

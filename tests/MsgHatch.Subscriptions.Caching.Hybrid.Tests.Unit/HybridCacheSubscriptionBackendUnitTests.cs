@@ -75,6 +75,38 @@ public sealed class HybridCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     [Fact]
+    public async Task TryGetManyAsync_OneFailedReadInTheFirstBatch_StartsNoSecondBatchAndGivesTheFailure()
+    {
+        // Arrange
+        var cache = new FakeHybridCache(new InvalidOperationException(), onlyFailingCall: 6);
+        await using var services = HostWith(cache);
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
+        string[] keys = [.. Enumerable.Range(0, 100).Select(static index => $"msghatch:sub:n:A:u:{index}")];
+
+        // Act
+        var error = await backend.TryGetManyAsync(keys, new IReadOnlyList<Subscription>?[keys.Length], Ct);
+
+        // Assert
+        Assert.Equal((503, 16), (error?.Type.Code, cache.Calls.Count));
+    }
+
+    [Fact]
+    public async Task SetManyAsync_OneFailedSetInTheFirstBatch_StartsNoSecondBatchAndGivesTheFailure()
+    {
+        // Arrange
+        var cache = new FakeHybridCache(new InvalidOperationException(), onlyFailingCall: 6);
+        await using var services = HostWith(cache);
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
+        SubscriptionCacheEntry[] entries = [.. Enumerable.Range(0, 100).Select(static index => new SubscriptionCacheEntry($"msghatch:sub:n:A:u:{index}", [], _tags))];
+
+        // Act
+        var error = await backend.SetManyAsync(entries, TimeSpan.FromMinutes(1), Ct);
+
+        // Assert
+        Assert.Equal((503, 16), (error?.Type.Code, cache.Calls.Count));
+    }
+
+    [Fact]
     public async Task TryGetManyAsync_UserOptOutAndEmailSubscriptionOfAnotherInstanceOnADistributedCache_ReadsThemWhole_D387()
     {
         // Arrange

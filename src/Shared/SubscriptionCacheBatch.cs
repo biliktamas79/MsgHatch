@@ -8,7 +8,8 @@ namespace MsgHatch.Subscriptions.Caching;
 /// call, so a batch runs the calls of its keys with at most <see cref="MaxCallsAtATime"/> at the same time. It awaits each
 /// call that it started, also after a failure or a cancel, so no call uses the memory of the caller after the batch ends.
 /// A call that throws gives the failure of its exception, and the batch gives the first failure in the order of the keys.
-/// After a cancel, the batch starts no more calls, and gives the failure of the cancel. Each cache package compiles this
+/// After a batch with a failed call, the batch starts no more calls (D572). After a cancel with no failure, it starts no
+/// more calls, and gives the failure of the cancel. Each cache package compiles this
 /// file.
 /// </summary>
 internal static class SubscriptionCacheBatch
@@ -83,7 +84,7 @@ internal static class SubscriptionCacheBatch
         var running = ArrayPool<Task<Failure?>>.Shared.Rent(Math.Min(count, MaxCallsAtATime));
         try
         {
-            while (started < count && !ct.IsCancellationRequested)
+            while (started < count && first is null && !ct.IsCancellationRequested)
             {
                 var size = Math.Min(MaxCallsAtATime, count - started);
                 for (var offset = 0; offset < size; offset++)
@@ -104,6 +105,6 @@ internal static class SubscriptionCacheBatch
             ArrayPool<Task<Failure?>>.Shared.Return(running, clearArray: true);
         }
 
-        return started < count ? failureOf(new OperationCanceledException(ct), ct) : first;
+        return first ?? (started < count ? failureOf(new OperationCanceledException(ct), ct) : null);
     }
 }

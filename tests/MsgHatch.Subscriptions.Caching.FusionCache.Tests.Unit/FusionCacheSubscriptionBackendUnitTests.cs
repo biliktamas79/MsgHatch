@@ -79,6 +79,40 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
     }
 
     [Fact]
+    public async Task TryGetManyAsync_OneFailedReadInTheFirstBatch_StartsNoSecondBatchAndGivesTheFailure()
+    {
+        // Arrange
+        var started = 0;
+        var cache = ACacheThatFailsOnlyTheSixthCall(() => Interlocked.Increment(ref started));
+        await using var services = HostWith(AProviderOf(cache));
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
+        string[] keys = [.. Enumerable.Range(0, 100).Select(static index => $"msghatch:sub:n:A:u:{index}")];
+
+        // Act
+        var error = await backend.TryGetManyAsync(keys, new IReadOnlyList<Subscription>?[keys.Length], Ct);
+
+        // Assert
+        Assert.Equal((503, 16), (error?.Type.Code, started));
+    }
+
+    [Fact]
+    public async Task SetManyAsync_OneFailedSetInTheFirstBatch_StartsNoSecondBatchAndGivesTheFailure()
+    {
+        // Arrange
+        var started = 0;
+        var cache = ACacheThatFailsOnlyTheSixthCall(() => Interlocked.Increment(ref started));
+        await using var services = HostWith(AProviderOf(cache));
+        var backend = services.GetRequiredService<ISubscriptionCacheBackend>();
+        SubscriptionCacheEntry[] entries = [.. Enumerable.Range(0, 100).Select(static index => new SubscriptionCacheEntry($"msghatch:sub:n:A:u:{index}", [], _tags))];
+
+        // Act
+        var error = await backend.SetManyAsync(entries, TimeSpan.FromMinutes(1), Ct);
+
+        // Assert
+        Assert.Equal((503, 16), (error?.Type.Code, started));
+    }
+
+    [Fact]
     public async Task SetManyAsync_DefaultEntryOptionsWithASizeOnAMemoryCacheWithALimit_KeepsTheList_C11()
     {
         // Arrange
@@ -181,6 +215,19 @@ public sealed class FusionCacheSubscriptionBackendUnitTests : SubscriptionCacheB
         cache.TryGetAsync<byte[]>(default!, default, default).ThrowsAsyncForAnyArgs(exception);
         cache.SetAsync<byte[]>(default!, default!, default(FusionCacheEntryOptions), default, default).ThrowsAsyncForAnyArgs(exception);
         cache.RemoveByTagAsync(default(string)!, default, default).ThrowsAsyncForAnyArgs(exception);
+        return cache;
+    }
+
+    private static IFusionCache ACacheThatFailsOnlyTheSixthCall(Func<int> countCall)
+    {
+        var cache = Substitute.For<IFusionCache>();
+        cache.CreateEntryOptions(default, default).ReturnsForAnyArgs(static call => new FusionCacheEntryOptions(call.ArgAt<TimeSpan?>(1)));
+        cache.TryGetAsync<byte[]>(default!, default, default).ReturnsForAnyArgs(_ => countCall() == 6
+            ? ValueTask.FromException<MaybeValue<byte[]>>(new InvalidOperationException())
+            : ValueTask.FromResult(default(MaybeValue<byte[]>)));
+        cache.SetAsync<byte[]>(default!, default!, default(FusionCacheEntryOptions), default, default).ReturnsForAnyArgs(_ => countCall() == 6
+            ? ValueTask.FromException(new InvalidOperationException())
+            : ValueTask.CompletedTask);
         return cache;
     }
 
