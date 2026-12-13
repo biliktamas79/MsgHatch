@@ -16,6 +16,7 @@ internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<FailureOr
 {
     private readonly Lock _lock = new();
     private Task<Kept<T>>? _refresh;
+    private bool _refreshAgain;
     private Kept<T>? _kept;
     private long _refreshedAt;
 
@@ -33,12 +34,22 @@ internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<FailureOr
         }
     }
 
-    /// <summary>Starts a refresh now, also within <c>CacheDuration</c>, after a change of the stored state (D437).</summary>
+    /// <summary>
+    /// Starts a refresh now, also within <c>CacheDuration</c>, after a change of the stored state (D437). A refresh that runs
+    /// at that time can read the store before the change, so it starts one more refresh at its end.
+    /// </summary>
     public void Refresh()
     {
         lock (_lock)
         {
-            _refresh ??= Task.Run(RefreshAsync);
+            if (_refresh is null)
+            {
+                _refresh = Task.Run(RefreshAsync);
+            }
+            else
+            {
+                _refreshAgain = true;
+            }
         }
     }
 
@@ -52,7 +63,8 @@ internal sealed class KeptRefresh<T>(Func<CancellationToken, ValueTask<FailureOr
                 : new Kept<T>(loaded.Value, time.GetUtcNowDateTime(), StoreError: null);
             _kept = kept;
             _refreshedAt = time.GetTimestamp();
-            _refresh = null;
+            _refresh = _refreshAgain ? Task.Run(RefreshAsync) : null;
+            _refreshAgain = false;
             return kept;
         }
     }

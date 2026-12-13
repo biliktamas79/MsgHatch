@@ -133,6 +133,40 @@ public sealed partial class ChannelHealthCheckUnitTests
         Assert.Equal(HealthStatus.Healthy, entry.Status);
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_ProviderCheckThatMarksTheChannelUpDuringARead_GivesUpAfterTheRead_D437()
+    {
+        // Arrange
+        var readStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        DownChannelsGiveInTurn(
+            static _ => Answered(DownForErrors(TestChannel.Id)), _ => AnsweredAtTheEndOf(readStarted, readEnd.Task, DownForErrors(TestChannel.Id)));
+        var markedUp = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        MarkUpChangesTheStoredState(markedUp);
+        var answer = new TaskCompletionSource<Failure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondCall = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transport = ATransportWhoseFirstCheckWaitsFor(answer, started, secondCall);
+        await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: transport);
+        await provider.CheckAsync(_name, Ct);
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(5));
+        await provider.CheckAsync(_name, Ct);
+        await readStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        answer.SetResult(null);
+        await markedUp.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromMinutes(5));
+        await provider.CheckUntilAsync(_name, _ => secondCall.Task.IsCompleted, Ct);
+        readEnd.SetResult();
+
+        // Act
+        var entry = await provider.CheckUntilAsync(_name, static entry => entry.Data["state"] is "Up", Ct);
+
+        // Assert
+        Assert.Equal(HealthStatus.Healthy, entry.Status);
+        await _doubles.Store.Received(3).GetDownChannelsAsync(Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(29_999, false)]
     [InlineData(30_000, true)]
@@ -309,6 +343,15 @@ public sealed partial class ChannelHealthCheckUnitTests
         });
     }
 
+    /// <summary>Makes the mark up of the channel change the stored state that the next read gives, and complete <paramref name="markedUp"/>.</summary>
+    private void MarkUpChangesTheStoredState(TaskCompletionSource markedUp) =>
+        _doubles.Store.SetChannelUpAsync(default, default, default, default).ReturnsForAnyArgs(_ =>
+        {
+            DownChannelsGive();
+            markedUp.TrySetResult();
+            return ValueTask.FromResult(FailureOr<bool>.ForValue(true));
+        });
+
     /// <summary>
     /// Moves the fake time 1 minute at each run of the check until the task completes, so the last answer of the provider
     /// gets older than <c>ProviderCheckAfter</c> after the end of a provider check, whenever that end comes.
@@ -377,6 +420,40 @@ public sealed partial class ChannelHealthCheckUnitTests
     {
         var transport = TestTransports.For(TestChannel.Id);
         transport.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(health), [.. then.Select(static next => ValueTask.FromResult(next))]);
+        return transport;
+    }
+
+    /// <summary>A read that gives the down channels of its start only at the end of <paramref name="end"/>, as a read that started before a change.</summary>
+    private static ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> AnsweredAtTheEndOf(TaskCompletionSource started, Task end, params ChannelDown[] downChannels)
+    {
+        started.TrySetResult();
+        return new ValueTask<FailureOr<IReadOnlyList<ChannelDown>>>(GiveAtTheEndOfAsync(end, downChannels));
+    }
+
+    private static async Task<FailureOr<IReadOnlyList<ChannelDown>>> GiveAtTheEndOfAsync(Task end, ChannelDown[] downChannels)
+    {
+        await end;
+        return downChannels;
+    }
+
+    /// <summary>
+    /// A transport whose first check gives the result of <paramref name="answer"/>, and whose second check completes
+    /// <paramref name="secondCall"/> and never ends. So the second check shows that the first provider check ended, and changes no state.
+    /// </summary>
+    private static ITransport ATransportWhoseFirstCheckWaitsFor(TaskCompletionSource<Failure?> answer, TaskCompletionSource started, TaskCompletionSource secondCall)
+    {
+        var transport = TestTransports.For(TestChannel.Id);
+        transport.CheckHealthAsync(default).ReturnsForAnyArgs(
+            _ =>
+            {
+                started.TrySetResult();
+                return new ValueTask<Failure?>(answer.Task);
+            },
+            _ =>
+            {
+                secondCall.TrySetResult();
+                return new ValueTask<Failure?>(new TaskCompletionSource<Failure?>().Task);
+            });
         return transport;
     }
 
