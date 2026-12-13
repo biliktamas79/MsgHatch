@@ -258,7 +258,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
         // Assert
         Assert.Equal(_west, entry.Value);
-        await backend.Received(1).RemoveAsync(_key, Ct);
+        await backend.Received(1).RemoveAsync(_key, CancellationToken.None);
     }
 
     [Fact]
@@ -330,7 +330,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
         // Assert
         Assert.Equal((operation, expected), (operation, error));
-        await backend.Received(1).RemoveAsync(_key, Ct);
+        await backend.Received(1).RemoveAsync(_key, CancellationToken.None);
     }
 
     [Theory]
@@ -350,7 +350,75 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
-        await backend.Received(1).RemoveAsync(_key, Ct);
+        await backend.Received(1).RemoveAsync(_key, CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Delete")]
+    public async Task Change_CancelOfTheCallerDuringTheStoreCall_RemovesTheListWithATokenThatCannotBeCancelled(string operation)
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var store = AStoreOf(_north);
+        store.SaveTenantAsync(default!, Ct).ReturnsForAnyArgs(_ => CancelAndGive(cancel));
+        store.DeleteTenantAsync(default, Ct).ReturnsForAnyArgs(_ => CancelAndGive(cancel));
+        var backend = ABackendWith(_north);
+        await using var provider = BuildWith(store, backend);
+        var wrapper = StoreOf(provider);
+
+        // Act
+        var error = operation == "Save" ? await wrapper.SaveTenantAsync(_north, cancel.Token) : await wrapper.DeleteTenantAsync(_north.Tenant, cancel.Token);
+
+        // Assert
+        Assert.Null(error);
+        await backend.Received(1).RemoveAsync(_key, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task GetTenantsAsync_ChangeDuringTheStoreReadAndACancel_RemovesTheOldListWithATokenThatCannotBeCancelled()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var store = AStoreOf(_north);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<FailureOr<IReadOnlyList<TenantEntry>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.GetTenantsAsync(Ct).ReturnsForAnyArgs(_ =>
+        {
+            started.SetResult();
+            return new ValueTask<FailureOr<IReadOnlyList<TenantEntry>>>(release.Task);
+        });
+        var backend = AMissBackend();
+        await using var provider = BuildWith(store, backend);
+        var wrapper = StoreOf(provider);
+        var read = wrapper.GetTenantsAsync(cancel.Token).AsTask();
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        await provider.GetRequiredService<ITenantCache>().InvalidateAsync(Ct);
+
+        // Act
+        await cancel.CancelAsync();
+        release.SetResult(FailureOr<IReadOnlyList<TenantEntry>>.ForValue([_north]));
+        await read.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        await backend.Received(1).RemoveAsync(_key, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task GetTenantsAsync_CancelledBackendRead_LogsNoWarning2931()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancel.CancelAsync();
+        var backend = AMissBackend();
+        backend.TryGetTenantListAsync(default!, Ct).ReturnsForAnyArgs(FailureOr<IReadOnlyList<TenantEntry>?>.ForFailure(new Failure(FailureTypes.OperationCancelled)));
+        await using var provider = BuildWith(AStoreOf(_north), backend);
+
+        // Act
+        await StoreOf(provider).GetTenantsAsync(cancel.Token);
+
+        // Assert
+        Assert.DoesNotContain(provider.LogRecords(), static record => record.Id.Id == 2931);
     }
 
     [Fact]
@@ -415,7 +483,7 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
         await StoreOf(provider).SaveTenantAsync(_north, Ct);
 
         // Assert
-        await backend.Received(1).RemoveAsync(_key, Ct);
+        await backend.Received(1).RemoveAsync(_key, CancellationToken.None);
     }
 
     [Theory]
@@ -531,6 +599,12 @@ public sealed class TenantRegistryStoreCachingWrapperUnitTests
 
     private static async Task<Failure?> ChangeAsync(ITenantRegistryStore store, string operation) =>
         operation == "Save" ? await store.SaveTenantAsync(_north, Ct) : await store.DeleteTenantAsync(_north.Tenant, Ct);
+
+    private static ValueTask<Failure?> CancelAndGive(CancellationTokenSource cancel)
+    {
+        cancel.Cancel();
+        return new ValueTask<Failure?>((Failure?)null);
+    }
 
     private static string CallsOf(ITenantCacheBackend backend) =>
         string.Join(", ", backend.ReceivedCalls().Select(static call => call.GetMethodInfo().Name));

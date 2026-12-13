@@ -10,20 +10,25 @@ namespace MsgHatch.Subscriptions.Tests.Unit.TestTypes;
 /// gives each kept list back with no copy, and it can fail one operation. A failed read still writes its hits, so a test
 /// shows that the caller counts each key as a miss.
 /// </summary>
-/// <param name="failingOperation">The operation that gives <see cref="FailureTypes.Unavailable"/>, or null.</param>
-public sealed class RecordingCacheBackend(string? failingOperation = null) : ISubscriptionCacheBackend
+/// <param name="failingOperation">The operation that gives <paramref name="failureType"/>, or null.</param>
+/// <param name="failureType">The type of the failure, <see cref="FailureTypes.Unavailable"/> when null.</param>
+public sealed class RecordingCacheBackend(string? failingOperation = null, FailureType? failureType = null) : ISubscriptionCacheBackend
 {
     private readonly ConcurrentDictionary<string, (IReadOnlyList<Subscription> Subscriptions, IReadOnlyList<string> Tags)> _entries =
         new(StringComparer.Ordinal);
 
     private readonly ConcurrentQueue<(string Operation, string[] Keys)> _calls = new();
     private readonly ConcurrentQueue<(SubscriptionCacheEntry Entry, TimeSpan Expiration)> _sets = new();
+    private readonly ConcurrentQueue<CancellationToken> _removeTokens = new();
 
     /// <summary>Each call in its order: the operation, and the keys of a read or a set, or the tag of a remove.</summary>
     public IReadOnlyList<(string Operation, string[] Keys)> Calls => [.. _calls];
 
     /// <summary>Each entry of each set, with the expiration of its call.</summary>
     public IReadOnlyList<(SubscriptionCacheEntry Entry, TimeSpan Expiration)> Sets => [.. _sets];
+
+    /// <summary>The token of each remove by tag, in the order of the calls.</summary>
+    public IReadOnlyList<CancellationToken> RemoveTokens => [.. _removeTokens];
 
     /// <summary>Each call as one text, for example <c>TryGetManyAsync k1 k2, RemoveByTagAsync t</c>.</summary>
     public string CallText => string.Join(", ", _calls.Select(static call => $"{call.Operation} {string.Join(' ', call.Keys)}"));
@@ -69,6 +74,7 @@ public sealed class RecordingCacheBackend(string? failingOperation = null) : ISu
     public ValueTask<Failure?> RemoveByTagAsync(string tag, CancellationToken ct)
     {
         _calls.Enqueue((nameof(RemoveByTagAsync), [tag]));
+        _removeTokens.Enqueue(ct);
         var failure = FailureOf(nameof(RemoveByTagAsync));
         if (failure is null)
         {
@@ -81,5 +87,5 @@ public sealed class RecordingCacheBackend(string? failingOperation = null) : ISu
         return ValueTask.FromResult(failure);
     }
 
-    private Failure? FailureOf(string operation) => operation == failingOperation ? new Failure(FailureTypes.Unavailable) : null;
+    private Failure? FailureOf(string operation) => operation == failingOperation ? new Failure(failureType ?? FailureTypes.Unavailable) : null;
 }

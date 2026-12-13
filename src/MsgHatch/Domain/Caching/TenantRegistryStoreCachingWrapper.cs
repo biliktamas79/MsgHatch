@@ -52,7 +52,7 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
 
         if (!stored.IsFailure && stored.Value is not null)
         {
-            await cache.ChangedAsync(tenant, ct);
+            await cache.ChangedAsync(tenant);
         }
 
         return stored;
@@ -66,7 +66,7 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
         }
         finally
         {
-            await cache.ChangedAsync(entry.Tenant, ct);
+            await cache.ChangedAsync(entry.Tenant);
         }
     }
 
@@ -78,7 +78,7 @@ internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inn
         }
         finally
         {
-            await cache.ChangedAsync(tenant, ct);
+            await cache.ChangedAsync(tenant);
         }
     }
 

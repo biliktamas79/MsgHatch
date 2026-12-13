@@ -10,7 +10,7 @@ namespace MsgHatch.Subscriptions.Caching;
 /// The caching wrapper of a subscription store (section 4.15, D38). It caches the subscriptions of one message type and
 /// one owner in one entry, also an empty list. It reads the keys of all owners of a call with one backend call, and the
 /// missing owners with one store call, and it sets their lists with one backend call (D553). After each change through
-/// the store, it removes the entries of the owner of the change. A backend error never fails a call.
+/// the store that started, also after an error, an exception, or a cancel, it removes the entries of the owner of the change (D570). A backend error never fails a call.
 /// A change also counts a generation of its owner, so a read that started before the change removes the old list that it
 /// set (C-4). Owners share the generations of <see cref="_generationCount"/> stripes, so a change of another owner can
 /// only remove an entry that a read can read again.
@@ -56,6 +56,11 @@ internal sealed class SubscriptionStoreCachingWrapper(
             var failure = await backend.TryGetManyAsync(ownerKeys.AsMemory(0, owners.Count), cached.AsMemory(0, owners.Count), ct);
             if (failure is not null)
             {
+                if (IsCancelOf(failure, ct))
+                {
+                    return failure;
+                }
+
                 LogBackendFailure(nameof(backend.TryGetManyAsync), type, owner: null, failure);
             }
 
@@ -93,25 +98,27 @@ internal sealed class SubscriptionStoreCachingWrapper(
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<Failure?> AddAsync(Subscription subscription, CancellationToken ct)
     {
-        var error = await inner.AddAsync(subscription, ct);
-        if (error is null)
+        try
         {
-            await ChangedAsync(subscription.Owner, ct);
+            return await inner.AddAsync(subscription, ct);
         }
-
-        return error;
+        finally
+        {
+            await ChangedAsync(subscription.Owner);
+        }
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<Failure?> UpdateAsync(Subscription subscription, int expectedRevision, CancellationToken ct)
     {
-        var error = await inner.UpdateAsync(subscription, expectedRevision, ct);
-        if (error is null)
+        try
         {
-            await ChangedAsync(subscription.Owner, ct);
+            return await inner.UpdateAsync(subscription, expectedRevision, ct);
         }
-
-        return error;
+        finally
+        {
+            await ChangedAsync(subscription.Owner);
+        }
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
@@ -123,13 +130,19 @@ internal sealed class SubscriptionStoreCachingWrapper(
             return stored.Failure;
         }
 
-        var error = await inner.DeleteAsync(id, ct);
-        if (error is null && stored.Value is { } subscription)
+        if (stored.Value is not { } subscription)
         {
-            await ChangedAsync(subscription.Owner, ct);
+            return await inner.DeleteAsync(id, ct);
         }
 
-        return error;
+        try
+        {
+            return await inner.DeleteAsync(id, ct);
+        }
+        finally
+        {
+            await ChangedAsync(subscription.Owner);
+        }
     }
 
     /// <summary>
@@ -166,7 +179,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         }
 
         var failure = await backend.SetManyAsync(entries, expiration, ct);
-        if (failure is not null)
+        if (failure is not null && !IsCancelOf(failure, ct))
         {
             LogBackendFailure(nameof(backend.SetManyAsync), type, owner: null, failure);
         }
@@ -175,7 +188,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
         {
             if (GenerationOf(missingOwners[index]) != generations[index])
             {
-                await RemoveOwnerAsync(missingOwners[index], ct);
+                await RemoveOwnerAsync(missingOwners[index]);
             }
         }
 
@@ -186,24 +199,29 @@ internal sealed class SubscriptionStoreCachingWrapper(
     /// Counts the change of an owner before it removes its entries. A read sets its list before it compares the generation,
     /// so either the read sees the new generation, or this remove comes after the set of the read.
     /// </summary>
-    private ValueTask ChangedAsync(SubscriptionOwner owner, CancellationToken ct)
+    private ValueTask ChangedAsync(SubscriptionOwner owner)
     {
         Interlocked.Increment(ref _generations[StripeOf(owner)]);
-        return RemoveOwnerAsync(owner, ct);
+        return RemoveOwnerAsync(owner);
     }
 
     private long GenerationOf(SubscriptionOwner owner) => Volatile.Read(ref _generations[StripeOf(owner)]);
 
     private static int StripeOf(SubscriptionOwner owner) => (int)((uint)owner.GetHashCode() % _generationCount);
 
-    private async ValueTask RemoveOwnerAsync(SubscriptionOwner owner, CancellationToken ct)
+    /// <summary>Removes the entries of an owner with a token that cannot be cancelled, so a cancel never leaves an old entry (D570).</summary>
+    private async ValueTask RemoveOwnerAsync(SubscriptionOwner owner)
     {
-        var error = await backend.RemoveByTagAsync(keys.OwnerTag(owner), ct);
+        var error = await backend.RemoveByTagAsync(keys.OwnerTag(owner), CancellationToken.None);
         if (error is not null)
         {
             LogBackendFailure(nameof(backend.RemoveByTagAsync), type: null, owner, error);
         }
     }
+
+    /// <summary>True for the cancel of the caller that a backend call gives: no backend failed, and the call stops (D571).</summary>
+    private static bool IsCancelOf(Failure failure, CancellationToken ct) =>
+        failure.Type == FailureTypes.OperationCancelled && ct.IsCancellationRequested;
 
     /// <summary>Logs a failed backend call. A call for the keys of many owners logs no owner (D553).</summary>
     private void LogBackendFailure(string operation, MessageType? type, SubscriptionOwner? owner, Failure error) =>

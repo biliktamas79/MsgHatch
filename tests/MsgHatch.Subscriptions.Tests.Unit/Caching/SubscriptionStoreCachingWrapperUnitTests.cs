@@ -461,7 +461,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
 
     [Theory]
     [MemberData(nameof(Changes))]
-    public async Task Change_InnerError_ReturnsTheSameErrorAndRemovesNothing(string operation)
+    public async Task Change_InnerError_RemovesTheOwnerTagAndReturnsTheSameError(string operation)
     {
         // Arrange
         var error = new Failure(FailureTypes.Conflict);
@@ -473,8 +473,122 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var result = await ChangeAsync(StoreOf(provider), operation);
 
         // Assert
-        Assert.Equal((operation, true, 0), (operation, ReferenceEquals(error, result), RemovedTags(backend).Length));
+        Assert.Equal((operation, true, $"{_t1}:u:1"), (operation, ReferenceEquals(error, result), string.Join(", ", RemovedTags(backend))));
         await ReceivedOneChangeOfUser1Async(store, operation);
+    }
+
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task Change_InnerThrows_RemovesTheOwnerTagAndThrows(string operation)
+    {
+        // Arrange
+        var store = AStoreThatThrowsToChange();
+        var backend = ABackend();
+        await using var provider = BuildWith(store, backend);
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => ChangeAsync(StoreOf(provider), operation));
+
+        // Assert
+        Assert.Equal((operation, typeof(InvalidOperationException), $"{_t1}:u:1"), (operation, exception?.GetType(), string.Join(", ", RemovedTags(backend))));
+    }
+
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task Change_CancelOfTheCallerDuringTheStoreCall_RemovesTheOwnerTagWithATokenThatCannotBeCancelled(string operation)
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var store = AStoreThatCancelsDuringChange(cancel);
+        var backend = ABackend();
+        await using var provider = BuildWith(store, backend);
+
+        // Act
+        var error = await ChangeAsync(StoreOf(provider), operation, cancel.Token);
+
+        // Assert
+        Assert.Equal((operation, (Failure?)null), (operation, error));
+        Assert.Equal([false], backend.RemoveTokens.Select(static token => token.CanBeCanceled));
+        Assert.Equal([$"{_t1}:u:1"], RemovedTags(backend));
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_ChangeDuringTheStoreReadAndACancel_RemovesTheOldListWithATokenThatCannotBeCancelled()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var store = AStore(_user1);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<FailureOr<IReadOnlyList<Subscription>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(_ =>
+        {
+            started.SetResult();
+            return new ValueTask<FailureOr<IReadOnlyList<Subscription>>>(release.Task);
+        });
+        var backend = ABackend(($"{_t1}:A:d", []));
+        await using var provider = BuildWith(store, backend);
+        var wrapper = StoreOf(provider);
+        var read = wrapper.FindForDeliveryAsync(_a, [], [_user1Id], cancel.Token).AsTask();
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        await wrapper.AddAsync(_user1, Ct);
+
+        // Act
+        await cancel.CancelAsync();
+        release.SetResult(FailureOr<IReadOnlyList<Subscription>>.ForValue([]));
+        await read.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal([false, false], backend.RemoveTokens.Select(static token => token.CanBeCanceled));
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_CancelledBackendRead_GivesOperationCancelledWithNoStoreReadAndNoWarning()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancel.CancelAsync();
+        var store = AStore(_user1);
+        var backend = new RecordingCacheBackend(nameof(ISubscriptionCacheBackend.TryGetManyAsync), FailureTypes.OperationCancelled);
+        await using var provider = BuildWith(store, backend);
+
+        // Act
+        var result = await StoreOf(provider).FindForDeliveryAsync(_a, [], [_user1Id], cancel.Token);
+
+        // Assert
+        Assert.Equal((FailureTypes.OperationCancelled, 0, 0), (result.Failure?.Type, store.ReceivedCalls().Count(), WarningsOf(provider).Length));
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_BackendGivesOperationCancelledWithNoCancel_ReadsTheStoreAndLogsTheWarning()
+    {
+        // Arrange
+        var store = AStore(_default, _user1);
+        var backend = new RecordingCacheBackend(nameof(ISubscriptionCacheBackend.TryGetManyAsync), FailureTypes.OperationCancelled);
+        await using var provider = BuildWith(store, backend);
+
+        // Act
+        var result = await StoreOf(provider).FindForDeliveryAsync(_a, [], [_user1Id], Ct);
+
+        // Assert
+        Assert.Equal("default, user1", Names(result.Value));
+        Assert.Equal([(LogLevel.Warning, (string?)nameof(ISubscriptionCacheBackend.TryGetManyAsync))], WarningsOf(provider));
+        await store.Received(1).FindForDeliveryAsync(_a, CompaniesAre(), UsersAre(_user1Id), Ct);
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_CancelledBackendSet_LogsNoWarning()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancel.CancelAsync();
+        var backend = new RecordingCacheBackend(nameof(ISubscriptionCacheBackend.SetManyAsync), FailureTypes.OperationCancelled);
+        await using var provider = BuildWith(AStore(_default, _user1), backend);
+
+        // Act
+        var result = await StoreOf(provider).FindForDeliveryAsync(_a, [], [_user1Id], cancel.Token);
+
+        // Assert
+        Assert.Equal((false, 0), (result.IsFailure, WarningsOf(provider).Length));
     }
 
     [Fact]
@@ -603,6 +717,32 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         return store;
     }
 
+    private static ISubscriptionStore AStoreThatThrowsToChange()
+    {
+        var store = AStore(_user1);
+        store.AddAsync(default!, default).ReturnsForAnyArgs(_ => Thrown());
+        store.UpdateAsync(default!, default, default).ReturnsForAnyArgs(_ => Thrown());
+        store.DeleteAsync(default, default).ReturnsForAnyArgs(_ => Thrown());
+        return store;
+    }
+
+    private static ISubscriptionStore AStoreThatCancelsDuringChange(CancellationTokenSource cancel)
+    {
+        var store = AStore(_user1);
+        store.AddAsync(default!, default).ReturnsForAnyArgs(_ => CancelAndGive(cancel));
+        store.UpdateAsync(default!, default, default).ReturnsForAnyArgs(_ => CancelAndGive(cancel));
+        store.DeleteAsync(default, default).ReturnsForAnyArgs(_ => CancelAndGive(cancel));
+        return store;
+    }
+
+    private static ValueTask<Failure?> Thrown() => new(Task.FromException<Failure?>(new InvalidOperationException()));
+
+    private static ValueTask<Failure?> CancelAndGive(CancellationTokenSource cancel)
+    {
+        cancel.Cancel();
+        return new ValueTask<Failure?>((Failure?)null);
+    }
+
     private static ISubscriptionStore AStoreThatFailsToChange(Failure error)
     {
         var store = AStore(_user1);
@@ -631,11 +771,13 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         _ => Names([(await store.GetAsync(_user1.Id, Ct)).Value!]),
     };
 
-    private static async Task<Failure?> ChangeAsync(ISubscriptionStore store, string operation) => operation switch
+    private static Task<Failure?> ChangeAsync(ISubscriptionStore store, string operation) => ChangeAsync(store, operation, Ct);
+
+    private static async Task<Failure?> ChangeAsync(ISubscriptionStore store, string operation, CancellationToken ct) => operation switch
     {
-        "Add" => await store.AddAsync(_user1, Ct),
-        "Update" => await store.UpdateAsync(_user1 with { Revision = 2 }, 1, Ct),
-        _ => await store.DeleteAsync(_user1.Id, Ct),
+        "Add" => await store.AddAsync(_user1, ct),
+        "Update" => await store.UpdateAsync(_user1 with { Revision = 2 }, 1, ct),
+        _ => await store.DeleteAsync(_user1.Id, ct),
     };
 
     private static async Task ReceivedOneChangeOfUser1Async(ISubscriptionStore store, string operation)
