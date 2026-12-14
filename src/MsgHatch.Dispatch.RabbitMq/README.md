@@ -2,7 +2,7 @@
 
 The dispatch signal of [MsgHatch](https://github.com/biliktamas79/MsgHatch) between the hosts of one system on different machines. The package implements `IDispatchSignal` of `MsgHatch` with a fanout exchange of RabbitMQ, through `RabbitMQ.Client`, with any store.
 
-Each process consumes one exclusive, auto-delete queue with a name from the broker, and skips its own messages. A lost connection makes the dispatch loops poll, and the signal connects again after 5 seconds. So the dispatch loops must poll. During an outage, a notify wakes the loops of its own process and returns no error, and the topic waits for the next connection, so the signal logs the outage one time (D575).
+Each process consumes one exclusive, auto-delete queue with a name from the broker, and skips its own messages. A lost connection makes the dispatch loops poll, and the signal connects again after 5 seconds. So the dispatch loops must poll. During an outage, a notify wakes the loops of its own process and returns no error, and the topic waits for the next connection, so the signal logs the outage one time.
 
 ## Install
 
@@ -10,7 +10,7 @@ Each process consumes one exclusive, auto-delete queue with a name from the brok
 dotnet add package MsgHatch.Dispatch.RabbitMq
 ```
 
-## Setup
+## Quick start
 
 Each process of the system selects the same shared stores, for example the SQLite stores, and calls the setup method with the same broker and the same exchange name:
 
@@ -30,7 +30,7 @@ services.AddMsgHatch()
 
 With the scheme `amqps`, the connection uses TLS. The signal accepts the server certificate only when the machine trusts its chain, and the certificate has the host name of the URI. A certificate for another name fails the connect: the dispatch loops poll, and the signal logs a Warning and connects again after 5 seconds. The package has no option that turns this check off. With the scheme `amqp`, the connection has no TLS.
 
-`DisposeAsync` of the signal starts no new connection, and publishes the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once (D467). The consumer reads its queue until then, because it shares the connection. `Dispose` stops at once.
+`DisposeAsync` of the signal starts no new connection, and publishes the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once. The consumer reads its queue until then, because it shares the connection. `Dispose` stops at once.
 
 ## Options
 
@@ -51,3 +51,9 @@ With the scheme `amqps`, the connection uses TLS. The signal accepts the server 
   }
 }
 ```
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Dispatch.NamedPipes](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Dispatch.NamedPipes)

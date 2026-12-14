@@ -11,24 +11,13 @@ MySQL has no `UPDATE ... RETURNING`, so the claim of the base package runs: a LI
 
 The package needs MySQL 8.4 or later, and its tests run on MySQL 8.4. The packages have no test on MariaDB, and do not support it.
 
-## Provider
-
-The package uses `Microting.EntityFrameworkCore.MySql`, a fork of Pomelo on `MySqlConnector`, for these reasons:
-
-- It has the MIT license.
-- It supports EF Core 10, and its tests run on MySQL and on MariaDB.
-- The Oracle provider `MySql.EntityFrameworkCore` has the license `GPL-2.0-only WITH Universal-FOSS-exception-1.0`, which limits a closed-source host that ships its binaries. It also supports MySQL only.
-- `Pomelo.EntityFrameworkCore.MySql` has no build for EF Core 10.
-
-The public API of the package has one type of the provider: `MySqlDbContextOptionsBuilder` of the optional hook of the setup methods. A later move to another provider can change this type, so it can break a host that uses the hook. The setup gives the provider the server version of the option `ServerVersion`, by default MySQL 8.4, because the detection of the version opens a connection, and the setup and the startup validation open none.
-
 ## Install
 
 ```shell
 dotnet add package MsgHatch.Data.EFCore.MySql
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -47,18 +36,20 @@ services.AddMsgHatch()
         mysql => mysql.EnableRetryOnFailure());
 ```
 
-## Options
+## Provider
 
-The options of the server version are `EntityFrameworkMySqlStoreOptions`, from the section `EntityFrameworkMySql` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFrameworkMySql`. The setup of `MsgHatch.Subscriptions.Data.EFCore.MySql` uses the same options. A host sets the value in its configuration, or in code with `services.Configure<EntityFrameworkMySqlStoreOptions>(...)`. The startup validation fails for a value that the provider cannot read.
+The package uses `Microting.EntityFrameworkCore.MySql`, a fork of Pomelo on `MySqlConnector`, for these reasons:
 
-[//]: # (options: EntityFrameworkMySqlStoreOptions)
-| Option | Type | Default | Rule |
-|---|---|---|---|
-| `ServerVersion` | `string` | `8.4.0-mysql` | Required. A version and a server type that the provider reads, for example `8.4.0-mysql` or `9.1.0-mysql`. |
+- It has the MIT license.
+- It supports EF Core 10, and its tests run on MySQL and on MariaDB.
+- The Oracle provider `MySql.EntityFrameworkCore` has the license `GPL-2.0-only WITH Universal-FOSS-exception-1.0`, which limits a closed-source host that ships its binaries. It also supports MySQL only.
+- `Pomelo.EntityFrameworkCore.MySql` has no build for EF Core 10.
+
+The public API of the package has one type of the provider: `MySqlDbContextOptionsBuilder` of the optional hook of the setup methods. A later move to another provider can change this type, so it can break a host that uses the hook. The setup gives the provider the server version of the option `ServerVersion`, by default MySQL 8.4, because the detection of the version opens a connection, and the setup and the startup validation open none.
 
 ## Inbox in the transaction of the host
 
-An app with its own `DbContext` can add an event to the inbox in the transaction of that context (D331). The app maps the inbox with `modelBuilder.MapMsgHatchInbox(this)` in `OnModelCreating` of its context, registers the context as a scoped service on the same database, and selects the stores with the type of the context. Here `TestHostContext` is the context of the app:
+An app with its own `DbContext` can add an event to the inbox in the transaction of that context. The app maps the inbox with `modelBuilder.MapMsgHatchInbox(this)` in `OnModelCreating` of its context, registers the context as a scoped service on the same database, and selects the stores with the type of the context. Here `TestHostContext` is the context of the app:
 
 [//]: # (snippet: host)
 ```csharp
@@ -135,3 +126,19 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
   }
 }
 ```
+
+## Options
+
+The options of the server version are `EntityFrameworkMySqlStoreOptions`, from the section `EntityFrameworkMySql` under the root of `AddMsgHatch`, by default `MsgHatch:EntityFrameworkMySql`. The setup of `MsgHatch.Subscriptions.Data.EFCore.MySql` uses the same options. A host sets the value in its configuration, or in code with `services.Configure<EntityFrameworkMySqlStoreOptions>(...)`. The startup validation fails for a value that the provider cannot read.
+
+[//]: # (options: EntityFrameworkMySqlStoreOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `ServerVersion` | `string` | `8.4.0-mysql` | Required. A version and a server type that the provider reads, for example `8.4.0-mysql` or `9.1.0-mysql`. |
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.EFCore)
+- [MsgHatch.Subscriptions.Data.EFCore.MySql](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore.MySql)

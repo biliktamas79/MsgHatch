@@ -10,7 +10,7 @@ The package depends on `MassTransit` 8 (Apache-2.0) with a range below `9.0.0`, 
 dotnet add package MsgHatch.Inbound.MassTransit
 ```
 
-## Setup
+## Quick start
 
 The host registers each message type with `AddMessage`, as for each other trigger, and selects the adapter:
 
@@ -66,7 +66,7 @@ services.AddMsgHatch()
 ## Outcome of a consume
 
 - A result of `ProcessAsync` completes the message, also with failed or skipped routes. An inbox id of `AcceptAsync` also completes the message. The pipeline logs each failed route, and a second try gives the same route error.
-- An error makes the adapter throw `InvalidOperationException`, because MassTransit knows a failure only as an exception. The text names the event type, the message id, and the name and the code of the error type, never the message of the error. `InnerException` is the exception of the error when it has one, and `Data["MsgHatch.Transient"]` holds whether the error type is transient. A transient error of one route is such an error. The pipeline stores the messages of the other routes first, so a retry adds only the route that failed before (D505).
+- An error makes the adapter throw `InvalidOperationException`, because MassTransit knows a failure only as an exception. The text names the event type, the message id, and the name and the code of the error type, never the message of the error. `InnerException` is the exception of the error when it has one, and `Data["MsgHatch.Transient"]` holds whether the error type is transient. A transient error of one route is such an error. The pipeline stores the messages of the other routes first, so a retry adds only the route that failed before.
 - MassTransit then applies the retry policy of the endpoint, moves the message to the queue `{queue}_error` after the last try, and publishes `Fault<TEvent>`. With no retry policy, the first error moves the message. A permanent error moves the message too, so the error queue keeps the event for a fix and a move back.
 - A cancel of the consume gives `OperationCanceledException` with the token of the consume, so a stop of the bus is not a failure of the message. MassTransit cancels that token only when the stop token of the bus is cancelled, for example at the end of the shutdown timeout of the host. Until then, the stop waits for the consume. MassTransit does not move the message to the error queue. On RabbitMQ, the message stays unacknowledged until MassTransit closes its connection at the end of the process, and the broker then puts the message back into the queue.
 
@@ -84,7 +84,7 @@ e.MsgHatchConsumer<OrderPlaced>(context);
 
 ## Trace
 
-The adapter has no span of its own (D421). When the host listens to the source `MassTransit`, the `process` span of MsgHatch is a child of the consume span of MassTransit, in the trace of the producer. With no listener on `MassTransit`, MassTransit makes no span, and the `process` span starts a new trace. So a host that wants the `process` span in the trace of the producer adds `AddSource("MassTransit")` and `AddSource("MsgHatch")` to its tracer setup. Each send starts a new trace, with a link to the `process` span (D132). With the mode `Accept`, the inbox processor links its `process` span to the span of MassTransit (D421). With `Accept` and the parent mode of `InboxTrace` of `MsgHatch` (D452), the `process` span of the first try is a child of that span.
+The adapter has no span of its own. When the host listens to the source `MassTransit`, the `process` span of MsgHatch is a child of the consume span of MassTransit, in the trace of the producer. With no listener on `MassTransit`, MassTransit makes no span, and the `process` span starts a new trace. So a host that wants the `process` span in the trace of the producer adds `AddSource("MassTransit")` and `AddSource("MsgHatch")` to its tracer setup. Each send starts a new trace, with a link to the `process` span. With the mode `Accept`, the inbox processor links its `process` span to the span of MassTransit. With `Accept` and the parent mode of `InboxTrace` of `MsgHatch`, the `process` span of the first try is a child of that span.
 
 ## Move from a hand-written consumer
 
@@ -95,6 +95,10 @@ A host with a hand-written consumer for each message type moves to the adapter i
 3. Remove the consumer classes and their registrations.
 
 The message types stay in their packages, with no MsgHatch type. The producers do not change. A consumer that ignored the result of its call lost each failed event. The adapter gives each error to MassTransit, so the retry policy and the error queue of the endpoint get the failed events.
+
+## Trimming and native AOT
+
+The package sets no `IsAotCompatible`, because MassTransit 8 serializes with reflection and makes code at run time. Each public method of its setup classes has `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`, so a host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call.
 
 ## Options
 
@@ -114,6 +118,9 @@ The message types stay in their packages, with no MsgHatch type. The producers d
 }
 ```
 
-## Trimming and native AOT
+## Links
 
-The package sets no `IsAotCompatible`, because MassTransit 8 serializes with reflection and makes code at run time. Each public method of its setup classes has `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]`, so a host that runs the trim and AOT analyzers gets IL2026 and IL3050 at its call.
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch)
+- [MsgHatch.Channels.Broker](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Broker)

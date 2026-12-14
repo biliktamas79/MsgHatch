@@ -10,7 +10,7 @@ dotnet add package MsgHatch.Channels.Broker
 
 A host that publishes the messages also adds a client package, for example `MsgHatch.Channels.Broker.AmazonSns`.
 
-## Setup
+## Quick start
 
 A publisher host selects a broker client. A client package has its own setup method, for example `UseAmazonSnsBroker`. A client of the host implements `IBrokerClient`:
 
@@ -28,4 +28,11 @@ In the payload builder of a message type, `AsBroker(name, version, json)` regist
 
 ## Health check
 
-`WithBrokerHealthCheck` adds the health check of the broker channel with `WithChannelHealthCheck` of `MsgHatch` (D432): the registration `msghatch-channel-Broker` with the options of the section `ChannelCheck:Broker` under the root. Call it after the setup method of the broker client, for example `UseWolverineBroker`, so the options of the check are next to the setup of the channel, for example `WithBrokerHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch` has the results and the options.
+`WithBrokerHealthCheck` adds the health check of the broker channel with `WithChannelHealthCheck` of `MsgHatch`: the registration `msghatch-channel-Broker` with the options of the section `ChannelCheck:Broker` under the root. Call it after the setup method of the broker client, for example `UseWolverineBroker`, so the options of the check are next to the setup of the channel, for example `WithBrokerHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background. The section "Health checks" of the README of `MsgHatch` has the results and the options.
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Channels.Broker.Wolverine](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Broker.Wolverine)
+- [MsgHatch.Channels.Broker.AmazonSns](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Broker.AmazonSns)

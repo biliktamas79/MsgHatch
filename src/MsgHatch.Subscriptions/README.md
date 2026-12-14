@@ -12,7 +12,7 @@ dotnet add package MsgHatch.Subscriptions
 
 A host with a database also adds a store package, for example `MsgHatch.Subscriptions.Data.Sqlite`.
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -67,7 +67,7 @@ The monitor asks the resolver one time for each tenant of a closed second. The r
 
 ## Subscriptions for addresses
 
-A default or company subscription with the recipients `SubscriptionRecipients.Addresses` sends one message to the fixed address lists of its settings, with no address from the directory (D351). Its settings implement `IAddressListSettings` of `MsgHatch`, for example `EmailChannelSettings`, with at least one `To` address. A subscription with other recipients has no address in `To`, `Cc`, or `Bcc`, because each user would get a copy. A company subscription sends for each event that concerns the company, and a default subscription for each event. The route has the target `Addresses` with the id of the owner company, or an empty id for a default subscription, no address, and the template scope of the owner company (D352). `docs/subscription-domain.md` of the repository has the rules and the examples.
+A default or company subscription with the recipients `SubscriptionRecipients.Addresses` sends one message to the fixed address lists of its settings, with no address from the directory. Its settings implement `IAddressListSettings` of `MsgHatch`, for example `EmailChannelSettings`, with at least one `To` address. A subscription with other recipients has no address in `To`, `Cc`, or `Bcc`, because each user would get a copy. A company subscription sends for each event that concerns the company, and a default subscription for each event. The route has the target `Addresses` with the id of the owner company, or an empty id for a default subscription, no address, and the template scope of the owner company. `docs/subscription-domain.md` of the repository has the rules and the examples.
 
 ## Performance
 
@@ -85,3 +85,16 @@ The benchmarks of the repository give these figures for version 0.28.2. They ran
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no real subscription store and no real cache backend. A host with a real store and a real cache backend gets fewer operations in one second.
 
 The result of a resolution has one route and one trace for each user. Each further user allocates about 400 B, and about 750 B with a subscription of its own. A cache hit replaces the call of the subscription store, for example a database query. A real cache backend adds its own time to the lookup.
+
+## Options
+
+The options of the subscription cache are in the README of the cache package that the host selects, for example [MsgHatch.Subscriptions.Caching.Hybrid](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Caching.Hybrid).
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Subscriptions.AspNetCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.AspNetCore)
+- [MsgHatch.Subscriptions.Api.Client](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Api.Client)
+- [MsgHatch.Subscriptions.Data.Sqlite](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.Sqlite)
+- [MsgHatch.Subscriptions.Caching.Hybrid](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Caching.Hybrid)

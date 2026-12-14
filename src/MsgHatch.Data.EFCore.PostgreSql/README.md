@@ -16,7 +16,7 @@ Each time is a `timestamptz`, which keeps microseconds. A time comes back cut do
 dotnet add package MsgHatch.Data.EFCore.PostgreSql
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -37,7 +37,7 @@ services.AddMsgHatch()
 
 ## Inbox in the transaction of the host
 
-An app with its own `DbContext` can add an event to the inbox in the transaction of that context (D331). The app maps the inbox with `modelBuilder.MapMsgHatchInbox(this)` in `OnModelCreating` of its context, registers the context as a scoped service on the same database, and selects the stores with the type of the context. Here `TestHostContext` is the context of the app:
+An app with its own `DbContext` can add an event to the inbox in the transaction of that context. The app maps the inbox with `modelBuilder.MapMsgHatchInbox(this)` in `OnModelCreating` of its context, registers the context as a scoped service on the same database, and selects the stores with the type of the context. Here `TestHostContext` is the context of the app:
 
 [//]: # (snippet: host)
 ```csharp
@@ -50,7 +50,7 @@ The context of the app gets the dialect of PostgreSQL and the MsgHatch options o
 
 ## Dispatch signal
 
-The PostgreSQL dispatch signal wakes the dispatch loops of the hosts that use one database of the stores, also on different machines, through `LISTEN` and `NOTIFY` of PostgreSQL (D334). Each host of the system selects it after the stores:
+The PostgreSQL dispatch signal wakes the dispatch loops of the hosts that use one database of the stores, also on different machines, through `LISTEN` and `NOTIFY` of PostgreSQL. Each host of the system selects it after the stores:
 
 [//]: # (snippet: signal)
 ```csharp
@@ -65,7 +65,7 @@ The signal uses the connection string of the store contexts, also with the inbox
 - At the first `WaitAsync`, one connection of the signal runs `LISTEN msghatch_dispatch`. Each notification of another signal instance wakes the loops of its topic: `inbox`, or `outbox:{Channel}` with a valid channel name. The signal skips its own notifications and each other payload.
 - When the listening connection fails or ends, `WaitAsync` returns `FailureTypes.Unavailable`, so the loops wait for their due times and their poll. The signal listens again after a pause of 5 seconds. It logs the Warning 3300 one time for each outage, and the Information 3301 when it listens again.
 - PostgreSQL gives a notification only to the listeners of the same database. Two systems in one database wake each other, which costs one empty claim.
-- `DisposeAsync` stops the listen at once, and writes the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once (D467). `Dispose` stops both at once.
+- `DisposeAsync` stops the listen at once, and writes the notifications that wait for at most 2 seconds, so a loop of another host claims the released messages of the stop at once. `Dispose` stops both at once.
 
 The startup validation fails when the EF Core stores are not on PostgreSQL, and when `EnablePolling` is false in the dispatch options of the inbox or the outbox, because a notification while the signal does not listen reaches a loop only through its poll.
 
@@ -74,7 +74,7 @@ The listening connection needs a session of its own on the server:
 - A pooler in transaction mode, for example PgBouncer, does not support `LISTEN`. The connection string must reach the server, or a pooler in session mode.
 - The listening connection has no multiplexing, also when the connection string sets `Multiplexing=true`, because Npgsql does not wait for notifications in that mode.
 - A firewall that drops idle connections can end a listening connection with no error. So the listening connection has a keepalive of 30 seconds: Npgsql sends a message on it after each 30 seconds with no traffic. A `Keepalive` in the connection string, for example `Keepalive=60`, replaces the 30 seconds.
-- A server that takes the connection and never answers keeps a connect in its handshake until the connect timeout, and Npgsql does not cancel this wait. A stop of the host waits for the connect. So the listening connection and the connection of the writes have a `Timeout` of 5 seconds, and a stop waits at most 5 seconds for them (D461, D467). A `Timeout` in the connection string, for example `Timeout=15`, replaces the 5 seconds.
+- A server that takes the connection and never answers keeps a connect in its handshake until the connect timeout, and Npgsql does not cancel this wait. A stop of the host waits for the connect. So the listening connection and the connection of the writes have a `Timeout` of 5 seconds, and a stop waits at most 5 seconds for them. A `Timeout` in the connection string, for example `Timeout=15`, replaces the 5 seconds.
 - A host whose connection needs more than a connection string, for example a password provider, passes its `NpgsqlDataSource` to `UsePostgreSqlDispatchSignal(dataSource)`. The data source connects to the database of the stores. It must have no multiplexing, else the call throws `ArgumentException`. The connections of the signal then have the `Keepalive` and the `Timeout` of the data source, so set a `Keepalive`, for example `Keepalive=30`, and a short `Timeout`, for example `Timeout=5`. The host disposes the data source.
 
 ## JSON columns
@@ -136,3 +136,14 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
   }
 }
 ```
+
+## Options
+
+The package has no options of its own. The options of the stores are in the README of [MsgHatch.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.EFCore).
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.EFCore)
+- [MsgHatch.Subscriptions.Data.EFCore.PostgreSql](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore.PostgreSql)

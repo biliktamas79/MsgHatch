@@ -9,3 +9,14 @@ The endpoints of `MsgHatch.Templates.AspNetCore` and the client of `MsgHatch.Tem
 ```shell
 dotnet add package MsgHatch.Templates.Api.Contracts
 ```
+
+## Quick start
+
+The package has no setup method. Add the package reference, and use its request and response bodies with the endpoints or the client of the same API.
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Templates.Api.Client](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.Api.Client)
+- [MsgHatch.Templates.AspNetCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.AspNetCore)

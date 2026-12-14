@@ -10,7 +10,7 @@ The package carries the source generator of MsgHatch. It writes the placeholder 
 dotnet add package MsgHatch.Templates
 ```
 
-## Setup
+## Quick start
 
 A host that renders templates selects one shared template store. The file store reads a folder:
 
@@ -36,34 +36,9 @@ Other stores:
 - `UseEmbeddedTemplates(assembly, prefix)` reads the embedded resources of an assembly.
 - `UseTemplateStore<TStore>()` selects a store of the host.
 - `UseTenantTemplateStore<TStore>()` selects a template store for each tenant.
-- `UseTenantFileTemplates(rootPath)` selects a file store for each tenant, on the folder of the escaped tenant id under the root, for example `^north` for the tenant `North`. No tenant id leads out of the root, also `..` or `/var/www/site`. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1` (D481, D493). The folder of a company gets the same escape.
+- `UseTenantFileTemplates(rootPath)` selects a file store for each tenant, on the folder of the escaped tenant id under the root, for example `^north` for the tenant `North`. No tenant id leads out of the root, also `..` or `/var/www/site`. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1`. The folder of a company gets the same escape.
 
 A store of the host implements `ITemplateStore`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. The container disposes a store of the host with a dispose at the stop of the host, also through the logging wrapper. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
-
-## Options
-
-[//]: # (options: FileTemplateOptions)
-| Option | Type | Default | Rule |
-|---|---|---|---|
-| `RootPath` | `string` | none | Required. The folder of the template files. |
-
-The first registration of a template engine binds `TemplateCacheOptions` from the section `TemplateCache` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateCache`. A cache reads the value one time, so a change needs a restart of the host.
-
-[//]: # (options: TemplateCacheOptions)
-| Option | Type | Default | Rule |
-|---|---|---|---|
-| `MaxEntries` | `int` | `1024` | From 1 to 1,000,000. The limit of each parse cache: the parsed templates of one template store for each engine, and the parsed partials of the Liquid engine. An add at the limit clears the cache first. The limit is not exact: parallel adds can exceed it by a few entries, so a cache holds about this count. |
-
-[//]: # (snippet: options)
-```json
-{
-  "MsgHatch": {
-    "FileTemplates": {
-      "RootPath": "Templates"
-    }
-  }
-}
-```
 
 ## Placeholder templates
 
@@ -103,3 +78,37 @@ The benchmarks of the repository give these figures for version 0.28.2, and the 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store. A host with a real template store gets fewer operations in one second.
 
 The engine parses each template version of a template store one time, and keeps the parsed template in the cache of that store, which holds about `MaxEntries` of `TemplateCacheOptions` parsed templates, by default 1,024. So only the first use of a version has the cost of a parse.
+
+## Options
+
+[//]: # (options: FileTemplateOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `RootPath` | `string` | none | Required. The folder of the template files. |
+
+The first registration of a template engine binds `TemplateCacheOptions` from the section `TemplateCache` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateCache`. A cache reads the value one time, so a change needs a restart of the host.
+
+[//]: # (options: TemplateCacheOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `MaxEntries` | `int` | `1024` | From 1 to 1,000,000. The limit of each parse cache: the parsed templates of one template store for each engine, and the parsed partials of the Liquid engine. An add at the limit clears the cache first. The limit is not exact: parallel adds can exceed it by a few entries, so a cache holds about this count. |
+
+[//]: # (snippet: options)
+```json
+{
+  "MsgHatch": {
+    "FileTemplates": {
+      "RootPath": "Templates"
+    }
+  }
+}
+```
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Templates.Liquid](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.Liquid)
+- [MsgHatch.Templates.AspNetCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.AspNetCore)
+- [MsgHatch.Templates.Api.Client](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.Api.Client)
+- [MsgHatch.Channels.Email](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email)

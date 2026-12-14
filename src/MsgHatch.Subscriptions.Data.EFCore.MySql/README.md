@@ -24,7 +24,7 @@ The public API of the package has one type of the provider: `MySqlDbContextOptio
 dotnet add package MsgHatch.Subscriptions.Data.EFCore.MySql
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -46,3 +46,14 @@ await serviceProvider.MigrateMsgHatchAsync(ct: cancellationToken);
 ```
 
 `ScriptMsgHatchMigrations` gives one idempotent script of the migrations of both contexts, which needs the `mysql` client or another client that knows `DELIMITER`. The option `RequireCurrentSchema` checks the history tables of both contexts at the start of the host.
+
+## Options
+
+The package has no options of its own. The options of the stores are in the README of [MsgHatch.Subscriptions.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore).
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Subscriptions.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore)
+- [MsgHatch.Data.EFCore.MySql](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.EFCore.MySql)

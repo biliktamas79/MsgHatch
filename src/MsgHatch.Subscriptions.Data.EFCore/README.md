@@ -23,7 +23,7 @@ For PostgreSQL:
 dotnet add package MsgHatch.Subscriptions.Data.EFCore.PostgreSql
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -108,3 +108,13 @@ The options are `EntityFrameworkStoreOptions` of `MsgHatch.Data.EFCore`:
   }
 }
 ```
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Subscriptions](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions)
+- [MsgHatch.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.EFCore)
+- [MsgHatch.Subscriptions.Data.EFCore.SqlServer](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore.SqlServer)
+- [MsgHatch.Subscriptions.Data.EFCore.PostgreSql](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore.PostgreSql)
+- [MsgHatch.Subscriptions.Data.EFCore.MySql](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore.MySql)

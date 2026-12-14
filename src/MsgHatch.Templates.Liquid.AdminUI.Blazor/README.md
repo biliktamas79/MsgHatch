@@ -12,7 +12,7 @@ The editor runs in the render mode of the template pages, so the host sets an in
 dotnet add package MsgHatch.Templates.Liquid.AdminUI.Blazor
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -21,3 +21,10 @@ services.AddMsgHatchTemplatesAdminUI()
 ```
 
 `AddLiquidTemplateEditor` registers the editor for the engine `liquid` of `MsgHatch.Templates.Liquid`, and `TimeProvider.System` when the host has no time provider. The host loads the bundle of the scoped styles `{assembly}.styles.css`. The package has no options.
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Templates.Liquid](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.Liquid)
+- [MsgHatch.Templates.AdminUI.Blazor](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.AdminUI.Blazor)

@@ -139,6 +139,74 @@ internal static partial class ReadmeCheck
         return failures;
     }
 
+    private static readonly string[] _packageHeadings = ["Install", "Quick start", "Links"];
+
+    /// <summary>The names of the projects under <c>src</c> that have a README, for example <c>MsgHatch.Templates</c>.</summary>
+    public static string[] SourceReadmeNames() =>
+        [.. Directory.EnumerateDirectories(SourceDirectory())
+            .Where(folder => File.Exists(Path.Combine(folder, "README.md")))
+            .Select(folder => Path.GetFileName(folder))
+            .Order(StringComparer.Ordinal)];
+
+    /// <summary>The text of the README of a project under <c>src</c>.</summary>
+    public static string ReadSourceReadme(string project) => File.ReadAllText(Path.Combine(SourceDirectory(), project, "README.md"));
+
+    /// <summary>Whether the project under <c>src</c> is a NuGet package, so its README has the structure of a package README.</summary>
+    public static bool IsPackage(string project) =>
+        !XDocument.Load(Path.Combine(SourceDirectory(), project, project + ".csproj")).Descendants("IsPackable").Any(element => element.Value == "false");
+
+    /// <summary>
+    /// The failures of the structure of a README under <c>src</c>: a decision id, a section <c>Version history</c>, and for a package the
+    /// headings <c>Install</c>, <c>Quick start</c>, and <c>Links</c> in this order, with <c>Links</c> as the last heading.
+    /// </summary>
+    public static IReadOnlyList<string> FindStructureFailures(string readme, bool isPackage)
+    {
+        var text = Normalize(readme);
+        var failures = new List<string>();
+        failures.AddRange(DecisionIdRegex().Matches(text).Select(match => $"The README has the decision id {match.Value}."));
+        var headings = ReadHeadings(text);
+        if (headings.Contains("Version history", StringComparer.Ordinal))
+        {
+            failures.Add("The README has a section Version history.");
+        }
+
+        if (isPackage)
+        {
+            int[] positions = [.. _packageHeadings.Select(heading => headings.IndexOf(heading))];
+            if (positions.Contains(-1) || !positions.SequenceEqual(positions.Order()))
+            {
+                failures.Add("The README must have the headings Install, Quick start, and Links in this order.");
+            }
+            else if (positions[^1] != headings.Count - 1)
+            {
+                failures.Add("The heading Links must be the last heading of the README.");
+            }
+        }
+
+        return failures;
+    }
+
+    private static List<string> ReadHeadings(string text)
+    {
+        var headings = new List<string>();
+        var inCode = false;
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.StartsWith("```", StringComparison.Ordinal))
+            {
+                inCode = !inCode;
+            }
+            else if (!inCode && line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                headings.Add(line[3..].Trim());
+            }
+        }
+
+        return headings;
+    }
+
+    private static string SourceDirectory() => Path.GetFullPath(Path.Combine(TestProjectDirectory(), "..", "..", "src"));
+
     private static IEnumerable<string> CompareWithSource(
         Block block, IReadOnlyDictionary<string, string> regions, IReadOnlyDictionary<string, SnippetFile> files)
     {
@@ -283,6 +351,9 @@ internal static partial class ReadmeCheck
 
     [GeneratedRegex(@"^[ \t]*#region readme:(?<name>[\w.-]+)[ \t]*\n(?<content>.*?)\n[ \t]*#endregion", RegexOptions.Singleline | RegexOptions.Multiline)]
     private static partial Regex RegionRegex();
+
+    [GeneratedRegex(@"\bD\d{2,3}\b")]
+    private static partial Regex DecisionIdRegex();
 
     [GeneratedRegex(@"\.Tests\.(Unit|Integration)$")]
     private static partial Regex TestLevelSuffixRegex();

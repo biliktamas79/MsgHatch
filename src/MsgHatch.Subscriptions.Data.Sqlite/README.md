@@ -8,7 +8,7 @@ The SQLite subscription store of [MsgHatch.Subscriptions](https://github.com/bil
 dotnet add package MsgHatch.Subscriptions.Data.Sqlite
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -38,3 +38,10 @@ The options are `SqliteStoreOptions` of `MsgHatch.Data.Sqlite`:
 ```
 
 A call of the store with a cancelled token gives `FailureTypes.OperationCancelled`, and opens no connection. A write that finds the database busy waits in SQLite for the command timeout of the connection string (`Default Timeout`, 30 seconds by default). `Microsoft.Data.Sqlite` does not stop this wait when the token cancels, so a stop of the host can wait up to this timeout.
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Subscriptions](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions)
+- [MsgHatch.Data.Sqlite](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.Sqlite)

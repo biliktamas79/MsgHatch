@@ -9,3 +9,14 @@ The endpoints of `MsgHatch.Subscriptions.AspNetCore` and the client of `MsgHatch
 ```shell
 dotnet add package MsgHatch.Subscriptions.Api.Contracts
 ```
+
+## Quick start
+
+The package has no setup method. Add the package reference, and use its request and response bodies with the endpoints or the client of the same API.
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Subscriptions.Api.Client](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Api.Client)
+- [MsgHatch.Subscriptions.AspNetCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.AspNetCore)

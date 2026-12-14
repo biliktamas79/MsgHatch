@@ -10,7 +10,7 @@ With the cache on, a change that does not go through the subscription store, for
 dotnet add package MsgHatch.Subscriptions.Caching.Hybrid
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -30,7 +30,7 @@ services.AddMsgHatch()
     .UseHybridSubscriptionCache(o => o.Expiration = TimeSpan.FromMinutes(5));
 ```
 
-With an `IDistributedCache` in the host, for example Redis, HybridCache also keeps the subscriptions in that distributed level, so another instance reads them with no call of the store (D387). The setup gives HybridCache its own serializer of the cached subscriptions, which writes UTF-8 JSON with the channel settings of the registered settings types. The host registers no serializer. The key of each entry ends with the version of that format, for example `msghatch:sub:t:north:A:u:1:v1`, so two versions of the package never read the format of the other.
+With an `IDistributedCache` in the host, for example Redis, HybridCache also keeps the subscriptions in that distributed level, so another instance reads them with no call of the store. The setup gives HybridCache its own serializer of the cached subscriptions, which writes UTF-8 JSON with the channel settings of the registered settings types. The host registers no serializer. The key of each entry ends with the version of that format, for example `msghatch:sub:t:north:A:u:1:v1`, so two versions of the package never read the format of the other.
 
 ## Options
 
@@ -51,3 +51,11 @@ With an `IDistributedCache` in the host, for example Redis, HybridCache also kee
   }
 }
 ```
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Subscriptions](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions)
+- [MsgHatch.Caching.Hybrid](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Caching.Hybrid)
+- [MsgHatch.Subscriptions.Caching.FusionCache](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Caching.FusionCache)

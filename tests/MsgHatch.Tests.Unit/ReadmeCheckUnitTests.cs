@@ -164,6 +164,43 @@ public sealed class ReadmeCheckUnitTests
         Assert.Equal(["The options table of SampleOptions has no options type in the test."], failures);
     }
 
+    private const string _packageReadme = "# Package\n\nPurpose.\n\n## Install\n\n## Quick start\n\n## Topic\n\n## Links\n";
+
+    [Fact]
+    public void FindStructureFailures_PackageReadmeInOrder_ReturnsNone() =>
+        Assert.Empty(ReadmeCheck.FindStructureFailures(_packageReadme, isPackage: true));
+
+    [Theory]
+    [InlineData("## Install\n\n## Quick start\n\n## Topic\n")]
+    [InlineData("## Quick start\n\n## Install\n\n## Links\n")]
+    [InlineData("## Install\n\n## Setup\n\n## Links\n")]
+    public void FindStructureFailures_PackageReadmeOutOfOrder_ReturnsTheOrder(string headings) =>
+        Assert.Equal(
+            ["The README must have the headings Install, Quick start, and Links in this order."],
+            ReadmeCheck.FindStructureFailures("# Package\n\n" + headings, isPackage: true));
+
+    [Fact]
+    public void FindStructureFailures_HeadingAfterLinks_ReturnsTheLinks() =>
+        Assert.Equal(
+            ["The heading Links must be the last heading of the README."],
+            ReadmeCheck.FindStructureFailures(_packageReadme + "\n## Options\n", isPackage: true));
+
+    [Fact]
+    public void FindStructureFailures_ReadmeOfAProjectThatIsNoPackage_NeedsNoHeadings() =>
+        Assert.Empty(ReadmeCheck.FindStructureFailures("# Generator\n\nPurpose.\n", isPackage: false));
+
+    [Fact]
+    public void FindStructureFailures_DecisionIdAndVersionHistory_ReturnsBoth() =>
+        Assert.Equal(
+            ["The README has the decision id D595.", "The README has a section Version history."],
+            ReadmeCheck.FindStructureFailures(_packageReadme.Replace("Purpose.", "Purpose (D595).", StringComparison.Ordinal) + "\n## Version history\n", isPackage: false));
+
+    [Fact]
+    public void FindStructureFailures_HeadingInACodeBlock_IsNoHeading() =>
+        Assert.Equal(
+            ["The README must have the headings Install, Quick start, and Links in this order."],
+            ReadmeCheck.FindStructureFailures("# Package\n\n## Install\n\n```text\n## Quick start\n## Links\n```\n", isPackage: true));
+
     private sealed class SampleOptions
     {
         public int Size { get; set; } = 3;

@@ -8,7 +8,7 @@ The SMTP client of the [MsgHatch](https://github.com/biliktamas79/MsgHatch) emai
 dotnet add package MsgHatch.Channels.Email.Smtp
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -24,45 +24,7 @@ services.AddMsgHatch()
     .UseSmtp(o => o.SenderName = "Example Shop");
 ```
 
-The client is a singleton of DI, so DI disposes it at the stop of the host. The dispose sends QUIT on each idle connection, and a connection that a send uses gets QUIT at the end of the send. `DisposeAsync` sends QUIT on the idle connections at the same time, and the sync dispose sends it on one connection after another. Both wait at most 2 seconds in total for the replies, and then close each connection (D466). A connection that a send gives back after the dispose gets QUIT with its own 2 seconds. The dispose also waits for the QUIT of each expired connection that a send closes in the background before the dispose, within the 2 seconds of that close.
-
-## Options
-
-[//]: # (options: SmtpOptions)
-| Option | Type | Default | Rule |
-|---|---|---|---|
-| `Host` | `string` | none | Required. The name or the address of the SMTP server, for example `smtp.office365.com`. |
-| `Port` | `int?` | 587 for `StartTls`, 465 for `Implicit`, and 25 for `None` | From 1 to 65535. |
-| `Tls` | `SmtpTls` | `StartTls` | `StartTls`, `Implicit`, or `None`. |
-| `UserName` | `string?` | none | The user name of the login. Required with `Password` and with a token source. Not allowed with `Tls` `None`. |
-| `Password` | `string?` | none | Required with `UserName`, and empty with a token source. Keep it in a secret store, not in `appsettings.json`. |
-| `ServerCertificateThumbprint` | `string?` | none | The SHA-256 thumbprint of one certificate as 64 hexadecimal characters. |
-| `SenderEmail` | `string` | none | Required. The sender address of each email with no address of its own. |
-| `SenderName` | `string?` | none | At most 100 characters, with no control character. |
-| `Timeout` | `TimeSpan` | 30 seconds | From 1 second to 5 minutes. The read timeout and the write timeout of each command. |
-| `MaxConnections` | `int` | 2 | From 1 to 100. The most open connections of the client. |
-| `IdleTimeout` | `TimeSpan` | 30 seconds | From 1 second to 10 minutes. A connection with no send for this time closes with QUIT in the background at its next use, and the send does not wait for the reply (D579). |
-
-[//]: # (snippet: options)
-```json
-{
-  "MsgHatch": {
-    "Smtp": {
-      "Host": "smtp.example.com",
-      "Tls": "StartTls",
-      "UserName": "shop@example.com",
-      "SenderEmail": "noreply@example.com",
-      "SenderName": "Example Shop"
-    }
-  }
-}
-```
-
-The example has no `Password`, because the password comes from a secret store, for example the user secrets or an environment variable `MsgHatch__Smtp__Password`.
-
-Keep `Timeout` much shorter than the lease of the dispatch, so that a send that does not get an answer ends before another publisher instance can claim the message again.
-
-Keep `IdleTimeout` shorter than the idle time after which the server closes a connection. The server can still close an idle connection first. MailKit then reports a reset, a close with no reply, or a reply 421, and the send uses a new connection one time. Each other failure, and each failure of a new connection, gives its error with no second try.
+The client is a singleton of DI, so DI disposes it at the stop of the host. The dispose sends QUIT on each idle connection, and a connection that a send uses gets QUIT at the end of the send. `DisposeAsync` sends QUIT on the idle connections at the same time, and the sync dispose sends it on one connection after another. Both wait at most 2 seconds in total for the replies, and then close each connection. A connection that a send gives back after the dispose gets QUIT with its own 2 seconds. The dispose also waits for the QUIT of each expired connection that a send closes in the background before the dispose, within the 2 seconds of that close.
 
 ## TLS
 
@@ -159,3 +121,49 @@ The client returns a `Failure` for each failure, and does not throw. A cancelled
 | Each other exception | `Exception` | |
 
 A refused login, a failed token source, a failed TLS, and a refused sender come from the account or the configuration. Their error types are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors. The health check gives `Unauthenticated` for a refused login and `CredentialsUnavailable` for a failed token source, and `Unavailable` for each other failure. Exchange Online refuses a login with a password with the reply `550 5.7.30` when the tenant turned off Basic authentication, so the send gives `Unauthenticated` and the event 3500. A refused recipient fails the whole email with `Rejected`, and the client sends no data. The event 3503 holds the id of the outgoing message and the reply status, and no address. The health check of the client sends NOOP and does not see the sender, so a wrong sender does not keep the channel down: the loop marks the channel up after each `CheckInterval`, one try of one message fails again with the event 3503 and marks it down, and the message fails at `MaxTryCount`. So an administrator has the time of the retries to correct the sender. The errors of one email registration with its own sender count toward the down state of the whole channel. The message of an error has only the status code and the error code of MailKit, for example `SMTP: 550 RecipientNotAccepted`, or the name of the exception type, because the text of a reply can contain an address. A reply of SMTP gives no wait, so `RetryAfter` is null. A classifier of the host can give `RateLimited` for the throttle reply of its provider.
+
+## Options
+
+[//]: # (options: SmtpOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `Host` | `string` | none | Required. The name or the address of the SMTP server, for example `smtp.office365.com`. |
+| `Port` | `int?` | 587 for `StartTls`, 465 for `Implicit`, and 25 for `None` | From 1 to 65535. |
+| `Tls` | `SmtpTls` | `StartTls` | `StartTls`, `Implicit`, or `None`. |
+| `UserName` | `string?` | none | The user name of the login. Required with `Password` and with a token source. Not allowed with `Tls` `None`. |
+| `Password` | `string?` | none | Required with `UserName`, and empty with a token source. Keep it in a secret store, not in `appsettings.json`. |
+| `ServerCertificateThumbprint` | `string?` | none | The SHA-256 thumbprint of one certificate as 64 hexadecimal characters. |
+| `SenderEmail` | `string` | none | Required. The sender address of each email with no address of its own. |
+| `SenderName` | `string?` | none | At most 100 characters, with no control character. |
+| `Timeout` | `TimeSpan` | 30 seconds | From 1 second to 5 minutes. The read timeout and the write timeout of each command. |
+| `MaxConnections` | `int` | 2 | From 1 to 100. The most open connections of the client. |
+| `IdleTimeout` | `TimeSpan` | 30 seconds | From 1 second to 10 minutes. A connection with no send for this time closes with QUIT in the background at its next use, and the send does not wait for the reply. |
+
+[//]: # (snippet: options)
+```json
+{
+  "MsgHatch": {
+    "Smtp": {
+      "Host": "smtp.example.com",
+      "Tls": "StartTls",
+      "UserName": "shop@example.com",
+      "SenderEmail": "noreply@example.com",
+      "SenderName": "Example Shop"
+    }
+  }
+}
+```
+
+The example has no `Password`, because the password comes from a secret store, for example the user secrets or an environment variable `MsgHatch__Smtp__Password`.
+
+Keep `Timeout` much shorter than the lease of the dispatch, so that a send that does not get an answer ends before another publisher instance can claim the message again.
+
+Keep `IdleTimeout` shorter than the idle time after which the server closes a connection. The server can still close an idle connection first. MailKit then reports a reset, a close with no reply, or a reply 421, and the send uses a new connection one time. Each other failure, and each failure of a new connection, gives its error with no second try.
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Channels.Email](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email)
+- [MsgHatch.Channels.Email.AmazonSes](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email.AmazonSes)
+- [MsgHatch.Channels.Email.Resend](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email.Resend)

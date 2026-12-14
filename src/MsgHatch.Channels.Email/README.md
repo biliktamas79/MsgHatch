@@ -12,7 +12,7 @@ A host that sends the emails also adds a client package, for example `MsgHatch.C
 
 The composer renders an email in the culture of its language, so the host needs the ICU culture data of .NET. Set `InvariantGlobalization` to false in the project of the host, as the README of `MsgHatch` describes (G-15).
 
-## Setup
+## Quick start
 
 A publisher host selects an email client. A client package has its own setup method, for example `UseAmazonSes`. A client of the host implements `IEmailClient`:
 
@@ -28,7 +28,7 @@ services.AddMsgHatch()
 
 In the payload builder of a message type, `AsEmail(name)` registers the email of one payload type. The content type is `Email:{name}`, and the name selects the template. The default engine is the placeholder engine of `MsgHatch.Templates`, so the payload type has the attribute `[PlaceholderPayload]`, and the generator of the package writes its placeholder writer. `AsEmail(name, engine)` selects another engine, for example `LiquidTemplates.Engine` of `MsgHatch.Templates.Liquid`.
 
-The settings of a route on the email channel are `EmailChannelSettings`: the language of the email, the format `Html` or `PlainText`, and the address lists `To`, `Cc`, `Bcc`, and `ReplyTo` (D351). An email goes to the address of the route, and then to each address of `To`. A route with no address and no `To` address fails. `ReplyTo` of the settings wins over `ReplyTo` of the sender options:
+The settings of a route on the email channel are `EmailChannelSettings`: the language of the email, the format `Html` or `PlainText`, and the address lists `To`, `Cc`, `Bcc`, and `ReplyTo`. An email goes to the address of the route, and then to each address of `To`. A route with no address and no `To` address fails. `ReplyTo` of the settings wins over `ReplyTo` of the sender options:
 
 [//]: # (snippet: settings)
 ```csharp
@@ -39,9 +39,9 @@ var settings = new EmailChannelSettings(
     ReplyTo: [new EmailAddress("support@example.com", "Support")]);
 ```
 
-Each address is an `EmailAddress` (D389): the address, and a display name or null. `EmailAddress.Create(text)` reads the text of an address from outside, for example from the directory of the host, and gives `ValidationFailed` with the broken rule. The constructor throws an `ArgumentException` for an address and a name that break a rule. Two values are equal when their addresses and names are equal with case. The text of a value, which `ToString` gives, is the address only, or `Name <address>`, with the name in double quotes when it has one of the characters `,;<>()[]:`. The JSON of a value is its text, so the stored JSON of the outbox and of the subscriptions, and the HTTP JSON of the settings, keep their strings. The converter `EmailAddressJsonConverter` is public, so that a source-generated JSON context of the host can hold an email address.
+Each address is an `EmailAddress`: the address, and a display name or null. `EmailAddress.Create(text)` reads the text of an address from outside, for example from the directory of the host, and gives `ValidationFailed` with the broken rule. The constructor throws an `ArgumentException` for an address and a name that break a rule. Two values are equal when their addresses and names are equal with case. The text of a value, which `ToString` gives, is the address only, or `Name <address>`, with the name in double quotes when it has one of the characters `,;<>()[]:`. The JSON of a value is its text, so the stored JSON of the outbox and of the subscriptions, and the HTTP JSON of the settings, keep their strings. The converter `EmailAddressJsonConverter` is public, so that a source-generated JSON context of the host can hold an email address.
 
-The text of an address has the rules of D355 and D389. Put a display name with a comma or a semicolon in double quotes, because a provider reads a comma with no quotes as the end of an address. Give each address as its own item of the list:
+An address that `MailAddress` can read is valid, but a display name must not have `@`, `"`, or `\`, and a display name with a comma or a semicolon needs double quotes. Put a display name with a comma or a semicolon in double quotes, because a provider reads a comma with no quotes as the end of an address. Give each address as its own item of the list:
 
 | Text | Valid | Why |
 |---|---|---|
@@ -61,14 +61,30 @@ The `ValidationFailed` error of a bad address names its list, its position, and 
 
 The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
 
-## Sender options
+## Health check
 
-The sender and the Reply-To of the emails of one registration are `EmailSenderOptions`, named options with the content type of the registration as the name, for example `Email:OrderEmail` (D354). They bind the section `EmailSender` under the root of `AddMsgHatch` for each email registration, and then the section `EmailSender:{name}` for the registration of that name, by default `MsgHatch:EmailSender` and `MsgHatch:EmailSender:{name}`. With no `From`, the email client sends from its own sender:
+`WithEmailHealthCheck` adds the health check of the email channel with `WithChannelHealthCheck` of `MsgHatch`: the registration `msghatch-channel-Email` with the options of the section `ChannelCheck:Email` under the root. Call it after the setup method of the email client, for example `UseAmazonSes`, so the options of the check are next to the setup of the channel, for example `WithEmailHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background. The section "Health checks" of the README of `MsgHatch` has the results and the options.
+
+## Performance
+
+The benchmarks of the repository give these figures for version 0.28.2. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The registration uses `AsEmail` with the placeholder engine. The template has a subject with two placeholders, an html body with three placeholders, and no text body. The template store and the payload loader give results that they made before the measurement, so the figure shows only the cost of MsgHatch.
+
+| Operation | Mean time | Per second | Allocated |
+|---|---|---|---|
+| The composer of `AsEmail` makes the email of one route, with hits of the parsed template cache | 7.1 µs | 140,000 | 1,872 B |
+
+The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store, no write of the outbox, and no send of the email client. A host with these steps gets fewer operations in one second.
+
+The composer prepares the subject, the html body, and the text body one time for the routes with the same language and template scope, and renders them for each route. The figure does not include the send of the email client, for example `MsgHatch.Channels.Email.AmazonSes` or `MsgHatch.Channels.Email.Resend`. `MsgHatch.Templates` has the figures of the placeholder engine.
+
+## Options
+
+The sender and the Reply-To of the emails of one registration are `EmailSenderOptions`, named options with the content type of the registration as the name, for example `Email:OrderEmail`. They bind the section `EmailSender` under the root of `AddMsgHatch` for each email registration, and then the section `EmailSender:{name}` for the registration of that name, by default `MsgHatch:EmailSender` and `MsgHatch:EmailSender:{name}`. With no `From`, the email client sends from its own sender:
 
 [//]: # (options: EmailSenderOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `From` | `string?` | the sender of the email client | The text of an `EmailAddress`: the address only, or `Name <address>`, with the rules of D355 and D389. |
+| `From` | `string?` | the sender of the email client | The text of an `EmailAddress`: the address only, or `Name <address>`, with the rules of `EmailAddress.Create`. |
 | `ReplyTo` | `string?` | none | One address in the form of `From`. It is one address, because the configuration binder joins the lists of two sections. |
 
 [//]: # (snippet: sender-options)
@@ -96,18 +112,11 @@ message.WithPayload<OrderEmail, OrderLoader>(static p => p
 
 The settings of a subscription have no `From`, so a person with the right to write subscriptions cannot send as another address of the domain.
 
-## Health check
+## Links
 
-`WithEmailHealthCheck` adds the health check of the email channel with `WithChannelHealthCheck` of `MsgHatch` (D432): the registration `msghatch-channel-Email` with the options of the section `ChannelCheck:Email` under the root. Call it after the setup method of the email client, for example `UseAmazonSes`, so the options of the check are next to the setup of the channel, for example `WithEmailHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch` has the results and the options.
-
-## Performance
-
-The benchmarks of the repository give these figures for version 0.28.2. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The registration uses `AsEmail` with the placeholder engine. The template has a subject with two placeholders, an html body with three placeholders, and no text body. The template store and the payload loader give results that they made before the measurement, so the figure shows only the cost of MsgHatch.
-
-| Operation | Mean time | Per second | Allocated |
-|---|---|---|---|
-| The composer of `AsEmail` makes the email of one route, with hits of the parsed template cache | 7.1 µs | 140,000 | 1,872 B |
-
-The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store, no write of the outbox, and no send of the email client. A host with these steps gets fewer operations in one second.
-
-The composer prepares the subject, the html body, and the text body one time for the routes with the same language and template scope, and renders them for each route. The figure does not include the send of the email client, for example `MsgHatch.Channels.Email.AmazonSes` or `MsgHatch.Channels.Email.Resend`. `MsgHatch.Templates` has the figures of the placeholder engine.
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Channels.Email.AmazonSes](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email.AmazonSes)
+- [MsgHatch.Channels.Email.Resend](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email.Resend)
+- [MsgHatch.Channels.Email.Smtp](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email.Smtp)
+- [MsgHatch.Templates](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates)

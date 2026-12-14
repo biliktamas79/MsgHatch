@@ -13,7 +13,7 @@ The SQL Server package of the EF Core stores of [MsgHatch](https://github.com/bi
 dotnet add package MsgHatch.Data.EFCore.SqlServer
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -34,7 +34,7 @@ services.AddMsgHatch()
 
 ## Inbox in the transaction of the host
 
-An app with its own `DbContext` can add an event to the inbox in the transaction of that context (D331). The app maps the inbox with `modelBuilder.MapMsgHatchInbox(this)` in `OnModelCreating` of its context, registers the context as a scoped service on the same database, and selects the stores with the type of the context. Here `TestHostContext` is the context of the app:
+An app with its own `DbContext` can add an event to the inbox in the transaction of that context. The app maps the inbox with `modelBuilder.MapMsgHatchInbox(this)` in `OnModelCreating` of its context, registers the context as a scoped service on the same database, and selects the stores with the type of the context. Here `TestHostContext` is the context of the app:
 
 [//]: # (snippet: host)
 ```csharp
@@ -106,3 +106,14 @@ With `RequireCurrentSchema`, which is true by default, the start of the service 
   }
 }
 ```
+
+## Options
+
+The package has no options of its own. The options of the stores are in the README of [MsgHatch.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.EFCore).
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Data.EFCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Data.EFCore)
+- [MsgHatch.Subscriptions.Data.EFCore.SqlServer](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Subscriptions.Data.EFCore.SqlServer)

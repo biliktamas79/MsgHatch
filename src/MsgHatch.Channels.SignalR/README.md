@@ -8,7 +8,7 @@ The SignalR channel of [MsgHatch](https://github.com/biliktamas79/MsgHatch). The
 dotnet add package MsgHatch.Channels.SignalR
 ```
 
-## Setup
+## Quick start
 
 A publisher host selects its hub. The setup method also calls `AddSignalR`:
 
@@ -40,4 +40,11 @@ In the payload builder of a message type, `AsSignalR(name, version, json)` regis
 
 ## Health check
 
-`WithSignalRHealthCheck` adds the health check of the SignalR channel with `WithChannelHealthCheck` of `MsgHatch` (D432): the registration `msghatch-channel-SignalR` with the options of the section `ChannelCheck:SignalR` under the root. Call it after `UseSignalR<THub>`, so the options of the check are next to the setup of the channel, for example `WithSignalRHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background (D437). The section "Health checks" of the README of `MsgHatch` has the results and the options.
+`WithSignalRHealthCheck` adds the health check of the SignalR channel with `WithChannelHealthCheck` of `MsgHatch`: the registration `msghatch-channel-SignalR` with the options of the section `ChannelCheck:SignalR` under the root. Call it after `UseSignalR<THub>`, so the options of the check are next to the setup of the channel, for example `WithSignalRHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background. The section "Health checks" of the README of `MsgHatch` has the results and the options.
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Channels.Email](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Email)
+- [MsgHatch.Channels.Broker](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Channels.Broker)

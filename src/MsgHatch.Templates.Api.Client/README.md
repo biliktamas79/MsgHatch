@@ -10,7 +10,7 @@ The client runs the rules of each call first, so an input that breaks a rule giv
 dotnet add package MsgHatch.Templates.Api.Client
 ```
 
-## Setup
+## Quick start
 
 [//]: # (snippet: setup)
 ```csharp
@@ -39,3 +39,11 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
   }
 }
 ```
+
+## Links
+
+- [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)
+- [Design](https://github.com/biliktamas79/MsgHatch/blob/main/docs/design.md)
+- [MsgHatch.Templates.Api.Contracts](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.Api.Contracts)
+- [MsgHatch.Templates.AspNetCore](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.AspNetCore)
+- [MsgHatch.Templates.AdminUI.Blazor](https://github.com/biliktamas79/MsgHatch/tree/main/src/MsgHatch.Templates.AdminUI.Blazor)
