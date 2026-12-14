@@ -6491,7 +6491,8 @@ Starting point: the commits of phases 65 to 68, and of each phase that the owner
    - A removed or renamed configuration key, HTTP route, or member of an HTTP body is a breaking change.
 3. Section 5.6 of the design gets the release steps:
    - Before the tag: the CI run of the commit passes, and each integration project of `AGENTS.md` passes on the local servers and accounts of the owner.
-   - The owner pushes the tag `v1.0.0`, and approves the job `publish`.
+   - The release candidate (D596): after commit 1, the owner pushes `main` and then the tag `v1.0.0-rc.1` on commit 1, because `release-tag.ps1` takes only a commit of `origin/main`. The owner approves the job `publish`, checks the page of each package on nuget.org, and builds `tests/PackageSmoke` from nuget.org with the `nuget.config` of the root of the repository and `-p:MsgHatchVersion=1.0.0-rc.1` (D591).
+   - Then the owner pushes `main` and the tag `v1.0.0`, and approves the job `publish`.
    - Fallback: when nuget.org refuses a new package id with 403, the owner creates a scoped API key with the scope "Push new packages and package versions", the glob `MsgHatch.*`, and an expiry of 1 day, and pushes the packages of the artifact `packages` of the run. `--skip-duplicate` makes a push after a partial push safe.
    - After the publish, the owner checks the page of each package on nuget.org: the README, the icon, the dependencies, and the symbols.
    - The step of the prefix reservation goes away, because nuget.org reserved the prefix.
@@ -6515,7 +6516,7 @@ Commits:
 4. "Record phase N as done in README and AGENTS.md"
 5. "Compare each pack with the published 1.0.0"
 
-The plan of this phase and D335 are in their own commit before commit 1. After commit 4, the owner runs the integration tests, pushes the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-N` goes on commit 5.
+The plan of this phase and D335 are in their own commit before commit 1. After commit 1, the owner pushes `main` and the tag `v1.0.0-rc.1` on commit 1, approves the publish, and checks the release candidate (step 3, D596). After commit 4, the owner runs the integration tests, pushes `main` and the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-N` goes on commit 5.
 
 Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 46 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 

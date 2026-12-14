@@ -19,20 +19,17 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ startsWith(github.ref, 'refs/tags/v') && '0' || '1' }}
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
-      - name: Check that the tag is v and VersionPrefix
+      - name: Check the release tag, and read its prerelease suffix
+        id: tag
         if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          $props = [xml](Get-Content Directory.Build.props -Raw)
-          $prefix = @($props.Project.PropertyGroup | ForEach-Object { $_.VersionPrefix } | Where-Object { $_ })[0]
-          if ('${{ github.ref_name }}' -ne "v$prefix") {
-            Write-Error "The tag ${{ github.ref_name }} is not v$prefix."
-            exit 1
-          }
+        run: ./release-tag.ps1 -Tag $env:GITHUB_REF_NAME -Commit $env:GITHUB_SHA
 
       - name: Unit tests with coverage
         run: ./coverage.ps1
@@ -43,7 +40,9 @@ jobs:
 
       - name: Pack the release version
         if: startsWith(github.ref, 'refs/tags/v')
-        run: ./pack.ps1
+        env:
+          VERSION_SUFFIX: ${{ steps.tag.outputs.suffix }}
+        run: ./pack.ps1 -VersionSuffix $env:VERSION_SUFFIX
 
       - name: Check the AOT packages with a trimmed publish
         run: ./aot-check.ps1
