@@ -68,7 +68,7 @@ dotnet build MsgHatch.slnx
 dotnet test tests/MsgHatch.Data.EFCore.Tests.Integration --no-build
 ```
 
-From phase 41 on, the pack check (PowerShell 7). It packs the 46 packages in Release into `artifacts/packages`, and fails when a package has a wrong version, wrong metadata, or missing content (section 5.6 of the design). The GitHub workflow `.github/workflows/build.yml` runs `coverage.ps1` and `pack.ps1 -VersionSuffix ci.<run number>` on `ubuntu-latest` on each push of a branch and each pull request, and publishes to nuget.org only on a tag `v<version>`. Never push a tag `v*` unless the owner asks:
+From phase 41 on, the pack check (PowerShell 7). It packs the 46 packages in Release into `artifacts/packages`, and fails when a package has a wrong version, wrong metadata, missing content, or a dependency with no upper bound of its list `$requiredUpperBounds`, for example `MassTransit` below `9.0.0` (section 5.6 of the design, D589). The GitHub workflow `.github/workflows/build.yml` runs `coverage.ps1` and `pack.ps1 -VersionSuffix ci.<run number>` on `ubuntu-latest` on each push of a branch and each pull request, and publishes to nuget.org only on a tag `v<version>`. Never push a tag `v*` unless the owner asks:
 
 ```bash
 pwsh ./pack.ps1
@@ -233,7 +233,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
   - A README has no version history and no release notes (D471). The roadmap records the changes of a phase. `CHANGELOG.md` at the root of the repository starts at the first published version. `docs/history-0.x.md` is the archive of the entries of the 0.x versions, and no phase changes it.
   - The README tests fail when a code block or the options table differs from the code.
 - A phase that adds a library project adds its `README.md`, its `Description`, its `PackageTags`, and its README tests.
-- From phase 47 on, each package of `Directory.Packages.props` has the version `{major}.*`, for example `10.*`, or `0.{minor}.*` for the major 0 (D317). So each restore takes the latest stable version of the major. A package keeps an exact version only with the reason in the label of its item group, for example the Roslyn packages of the source generator.
+- From phase 47 on, each package of `Directory.Packages.props` has the version `{major}.*`, for example `10.*`, or `0.{minor}.*` for the major 0 (D317). So each restore takes the latest stable version of the major. A package keeps an exact version or an upper bound only with the reason in the label of its item group, for example the Roslyn packages of the source generator, or `MassTransit` with `[8.*, 9.0.0)` (D589). An upper bound also goes into the list `$requiredUpperBounds` of `pack.ps1` with its reason.
 - Each public member is in `PublicAPI.Unshipped.txt` or `PublicAPI.Shipped.txt` of its project. A change of a public member changes the file in the same commit. A line of `PublicAPI.Shipped.txt` changes only in a new major version.
 - Expected failures are `FailureOr<T>` or `Failure?` values. Do not add custom exception types.
 - Write each error text, exception text, and options or setup failure as the rule or the cause, with its data (D397): "BaseAddress must be an absolute URI.", "maxCount must be 1 or more. It is 0.", or "The outbox has no outgoing message with the id {id}.". Give the limit and the actual length or count, and the fix when one fix is clear. Never put an address, a payload value, rendered text, a secret, a token, or a connection string into a text.

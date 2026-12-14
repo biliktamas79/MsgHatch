@@ -2,6 +2,7 @@
 # Packs each packable project in Release into artifacts/packages, and checks each package.
 # Fails when a package has a wrong version, wrong metadata or copyright, or no icon, when a package is missing,
 # when a package has no project under src/, when a dependency on a MsgHatch package has a wrong range,
+# when a dependency on a package of $requiredUpperBounds has no such upper bound or another one,
 # when a package project has no valid PublicAPI file, or when a package depends on a generator of compile time only.
 param([string]$VersionSuffix = '')
 
@@ -9,6 +10,9 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $output = Join-Path $PSScriptRoot 'artifacts/packages'
 $expectedCopyright = 'Copyright 2025-2026 Tamás Bilik'
+$requiredUpperBounds = @{
+    'MassTransit' = [pscustomobject]@{ UpperBound = '9.0.0'; Reason = 'MassTransit 9 and later need a commercial license (D589)' }
+}
 Remove-Item $output -Recurse -Force -ErrorAction Ignore
 
 function Get-VersionPrefix {
@@ -109,6 +113,15 @@ function Get-AnalyzerFailures([string]$id, [string[]]$entries, [byte[]]$generato
     if ([System.Text.Encoding]::ASCII.GetString($generator).Contains('HttpApiClientGenerator')) { "$id must not have the HTTP API client generator in analyzers/dotnet/cs/MsgHatch.SourceGeneration.dll." }
 }
 
+function Get-UpperBoundFailures([string]$id, [object[]]$dependencies) {
+    foreach ($dependency in $dependencies | Where-Object { $requiredUpperBounds.ContainsKey($_.id) }) {
+        $bound = $requiredUpperBounds[$dependency.id]
+        if ($dependency.version -notmatch ",\s*$([regex]::Escape($bound.UpperBound))\)$") {
+            "$id must depend on $($dependency.id) with a range below $($bound.UpperBound), because $($bound.Reason). It has $($dependency.version). Set a range such as [x.*, $($bound.UpperBound)) in Directory.Packages.props."
+        }
+    }
+}
+
 function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable]$coupledBaseIds) {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($file)
     try {
@@ -142,6 +155,7 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
         elseif (($dependency.id -eq 'MsgHatch' -or $dependency.id -like 'MsgHatch.*') -and $dependency.version -ne $expectedRange) { "$id must depend on $($dependency.id) with the range $expectedRange$cause. It has $($dependency.version)." }
     }
     $exactPairs | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_.Id } | ForEach-Object { "$id must depend on $($_.Id) with the range [$expectedVersion], because $($_.Reason)." }
+    Get-UpperBoundFailures $id $dependencies
 
     if ($id -eq 'MsgHatch.Templates') { Get-AnalyzerFailures $id $entries $generatorBytes }
     Get-StaticWebAssetFailures $id $entries

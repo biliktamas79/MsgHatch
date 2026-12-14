@@ -2,7 +2,7 @@
 
 The inbound MassTransit adapter of [MsgHatch](https://github.com/biliktamas79/MsgHatch). A host receives its domain events from a MassTransit bus, for example on RabbitMQ, and gives them to MsgHatch with no hand-written consumer for each message type. The adapter works for a `Publish` and for a `Send` to a named queue.
 
-The package depends on `MassTransit` 8 (Apache-2.0), and on no transport package, so the host selects the transport. MassTransit 9 and later need a commercial license, and the support of version 8 ends on 2026-12-31.
+The package depends on `MassTransit` 8 (Apache-2.0) with a range below `9.0.0`, and on no transport package, so the host selects the transport. MassTransit 9 and later need a commercial license, and the support of version 8 ends on 2026-12-31. After that date, the package stays on MassTransit 8, and MsgHatch gives no fix of MassTransit. A host that needs MassTransit 9 needs a commercial license and a later version of this package.
 
 ## Install
 
