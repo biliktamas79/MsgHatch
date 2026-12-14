@@ -15,13 +15,14 @@ public static class RouteGrouping
         Group(routes, static route => route.Channel, EqualityComparer<ChannelId>.Default);
 
     /// <summary>
-    /// Groups the routes by language and template scope. Two languages that differ only in case are one language.
+    /// Groups the routes by language and template scope, with an ordinal comparison. Two languages that differ only in
+    /// case are two languages, as in the template selector (D576).
     /// </summary>
     /// <param name="routes">The routes.</param>
     /// <returns>One group for each language and template scope. An empty route list gives no groups.</returns>
     public static IReadOnlyList<RouteGroup<(string Language, string? TemplateScope)>> ByLanguageAndScope(
         ReadOnlyMemory<MessageRoute> routes) =>
-        Group(routes, static route => (route.Language, route.TemplateScope), LanguageAndScopeComparer.Instance);
+        Group(routes, static route => (route.Language, route.TemplateScope), EqualityComparer<(string, string?)>.Default);
 
     private static RouteGroup<TKey>[] Group<TKey>(
         ReadOnlyMemory<MessageRoute> routes, Func<MessageRoute, TKey> keyOf, IEqualityComparer<TKey> comparer)
@@ -63,19 +64,5 @@ public static class RouteGrouping
         }
 
         return new RouteGroup<TKey>(key, grouped, positions.ToArray());
-    }
-
-    private sealed class LanguageAndScopeComparer : IEqualityComparer<(string Language, string? TemplateScope)>
-    {
-        public static readonly LanguageAndScopeComparer Instance = new();
-
-        public bool Equals((string Language, string? TemplateScope) x, (string Language, string? TemplateScope) y) =>
-            string.Equals(x.Language, y.Language, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(x.TemplateScope, y.TemplateScope, StringComparison.Ordinal);
-
-        public int GetHashCode((string Language, string? TemplateScope) obj) =>
-            HashCode.Combine(
-                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Language ?? string.Empty),
-                StringComparer.Ordinal.GetHashCode(obj.TemplateScope ?? string.Empty));
     }
 }

@@ -380,11 +380,14 @@ public sealed class EmailComposerUnitTests
         await _doubles.Engine.DidNotReceive().PrepareAsync(Arg.Is<TemplateRequest>(static request => request.Language == "hu" && request.Part == "body"), Ct);
     }
 
-    [Fact]
-    public async Task ComposeAsync_UnknownLanguage_FailsOnlyTheMessagesOfThatGroupWithValidationFailedAndPreparesNoTemplateForIt()
+    [Theory]
+    [InlineData("xx-unknown")]
+    [InlineData("hu-hu")] // D576: a predefined culture in another case
+    [InlineData("HU")] // D576
+    public async Task ComposeAsync_UnknownLanguage_FailsOnlyTheMessagesOfThatGroupWithValidationFailedAndPreparesNoTemplateForIt(string language)
     {
         // Arrange
-        MessageRoute[] routes = [AnEmailRoute("u1", "en"), AnEmailRoute("u2", "xx-unknown")];
+        MessageRoute[] routes = [AnEmailRoute("u1", "en"), AnEmailRoute("u2", language)];
 
         // Act
         var result = await _doubles.ComposeAsync(routes);
@@ -392,6 +395,20 @@ public sealed class EmailComposerUnitTests
         // Assert
         Assert.Equal([0, 400], result.Value.Select(CodeOf));
         Assert.Equal(["en"], _doubles.Prepares.Select(static request => request.Language).Distinct());
+    }
+
+    [Fact]
+    public async Task ComposeAsync_LanguageInAnotherCaseBeforeTheNameOfItsCulture_FailsOnlyTheRouteInAnotherCase_D576()
+    {
+        // Arrange
+        MessageRoute[] routes = [AnEmailRoute("u1", "hu-hu"), AnEmailRoute("u2", "hu-HU")];
+
+        // Act
+        var result = await _doubles.ComposeAsync(routes);
+
+        // Assert
+        Assert.Equal([400, 0], result.Value.Select(CodeOf));
+        Assert.Equal(["hu-HU"], _doubles.Prepares.Select(static request => request.Language).Distinct());
     }
 
     [Fact]

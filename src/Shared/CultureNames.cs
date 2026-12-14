@@ -5,8 +5,8 @@ namespace MsgHatch;
 /// <summary>
 /// The one rule of a known language (D576): the name is the name of a predefined culture, spelled as the culture
 /// spells it. .NET finds a culture with no regard to case, but the stores and the template selector compare a language
-/// ordinally, so <c>HU</c> and <c>hu-hu</c> are not known. <c>MsgHatch</c>, <c>MsgHatch.Subscriptions</c>, and
-/// <c>MsgHatch.Templates</c> compile this file.
+/// ordinally, so <c>HU</c> and <c>hu-hu</c> are not known. <c>MsgHatch</c>, <c>MsgHatch.Subscriptions</c>,
+/// <c>MsgHatch.Templates</c>, and <c>MsgHatch.Channels.Email</c> compile this file.
 /// </summary>
 internal static class CultureNames
 {

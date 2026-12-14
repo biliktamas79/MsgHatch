@@ -44,16 +44,16 @@ public sealed class RouteGroupingUnitTests
     }
 
     [Fact]
-    public void ByLanguageAndScope_LanguagesThatDifferOnlyInCase_AreOneGroup()
+    public void ByLanguageAndScope_LanguagesThatDifferOnlyInCase_AreTwoGroups_D576()
     {
         // Arrange
-        MessageRoute[] routes = [TestRoutes.ARoute("u1", _email, language: "hu-HU"), TestRoutes.ARoute("u2", _email, language: "hu-hu")];
+        MessageRoute[] routes = [TestRoutes.ARoute("u1", _email, language: "hu-hu"), TestRoutes.ARoute("u2", _email, language: "hu-HU")];
 
         // Act
         var groups = RouteGrouping.ByLanguageAndScope(routes);
 
         // Assert
-        Assert.Equal(["hu-HU/: u1,u2 @ 0,1"], Describe(groups, static key => $"{key.Language}/{key.TemplateScope}"));
+        Assert.Equal(["hu-hu/: u1 @ 0", "hu-HU/: u2 @ 1"], Describe(groups, static key => $"{key.Language}/{key.TemplateScope}"));
     }
 
     [Fact]
