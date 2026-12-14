@@ -128,9 +128,9 @@ public sealed class TenantEditPageUnitTests : RegistryPageContext
 
         // Assert
         cut.WaitForAssertion(() => Assert.Equal(
-            ("409", "North shops", 0),
-            (cut.Find("[data-actions-middle] .alert-danger").GetAttribute("data-error-code"), cut.Find("[data-field=display-name]").GetAttribute("value"),
-                cut.FindAll("[data-state=saved]").Count)));
+            ("409", AdminErrors.ConflictText, "North shops", 0),
+            (cut.Find("[data-actions-middle] .alert-danger").GetAttribute("data-error-code"), cut.Find("[data-actions-middle] .alert-danger").TextContent,
+                cut.Find("[data-field=display-name]").GetAttribute("value"), cut.FindAll("[data-state=saved]").Count)));
         TenantQueries.Received(2).GetTenantAsync(_stored.Tenant, Arg.Any<CancellationToken>());
     }
 
