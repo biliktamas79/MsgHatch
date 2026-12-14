@@ -8796,7 +8796,7 @@ Starting point: `main` at `9b7e9c62`, at the version 0.28.2, one commit after th
     - The 3 projects of an account set the property `IntegrationNeedsAccount` `true` in their project file.
     - `coverage.ps1` gets the switch `-IncludeContainerIntegration`: it runs each integration project with no `IntegrationNeedsAccount`. A project with a setting uses its server, and a project with no setting starts its container.
     - `coverage.ps1` gets `-MinimumAssemblyLineCoverage`, 0 by default. It fails when an assembly of `Summary.json` has less line coverage, and names each such assembly with its figure.
-    - The workflow gets the job `integration` on `ubuntu-latest`, on each push of `main` and each tag `v*`, with `MsgHatchDependencies=Lowest` (D590): `./coverage.ps1 -IncludeContainerIntegration -MinimumAssemblyLineCoverage 80`. The job `publish` needs `build` and `integration`.
+    - The workflow gets the job `integration` on `ubuntu-latest`, which its first run moved to `ubuntu-22.04` (D600), on each push of `main` and each tag `v*`, with `MsgHatchDependencies=Lowest` (D590): `./coverage.ps1 -IncludeContainerIntegration -MinimumAssemblyLineCoverage 80`. The job `publish` needs `build` and `integration`.
     - The item runs the command of the job one time on the local servers, which give `MsgHatch.Dispatch.RabbitMq` and `MsgHatch.Data.MongoDb` their integration coverage before the push.
     - The phase end measures the time of the job on the push of `main`, and adds the tag `phase-83` only after the jobs `build` and `integration` of that push pass. The job becomes a check of each pull request only when the owner asks for it.
 11. Item 83.7: A tag with a suffix publishes a release candidate (D596):
