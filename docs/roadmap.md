@@ -9003,7 +9003,9 @@ Commits, one for each concern (status: done, version 0.28.4):
 3. `3365791b` "Raise the version to 0.28.4" (the version item)
 4. `736e6454` The records of the phase end (the docs item)
 5. `f61ebab7` "Refuse an empty language" (item 84.2)
-6. The records of item 84.2 (the docs item)
+6. `23b3dc20` The records of item 84.2 (the docs item)
+7. `e03589fb` "Name an empty route language and the new rule in the texts of the directory" (nits 1 and 2 of review 2)
+8. The records of the reviews (the docs item)
 
 Done when: the build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.28.4. The diff of the `PublicAPI` files since `f1fb8a5c` is empty. The README tests pass. The push of `main` and the tag `phase-84` wait until the owner asks.
 
@@ -9020,11 +9022,17 @@ Checked facts of the implementation (2026-12-14), on Windows 11 build 26300 with
 | Item 84.2, the read of the 4 users of the rule: `MsgHatchOptions` and `TemplateManager` refuse an empty name before the rule. `SubscriptionManager` runs `SubscriptionDraftRules.Check` first (`SubscriptionManager.cs:89` and `:106`), and its rule C-10 (`HasAnEmptyLanguage`) refuses an empty or blank language. The email composer has no such check. A route takes `UserProfile.UiLanguage` or `CompanyProfile.DefaultLanguage` when it is not null (`ResolutionRun.cs:509` to `:516`). The file name of a template has an empty part for `""`, so no store finds it, and `TemplateSelector.FindAsync` falls back to the default language. | The read of the code on `736e6454` |
 | Item 84.2, fail first: the new row `""` of `ComposeAsync_UnknownLanguage_FailsOnlyTheMessagesOfThatGroupWithValidationFailedAndPreparesNoTemplateForIt` failed on the old rule with `[0, 0]` in place of `[0, 400]`: the route with `""` composed an email. After the change, `MsgHatch.Channels.Email.Tests.Unit` 227, `MsgHatch.Tests.Unit` 2,918, `MsgHatch.Subscriptions.Tests.Unit` 650, and `MsgHatch.Templates.Tests.Unit` 531 passed, with 0 warnings. | The runs on `736e6454` with the new row and on `f61ebab7` |
 | Phase end on `f61ebab7`: `pwsh ./coverage.ps1` exit 0, build with 0 warnings, 54 unit test projects, 11,417 passed, 0 failed, 2 skipped (NamedPipes), line coverage 96.9 %. Item 84.2 changes no public member and no package content, so `pack.ps1` did not run again. | The run of the script on `f61ebab7` |
+| The nit commit: `MsgHatch.Channels.Email.Tests.Unit` 227, `MsgHatch.Subscriptions.Tests.Unit` 650, and `MsgHatch.Tests.Unit` 2,918 passed, with 0 warnings. The row `""` of the composer runs the new branch of the error text, and no test reads the text. `pwsh ./coverage.ps1` exit 0, build with 0 warnings, 54 unit test projects, 11,417 passed, 0 failed, 2 skipped (NamedPipes), line coverage 96.9 %. | The runs on `e03589fb` |
 
-Not run in this phase: the integration projects, `aot-check.ps1`, and `allocation-gate.ps1`. The change is a check of a string in a shared source, and no integration project, AOT package list, or benchmark changes. No review ran, and the owner decides on a review before the push.
+Not run in this phase: the integration projects, `aot-check.ps1`, and `allocation-gate.ps1`. The change is a check of a string in a shared source, and no integration project, AOT package list, or benchmark changes.
+
+The reviews, on the owner's word "Review, then push" (blind `core:pr-review`, each on the head `23b3dc20`):
+- Review 1, Sonnet with effort medium: `Blind review @23b3dc20: CLEAN`.
+- Review 2, the final review, Fable with effort high, with the ledger: `Blind review @23b3dc20: 3 findings (0 blocker, 0 should-fix, 3 nit), 2 fixed in e03589fb without a new review`. Nit 1: the email composer gives an empty route language its own error text. Nit 2: the comments of `MessageRoute.Language`, `UserProfile.UiLanguage`, and `CompanyProfile.DefaultLanguage`, and the rule of the route language in `docs/subscription-domain.md`, name the underscore and the empty name. Nit 3 is kept: no test covers the proposal of `OtherSpellingOf`, because the test rules forbid an assertion on a text and `InternalsVisibleTo`, so the probe of item 84.1 stands in its place.
 
 Open points of phase 84 (2026-12-14), with no change of the code:
-- A subscription or a directory entry that a version before 0.28.4 stored with a language with an underscore gives `ValidationFailed` until a person corrects it.
+- A subscription or a directory entry that a version before 0.28.4 stored with a language with an underscore gives `ValidationFailed` until a person corrects it. So does a directory entry with an empty language, which a version before 0.28.4 sent with the template of the default language.
+- A template that a version before 0.28.4 saved under a language with an underscore can no longer be read, saved, or deleted through the template management, because each of these calls refuses the lookup (the row "a language with an underscore" of the 3 tests of `InvalidLookupRows`). A person changes such a template in the store itself, outside the template management.
 
 ### Later phases
 
