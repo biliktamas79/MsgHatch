@@ -23,7 +23,6 @@
     { "benchmark": "PlaceholderTemplateEnginePerfTests.ComposeAsync_OneEmail", "params": "", "limit": 1900 },
     { "benchmark": "LiquidTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheHit", "params": "", "limit": 139 },
     { "benchmark": "LiquidTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheMiss", "params": "", "limit": 1402 },
-    { "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePart", "params": "", "limit": 963 },
     { "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePartWithRenderPartial", "params": "", "limit": 1600 },
     { "benchmark": "LiquidTemplateEnginePerfTests.ComposeAsync_OneEmail", "params": "", "limit": 3860 },
     { "benchmark": "SubscriptionResolverPerfTests.Resolve", "params": "Users=1&EachUserOwnsASubscription=False", "limit": 3264 },
@@ -47,6 +46,10 @@
     {
       "benchmark": "OutboxDispatcherPerfTests.DispatchPendingAsync_OneBatchWithAYieldingTransport", "params": "",
       "reason": "The transport yields, so the bytes of the threads of the pool count, and they differ between the runs of the gate by more than 2 %: 327 B, 317 B, 324 B, and 317 B in 4 runs."
+    },
+    {
+      "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePart", "params": "",
+      "reason": "The job of the class gives 944 B in one run and 976 B in 4 runs of the gate on the same code, so its bytes differ between the runs by more than 2 % (D588). The short job gives 944 B in each run."
     }
   ]
 }
