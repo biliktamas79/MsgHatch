@@ -8762,7 +8762,7 @@ Starting point: `main` at `9b7e9c62`, at the version 0.28.2, one commit after th
     - The README of `MsgHatch` and section 4.11 of the design get the new figures, and the totals of 600 seconds that come from them.
 6. Item 83.12: The cause of the spread of the cache-miss rows:
     - A probe in Release finds the cause of the spread and of the time growth, for example with the counts of the parse cache and the event `AllocationSampled`, as item 82.6 did.
-    - A cause in the library gets a fix when the fix is local and changes no public API. Else the cause is a checked fact, and a decision from D598 records a rule that changes.
+    - A cause in the library gets a fix when the fix is local and changes no public API (D599: a fixed lock count of the parse caches). Else the cause is a checked fact, and a decision from D598 records a rule that changes.
     - Each row gets a limit in place of its exclusion, or the reason of its exclusion names the cause. Section 4.11 of the design states the cause.
 7. Item 83.1: The MassTransit dependency has an upper bound (D589):
     - `MassTransit` gets the version `[8.*, 9.0.0)` in `Directory.Packages.props`, and its lowest version `[8.5.12, 9.0.0)` (item 83.2). `MassTransit.RabbitMQ` of the integration tests keeps `8.*`, because no package depends on it.

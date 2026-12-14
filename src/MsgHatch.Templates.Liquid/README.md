@@ -54,16 +54,16 @@ The package has no options.
 
 ## Performance
 
-The benchmark of the repository gives these figures for version 0.28.2. It ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The subject has two values. The subject with a partial writes the same text, and one of its values is in a `render` partial. The html body has three values, and the email has no text body. The template store and the payload loader give results that they made before the measurement. So the figures show only the cost of MsgHatch and Fluid. A store that reads a file or a database adds the time of that read.
+The benchmark of the repository gives these figures for version 0.28.2, and the figure of a new template version for version 0.28.3. It ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The subject has two values. The subject with a partial writes the same text, and one of its values is in a `render` partial. The html body has three values, and the email has no text body. The template store and the payload loader give results that they made before the measurement. So the figures show only the cost of MsgHatch and Fluid. A store that reads a file or a database adds the time of that read.
 
 | Operation | Mean time | Per second | Allocated |
 |---|---|---|---|
 | `PrepareAsync`, with a hit of the parsed template cache | 0.69 µs | 1,500,000 | 136 B |
-| `PrepareAsync` for a new template version, with one parse | 17.0 µs | 59,000 | 1,369 B |
+| `PrepareAsync` for a new template version, with one parse | 8.87 µs | 110,000 | 1,374 B |
 | `RenderAsync` of the prepared subject | 1.77 µs | 570,000 | 944 B |
 | `RenderAsync` of the prepared subject with a `render` partial | 3.65 µs | 270,000 | 1,568 B |
 | The composer of `AsEmail` with `LiquidTemplates.Engine` makes the email of one route, with hits of the parsed template cache | 11.7 µs | 86,000 | 3,784 B |
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store, no write of the outbox, and no send of the email client. A host with these steps gets fewer operations in one second.
 
-The engine parses each template version of a template store one time, and keeps the parsed template in the cache of that store, which holds about `MaxEntries` of `TemplateCacheOptions` parsed templates, by default 1,024. The parsed partials have a cache with the same limit. Parallel adds can exceed the limit by a few entries. So only the first use of a version has the cost of a parse. A render allocates the context of Fluid and the output of the part. The times of the render with a partial and of the composer have a standard deviation of about 15 %, and the time of a parse of about 40 %. `MsgHatch.Templates` has the figures of the placeholder engine, and `MsgHatch.Channels.Email` has the figure of its composer.
+The engine parses each template version of a template store one time, and keeps the parsed template in the cache of that store, which holds about `MaxEntries` of `TemplateCacheOptions` parsed templates, by default 1,024. The parsed partials have a cache with the same limit. Parallel adds can exceed the limit by a few entries. So only the first use of a version has the cost of a parse. A render allocates the context of Fluid and the output of the part. The times of the render with a partial and of the composer have a standard deviation of about 15 %, and the time of a parse of about 25 %. `MsgHatch.Templates` has the figures of the placeholder engine, and `MsgHatch.Channels.Email` has the figure of its composer.

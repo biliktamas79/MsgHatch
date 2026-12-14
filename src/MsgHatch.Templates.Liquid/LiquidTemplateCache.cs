@@ -26,7 +26,8 @@ internal sealed partial class LiquidTemplateCache
 
     private static int _lastNumber;
 
-    private readonly ConcurrentDictionary<TemplateKey, IFluidTemplate> _templates = new();
+    // Count takes each lock, and the default constructor adds locks at each resize up to 1,024, which Clear keeps.
+    private readonly ConcurrentDictionary<TemplateKey, IFluidTemplate> _templates = new(Environment.ProcessorCount, 31);
 
     private readonly int _maxEntries;
 

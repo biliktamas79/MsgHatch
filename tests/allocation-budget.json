@@ -18,9 +18,11 @@
     { "benchmark": "InMemoryOutboxStorePerfTests.ClaimDueAsync_OneMessage", "params": "FinishedMessages=10000", "limit": 955 },
     { "benchmark": "EmbeddedResourceTemplateStorePerfTests.FindAsync_SourceCacheHit", "params": "", "limit": 0 },
     { "benchmark": "PlaceholderTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheHit", "params": "", "limit": 0 },
+    { "benchmark": "PlaceholderTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheMiss", "params": "", "limit": 776 },
     { "benchmark": "PlaceholderTemplateEnginePerfTests.RenderAsync_OnePart", "params": "", "limit": 147 },
     { "benchmark": "PlaceholderTemplateEnginePerfTests.ComposeAsync_OneEmail", "params": "", "limit": 1900 },
     { "benchmark": "LiquidTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheHit", "params": "", "limit": 139 },
+    { "benchmark": "LiquidTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheMiss", "params": "", "limit": 1402 },
     { "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePart", "params": "", "limit": 963 },
     { "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePartWithRenderPartial", "params": "", "limit": 1600 },
     { "benchmark": "LiquidTemplateEnginePerfTests.ComposeAsync_OneEmail", "params": "", "limit": 3860 },
@@ -45,14 +47,6 @@
     {
       "benchmark": "OutboxDispatcherPerfTests.DispatchPendingAsync_OneBatchWithAYieldingTransport", "params": "",
       "reason": "The transport yields, so the bytes of the threads of the pool count, and they differ between the runs of the gate by more than 2 %: 327 B, 317 B, 324 B, and 317 B in 4 runs."
-    },
-    {
-      "benchmark": "PlaceholderTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheMiss", "params": "",
-      "reason": "The bytes of the job of the class differ between the runs of the gate by more than 2 %: 857 B, 805 B, 819 B, and 812 B in 4 runs. The short job gave 823 B to 826 B."
-    },
-    {
-      "benchmark": "LiquidTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheMiss", "params": "",
-      "reason": "The bytes of the job of the class differ between the runs of the gate by more than 2 %: 1,369 B, 1,487 B, 1,455 B, and 1,455 B in 4 runs. The short job gave 1,412 B to 1,414 B."
     }
   ]
 }

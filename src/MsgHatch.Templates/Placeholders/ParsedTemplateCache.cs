@@ -22,7 +22,8 @@ internal sealed class ParsedTemplateCache<TPayload>(int maxEntries)
 {
     private static readonly ConditionalWeakTable<ITemplateStore, ParsedTemplateCache<TPayload>> _caches = new();
 
-    private readonly ConcurrentDictionary<(TemplateKey Key, TemplatePartKind Kind), PlaceholderTemplate<TPayload>> _templates = new();
+    // Count takes each lock, and the default constructor adds locks at each resize up to 1,024, which Clear keeps.
+    private readonly ConcurrentDictionary<(TemplateKey Key, TemplatePartKind Kind), PlaceholderTemplate<TPayload>> _templates = new(Environment.ProcessorCount, 31);
 
     public static FailureOr<PlaceholderTemplate<TPayload>> GetOrParse(TemplateMatch match, int maxEntries) =>
         match.Store is { } store ? CacheOf(store, maxEntries).GetOrParseOfTheStore(match) : Parse(match);

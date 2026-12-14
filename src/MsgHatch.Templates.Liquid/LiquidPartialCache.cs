@@ -13,7 +13,8 @@ namespace MsgHatch.Templates.Liquid;
 /// <param name="maxEntries">The limit of the entries.</param>
 internal sealed class LiquidPartialCache(int maxEntries) : ITemplateCache
 {
-    private readonly ConcurrentDictionary<string, (DateTimeOffset LastModified, IFluidTemplate Template)> _templates = new(StringComparer.Ordinal);
+    // Count takes each lock, and the default constructor adds locks at each resize up to 1,024, which Clear keeps.
+    private readonly ConcurrentDictionary<string, (DateTimeOffset LastModified, IFluidTemplate Template)> _templates = new(Environment.ProcessorCount, 31, StringComparer.Ordinal);
 
     public bool TryGetTemplate(string path, DateTimeOffset lastModified, [MaybeNullWhen(false)] out IFluidTemplate template)
     {
