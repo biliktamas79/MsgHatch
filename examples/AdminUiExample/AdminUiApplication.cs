@@ -46,7 +46,7 @@ public static class AdminUiApplication
         builder.Services.AddOptions<TrafficApiClientOptions>().Configure<IOptions<AdminUiExampleOptions>>(static (traffic, example) =>
             traffic.AccessTokenProvider = () => Task.FromResult<string?>(example.Value.TrafficTokenOrApiToken));
         builder.Services.AddMsgHatchAdminUI().AddMsgHatchSubscriptionsAdminUI().AddMsgHatchTemplatesAdminUI().AddLiquidTemplateEditor();
-        // The template editor sends the whole text with each key, and 4 MiB holds a text of 1,000,000 characters in UTF-8 (D585)
+        // The template editor sends the whole text two times with each key, and 4 MiB holds an ASCII text of about 1,000,000 characters (D585)
         builder.Services.AddRazorComponents().AddInteractiveServerComponents()
             .AddHubOptions(static options => options.MaximumReceiveMessageSize = 4 * 1024 * 1024);
         // ponytail: the example has no sign-in and listens only on localhost, so its policy admits each caller; a real host requires its admin role
