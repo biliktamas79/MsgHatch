@@ -9001,7 +9001,9 @@ Commits, one for each concern (status: done, version 0.28.4):
 1. `ffaad1fe` "Plan phase 84 with a known language that has no underscore" (this text)
 2. `e3479e67` "Refuse a language with an underscore" (item 84.1)
 3. `3365791b` "Raise the version to 0.28.4" (the version item)
-4. The records of the phase end (the docs item)
+4. `736e6454` The records of the phase end (the docs item)
+5. `f61ebab7` "Refuse an empty language" (item 84.2)
+6. The records of item 84.2 (the docs item)
 
 Done when: the build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.28.4. The diff of the `PublicAPI` files since `f1fb8a5c` is empty. The README tests pass. The push of `main` and the tag `phase-84` wait until the owner asks.
 
@@ -9015,6 +9017,9 @@ Checked facts of the implementation (2026-12-14), on Windows 11 build 26300 with
 | Item 84.1, the probe of `CultureNames` on the built `MsgHatch.dll` through reflection, because no test asserts a text: `en_US`, `en_us`, and `EN_US` are not known, and `OtherSpellingOf` gives `en-US` for each. `hu_hu` and `hu-hu` give `hu-HU`, and `zh_Hant_TW` gives `zh-Hant-TW`. `en-US`, `zh-Hant-TW`, and `en` are known, and `OtherSpellingOf` gives null for them and for `xx_YY`. | The probe on `e3479e67` |
 | No code, test, example, or template folder of the repository uses a language with an underscore. | A search of `git grep` and `git ls-files` |
 | Phase end on `3365791b`: `pwsh ./coverage.ps1` exit 0, build with 0 warnings, 54 unit test projects, 11,416 passed, 0 failed, 2 skipped (NamedPipes), line coverage 96.9 %. `pwsh ./pack.ps1` exit 0: "46 packages of version 0.28.4 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them". The diff of the `PublicAPI` files since `f1fb8a5c` is empty. | The runs of the scripts on `3365791b` |
+| Item 84.2, the read of the 4 users of the rule: `MsgHatchOptions` and `TemplateManager` refuse an empty name before the rule. `SubscriptionManager` runs `SubscriptionDraftRules.Check` first (`SubscriptionManager.cs:89` and `:106`), and its rule C-10 (`HasAnEmptyLanguage`) refuses an empty or blank language. The email composer has no such check. A route takes `UserProfile.UiLanguage` or `CompanyProfile.DefaultLanguage` when it is not null (`ResolutionRun.cs:509` to `:516`). The file name of a template has an empty part for `""`, so no store finds it, and `TemplateSelector.FindAsync` falls back to the default language. | The read of the code on `736e6454` |
+| Item 84.2, fail first: the new row `""` of `ComposeAsync_UnknownLanguage_FailsOnlyTheMessagesOfThatGroupWithValidationFailedAndPreparesNoTemplateForIt` failed on the old rule with `[0, 0]` in place of `[0, 400]`: the route with `""` composed an email. After the change, `MsgHatch.Channels.Email.Tests.Unit` 227, `MsgHatch.Tests.Unit` 2,918, `MsgHatch.Subscriptions.Tests.Unit` 650, and `MsgHatch.Templates.Tests.Unit` 531 passed, with 0 warnings. | The runs on `736e6454` with the new row and on `f61ebab7` |
+| Phase end on `f61ebab7`: `pwsh ./coverage.ps1` exit 0, build with 0 warnings, 54 unit test projects, 11,417 passed, 0 failed, 2 skipped (NamedPipes), line coverage 96.9 %. Item 84.2 changes no public member and no package content, so `pack.ps1` did not run again. | The run of the script on `f61ebab7` |
 
 Not run in this phase: the integration projects, `aot-check.ps1`, and `allocation-gate.ps1`. The change is a check of a string in a shared source, and no integration project, AOT package list, or benchmark changes. No review ran, and the owner decides on a review before the push.
 
