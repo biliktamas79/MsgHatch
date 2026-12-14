@@ -17,6 +17,13 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     private static readonly Guid _source = Guid.Parse("00000000-0000-0000-0000-0000000000aa");
     private static readonly DateTime _created = new(2030, 1, 1, 10, 0, 5, DateTimeKind.Utc);
 
+    /// <summary>The action, and the clicks that start it: a retry with one click, and a cancel with the yes to its question (D261).</summary>
+    public static TheoryData<string, string[]> StartRows => new()
+    {
+        { "retry", ["[data-action=retry]"] },
+        { "cancel", ["[data-action=cancel]", ".modal [data-action=confirm]"] },
+    };
+
     [Fact]
     public void Render_Message_ShowsTheSummary()
     {
@@ -223,9 +230,8 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     }
 
     [Theory]
-    [InlineData("retry")]
-    [InlineData("cancel")]
-    public void Click_SecondClickWhileTheActionRuns_MakesNoSecondCall_I13(string action)
+    [MemberData(nameof(StartRows))]
+    public void Click_SecondClickWhileTheActionRuns_MakesNoSecondCall_I13(string action, string[] start)
     {
         // Arrange
         GivenMessage(Detail());
@@ -233,7 +239,7 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
         DeliveryCommands.RetryOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         DeliveryCommands.CancelOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         var cut = RenderPage();
-        cut.Find($"[data-action={action}]").Click();
+        ClickEach(cut, start);
 
         // Act
         cut.Find($"[data-action={action}]").Click();
@@ -244,15 +250,74 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void ClickCancelTheMessage_OpensTheQuestionAndCancelsNothing()
+    {
+        // Arrange
+        GivenMessage(Detail());
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=cancel]")));
+
+        // Act
+        cut.Find("[data-action=cancel]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("Cancel the message", "Cancel the message", "Cancel this outgoing message? A cancel changes only a pending message with no active lease. It cannot be undone.",
+                "Back", true),
+            (cut.Find("[data-action=cancel]").TextContent, cut.Find(".modal .modal-title").TextContent, cut.Find(".modal [data-question]").TextContent,
+                cut.Find(".modal [data-actions-start] [data-action=back]").TextContent, cut.Find(".modal [data-actions-end] [data-action=confirm]").ClassList.Contains("btn-danger"))));
+        Assert.Empty(DeliveryCommands.ReceivedCalls());
+    }
+
+    [Fact]
+    public void ClickBack_QuestionOfTheCancel_CancelsNothing()
+    {
+        // Arrange
+        GivenMessage(Detail());
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=cancel]")));
+        cut.Find("[data-action=cancel]").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".modal")));
+
+        // Act
+        cut.Find(".modal [data-action=back]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".modal")));
+        Assert.Empty(DeliveryCommands.ReceivedCalls());
+    }
+
+    [Fact]
+    public void ConfirmCancel_Question_CancelsTheMessage()
+    {
+        // Arrange
+        GivenMessage(Detail());
+        DeliveryCommands.CancelOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new DeliveryActionResult(1, 1)));
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=cancel]")));
+        cut.Find("[data-action=cancel]").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".modal")));
+
+        // Act
+        cut.Find(".modal [data-action=confirm]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(("Matched 1, changed 1.", 0), (cut.Find("[data-action-result].alert-success").TextContent, cut.FindAll(".modal").Count)));
+        DeliveryCommands.Received(1).CancelOutgoingAsync(Arg.Is<OutboxQuery>(query => IsOneMessage(query)), Arg.Any<CancellationToken>());
+        DeliveryCommands.DidNotReceiveWithAnyArgs().RetryOutgoingAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void ClickCancel_ChangedZero_ShowsThatTheMessageDidNotChange()
     {
         // Arrange
         GivenMessage(Detail());
         DeliveryCommands.CancelOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new DeliveryActionResult(1, 0)));
         var cut = RenderPage();
+        cut.Find("[data-action=cancel]").Click();
 
         // Act
-        cut.Find("[data-action=cancel]").Click();
+        cut.Find(".modal [data-action=confirm]").Click();
 
         // Assert
         Assert.Equal(
@@ -270,9 +335,10 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
         GivenMessage(Detail());
         DeliveryCommands.CancelOutgoingAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Fail<DeliveryActionResult>(FailureTypes.Rejected));
         var cut = RenderPage();
+        cut.Find("[data-action=cancel]").Click();
 
         // Act
-        cut.Find("[data-action=cancel]").Click();
+        cut.Find(".modal [data-action=confirm]").Click();
 
         // Assert
         Assert.Equal(AdminErrors.RejectedText, cut.Find("[data-action-result].alert-danger").TextContent);
@@ -381,6 +447,14 @@ public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
     {
         IncludeTest = true,
     };
+
+    private static void ClickEach(IRenderedComponent<OutgoingMessagePage> cut, string[] selectors)
+    {
+        foreach (var selector in selectors)
+        {
+            cut.Find(selector).Click();
+        }
+    }
 
     private void GivenMessage(OutgoingMessageDetail detail) =>
         DeliveryQueries.GetOutgoingMessageAsync(_id, Arg.Any<CancellationToken>()).Returns(Ok(detail));

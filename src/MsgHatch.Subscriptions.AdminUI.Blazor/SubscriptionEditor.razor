@@ -131,7 +131,7 @@
             <Start>
                 @if (Cancelled.HasDelegate)
                 {
-                    <button type="button" class="btn btn-outline-secondary" data-action="cancel" @onclick="() => Cancelled.InvokeAsync()">Cancel</button>
+                    <button type="button" class="btn btn-outline-secondary" data-action="cancel" @onclick="CancelAsync">Cancel</button>
                 }
                 else
                 {
@@ -167,6 +167,7 @@
     private readonly CancellationTokenSource _life = new();
     private SubscriptionForm? _form;
     private SubscriptionForm? _stored;
+    private SubscriptionForm? _blank;
     private Subscription? _subscription;
     private int _revision;
     private IReadOnlyList<ChannelDescriptor> _channels = [];
@@ -177,6 +178,8 @@
     private bool _busy;
     private bool _saved;
     private bool _confirmDelete;
+    private bool _loaded;
+    private Guid? _loadedId;
 
     /// <summary>The title over the form, for example on the edit page, or null for no title, for example in a dialog.</summary>
     [Parameter]
@@ -204,12 +207,18 @@
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
-        (_form, _stored, _loadError, _formError, _saved) = (null, null, null, null, false);
+        if (_loaded && _loadedId == Id)
+        {
+            return;
+        }
+
+        (_form, _stored, _blank, _loadError, _formError, _saved) = (null, null, null, null, null, false);
         if (!RendererInfo.IsInteractive)
         {
             return;
         }
 
+        (_loaded, _loadedId) = (true, Id);
         var channels = await Queries.GetChannelsAsync(_life.Token);
         var types = await Queries.GetMessageTypesAsync(new MessageTypeQuery(), _life.Token);
         _loadError = channels.Failure ?? types.Failure;
@@ -223,6 +232,7 @@
         _typeChannels = types.Value.ToDictionary(static state => state.Type.Name, static state => state.Channels);
         _loadError = Id is { } id ? await LoadAsync(id) : null;
         _form ??= NewForm();
+        _blank = Id is null ? _form with { } : null;
     }
 
     private async Task<Failure?> LoadAsync(Guid id)
@@ -288,6 +298,7 @@
                 return;
             }
 
+            _blank = null;
             if (Created.HasDelegate)
             {
                 await Created.InvokeAsync(created.Value);
@@ -300,6 +311,13 @@
         {
             _busy = false;
         }
+    }
+
+    /// <summary>Drops the draft of a new subscription, so a navigation of the cancel asks nothing.</summary>
+    private Task CancelAsync()
+    {
+        _blank = null;
+        return Cancelled.InvokeAsync();
     }
 
     private async Task UpdateAsync(Guid id, SubscriptionDraft draft)
@@ -386,7 +404,8 @@
             + "for example SignalR, sends one message to the group of the company.",
     };
 
-    private bool HasChanges => _loadError is null && _form is { } form && _stored is not null && form.ChangesFrom(_stored).Count > 0;
+    /// <summary>True when the form differs from the stored subscription, or a new form from the form of <see cref="NewForm"/>.</summary>
+    private bool HasChanges => _loadError is null && _form is { } form && (_stored ?? _blank) is { } baseline && form.ChangesFrom(baseline).Count > 0;
 
     /// <summary>Asks before a navigation that loses the changes that are not saved (I-21).</summary>
     private async Task AskBeforeTheLossOfTheChangesAsync(LocationChangingContext context)

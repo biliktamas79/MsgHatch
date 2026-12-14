@@ -1,7 +1,7 @@
 @inherits AdminPageBase
 @attribute [Route(DeliveryAdminRoutes.ReceivedMessageTemplate)]
 @inject IServiceProvider Services
-@* The page of one received message (D296): its summary from a page of its one id, its event only on request, the outgoing messages of the event, and Cancel and Retry on the query of its one id. *@
+@* The page of one received message (D296): its summary from a page of its one id, its event only on request, the outgoing messages of the event, and Cancel and Retry on the query of its one id, with a question before the cancel (D261). *@
 
 <AdminEditPage>
     <Header>
@@ -59,7 +59,7 @@
             <End>
                 @if (_message is not null)
                 {
-                    <button type="button" class="btn btn-outline-danger" data-action="cancel" disabled="@_busy" @onclick="CancelAsync">Cancel</button>
+                    <button type="button" class="btn btn-outline-danger" data-action="cancel" disabled="@_busy" @onclick="() => _confirmCancel = true">Cancel the message</button>
                     <button type="button" class="btn btn-primary" data-action="retry" disabled="@_busy" @onclick="RetryAsync">Retry</button>
                 }
             </End>
@@ -67,12 +67,25 @@
     </Actions>
 </AdminEditPage>
 
+<AdminDialog Open="_confirmCancel" Title="Cancel the message">
+    <ChildContent>
+        <p class="mb-0" data-question>Cancel this received message? A cancel changes only a pending message with no active lease. It cannot be undone.</p>
+    </ChildContent>
+    <Start>
+        <button type="button" class="btn btn-outline-secondary" data-action="back" @onclick="() => _confirmCancel = false">Back</button>
+    </Start>
+    <End>
+        <button type="button" class="btn btn-danger" data-action="confirm" @onclick="CancelAsync">Cancel the message</button>
+    </End>
+</AdminDialog>
+
 @code {
     private readonly CancellationTokenSource _life = new();
     private ReceivedMessageSummary? _message;
     private Failure? _loadError;
     private FailureOr<DeliveryActionResult>? _result;
     private bool _busy;
+    private bool _confirmCancel;
 
     /// <summary>The id of the received message, from the address.</summary>
     [Parameter]
@@ -108,7 +121,12 @@
 
     private Task RetryAsync() => RunAsync(() => Commands.RetryReceivedAsync(OneMessage, _life.Token));
 
-    private Task CancelAsync() => RunAsync(() => Commands.CancelReceivedAsync(OneMessage, _life.Token));
+    /// <summary>Cancels the message after the yes to the question (D261).</summary>
+    private Task CancelAsync()
+    {
+        _confirmCancel = false;
+        return RunAsync(() => Commands.CancelReceivedAsync(OneMessage, _life.Token));
+    }
 
     /// <summary>
     /// Runs a retry or a cancel with both buttons disabled, and shows its result. A second click before the page shows the

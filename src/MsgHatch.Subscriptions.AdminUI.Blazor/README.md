@@ -22,3 +22,5 @@ services.AddMsgHatchSubscriptionsAdminUI();
 ```
 
 The host maps the pages with the assembly of `SubscriptionAdminRoutes` as an additional assembly of its router, and registers the policy `AdminUIPolicy.Name` of each page, as `MsgHatch.AdminUI.Blazor` describes. The package has no options.
+
+`SubscriptionEditor` holds the form of the edit page and of the dialog of a new subscription. It loads again only when its `Id` changes, so a new render of the page or the dialog keeps the draft.

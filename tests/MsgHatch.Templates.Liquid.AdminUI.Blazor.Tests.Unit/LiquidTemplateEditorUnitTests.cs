@@ -1,9 +1,12 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using MsgHatch.AdminUI.Blazor;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Templates.AdminUI.Blazor;
 using MsgHatch.Templates.Management;
 using NSubstitute;
 
@@ -216,6 +219,46 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
     }
 
     [Fact]
+    public async Task Input_SecondInputWhileTextChangedOfTheFirstRuns_ChecksOnlyTheLaterTextWithNoError()
+    {
+        // Arrange
+        const string firstText = "ab";
+        const string laterText = "abc";
+        var firstChange = new TaskCompletionSource();
+        var changes = new Queue<Task>([firstChange.Task, Task.CompletedTask]);
+        var cut = Render<LiquidTemplateEditor>(p => p.Add(x => x.Lookup, _lookup).Add(x => x.Text, "a").Add(x => x.TextChanged, _ => changes.Dequeue()));
+        cut.Find("textarea").Input(firstText);
+        cut.Find("textarea").Input(laterText);
+
+        // Act
+        await cut.InvokeAsync(firstChange.SetResult);
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        // Assert
+        cut.WaitForAssertion(() => _queries.Received(1).CheckTemplateAsync(_lookup, laterText, Arg.Any<CancellationToken>()));
+        _ = _queries.DidNotReceive().CheckTemplateAsync(_lookup, firstText, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Input_OneKeyAndItsCheckWithNoNewIssue_RendersTheTextAreaOneTime()
+    {
+        // Arrange
+        const string newText = "ab";
+        var host = Render<EditorHost>();
+        var area = host.FindComponent<HighlightedTextArea>();
+        var before = area.RenderCount;
+
+        // Act
+        host.Find("textarea").Input(newText);
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        // Assert
+        host.WaitForAssertion(() => _queries.Received(1).CheckTemplateAsync(_lookup, newText, Arg.Any<CancellationToken>()));
+        await host.InvokeAsync(static () => { });
+        host.WaitForAssertion(() => Assert.Equal((newText, 1), (host.Find("textarea").GetAttribute("value"), area.RenderCount - before)));
+    }
+
+    [Fact]
     public void Input_CheckGivesAnIssueWithAPosition_MarksTheLineAndTheColumn()
     {
         // Arrange
@@ -397,4 +440,19 @@ public sealed class LiquidTemplateEditorUnitTests : BunitContext
 
     private IRenderedComponent<LiquidTemplateEditor> RenderEditor(string text, Action<string>? textChanged = null, TemplateLookup? lookup = null) =>
         Render<LiquidTemplateEditor>(p => p.Add(x => x.Lookup, lookup ?? _lookup).Add(x => x.Text, text).Add(x => x.TextChanged, textChanged ?? (static _ => { })));
+
+    /// <summary>A parent that keeps the text of the editor, as the edit page of a template does.</summary>
+    private sealed class EditorHost : ComponentBase
+    {
+        private string _text = "a";
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<LiquidTemplateEditor>(0);
+            builder.AddComponentParameter(1, nameof(LiquidTemplateEditor.Lookup), _lookup);
+            builder.AddComponentParameter(2, nameof(LiquidTemplateEditor.Text), _text);
+            builder.AddComponentParameter(3, nameof(LiquidTemplateEditor.TextChanged), EventCallback.Factory.Create<string>(this, text => _text = text));
+            builder.CloseComponent();
+        }
+    }
 }

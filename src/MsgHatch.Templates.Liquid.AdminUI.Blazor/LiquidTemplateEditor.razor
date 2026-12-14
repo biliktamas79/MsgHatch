@@ -2,11 +2,11 @@
 @implements IDisposable
 @* The editor of a Liquid text (D242): the shared highlighted text area with the Liquid spans, the HTML spans of an html part (D252), and the marks of the issues. *@
 
+@{ var issues = AllIssues(); }
 <div class="liquid-editor" data-editor="liquid">
-    <HighlightedTextArea Text="@Text" Segments="LiquidSegments.Of(Text, MarkedOffsets(), Lookup.Kind == TemplatePartKind.Html)" TextChanged="OnInputAsync"
-                         Invalid="AllIssues().Count > 0" Changed="Changed" Disabled="Disabled" />
+    <HighlightedTextArea Text="@Text" Segments="SegmentsOf(MarkedOffsets(issues))" TextChanged="OnInputAsync" Invalid="issues.Count > 0" Changed="Changed" Disabled="Disabled" />
 </div>
-@foreach (var issue in AllIssues())
+@foreach (var issue in issues)
 {
     <div class="invalid-feedback d-block" data-issue>@TextOf(issue)</div>
 }
@@ -25,6 +25,7 @@
     private IReadOnlyList<TemplateIssue> _textIssues = [];
     private IReadOnlyList<TemplateIssue> _checkIssues = [];
     private Failure? _checkError;
+    private (string Text, Dictionary<int, string> Marks, bool Html, List<TextSegment> Segments)? _segments;
 
     [Inject]
     private TimeProvider Clock { get; set; } = default!;
@@ -50,18 +51,18 @@
     private async Task OnInputAsync(string text)
     {
         (_checkIssues, _checkError) = ([], null);
-        var pending = Restart();
+        var token = Restart().Token;
         await TextChanged.InvokeAsync(text);
         try
         {
-            await Task.Delay(_pause, Clock, pending.Token);
+            await Task.Delay(_pause, Clock, token);
         }
         catch (OperationCanceledException)
         {
             return;
         }
 
-        await CheckNowAsync(text, pending.Token);
+        await CheckNowAsync(text, token);
     }
 
     private async Task<bool> CheckNowAsync(string text, CancellationToken ct)
@@ -82,6 +83,10 @@
         return issues.Value.Count == 0;
     }
 
+    /// <summary>
+    /// Cancels the pause and the check before, and gives a new source. A caller reads its token at once, because a later key
+    /// disposes the source while the input awaits (UI-3).
+    /// </summary>
     private CancellationTokenSource Restart()
     {
         _pending?.Cancel();
@@ -104,10 +109,26 @@
         return _textIssues;
     }
 
-    private Dictionary<int, string> MarkedOffsets()
+    /// <summary>The segments of the text, kept for the same text, marks, and kind (UI-6), so the text area renders no second time.</summary>
+    private List<TextSegment> SegmentsOf(Dictionary<int, string> marks)
+    {
+        var html = Lookup.Kind == TemplatePartKind.Html;
+        if (_segments is not { } kept || !string.Equals(kept.Text, Text, StringComparison.Ordinal) || kept.Html != html || !SameMarks(kept.Marks, marks))
+        {
+            kept = (Text, marks, html, LiquidSegments.Of(Text, marks, html));
+            _segments = kept;
+        }
+
+        return kept.Segments;
+    }
+
+    private static bool SameMarks(Dictionary<int, string> kept, Dictionary<int, string> marks) =>
+        kept.Count == marks.Count && marks.All(mark => kept.TryGetValue(mark.Key, out var text) && text == mark.Value);
+
+    private Dictionary<int, string> MarkedOffsets(List<TemplateIssue> issues)
     {
         var marks = new Dictionary<int, string>();
-        foreach (var issue in AllIssues())
+        foreach (var issue in issues)
         {
             if (issue is { Line: { } line, Column: { } column } && LiquidTokenizer.OffsetOf(Text, line, column) is { } offset)
             {

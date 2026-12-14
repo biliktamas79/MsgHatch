@@ -179,6 +179,27 @@ public sealed class TenantEditPageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void ClickSave_NewTenantWithAnIdThatExists_ShowsThatTheIdExists()
+    {
+        // Arrange
+        TenantCommands.SaveTenantAsync(Arg.Any<TenantEntry>(), Arg.Any<CancellationToken>()).Returns(Fail<TenantEntry>(FailureTypes.Conflict));
+        var cut = Render<TenantEditPage>();
+        cut.Find("[data-field=tenant]").Input("north");
+        cut.WaitForAssertion(() => Assert.Equal("north", cut.Find("[data-field=tenant]").GetAttribute("value")));
+
+        // Act
+        cut.Find("[data-action=save]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("409", "A tenant with this id exists. Choose another id.", "north", "http://localhost/"),
+            (cut.Find("[data-actions-middle] .alert-danger").GetAttribute("data-error-code"), cut.Find("[data-actions-middle] .alert-danger").TextContent,
+                cut.Find("[data-field=tenant]").GetAttribute("value"), Navigation.Uri)));
+        TenantCommands.Received(1).SaveTenantAsync(Arg.Is<TenantEntry>(static entry => entry.Tenant == new TenantId("north") && entry.Revision == 0), Arg.Any<CancellationToken>());
+        TenantQueries.DidNotReceiveWithAnyArgs().GetTenantAsync(default, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void ClickSave_NewTenantWithNoId_ShowsValidationFailedAndCallsNoApi()
     {
         // Arrange

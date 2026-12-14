@@ -1,6 +1,7 @@
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
 @* A text area over a highlighted copy of its text (D252). An editor gives the segments, and an engine package styles its own classes with ::deep. *@
+@{ _rendered = State; }
 <div class="highlighted-text-area">
     <pre class="highlight-layer form-control" aria-hidden="true" @ref="_layer">@foreach (var segment in Segments)
         {
@@ -14,13 +15,18 @@
             }
         }@("\n")</pre>
     <textarea class="highlight-input form-control @(Invalid ? "is-invalid" : Changed ? "border-warning" : null)" spellcheck="false" aria-label="Template text" @ref="_input"
-              value="@Text" disabled="@Disabled" readonly="@ReadOnly" @oninput="OnInputAsync"></textarea>
+              disabled="@Disabled" readonly="@ReadOnly" @bind:get="Text" @bind:set="TextChanged.InvokeAsync" @bind:event="oninput"></textarea>
 </div>
 
 @code {
     private ElementReference _layer;
     private ElementReference _input;
     private IJSObjectReference? _module;
+    private (string Text, IReadOnlyList<TextSegment> Segments, bool Invalid, bool Changed, bool Disabled, bool ReadOnly)? _rendered;
+
+    /// <summary>What a render shows: the text, the list of the segments by its reference, and the flags.</summary>
+    private (string Text, IReadOnlyList<TextSegment> Segments, bool Invalid, bool Changed, bool Disabled, bool ReadOnly) State =>
+        (Text, Segments, Invalid, Changed, Disabled, ReadOnly);
 
     /// <summary>The text.</summary>
     [Parameter, EditorRequired]
@@ -68,6 +74,9 @@
         }
     }
 
+    /// <summary>Renders no second time for the same text, the same list of segments, and the same flags (UI-6).</summary>
+    protected override bool ShouldRender() => _rendered != State;
+
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -97,6 +106,4 @@
             return null;
         }
     }
-
-    private Task OnInputAsync(ChangeEventArgs args) => TextChanged.InvokeAsync(args.Value as string ?? string.Empty);
 }

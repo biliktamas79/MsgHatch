@@ -9,13 +9,9 @@
 else
 {
     <textarea class="form-control font-monospace @(Issues.Count > 0 ? "is-invalid" : Changed ? "border-warning" : null)" rows="16" spellcheck="false"
-              aria-label="Template text" data-editor="plain" value="@Text" disabled="@Disabled" @oninput="OnInputAsync"></textarea>
+              aria-label="Template text" data-editor="plain" disabled="@Disabled" @bind:get="Text" @bind:set="TextChanged.InvokeAsync" @bind:event="oninput"></textarea>
 }
 @foreach (var issue in Issues)
 {
     <div class="invalid-feedback d-block" data-issue>@TextOf(issue)</div>
-}
-
-@code {
-    private Task OnInputAsync(ChangeEventArgs args) => TextChanged.InvokeAsync(args.Value as string ?? string.Empty);
 }

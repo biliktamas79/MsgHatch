@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -272,6 +273,27 @@ public sealed class AdminUiApplicationUnitTests
 
         // Assert
         Assert.Equal((HttpStatusCode.Forbidden, 0), (response.StatusCode, handler.Requests.Count));
+    }
+
+    [Fact]
+    public async Task Build_ClientHost_SetsTheLimitOfAMessageOfTheCircuitTo4MiB_D585()
+    {
+        // Arrange
+        IServiceCollection registrations = new ServiceCollection();
+        await using var app = Build(new RecordingHandler(), services: services => registrations = services);
+        var circuitHubOptions = registrations
+            .Select(static registration => registration.ServiceType)
+            .Where(static type => type.IsConstructedGenericType)
+            .SelectMany(static type => type.GenericTypeArguments)
+            .Where(static type => type.IsConstructedGenericType && type.GetGenericTypeDefinition() == typeof(HubOptions<>))
+            .Distinct()
+            .Single();
+
+        // Act
+        var options = (IOptions<HubOptions>)app.Services.GetRequiredService(typeof(IOptions<>).MakeGenericType(circuitHubOptions));
+
+        // Assert
+        Assert.Equal(4_194_304L, options.Value.MaximumReceiveMessageSize);
     }
 
     [Fact]

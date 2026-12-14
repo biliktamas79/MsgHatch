@@ -204,8 +204,8 @@ internal static partial class LiquidTokenizer
 
     private static int CloseLengthAt(string text, int index, bool isOutput)
     {
-        var close = isOutput ? "}}" : "%}";
-        return string.CompareOrdinal(text, index, "-" + close, 0, 3) == 0 ? 3
+        var (trimmedClose, close) = isOutput ? ("-}}", "}}") : ("-%}", "%}");
+        return string.CompareOrdinal(text, index, trimmedClose, 0, 3) == 0 ? 3
             : string.CompareOrdinal(text, index, close, 0, 2) == 0 ? 2
             : 0;
     }

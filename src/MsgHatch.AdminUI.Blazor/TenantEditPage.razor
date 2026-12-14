@@ -51,7 +51,7 @@
         <AdminActions>
             <Start><a class="btn btn-outline-secondary" data-action="back" href="@TenantAdminRoutes.Tenants.TrimStart('/')">Back to the tenants</a></Start>
             <Middle>
-                <FailureAlert Failure="_formError" Class="mb-0 py-1 px-2" />
+                <FailureAlert Failure="_formError" Text="@IdExistsTextOf(_formError)" Class="mb-0 py-1 px-2" />
                 @if (_saved && _loadError is null)
                 {
                     <div class="alert alert-success mb-0 py-1 px-2" role="status" data-state="saved">The tenant is saved.</div>
@@ -183,6 +183,13 @@
     }
 
     private static string? StoredValueOf(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+    /// <summary>
+    /// Gives the text of a <see cref="FailureTypes.Conflict"/> of a new tenant: its id exists. An edit keeps the text of
+    /// <see cref="AdminErrors"/>, because it reads the tenant again.
+    /// </summary>
+    private string? IdExistsTextOf(Failure? error) =>
+        IsNew && error?.Type == FailureTypes.Conflict ? "A tenant with this id exists. Choose another id." : null;
 
     private bool HasChanges =>
         IsNew

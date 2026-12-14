@@ -48,7 +48,14 @@
         <AdminActions>
             <Start><a class="btn btn-outline-secondary" data-action="back" href="@TemplateAdminRoutes.List.TrimStart('/')">Back to the templates</a></Start>
             <Middle>
-                <FailureAlert Failure="_formError" Class="mb-0 py-1 px-2" />
+                <FailureAlert Failure="_formError" Text="@(_conflict is null ? null : ConflictText)" Class="mb-0 py-1 px-2" />
+                @if (_conflict is not null)
+                {
+                    <div class="d-flex flex-wrap gap-2" data-conflict>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="load-stored" disabled="@_busy" @onclick="LoadTheStoredVersion">Load the stored version</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-action="save-over" disabled="@_busy" @onclick="SaveOverTheStoredVersionAsync">Save my text over it</button>
+                    </div>
+                }
                 @if (HasChanges)
                 {
                     <p class="text-warning mb-0" data-state="pending">The text has changes that are not saved.</p>
@@ -82,6 +89,7 @@
 }
 
 @code {
+    private const string ConflictText = "Another person saved this template. Your text stays here. Load the stored version, or save your text over it.";
     private readonly CancellationTokenSource _life = new();
     private TemplateLookup? _lookup;
     private Type _editorType = typeof(PlainTemplateEditor);
@@ -97,6 +105,7 @@
     private bool _confirmDelete;
     private Failure? _loadError;
     private Failure? _formError;
+    private StoredVersion? _conflict;
     private IReadOnlyList<TemplateIssue> _issues = [];
 
     /// <summary>The name of the message type, from the address.</summary>
@@ -132,6 +141,7 @@
         _lookup = null;
         _loadError = null;
         _formError = null;
+        _conflict = null;
         _saved = false;
         _issues = [];
         var lookup = TemplateRouteValues.LookupOf(TypeName, Language, CompanyId, Part, KindName);
@@ -158,18 +168,30 @@
 
     private async Task<Failure?> LoadAsync(TemplateLookup lookup)
     {
-        var source = await Queries.GetTemplateAsync(lookup, _life.Token);
-        if (source.IsFailure && source.Failure.Type != FailureTypes.NotFound)
+        var stored = await ReadAsync(lookup);
+        if (stored.IsFailure)
         {
-            return source.Failure;
+            return stored.Failure;
         }
 
-        _exists = source.IsSuccess;
-        _storedText = _text = source.IsSuccess ? source.Value.Text : string.Empty;
-        _version = source.IsSuccess ? source.Value.Key.Version : 0;
-        _versionText = source.IsSuccess ? source.Value.VersionText : null;
+        Show(stored.Value);
         return null;
     }
+
+    /// <summary>Reads the stored version, or an empty template with the version 0 when there is none.</summary>
+    private async Task<FailureOr<StoredVersion>> ReadAsync(TemplateLookup lookup)
+    {
+        var source = await Queries.GetTemplateAsync(lookup, _life.Token);
+        if (source.IsFailure)
+        {
+            return source.Failure.Type == FailureTypes.NotFound ? new StoredVersion(false, string.Empty, 0, null) : source.Failure;
+        }
+
+        return new StoredVersion(true, source.Value.Text, source.Value.Key.Version, source.Value.VersionText);
+    }
+
+    private void Show(StoredVersion stored) =>
+        (_exists, _storedText, _text, _version, _versionText) = (stored.Exists, stored.Text, stored.Text, stored.Version, stored.VersionText);
 
     private async Task SaveAsync()
     {
@@ -180,7 +202,7 @@
 
         _busy = true;
         _saved = false;
-        _formError = null;
+        (_formError, _conflict) = (null, null);
         try
         {
             if (_editor?.Instance is TemplateEditorBase editor && !await editor.CanSaveAsync(_life.Token))
@@ -211,7 +233,36 @@
             return;
         }
 
-        _formError = error.Type == FailureTypes.Conflict ? await LoadAsync(lookup) ?? error : error;
+        if (error.Type != FailureTypes.Conflict)
+        {
+            _formError = error;
+            return;
+        }
+
+        var stored = await ReadAsync(lookup);
+        _formError = stored.IsSuccess ? error : stored.Failure;
+        _conflict = stored.IsSuccess ? stored.Value : null;
+    }
+
+    /// <summary>Replaces the draft with the stored version that the conflict read (D584).</summary>
+    private void LoadTheStoredVersion()
+    {
+        if (_conflict is { } stored)
+        {
+            Show(stored);
+            (_conflict, _formError, _issues) = (null, null, []);
+        }
+    }
+
+    /// <summary>Saves the draft with the version that the conflict read, or as a new template when the read found none (D584).</summary>
+    private Task SaveOverTheStoredVersionAsync()
+    {
+        if (_conflict is { } stored)
+        {
+            (_exists, _storedText, _version, _versionText) = (stored.Exists, stored.Text, stored.Version, stored.VersionText);
+        }
+
+        return SaveAsync();
     }
 
     private async Task DeleteAsync()
@@ -266,4 +317,7 @@
         _life.Cancel();
         base.Dispose(disposing);
     }
+
+    /// <summary>A stored version of the template, or a template that does not exist, with the version 0.</summary>
+    private sealed record StoredVersion(bool Exists, string Text, long Version, string? VersionText);
 }

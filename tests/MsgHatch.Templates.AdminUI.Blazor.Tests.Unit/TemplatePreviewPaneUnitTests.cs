@@ -196,6 +196,39 @@ public sealed class TemplatePreviewPaneUnitTests : TemplatePageContext
         Queries.Received(1).PreviewTemplateAsync(Lookup(), laterText, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task SetText_ChangeBetweenTheEndOfThePauseAndTheCall_CallsOnlyForTheLaterTextWithNoError()
+    {
+        // Arrange
+        const string firstText = "a";
+        const string pausedText = "ab";
+        const string laterText = "abc";
+        const string laterPreview = "Later";
+        Queries.PreviewTemplateAsync(Lookup(), laterText, Arg.Any<CancellationToken>())
+            .Returns(Ok<IReadOnlyList<TemplatePreview>>([new TemplatePreview("Email:Requests", laterPreview)]));
+        var cut = RenderPane(Lookup(), firstText);
+        cut.Render(p => p.Add(x => x.Text, pausedText));
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var busy = Task.Run(() => cut.InvokeAsync(() => { entered.Set(); release.Wait(Ct); }), Ct);
+        entered.Wait(Ct);
+        var change = Renderer.Dispatcher.InvokeAsync(() => cut.Render(p => p.Add(x => x.Text, laterText)));
+        Clock.Advance(TimeSpan.FromMilliseconds(500)); // the pause of pausedText ends while the renderer is busy, so the change runs before the rest of that call
+        release.Set();
+        await busy;
+        await change;
+
+        // Act
+        Clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(laterPreview, cut.Find("pre").TextContent));
+        _ = Queries.Received(1).PreviewTemplateAsync(Lookup(), laterText, Arg.Any<CancellationToken>());
+        _ = Queries.DidNotReceive().PreviewTemplateAsync(Lookup(), pausedText, Arg.Any<CancellationToken>());
+    }
+
+    private static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
+
     private void GivenPreviews(params TemplatePreview[] previews) =>
         Queries.PreviewTemplateAsync(default, default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok<IReadOnlyList<TemplatePreview>>(previews));
 

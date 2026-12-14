@@ -84,16 +84,17 @@
 
         var first = _requested is null;
         _requested = (Lookup, Text);
-        var pending = Restart();
+        var token = Restart().Token;
         try
         {
             if (!first)
             {
-                await Task.Delay(_pause, Clock, pending.Token);
+                await Task.Delay(_pause, Clock, token);
+                token.ThrowIfCancellationRequested();
             }
 
-            var previews = await Services.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None).PreviewTemplateAsync(Lookup, Text, pending.Token);
-            if (!pending.IsCancellationRequested)
+            var previews = await Services.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None).PreviewTemplateAsync(Lookup, Text, token);
+            if (!token.IsCancellationRequested)
             {
                 (_previews, _error) = previews.IsFailure ? (null, previews.Failure) : (previews.Value, (Failure?)null);
             }
@@ -103,6 +104,10 @@
         }
     }
 
+    /// <summary>
+    /// Cancels the pause and the call before, and gives a new source. A caller reads its token at once, because a later change
+    /// disposes the source while the call awaits (UI-3).
+    /// </summary>
     private CancellationTokenSource Restart()
     {
         _pending?.Cancel();

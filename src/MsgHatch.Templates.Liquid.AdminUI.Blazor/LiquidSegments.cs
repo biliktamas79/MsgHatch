@@ -90,6 +90,12 @@ internal static class LiquidSegments
     {
         var start = piece.Start;
         var end = piece.Start + piece.Length;
+        if (!HasMarkIn(marks, start, end))
+        {
+            segments.Add(piece);
+            return;
+        }
+
         for (var offset = start; offset < end; offset++)
         {
             if (marks.TryGetValue(offset, out var mark))
@@ -101,6 +107,20 @@ internal static class LiquidSegments
         }
 
         AddUnmarked(segments, piece.CssClass, start, end);
+    }
+
+    /// <summary>True when a mark is inside the piece. A text has few marks, so the check walks the marks and not the characters (UI-6).</summary>
+    private static bool HasMarkIn(Dictionary<int, string> marks, int start, int end)
+    {
+        foreach (var offset in marks.Keys)
+        {
+            if (offset >= start && offset < end)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void AddUnmarked(List<TextSegment> segments, string cssClass, int start, int end)

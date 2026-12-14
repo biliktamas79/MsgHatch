@@ -279,7 +279,7 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
     }
 
     [Fact]
-    public void ClickSave_Conflict_LoadsTheStoredVersionAgainAndShowsTheTextOfConflict()
+    public void ClickSave_Conflict_KeepsTheDraftAndShowsTheTwoButtons_D584()
     {
         // Arrange
         const string mine = "Mine";
@@ -287,17 +287,98 @@ public sealed class TemplateEditPageUnitTests : TemplatePageContext
         Commands.SaveTemplateAsync(Lookup(), mine, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(FailureTypes.Conflict));
         var cut = RenderPage();
         cut.Find("textarea").Input(mine);
+        cut.WaitForAssertion(() => Assert.Equal(mine, TextOf(cut)));
         Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Ok(theirs));
 
         // Act
         cut.Find("[data-action=save]").Click();
 
         // Assert
-        Assert.Equal(theirs.Text, TextOf(cut));
-        Assert.Equal($"{theirs.Key.Version}", cut.Find("[data-field=version]").TextContent);
-        Assert.Equal(AdminErrors.ConflictText, cut.Find("[data-actions-middle] .alert-danger").TextContent);
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("Another person saved this template. Your text stays here. Load the stored version, or save your text over it.", mine),
+            (cut.Find("[data-actions-middle] .alert-danger").TextContent, TextOf(cut))));
+        Assert.Equal(["Load the stored version", "Save my text over it"], cut.FindAll("[data-actions-middle] [data-conflict] button").Select(static button => button.TextContent));
+        Assert.Equal($"{_stored.Key.Version}", cut.Find("[data-field=version]").TextContent);
         Commands.Received(1).SaveTemplateAsync(Lookup(), mine, _stored.Key.Version, Arg.Any<CancellationToken>());
         Queries.Received(2).GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void ClickLoadTheStoredVersion_AfterAConflict_ShowsTheStoredText_D584()
+    {
+        // Arrange
+        const string mine = "Mine";
+        var theirs = Source("Theirs", 9);
+        Commands.SaveTemplateAsync(Lookup(), mine, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(FailureTypes.Conflict));
+        var cut = RenderPage();
+        cut.Find("textarea").Input(mine);
+        cut.WaitForAssertion(() => Assert.Equal(mine, TextOf(cut)));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Ok(theirs));
+        cut.Find("[data-action=save]").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=load-stored]")));
+
+        // Act
+        cut.Find("[data-action=load-stored]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            (theirs.Text, $"{theirs.Key.Version}", 0, 0, 0),
+            (TextOf(cut), cut.Find("[data-field=version]").TextContent, cut.FindAll("[data-conflict]").Count, cut.FindAll(".alert-danger").Count,
+                cut.FindAll("[data-state=pending]").Count)));
+        Commands.Received(1).SaveTemplateAsync(Arg.Any<TemplateLookup>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void ClickSaveMyTextOverIt_AfterAConflict_SavesTheDraftWithTheVersionOfTheRead_D584()
+    {
+        // Arrange
+        const string mine = "Mine";
+        var theirs = Source("Theirs", 9);
+        var saved = new TemplateEntry(Lookup(), 10);
+        Commands.SaveTemplateAsync(Lookup(), mine, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(FailureTypes.Conflict));
+        Commands.SaveTemplateAsync(Lookup(), mine, theirs.Key.Version, Arg.Any<CancellationToken>()).Returns(Ok(saved));
+        var cut = RenderPage();
+        cut.Find("textarea").Input(mine);
+        cut.WaitForAssertion(() => Assert.Equal(mine, TextOf(cut)));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Ok(theirs));
+        cut.Find("[data-action=save]").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=save-over]")));
+
+        // Act
+        cut.Find("[data-action=save-over]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            (mine, $"{saved.Version}", 1, 0, 0),
+            (TextOf(cut), cut.Find("[data-field=version]").TextContent, cut.FindAll("[data-actions-middle] [data-state=saved]").Count,
+                cut.FindAll("[data-conflict]").Count, cut.FindAll("[data-state=pending]").Count)));
+        Commands.Received(1).SaveTemplateAsync(Lookup(), mine, theirs.Key.Version, Arg.Any<CancellationToken>());
+        Commands.Received(2).SaveTemplateAsync(Arg.Any<TemplateLookup>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void ClickSaveMyTextOverIt_AfterAConflictWithADeletedTemplate_SavesTheDraftAsANewTemplate_D584()
+    {
+        // Arrange
+        const string mine = "Mine";
+        Commands.SaveTemplateAsync(Lookup(), mine, _stored.Key.Version, Arg.Any<CancellationToken>()).Returns(Fail<TemplateEntry>(FailureTypes.Conflict));
+        Commands.SaveTemplateAsync(Lookup(), mine, 0, Arg.Any<CancellationToken>()).Returns(Ok(new TemplateEntry(Lookup(), 1)));
+        var cut = RenderPage();
+        cut.Find("textarea").Input(mine);
+        cut.WaitForAssertion(() => Assert.Equal(mine, TextOf(cut)));
+        Queries.GetTemplateAsync(Lookup(), Arg.Any<CancellationToken>()).Returns(Fail<TemplateSource>(FailureTypes.NotFound));
+        cut.Find("[data-action=save]").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=save-over]")));
+
+        // Act
+        cut.Find("[data-action=save-over]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("1", 1, 1),
+            (cut.Find("[data-field=version]").TextContent, cut.FindAll("[data-actions-middle] [data-state=saved]").Count, cut.FindAll("[data-action=delete]").Count)));
+        Commands.Received(1).SaveTemplateAsync(Lookup(), mine, 0, Arg.Any<CancellationToken>());
+        Commands.Received(2).SaveTemplateAsync(Arg.Any<TemplateLookup>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

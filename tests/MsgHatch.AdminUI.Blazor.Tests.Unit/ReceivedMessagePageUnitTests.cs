@@ -14,6 +14,13 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
     private static readonly Guid _id = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private static readonly DateTime _created = new(2030, 1, 1, 10, 0, 5, DateTimeKind.Utc);
 
+    /// <summary>The action, and the clicks that start it: a retry with one click, and a cancel with the yes to its question (D261).</summary>
+    public static TheoryData<string, string[]> StartRows => new()
+    {
+        { "retry", ["[data-action=retry]"] },
+        { "cancel", ["[data-action=cancel]", ".modal [data-action=confirm]"] },
+    };
+
     [Fact]
     public void Render_Message_ReadsAPageOfItsOneIdWithTheTestMessages()
     {
@@ -128,9 +135,8 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
     }
 
     [Theory]
-    [InlineData("retry")]
-    [InlineData("cancel")]
-    public void Click_SecondClickWhileTheActionRuns_MakesNoSecondCall_I13(string action)
+    [MemberData(nameof(StartRows))]
+    public void Click_SecondClickWhileTheActionRuns_MakesNoSecondCall_I13(string action, string[] start)
     {
         // Arrange
         GivenMessage(Summary());
@@ -138,7 +144,7 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
         DeliveryCommands.RetryReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         DeliveryCommands.CancelReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(running);
         var cut = RenderPage();
-        cut.Find($"[data-action={action}]").Click();
+        ClickEach(cut, start);
 
         // Act
         cut.Find($"[data-action={action}]").Click();
@@ -149,15 +155,74 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
     }
 
     [Fact]
+    public void ClickCancelTheMessage_OpensTheQuestionAndCancelsNothing()
+    {
+        // Arrange
+        GivenMessage(Summary());
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=cancel]")));
+
+        // Act
+        cut.Find("[data-action=cancel]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(
+            ("Cancel the message", "Cancel the message", "Cancel this received message? A cancel changes only a pending message with no active lease. It cannot be undone.",
+                "Back", true),
+            (cut.Find("[data-action=cancel]").TextContent, cut.Find(".modal .modal-title").TextContent, cut.Find(".modal [data-question]").TextContent,
+                cut.Find(".modal [data-actions-start] [data-action=back]").TextContent, cut.Find(".modal [data-actions-end] [data-action=confirm]").ClassList.Contains("btn-danger"))));
+        Assert.Empty(DeliveryCommands.ReceivedCalls());
+    }
+
+    [Fact]
+    public void ClickBack_QuestionOfTheCancel_CancelsNothing()
+    {
+        // Arrange
+        GivenMessage(Summary());
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=cancel]")));
+        cut.Find("[data-action=cancel]").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".modal")));
+
+        // Act
+        cut.Find(".modal [data-action=back]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".modal")));
+        Assert.Empty(DeliveryCommands.ReceivedCalls());
+    }
+
+    [Fact]
+    public void ConfirmCancel_Question_CancelsTheMessage()
+    {
+        // Arrange
+        GivenMessage(Summary());
+        DeliveryCommands.CancelReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new DeliveryActionResult(1, 1)));
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-action=cancel]")));
+        cut.Find("[data-action=cancel]").Click();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".modal")));
+
+        // Act
+        cut.Find(".modal [data-action=confirm]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Equal(("Matched 1, changed 1.", 0), (cut.Find("[data-action-result].alert-success").TextContent, cut.FindAll(".modal").Count)));
+        DeliveryCommands.Received(1).CancelReceivedAsync(Arg.Is<InboxQuery>(query => IsOneMessage(query)), Arg.Any<CancellationToken>());
+        DeliveryCommands.DidNotReceiveWithAnyArgs().RetryReceivedAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void ClickCancel_ChangedZero_ShowsThatTheMessageDidNotChange()
     {
         // Arrange
         GivenMessage(Summary());
         DeliveryCommands.CancelReceivedAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new DeliveryActionResult(1, 0)));
         var cut = RenderPage();
+        cut.Find("[data-action=cancel]").Click();
 
         // Act
-        cut.Find("[data-action=cancel]").Click();
+        cut.Find(".modal [data-action=confirm]").Click();
 
         // Assert
         Assert.Equal("The message did not change, because it is done, cancelled, leased, or expired.", cut.Find("[data-action-result]").TextContent);
@@ -244,6 +309,14 @@ public sealed class ReceivedMessagePageUnitTests : RegistryPageContext
             ContentVersion = 3,
             Flags = flags,
         };
+
+    private static void ClickEach(IRenderedComponent<ReceivedMessagePage> cut, string[] selectors)
+    {
+        foreach (var selector in selectors)
+        {
+            cut.Find(selector).Click();
+        }
+    }
 
     private void GivenMessage(ReceivedMessageSummary summary) =>
         DeliveryQueries.GetReceivedMessagesAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(Ok(new MessagePage<ReceivedMessageSummary>([summary], null)));
