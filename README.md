@@ -40,6 +40,8 @@ public sealed class MsgHatchWorker(IInboxProcessor inbox, IOutboxDispatcher outb
 }
 ```
 
+The host also registers the channel `Notices` with `AddChannelType`, and the `ITransport` of the channel with `UseTransport`. With no transport, the startup validation stops the host. A channel package does these steps in its setup method, and gives a short form of `AsChannel`, for example `AsEmail(name)` of `MsgHatch.Channels.Email`.
+
 Then `AcceptAsync` of `INotificationService` stores an event, and the loops of the worker send one message for each route of the event. The [quick start of `MsgHatch`](src/MsgHatch/README.md#quick-start) has the same code, which a unit test runs, and explains each part. The section Packages lists the channels and the durable stores.
 
 ## Message flow
