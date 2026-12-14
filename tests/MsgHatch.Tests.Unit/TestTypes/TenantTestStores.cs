@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -24,7 +25,7 @@ public sealed class TenantTestStores
 
     public TenantTestStores(string? maxPollInterval = null, Action<MsgHatchBuilder>? more = null)
     {
-        var services = TestHost.CreateServices(configuration: maxPollInterval is null ? null : new Dictionary<string, string?>
+        var services = TestHost.CreateServices(Time, maxPollInterval is null ? null : new Dictionary<string, string?>
         {
             ["MsgHatch:Dispatch:Inbox:MaxPollInterval"] = maxPollInterval,
             ["MsgHatch:Dispatch:Outbox:MaxPollInterval"] = maxPollInterval,
@@ -41,6 +42,8 @@ public sealed class TenantTestStores
     }
 
     public ServiceProvider Provider { get; }
+
+    public FakeTimeProvider Time { get; } = TestHost.NewFakeTime();
 
     public HashSet<TenantId> Listed { get; } = [];
 

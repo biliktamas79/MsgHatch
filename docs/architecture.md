@@ -64,13 +64,14 @@ flowchart TB
     first -- no --> wait["Wait for the first refresh<br/>of GetDownChannelsAsync"]
     wait -- "store error" --> unknown["Degraded, state Unknown"]
     health --> answers{"The store answers?"}
-    answers -- "no, in the system storage" --> failure["FailureStatus"]
+    answers -- "no, in the system storage,<br/>or not within 30 seconds" --> failure["FailureStatus"]
     answers -- "no, only in tenant storages" --> tenants["Degraded, and the log has the tenant ids"]
     answers -- yes --> failedClaim{"The last claim failed?"}
     failedClaim -- yes --> claimError["Degraded with claimError"]
     failedClaim -- no --> healthy["Healthy"]
 ```
 
+- A refresh waits for its store call at most 30 seconds, and then ends with the store error `Unavailable` (D574). The call keeps running with no cancel, no refresh calls the store again while it runs, and its result becomes the kept result at its end.
 - The dispatch check reads only the state of the loops in memory: whether each loop runs (D436).
 - The backlog check counts the pending messages of the outbox with the cache of a channel check: only its first run waits for a count.
 - The provider check (D437). A channel stays up in the stored state until a send fails, so a run of a channel check also checks the provider of an idle channel. When the last answer of the transport of the channel in this process is older than `ProviderCheckAfter`, the run starts one call of `ITransport.CheckHealthAsync` in the background, and gives its result with no wait. The call marks the channel down or up, as `CheckChannelAsync` does, and the next run shows the new state.
@@ -122,8 +123,8 @@ flowchart TD
 - The monitor keeps the closed seconds of each tenant for `MsgHatch:Traffic:HistorySeconds`, 600 by default. A watch gets the kept seconds of its scope first, so a page that opens or reconnects has its history at once, and then each closed second.
 - The hub streams each watch, so it keeps no state of a watcher. The client connects again after the end of its connection, and skips each second that it gave before.
 - The page groups the seconds into bars of its own interval, aligned to the clock. A change of the interval needs no call to the server and leaves no gap.
-- The monitor asks the scope resolver one time for each tenant of a closed second, and keeps one row for each company, message type, channel, outcome, and test flag (D555).
+- The monitor asks the scope resolver one time for each tenant of a closed second, and keeps one row for each company, message type, channel, outcome, and test flag (D555). A resolver that throws counts the tries of its call with no company, so the second still goes into the history (D573).
 - The seconds of a company have only the tries of the messages to the company and to its users. A received event has no company, so only the seconds of a tenant have the received rows.
 - Each row has the flag `Test`. The switch of the page hides the test rows with no call to the server.
-- The closed seconds are no MsgHatch message. So they never reach a channel, they do not count themselves, and a closed second writes no log record.
+- The closed seconds are no MsgHatch message. So they never reach a channel, they do not count themselves, and a closed second writes no log record, apart from the Warnings 3406 and 3407 of the scope resolver.
 - The monitor counts only its own process (D350).

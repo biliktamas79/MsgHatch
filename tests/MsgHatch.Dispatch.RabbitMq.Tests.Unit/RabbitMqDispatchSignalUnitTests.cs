@@ -56,7 +56,7 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task NotifyAsync_AfterAFailedConnect_ReturnsUnavailable()
+    public async Task NotifyAsync_AfterAFailedConnect_ReturnsNoError()
     {
         // Arrange
         await CompletedAsync(Signal.WaitAsync(_topic, Ct));
@@ -65,7 +65,18 @@ public sealed class RabbitMqDispatchSignalUnitTests : IAsyncDisposable
         var error = await Signal.NotifyAsync(_topic, Ct);
 
         // Assert
-        Assert.Equal(FailureTypes.Unavailable, error?.Type);
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task NotifyAsync_FirstCall_StartsTheConnection()
+    {
+        // Act
+        await Signal.NotifyAsync(_topic, Ct);
+
+        // Assert
+        await UntilAsync(() => _broker.Connections > 0);
+        Assert.Equal(1, _broker.Connections);
     }
 
     [Fact]

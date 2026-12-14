@@ -9,6 +9,7 @@ using MsgHatch.Domain.Routing;
 using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Traffic;
 using NSubstitute;
+using NSubstitute.Core;
 using static MsgHatch.Tests.Unit.TestTypes.TrafficMessages;
 using static MsgHatch.Tests.Unit.TestTypes.TrafficMonitorHost;
 
@@ -177,6 +178,90 @@ public sealed partial class TrafficMonitorUnitTests
     }
 
     [Fact]
+    public async Task RunAsync_ResolverThatThrows_KeepsTheSecondWithNoCompanyAndLogs3407()
+    {
+        // Arrange
+        var resolver = Substitute.For<ITrafficScopeResolver>();
+        resolver.CompaniesOfAsync(default, default!, Ct).ReturnsForAnyArgs(Throws);
+        await using var host = Start(configure: builder => builder.Services.Replace(ServiceDescriptor.Singleton(resolver)));
+        await using var watch = host.Watch("north");
+        await RecordTriesToUsersAsync(host, 2);
+
+        // Act
+        var second = (await host.AdvanceAsync(watch, 2))[1];
+
+        // Assert
+        await using var companyWatch = host.Watch("north", "c1");
+        var ofCompany = await companyWatch.NextSecondAsync();
+        var record = Assert.Single(host.Services.LogRecords(), static record => record.Id.Id == 3407);
+        Assert.Equal((2L, 0), (Assert.Single(second.Outgoing).Tries, ofCompany.Outgoing.Count));
+        Assert.Equal(
+            (LogLevel.Warning, "north", "2", "InvalidOperationException"),
+            (record.Level, record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("TargetCount"),
+                record.GetStructuredStateValue("ExceptionType")));
+    }
+
+    [Fact]
+    public async Task RunAsync_ResolverThatThrowsOneTime_ClosesTheNextSecondWithItsCompanies()
+    {
+        // Arrange
+        var resolver = Substitute.For<ITrafficScopeResolver>();
+        resolver.CompaniesOfAsync(default, default!, Ct).ReturnsForAnyArgs(Throws, CompaniesOfTheUsers);
+        await using var host = Start(configure: builder => builder.Services.Replace(ServiceDescriptor.Singleton(resolver)));
+        await using var watch = host.Watch("north", "c1");
+        await RecordTriesToUsersAsync(host, 2);
+        var failedSecond = (await host.AdvanceAsync(watch, 2))[1];
+        await RecordTriesToUsersAsync(host, 2);
+
+        // Act
+        var nextSecond = (await host.AdvanceAsync(watch, 2))[1];
+
+        // Assert
+        Assert.Empty(failedSecond.Outgoing);
+        Assert.Equal([SucceededTriesOfA(1)], nextSecond.Outgoing);
+    }
+
+    [Fact]
+    public async Task RunAsync_ResolverThatThrowsInTwoSeconds_Logs3407OneTime()
+    {
+        // Arrange
+        var resolver = Substitute.For<ITrafficScopeResolver>();
+        resolver.CompaniesOfAsync(default, default!, Ct).ReturnsForAnyArgs(Throws);
+        await using var host = Start(configure: builder => builder.Services.Replace(ServiceDescriptor.Singleton(resolver)));
+        await using var watch = host.Watch("north");
+        await RecordTriesToUsersAsync(host, 1);
+        await host.AdvanceAsync(watch, 2);
+        await RecordTriesToUsersAsync(host, 1);
+
+        // Act
+        await host.AdvanceAsync(watch, 2);
+
+        // Assert
+        Assert.Equal((1, 2), (host.Services.LogRecords().Count(static record => record.Id.Id == 3407), resolver.ReceivedCalls().Count()));
+    }
+
+    [Fact]
+    public async Task RunAsync_ResolverThatThrowsAfterASuccess_Logs3407Again()
+    {
+        // Arrange
+        var resolver = Substitute.For<ITrafficScopeResolver>();
+        resolver.CompaniesOfAsync(default, default!, Ct).ReturnsForAnyArgs(Throws, CompaniesOfTheUsers, Throws);
+        await using var host = Start(configure: builder => builder.Services.Replace(ServiceDescriptor.Singleton(resolver)));
+        await using var watch = host.Watch("north");
+        await RecordTriesToUsersAsync(host, 1);
+        await host.AdvanceAsync(watch, 2);
+        await RecordTriesToUsersAsync(host, 1);
+        await host.AdvanceAsync(watch, 2);
+        await RecordTriesToUsersAsync(host, 1);
+
+        // Act
+        await host.AdvanceAsync(watch, 2);
+
+        // Assert
+        Assert.Equal((2, 3), (host.Services.LogRecords().Count(static record => record.Id.Id == 3407), resolver.ReceivedCalls().Count()));
+    }
+
+    [Fact]
     public async Task RecordTryAsync_KeyWithACounterInItsSecond_AllocatesNoMoreThanACallWithNoCount()
     {
         // Arrange
@@ -232,10 +317,17 @@ public sealed partial class TrafficMonitorUnitTests
     private static ITrafficScopeResolver AResolverOfTheCompanyOfEachUser()
     {
         var resolver = Substitute.For<ITrafficScopeResolver>();
-        resolver.CompaniesOfAsync(default, default!, default).ReturnsForAnyArgs(static call => ValueTask.FromResult<IReadOnlyList<string?>>(
-            [.. call.ArgAt<IReadOnlyList<DeliveryTarget>>(1).Select(static target => $"c{int.Parse(target.Id[1..], CultureInfo.InvariantCulture) % 10}")]));
+        resolver.CompaniesOfAsync(default, default!, default).ReturnsForAnyArgs(CompaniesOfTheUsers);
         return resolver;
     }
+
+    /// <summary>A resolver call that gives the company <c>c{n mod 10}</c> for the user <c>u{n}</c>.</summary>
+    private static ValueTask<IReadOnlyList<string?>> CompaniesOfTheUsers(CallInfo call) =>
+        ValueTask.FromResult<IReadOnlyList<string?>>(
+            [.. call.ArgAt<IReadOnlyList<DeliveryTarget>>(1).Select(static target => $"c{int.Parse(target.Id[1..], CultureInfo.InvariantCulture) % 10}")]);
+
+    /// <summary>A resolver call of a host that breaks the rule of the interface, and throws (D573).</summary>
+    private static ValueTask<IReadOnlyList<string?>> Throws(CallInfo _) => throw new InvalidOperationException("secret@example.com");
 
     /// <summary>Records one successful try of the type A to each of the users <c>u0</c> to <c>u{count - 1}</c> of north.</summary>
     private static async Task RecordTriesToUsersAsync(TrafficMonitorHost host, int count)

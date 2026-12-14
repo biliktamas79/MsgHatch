@@ -17,12 +17,13 @@ namespace MsgHatch.Dispatch.RabbitMq;
 /// (D305). The loops of the own process get each notification at once through an <see cref="InProcessDispatchSignal"/>.
 /// One connection in the background publishes each notified topic to the exchange, with no persistence. It also reads
 /// its own exclusive queue with a name from the server, and gives each topic of another signal instance to the local
-/// signal. While the signal has no connection, <see cref="WaitAsync"/> and <see cref="NotifyAsync"/> return
-/// <see cref="FailureTypes.Unavailable"/>, so the loop uses its fallback wait (D102, D103). The signal connects again after
-/// <see cref="_reconnectPause"/>. <see cref="DisposeAsync"/> starts no new connection, lets the open connection publish the
-/// topics that wait for at most 2 seconds, and returns when the connection is closed (D467). The consumer reads its queue
-/// until that end, because it shares the connection. A container that disposes synchronously calls <see cref="Dispose"/>,
-/// which only stops it (F-13).
+/// signal. While the signal has no connection, <see cref="WaitAsync"/> returns <see cref="FailureTypes.Unavailable"/>, so
+/// the loop uses its fallback wait (D102, D103), and <see cref="NotifyAsync"/> returns null after the notify of the loops
+/// of its process: the topic waits for the next connection, and the event 3200 logs the outage one time (D575). The
+/// signal connects again after <see cref="_reconnectPause"/>. <see cref="DisposeAsync"/> starts no new connection, lets
+/// the open connection publish the topics that wait for at most 2 seconds, and returns when the connection is closed
+/// (D467). The consumer reads its queue until that end, because it shares the connection. A container that disposes
+/// synchronously calls <see cref="Dispose"/>, which only stops it (F-13).
 /// </summary>
 internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, TimeProvider time, ILogger<RabbitMqDispatchSignal> logger)
     : IDispatchSignal, IDisposable, IAsyncDisposable
@@ -56,7 +57,8 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
         await _local.NotifyAsync(topic, ct);
         _unpublished[topic] = true;
         _publishNeeded.Writer.TryWrite(true);
-        return CurrentAttempt() is null ? new Failure(FailureTypes.Unavailable) : null;
+        StartTheConnection();
+        return null;
     }
 
     public async ValueTask<Failure?> WaitAsync(DispatchTopic topic, CancellationToken ct)
@@ -99,6 +101,9 @@ internal sealed class RabbitMqDispatchSignal(RabbitMqSignalOptions options, Time
             await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
+
+    /// <summary>Starts the connection of a process that only notifies, at its first call.</summary>
+    private void StartTheConnection() => _ = CurrentAttempt();
 
     /// <summary>
     /// The token of the connection attempt, which is cancelled when the attempt fails or its connection is lost. It is null

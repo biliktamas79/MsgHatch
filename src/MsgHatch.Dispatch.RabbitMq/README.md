@@ -2,7 +2,7 @@
 
 The dispatch signal of [MsgHatch](https://github.com/biliktamas79/MsgHatch) between the hosts of one system on different machines. The package implements `IDispatchSignal` of `MsgHatch` with a fanout exchange of RabbitMQ, through `RabbitMQ.Client`, with any store.
 
-Each process consumes one exclusive, auto-delete queue with a name from the broker, and skips its own messages. A lost connection makes the dispatch loops poll, and the signal connects again after 5 seconds. So the dispatch loops must poll.
+Each process consumes one exclusive, auto-delete queue with a name from the broker, and skips its own messages. A lost connection makes the dispatch loops poll, and the signal connects again after 5 seconds. So the dispatch loops must poll. During an outage, a notify wakes the loops of its own process and returns no error, and the topic waits for the next connection, so the signal logs the outage one time (D575).
 
 ## Install
 

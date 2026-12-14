@@ -133,7 +133,7 @@ services.AddMsgHatch()
 await monitor.RunAsync(stoppingToken);
 ```
 
-The monitor closes each second two seconds after its start, and keeps the closed seconds of each tenant for `HistorySeconds`. `ITrafficQueries.GetScopesAsync` gives the tenants and the companies that the traffic named. A watch adds no tenant and no company, and a watch of a tenant with no traffic gets an empty second for each closed second. `WatchAsync(tenant, company, ct)` gives the kept seconds of a tenant or of one company first, and then each closed second, until a cancel. An error is an item of the stream. The second of a company has the tries of its company targets, and with `MsgHatch.Subscriptions` also the tries of its users. The monitor calls `ITrafficScopeResolver.CompaniesOfAsync` one time for each tenant of a closed second, with the targets of the tries of that tenant, and keeps one row for each company, message type, channel, outcome, and test flag. A result with another count than the targets counts these tries with no company, and logs the Warning 3406. The monitor counts only the traffic of its own process. `MapMsgHatchTraffic` of `MsgHatch.AspNetCore` streams the seconds to a SignalR client, for example the live traffic page of `MsgHatch.AdminUI.Blazor`.
+The monitor closes each second two seconds after its start, and keeps the closed seconds of each tenant for `HistorySeconds`. `ITrafficQueries.GetScopesAsync` gives the tenants and the companies that the traffic named. A watch adds no tenant and no company, and a watch of a tenant with no traffic gets an empty second for each closed second. `WatchAsync(tenant, company, ct)` gives the kept seconds of a tenant or of one company first, and then each closed second, until a cancel. An error is an item of the stream. The second of a company has the tries of its company targets, and with `MsgHatch.Subscriptions` also the tries of its users. The monitor calls `ITrafficScopeResolver.CompaniesOfAsync` one time for each tenant of a closed second, with the targets of the tries of that tenant, and keeps one row for each company, message type, channel, outcome, and test flag. A result with another count than the targets counts these tries with no company, and logs the Warning 3406. A resolver that throws counts these tries with no company too, and logs the Warning 3407 one time until a call for the tenant succeeds (D573). The monitor counts only the traffic of its own process. `MapMsgHatchTraffic` of `MsgHatch.AspNetCore` streams the seconds to a SignalR client, for example the live traffic page of `MsgHatch.AdminUI.Blazor`.
 
 ## Health checks
 
@@ -177,12 +177,14 @@ flowchart TB
     first -- no --> wait["Wait for the first refresh<br/>of GetDownChannelsAsync"]
     wait -- "store error" --> unknown["Degraded, state Unknown"]
     health --> answers{"The store answers?"}
-    answers -- "no, in the system storage" --> failure["FailureStatus"]
+    answers -- "no, in the system storage,<br/>or not within 30 seconds" --> failure["FailureStatus"]
     answers -- "no, only in tenant storages" --> tenants["Degraded, and the log has the tenant ids"]
     answers -- yes --> failedClaim{"The last claim failed?"}
     failedClaim -- yes --> claimError["Degraded with claimError"]
     failedClaim -- no --> healthy["Healthy"]
 ```
+
+A refresh waits for its store call at most 30 seconds (D574). At the limit, the refresh ends with the store error `Unavailable`, and keeps the last result: a store check gives `FailureStatus`, and the backlog check and a channel check give their last result with `storeError` and the time of the last read. The store call gets no cancel, and keeps running. While it runs, no refresh calls the store again, and its result becomes the kept result at its end. With a storage for each tenant, the limit covers the check of all storages.
 
 A channel check also checks the provider of an idle channel (D437). When the last answer of the transport of the channel in this process is older than `ProviderCheckAfter`, a run starts one call of `ITransport.CheckHealthAsync` in the background, and gives its result with no wait. An answer is the end of each send, of each check of a down channel by the dispatch loop, of each `CheckChannelAsync`, and of each provider check. The provider check has a time limit of 30 seconds. A failed check marks an up channel down, and a check with no error brings a channel that is down for errors up, as `CheckChannelAsync` does. A paused channel, a host with no transport of the channel, and a null `ProviderCheckAfter` get no provider check.
 

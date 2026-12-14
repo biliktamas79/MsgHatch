@@ -36,6 +36,9 @@ internal sealed class TrafficMonitor(
     private readonly Lock _lock = new();
     private readonly Dictionary<TenantKey, TenantHistory> _tenants = [];
     private readonly List<Watcher> _watchers = [];
+
+    /// <summary>The tenants whose last resolver call threw. Only the loop of <see cref="RunAsync"/> reads and changes it.</summary>
+    private readonly HashSet<TenantKey> _failedResolverTenants = [];
     private long? _lastClosed;
 
     public async ValueTask RunAsync(CancellationToken ct)
@@ -219,8 +222,7 @@ internal sealed class TrafficMonitor(
 
     /// <summary>
     /// Asks the resolver one time for each tenant of the second, and merges the rows of the tenant by company, message type,
-    /// channel, outcome, and test flag, with the sum of the tries (D555). A result with another count than the targets
-    /// counts each try of the tenant with no company, and logs the Warning 3406.
+    /// channel, outcome, and test flag, with the sum of the tries (D555).
     /// </summary>
     private async Task<List<(TenantKey Tenant, CompanyTries Row)>> TriesWithCompanyAsync(TrafficSnapshot snapshot, CancellationToken ct)
     {
@@ -229,16 +231,42 @@ internal sealed class TrafficMonitor(
         {
             TriesCount[] counts = [.. ofTenant];
             DeliveryTarget[] targets = [.. counts.Select(static count => count.Key.Target)];
-            var companies = await resolver.CompaniesOfAsync(ofTenant.Key, targets, ct);
-            if (companies.Count != targets.Length)
-            {
-                logger.ScopeResolverGaveAnotherCount(ofTenant.Key.Tenant?.Value, companies.Count, targets.Length);
-            }
-
-            rows.AddRange(MergedRows(ofTenant.Key, counts, companies.Count == targets.Length ? companies : null));
+            rows.AddRange(MergedRows(ofTenant.Key, counts, await CompaniesOfAsync(ofTenant.Key, targets, ct)));
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// Gives the company of each target, or null, so each try of the tenant counts with no company. A result with another
+    /// count than the targets logs the Warning 3406. A resolver of a host that throws logs the Warning 3407 only for the
+    /// first failure of the tenant after a success or after the start (D573). A cancel of <paramref name="ct"/> ends the
+    /// monitor.
+    /// </summary>
+    private async Task<IReadOnlyList<string?>?> CompaniesOfAsync(TenantKey tenant, DeliveryTarget[] targets, CancellationToken ct)
+    {
+        var resolved = await Boundary.RunAsync(
+            async () => FailureOr<IReadOnlyList<string?>>.ForValue(await resolver.CompaniesOfAsync(tenant, targets, ct)), ct);
+        if (resolved.IsFailure)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (_failedResolverTenants.Add(tenant))
+            {
+                logger.ScopeResolverFailed(tenant.Tenant?.Value, targets.Length, resolved.Failure.Message!);
+            }
+
+            return null;
+        }
+
+        _failedResolverTenants.Remove(tenant);
+        var companies = resolved.Value;
+        if (companies.Count == targets.Length)
+        {
+            return companies;
+        }
+
+        logger.ScopeResolverGaveAnotherCount(tenant.Tenant?.Value, companies.Count, targets.Length);
+        return null;
     }
 
     private static IEnumerable<(TenantKey Tenant, CompanyTries Row)> MergedRows(TenantKey tenant, TriesCount[] counts, IReadOnlyList<string?>? companies) =>

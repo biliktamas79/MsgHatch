@@ -4,7 +4,8 @@ namespace MsgHatch.Domain.Traffic;
 
 /// <summary>
 /// The log events of the traffic monitoring, with the event ids 3400 to 3499 (section 4.16, D343). A count writes no record.
-/// A closed second writes no record, unless the scope resolver gives another count than the targets (3406, D555).
+/// A closed second writes no record, unless the scope resolver gives another count than the targets (3406, D555), or
+/// throws for the first time after a success or after the start (3407, D573).
 /// </summary>
 internal static partial class Log
 {
@@ -44,4 +45,9 @@ internal static partial class Log
         EventId = 3406, Level = LogLevel.Warning,
         Message = "The traffic scope resolver gave {CompanyCount} companies for {TargetCount} targets of tenant {Tenant}. The tries of these targets count with no company")]
     public static partial void ScopeResolverGaveAnotherCount(this ILogger logger, string? tenant, int companyCount, int targetCount);
+
+    [LoggerMessage(
+        EventId = 3407, Level = LogLevel.Warning,
+        Message = "The traffic scope resolver of tenant {Tenant} threw {ExceptionType} for {TargetCount} targets. The tries of these targets count with no company until a call succeeds")]
+    public static partial void ScopeResolverFailed(this ILogger logger, string? tenant, int targetCount, string exceptionType);
 }

@@ -177,6 +177,60 @@ public sealed class BacklogHealthCheckUnitTests
             DataOf(entry));
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_CountThatDoesNotEndWithin30Seconds_GivesTheKeptCountsWithTheStoreErrorUnavailable_D574()
+    {
+        // Arrange
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CountsGiveInTurn(static _ => Answered(APendingRow(_type, TestChannel.Id, count: 3, dueSecondsAgo: 0)), _ => NeverAnswered(started));
+        await using var provider = _doubles.Build(more: static builder => builder.WithOutboxBacklogHealthCheck());
+        await provider.CheckAsync(_name, Ct);
+        _doubles.Time.Advance(TimeSpan.FromMinutes(1));
+        await provider.CheckAsync(_name, Ct);
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        var entry = await provider.CheckUntilAsync(_name, static entry => entry.Data.ContainsKey("storeError"), Ct);
+
+        // Assert
+        Assert.Equal(HealthStatus.Healthy, entry.Status);
+        Assert.Equal(
+            new Dictionary<string, object>
+            {
+                ["outbox:Test:pending"] = 3,
+                ["outbox:Test:oldestDueSeconds"] = 0L,
+                ["storeError"] = "Unavailable",
+                ["countUtc"] = "2030-01-01T00:00:00.0000000Z",
+            },
+            DataOf(entry));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_AbandonedCountThatEndsWithAValue_GivesTheCounts_D574()
+    {
+        // Arrange
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CountsGiveInTurn(
+            static _ => Answered(APendingRow(_type, TestChannel.Id, count: 3, dueSecondsAgo: 0)),
+            _ => AnsweredAtTheEndOf(started, end.Task, APendingRow(_type, TestChannel.Id, count: 5, dueSecondsAgo: 0)));
+        await using var provider = _doubles.Build(more: static builder => builder.WithOutboxBacklogHealthCheck());
+        await provider.CheckAsync(_name, Ct);
+        _doubles.Time.Advance(TimeSpan.FromMinutes(1));
+        await provider.CheckAsync(_name, Ct);
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        await provider.CheckUntilAsync(_name, static entry => entry.Data.ContainsKey("storeError"), Ct);
+
+        // Act
+        end.SetResult();
+        var entry = await provider.CheckUntilAsync(_name, static entry => !entry.Data.ContainsKey("storeError"), Ct);
+
+        // Assert
+        Assert.Equal(new Dictionary<string, object> { ["outbox:Test:pending"] = 5, ["outbox:Test:oldestDueSeconds"] = 90L }, DataOf(entry));
+    }
+
     private void CountsGive(params MessageCount[] rows) => CountsGiveInTurn(_ => Answered(rows));
 
     /// <summary>Makes the counts give the results in turn, and the last result for each later count.</summary>
@@ -194,6 +248,19 @@ public sealed class BacklogHealthCheckUnitTests
     {
         started.TrySetResult();
         return new ValueTask<FailureOr<IReadOnlyList<MessageCount>>>(new TaskCompletionSource<FailureOr<IReadOnlyList<MessageCount>>>().Task);
+    }
+
+    /// <summary>A count that gives <paramref name="rows"/> only at the end of <paramref name="end"/>, and completes <paramref name="started"/>.</summary>
+    private static ValueTask<FailureOr<IReadOnlyList<MessageCount>>> AnsweredAtTheEndOf(TaskCompletionSource started, Task end, params MessageCount[] rows)
+    {
+        started.TrySetResult();
+        return new ValueTask<FailureOr<IReadOnlyList<MessageCount>>>(GiveAtTheEndOfAsync(end, rows));
+    }
+
+    private static async Task<FailureOr<IReadOnlyList<MessageCount>>> GiveAtTheEndOfAsync(Task end, MessageCount[] rows)
+    {
+        await end;
+        return rows;
     }
 
     private static MessageCount APendingRow(MessageType type, ChannelId? channel, int count, int dueSecondsAgo, bool test = false) =>

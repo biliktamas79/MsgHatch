@@ -209,6 +209,27 @@ public sealed partial class ChannelHealthCheckUnitTests
         await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_StateReadThatDoesNotEndWithin30Seconds_GivesTheKeptStateWithTheStoreErrorUnavailable_D574()
+    {
+        // Arrange
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        DownChannelsGiveInTurn(static _ => Answered(), _ => NeverAnswered(started));
+        await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id));
+        await provider.CheckAsync(_name, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(5));
+        await provider.CheckAsync(_name, Ct);
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        var entry = await provider.CheckUntilAsync(_name, static entry => entry.Data.ContainsKey("storeError"), Ct);
+
+        // Assert
+        Assert.Equal(HealthStatus.Healthy, entry.Status);
+        Assert.Equal(new Dictionary<string, object> { ["state"] = "Up", ["storeError"] = "Unavailable", ["stateReadUtc"] = _start }, DataOf(entry));
+    }
+
     private void DownChannelsGive(params ChannelDown[] downChannels) => DownChannelsGiveInTurn(_ => Answered(downChannels));
 
     /// <summary>Makes the reads of the down channels give the results in turn, and the last result for each later read.</summary>

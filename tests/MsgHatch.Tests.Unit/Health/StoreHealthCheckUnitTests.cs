@@ -259,6 +259,87 @@ public sealed class StoreHealthCheckUnitTests
     }
 
     [Fact]
+    public async Task CheckHealthAsync_StoreCallThatDoesNotEndWithin30Seconds_GivesTheFailureStatusWithUnavailable_D574()
+    {
+        // Arrange
+        var started = StoreCheckWaitsFor(new TaskCompletionSource<Failure?>());
+        await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
+        var run = provider.CheckAsync(_outbox, Ct);
+        await started.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        var entry = await run.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(HealthStatus.Unhealthy, entry.Status);
+        Assert.Equal(new Dictionary<string, object> { ["error"] = "Unavailable" }, DataOf(entry));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_StoreCallThatEndsAt29Seconds_GivesItsResult_D574()
+    {
+        // Arrange
+        var answer = new TaskCompletionSource<Failure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = StoreCheckWaitsFor(answer);
+        await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
+        var run = provider.CheckAsync(_outbox, Ct);
+        await started.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(29));
+
+        // Act
+        answer.SetResult(null);
+        var entry = await run.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(HealthStatus.Healthy, entry.Status);
+        Assert.Equal(new Dictionary<string, object> { ["storages"] = 1 }, DataOf(entry));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_RunAfterCacheDurationWhileTheAbandonedCallRuns_MakesNoSecondStoreCall_D574()
+    {
+        // Arrange
+        var started = StoreCheckWaitsFor(new TaskCompletionSource<Failure?>());
+        await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
+        var first = provider.CheckAsync(_outbox, Ct);
+        await started.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        await first.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(5));
+
+        // Act
+        var entry = await provider.CheckAsync(_outbox, Ct).WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(new Dictionary<string, object> { ["error"] = "Unavailable" }, DataOf(entry));
+        await _doubles.Store.Received(1).CheckHealthAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_RunAfterTheEndOfTheAbandonedCallAndCacheDuration_StartsANewStoreCall_D574()
+    {
+        // Arrange
+        var answer = new TaskCompletionSource<Failure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = StoreCheckWaitsFor(answer);
+        await using var provider = _doubles.Build(more: static builder => builder.WithOutboxStoreHealthCheck());
+        var first = provider.CheckAsync(_outbox, Ct);
+        await started.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        await first.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        answer.SetResult(null);
+        await provider.CheckUntilAsync(_outbox, static entry => entry.Status == HealthStatus.Healthy, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(5));
+
+        // Act
+        var entry = await provider.CheckAsync(_outbox, Ct);
+
+        // Assert
+        Assert.Equal(new Dictionary<string, object> { ["storages"] = 1 }, DataOf(entry));
+        await _doubles.Store.Received(2).CheckHealthAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CheckHealthAsync_InboxStoreCheckAndAClaimOfTheOutboxLoop_CallsTheInboxStore()
     {
         // Arrange
@@ -346,6 +427,27 @@ public sealed class StoreHealthCheckUnitTests
         Assert.Equal(new Dictionary<string, object> { ["storages"] = 1, ["failedStorages"] = 0, ["error"] = "RateLimited" }, DataOf(entry));
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_StoreForEachTenantThatDoesNotEndWithin30Seconds_GivesTheFailureStatusWithUnavailable_D574()
+    {
+        // Arrange
+        var stores = new TenantTestStores(more: static builder => builder.WithOutboxStoreHealthCheck());
+        await using var provider = stores.Provider;
+        stores.Listed.UnionWith([_t1.Tenant!.Value, _t2.Tenant!.Value]);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stores.OutboxDispatchStores[_t2] = AStoreWhoseCheckNeverEnds(started);
+        var run = provider.CheckAsync(_outbox, Ct);
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        stores.Time.Advance(TimeSpan.FromSeconds(30));
+        var entry = await run.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal(HealthStatus.Unhealthy, entry.Status);
+        Assert.Equal(new Dictionary<string, object> { ["error"] = "Unavailable" }, DataOf(entry));
+    }
+
     private void StoreCheckGives(Failure? error) =>
         _doubles.Store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
 
@@ -365,6 +467,18 @@ public sealed class StoreHealthCheckUnitTests
     {
         var store = Substitute.For<IEachOutboxRole>();
         store.CheckHealthAsync(default).ReturnsForAnyArgs(ValueTask.FromResult(error));
+        return store;
+    }
+
+    /// <summary>A store whose checks never end, as a hung store that ignores its token, and complete <paramref name="started"/>.</summary>
+    private static IEachOutboxRole AStoreWhoseCheckNeverEnds(TaskCompletionSource started)
+    {
+        var store = Substitute.For<IEachOutboxRole>();
+        store.CheckHealthAsync(default).ReturnsForAnyArgs(_ =>
+        {
+            started.TrySetResult();
+            return new ValueTask<Failure?>(new TaskCompletionSource<Failure?>().Task);
+        });
         return store;
     }
 

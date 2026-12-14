@@ -167,6 +167,39 @@ public sealed partial class ChannelHealthCheckUnitTests
         await _doubles.Store.Received(3).GetDownChannelsAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_ProviderCheckThatMarksTheChannelUpWhileAnAbandonedReadRuns_RefreshesAfterTheEndOfTheRead_D574()
+    {
+        // Arrange
+        var readStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        DownChannelsGiveInTurn(_ => AnsweredAtTheEndOf(readStarted, readEnd.Task, DownForErrors(TestChannel.Id)));
+        var markedUp = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        MarkUpChangesTheStoredState(markedUp);
+        var answer = new TaskCompletionSource<Failure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondCall = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transport = ATransportWhoseFirstCheckWaitsFor(answer, started, secondCall);
+        await using var provider = _doubles.Build(more: static builder => builder.WithChannelHealthCheck(TestChannel.Id), transports: transport);
+        var first = provider.CheckAsync(_name, Ct);
+        await readStarted.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromSeconds(30));
+        await first.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        await started.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        answer.SetResult(null);
+        await markedUp.Task.WaitAsync(TestHost.HangGuard, TimeProvider.System, Ct);
+        _doubles.Time.Advance(TimeSpan.FromMinutes(5));
+        await provider.CheckUntilAsync(_name, _ => secondCall.Task.IsCompleted, Ct);
+        readEnd.SetResult();
+
+        // Act
+        var entry = await provider.CheckUntilAsync(_name, static entry => entry.Data["state"] is "Up", Ct);
+
+        // Assert
+        Assert.Equal(new Dictionary<string, object> { ["state"] = "Up" }, DataOf(entry));
+        await _doubles.Store.Received(2).GetDownChannelsAsync(Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(29_999, false)]
     [InlineData(30_000, true)]
