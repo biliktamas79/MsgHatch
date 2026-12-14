@@ -74,6 +74,13 @@ From phase 41 on, the pack check (PowerShell 7). It packs the 46 packages in Rel
 pwsh ./pack.ps1
 ```
 
+From phase 83 on, the lowest versions of a release (D590). The environment variable `MsgHatchDependencies` has the values `Latest`, the default, and `Lowest`. `Lowest` gives each package of the item group of the lowest versions at the end of `Directory.Packages.props` the version of its `Update` line. So the build compiles, the tests run, and the pack writes the nuspecs with the lower bounds of a release. With `Lowest`, `pack.ps1` also fails when a dependency on a package that is not a MsgHatch package has no `Update` line, or another lower bound. The workflow sets `Lowest` for the job `build` of a tag `v*`. The next build or test with `Latest` restores again, but a command with `--no-restore` or `--no-build` uses the restore of the last run:
+
+```bash
+MsgHatchDependencies=Lowest pwsh ./coverage.ps1
+MsgHatchDependencies=Lowest pwsh ./pack.ps1
+```
+
 From phase 68 on, the AOT check (PowerShell 7). It fails when a package of its list of 34 AOT packages has no `IsAotCompatible` `true`, when a package outside the list sets it, or when the references of `tests/AotProbe` differ from the list (D402). It then publishes `tests/AotProbe` trimmed and self-contained, and fails on each IL warning outside its list of allowed warnings (D444). The publish needs the runtime packs of the SDK for the runtime identifier of the machine, so a run on a machine with no such packs downloads them, and needs the owner's yes. The workflow runs the script after `pack.ps1`:
 
 ```bash
@@ -234,6 +241,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
   - The README tests fail when a code block or the options table differs from the code.
 - A phase that adds a library project adds its `README.md`, its `Description`, its `PackageTags`, and its README tests.
 - From phase 47 on, each package of `Directory.Packages.props` has the version `{major}.*`, for example `10.*`, or `0.{minor}.*` for the major 0 (D317). So each restore takes the latest stable version of the major. A package keeps an exact version or an upper bound only with the reason in the label of its item group, for example the Roslyn packages of the source generator, or `MassTransit` with `[8.*, 9.0.0)` (D589). An upper bound also goes into the list `$requiredUpperBounds` of `pack.ps1` with its reason.
+- From phase 83 on, a new package of `Directory.Packages.props` that a project under `src/` or a test project references gets its `Update` line in the item group of the lowest versions in the same commit (D590): the lower bound of a runtime package, the exact version of a compile-time package, or the lowest version of the 10 line of a test-only package of the .NET 10 platform. A bound with an advisory of the NuGet audit rises to the first version with no advisory.
 - Each public member is in `PublicAPI.Unshipped.txt` or `PublicAPI.Shipped.txt` of its project. A change of a public member changes the file in the same commit. A line of `PublicAPI.Shipped.txt` changes only in a new major version.
 - Expected failures are `FailureOr<T>` or `Failure?` values. Do not add custom exception types.
 - Write each error text, exception text, and options or setup failure as the rule or the cause, with its data (D397): "BaseAddress must be an absolute URI.", "maxCount must be 1 or more. It is 0.", or "The outbox has no outgoing message with the id {id}.". Give the limit and the actual length or count, and the fix when one fix is clear. Never put an address, a payload value, rendered text, a secret, a token, or a connection string into a text.

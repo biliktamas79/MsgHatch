@@ -4,6 +4,9 @@
 # when a package has no project under src/, when a dependency on a MsgHatch package has a wrong range,
 # when a dependency on a package of $requiredUpperBounds has no such upper bound or another one,
 # when a package project has no valid PublicAPI file, or when a package depends on a generator of compile time only.
+# With the environment variable MsgHatchDependencies=Lowest, the build uses the lowest versions of Directory.Packages.props,
+# and the script also fails when a dependency on a package that is not a MsgHatch package has no Update line there,
+# or another lower bound (D590).
 param([string]$VersionSuffix = '')
 
 $ErrorActionPreference = 'Stop'
@@ -13,11 +16,27 @@ $expectedCopyright = 'Copyright 2025-2026 Tamás Bilik'
 $requiredUpperBounds = @{
     'MassTransit' = [pscustomobject]@{ UpperBound = '9.0.0'; Reason = 'MassTransit 9 and later need a commercial license (D589)' }
 }
+$dependencyMode = if ($env:MsgHatchDependencies) { $env:MsgHatchDependencies } else { 'Latest' }
+if ($dependencyMode -notin 'Latest', 'Lowest') {
+    Write-Error "MsgHatchDependencies must be Latest or Lowest. It is '$dependencyMode'."
+    exit 1
+}
 Remove-Item $output -Recurse -Force -ErrorAction Ignore
 
 function Get-VersionPrefix {
     $props = [xml](Get-Content (Join-Path $PSScriptRoot 'Directory.Build.props') -Raw)
     @($props.Project.PropertyGroup | ForEach-Object { $_.VersionPrefix } | Where-Object { $_ })[0]
+}
+
+function Get-LowerBound([string]$range) {
+    (($range -replace '^[\[(]\s*|\s*[\])]$', '') -split ',')[0].Trim()
+}
+
+function Get-LowestVersions {
+    $props = [xml](Get-Content (Join-Path $PSScriptRoot 'Directory.Packages.props') -Raw)
+    $lowest = @{}
+    foreach ($item in $props.SelectNodes("//ItemGroup[contains(@Condition, 'Lowest')]/PackageVersion[@Update]")) { $lowest[$item.Update] = Get-LowerBound $item.Version }
+    $lowest
 }
 
 function Get-ExpectedPackageIds {
@@ -122,6 +141,13 @@ function Get-UpperBoundFailures([string]$id, [object[]]$dependencies) {
     }
 }
 
+function Get-LowestVersionFailures([string]$id, [object[]]$dependencies) {
+    foreach ($dependency in $dependencies | Where-Object { $_.id -ne 'MsgHatch' -and $_.id -notlike 'MsgHatch.*' }) {
+        if (-not $lowestVersions.ContainsKey($dependency.id)) { "$id depends on $($dependency.id), which has no Update line in the item group of the lowest versions of Directory.Packages.props (D590). Add the line with its lower bound." }
+        elseif ((Get-LowerBound $dependency.version) -ne $lowestVersions[$dependency.id]) { "$id must depend on $($dependency.id) from its lowest version $($lowestVersions[$dependency.id]) (D590). It has $($dependency.version)." }
+    }
+}
+
 function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable]$coupledBaseIds) {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($file)
     try {
@@ -156,6 +182,7 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
     }
     $exactPairs | Where-Object { @($dependencies | ForEach-Object { $_.id }) -notcontains $_.Id } | ForEach-Object { "$id must depend on $($_.Id) with the range [$expectedVersion], because $($_.Reason)." }
     Get-UpperBoundFailures $id $dependencies
+    if ($dependencyMode -eq 'Lowest') { Get-LowestVersionFailures $id $dependencies }
 
     if ($id -eq 'MsgHatch.Templates') { Get-AnalyzerFailures $id $entries $generatorBytes }
     Get-StaticWebAssetFailures $id $entries
@@ -177,6 +204,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $packages = @(Get-ChildItem $output -Filter '*.nupkg')
 $expectedIds = @(Get-ExpectedPackageIds)
 $coupledBaseIds = Get-CoupledBaseIds
+$lowestVersions = Get-LowestVersions
 $exactPairCount = @($coupledBaseIds.Values | ForEach-Object { $_ }).Count
 $actualIds = @($packages | ForEach-Object { $_.Name -replace "\.$([regex]::Escape($expectedVersion))\.nupkg$", '' } | Sort-Object)
 $failures = @(
@@ -190,4 +218,4 @@ if ($failures.Count -gt 0) {
     Write-Error "$($failures.Count) package checks failed."
     exit 1
 }
-Write-Host "$($packages.Count) packages of version $expectedVersion pass the checks, with $exactPairCount exact pairs. Folder: $output"
+Write-Host "$($packages.Count) packages of version $expectedVersion pass the checks, with $exactPairCount exact pairs and the dependencies $dependencyMode. Folder: $output"

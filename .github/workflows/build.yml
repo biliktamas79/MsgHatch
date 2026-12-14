@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      MsgHatchDependencies: ${{ startsWith(github.ref, 'refs/tags/v') && 'Lowest' || 'Latest' }}
     defaults:
       run:
         shell: pwsh
