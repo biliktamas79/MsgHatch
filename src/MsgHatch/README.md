@@ -475,6 +475,7 @@ The benchmarks of the repository give these figures for version 0.28.2. They ran
 | One claim of the in-memory outbox, next to 10,000 finished messages | 0.18 µs | 5,600,000 | 936 B |
 | One store call through the logging wrapper, with the Debug level off | 0.06 µs | 17,000,000 | 0 B |
 | One count of the traffic monitoring | 0.04 µs | 28,000,000 | 0 B |
+| One second of the traffic monitor for one tenant with one try and a resolver, with the wait for the closed second on a watch | 2.46 µs | 410,000 | 5,444 B |
 | `DeterministicId.Create` | 0.25 µs | 3,900,000 | 0 B |
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations in one second. Each operation runs on one thread, except a send, which runs on the up to 8 workers of the default `MaxDegreeOfParallelism`. The figure includes no real store and no real transport. A host with a real store and a real transport gets fewer operations in one second.

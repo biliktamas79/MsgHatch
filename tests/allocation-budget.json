@@ -13,6 +13,7 @@
     { "benchmark": "DeterministicIdPerfTests.Create", "params": "", "limit": 0 },
     { "benchmark": "TrafficPerfTests.RecordTryAsync_NoTrafficMonitoring", "params": "", "limit": 0 },
     { "benchmark": "TrafficPerfTests.RecordTryAsync_OneCount", "params": "", "limit": 0 },
+    { "benchmark": "TrafficPerfTests.CloseSecond_OneTenantWithAResolver", "params": "", "limit": 5553 },
     { "benchmark": "InMemoryOutboxStorePerfTests.ClaimDueAsync_OneMessage", "params": "FinishedMessages=0", "limit": 955 },
     { "benchmark": "InMemoryOutboxStorePerfTests.ClaimDueAsync_OneMessage", "params": "FinishedMessages=10000", "limit": 955 },
     { "benchmark": "EmbeddedResourceTemplateStorePerfTests.FindAsync_SourceCacheHit", "params": "", "limit": 0 },

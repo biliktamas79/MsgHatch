@@ -246,7 +246,9 @@ internal sealed class TrafficMonitor(
     private async Task<IReadOnlyList<string?>?> CompaniesOfAsync(TenantKey tenant, DeliveryTarget[] targets, CancellationToken ct)
     {
         var resolved = await Boundary.RunAsync(
-            async () => FailureOr<IReadOnlyList<string?>>.ForValue(await resolver.CompaniesOfAsync(tenant, targets, ct)), ct);
+            static async call => FailureOr<IReadOnlyList<string?>>.ForValue(await call.Resolver.CompaniesOfAsync(call.Tenant, call.Targets, call.Ct)),
+            (Resolver: resolver, Tenant: tenant, Targets: targets, Ct: ct),
+            ct);
         if (resolved.IsFailure)
         {
             ct.ThrowIfCancellationRequested();
