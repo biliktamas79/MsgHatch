@@ -8967,6 +8967,42 @@ Steps of the owner after this phase:
 - Decide if the job `integration` becomes a check of each pull request (item 83.4).
 - In the release 1.0.0: push `v1.0.0-rc.1` after its commit 1, approve the publish, check the pages on nuget.org and the build of `tests/PackageSmoke` from nuget.org, and then push `v1.0.0` (item 83.7).
 
+### Phase 84: A known language has no underscore
+
+Goal: version 0.28.4 gives each language one spelling again. The rule of D576 accepts the form of ICU with an underscore, so `en_us` and `en-US` are both known. Phase 84 closes nit 4 of the final review of phase 83. The owner chose a change of the rule, and not only of the error text, on 2026-12-14.
+
+Starting point: `main` at `f1fb8a5c`, the tag `phase-83`, at the version 0.28.3. Facts of the code on `f1fb8a5c`, from a probe on .NET 10.0.16 in ICU mode:
+- `CultureNames.CultureOf` (`src/Shared/CultureNames.cs`) gives a culture when `CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name` equals the name with an ordinal comparison.
+- .NET also accepts the form of ICU with an underscore, and gives that culture a name in lower case: `en_US` and `en_us` give the name `en_us`, and `hu_HU` gives `hu_hu`. So `en_us` and `hu_hu` are known, beside `en-US` and `hu-HU`. The stores and the template selector compare a language ordinally (D385), so a subscription with `en_us` finds no template of `en-US`.
+- `CultureNames.OtherSpellingOf("en_US")` gives `en_us`, so the error text of phase 83 proposes a spelling that is not a tag of BCP 47.
+- .NET refuses `zh_Hant_TW`, `i-klingon`, and `en-GB-oed`, and gives `de-DE` for `de-DE-u-co-phonebk`. `GetCultureInfo("")` gives the invariant culture, whose name is empty.
+
+1. Item 84.1: A known language has no underscore (D576):
+    - `CultureNames.CultureOf` gives null for a name with `_`. So `IsKnown` refuses `en_us` and `hu_hu`, and the 4 users of the rule give `ValidationFailed`, or fail the startup validation.
+    - `CultureNames.OtherSpellingOf` looks the culture up with each `_` changed to `-`. So `en_US` and `en_us` give `en-US`, and `zh_Hant_TW` gives `zh-Hant-TW`.
+    - D576, the other texts of the rule in the design, rule 2.3.6 and the example M12 of `docs/subscription-domain.md`, and the README of `MsgHatch` name the new rule.
+2. The version item: `VersionPrefix` 0.28.4, the patch for a fix with no change of the public API. The status line of the root `README.md` names the version.
+3. The docs item: the commits and the checked facts in this text, and phase 84 as done in `AGENTS.md`.
+
+Not in this phase:
+- An empty language. `IsKnown("")` is true. `TemplateManager` and `MsgHatchOptions` refuse an empty name before they use the rule. The other 2 users are not checked, and stay an open point.
+- A change of a stored language. A subscription with `en_us` gives `ValidationFailed` until a person corrects it, as D576 does for `hu-hu`.
+
+Tests, each one fails first:
+- `MsgHatchOptionsValidatorUnitTests`: the row `en_us` of the refused options.
+- `SubscriptionCommandsTestRows`: the row "M12 2.3.6: the language hu_hu", so each subscription command implementation gives `ValidationFailed`.
+- `TemplateManagementTestRows`: the row "a language with an underscore", `hu_hu`.
+- `EmailComposerUnitTests`: the row `hu_hu` of the unknown languages.
+- On the old code each row is accepted, so each test fails. No test asserts a text.
+
+Commits, one for each concern:
+1. "Plan phase 84 with a known language that has no underscore" (this text)
+2. "Refuse a language with an underscore" (item 84.1)
+3. "Raise the version to 0.28.4" (the version item)
+4. The records of the phase end (the docs item)
+
+Done when: the build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.28.4. The diff of the `PublicAPI` files since `f1fb8a5c` is empty. The README tests pass. The push of `main` and the tag `phase-84` wait until the owner asks.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
