@@ -13,17 +13,18 @@ namespace MsgHatch;
 internal static class CultureNames
 {
     /// <summary>
-    /// Gives true when the name has no underscore and equals the name of its predefined culture with an ordinal
-    /// comparison.
+    /// Gives true when the name is not empty, has no underscore, and equals the name of its predefined culture with an
+    /// ordinal comparison.
     /// </summary>
     public static bool IsKnown(string name) => CultureOf(name) is not null;
 
     /// <summary>
-    /// Gives the predefined culture of a known language, or null when the name has an underscore or does not equal the
-    /// name of its culture with an ordinal comparison. It looks the culture up one time.
+    /// Gives the predefined culture of a known language, or null when the name is empty, has an underscore, or does not
+    /// equal the name of its culture with an ordinal comparison. The empty name is the name of the invariant culture,
+    /// which no template has. It looks the culture up one time.
     /// </summary>
     public static CultureInfo? CultureOf(string name)
-        => !name.Contains('_') && Look(name) is { } culture && culture.Name == name ? culture : null;
+        => name.Length > 0 && !name.Contains('_') && Look(name) is { } culture && culture.Name == name ? culture : null;
 
     /// <summary>
     /// Gives the name of the predefined culture when it differs from the name only in its spelling, or null when the

@@ -8983,16 +8983,18 @@ Starting point: `main` at `f1fb8a5c`, the tag `phase-83`, at the version 0.28.3.
     - D576, the other texts of the rule in the design, rule 2.3.6 and the example M12 of `docs/subscription-domain.md`, and the README of `MsgHatch` name the new rule.
 2. The version item: `VersionPrefix` 0.28.4, the patch for a fix with no change of the public API. The status line of the root `README.md` names the version.
 3. The docs item: the commits and the checked facts in this text, and phase 84 as done in `AGENTS.md`.
+4. Item 84.2, which the owner added on 2026-12-14 after a read of the 4 users of the rule: A known language is not empty (D576):
+    - `IsKnown("")` was true, because `GetCultureInfo("")` gives the invariant culture, whose name is empty. `TemplateManager`, `MsgHatchOptions`, and `SubscriptionManager` (through the rule C-10 of `SubscriptionDraftRules`) refuse an empty name before they use the rule. The email composer does not: a route takes `UserProfile.UiLanguage` or `CompanyProfile.DefaultLanguage` as it is (`ResolutionRun.cs:509` to `:516`), so an empty language of the directory gave the invariant culture, no template of that language, and the template of the default language through the fallback of `TemplateSelector`. The email went out with the formats of the invariant culture.
+    - `CultureNames.CultureOf` gives null for an empty name, so the composer fails the route with `ValidationFailed`, as D576 does for a directory language in another spelling.
 
 Not in this phase:
-- An empty language. `IsKnown("")` is true. `TemplateManager` and `MsgHatchOptions` refuse an empty name before they use the rule. The other 2 users are not checked, and stay an open point.
 - A change of a stored language. A subscription with `en_us` gives `ValidationFailed` until a person corrects it, as D576 does for `hu-hu`.
 
 Tests, each one fails first:
 - `MsgHatchOptionsValidatorUnitTests`: the row `en_us` of the refused options.
 - `SubscriptionCommandsTestRows`: the row "M12 2.3.6: the language hu_hu", so each subscription command implementation gives `ValidationFailed`.
 - `TemplateManagementTestRows`: the row "a language with an underscore", `hu_hu`.
-- `EmailComposerUnitTests`: the row `hu_hu` of the unknown languages.
+- `EmailComposerUnitTests`: the row `hu_hu` of the unknown languages, and for item 84.2 the row `""`.
 - On the old code each row is accepted, so each test fails. No test asserts a text.
 
 Commits, one for each concern (status: done, version 0.28.4):
@@ -9017,7 +9019,6 @@ Checked facts of the implementation (2026-12-14), on Windows 11 build 26300 with
 Not run in this phase: the integration projects, `aot-check.ps1`, and `allocation-gate.ps1`. The change is a check of a string in a shared source, and no integration project, AOT package list, or benchmark changes. No review ran, and the owner decides on a review before the push.
 
 Open points of phase 84 (2026-12-14), with no change of the code:
-- An empty language: `IsKnown("")` is true. `TemplateManager` and `MsgHatchOptions` refuse an empty name before they use the rule. `SubscriptionManager` and the email composer are not checked.
 - A subscription or a directory entry that a version before 0.28.4 stored with a language with an underscore gives `ValidationFailed` until a person corrects it.
 
 ### Later phases
