@@ -8879,7 +8879,7 @@ Commits, one for each concern, with its tests and its README (status: done, vers
 16. `8e029400` "Lead a new host from the root README to a first delivered message" (item 83.6)
 17. The records of the phase end: the commits and the checked facts in this text, phase 83 as done in `AGENTS.md`, and the version of the phase in the status line of `README.md` (the docs item)
 
-The status line of the root `README.md` already says 0.28.3 (`b5ea4eb7` and `8e029400`), so the records commit does not change it. This phase changes no public API, and the diff of the `PublicAPI` files since `9b7e9c62` is empty.
+The status line of the root `README.md` already says 0.28.3 (`8e029400`, after the `VersionPrefix` 0.28.3 of `b5ea4eb7`), so the records commit does not change it. This phase changes no public API, and the diff of the `PublicAPI` files since `9b7e9c62` is empty.
 
 Commits outside the list, in their order on `main`:
 - `9e9081a7` "Name the channel and the transport in the quick start of the root README": should-fix 2 of the final review on Fable at `8e029400`. A host that copies only the 2 snippets of the root quick start stopped at the startup validation with no transport. The quick start now names `AddChannelType` and `UseTransport`.
@@ -8946,7 +8946,7 @@ Open points of phase 83 (2026-12-14), with no change of the code:
 - The open points of phase 82 that this phase did not close stay.
 
 Steps of the owner after this phase:
-- Read D589 to D598, and the text of `SECURITY.md`. Turn on the private vulnerability reporting of the repository (item 83.5).
+- Read D589 to D599, and the text of `SECURITY.md`. Turn on the private vulnerability reporting of the repository (item 83.5).
 - Decide if the job `integration` becomes a check of each pull request (item 83.4).
 - In the release 1.0.0: push `v1.0.0-rc.1` after its commit 1, approve the publish, check the pages on nuget.org and the build of `tests/PackageSmoke` from nuget.org, and then push `v1.0.0` (item 83.7).
 
