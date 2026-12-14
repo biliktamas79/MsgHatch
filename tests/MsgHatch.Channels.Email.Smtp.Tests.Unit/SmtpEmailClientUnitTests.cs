@@ -577,6 +577,29 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
     }
 
     [Fact]
+    public async Task DisposeAsync_BackgroundCloseOfAnExpiredConnection_WaitsUntilTheCloseEndsAtItsLimit_D579()
+    {
+        // Arrange
+        var time = DomainTestHost.NewFakeTime();
+        var client = ClientOf(Server, static o => (o.IdleTimeout, o.Timeout) = (TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)), timeProvider: time);
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        var quit = Server.HangsAt("QUIT");
+        Server.ClosesAt("MAIL"); // the second send loses its new connection, so the dispose finds no idle connection
+        time.Advance(TimeSpan.FromMinutes(1));
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct).AsTask().WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        await quit.Reached.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Act
+        var disposing = client.DisposeAsync().AsTask();
+        var endedBeforeTheLimit = disposing.IsCompleted;
+        time.Advance(TimeSpan.FromSeconds(2));
+        await disposing.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+
+        // Assert
+        Assert.Equal((false, true), (endedBeforeTheLimit, disposing.IsCompletedSuccessfully));
+    }
+
+    [Fact]
     public async Task SendAsync_RefusedRecipient_KeepsTheConnectionForTheNextSend_D406()
     {
         // Arrange

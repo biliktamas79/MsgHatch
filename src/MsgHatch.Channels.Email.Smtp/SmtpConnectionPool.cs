@@ -10,8 +10,8 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// connection with no use for <paramref name="idleTimeout"/> closes with QUIT in the background at the take, and the call
 /// does not wait for it (D579). A connection that MailKit disconnected does not go back. When the server closed an idle
 /// connection, the call uses a new connection one time.
-/// The dispose waits at most 2 seconds for the replies to QUIT (D466), so a server that does not answer holds no other
-/// dispose of the host.
+/// The dispose waits at most 2 seconds for the replies to QUIT (D466), also of the background closes that started before
+/// it (D579), so a server that does not answer holds no other dispose of the host.
 /// </summary>
 /// <param name="maxConnections">The most calls that use a connection at the same time.</param>
 /// <param name="idleTimeout">The time with no use after which a connection closes.</param>
@@ -22,6 +22,8 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
 
     private readonly SemaphoreSlim _slots = new(maxConnections, maxConnections);
     private readonly ConcurrentStack<(SmtpClient Connection, long GivenBackAt)> _idle = new();
+    private readonly Lock _closesLock = new();
+    private readonly List<Task> _closes = [];
     private int _disposed;
 
     public async Task<FailureOr<TResult>> UseAsync<TResult>(
@@ -56,31 +58,36 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
     }
 
     /// <summary>
-    /// Closes each idle connection with QUIT, one after the other, and waits at most 2 seconds for all replies (D466). A
+    /// Closes each idle connection with QUIT, one after the other, and waits at most 2 seconds for all replies (D466). Then
+    /// it waits for the background closes that started before it, each within its own limit of 2 seconds (D579). A
     /// connection that a call uses closes with QUIT when the call gives it back.
     /// </summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
+            var backgroundCloses = OpenCloses();
             using var limit = QuitLimit();
             while (_idle.TryPop(out var idle))
             {
                 Close(idle.Connection, limit.Token);
             }
+
+            Task.WaitAll(backgroundCloses);
         }
     }
 
     /// <summary>
-    /// Closes each idle connection with QUIT at the same time, and waits at most 2 seconds for the replies (D466). A
-    /// connection that a call uses closes with QUIT when the call gives it back.
+    /// Closes each idle connection with QUIT at the same time, and waits at most 2 seconds for the replies (D466), together
+    /// with the background closes that started before it, each within its own limit of 2 seconds (D579). A connection that
+    /// a call uses closes with QUIT when the call gives it back.
     /// </summary>
-    /// <returns>A task that completes when each idle connection is closed.</returns>
+    /// <returns>A task that completes when each idle connection and each earlier background close is closed.</returns>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            await CloseIdleAsync();
+            await Task.WhenAll([.. OpenCloses(), CloseIdleAsync()]);
         }
     }
 
@@ -112,10 +119,32 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
                 return idle.Connection;
             }
 
-            _ = CloseInTheBackgroundAsync(idle.Connection);
+            Track(CloseInTheBackgroundAsync(idle.Connection));
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Keeps a background close for the dispose, and forgets the closes that ended, so the list holds only the open closes.
+    /// A send during the dispose can start a close after the dispose took its closes. That close ends with its own limit,
+    /// as a connection that a call gives back after the dispose (D466, D579).
+    /// </summary>
+    private void Track(Task close)
+    {
+        lock (_closesLock)
+        {
+            _closes.RemoveAll(static open => open.IsCompleted);
+            _closes.Add(close);
+        }
+    }
+
+    private Task[] OpenCloses()
+    {
+        lock (_closesLock)
+        {
+            return [.. _closes];
+        }
     }
 
     /// <summary>
