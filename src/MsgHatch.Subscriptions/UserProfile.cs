@@ -12,7 +12,10 @@ public sealed partial record UserProfile
     /// <summary>The company of the user, or null.</summary>
     public required CompanyId? Company { get; init; }
 
-    /// <summary>The UI language of the user, or null.</summary>
+    /// <summary>
+    /// The UI language of the user, or null. It is the name of a predefined culture, spelled as the culture spells it
+    /// (D576), for example <c>hu-HU</c>.
+    /// </summary>
     public required string? UiLanguage { get; init; }
 
     /// <summary>One address for each channel that needs one, for example the email address under the email channel.</summary>

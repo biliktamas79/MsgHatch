@@ -401,7 +401,7 @@ public sealed class EmailComposerUnitTests
     public async Task ComposeAsync_LanguageInAnotherCaseBeforeTheNameOfItsCulture_FailsOnlyTheRouteInAnotherCase_D576()
     {
         // Arrange
-        MessageRoute[] routes = [AnEmailRoute("u1", "hu-hu"), AnEmailRoute("u2", "hu-HU")];
+        MessageRoute[] routes = [AnEmailRoute("u1", "hu-hu"), AnEmailRoute("u2", "hu-HU")]; // D576: hu-hu is the culture hu-HU in another case
 
         // Act
         var result = await _doubles.ComposeAsync(routes);

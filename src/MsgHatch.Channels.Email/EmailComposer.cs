@@ -239,8 +239,7 @@ internal sealed class EmailComposer<TEvent, TPayload>(
     }
 
     /// <summary>The culture of a known language (D576), or null.</summary>
-    private static CultureInfo? CultureOf(string language) =>
-        CultureNames.IsKnown(language) ? CultureInfo.GetCultureInfo(language, predefinedOnly: true) : null;
+    private static CultureInfo? CultureOf(string language) => CultureNames.CultureOf(language);
 
     /// <summary>The address lists of the email of one route.</summary>
     private readonly record struct EmailAddressLists(

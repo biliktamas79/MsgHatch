@@ -11,15 +11,22 @@ namespace MsgHatch;
 internal static class CultureNames
 {
     /// <summary>Gives true when the name equals the name of its predefined culture with an ordinal comparison.</summary>
-    public static bool IsKnown(string name)
+    public static bool IsKnown(string name) => CultureOf(name) is not null;
+
+    /// <summary>
+    /// Gives the predefined culture of a known language, or null when the name does not equal the name of its culture
+    /// with an ordinal comparison. It looks the culture up one time.
+    /// </summary>
+    public static CultureInfo? CultureOf(string name)
     {
         try
         {
-            return CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name == name;
+            var culture = CultureInfo.GetCultureInfo(name, predefinedOnly: true);
+            return culture.Name == name ? culture : null;
         }
         catch (CultureNotFoundException)
         {
-            return false;
+            return null;
         }
     }
 }

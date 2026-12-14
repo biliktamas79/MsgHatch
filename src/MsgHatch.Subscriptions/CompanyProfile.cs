@@ -9,7 +9,10 @@ public sealed partial record CompanyProfile
     /// <summary>The company.</summary>
     public required CompanyId Id { get; init; }
 
-    /// <summary>The default language of the company, or null.</summary>
+    /// <summary>
+    /// The default language of the company, or null. It is the name of a predefined culture, spelled as the culture
+    /// spells it (D576), for example <c>hu-HU</c>.
+    /// </summary>
     public required string? DefaultLanguage { get; init; }
 
     /// <summary>The addresses of the company itself, for example the email address of its administrator.</summary>
